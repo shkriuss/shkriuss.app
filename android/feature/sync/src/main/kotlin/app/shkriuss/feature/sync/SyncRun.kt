@@ -502,7 +502,7 @@ class SyncRun(
                     }
                     is ServerAnswer.DayLimit -> {
                         if (!answer.comparisonsOnly || !comparison) fail(answer)
-                        write { it.copy(dayWait = DayWait.COMPARISONS, dayWaitUntil = nextUtcMidnight(clock.nowMillis())) }
+                        write { it.withDayWait(DayWait.COMPARISONS, clock.nowMillis()) }
                         return true
                     }
                     ServerAnswer.OutOfCpuTime -> if (!halve() || ++tries > MOST_TRIES) fail(answer)
@@ -1102,6 +1102,17 @@ private class ChunkHashingInput(private val input: InputStream, private val most
         hashes += StreamHash.of(ByteArrayInputStream(chunk.toByteArray()))
         chunk.reset()
     }
+}
+
+/**
+ * This state with a day wait of [kind] until the next 00:00 UTC. A wait of
+ * every request that still holds stays: a later answer that only the
+ * batches of a comparison wait does not end it.
+ */
+internal fun SyncState.withDayWait(kind: DayWait, now: Long): SyncState {
+    val until = dayWaitUntil
+    val everythingWaits = dayWait == DayWait.EVERYTHING && until != null && now < until && until - now <= SyncRun.DAY_MILLIS
+    return if (everythingWaits) this else copy(dayWait = kind, dayWaitUntil = SyncRun.nextUtcMidnight(now))
 }
 
 /** This state with the waits that are over taken out (docs/apps/sync/spec.md, "The clock or the time zone changes"). */

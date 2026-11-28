@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 9 test classes with 202 tests. They use real keys
+- `feature/sync` has 9 test classes with 204 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -847,7 +847,8 @@ second build must write the same mapping file, or the release stops. See
     first run of a day, which gets the day's check once it can be, an
     app whose name is longer than an app name, which is left out, a
     refusal `01` and the fetch before the
-    next batch, a full server, the day's limits, every answer that stops
+    next batch, a full server, the day's limits, also a wait of every
+    request that a later `07 01` does not end, every answer that stops
     sync, the fault and the clock, which `info` and each file request
     clear too, a stored time later than now, which counts as long ago,
     and waits too far ahead, which are over, three failed runs and the
@@ -928,7 +929,8 @@ second build must write the same mapping file, or the release stops. See
   - `SyncAndroidPartsTest`, under Robolectric: the courier provider's
     check of its caller, JobScheduler's two jobs, courier calls as
     bundles and pipes, a stop of the job between two reads of a pipe,
-    and a courier authority that another app holds.
+    and between two pieces of a page written to one, and a courier
+    authority that another app holds.
 - `app/sync` has two test classes: `SyncManifestTest` names everything
   Sync's merged manifest lets another app reach, its three permissions,
   the removals, and the only three checks that Sync's manifests tell

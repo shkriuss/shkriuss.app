@@ -145,6 +145,29 @@ class SyncRunTest {
     }
 
     @Test
+    fun aWaitOfEveryRequestStaysWhenALaterBatchOfAComparisonIsAnswered0701() {
+        joined()
+        run()
+        water.comparison = ComparisonState.SENDING
+        water.comparisonToSend += id(4) to blob(server.keyId, 4)
+        water.toSend += id(5) to blob(server.keyId, 5)
+        // The ordinary batch is stored. While the comparison's batch is on its way, a device action gets 07 02.
+        var sends = 0
+        server.onRequest = { path ->
+            if (path == "/v1/changes" && server.requests.last().method == RequestMethod.POST && ++sends == 2) {
+                store.update { it.copy(dayWait = DayWait.EVERYTHING, dayWaitUntil = SyncRun.nextUtcMidnight(clock.nowMillis)) }
+            }
+        }
+        server.answerNext("/v1/changes", null)
+        server.refuseNext("/v1/changes", 0x07, 0x01)
+        store.update { state -> state.withApp("water") { it.copy(poked = true) } }
+        run()
+        assertEquals(2, sends)
+        assertEquals("every request still waits", DayWait.EVERYTHING, store.now().dayWait)
+        assertEquals(SyncProblem.DAY_LIMIT, problemOf(store.now(), clock.nowMillis))
+    }
+
+    @Test
     fun theDaysLimitStopsEveryRequestUntilMidnightUtc() {
         joined()
         run()

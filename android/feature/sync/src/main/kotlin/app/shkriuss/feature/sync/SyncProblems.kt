@@ -144,7 +144,7 @@ class ProblemWriter(private val store: SyncStateStore, private val keys: SyncKey
                 Reason.Fault -> it.copy(fault = true)
                 is Reason.ClockOff -> it.copy(clockOff = reason.serverTime - now)
                 Reason.Full -> it.copy(full = true, fullAt = now)
-                is Reason.Wait -> it.copy(dayWait = reason.kind, dayWaitUntil = SyncRun.nextUtcMidnight(now))
+                is Reason.Wait -> it.withDayWait(reason.kind, now)
                 Reason.Unreachable -> if (countsAsFailedRun) {
                     val failed = minOf(it.failedRuns + 1, SyncState.MOST_FAILED_RUNS)
                     it.copy(failedRuns = failed, retryAt = if (failed == SyncState.MOST_FAILED_RUNS) now + SyncRun.RETRY_WAIT_MILLIS else null)

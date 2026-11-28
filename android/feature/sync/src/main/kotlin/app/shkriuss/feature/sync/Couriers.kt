@@ -85,7 +85,8 @@ interface Couriers {
 
     /**
      * The same couriers, with [check] before each read of a pipe that a
-     * data app fills: a run ends there when Android stopped its job.
+     * data app fills, and before each piece of a page that Sync writes to
+     * one: a run ends there when Android stopped its job.
      */
     fun checkingBeforeRead(check: () -> Unit): Couriers = this
 }
@@ -187,9 +188,11 @@ class AndroidCouriers(
         // A pipe holds only a little: the page is written while the app reads it, and the call waits for the app.
         thread(name = "sync-page") {
             try {
-                ParcelFileDescriptor.AutoCloseOutputStream(writeEnd).use { it.write(page) }
+                ParcelFileDescriptor.AutoCloseOutputStream(writeEnd).use { writeInPieces(it, page) }
             } catch (_: IOException) {
                 // The app stopped reading: its answer says what it took.
+            } catch (_: Exception) {
+                // Android stopped the job: the closed write end ends the app's read, and so its call.
             }
         }
         val extras = Bundle().apply { putParcelable(Courier.PAGE, readEnd) }
@@ -295,6 +298,17 @@ class AndroidCouriers(
         null
     }
 
+    /** Writes [page] in pieces, with the check before each, so that a stop of the job ends a slow write too. */
+    private fun writeInPieces(out: OutputStream, page: ByteArray) {
+        var at = 0
+        while (at < page.size) {
+            beforeRead()
+            val piece = minOf(PAGE_PIECE_BYTES, page.size - at)
+            out.write(page, at, piece)
+            at += piece
+        }
+    }
+
     private fun closeQuietly(descriptor: ParcelFileDescriptor) {
         try {
             descriptor.close()
@@ -312,5 +326,7 @@ class AndroidCouriers(
         /** The largest list of streams that [StreamListLayout] takes. */
         const val MOST_LIST_BYTES = 9 + StreamListLayout.MOST_STREAMS * 73
 
+        /** One piece of a page that Sync writes to a data app's pipe. */
+        const val PAGE_PIECE_BYTES = 65_536
     }
 }

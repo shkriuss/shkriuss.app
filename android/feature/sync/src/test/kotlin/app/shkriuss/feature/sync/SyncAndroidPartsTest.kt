@@ -202,6 +202,24 @@ class SyncAndroidPartsTest {
         assertEquals(2, reads)
     }
 
+    @Test
+    fun aRunStoppedWhileAPageGoesThroughItsPipeWritesNoMoreOfIt() {
+        class Stopped : Exception()
+        val page = ByteArray(4 * 65_536)
+        var received = -1
+        val couriers = AndroidCouriers(app) { _, _, extras ->
+            // The data app reads the page to its end, as slowly as it likes.
+            val read = extras.getParcelable(Courier.PAGE, ParcelFileDescriptor::class.java)!!
+            received = ParcelFileDescriptor.AutoCloseInputStream(read).use { it.readBytes().size }
+            Bundle().apply { putString(Courier.RESULT, Courier.RESULT_DROPPED) }
+        }
+        // Android stops the job after the first piece of the page went into the pipe: the rest is not written.
+        var checks = 0
+        val stopping = couriers.checkingBeforeRead { if (++checks > 1) throw Stopped() }
+        assertEquals(CourierAnswer.Done(Imported.Dropped), stopping.import(water, context, page))
+        assertTrue("the app's read ends before the page does: $received", received in 0 until page.size)
+    }
+
     /** A courier provider of a data app in the tests, which says who it is. */
     class EchoCourier : ContentProvider() {
         override fun onCreate(): Boolean = true
