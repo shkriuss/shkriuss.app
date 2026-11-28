@@ -21,6 +21,9 @@ import app.shkriuss.core.sync.SyncStatus
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import kotlin.concurrent.thread
 
 /** What Sync passes with every courier call: the server ID, the epoch, the device ID and the server's current key ID. */
@@ -132,11 +135,12 @@ class ResolverCaller(private val context: Context) : CourierCaller {
 class AndroidCouriers(
     private val context: Context,
     private val beforeRead: () -> Unit = {},
+    private val mostCallMillis: Long = MOST_CALL_MILLIS,
     private val caller: CourierCaller = ResolverCaller(context),
 ) : Couriers {
     override fun find(): CourierApps = courierApps(context)
 
-    override fun checkingBeforeRead(check: () -> Unit): Couriers = AndroidCouriers(context, check, caller)
+    override fun checkingBeforeRead(check: () -> Unit): Couriers = AndroidCouriers(context, check, mostCallMillis, caller)
 
     override fun status(app: CourierApp, context: CourierContext): CourierAnswer<SyncStatus> = call(app, Courier.STATUS, context) { answer ->
         answer.getByteArray(Courier.BYTES)?.let(StatusLayout::read)
@@ -273,7 +277,7 @@ class AndroidCouriers(
         extras.putByteArray(Courier.EPOCH, context.epoch.toBytes())
         extras.putByteArray(Courier.DEVICE_ID, context.deviceId.toBytes())
         extras.putInt(Courier.KEY_ID, context.keyId.value)
-        val result = caller.call(app.packageName, method, extras) ?: return CourierAnswer.NoAnswer
+        val result = answerWithin(app.packageName, method, extras) ?: return CourierAnswer.NoAnswer
         return try {
             val refusal = result.getString(Courier.REFUSAL)
             if (refusal != null) {
@@ -284,6 +288,52 @@ class AndroidCouriers(
         } catch (_: RuntimeException) {
             // A bundle whose values are of other types, or that cannot be read.
             CourierAnswer.NoAnswer
+        }
+    }
+
+    /**
+     * The answer of one call, which runs in its own thread: a data app
+     * whose provider hangs must not hold the run, and with it every later
+     * one. Sync waits at most [mostCallMillis], with the check that Android
+     * has not stopped the job each second. A call given up on is no answer;
+     * it goes on until the app answers or its process ends, and the pipe of
+     * a late answer is closed.
+     */
+    private fun answerWithin(packageName: String, method: String, extras: Bundle): Bundle? {
+        val answer = CompletableFuture<Bundle?>()
+        thread(name = "sync-courier-call", isDaemon = true) {
+            val result = try {
+                caller.call(packageName, method, extras)
+            } catch (_: RuntimeException) {
+                null
+            }
+            if (!answer.complete(result)) result?.let(::closeDescriptorOf)
+        }
+        val giveUpAt = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(mostCallMillis)
+        var answered = false
+        try {
+            while (true) {
+                val left = TimeUnit.NANOSECONDS.toMillis(giveUpAt - System.nanoTime())
+                if (left <= 0) return null
+                try {
+                    val result = answer.get(minOf(STOP_CHECK_MILLIS, left), TimeUnit.MILLISECONDS)
+                    answered = true
+                    return result
+                } catch (_: TimeoutException) {
+                    beforeRead()
+                }
+            }
+        } finally {
+            // Given up, for the time or a stop of the job: an answer that came just then is closed here.
+            if (!answered && !answer.complete(null)) answer.getNow(null)?.let(::closeDescriptorOf)
+        }
+    }
+
+    private fun closeDescriptorOf(result: Bundle) {
+        try {
+            descriptor(result)?.let(::closeQuietly)
+        } catch (_: RuntimeException) {
+            // A bundle that cannot be read holds no pipe of ours to close.
         }
     }
 
@@ -328,5 +378,11 @@ class AndroidCouriers(
 
         /** One piece of a page that Sync writes to a data app's pipe. */
         const val PAGE_PIECE_BYTES = 65_536
+
+        /** The longest wait for the answer of one courier call: 5 minutes, as for a request to the server. */
+        const val MOST_CALL_MILLIS = 300_000L
+
+        /** How often a wait for an answer checks that Android has not stopped the job. */
+        const val STOP_CHECK_MILLIS = 1_000L
     }
 }

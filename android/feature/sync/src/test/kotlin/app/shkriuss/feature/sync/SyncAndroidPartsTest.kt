@@ -26,8 +26,10 @@ import app.shkriuss.core.sync.SendBlock
 import app.shkriuss.core.sync.SyncCounts
 import app.shkriuss.core.sync.SyncStatus
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -200,6 +202,38 @@ class SyncAndroidPartsTest {
         val stopping = couriers.checkingBeforeRead { if (++reads > 1) throw Stopped() }
         assertThrows(Stopped::class.java) { stopping.export(water, context, comparison = false, mostRecords = 10, mostBytes = 65_536) }
         assertEquals(2, reads)
+    }
+
+    @Test(timeout = 20_000)
+    fun aCourierCallThatDoesNotComeBackInTimeIsNoAnswerAndItsLateAnswerIsClosed() {
+        val release = CountDownLatch(1)
+        val answered = CountDownLatch(1)
+        val (read, write) = ParcelFileDescriptor.createPipe().let { it[0] to it[1] }
+        // A data app whose provider hangs, and answers with a pipe only after Sync gave up on it.
+        val couriers = AndroidCouriers(app, caller = { _, _, _ ->
+            release.await()
+            Bundle().apply { putParcelable(Courier.DESCRIPTOR, read) }.also { answered.countDown() }
+        }, mostCallMillis = 200)
+        assertEquals(CourierAnswer.NoAnswer, couriers.status(water, context))
+        release.countDown()
+        answered.await()
+        Thread.sleep(200)
+        assertFalse("the late answer's pipe is closed", read.fileDescriptor.valid())
+        write.close()
+    }
+
+    @Test(timeout = 20_000)
+    fun aStopOfTheJobEndsTheWaitForACourierCallThatHangs() {
+        class Stopped : Exception()
+        val release = CountDownLatch(1)
+        val couriers = AndroidCouriers(app, caller = { _, _, _ ->
+            release.await()
+            null
+        })
+        // Android stops the job while the call hangs: the run ends at the next check, within a second.
+        val stopping = couriers.checkingBeforeRead { throw Stopped() }
+        assertThrows(Stopped::class.java) { stopping.status(water, context) }
+        release.countDown()
     }
 
     @Test
