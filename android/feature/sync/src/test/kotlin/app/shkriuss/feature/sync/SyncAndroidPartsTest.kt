@@ -27,6 +27,7 @@ import app.shkriuss.core.sync.SyncCounts
 import app.shkriuss.core.sync.SyncStatus
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -220,6 +221,29 @@ class SyncAndroidPartsTest {
         Thread.sleep(200)
         assertFalse("the late answer's pipe is closed", read.fileDescriptor.valid())
         write.close()
+    }
+
+    @Test(timeout = 20_000)
+    fun anAppWhoseCallStillHangsGetsNoOtherCallUntilItComesBack() {
+        val release = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val couriers = AndroidCouriers(app, caller = { _, _, _ ->
+            if (calls.incrementAndGet() == 1) {
+                release.await()
+                finished.countDown()
+            }
+            null
+        }, mostCallMillis = 200)
+        assertEquals(CourierAnswer.NoAnswer, couriers.status(water, context))
+        // The next run, through its own copy of the couriers, starts no second call that would hang too.
+        assertEquals(CourierAnswer.NoAnswer, couriers.checkingBeforeRead { }.status(water, context))
+        assertEquals(1, calls.get())
+        release.countDown()
+        finished.await()
+        Thread.sleep(200)
+        couriers.status(water, context)
+        assertEquals("once it came back, the app is called again", 2, calls.get())
     }
 
     @Test(timeout = 20_000)

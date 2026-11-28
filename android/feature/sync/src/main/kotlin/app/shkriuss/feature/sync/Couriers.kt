@@ -22,6 +22,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlin.concurrent.thread
@@ -138,9 +139,13 @@ class AndroidCouriers(
     private val mostCallMillis: Long = MOST_CALL_MILLIS,
     private val caller: CourierCaller = ResolverCaller(context),
 ) : Couriers {
+    /** The apps whose call Sync gave up on and that has not come back yet. Every copy of these couriers shares it. */
+    private var hanging: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     override fun find(): CourierApps = courierApps(context)
 
-    override fun checkingBeforeRead(check: () -> Unit): Couriers = AndroidCouriers(context, check, mostCallMillis, caller)
+    override fun checkingBeforeRead(check: () -> Unit): Couriers =
+        AndroidCouriers(context, check, mostCallMillis, caller).also { it.hanging = hanging }
 
     override fun status(app: CourierApp, context: CourierContext): CourierAnswer<SyncStatus> = call(app, Courier.STATUS, context) { answer ->
         answer.getByteArray(Courier.BYTES)?.let(StatusLayout::read)
@@ -297,9 +302,11 @@ class AndroidCouriers(
      * one. Sync waits at most [mostCallMillis], with the check that Android
      * has not stopped the job each second. A call given up on is no answer;
      * it goes on until the app answers or its process ends, and the pipe of
-     * a late answer is closed.
+     * a late answer is closed. Until then that app gets no other call, so
+     * that calls which hang do not pile up, one thread each run.
      */
     private fun answerWithin(packageName: String, method: String, extras: Bundle): Bundle? {
+        if (packageName in hanging) return null
         val answer = CompletableFuture<Bundle?>()
         thread(name = "sync-courier-call", isDaemon = true) {
             val result = try {
@@ -307,7 +314,10 @@ class AndroidCouriers(
             } catch (_: RuntimeException) {
                 null
             }
-            if (!answer.complete(result)) result?.let(::closeDescriptorOf)
+            if (!answer.complete(result)) {
+                result?.let(::closeDescriptorOf)
+                hanging.remove(packageName)
+            }
         }
         val giveUpAt = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(mostCallMillis)
         var answered = false
@@ -324,8 +334,15 @@ class AndroidCouriers(
                 }
             }
         } finally {
-            // Given up, for the time or a stop of the job: an answer that came just then is closed here.
-            if (!answered && !answer.complete(null)) answer.getNow(null)?.let(::closeDescriptorOf)
+            if (!answered) {
+                // Given up, for the time or a stop of the job: the app waits until this call comes back.
+                hanging.add(packageName)
+                if (!answer.complete(null)) {
+                    // It came back just then: it is closed here.
+                    hanging.remove(packageName)
+                    answer.getNow(null)?.let(::closeDescriptorOf)
+                }
+            }
         }
     }
 
