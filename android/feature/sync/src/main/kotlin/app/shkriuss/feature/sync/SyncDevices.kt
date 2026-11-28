@@ -19,13 +19,13 @@ import java.text.Collator
 internal class DeviceList(private val store: SyncStateStore, private val server: SyncServer, private val clock: Clock) {
     /**
      * The list. [revision] is the one `heads` named, or null when the list
-     * is read without it. [beforeRequest] runs before each request: a run
-     * ends there when Android stopped its job. Throws [EndRun] for an
-     * answer that ends it.
+     * is read without it. [before] is the stored revision before `heads`
+     * or this read: one that a device action writes meanwhile is newer, and
+     * stays. [beforeRequest] runs before each request: a run ends there
+     * when Android stopped its job. Throws [EndRun] for an answer that ends
+     * it.
      */
-    fun read(session: Session, revision: Long?, beforeRequest: () -> Unit = {}): List<ListedDevice> {
-        // The revision before this read: one that a device action writes meanwhile is newer, and stays.
-        val before = store.now().revision
+    fun read(session: Session, revision: Long?, before: Long = store.now().revision, beforeRequest: () -> Unit = {}): List<ListedDevice> {
         beforeRequest()
         val devices = SyncRun.valueOf(server.devices(session))
         passed(session)
@@ -311,9 +311,11 @@ class SyncDevices(
  * Forgets the server, for **Leave**, **Join again** and **Join another
  * server**: `stage` 0 and the server's values go in one write, then the
  * works are cancelled and the device key and the name key are deleted.
- * The setting, the addresses whose setup code waits to be deleted, and an
- * unread close stay. Only a state that [onlyIf] takes is forgotten; false
- * when it did not take it, and nothing changed.
+ * The setting, the addresses whose setup code waits to be deleted, and
+ * the unread dialog of a close that ended stay. A close that got no answer
+ * goes with its join, so that no start sends it to another server. Only a
+ * state that [onlyIf] takes is forgotten; false when it did not take it,
+ * and nothing changed.
  */
 internal fun forgetServer(store: SyncStateStore, keys: SyncKeys, scheduler: Scheduler, onlyIf: (SyncState) -> Boolean = { true }): Boolean {
     var alias: Int? = null
@@ -324,7 +326,8 @@ internal fun forgetServer(store: SyncStateStore, keys: SyncKeys, scheduler: Sche
         } else {
             alias = it.deviceAlias
             forgot = true
-            SyncState(closing = it.closing, deleteSetupCode = it.deleteSetupCode, filesOnMobile = it.filesOnMobile)
+            val closeEnded = it.stage == Stage.STOPPED && it.stop == Stop.CLOSED
+            SyncState(closing = it.closing && closeEnded, deleteSetupCode = it.deleteSetupCode, filesOnMobile = it.filesOnMobile)
         }
     }
     if (!forgot) return false

@@ -74,6 +74,19 @@ class SyncServicesTest {
     }
 
     @Test
+    fun thePeriodicWorkIsAskedForOnlyWhileThePhoneIsStillJoinedAsTheStartReadIt() {
+        store.update { joinedState(keys, server, clock) }
+        val read = store.now()
+        // A Leave after the start read the state, and before it asked for the periodic work.
+        forgetServer(store, keys.sync.crypto.sync, scheduler)
+        services.schedulePeriodicWhileJoinedAs(read)
+        assertEquals(0, scheduler.periodic)
+        store.update { read }
+        services.schedulePeriodicWhileJoinedAs(read)
+        assertEquals(1, scheduler.periodic)
+    }
+
+    @Test
     fun aJoinedPhoneThatLostItsKeysStops() {
         store.update { joinedState(keys, server, clock) }
         keys.sync.crypto.sync.deleteNameKey()

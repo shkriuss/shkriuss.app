@@ -271,7 +271,9 @@ Cloudflare dashboard. That removes your data from the server.", with
 next start until it is read. A close that gets no answer, or that Sync
 stops before its request leaves, keeps `closing` on a joined phone:
 each start of Sync sends `account/delete` again, for the same join,
-until `00` or `06` comes. Until then sync goes on.
+until `00` or `06` comes. Until then sync goes on. A Leave ends such a
+close, and a new address starts a join with no close, so a close never
+goes to another server.
 
 The buttons of the two code screens, and **Remove**, **Leave**,
 **Leave anyway** and **Close the server**, ignore a tap that comes

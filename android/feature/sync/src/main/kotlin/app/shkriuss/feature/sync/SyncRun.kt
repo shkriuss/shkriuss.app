@@ -277,15 +277,17 @@ class SyncRun(
         private fun readHeads(): Heads {
             // `heads` has no size to halve: a lack of CPU time or a 0C ends the run, as any other failed request does.
             checkStop()
+            // The revision before `heads`: one that Rename or Remove writes meanwhile is newer, no put-back, and stays.
+            val before = store.now().revision
             val heads = valueOf(server.heads(session))
             passed()
             this.heads = heads
             val state = store.now()
-            val putBack = heads.revision < state.revision
+            val putBack = heads.revision < before
             // A list read before the put-back was found does not count: Devices must show one read after it.
             if (putBack) write { it.copy(putBack = true, devicesAt = null) }
-            if (heads.revision != state.revision || !sameUtcDay(state.devicesAt, clock.nowMillis())) {
-                DeviceList(store, server, clock).read(session, heads.revision, ::checkStop)
+            if (heads.revision != before || !sameUtcDay(state.devicesAt, clock.nowMillis())) {
+                DeviceList(store, server, clock).read(session, heads.revision, before, ::checkStop)
             }
             return heads
         }

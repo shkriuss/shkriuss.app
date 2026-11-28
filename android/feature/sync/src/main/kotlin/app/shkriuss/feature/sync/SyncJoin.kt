@@ -186,7 +186,8 @@ class SyncJoin(
                     changed = true
                     return@update state
                 }
-                val kept = if (sameServer) state else SyncState(closing = state.closing, deleteSetupCode = state.deleteSetupCode, filesOnMobile = state.filesOnMobile)
+                // A new join starts with no close: a close belongs to the join it was made in.
+                val kept = if (sameServer) state else SyncState(deleteSetupCode = state.deleteSetupCode, filesOnMobile = state.filesOnMobile)
                 kept.copy(
                     stage = Stage.JOINING,
                     stop = null,

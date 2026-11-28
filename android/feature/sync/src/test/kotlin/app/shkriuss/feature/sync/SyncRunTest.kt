@@ -168,6 +168,20 @@ class SyncRunTest {
     }
 
     @Test
+    fun aRevisionThatADeviceActionWritesWhileHeadsIsOnItsWayIsNoPutBackAndStays() {
+        joined()
+        run()
+        // Another device changed the list, so the run reads it.
+        server.revision = store.now().revision + 1
+        val newer = server.revision + 1
+        // While `heads` is on its way, Rename on this phone writes the revision its answer gave.
+        server.onRequest = { path -> if (path == "/v1/heads") store.update { it.copy(revision = newer) } }
+        run()
+        assertEquals(newer, store.now().revision)
+        assertFalse("no put-back", store.now().putBack)
+    }
+
+    @Test
     fun theDaysLimitStopsEveryRequestUntilMidnightUtc() {
         joined()
         run()

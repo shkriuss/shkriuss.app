@@ -47,6 +47,14 @@ class SyncJoinTest {
     }
 
     @Test
+    fun aNewJoinStartsWithNoClose() {
+        // The dialog of an earlier server's close is unread: a new address starts a join that owes no close.
+        store.update { SyncState(closing = true) }
+        assertEquals(AddressStep.Ready(hasAccount = true), join.enterAddress("sync.example.workers.dev"))
+        assertFalse(store.now().closing)
+    }
+
+    @Test
     fun theAddressStepSaysWhatIsWrongBeforeAnyKeyIsMade() {
         assertEquals(AddressStep.NotAnAddress, join.enterAddress("http://sync.example.workers.dev"))
         server.clockOffset = 7 * 60 * 1000L

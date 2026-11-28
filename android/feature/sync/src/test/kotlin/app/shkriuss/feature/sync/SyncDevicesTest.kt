@@ -251,6 +251,22 @@ class SyncDevicesTest {
     }
 
     @Test
+    fun aCloseThatGotNoAnswerGoesWithItsServerAndOneThatEndedKeepsItsDialog() {
+        joined()
+        server.unreachable = true
+        assertEquals(DeviceAnswer.Unreachable, devices.close())
+        assertTrue(store.now().closing)
+        assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = true))
+        assertFalse("no start sends that close to the next server", store.now().closing)
+
+        server.unreachable = false
+        joined()
+        assertEquals(DeviceAnswer.Done(Unit), devices.close())
+        forgetServer(store, keys.sync.crypto.sync, scheduler)
+        assertTrue("the dialog of a close that ended shows until OK", store.now().closing)
+    }
+
+    @Test
     fun aCloseWhoseAnswerWasLostEndsAtTheNext06() {
         joined()
         server.serverState = ServerState.CLOSED

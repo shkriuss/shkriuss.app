@@ -94,11 +94,23 @@ class SyncServices(
                 // A close that got no answer goes again. Until one comes, sync goes on as before.
                 state.closing -> {
                     devices.closeAgain(state)
-                    if (store.now().stage == Stage.JOINED) scheduler.schedulePeriodic()
+                    schedulePeriodicWhileJoinedAs(state)
                 }
-                else -> scheduler.schedulePeriodic()
+                else -> schedulePeriodicWhileJoinedAs(state)
             }
             Stage.STOPPED -> if (state.stop == Stop.UPDATE_SYNC || state.stop == Stop.UPDATE_SERVER) checkVersion()
+        }
+    }
+
+    /**
+     * Asks for the periodic work while the phone is still joined as [state],
+     * under the store's lock: a Leave or a stop, which cancel the work after
+     * their write, come before this or after it, never in between.
+     */
+    internal fun schedulePeriodicWhileJoinedAs(state: SyncState) {
+        store.update {
+            if (it.stage == Stage.JOINED && it.isSameDeviceAs(state)) scheduler.schedulePeriodic()
+            it
         }
     }
 
