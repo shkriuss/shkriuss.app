@@ -317,8 +317,11 @@ internal object ServerLayouts {
     /** The page of a fetch: the whole answer, which [Page.read] reads from its byte `00` on. */
     fun page(bytes: ByteArray): ServerAnswer<FetchedPage> {
         if (bytes.isNotEmpty() && bytes[0].toInt() == DONE) {
-            // A cut page ends at its last record: Through is that record's number (sync-protocol.md, "Fetch", point 2).
-            return Page.read(bytes)?.takeIf { !it.more || it.records.lastOrNull()?.number == it.through }
+            // Every page ends at its last record. A cut page's Through is that record's number ("Fetch", point 2). An
+            // uncut page holds every record above Since, and its Through is the head, which is always the number of
+            // the last record stored ("Send", point 3). So it is that of its last record too, or Since when it holds
+            // none. A page that moves past records it does not hold would make the app skip them.
+            return Page.read(bytes)?.takeIf { it.through == (it.records.lastOrNull()?.number ?: it.since) }
                 ?.let { ServerAnswer.Done(FetchedPage(bytes, it)) } ?: ServerAnswer.Broken
         }
         return answer(bytes) { null }

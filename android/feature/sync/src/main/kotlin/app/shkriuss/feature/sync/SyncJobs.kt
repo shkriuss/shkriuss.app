@@ -59,7 +59,7 @@ class JobSchedulerScheduler(context: Context) : Scheduler {
             jobs.cancel(PERIODIC_JOB)
             jobs.cancel(SOON_JOB)
         } catch (_: RuntimeException) {
-            // A job that runs once more meets the stopped state and does nothing.
+            // A job that runs once more meets the stopped state and does nothing, and the next start cancels again.
         }
     }
 

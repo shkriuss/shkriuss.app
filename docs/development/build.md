@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 9 test classes with 218 tests. They use real keys
+- `feature/sync` has 9 test classes with 219 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -900,7 +900,8 @@ second build must write the same mapping file, or the release stops. See
   - `SyncServerTest`: every refusal with its own layout, broken answers,
     the headers of a signed request, a `04` sent once more, Cloudflare's
     answers, a certificate for another name, times and versions outside
-    their limits, a page, also a cut one, which ends at its last record,
+    their limits, a page, cut or whole, which ends at its last record, or
+    at Since when it holds none,
     the head after a batch, the devices, also their times, the file
     calls, and the deadline that cuts a request that takes too long.
   - `SyncJoinTest`, `SyncDevicesTest` and `SyncServicesTest`: each join
@@ -920,7 +921,8 @@ second build must write the same mapping file, or the release stops. See
     an action that answers a lower revision, which keeps the higher one,
     a server put back between two removals of a list, whose highest
     revision stays,
-    the order of the rows of Devices, the checks at each start, also a
+    the order of the rows of Devices, the checks at each start, also the
+    cancel of the jobs of a phone that is not joined, a
     close that got no answer, which goes again until the server answers,
     and goes with its server at a Leave or a new address, a Leave while a
     close is on its way, which waits for it, the periodic

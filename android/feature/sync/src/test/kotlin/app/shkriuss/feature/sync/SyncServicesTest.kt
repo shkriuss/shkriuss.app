@@ -87,6 +87,16 @@ class SyncServicesTest {
     }
 
     @Test
+    fun aStartCancelsTheJobsOfAPhoneThatIsNotJoinedAndKeepsThoseOfAJoinedOne() {
+        // A cancel that Android refused, after a Leave, is tried again at the next start.
+        services.startChecks()
+        assertEquals(1, scheduler.cancels)
+        store.update { joinedState(keys, server, clock) }
+        services.startChecks()
+        assertEquals("a joined phone keeps its jobs", 1, scheduler.cancels)
+    }
+
+    @Test
     fun aJoinedPhoneThatLostItsKeysStops() {
         store.update { joinedState(keys, server, clock) }
         keys.sync.crypto.sync.deleteNameKey()

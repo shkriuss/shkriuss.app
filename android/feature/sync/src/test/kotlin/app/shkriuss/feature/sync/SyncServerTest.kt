@@ -92,14 +92,18 @@ class SyncServerTest {
     }
 
     @Test
-    fun aCutPageEndsAtItsLastRecordAndABatchAnswerEndsAtItsLastStoredRecord() {
+    fun everyPageEndsAtItsLastRecordAndABatchAnswerEndsAtItsLastStoredRecord() {
         val record = Bytes().bytes(id(5)).i64(6).i32(60).bytes(blob(KeyId(1), 1)).done()
         fun page(through: Long, more: Int, records: Int) =
             Bytes().u8(0).bytes(id(2)).i64(4).i64(through).u8(more).i32(records).bytes(if (records == 1) record else ByteArray(0)).done()
         assertTrue(ServerLayouts.page(page(6, 1, 1)) is ServerAnswer.Done)
-        assertTrue("a whole page ends at the head", ServerLayouts.page(page(8, 0, 1)) is ServerAnswer.Done)
         assertEquals("a cut page whose Through is above its last record", ServerAnswer.Broken, ServerLayouts.page(page(8, 1, 1)))
         assertEquals("a cut page with no record", ServerAnswer.Broken, ServerLayouts.page(page(8, 1, 0)))
+        // A whole page ends at the head, which is the number of the last record stored.
+        assertTrue("a whole page ends at its last record", ServerLayouts.page(page(6, 0, 1)) is ServerAnswer.Done)
+        assertTrue("a whole page with no record stays at Since", ServerLayouts.page(page(4, 0, 0)) is ServerAnswer.Done)
+        assertEquals("a whole page whose Through is above its last record", ServerAnswer.Broken, ServerLayouts.page(page(8, 0, 1)))
+        assertEquals("a whole page with no record that moves past Since", ServerAnswer.Broken, ServerLayouts.page(page(8, 0, 0)))
 
         fun sent(after: Long, vararg numbers: Long?): ByteArray {
             val out = Bytes().u8(0).bytes(id(2)).i64(4).i64(after).i32(numbers.size)

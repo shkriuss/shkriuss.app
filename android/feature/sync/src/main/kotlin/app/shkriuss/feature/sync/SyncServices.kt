@@ -62,8 +62,8 @@ class SyncServices(
      * device keys that the state does not name go, a join left for a day
      * is cancelled, a join whose `enrol` was sent asks the server, a joined
      * phone checks its keys, sends a close that got no answer again and
-     * asks for its periodic work again, and a phone stopped for a version
-     * reads `info` again.
+     * asks for its periodic work again, a phone that is not joined has its
+     * jobs cancelled, and a phone stopped for a version reads `info` again.
      */
     fun start() {
         scope.launch {
@@ -79,6 +79,11 @@ class SyncServices(
 
     internal fun startChecks() {
         join.cleanUpKeys()
+        // Only a joined phone keeps its jobs: a cancel that Android refused, after a Leave or a stop, is tried again.
+        store.update {
+            if (it.stage != Stage.JOINED) scheduler.cancel()
+            it
+        }
         val state = store.now()
         val now = clock.nowMillis()
         when (state.stage) {
@@ -172,7 +177,8 @@ class SyncServices(
                     .also { joined = true }
             }
         }
-        if (joined) scheduler.schedulePeriodic()
+        // Only while the phone is still the join this check read: a Leave just then gets no periodic job after it.
+        if (joined) schedulePeriodicWhile(store, scheduler) { it.address == address && it.deviceId == state.deviceId }
     }
 
     /**
