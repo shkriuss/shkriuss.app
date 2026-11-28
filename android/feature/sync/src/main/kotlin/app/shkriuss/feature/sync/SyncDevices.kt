@@ -219,11 +219,24 @@ class SyncDevices(
                 it
             }
         }
-        if (marked) {
-            when (val answer = server.deleteAccount(session)) {
-                is ServerAnswer.Done, ServerAnswer.Closed -> problems.stop(Stop.CLOSED, session)
-                else -> SyncRun.fail(answer)
-            }
+        if (marked) deleteAccount(session)
+    }
+
+    /**
+     * At a start that finds `closing` set on a joined phone, the close of
+     * [madeIn] got no answer, or Sync stopped before its request left:
+     * `account/delete` goes again, for the same join, until the server
+     * answers `00` or `06` (docs/apps/sync/spec.md, "If Sync stops in
+     * between").
+     */
+    fun closeAgain(madeIn: SyncState): DeviceAnswer<Unit> = withSession(madeIn) { session ->
+        if (store.now().let { it.closing && it.isJoinedWith(session) }) deleteAccount(session)
+    }
+
+    private fun deleteAccount(session: Session) {
+        when (val answer = server.deleteAccount(session)) {
+            is ServerAnswer.Done, ServerAnswer.Closed -> problems.stop(Stop.CLOSED, session)
+            else -> SyncRun.fail(answer)
         }
     }
 

@@ -25,7 +25,9 @@ Not released yet.
     00:00 UTC after the server's limit for the day, every 4 hours after
     three runs that could not reach the server, and a full server;
   - the list of devices, a new name for this phone, removing a device,
-    a code to add a device, leaving the server and closing it.
+    a code to add a device, leaving the server and closing it. A close
+    that got no answer goes again each time Sync starts, until the
+    server answers.
 - Sync talks only to the server you type: over HTTPS, with the
   authorities built into Android, no redirect, and one `User-Agent` for
   every phone.

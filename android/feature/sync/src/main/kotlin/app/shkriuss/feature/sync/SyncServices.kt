@@ -61,8 +61,9 @@ class SyncServices(
      * screen (docs/apps/sync/spec.md, "Stopped between two writes"): the
      * device keys that the state does not name go, a join left for a day
      * is cancelled, a join whose `enrol` was sent asks the server, a joined
-     * phone checks its keys and asks for its periodic work again, and a
-     * phone stopped for a version reads `info` again.
+     * phone checks its keys, sends a close that got no answer again and
+     * asks for its periodic work again, and a phone stopped for a version
+     * reads `info` again.
      */
     fun start() {
         scope.launch {
@@ -87,8 +88,16 @@ class SyncServices(
                 if (since == null || since > now || now - since >= SyncJoin.JOIN_LIFE_MILLIS) join.cancelStale(state)
             }
             Stage.ENROL_SENT -> join.checkSentEnrol()
-            // Only the state that was read: a Leave or a new join meanwhile, which deletes the keys, is kept.
-            Stage.JOINED -> if (keysLost(state)) problems.stop(Stop.KEYS_GONE, onlyIf = { it.isSameDeviceAs(state) }) else scheduler.schedulePeriodic()
+            Stage.JOINED -> when {
+                // Only the state that was read: a Leave or a new join meanwhile, which deletes the keys, is kept.
+                keysLost(state) -> problems.stop(Stop.KEYS_GONE, onlyIf = { it.isSameDeviceAs(state) })
+                // A close that got no answer goes again. Until one comes, sync goes on as before.
+                state.closing -> {
+                    devices.closeAgain(state)
+                    if (store.now().stage == Stage.JOINED) scheduler.schedulePeriodic()
+                }
+                else -> scheduler.schedulePeriodic()
+            }
             Stage.STOPPED -> if (state.stop == Stop.UPDATE_SYNC || state.stop == Stop.UPDATE_SERVER) checkVersion()
         }
     }

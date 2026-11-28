@@ -53,6 +53,27 @@ class SyncServicesTest {
     }
 
     @Test
+    fun aCloseThatGotNoAnswerIsSentAgainAtStartUntilTheServerAnswers() {
+        // Sync stopped after `closing` was written, before `account/delete` left.
+        store.update { joinedState(keys, server, clock).copy(closing = true) }
+        server.unreachable = true
+        services.startChecks()
+        assertEquals(listOf("/v1/account/delete"), server.paths())
+        assertEquals("sync goes on until an answer comes", Stage.JOINED, store.now().stage)
+        assertTrue(store.now().closing)
+        assertEquals(1, scheduler.periodic)
+
+        server.unreachable = false
+        server.requests.clear()
+        services.startChecks()
+        assertEquals(listOf("/v1/account/delete"), server.paths())
+        assertEquals(ServerState.CLOSED, server.serverState)
+        assertEquals(Stop.CLOSED, store.now().stop)
+        assertTrue("the dialog of a close shows until OK", store.now().closing)
+        assertEquals("no periodic work for a closed server", 1, scheduler.periodic)
+    }
+
+    @Test
     fun aJoinedPhoneThatLostItsKeysStops() {
         store.update { joinedState(keys, server, clock) }
         keys.sync.crypto.sync.deleteNameKey()

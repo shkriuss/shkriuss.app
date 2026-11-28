@@ -268,7 +268,10 @@ or a later `06` while `closing` is set, ends the close: "The server is
 closed. Now delete the Worker, its database and its bucket in the
 Cloudflare dashboard. That removes your data from the server.", with
 **OK**. `closing` stays until **OK**, so the dialog shows again at the
-next start until it is read.
+next start until it is read. A close that gets no answer, or that Sync
+stops before its request leaves, keeps `closing` on a joined phone:
+each start of Sync sends `account/delete` again, for the same join,
+until `00` or `06` comes. Until then sync goes on.
 
 The buttons of the two code screens, and **Remove**, **Leave**,
 **Leave anyway** and **Close the server**, ignore a tap that comes
@@ -464,7 +467,7 @@ so after a stop Sync does the step again.
 | Rename | `devices/name`; `name`, `revision` | The next list takes the name from the server. |
 | Remove a device | The ID into `removed`, before the request; `devices/remove`; `revision` | The ID is kept either way. If the request did not reach the server, the next read of the list finds the device in and removes it again. |
 | Leave | `devices/remove` of this phone; `stage` 0 and the server's values gone; then the keys | Before `stage` 0, the next request gets `03`. After it, the next start deletes the keys that no state names. |
-| Close | `closing`; `account/delete`; `stage` 4, `stop` 3; the dialog of a close; `closing` gone at **OK** | The next request gets `06`. With `closing` set, that ends the close, and the dialog shows until **OK**. |
+| Close | `closing`; `account/delete`; `stage` 4, `stop` 3; the dialog of a close; `closing` gone at **OK** | At `stage` 3 with `closing` set, the next start sends `account/delete` again. Its `00`, or a `06` to it or to the next request, ends the close, and the dialog shows until **OK**. |
 | A run, for one app | `poked` cleared; the protocol's steps; `head`, `good`, `on`, `work` of the app; at the end of a run that worked, `syncedAt` | The next run serves it again. |
 | The list of devices | `devices/remove` for each removed ID that is in again; `removed`, `revision`, `devicesAt`, `putBack` | The next read does it again. |
 
@@ -598,7 +601,7 @@ networks, long transfers and notification. The owner asked this page to
 say, for every value and action, its limits and what happens when Sync
 stops between two writes, a write fails, a press comes twice or late,
 and the clock or the time zone changes
-([When things go wrong](#when-things-go-wrong)). And ten answers:
+([When things go wrong](#when-things-go-wrong)). And eleven answers:
 
 1. Records go on any network. File chunks only on an unmetered network,
    unless **Files on mobile data** is on. It is off at first. So a
@@ -630,6 +633,9 @@ and the clock or the time zone changes
     has not joined, since Sync cannot tell it from a new phone. The join
     steps then open, and the old entry stays on the server until
     another device removes it.
+11. A close that got no answer, or that Sync stopped before its request
+    left, is sent again at each start of Sync, for the same join, until
+    the server answers `00` or `06`. Until then sync goes on.
 
 The rest is in
 [sync-protocol.md](../../architecture/sync-protocol.md#decided-by-the-owner).
