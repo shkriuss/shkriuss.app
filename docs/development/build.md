@@ -835,14 +835,15 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 9 test classes with 213 tests. They use real keys
+- `feature/sync` has 9 test classes with 215 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
   (`FakeDataApp`):
   - `SyncRunTest`: a quiet run, a first status of the day that failed or
     named another version, which is asked again, the fetch of every
-    page, a poke, also one whose status does not come or whose run stops
+    page, a poke, also one of an app that cannot be called, which becomes
+    work and makes no job run again, one whose status does not come or whose run stops
     first, which stays as work, an app that cannot be called in the
     first run of a day, which gets the day's check once it can be, an
     app whose name is longer than an app name, which is left out, a
@@ -917,6 +918,8 @@ second build must write the same mapping file, or the release stops. See
     read, which stays,
     a Remove after a Leave, which marks and sends nothing,
     an action that answers a lower revision, which keeps the higher one,
+    a server put back between two removals of a list, whose highest
+    revision stays,
     the order of the rows of Devices, the checks at each start, also a
     close that got no answer, which goes again until the server answers,
     and goes with its server at a Leave or a new address, the periodic

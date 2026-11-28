@@ -35,7 +35,8 @@ internal class DeviceList(private val store: SyncStateStore, private val server:
         var latest = revision ?: state.revision
         inAgain.forEach {
             beforeRequest()
-            latest = SyncRun.valueOf(server.removeDevice(session, it.id))
+            // The highest revision of these removals: one put back between two of them is still found at the next `heads`.
+            latest = maxOf(latest, SyncRun.valueOf(server.removeDevice(session, it.id)))
             passed(session)
         }
         val newlyRemoved = devices.filter { it.removed && it.id.hex != thisPhone }.map { it.id.hex }

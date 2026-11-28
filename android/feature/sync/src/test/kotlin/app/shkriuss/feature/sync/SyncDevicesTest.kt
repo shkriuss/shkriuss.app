@@ -267,6 +267,21 @@ class SyncDevicesTest {
     }
 
     @Test
+    fun theHighestRevisionOfTheRemovalsInAListStaysWhenTheServerIsPutBackBetweenThem() {
+        joined()
+        server.devices += FakeDevice(syncId(0x66), ByteArray(65) { 3 }, removed = false, addedAt = 2, sealedName = ByteArray(60))
+        server.devices += FakeDevice(syncId(0x67), ByteArray(65) { 4 }, removed = false, addedAt = 3, sealedName = ByteArray(60))
+        store.update { it.copy(removed = setOf(syncId(0x66).hex, syncId(0x67).hex)) }
+        server.revision = 10
+        // The server is put back to revision 1 between the two removals.
+        var removals = 0
+        server.onRequest = { path -> if (path == "/v1/devices/remove" && ++removals == 2) server.revision = 1 }
+        assertTrue(devices.list("Unknown") is DeviceAnswer.Done)
+        assertEquals(2, removals)
+        assertEquals("the next heads finds the put-back", 11L, store.now().revision)
+    }
+
+    @Test
     fun aCloseWhoseAnswerWasLostEndsAtTheNext06() {
         joined()
         server.serverState = ServerState.CLOSED

@@ -182,6 +182,17 @@ class SyncRunTest {
     }
 
     @Test
+    fun aPokeOfAnAppThatCannotBeCalledBecomesWorkAndMakesNoJobRunAgain() {
+        joined()
+        run()
+        // Tasks poked, and was then uninstalled, or cannot be called while it is updated.
+        store.update { state -> state.withApp("tasks") { it.copy(poked = true) } }
+        assertEquals(RunEnd.WORKED, run())
+        assertFalse("the job does not run again for it", runsAgain(RunEnd.WORKED, store.now()))
+        assertTrue("it is served once it can be called", store.now().app("tasks").work)
+    }
+
+    @Test
     fun theDaysLimitStopsEveryRequestUntilMidnightUtc() {
         joined()
         run()

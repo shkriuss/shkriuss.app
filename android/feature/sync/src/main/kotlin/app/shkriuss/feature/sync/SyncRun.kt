@@ -222,6 +222,15 @@ class SyncRun(
             if (firstOfDay && uncallable.isNotEmpty()) {
                 write { state -> uncallable.fold(state) { marked, app -> marked.withApp(app.name.value) { it.copy(work = true) } } }
             }
+            // A poke of an app that cannot be called now, or that is gone, becomes work: it is served once it can be
+            // called, and it does not make the job run again and again (runsAgain).
+            val callable = apps.map { it.name.value }.toSet()
+            if (store.now().apps.any { (name, app) -> app.poked && name !in callable }) {
+                write { state ->
+                    state.apps.filter { (name, app) -> app.poked && name !in callable }.keys
+                        .fold(state) { marked, name -> marked.withApp(name) { it.copy(poked = false, work = true) } }
+                }
+            }
             val epochMoved = start.epoch != heads.epoch
             // Each app learns the server's current key ID from Sync's calls (sync-protocol.md, "A new recovery key"),
             // so a new one reaches every app, as a new epoch does.
