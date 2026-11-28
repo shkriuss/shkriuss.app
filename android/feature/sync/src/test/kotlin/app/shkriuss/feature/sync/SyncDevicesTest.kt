@@ -2,6 +2,7 @@ package app.shkriuss.feature.sync
 
 import app.shkriuss.core.crypto.DeviceId
 import app.shkriuss.core.crypto.NameKeyState
+import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.testing.TestClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,6 +76,42 @@ class SyncDevicesTest {
         devices.list(UNREADABLE)
         assertTrue("the next read of the list removes it", lost.removed)
         assertTrue(store.now().putBack)
+    }
+
+    @Test
+    fun aListThatFindsOneRemovedDeviceTooManyAfterARemoveMeanwhileIsAFault() {
+        joined()
+        // Sync keeps one ID fewer than it can. One of them is in again on the server, and one more device is removed there.
+        store.update { it.copy(removed = (1 until SyncState.MOST_REMOVED).map { number -> "%032x".format(number) }.toSet()) }
+        server.devices += FakeDevice(SyncId.ofHex("%032x".format(1))!!, ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))
+        server.devices += FakeDevice(syncId(0x77), ByteArray(65), removed = true, addedAt = 2, sealedName = ByteArray(60))
+        // Another Remove adds the last ID that Sync keeps while the removal of the list is on its way.
+        var acted = false
+        server.onRequest = { path ->
+            if (path == "/v1/devices/remove" && !acted) {
+                acted = true
+                store.update { it.copy(removed = it.removed + syncId(0x78).hex) }
+            }
+        }
+        assertEquals(DeviceAnswer.Problem, devices.list(UNREADABLE))
+        assertTrue("more removed devices than Sync keeps", store.now().fault)
+    }
+
+    @Test
+    fun aRevisionThatADeviceActionWroteWhileTheListWasReadStays() {
+        joined()
+        server.devices += FakeDevice(syncId(0x79), ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))
+        store.update { it.copy(removed = setOf(syncId(0x79).hex)) }
+        // A Rename passes while the removal of the list is on its way, and keeps a newer revision.
+        var acted = false
+        server.onRequest = { path ->
+            if (path == "/v1/devices/remove" && !acted) {
+                acted = true
+                store.update { it.copy(revision = 99) }
+            }
+        }
+        assertTrue(devices.list(UNREADABLE) is DeviceAnswer.Done)
+        assertEquals("the newer revision stays, so a put-back to the older one is found", 99, store.now().revision)
     }
 
     @Test

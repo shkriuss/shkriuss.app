@@ -24,6 +24,8 @@ internal class DeviceList(private val store: SyncStateStore, private val server:
      * answer that ends it.
      */
     fun read(session: Session, revision: Long?, beforeRequest: () -> Unit = {}): List<ListedDevice> {
+        // The revision before this read: one that a device action writes meanwhile is newer, and stays.
+        val before = store.now().revision
         beforeRequest()
         val devices = SyncRun.valueOf(server.devices(session))
         passed(session)
@@ -38,15 +40,24 @@ internal class DeviceList(private val store: SyncStateStore, private val server:
         }
         val newlyRemoved = devices.filter { it.removed && it.id.hex != thisPhone }.map { it.id.hex }
         if ((state.removed + newlyRemoved).size > SyncState.MOST_REMOVED) throw EndRun(Reason.Fault)
+        var full = false
         store.update {
-            // From the state as it is now: an ID that Remove added meanwhile stays.
+            // From the state as it is now: an ID that Remove added meanwhile stays, and counts against the limit too.
             val removed = it.removed + newlyRemoved
-            if (!it.isJoinedWith(session) || removed.size > SyncState.MOST_REMOVED) {
-                it
-            } else {
-                it.copy(removed = removed, revision = latest, devicesAt = clock.nowMillis(), putBack = it.putBack || inAgain.isNotEmpty())
+            when {
+                !it.isJoinedWith(session) -> it
+                removed.size > SyncState.MOST_REMOVED -> it.also { full = true }
+                else -> it.copy(
+                    removed = removed,
+                    // A put-back found by `heads` lowers the revision, but not past one that a device action wrote meanwhile.
+                    revision = if (it.revision == before) latest else maxOf(it.revision, latest),
+                    devicesAt = clock.nowMillis(),
+                    putBack = it.putBack || inAgain.isNotEmpty(),
+                )
             }
         }
+        // More removed devices than Sync keeps: a fault (spec, Problems), also when a Remove meanwhile made them so.
+        if (full) throw EndRun(Reason.Fault)
         return devices.map { device -> if (device.id in inAgain.map { it.id }) device.asRemoved() else device }
     }
 
