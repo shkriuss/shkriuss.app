@@ -469,7 +469,8 @@ class SyncJoin(
             )
         } ?: return EnrolStep.NotSaved
         if (!applied) return EnrolStep.Changed
-        scheduler.schedulePeriodic()
+        // Only while the phone is still this join: a cancel or a Leave meanwhile gets no periodic job after it.
+        schedulePeriodicWhile(store, scheduler) { mark.isJoinOf(it) }
         return EnrolStep.Joined(showedSetupCode = showed)
     }
 
@@ -523,7 +524,10 @@ class SyncJoin(
 
     /** Which join a request was sent for: an answer that comes later counts only for the same join. */
     private class JoinMark(val serverId: SyncId?, val address: String?, val alias: Int?, val deviceId: SyncId?) {
-        fun isOf(state: SyncState): Boolean = state.stage == Stage.ENROL_SENT && state.serverId == serverId &&
+        fun isOf(state: SyncState): Boolean = state.stage == Stage.ENROL_SENT && isJoinOf(state)
+
+        /** The same server and device key, at any stage. */
+        fun isJoinOf(state: SyncState): Boolean = state.serverId == serverId &&
             state.address == address && state.deviceAlias == alias && state.deviceId == deviceId
 
         companion object {

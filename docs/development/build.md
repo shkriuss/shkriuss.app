@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 9 test classes with 216 tests. They use real keys
+- `feature/sync` has 9 test classes with 217 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -922,7 +922,8 @@ second build must write the same mapping file, or the release stops. See
     revision stays,
     the order of the rows of Devices, the checks at each start, also a
     close that got no answer, which goes again until the server answers,
-    and goes with its server at a Leave or a new address, the periodic
+    and goes with its server at a Leave or a new address, a Leave while a
+    close is on its way, which waits for it, the periodic
     work, asked for only while the phone is still joined as the start
     read it,
     a day-old join that a new one replaced meanwhile, which stays, the

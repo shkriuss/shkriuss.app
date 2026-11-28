@@ -106,6 +106,9 @@ class SyncDevices(
     private val problems: ProblemWriter,
     private val clock: Clock,
 ) {
+    /** Close, its resend at start and Leave, one at a time. */
+    private val joinLock = Any()
+
     /**
      * The devices that are in, in the order of Devices (docs/apps/sync/
      * spec.md, "Devices", point 2): this phone first, then the others by
@@ -183,9 +186,13 @@ class SyncDevices(
     /**
      * **Leave the server**: `devices/remove` of this phone, then the
      * server's values go, then the keys. With [anyway], after "Could not
-     * reach the server", the request is not made.
+     * reach the server", the request is not made. A Leave waits for a
+     * close whose request is on its way: that request could still close
+     * the server after the Leave.
      */
-    fun leave(anyway: Boolean): DeviceAnswer<Unit> {
+    fun leave(anyway: Boolean): DeviceAnswer<Unit> = synchronized(joinLock) { leaveLocked(anyway) }
+
+    private fun leaveLocked(anyway: Boolean): DeviceAnswer<Unit> {
         val before = store.now()
         if (!anyway) {
             val removed = withSession { session -> SyncRun.valueOf(server.removeDevice(session, session.key.deviceId.toSyncId())) }
@@ -209,7 +216,9 @@ class SyncDevices(
      * stops for good with this server, and `closing` stays until the user
      * has read its dialog ([closeRead]).
      */
-    fun close(): DeviceAnswer<Unit> = withSession { session ->
+    fun close(): DeviceAnswer<Unit> = synchronized(joinLock) { closeLocked() }
+
+    private fun closeLocked(): DeviceAnswer<Unit> = withSession { session ->
         // `closing` and `account/delete` are both for the server of this one session, read once.
         var marked = false
         store.update {
@@ -230,8 +239,10 @@ class SyncDevices(
      * answers `00` or `06` (docs/apps/sync/spec.md, "If Sync stops in
      * between").
      */
-    fun closeAgain(madeIn: SyncState): DeviceAnswer<Unit> = withSession(madeIn) { session ->
-        if (store.now().let { it.closing && it.isJoinedWith(session) }) deleteAccount(session)
+    fun closeAgain(madeIn: SyncState): DeviceAnswer<Unit> = synchronized(joinLock) {
+        withSession(madeIn) { session ->
+            if (store.now().let { it.closing && it.isJoinedWith(session) }) deleteAccount(session)
+        }
     }
 
     private fun deleteAccount(session: Session) {
@@ -305,6 +316,19 @@ class SyncDevices(
         } catch (_: CouldNotSaveException) {
             DeviceAnswer.NotSaved
         }
+    }
+}
+
+/**
+ * Asks for the periodic work only while the phone is joined and [stillJoined]
+ * holds, under the store's lock: a Leave, a cancel or a stop, which cancel
+ * the work after their write, come before this or after it, never in
+ * between.
+ */
+internal fun schedulePeriodicWhile(store: SyncStateStore, scheduler: Scheduler, stillJoined: (SyncState) -> Boolean) {
+    store.update {
+        if (it.stage == Stage.JOINED && stillJoined(it)) scheduler.schedulePeriodic()
+        it
     }
 }
 

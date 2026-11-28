@@ -108,10 +108,7 @@ class SyncServices(
      * their write, come before this or after it, never in between.
      */
     internal fun schedulePeriodicWhileJoinedAs(state: SyncState) {
-        store.update {
-            if (it.stage == Stage.JOINED && it.isSameDeviceAs(state)) scheduler.schedulePeriodic()
-            it
-        }
+        schedulePeriodicWhile(store, scheduler) { it.isSameDeviceAs(state) }
     }
 
     /**

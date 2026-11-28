@@ -4,6 +4,7 @@ import app.shkriuss.core.crypto.DeviceId
 import app.shkriuss.core.crypto.NameKeyState
 import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.testing.TestClock
+import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -279,6 +280,27 @@ class SyncDevicesTest {
         assertTrue(devices.list("Unknown") is DeviceAnswer.Done)
         assertEquals(2, removals)
         assertEquals("the next heads finds the put-back", 11L, store.now().revision)
+    }
+
+    @Test(timeout = 20_000)
+    fun aLeaveWhileACloseIsOnItsWayWaitsForTheClose() {
+        joined()
+        var leave: Thread? = null
+        var leftBeforeTheCloseEnded = false
+        server.onRequest = { path ->
+            if (path == "/v1/account/delete") {
+                leave = thread { devices.leave(anyway = true) }
+                Thread.sleep(300)
+                leftBeforeTheCloseEnded = store.now().stage == Stage.NOT_JOINED
+            }
+        }
+        assertEquals(DeviceAnswer.Done(Unit), devices.close())
+        leave!!.join()
+        assertFalse("the Leave waited for the close", leftBeforeTheCloseEnded)
+        // The close ended first: the server is closed, and the phone left it with the dialog of the close unread.
+        assertEquals(ServerState.CLOSED, server.serverState)
+        assertEquals(Stage.NOT_JOINED, store.now().stage)
+        assertTrue(store.now().closing)
     }
 
     @Test
