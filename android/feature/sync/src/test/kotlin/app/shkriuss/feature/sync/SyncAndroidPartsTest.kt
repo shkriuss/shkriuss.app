@@ -27,7 +27,9 @@ import app.shkriuss.core.sync.SyncCounts
 import app.shkriuss.core.sync.SyncStatus
 import java.io.File
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -244,6 +246,30 @@ class SyncAndroidPartsTest {
         Thread.sleep(200)
         couriers.status(water, context)
         assertEquals("once it came back, the app is called again", 2, calls.get())
+    }
+
+    @Test(timeout = 20_000)
+    fun aPipeWatchEndsAReadThatBlocksAfterItsLimitOrAtAStopOfTheJob() {
+        // Robolectric's pipes never block, so these reads block until their pipe is closed, as on Android.
+        val watch = PipeWatch()
+        val closed = CountDownLatch(1)
+        val start = System.nanoTime()
+        assertEquals("ended", watch.during({ closed.countDown() }, 200, { false }) { closed.await(); "ended" })
+        assertTrue("not before its limit", System.nanoTime() - start >= 200_000_000)
+
+        val closedAtStop = CountDownLatch(1)
+        val stop = AtomicBoolean(false)
+        thread {
+            Thread.sleep(200)
+            stop.set(true)
+        }
+        assertEquals("ended", watch.during({ closedAtStop.countDown() }, 600_000, stop::get) { closedAtStop.await(); "ended" })
+
+        // A read that ends by itself is not closed later.
+        var closedLater = false
+        assertEquals(1, watch.during({ closedLater = true }, 600_000, { false }) { 1 })
+        Thread.sleep(1_200)
+        assertFalse(closedLater)
     }
 
     @Test(timeout = 20_000)

@@ -23,6 +23,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import kotlin.concurrent.thread
@@ -142,10 +143,16 @@ class AndroidCouriers(
     /** The apps whose call Sync gave up on and that has not come back yet. Every copy of these couriers shares it. */
     private var hanging: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
+    /** What ends a read or a write on a data app's pipe that blocks. Every copy of these couriers shares it. */
+    private var pipes = PipeWatch()
+
     override fun find(): CourierApps = courierApps(context)
 
     override fun checkingBeforeRead(check: () -> Unit): Couriers =
-        AndroidCouriers(context, check, mostCallMillis, caller).also { it.hanging = hanging }
+        AndroidCouriers(context, check, mostCallMillis, caller).also {
+            it.hanging = hanging
+            it.pipes = pipes
+        }
 
     override fun status(app: CourierApp, context: CourierContext): CourierAnswer<SyncStatus> = call(app, Courier.STATUS, context) { answer ->
         answer.getByteArray(Courier.BYTES)?.let(StatusLayout::read)
@@ -197,7 +204,7 @@ class AndroidCouriers(
         // A pipe holds only a little: the page is written while the app reads it, and the call waits for the app.
         thread(name = "sync-page") {
             try {
-                ParcelFileDescriptor.AutoCloseOutputStream(writeEnd).use { writeInPieces(it, page) }
+                WatchedOutput(writeEnd).use { writeInPieces(it, page) }
             } catch (_: IOException) {
                 // The app stopped reading: its answer says what it took.
             } catch (_: Exception) {
@@ -231,7 +238,7 @@ class AndroidCouriers(
     override fun readStream(app: CourierApp, context: CourierContext, fileId: ByteArray): CourierAnswer<InputStream?> {
         var stream: InputStream? = null
         val answer = call(app, Courier.READ_STREAM, context, fileExtras(fileId)) { result ->
-            stream = descriptor(result)?.let(ParcelFileDescriptor::AutoCloseInputStream)
+            stream = descriptor(result)?.let(::WatchedInput)
             true
         }
         return when (answer) {
@@ -253,7 +260,7 @@ class AndroidCouriers(
         var stream: OutputStream? = null
         val extras = fileExtras(fileId).apply { putLong(Courier.BYTES_HERE, bytesHere) }
         val answer = call(app, Courier.WRITE_STREAM, context, extras) { result ->
-            stream = descriptor(result)?.let(ParcelFileDescriptor::AutoCloseOutputStream)
+            stream = descriptor(result)?.let(::WatchedOutput)
             true
         }
         return when (answer) {
@@ -360,7 +367,7 @@ class AndroidCouriers(
 
     /** The bytes the read end [descriptor] gives, or null if there are more than [most] or it fails. It is closed. */
     private fun readAll(descriptor: ParcelFileDescriptor, most: Int): ByteArray? = try {
-        ParcelFileDescriptor.AutoCloseInputStream(descriptor).use { HttpsTransport.readAtMost(it, most, beforeRead) }
+        WatchedInput(descriptor).use { HttpsTransport.readAtMost(it, most, beforeRead) }
     } catch (_: IOException) {
         null
     }
@@ -374,6 +381,42 @@ class AndroidCouriers(
             out.write(page, at, piece)
             at += piece
         }
+    }
+
+    /** True when Android has stopped the job: the check before each read throws then. */
+    private fun stopped(): Boolean = try {
+        beforeRead()
+        false
+    } catch (_: Exception) {
+        true
+    }
+
+    /** The read end of a data app's pipe, each read under the watch of [pipes]. */
+    private inner class WatchedInput(private val descriptor: ParcelFileDescriptor) : InputStream() {
+        private val input = ParcelFileDescriptor.AutoCloseInputStream(descriptor)
+
+        override fun read(): Int = pipes.during({ closeQuietly(descriptor) }, mostCallMillis, ::stopped) { input.read() }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int =
+            pipes.during({ closeQuietly(descriptor) }, mostCallMillis, ::stopped) { input.read(b, off, len) }
+
+        override fun available(): Int = input.available()
+
+        override fun close() = input.close()
+    }
+
+    /** The write end of a data app's pipe, each write under the watch of [pipes]. */
+    private inner class WatchedOutput(private val descriptor: ParcelFileDescriptor) : OutputStream() {
+        private val output = ParcelFileDescriptor.AutoCloseOutputStream(descriptor)
+
+        override fun write(b: Int) = pipes.during({ closeQuietly(descriptor) }, mostCallMillis, ::stopped) { output.write(b) }
+
+        override fun write(b: ByteArray, off: Int, len: Int) =
+            pipes.during({ closeQuietly(descriptor) }, mostCallMillis, ::stopped) { output.write(b, off, len) }
+
+        override fun flush() = output.flush()
+
+        override fun close() = output.close()
     }
 
     private fun closeQuietly(descriptor: ParcelFileDescriptor) {
@@ -401,5 +444,36 @@ class AndroidCouriers(
 
         /** How often a wait for an answer checks that Android has not stopped the job. */
         const val STOP_CHECK_MILLIS = 1_000L
+    }
+}
+
+/**
+ * Ends a read or a write on a data app's pipe that blocks. Each one is
+ * watched: when it takes longer than its limit, or Android stops the job
+ * while it goes, its pipe is closed. On Android that ends a read or a write
+ * blocked on it, with an error. A data app that holds its end of a pipe
+ * open without writing or reading cannot hold the run, and with it every
+ * later one.
+ */
+internal class PipeWatch {
+    private val timer by lazy { Executors.newSingleThreadScheduledExecutor { task -> Thread(task, "sync-pipe-watch").apply { isDaemon = true } } }
+
+    /** Runs [work], one read or write on a pipe, and runs [close], which closes the pipe, if it takes over [mostMillis] or [stopped] turns true. */
+    fun <T> during(close: () -> Unit, mostMillis: Long, stopped: () -> Boolean, work: () -> T): T {
+        val giveUpAt = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(mostMillis)
+        val check = minOf(CHECK_MILLIS, mostMillis)
+        val watch = timer.scheduleWithFixedDelay({
+            if (stopped() || System.nanoTime() >= giveUpAt) close()
+        }, check, check, TimeUnit.MILLISECONDS)
+        try {
+            return work()
+        } finally {
+            watch.cancel(false)
+        }
+    }
+
+    private companion object {
+        /** How often a read or a write that goes is checked. */
+        const val CHECK_MILLIS = 1_000L
     }
 }

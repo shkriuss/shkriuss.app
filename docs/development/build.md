@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 9 test classes with 217 tests. They use real keys
+- `feature/sync` has 9 test classes with 218 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -944,7 +944,8 @@ second build must write the same mapping file, or the release stops. See
     and between two pieces of a page written to one, a courier call that
     does not come back in time, which is no answer and whose late pipe is
     closed, no second call to an app while one still hangs, a stop of
-    the job while a call hangs, and a courier
+    the job while a call hangs, the watch that closes a pipe whose read
+    blocks, after its limit or at a stop of the job, and a courier
     authority that another app holds.
 - `app/sync` has two test classes: `SyncManifestTest` names everything
   Sync's merged manifest lets another app reach, its three permissions,
