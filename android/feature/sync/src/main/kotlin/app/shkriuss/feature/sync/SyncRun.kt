@@ -663,9 +663,14 @@ class SyncRun(
                 }
             }
 
-            /** The stored stream changed after its check: nothing more of it goes, and the app is told it does not fit. */
+            /**
+             * The stored stream changed after its check: nothing more of it
+             * goes, also no chunk of it that waits to be sent, and the app is
+             * told it does not fit.
+             */
             private fun changedAfterCheck(stream: ListedStream) {
                 failed += stream.fileId
+                pending.removeAll { (key, _) -> key == stream.fileId }
                 if (courier().streamSent(app, context, stream.fileIdBytes, stream.hash, fits = false) !is CourierAnswer.Done) appLeft = true
             }
 

@@ -1630,7 +1630,9 @@ class SyncRunTest {
         // The stored file grows by a byte between the check and the read that sends.
         water.grownRead = water.reads + 2
         store.update { state -> state.withApp("water") { it.copy(poked = true) } }
+        server.requests.clear()
         run()
         assertEquals(listOf(hex(fileId) to false), water.sent)
+        assertFalse("none of its chunks go", "/v1/files/send" in server.paths())
     }
 }
