@@ -199,6 +199,17 @@ class SyncServicesTest {
     }
 
     @Test
+    fun anAppWhoseNameIsTooLongForAnAppNameGetsNothing() {
+        store.update { joinedState(keys, server, clock) }
+        val long = AppName.of("a".repeat(33))
+        val version = Bundle().apply { putInt(Courier.VERSION_KEY, Courier.VERSION) }
+        assertNull(services.answer(long, Courier.POKE, version))
+        assertNull(services.answer(long, Courier.STATE, version))
+        assertFalse("nothing is kept for it", "a".repeat(33) in store.now().apps)
+        assertEquals(emptyList<Boolean>(), scheduler.soon)
+    }
+
+    @Test
     fun aPokeBeforeTheJoinAsksForNothing() {
         call(Courier.POKE)
         assertFalse(store.now().app("water").poked)

@@ -523,6 +523,22 @@ class SyncRunTest {
     }
 
     @Test
+    fun aStreamWhoseBytesAreAllOnThePhoneIsFinishedOnAMeteredNetwork() {
+        joined()
+        run()
+        val bytes = ByteArray(5_000) { (it % 7).toByte() }
+        val fileId = id(0x42)
+        // A run wrote the last chunk and was stopped before finishStream.
+        water.streams = listOf(ListedStream(StreamWork.FETCH, uuid(fileId), sha256(bytes), bytes.size.toLong(), bytes.size.toLong(), 0))
+        metered = true
+        store.update { state -> state.withApp("water") { it.copy(poked = true) } }
+        server.requests.clear()
+        run()
+        assertEquals(listOf(hex(fileId)), water.finished)
+        assertFalse("nothing is fetched", "/v1/files/fetch" in server.paths())
+    }
+
+    @Test
     fun filesOnMobileDataMoveOnAMeteredNetwork() {
         joined()
         run()

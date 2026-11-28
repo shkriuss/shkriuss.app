@@ -544,8 +544,9 @@ class SyncRun(
             val sends = list.filter { it.work == StreamWork.SEND }
             // A full server takes no chunks either: sending is tried once a day, and on Try again.
             val sent = if (sends.isNotEmpty() && !filesStopped && sendingAllowed()) StreamSender(app, context).send(sends) else false
+            // A stream whose bytes are all here needs only courier calls to finish, so it goes on any network too.
             val fetches = list.filter { it.work == StreamWork.FETCH }
-            if (fetches.isNotEmpty() && !filesStopped && filesMayMove() && !appLeft) StreamFetcher(app, context).fetch(fetches)
+            if (fetches.isNotEmpty() && !filesStopped && !appLeft) StreamFetcher(app, context).fetch(fetches)
             return if (appLeft) null else sent
         }
 
@@ -761,7 +762,9 @@ class SyncRun(
                 total = streams.sumOf { it.length }
                 done = streams.sumOf { it.bytesHere }
                 streams.forEach { stream ->
-                    if (appLeft || filesStopped || !filesMayMove()) return
+                    if (appLeft || filesStopped) return
+                    // Only files/fetch waits for a network that is not metered.
+                    if (stream.bytesHere < stream.length && !filesMayMove()) return@forEach
                     if (!fetchOne(stream)) return@forEach
                 }
             }

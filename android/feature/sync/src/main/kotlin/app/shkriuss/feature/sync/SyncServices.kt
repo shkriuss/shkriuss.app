@@ -173,9 +173,12 @@ class SyncServices(
      * The answer of Sync's own courier provider to the data app [app],
      * which passed the check: `poke` marks it and asks for a run soon;
      * `state` says where this phone stands for it. A call of another
-     * version is refused with `UPDATE`; any other call gets nothing.
+     * version is refused with `UPDATE`; any other call gets nothing, as
+     * does an app whose name is longer than an app name, which is no data
+     * app.
      */
     fun answer(app: AppName, method: String, extras: Bundle?): Bundle? {
+        if (!SyncState.APP_NAME.matches(app.value)) return null
         val version = try {
             extras?.getInt(Courier.VERSION_KEY, 0) ?: 0
         } catch (_: RuntimeException) {
