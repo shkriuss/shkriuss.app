@@ -215,11 +215,12 @@ class SyncRun(
             val heads = readHeads()
             val firstOfDay = !sameUtcDay(store.now().statusAt, now)
             val found = courier().find()
-            apps = found.passed.sortedBy { it.name.value }
+            apps = found.passed.filter(::isAppName).sortedBy { it.name.value }
             // An app that is installed but cannot be called now, as while one of two apps is updated, misses the
             // day's check: it is marked with work, so that it is served, and its status read, once it can be called.
-            if (firstOfDay && found.signedOtherwise.isNotEmpty()) {
-                write { state -> found.signedOtherwise.fold(state) { marked, app -> marked.withApp(app.name.value) { it.copy(work = true) } } }
+            val uncallable = found.signedOtherwise.filter(::isAppName)
+            if (firstOfDay && uncallable.isNotEmpty()) {
+                write { state -> uncallable.fold(state) { marked, app -> marked.withApp(app.name.value) { it.copy(work = true) } } }
             }
             val epochMoved = start.epoch != heads.epoch
             // Each app learns the server's current key ID from Sync's calls (sync-protocol.md, "A new recovery key"),
@@ -240,6 +241,14 @@ class SyncRun(
             // An app whose status failed would else wait a day for the check that finds a lost poke.
             if (firstOfDay && everyStatus) write { it.copy(statusAt = clock.nowMillis()) }
         }
+
+        /**
+         * An app name is 1 to 32 letters (sync-protocol.md, "App name"). Any
+         * app may name its package `app.shkriuss.` and more letters: one
+         * with a longer name is no data app of the suite, and Sync's state
+         * could not hold it.
+         */
+        private fun isAppName(app: CourierApp): Boolean = SyncState.APP_NAME.matches(app.name.value)
 
         private fun needs(app: String, heads: Heads): Boolean {
             val known = store.now().app(app)

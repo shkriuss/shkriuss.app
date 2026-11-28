@@ -1,8 +1,10 @@
 package app.shkriuss.feature.sync
 
+import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.KeyId
 import app.shkriuss.core.crypto.RequestMethod
 import app.shkriuss.core.data.Clock
+import app.shkriuss.core.security.CourierApp
 import app.shkriuss.core.sync.ComparisonState
 import app.shkriuss.core.sync.ListedStream
 import app.shkriuss.core.sync.StreamWork
@@ -355,6 +357,21 @@ class SyncRunTest {
         water.calls.clear()
         run()
         assertTrue("Water gets the day's check once it can be called", "status" in water.calls)
+    }
+
+    @Test
+    fun anAppWhoseNameIsTooLongForAnAppNameIsLeftOut() {
+        joined()
+        run()
+        clock.advanceBy(SyncRun.DAY_MILLIS)
+        // Any app may name its package app.shkriuss. and 33 letters, and fail the comparison of certificates.
+        val long = "a".repeat(33)
+        couriers.signedOtherwise = listOf(CourierApp("app.shkriuss.$long", "Long", AppName.of(long)))
+        water.calls.clear()
+        run()
+        assertFalse("the long name is not kept", long in store.now().apps)
+        assertTrue("Water still gets the day's check", "status" in water.calls)
+        assertTrue("the day's check is done", SyncRun.sameUtcDay(store.now().statusAt, clock.nowMillis))
     }
 
     @Test
