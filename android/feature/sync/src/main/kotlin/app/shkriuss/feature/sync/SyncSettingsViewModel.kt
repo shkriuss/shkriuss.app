@@ -11,9 +11,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 
 /** A short message of Settings, shown once. */
@@ -67,17 +64,15 @@ class SyncSettingsViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsScreen())
 
-    /** One write of **Files on mobile data** at a time, in the order of the taps, so the last tap's value is the one stored. */
-    private val settingWrites = Mutex()
-
     /** **Files on mobile data**: the change takes effect at the next chunk request. */
     fun setFilesOnMobile(on: Boolean) {
         val tap = ++taps
         // The switch shows the tap at once, so that a quick second tap sends the other value.
         local.update { it.copy(filesOnMobile = on) }
+        // On the scope of Sync's services, in the order of the taps: the tap is stored also when the screen goes at once.
+        val write = services.saveFilesOnMobile(on, work)
         viewModelScope.launch {
-            // The lock is taken on the main thread, in the order of the taps, before the write goes to the work thread.
-            val saved = settingWrites.withLock { withContext(work) { services.setFilesOnMobile(on) } }
+            val saved = write.await()
             local.update {
                 it.copy(
                     // After the last tap's write the switch shows what is stored, also when the write failed.

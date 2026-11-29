@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 358 tests. They use real keys
+- `feature/sync` has 16 test classes with 360 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -1020,15 +1020,17 @@ second build must write the same mapping file, or the release stops. See
       for a new join. A problem answer closes the dialog.
     - Rename, which takes no typing and stays open while **Save** goes.
       Remove, also twice, which removes once. Leave.
-    - A Leave waits for a removal confirmed before it.
+    - A Leave waits for a removal confirmed before it, also on a
+      screen made since.
     - Rename, Remove, Leave and a code request go only in the join they
       were pressed in. A confirmed Remove and Leave go also when the
       screen is left at once. A rename answered after a new join leaves
       the new list.
     - A newer message stays when the one shown goes.
   - `SyncSettingsViewModelTest`: Settings.
-    - The setting. Two quick taps store the last, also when the second
-      comes before the first write ends.
+    - The setting. A tap is stored also when the screen is left at once.
+      Two quick taps store the last, also when the second comes before
+      the first write ends.
     - **Close the server**. A stopped phone does not send it. It goes
       only in the join it was confirmed in, also when the screen is left
       at once.

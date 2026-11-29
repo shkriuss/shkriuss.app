@@ -362,6 +362,25 @@ class DevicesViewModelTest {
     }
 
     @Test
+    fun aLeaveOnANewScreenWaitsForARemovalConfirmedBeforeIt() {
+        twoDevices()
+        val queued = ArrayDeque<Runnable>()
+        val work = Executor { queued += it }.asCoroutineDispatcher()
+        // The user confirms Remove, leaves Sync at once, opens it again and confirms Leave.
+        val first = ViewModelStore()
+        modelIn(first, work).remove(syncId(9))
+        first.clear()
+        modelIn(ViewModelStore(), work).leave(anyway = false)
+        // The Leave gets the work thread first: the removal confirmed before it is still on its way.
+        queued.removeLast().run()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        val removals = sync.server.requests.filter { it.url.endsWith("/v1/devices/remove") }.map { SyncId(it.body!!) }
+        assertEquals("the other device first, then this phone", syncId(9), removals.first())
+        assertEquals(Stage.NOT_JOINED, sync.store.now().stage)
+    }
+
+    @Test
     fun aListReadBeforeARenameEndedIsReadAgain() {
         twoDevices()
         val queued = ArrayDeque<Runnable>()

@@ -127,6 +127,23 @@ class SyncSettingsViewModelTest {
     }
 
     @Test
+    fun aTapOfTheSettingIsStoredAlsoWhenTheScreenIsLeftAtOnce() {
+        sync.joined()
+        val queued = ArrayDeque<Runnable>()
+        val work = Executor { queued += it }.asCoroutineDispatcher()
+        val store = ViewModelStore()
+        val factory = viewModelFactory { initializer { SyncSettingsViewModel(sync.services, work) } }
+        val model = ViewModelProvider(store, factory)[SyncSettingsViewModel::class.java]
+        sync.idle()
+        model.setFilesOnMobile(true)
+        // The user leaves Settings before the work thread writes the setting: the screen's models are cleared.
+        store.clear()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertTrue(sync.store.now().filesOnMobile)
+    }
+
+    @Test
     fun onlyAJoinedPhoneCanCloseItsServer() {
         val model = model()
         sync.idle()

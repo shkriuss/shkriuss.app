@@ -26,6 +26,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import app.shkriuss.core.sync.SyncId
 
 /**
  * The app class of Sync implements this, so that the parts Android
@@ -239,6 +246,48 @@ class SyncServices(
         true
     } catch (_: CouldNotSaveException) {
         false
+    }
+
+    /** One write of **Files on mobile data** at a time, in the order of the taps, also of a screen made since. */
+    private val settingWrites = Mutex()
+
+    /**
+     * A tap of **Files on mobile data**, on this scope, so that the tap's
+     * value is stored also when its screen goes at once. The writes go one at
+     * a time on [work], in the order of the calls: the lock is asked for in
+     * the caller's thread. True if the value was stored.
+     */
+    fun saveFilesOnMobile(on: Boolean, work: CoroutineContext): Deferred<Boolean> =
+        scope.async(work, start = CoroutineStart.UNDISPATCHED) {
+            settingWrites.withLock { withContext(work) { setFilesOnMobile(on) } }
+        }
+
+    /** The removals of Devices that the user confirmed and that have not ended. */
+    private val removals = mutableSetOf<Deferred<DeviceAnswer<Unit>>>()
+
+    /**
+     * **Remove** of the device [id], confirmed in [madeIn], on this scope:
+     * it goes also when Devices is left at once. Until it ends, a Leave
+     * waits for it, also one from a screen made since.
+     */
+    fun removeDevice(id: SyncId, madeIn: SyncState, work: CoroutineContext): Deferred<DeviceAnswer<Unit>> {
+        val removal = scope.async(work) { devices.remove(id, madeIn) }
+        synchronized(removals) { removals += removal }
+        removal.invokeOnCompletion { synchronized(removals) { removals -= removal } }
+        return removal
+    }
+
+    /**
+     * **Leave**, or **Leave anyway** with [anyway], confirmed in [madeIn], on
+     * this scope. It waits for each removal confirmed before it: a Leave
+     * forgets the server, and with it what a removal still has to send.
+     */
+    fun leave(anyway: Boolean, madeIn: SyncState, work: CoroutineContext): Deferred<DeviceAnswer<Unit>> {
+        val before = synchronized(removals) { removals.toList() }
+        return scope.async(work) {
+            before.forEach { it.join() }
+            devices.leave(anyway, madeIn)
+        }
     }
 
     /**

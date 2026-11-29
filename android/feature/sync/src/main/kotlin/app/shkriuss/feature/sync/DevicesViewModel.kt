@@ -292,9 +292,6 @@ class DevicesViewModel(
     /** The devices whose removal goes. */
     private val removing = mutableSetOf<String>()
 
-    /** The removals confirmed and not yet ended: a Leave waits for them, so that none is dropped with the server's values. */
-    private val removals = mutableSetOf<Deferred<DeviceAnswer<Unit>>>()
-
     /**
      * **Remove** of another device. One removal at a time for a device:
      * a press while its removal goes, from its dialog opened again, does
@@ -306,14 +303,12 @@ class DevicesViewModel(
         val join = joins
         // On the scope of Sync's services, not this screen's: a removal the user confirmed goes also when the screen
         // is left at once. Only its answer is the screen's.
-        val removal = services.scope.async(work) { devices.remove(id, pressedIn) }
-        removals += removal
+        val removal = services.removeDevice(id, pressedIn, work)
         viewModelScope.launch {
             val answer = try {
                 removal.await()
             } finally {
                 removing.remove(id.hex)
-                removals -= removal
             }
             if (join != joins) return@launch
             if (answer is DeviceAnswer.Done) rowChanges++
@@ -341,12 +336,8 @@ class DevicesViewModel(
         val pressedIn = services.store.now()
         val join = joins
         // On the scope of Sync's services, as a removal: a Leave the user confirmed goes also when the screen is left.
-        // It waits for the removals confirmed before it: a Leave forgets the server, and with it what they still send.
-        val before = removals.toList()
-        val leaving = services.scope.async(work) {
-            before.forEach { it.join() }
-            devices.leave(anyway, pressedIn)
-        }
+        // It waits for the removals confirmed before it, also on a screen that was left since.
+        val leaving = services.leave(anyway, pressedIn, work)
         viewModelScope.launch {
             val answer = leaving.await()
             if (join != joins) return@launch
