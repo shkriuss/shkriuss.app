@@ -111,6 +111,8 @@ class CourierOnAndroidTest {
     fun theCourierProviderGivesNoAnswerToACallerThatIsNotTheSyncApp() {
         val extras = Bundle().apply { putInt(Courier.VERSION_KEY, Courier.VERSION) }
         assertNull(context.contentResolver.call(Courier.authority(context.packageName), Courier.STATUS, null, extras))
+        // The app class is a CourierHost: past the gate, the provider would have asked it for its answers.
+        assertFalse("the gate let the caller through", CourierTestApp.reached)
     }
 
     private companion object {

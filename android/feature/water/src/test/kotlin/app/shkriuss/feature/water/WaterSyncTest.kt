@@ -1,5 +1,7 @@
 package app.shkriuss.feature.water
 
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import app.shkriuss.core.crypto.KeyId
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.sync.CourierCall
@@ -100,6 +102,18 @@ class WaterSyncTest {
         sync.setOn(true)
         WaterRepository(database, clock, TestIdSource()).addDrink(THE_DAY, 600, 250)
         assertEquals(SyncLine.HasChanges, lineOf(sync, state(goodAt = 1_699_999_000_000)))
+    }
+
+    @Test
+    fun waterThatStoppedSendingSaysWhyBeforeAnyProblemOfSync() = runBlocking {
+        val (sync, _) = sync()
+        sync.setOn(true)
+        // What the import of a newer record, or the server's refusal of Water's key, stores in Water's sync state.
+        database.useWriterConnection { it.executeSQL("UPDATE sync_state SET stopped = 1") }
+        assertEquals(SyncLine.UpdateWater, lineOf(sync, state(SyncStop.FULL)))
+        database.useWriterConnection { it.executeSQL("UPDATE sync_state SET stopped = 2") }
+        assertEquals(SyncLine.EnterNewKey, lineOf(sync, state(SyncStop.FULL)))
+        assertEquals("not joined comes first", SyncLine.NotJoined, lineOf(sync, state(SyncStop.NOT_JOINED)))
     }
 
     @Test

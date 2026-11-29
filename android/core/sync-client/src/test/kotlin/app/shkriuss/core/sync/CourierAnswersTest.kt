@@ -28,23 +28,25 @@ class CourierAnswersTest : SyncTest() {
      * as it would once the other side reads. The drain of a write end runs
      * when its stream is finished, once the other side has written it all.
      */
-    private class StepWorker : PipeWorker {
+    private class StepWorker(private val drainEnds: Boolean = true) : PipeWorker {
         override fun start(name: String, work: () -> Unit): PipeWorker.Running {
             if (name != "sync-write-stream") {
                 work()
-                return PipeWorker.Running { }
+                return PipeWorker.Running { true }
             }
             var done = false
             return PipeWorker.Running {
-                if (!done) {
+                // A drain that does not end, as while the Sync app still holds its write end.
+                if (!done && drainEnds) {
                     done = true
                     work()
                 }
+                done
             }
         }
     }
 
-    private fun answers(device: TestDevice) = CourierAnswers(device.client, StepWorker())
+    private fun answers(device: TestDevice, drainEnds: Boolean = true) = CourierAnswers(device.client, StepWorker(drainEnds))
 
     /** What every call of the Sync app carries, as [device] would get it. */
     private fun extras(device: TestDevice, version: Int = Courier.VERSION): Bundle {
@@ -212,5 +214,41 @@ class CourierAnswersTest : SyncTest() {
         assertEquals(emptySet<String>(), read?.keySet())
         assertEquals(emptySet<String>(), write?.keySet())
         assertEquals(StreamFinish.NOT_WANTED.name, answers.ask(Courier.FINISH_STREAM, extras(phone).apply { putByteArray(Courier.FILE_ID, fileId) })?.getString(Courier.RESULT))
+    }
+
+    @Test
+    fun aPageEndIsClosedAlsoWhenTheCallIsRefusedOrGetsNoAnswer() = runBlocking<Unit> {
+        val phone = device("phone")
+        val refused = pageEnd(ByteArray(10))
+        assertEquals(Refusal.UPDATE.name, answers(phone).ask(Courier.IMPORT, extras(phone, version = 2).apply { putParcelable(Courier.PAGE, refused) })?.getString(Courier.REFUSAL))
+        assertThrows("closed after a refusal", IllegalStateException::class.java) { refused.fd }
+
+        val unanswered = pageEnd(ByteArray(10))
+        assertNull(answers(phone).ask(Courier.IMPORT, extras(phone).apply {
+            remove(Courier.EPOCH)
+            putParcelable(Courier.PAGE, unanswered)
+        }))
+        assertThrows("closed after no answer", IllegalStateException::class.java) { unanswered.fd }
+    }
+
+    @Test
+    fun aStreamWhoseWriteHasNotEndedIsNeitherFinishedNorWrittenAgain() = runBlocking<Unit> {
+        val bytes = ByteArray(10_000) { it.toByte() }
+        val phone = device("phone")
+        val file = phone.addFile("photo.jpg", bytes)
+        phone.runUntilQuiet()
+        val tablet = device("tablet", join = false)
+        tablet.fetchAll()
+        val fileId = RecordIds.toBytes(file.record.id)
+        val answers = answers(tablet, drainEnds = false)
+        val write = extras(tablet).apply {
+            putByteArray(Courier.FILE_ID, fileId)
+            putLong(Courier.BYTES_HERE, 0)
+        }
+        descriptorOf(answers.ask(Courier.WRITE_STREAM, write))
+
+        assertNull("no answer while bytes may still come", answers.ask(Courier.FINISH_STREAM, extras(tablet).apply { putByteArray(Courier.FILE_ID, fileId) }))
+        assertNull("no second writer beside the first", answers.ask(Courier.WRITE_STREAM, write))
+        assertEquals(emptyMap<String, String>(), tablet.storedStreams())
     }
 }

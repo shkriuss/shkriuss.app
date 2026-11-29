@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 
 /** What the section "Sync" of Settings shows (docs/apps/water/spec.md, "Settings screen" and "Sync"). */
 data class SyncSection(
-    /** False until the first read is in. The section shows nothing until then. */
+    /** False until the first read of this phone's own state is in. The section shows nothing until then. */
     val loaded: Boolean = false,
     /** The switch "Sync with your server". After a tap it shows the tapped value until the write has ended. */
     val isOn: Boolean = false,
@@ -39,7 +39,11 @@ data class SyncSection(
  *
  * Each change of the switch is written once the one before it has ended,
  * and the section is read again after it, so the last tap is the value
- * stored and shown.
+ * stored and shown. A read that a tap overtakes changes nothing: the
+ * switch keeps the tapped value until the tap's own read.
+ *
+ * A read has two steps: what is on this phone, at once, and then the line,
+ * which waits for the Sync app's answer.
  */
 class SyncViewModel(
     private val sync: WaterSync,
@@ -53,6 +57,10 @@ class SyncViewModel(
 
     /** The work this section started last. The next one waits for it. The screen calls from the main thread only. */
     private var last: Job? = null
+
+    /** How many times the switch was changed. A read that started before the latest change shows nothing of it. Changed on the main thread only. */
+    @Volatile
+    private var changes = 0
 
     /** Reads again whether sync is on, the line and whether the Sync app passes. */
     fun refresh() = inOrder { read() }
@@ -73,6 +81,7 @@ class SyncViewModel(
     }
 
     private fun setOn(on: Boolean) {
+        changes++
         screen.update { it.copy(isOn = on, line = if (on) it.line else null) }
         inOrder {
             sync.setOn(on)
@@ -81,7 +90,16 @@ class SyncViewModel(
     }
 
     private suspend fun read() {
+        val startedAt = changes
+        val here = sync.now(withLine = false) ?: return
+        if (changes != startedAt) return
+        screen.update { shown ->
+            // The line stays until the Sync app answers, unless sync is off now.
+            shown.copy(loaded = true, isOn = here.isOn, line = if (here.isOn) shown.line else null, canOpenSync = here.canOpenSync)
+        }
+        if (!here.isOn) return
         val now = sync.now() ?: return
+        if (changes != startedAt) return
         val lineTime = when (val line = now.line) {
             is SyncLine.Synced -> time.local(line.atMillis)
             is SyncLine.DayLimit -> time.local(line.untilMillis)

@@ -4,13 +4,14 @@
   the emulator in CI and is never part of an app.
 
   The courier provider comes from the module's own manifest, as it does in
-  a data app. PipesProvider runs in a process of its own, so that the ends
+  a data app. The app class is a CourierHost, as a data app's is, so the
+  provider would reach it once its gate let a caller through. PipesProvider runs in a process of its own, so that the ends
   of pipes pass between two processes, as between the Sync app and a data
   app. It is not exported: only this test APK calls it.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <application>
+    <application android:name="app.shkriuss.core.sync.CourierTestApp">
         <provider
             android:name="app.shkriuss.core.sync.PipesProvider"
             android:authorities="${applicationId}.pipes"

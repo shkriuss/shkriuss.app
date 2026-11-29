@@ -55,6 +55,12 @@ class CourierAnswers(
      */
     fun answer(method: String, extras: Bundle?, fromThisProcess: Boolean = false): Bundle? {
         if (method !in CALLS || extras == null) return null
+        // A page's read end is closed on every way out, also a refusal or no answer: the Sync app's writer then ends.
+        val page = try {
+            extras.getParcelable(Courier.PAGE, ParcelFileDescriptor::class.java)
+        } catch (_: RuntimeException) {
+            null
+        }
         return try {
             val version = extras.int(Courier.VERSION_KEY) ?: return null
             if (version != Courier.VERSION) return refusal(Refusal.UPDATE)
@@ -66,6 +72,8 @@ class CourierAnswers(
         } catch (_: Exception) {
             // A bundle that cannot be read, a pipe that failed, or a write the database refused: no answer.
             null
+        } finally {
+            page?.let(::closeQuietly)
         }
     }
 
@@ -143,8 +151,10 @@ class CourierAnswers(
     private suspend fun writeStream(call: CourierCall, extras: Bundle, give: (ParcelFileDescriptor) -> Unit): Bundle? {
         val fileId = fileIdOf(extras) ?: return null
         val bytesHere = extras.long(Courier.BYTES_HERE) ?: return null
-        // A write of the same stream that is still open ends first: its bytes are on the phone, and are counted.
-        writing.remove(fileId)?.end()
+        // A write of the same stream that is still open ends first: its bytes are on the phone, and are counted. One
+        // that does not end, because the Sync app still holds its end, gets no answer: nothing may write the file beside it.
+        if (writing[fileId]?.end() == false) return null
+        writing.remove(fileId)
         val stream = client.writeStream(call, fileId, bytesHere) ?: return Bundle()
         val (readEnd, writeEnd) = pipe(onFail = { stream.close() })
         val copy = Copy(writeEnd, worker.start("sync-write-stream") {
@@ -159,9 +169,11 @@ class CourierAnswers(
         return Bundle().apply { putParcelable(Courier.DESCRIPTOR, writeEnd) }
     }
 
-    private suspend fun finishStream(call: CourierCall, fileId: String): Bundle {
-        // The Sync app has written the rest: once this app's copy of the write end is closed too, the reader ends.
-        writing.remove(fileId)?.end()
+    private suspend fun finishStream(call: CourierCall, fileId: String): Bundle? {
+        // The Sync app has written the rest: once this app's copy of the write end is closed too, the reader ends. A
+        // write that does not end gets no answer, so the stream is not checked while bytes still come.
+        if (writing[fileId]?.end() == false) return null
+        writing.remove(fileId)
         return Bundle().apply { putString(Courier.RESULT, client.finishStream(call, fileId).name) }
     }
 
@@ -210,10 +222,14 @@ class CourierAnswers(
 
     /** A thread that writes a fetched stream into the app, and this app's copy of the write end it reads from. */
     private class Copy(private val writeEnd: ParcelFileDescriptor, private val copier: PipeWorker.Running) {
-        /** Closes this app's copy of the write end, so the copy ends once the Sync app closed its own, and waits for it. */
-        fun end() {
+        /**
+         * Closes this app's copy of the write end, so the copy ends once the
+         * Sync app closed its own, and waits for it. False if it has not
+         * ended by then.
+         */
+        fun end(): Boolean {
             closeQuietly(writeEnd)
-            copier.join(MOST_COPY_MILLIS)
+            return copier.join(MOST_COPY_MILLIS)
         }
     }
 
@@ -243,13 +259,19 @@ fun interface PipeWorker {
 
     /** The work on one pipe, started. */
     fun interface Running {
-        /** Waits at most [millis] for the work to end. */
-        fun join(millis: Long)
+        /** Waits at most [millis] for the work to end. True if it has ended. */
+        fun join(millis: Long): Boolean
     }
 
     companion object {
         /** Each piece of work in a thread of its own, as on Android: a pipe holds only a little, and the other side reads or writes once the call has answered. */
-        val Threads: PipeWorker = PipeWorker { name, work -> thread(name = name, isDaemon = true) { work() }.let { started -> Running(started::join) } }
+        val Threads: PipeWorker = PipeWorker { name, work ->
+            val started = thread(name = name, isDaemon = true) { work() }
+            Running { millis ->
+                started.join(millis)
+                !started.isAlive
+            }
+        }
     }
 }
 

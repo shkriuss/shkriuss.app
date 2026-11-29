@@ -10,6 +10,9 @@ import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import java.time.LocalDateTime
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.CoroutineContext
 import java.time.ZoneOffset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,11 +47,11 @@ class SyncViewModelTest {
     @After
     fun close() = database.close()
 
-    private fun model(): Pair<SyncViewModel, SyncClient> {
+    private fun model(syncWork: CoroutineContext = Dispatchers.Unconfined): Pair<SyncViewModel, SyncClient> {
         val crypto = SoftwareKeysApp(temporary.newFolder(), WaterServices.APP_NAME).crypto
         crypto.setup.storeDerivedKeys(SoftwareKeysApp(temporary.newFolder(), WaterServices.APP_NAME).crypto.setup.createRecoveryKey())
         val client = SyncClient(database, WaterSyncContent(database, TestClock(), TestIdSource()) {}, SyncKeys.ofSealer(crypto.records), clock, temporary.newFolder())
-        val sync = WaterSync(client, app, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined)
+        val sync = WaterSync(client, app, CoroutineScope(Dispatchers.Unconfined), syncWork)
         return SyncViewModel(sync, time, Dispatchers.Unconfined) to client
     }
 
@@ -71,7 +74,7 @@ class SyncViewModelTest {
         val synced = millisOf(at(9, 10).minusDays(1))
         app.answer = SyncAppAnswer.Answered(SyncAppState(true, synced, SyncStop.NONE, 0, filesWaitForUnmetered = false))
         model.keysAreThere()
-        val on = model.state.await { it.loaded && it.isOn }
+        val on = model.state.await { it.loaded && it.isOn && it.line != null }
         assertTrue(client.isOn())
         assertEquals(SyncLine.Synced(synced), on.line)
         assertEquals(at(9, 10).minusDays(1), on.lineTime)
@@ -92,6 +95,62 @@ class SyncViewModelTest {
         model.keysAreThere()
         val on = model.state.await { it.loaded && it.line is SyncLine.DayLimit }
         assertEquals(THE_DAY.plusDays(1).atStartOfDay(), on.lineTime)
+    }
+
+    @Test
+    fun aReadThatATapOvertakesDoesNotTurnTheSwitchBack() {
+        // Sync's reads and writes on a thread of their own, so the test can hold them.
+        val (model, _) = model(syncWork = Dispatchers.IO)
+        app.answer = SyncAppAnswer.Answered(SyncAppState(true, 0, SyncStop.NONE, 0, filesWaitForUnmetered = false))
+        val readHeld = CountDownLatch(1)
+        val letReadGo = CountDownLatch(1)
+        app.beforePasses = {
+            app.beforePasses = {}
+            readHeld.countDown()
+            letReadGo.await(5, TimeUnit.SECONDS)
+        }
+        val writeHeld = CountDownLatch(1)
+        val letWriteGo = CountDownLatch(1)
+        app.beforePoke = {
+            writeHeld.countDown()
+            letWriteGo.await(5, TimeUnit.SECONDS)
+        }
+
+        // Water comes to the front: a read starts, and finds sync off. The user taps the switch while it goes.
+        model.refresh()
+        assertTrue(readHeld.await(5, TimeUnit.SECONDS))
+        model.keysAreThere()
+        assertTrue(model.state.value.isOn)
+        letReadGo.countDown()
+
+        // The read ended before the tap's write, which is held now: the switch still shows the tap.
+        assertTrue(writeHeld.await(5, TimeUnit.SECONDS))
+        assertTrue("the read that the tap overtook turned the switch back", model.state.value.isOn)
+        letWriteGo.countDown()
+        val read = model.state.await { it.loaded && it.isOn && it.line != null }
+        assertEquals(SyncLine.NotSynced, read.line)
+    }
+
+    @Test
+    fun theSectionShowsBeforeTheSyncAppAnswersAndTheLineAfter() {
+        val (model, client) = model(syncWork = Dispatchers.IO)
+        runBlocking { client.setOn(true) }
+        app.answer = SyncAppAnswer.NoAnswer
+        val asked = CountDownLatch(1)
+        val letAnswer = CountDownLatch(1)
+        app.beforeState = {
+            asked.countDown()
+            letAnswer.await(5, TimeUnit.SECONDS)
+        }
+
+        model.refresh()
+        assertTrue(asked.await(5, TimeUnit.SECONDS))
+        // The Sync app has not answered yet: the switch shows what is stored, with no line.
+        val waiting = model.state.await { it.loaded }
+        assertTrue(waiting.isOn)
+        assertNull(waiting.line)
+        letAnswer.countDown()
+        assertEquals(SyncLine.SyncNotRunning, model.state.await { it.line != null }.line)
     }
 
     @Test

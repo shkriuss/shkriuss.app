@@ -92,11 +92,9 @@ class WaterScreensTest {
         seed { addDrink(THE_DAY, 9 * 60, 250) }
         compose.waitUntil(5_000) { sync.pokes.get() == 2 }
 
+        // The switch turns it off again. That a write then pokes nothing is checked without timing in WaterSyncTest.
         compose.tap(R.string.water_sync_switch)
-        compose.waitUntil(5_000) { runBlocking { testApp.test.services.sync.now()?.isOn == false } }
-        seed { addDrink(THE_DAY, 10 * 60, 250) }
-        compose.waitForIdle()
-        assertEquals("no poke while sync is off", 2, sync.pokes.get())
+        compose.waitUntil(5_000) { runBlocking { testApp.test.services.sync.now(withLine = false)?.isOn == false } }
     }
 
     @Test

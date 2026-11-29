@@ -127,7 +127,8 @@ internal fun SettingsContent(
         }
         ReminderLineRow(reminders, format, Modifier.padding(top = ShkSpacing.Small))
 
-        BackupAndSecuritySections(keys, firstNeed) { SyncSectionContent(syncSection, sync, firstNeed, format) }
+        // The three sections show together, so that none comes in above a row a finger is on.
+        if (syncSection.loaded) BackupAndSecuritySections(keys, firstNeed) { SyncSectionContent(syncSection, sync, firstNeed, format) }
 
         ShkSectionHeader(stringResource(R.string.water_section_about))
         ShkListItem(headline = stringResource(R.string.water_version), supportingText = versionName)

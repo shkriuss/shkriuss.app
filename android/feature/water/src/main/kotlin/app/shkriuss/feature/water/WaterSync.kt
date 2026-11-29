@@ -110,18 +110,20 @@ class WaterSync(
     private val work: CoroutineContext,
 ) {
     /**
-     * What the Sync section shows now. It asks the package manager and
-     * the Sync app, so it runs on [work]. Null if Water's database cannot
-     * be read now: the section keeps what it showed.
+     * What the Sync section shows now. It asks the package manager and,
+     * with [withLine], the Sync app, so it runs on [work]. Without
+     * [withLine] it reads only what is on this phone, quickly, and gives
+     * no line. Null if Water's database cannot be read now: the section
+     * keeps what it showed.
      */
-    suspend fun now(): SyncNow? = withContext(work) {
+    suspend fun now(withLine: Boolean = true): SyncNow? = withContext(work) {
         val look = try {
             client.look()
         } catch (_: SQLException) {
             return@withContext null
         }
         val canOpen = app.passes()
-        SyncNow(look.isOn, if (look.isOn) lineOf(look, app.state()) else null, canOpen)
+        SyncNow(look.isOn, if (look.isOn && withLine) lineOf(look, app.state()) else null, canOpen)
     }
 
     /**

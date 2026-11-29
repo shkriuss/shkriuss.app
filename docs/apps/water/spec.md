@@ -1277,8 +1277,12 @@ While sync is on, one line under the switch says where sync stands.
 Water reads it each time it comes to the front, which is also the way
 back from the Sync app, and after a tap on the switch: Sync's [`state`](../../architecture/sync-protocol.md#what-state-gives),
 a call on the phone, and what Water's own `sync_` tables hold. That read
-changes nothing: it is not the `status` call of the Sync app. Until the
-first read ends, no line shows. The line is the first that applies:
+changes nothing: it is not the `status` call of the Sync app. The
+section shows once Water has read its own tables, together with Backup
+and Security, so that no row moves under a finger. The line shows once
+the Sync app has answered. A read that a tap on the switch overtakes
+changes nothing: the switch keeps the tapped value. The line is the
+first that applies:
 
 | When | Line |
 |---|---|

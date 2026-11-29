@@ -378,7 +378,8 @@ pipes never block, so its tests cannot show these.
    pipe depends on this.
 3. **The gate.** The courier provider of the module, which every data
    app has, gives no answer to the test APK itself: a data app calling
-   a data app.
+   a data app. The test APK's app class is a `CourierHost`, as a data
+   app's is, and fails the test if the provider ever reaches it.
 
 The tests with two apps installed, the Sync app and a data app, signed
 alike or not, stopped or never opened, are not built: the job installs

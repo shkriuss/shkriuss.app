@@ -154,11 +154,30 @@ internal class FakeSyncApp(
     /** What **Open Sync** gets while it passes. */
     val opens: Intent = Intent("open.sync")
 
-    override fun passes(): Boolean = passes
+    /** Runs before each check of the Sync app, so that a test can hold a read there. */
+    @Volatile
+    var beforePasses: () -> Unit = {}
 
-    override fun state(): SyncAppAnswer = answer
+    /** Runs before each question for `state`, so that a test can hold the Sync app's answer. */
+    @Volatile
+    var beforeState: () -> Unit = {}
+
+    /** Runs before each poke, so that a test can hold a write there. */
+    @Volatile
+    var beforePoke: () -> Unit = {}
+
+    override fun passes(): Boolean {
+        beforePasses()
+        return passes
+    }
+
+    override fun state(): SyncAppAnswer {
+        beforeState()
+        return answer
+    }
 
     override fun poke(): Boolean {
+        beforePoke()
         pokes.incrementAndGet()
         return passes
     }
