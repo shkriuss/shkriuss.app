@@ -40,7 +40,8 @@ import app.shkriuss.feature.sync.RenameLine
  * server** for this phone, **Remove** for another. [joined] is false
  * while sync stopped: no code can be shown then, a row's dialog offers
  * only **Close**, as the server takes no request of this phone, and a
- * question or **Rename** that showed goes. [front] changes each time the
+ * question or **Rename** that showed goes, also the one of **Leave**,
+ * which would forget the server without telling it. [front] changes each time the
  * screen comes to the front: the list is read then, unless it is less
  * than a minute old. [now] is the phone's clock, for the dates.
  */
@@ -102,10 +103,12 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
         )
     }
     // Sync stopped while a question or Rename showed: the server takes no request of this phone, so they go.
+    // Leave too: it would forget the server without telling it, and without "Leave anyway?".
     // A Save on its way ends first, and its dialog closes then.
     LaunchedEffect(joined, screen.busy) {
         if (!joined) {
             removing = null
+            leaving = false
             addQuestion = false
             model.closeRename()
         }
@@ -121,7 +124,7 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
         )
     }
     if (screen.renaming && joined) RenameDialog(screen, model)
-    if (leaving) {
+    if (leaving && joined) {
         ShkDialog(
             title = stringResource(R.string.sync_leave_question),
             text = stringResource(R.string.sync_leave_text),

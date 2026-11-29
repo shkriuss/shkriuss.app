@@ -1012,8 +1012,8 @@ second build must write the same mapping file, or the release stops. See
     had left Sync before it, and while a window of the system takes the
     focus for a moment, and the clip of another app, which stays, a close's question
     that ignores one and goes when the phone stops, the questions of
-    Remove, **Add a device** and Compare and Rename, which go when the
-    phone stops, Rename with the name the server holds after a stop
+    Remove, Leave, **Add a device** and Compare and Rename, which go
+    when the phone stops, Rename with the name the server holds after a stop
     during a rename, the dialog of a device once sync stopped, which
     offers only **Close**,
     Back, a join with a device code that ends on Apps, **Join again**,
@@ -1024,7 +1024,8 @@ second build must write the same mapping file, or the release stops. See
     two problems, the dialog of an app, Devices with the dialog of each
     kind of row, also once sync stopped, Rename, the questions before a code, Remove and Leave,
     **Leave anyway**, and the code shown, ended and not got, Settings,
-    the question and the dialog of a close, and Licences, in the four
+    the question and the dialog of a close, and Licences with the notice
+    of a part, in the four
     standard configurations. A run that moves
     files has no screenshot: a row shows it only while a run goes.
 

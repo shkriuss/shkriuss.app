@@ -423,6 +423,16 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("Licences", config)
     }
 
+    /** The shortest licence, so that the whole notice fits in a few images. */
+    @Test
+    fun theNoticeOfOnePartOfLicences() {
+        toSettings()
+        compose.tap(R.string.sync_licences)
+        compose.tap(R.string.sync_part_bip39)
+        compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
+        compose.captureWholeScreen("LicenceNotice", config)
+    }
+
     /** The four configurations. */
     companion object {
         /** One test run per configuration. */
