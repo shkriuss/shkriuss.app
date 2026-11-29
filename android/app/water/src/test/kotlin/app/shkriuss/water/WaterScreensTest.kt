@@ -1,6 +1,7 @@
 package app.shkriuss.water
 
 import android.Manifest
+import android.content.Intent
 import android.provider.Settings
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
@@ -108,7 +109,13 @@ class WaterScreensTest {
         scenario.moveToState(Lifecycle.State.CREATED)
         scenario.moveToState(Lifecycle.State.RESUMED)
         compose.tap(R.string.water_open_sync)
-        assertEquals("open.sync", shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity?.action)
+        // The Sync app is checked again off the main thread before it opens.
+        compose.waitUntil(5_000) {
+            var opened: Intent? = null
+            scenario.onActivity { opened = shadowOf(it).peekNextStartedActivity() }
+            opened != null
+        }
+        scenario.onActivity { assertEquals("open.sync", shadowOf(it).nextStartedActivity.action) }
     }
 
     // Today.
