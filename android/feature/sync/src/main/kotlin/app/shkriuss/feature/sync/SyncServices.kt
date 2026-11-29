@@ -264,18 +264,21 @@ class SyncServices(
         }
         // Only the state this answer is for: a Leave or a new join while `info` was on its way is kept.
         fun same(now: SyncState) = now.stage == Stage.STOPPED && now.stop == state.stop && now.address == address && now.deviceId == state.deviceId
-        var joined = false
+        var joined: SyncState? = null
         store.update {
             when {
                 !same(it) -> it
                 // `info` passed: the fault and the clock no longer hold (spec, Problems).
                 stop != null -> it.copy(stop = stop, fault = false, clockOff = null)
                 else -> it.copy(stage = Stage.JOINED, stop = null, limits = info.limits, infoAt = clock.nowMillis(), fault = false, clockOff = null)
-                    .also { joined = true }
+                    .also { now -> joined = now }
             }
         }
+        val rejoined = joined ?: return
+        // A close that this stop cut off goes again now, as at a start that finds the phone joined.
+        if (rejoined.closing) devices.closeAgain(rejoined)
         // Only while the phone is still the join this check read: a Leave just then gets no periodic job after it.
-        if (joined) schedulePeriodicWhile(store, scheduler) { it.address == address && it.deviceId == state.deviceId }
+        schedulePeriodicWhile(store, scheduler) { it.address == address && it.deviceId == state.deviceId }
     }
 
     /** What every courier call of the screens passes: the join's server ID, epoch, device ID and key ID. */

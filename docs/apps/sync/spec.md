@@ -273,8 +273,9 @@ data app's `streams` say at the next run.
    name and sends `devices/name`.
 6. **Leave the server** asks "Leave the server?", "This phone stops
    syncing. Its apps keep everything. To sync again, it joins as a new
-   device.", with **Leave** and **Cancel**. **Leave** sends
-   `devices/remove` with this phone's ID, then forgets the server. If
+   device.", with **Leave** and **Cancel**. **Leave** waits for a
+   **Remove** confirmed before it, then sends `devices/remove` with this
+   phone's ID, then forgets the server. If
    the server cannot be reached: "Could not reach the server. Leave
    anyway? The server keeps this phone in its list until another device
    removes it.", with **Leave anyway** and **Cancel**.
@@ -494,7 +495,7 @@ so after a stop Sync does the step again.
 | Rename | `devices/name`; `name`, `revision` | The next list takes the name from the server. |
 | Remove a device | The ID into `removed`, before the request; `devices/remove`; `revision` | The ID is kept either way. If the request did not reach the server, the next read of the list finds the device in and removes it again. |
 | Leave | `devices/remove` of this phone; `stage` 0 and the server's values gone; then the keys | Before `stage` 0, the next request gets `03`. After it, the next start deletes the keys that no state names. |
-| Close | `closing`; `account/delete`; `stage` 4, `stop` 3; the dialog of a close; `closing` gone at **OK** | At `stage` 3 with `closing` set, the next start sends `account/delete` again. Its `00`, or a `06` to it or to the next request, ends the close, and the dialog shows until **OK**. |
+| Close | `closing`; `account/delete`; `stage` 4, `stop` 3; the dialog of a close; `closing` gone at **OK** | At `stage` 3 with `closing` set, the next start sends `account/delete` again, also when that start, or **Try again**, ends a version stop. Its `00`, or a `06` to it or to the next request, ends the close, and the dialog shows until **OK**. |
 | A run, for one app | `poked` cleared; the protocol's steps; `head`, `good`, `on`, `work` of the app; at the end of a run that worked, `syncedAt` | The next run serves it again. |
 | The list of devices | `devices/remove` for each removed ID that is in again; `removed`, `revision`, `devicesAt`, `putBack` | The next read does it again. |
 

@@ -759,7 +759,10 @@ class SyncScreensTest {
         test.couriers.answers[CourierApp("app.shkriuss.water", "Water", AppName.of("water"))] = CourierAnswer.NoAnswer
         start()
         compose.tap("Water")
+        // The dialog closes at the tap, while the check of the app goes on off the main thread.
         compose.tap(R.string.sync_open_app, "Water")
+        val opened = runCatching { compose.waitUntil(5_000) { test.parts.opened.isNotEmpty() } }.isSuccess
+        assertTrue("Water opens", opened)
         assertEquals(listOf("app.shkriuss.water"), test.parts.opened)
     }
 }

@@ -358,6 +358,16 @@ class SyncServicesTest {
     }
 
     @Test
+    fun aCloseThatAVersionStopCutGoesAgainWhenTheStopEnds() {
+        // `account/delete` got `01`: the close waits, and the phone stopped for the server's version.
+        store.update { joinedState(keys, server, clock).copy(stage = Stage.STOPPED, stop = Stop.UPDATE_SERVER, closing = true) }
+        // The server was updated. This start finds version 1 and ends the stop.
+        services.startChecks()
+        assertTrue("the close goes again", server.paths().contains("/v1/account/delete"))
+        assertEquals(Stop.CLOSED, store.now().stop)
+    }
+
+    @Test
     fun anInfoWhoseAnswerCameAfterALeaveWritesNothing() {
         store.update { joinedState(keys, server, clock).copy(stage = Stage.STOPPED, stop = Stop.UPDATE_SERVER) }
         server.onRequest = { path -> if (path == "/v1/info") forgetServer(store, keys.sync.crypto.sync, scheduler) }

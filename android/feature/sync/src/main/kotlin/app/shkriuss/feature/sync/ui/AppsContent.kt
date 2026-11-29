@@ -98,8 +98,18 @@ internal fun AppsContent(
         }
     }
     val openRow = screen.rows?.firstOrNull { it.app.packageName == open }
+    // On the screen's scope, not the dialog's: the dialog closes at the tap, while the check of the app goes on.
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     if (openRow != null) {
-        AppDialog(openRow, screen, format, parts, onCompare = { comparing = openRow.app.packageName }, onClose = { open = null })
+        AppDialog(
+            openRow,
+            screen,
+            format,
+            onOpenApp = { app -> scope.launch { parts.open(context, app) } },
+            onCompare = { comparing = openRow.app.packageName },
+            onClose = { open = null },
+        )
     }
     val compareRow = screen.rows?.firstOrNull { it.app.packageName == comparing }
     // The phone stopped, or a comparison began, while the question showed: Compare would do nothing.
@@ -270,15 +280,20 @@ private fun appLineSpoken(line: AppLine, app: String, format: SyncFormat): Strin
  * of its certificate) and **Close**.
  */
 @Composable
-private fun AppDialog(row: AppRow, screen: AppsScreen, format: SyncFormat, parts: SyncScreenParts, onCompare: () -> Unit, onClose: () -> Unit) {
-    val context = LocalContext.current
+private fun AppDialog(
+    row: AppRow,
+    screen: AppsScreen,
+    format: SyncFormat,
+    onOpenApp: (packageName: String) -> Unit,
+    onCompare: () -> Unit,
+    onClose: () -> Unit,
+) {
     val label = row.app.label
     val synced = row.goodAt?.let { stringResource(R.string.sync_last_synced, format.whenWas(it, screen.now)) } ?: stringResource(R.string.sync_not_synced)
     val text = listOfNotNull(row.line?.let { appLineText(it, label, format) }, countsText(row, format), synced).joinToString("\n")
     // An app that failed the check of its certificate is not opened from Sync: it may be another app under the same name.
-    val scope = rememberCoroutineScope()
     val openApp = if (row.passed) {
-        ShkDialogAction(stringResource(R.string.sync_open_app, label), onClick = { scope.launch { parts.open(context, row.app.packageName) } })
+        ShkDialogAction(stringResource(R.string.sync_open_app, label), onClick = { onOpenApp(row.app.packageName) })
     } else {
         null
     }

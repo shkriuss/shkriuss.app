@@ -226,6 +226,8 @@ class ScreenParts : SyncScreenParts {
         }
 
     override suspend fun open(context: Context, packageName: String): Boolean {
+        // As the real check of the certificates, off the main thread.
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Thread.sleep(50) }
         opened += packageName
         return true
     }
