@@ -209,7 +209,7 @@ class AppsViewModel(
                     found.value = FoundApps(apps.passed, apps.signedOtherwise)
                     apps.passed.forEach { app ->
                         if (services.run.now.value?.app == app.name.value) return@forEach
-                        record(app.packageName, services.statusOf(app))
+                        askStatus(app)
                     }
                     // An app that is gone keeps no answer, and nothing of what it said.
                     answers.update { all -> all.filterKeys { name -> apps.passed.any { it.packageName == name } } }
@@ -223,21 +223,32 @@ class AppsViewModel(
     }
 
     /**
-     * Keeps [answer] for the row of [packageName], and what a status said
-     * last about sync being on: no answer after a status that said so is
-     * "Open Water once" (docs/apps/sync/spec.md, "Apps", point 5).
+     * Asks [app] for its `status` and keeps the answer, in the join it was
+     * asked in. An answer that comes after Leave and a new join is of the
+     * join before, and is dropped: the next refresh asks again.
      */
-    private fun record(packageName: String, answer: CourierAnswer<SyncStatus>?) {
+    private fun askStatus(app: CourierApp) {
+        val asked = joinNow()
+        val answer = services.statusOf(app)
+        if (joinNow() == asked) record(app.packageName, answer, asked)
+    }
+
+    /** The server ID and device ID of the join stored now. */
+    private fun joinNow(): Pair<SyncId?, SyncId?> = services.store.now().let { it.serverId to it.deviceId }
+
+    /**
+     * Keeps [answer] for the row of [packageName], and what a status said
+     * last about sync being on, in [join]: no answer after a status that
+     * said so is "Open Water once" (docs/apps/sync/spec.md, "Apps", point 5).
+     */
+    private fun record(packageName: String, answer: CourierAnswer<SyncStatus>?, join: Pair<SyncId?, SyncId?>) {
         when (answer) {
-            is CourierAnswer.Done -> seenOn[packageName] = seen(answer.value.isOn)
-            is CourierAnswer.Refused -> if (answer.refusal == Refusal.OFF) seenOn[packageName] = seen(false)
+            is CourierAnswer.Done -> seenOn[packageName] = SeenOn(join.first, join.second, answer.value.isOn)
+            is CourierAnswer.Refused -> if (answer.refusal == Refusal.OFF) seenOn[packageName] = SeenOn(join.first, join.second, false)
             CourierAnswer.NoAnswer, null -> Unit
         }
         answers.update { it + (packageName to answer) }
     }
-
-    /** [on] as seen in the join that is stored now: another join, after Leave and a new join, starts with none. */
-    private fun seen(on: Boolean): SeenOn = services.store.now().let { SeenOn(it.serverId, it.deviceId, on) }
 
     /** **Sync now**. While a run goes it does nothing. */
     fun syncNow() {
@@ -269,7 +280,7 @@ class AppsViewModel(
         flags.update { it.copy(comparing = it.comparing + name) }
         viewModelScope.launch {
             val result = withContext(work) {
-                services.compare(app).also { record(name, services.statusOf(app)) }
+                services.compare(app).also { askStatus(app) }
             }
             flags.update { it.copy(runRefused = result == CompareResult.RUN_REFUSED, comparing = it.comparing - name) }
         }

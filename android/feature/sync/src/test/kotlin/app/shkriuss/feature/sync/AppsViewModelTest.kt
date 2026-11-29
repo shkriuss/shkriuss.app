@@ -155,6 +155,24 @@ class AppsViewModelTest {
     }
 
     @Test
+    fun aStatusAskedInAnEarlierJoinIsDropped() {
+        sync.joined()
+        val model = model()
+        // Leave and a new join, while Water's answer to status is on its way: the answer is of the join before.
+        water.onStatus = {
+            water.onStatus = {}
+            sync.store.update { it.copy(serverId = SyncId(ByteArray(16) { 7 }), deviceId = SyncId(ByteArray(16) { 8 })) }
+        }
+        model.refresh()
+        sync.idle()
+        assertNull("not kept for the new join", model.state.value.rows!!.single { it.app == water.app }.line)
+        water.answers = false
+        model.refresh()
+        sync.idle()
+        assertEquals(AppLine.NoAnswer, model.state.value.rows!!.single { it.app == water.app }.line)
+    }
+
+    @Test
     fun anAppThatFailsTheCheckOfItsCertificateIsListedAndNeitherCalledNorOpened() {
         sync.joined()
         val other = CourierApp("app.shkriuss.tasks", "Tasks", AppName.of("tasks"))

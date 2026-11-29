@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 15 test classes with 300 tests. They use real keys
+- `feature/sync` has 15 test classes with 301 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -971,7 +971,8 @@ second build must write the same mapping file, or the release stops. See
     **Join again**, also twice, which forgets the server once; the first line of a row in the spec's order, its
     counts, an app that fails the check of its certificate, which is
     listed and neither called nor opened, no answer after a status that
-    said sync is on, which counts only in the same join, a run that
+    said sync is on, which counts only in the same join, a status asked
+    in an earlier join, which is dropped, a run that
     serves an app, which shows over a status that said otherwise, the device
     line, **Sync now**, **Compare**, which a stopped phone does not offer, also twice, which calls the app
     once, and when the
