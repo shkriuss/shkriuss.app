@@ -598,7 +598,9 @@ the Android Keystore holds.
   checks versions only with the user's own server.
 - **Copy** at the setup code step puts **the setup code** on Android's
   clipboard, marked sensitive, so that Android does not show it in its
-  preview of what was copied. Sync puts nothing else there. The step
+  preview of what was copied. Sync takes it off again when you come back
+  to Sync, and when you leave that step, if it is still the clip Sync put
+  there. Sync puts nothing else there. The step
   that shows the setup code, and the dialog that shows a device code,
   block screenshots and the recent-apps preview.
 - A data app gives Sync records only sealed, and keys never

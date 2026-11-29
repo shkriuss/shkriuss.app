@@ -1,11 +1,17 @@
 package app.shkriuss.sync
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.os.Looper
 import android.view.View
 import android.view.WindowManager
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import app.shkriuss.core.crypto.AppName
@@ -95,6 +101,40 @@ class SyncScreensTest {
         compose.waitForText(R.string.sync_setup_code_row)
         assertFalse(blocksScreenshots())
         assertFalse(ignoresCoveredTaps())
+    }
+
+    private fun clipboard() = testApp.getSystemService(ClipboardManager::class.java)
+
+    private fun clipText(): String? = clipboard().primaryClip?.getItemAt(0)?.text?.toString()
+
+    @Test
+    fun aCopiedSetupCodeLeavesTheClipboardWhenTheUserComesBack() {
+        start()
+        toStep3()
+        compose.tap(R.string.sync_setup_code_row)
+        compose.waitForText(R.string.sync_setup_code_save)
+        compose.onNode(hasContentDescription(words(R.string.sync_copy_setup_code)) and hasClickAction()).tapAsTalkBack()
+        compose.waitForIdle()
+        val code = test.store.now().setupCode!!
+        assertEquals(code, clipText())
+        assertTrue(clipboard().primaryClipDescription!!.extras!!.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))
+        // The user pastes it into the dashboard and comes back to Sync.
+        scenario!!.moveToState(Lifecycle.State.STARTED)
+        scenario!!.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        assertNull("taken back", clipboard().primaryClip?.takeIf { it.itemCount > 0 && it.getItemAt(0).text != null })
+    }
+
+    @Test
+    fun theSetupCodeStepLeavesTheClipOfAnotherAppAlone() {
+        clipboard().setPrimaryClip(ClipData.newPlainText("note", "a line from another app"))
+        start()
+        toStep3()
+        compose.tap(R.string.sync_setup_code_row)
+        compose.waitForText(R.string.sync_setup_code_save)
+        Espresso.pressBack()
+        compose.waitForText(R.string.sync_setup_code_row)
+        assertEquals("a line from another app", clipText())
     }
 
     @Test

@@ -991,7 +991,9 @@ second build must write the same mapping file, or the release stops. See
     three checks that Sync's manifests tell lint to ignore.
   - `SyncScreensTest`: the join steps with no destinations, the steps
     that block screenshots or ignore a tap through another app's window,
-    and stop when they are left, a close's question that ignores one,
+    and stop when they are left, a copied setup code, which leaves the
+    clipboard when the user comes back, and the clip of another app,
+    which stays, a close's question that ignores one,
     Back, a join with a device code that ends on Apps, **Join again**,
     **OK** of a close, **Open Water**, the dialog of an app that fails
     the check of its certificate, which offers no **Open**, and shown

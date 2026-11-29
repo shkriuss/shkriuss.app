@@ -5,7 +5,9 @@ import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.os.PersistableBundle
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -13,9 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -25,6 +29,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import app.shkriuss.core.crypto.DeviceJoinRequest
 import app.shkriuss.core.design.ShkFilledButton
 import app.shkriuss.core.design.ShkListItem
@@ -174,6 +180,8 @@ private fun SetupCodeStep(screen: JoinScreen, model: JoinViewModel, format: Sync
     val context = LocalContext.current
     val label = stringResource(R.string.sync_setup_code_clip)
     val copyLabel = stringResource(R.string.sync_copy_setup_code)
+    val copied = remember { CopiedCode() }
+    TakeCopiedCodeBack(copied)
     Step(stringResource(R.string.sync_setup_code), onBack = { model.back() }) {
         val code = screen.setupCode
         if (code != null) {
@@ -181,7 +189,7 @@ private fun SetupCodeStep(screen: JoinScreen, model: JoinViewModel, format: Sync
             ShkText(stringResource(R.string.sync_setup_code_save), modifier = Modifier.padding(top = ShkSpacing.Medium))
             ShkTonalButton(
                 text = stringResource(R.string.sync_copy),
-                onClick = { copySensitive(context, label, code) },
+                onClick = { copied.at = copySensitive(context, label, code) },
                 modifier = Modifier
                     .padding(top = ShkSpacing.Medium)
                     .semantics { contentDescription = copyLabel },
@@ -201,12 +209,48 @@ private fun SetupCodeStep(screen: JoinScreen, model: JoinViewModel, format: Sync
     }
 }
 
-/** Puts [code] on the clipboard, marked sensitive, so that Android does not show it in its preview of what was copied. */
-private fun copySensitive(context: Context, label: String, code: String) {
-    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+/**
+ * Puts [code] on the clipboard, marked sensitive, so that Android does not
+ * show it in its preview of what was copied. Gives the time Android set on
+ * the clip, which names it later, or null if there is no clipboard.
+ */
+private fun copySensitive(context: Context, label: String, code: String): Long? {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return null
     val clip = ClipData.newPlainText(label, code)
     clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
     clipboard.setPrimaryClip(clip)
+    return clipboard.primaryClipDescription?.timestamp
+}
+
+/** The setup code this step put on the clipboard: the time of its clip, until it is taken back. */
+private class CopiedCode {
+    var at: Long? = null
+}
+
+/**
+ * Takes the setup code that **Copy** put on the clipboard off it again,
+ * when the user comes back to Sync from pasting it, and when the step is
+ * left: an app in front later cannot read a code that is still good. Only
+ * Sync's own clip goes, named by its time; Sync reads no clip of another
+ * app, so Android shows no notice of a paste.
+ */
+@Composable
+private fun TakeCopiedCodeBack(copied: CopiedCode) {
+    val activity = LocalActivity.current as? ComponentActivity ?: return
+    DisposableEffect(activity) {
+        val takeBack = {
+            val at = copied.at
+            val clipboard = activity.getSystemService(ClipboardManager::class.java)
+            if (at != null && clipboard != null && clipboard.primaryClipDescription?.timestamp == at) clipboard.clearPrimaryClip()
+            copied.at = null
+        }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) takeBack() }
+        activity.lifecycle.addObserver(observer)
+        onDispose {
+            activity.lifecycle.removeObserver(observer)
+            takeBack()
+        }
+    }
 }
 
 /**
