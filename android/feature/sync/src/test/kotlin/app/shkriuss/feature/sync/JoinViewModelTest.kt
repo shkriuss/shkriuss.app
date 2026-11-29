@@ -6,6 +6,8 @@ import app.shkriuss.core.security.KeyApp
 import app.shkriuss.core.security.SignDeviceAnswer
 import app.shkriuss.core.security.SigningApps
 import app.shkriuss.core.security.SilentApp
+import java.util.concurrent.Executor
+import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -413,6 +415,44 @@ class JoinViewModelTest {
         assertEquals(NameKeyState.MISSING, sync.keys.sync.crypto.sync.nameKeyState())
         assertEquals(JoinStep.START, model.screen.step)
         assertEquals("sync.example.workers.dev", model.screen.address)
+    }
+
+    @Test
+    fun joinAgainTwiceForgetsTheServerOnce() {
+        sync.joined()
+        sync.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        val queued = ArrayDeque<Runnable>()
+        val model = JoinViewModel(sync.services, sync.parts, Executor { queued += it }.asCoroutineDispatcher())
+        val before = sync.scheduler.cancels
+        model.joinAgain(keepAddress = true)
+        model.joinAgain(keepAddress = true)
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(Stage.NOT_JOINED, sync.store.now().stage)
+        assertEquals("one cancel: a second could take a join started after the first", before + 1, sync.scheduler.cancels)
+    }
+
+    @Test
+    fun theStartsAnswerToASentEnrolIsShownWithoutAskingAgain() {
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        model.continueWithSetupCode()
+        sync.idle()
+        sync.server.unreachable = true
+        model.signedByWater()
+        sync.server.requests.clear()
+
+        // Sync starts again with no network.
+        val start = sync.newStart()
+        val again = JoinViewModel(start, sync.parts, ScreenTestSync.WORK)
+        sync.started(start)
+        sync.idle()
+        assertEquals(JoinStep.JOINING, again.screen.step)
+        assertEquals(JoinLine.CouldNotReach, again.screen.line)
+        assertTrue(again.screen.canTryAgain)
+        assertEquals("only the start asked", 1, sync.server.requests.count { it.url.endsWith("/v1/heads") })
     }
 
     @Test

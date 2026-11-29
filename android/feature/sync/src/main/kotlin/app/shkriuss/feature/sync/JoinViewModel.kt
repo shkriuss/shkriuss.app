@@ -191,7 +191,10 @@ class JoinViewModel(
             return
         }
         screen.value = opening(now)
+        val atStart = services.takeEnrolAtStart()
         when {
+            // The start asked `heads` already: its answer is shown, and the server is not asked again.
+            now.stage == Stage.ENROL_SENT && first.stage == Stage.ENROL_SENT && atStart != null -> enrolAnswered(atStart)
             now.stage == Stage.ENROL_SENT -> checkSentEnrol()
             // The same setup code shows again, and the same device key is used.
             screen.value.step == JoinStep.SETUP_CODE -> makeSetupCode()
@@ -597,11 +600,21 @@ class JoinViewModel(
      * address for step 2. False if Sync could not save.
      */
     fun joinAgain(keepAddress: Boolean, onDone: (Boolean) -> Unit = {}) {
+        // A second press while the first one goes does nothing: it could cancel a join started after the first.
+        if (joiningAgain) return
+        joiningAgain = true
         fillIn = if (keepAddress) store.now().address?.let(ServerAddress::shown).orEmpty() else ""
         viewModelScope.launch {
-            val saved = withContext(work) { join.cancel() }
+            val saved = try {
+                withContext(work) { join.cancel() }
+            } finally {
+                joiningAgain = false
+            }
             if (saved) restart()
             onDone(saved)
         }
     }
+
+    /** **Join again** goes. */
+    private var joiningAgain = false
 }

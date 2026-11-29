@@ -19,6 +19,7 @@ import app.shkriuss.core.security.courierPeer
 import app.shkriuss.core.sync.Courier
 import app.shkriuss.core.sync.Refusal
 import app.shkriuss.core.sync.SyncStatus
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -90,6 +91,16 @@ class SyncServices(
 
     private val started = CompletableDeferred<Unit>()
 
+    /** What the start's check of a sent `enrol` gave, until the join steps take it. */
+    private val enrolAtStart = AtomicReference<EnrolStep?>(null)
+
+    /**
+     * What the check at start of a join whose `enrol` was sent gave, once:
+     * the join steps show it instead of asking the server again. Null when
+     * the start made no such check, or its answer was taken.
+     */
+    fun takeEnrolAtStart(): EnrolStep? = enrolAtStart.getAndSet(null)
+
     /**
      * Waits until the checks of [start] ended. The join steps open after
      * them, from what they left: a join they cancelled, or whose `enrol`
@@ -112,7 +123,7 @@ class SyncServices(
                 val since = state.joinedAt
                 if (since == null || since > now || now - since >= SyncJoin.JOIN_LIFE_MILLIS) join.cancelStale(state)
             }
-            Stage.ENROL_SENT -> join.checkSentEnrol()
+            Stage.ENROL_SENT -> enrolAtStart.set(join.checkSentEnrol())
             Stage.JOINED -> when {
                 // Only the state that was read: a Leave or a new join meanwhile, which deletes the keys, is kept.
                 keysLost(state) -> problems.stop(Stop.KEYS_GONE, onlyIf = { it.isSameDeviceAs(state) })

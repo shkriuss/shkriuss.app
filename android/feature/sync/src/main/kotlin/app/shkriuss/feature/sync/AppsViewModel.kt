@@ -9,6 +9,7 @@ import app.shkriuss.core.sync.Refusal
 import app.shkriuss.core.sync.SendBlock
 import app.shkriuss.core.sync.SyncStatus
 import java.text.Collator
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -126,6 +127,9 @@ class AppsViewModel(
 ) : ViewModel() {
     /** What each app last answered to `status`, by package name. */
     private val answers = MutableStateFlow<Map<String, CourierAnswer<SyncStatus>?>>(emptyMap())
+
+    /** Whether the last status of each app that this screen saw said that sync is on, by package name. */
+    private val seenOn = ConcurrentHashMap<String, Boolean>()
     private val found = MutableStateFlow<FoundApps?>(null)
     private val flags = MutableStateFlow(Flags())
     private val now = MutableStateFlow(services.clock.nowMillis())
@@ -195,8 +199,7 @@ class AppsViewModel(
                     found.value = FoundApps(apps.passed, apps.signedOtherwise)
                     apps.passed.forEach { app ->
                         if (services.run.now.value?.app == app.name.value) return@forEach
-                        val answer = services.statusOf(app)
-                        answers.update { it + (app.packageName to answer) }
+                        record(app.packageName, services.statusOf(app))
                     }
                     // An app that is gone keeps no answer.
                     answers.update { all -> all.filterKeys { name -> apps.passed.any { it.packageName == name } } }
@@ -206,6 +209,20 @@ class AppsViewModel(
             }
             if (again) refresh()
         }
+    }
+
+    /**
+     * Keeps [answer] for the row of [packageName], and what a status said
+     * last about sync being on: no answer after a status that said so is
+     * "Open Water once" (docs/apps/sync/spec.md, "Apps", point 5).
+     */
+    private fun record(packageName: String, answer: CourierAnswer<SyncStatus>?) {
+        when (answer) {
+            is CourierAnswer.Done -> seenOn[packageName] = answer.value.isOn
+            is CourierAnswer.Refused -> if (answer.refusal == Refusal.OFF) seenOn[packageName] = false
+            CourierAnswer.NoAnswer, null -> Unit
+        }
+        answers.update { it + (packageName to answer) }
     }
 
     /** **Sync now**. While a run goes it does nothing. */
@@ -238,7 +255,7 @@ class AppsViewModel(
         flags.update { it.copy(comparing = it.comparing + name) }
         viewModelScope.launch {
             val result = withContext(work) {
-                services.compare(app).also { answers.update { all -> all + (name to services.statusOf(app)) } }
+                services.compare(app).also { record(name, services.statusOf(app)) }
             }
             flags.update { it.copy(runRefused = result == CompareResult.RUN_REFUSED, comparing = it.comparing - name) }
         }
@@ -271,7 +288,7 @@ class AppsViewModel(
     private fun rows(found: FoundApps, answers: Map<String, CourierAnswer<SyncStatus>?>, state: SyncState, progress: RunProgress?, now: Long): List<AppRow> {
         val metered = services.network.isMetered()
         val rows = found.passed.map { app ->
-            rowOf(app, answers[app.packageName], state, progress?.takeIf { it.app == app.name.value }, metered, now)
+            rowOf(app, answers[app.packageName], state, progress?.takeIf { it.app == app.name.value }, metered, now, seenOn[app.packageName] == true)
         } + found.signedOtherwise.map { app -> AppRow(app, AppLine.UpdateBoth) }
         val collator = Collator.getInstance()
         return rows.sortedWith(compareBy(collator) { row: AppRow -> row.app.label }.thenBy { it.app.packageName })
@@ -284,9 +301,18 @@ class AppsViewModel(
          * The row of [app], from its [last] answer to `status` (null when
          * Sync did not ask it), what Sync knows of it in [state], what a run
          * does for it now ([progress]), whether the network is [metered],
-         * at [now]. The first line that applies, in the spec's order.
+         * at [now]. [seenOn] is true when the last status this screen saw
+         * said that sync is on. The first line that applies, in the spec's order.
          */
-        fun rowOf(app: CourierApp, last: CourierAnswer<SyncStatus>?, state: SyncState, progress: RunProgress?, metered: Boolean, now: Long): AppRow {
+        fun rowOf(
+            app: CourierApp,
+            last: CourierAnswer<SyncStatus>?,
+            state: SyncState,
+            progress: RunProgress?,
+            metered: Boolean,
+            now: Long,
+            seenOn: Boolean = false,
+        ): AppRow {
             val known = state.app(app.name.value)
             // An app that a run serves now answers the run: an earlier "no answer" is over.
             val answer = if (progress != null && last is CourierAnswer.NoAnswer) null else last
@@ -295,7 +321,7 @@ class AppsViewModel(
             val line: AppLine? = when {
                 answer is CourierAnswer.Refused && answer.refusal == Refusal.UPDATE -> AppLine.UpdateBoth
                 status != null && status.courierVersion != Courier.VERSION -> AppLine.UpdateBoth
-                answer is CourierAnswer.NoAnswer -> if (known.on) AppLine.OpenOnce else AppLine.NoAnswer
+                answer is CourierAnswer.NoAnswer -> if (known.on || seenOn) AppLine.OpenOnce else AppLine.NoAnswer
                 answer is CourierAnswer.Refused && answer.refusal == Refusal.OFF -> AppLine.Off
                 status != null && !status.isOn -> AppLine.Off
                 answer is CourierAnswer.Refused -> AppLine.CannotUseKeys

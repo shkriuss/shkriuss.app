@@ -105,6 +105,19 @@ class AppsViewModelTest {
     }
 
     @Test
+    fun noAnswerAfterAStatusThatSaidSyncIsOnAsksToOpenTheApp() {
+        sync.joined()
+        val model = model()
+        model.refresh()
+        sync.idle()
+        assertEquals(AppLine.UpToDate, model.state.value.rows!!.single { it.app == water.app }.line)
+        water.answers = false
+        model.refresh()
+        sync.idle()
+        assertEquals(AppLine.OpenOnce, model.state.value.rows!!.single { it.app == water.app }.line)
+    }
+
+    @Test
     fun theDeviceLineSaysAProblemFirstThenWhetherItSynced() {
         val model = model()
         sync.joined()

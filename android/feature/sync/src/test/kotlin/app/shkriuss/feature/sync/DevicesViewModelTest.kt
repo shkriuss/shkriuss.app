@@ -149,6 +149,26 @@ class DevicesViewModelTest {
     }
 
     @Test
+    fun aListReadForAnEarlierJoinIsNotShown() {
+        val joined = twoDevices()
+        val queued = ArrayDeque<Runnable>()
+        val model = DevicesViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher()) { waitEnds.receive() }
+        model.refresh("unreadable")
+        // A Leave and a new join while the list is read.
+        sync.store.update { it.copy(deviceId = SyncId(ByteArray(16) { 7 })) }
+        sync.idle()
+        sync.store.update { joined }
+        sync.idle()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertNull("the earlier join's list is dropped", model.state.value.rows)
+        model.refresh("unreadable")
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals("and the next front reads again", 2, sync.server.paths().count { it == "/v1/devices" })
+    }
+
+    @Test
     fun removeTwiceRemovesOnce() {
         twoDevices()
         val queued = ArrayDeque<Runnable>()

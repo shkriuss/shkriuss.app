@@ -93,6 +93,9 @@ class DevicesViewModel(
     /** What Devices shows. */
     val state: StateFlow<DevicesScreen> = screen.asStateFlow()
 
+    /** Counts each change of the joined server or device: a list read for an earlier one is dropped. */
+    private var joins = 0L
+
     /** When the list on the screen was read. */
     private var readAt: Long? = null
     private var reading = false
@@ -110,6 +113,7 @@ class DevicesViewModel(
                 // A Leave or a new join: the list of the earlier server is not shown again.
                 val now = state.serverId to state.deviceId
                 if (now != joinedAs) {
+                    joins++
                     readAt = null
                     // A code asked for the earlier server is not shown for this one.
                     codeWork?.cancel()
@@ -132,9 +136,12 @@ class DevicesViewModel(
         val now = clock.nowMillis()
         if (reading || (screen.value.rows != null && read != null && now >= read && now - read < FRESH_MILLIS)) return
         reading = true
+        val join = joins
         viewModelScope.launch {
             val answer = withContext(work) { devices.list(unreadableName) }
             reading = false
+            // A Leave or a new join while the list was read: it is the earlier server's, and the next front reads again.
+            if (join != joins) return@launch
             if (answer is DeviceAnswer.Done) {
                 readAt = clock.nowMillis()
                 screen.update { it.copy(rows = answer.value, readFailed = false) }
