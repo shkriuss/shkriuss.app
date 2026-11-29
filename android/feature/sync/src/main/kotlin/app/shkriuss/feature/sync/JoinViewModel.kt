@@ -308,8 +308,9 @@ class JoinViewModel(
 
     /** **Done** of a line to delete a setup code: the address leaves the list. */
     fun setupCodeDeleted(address: String) {
+        val made = join.setupCodesMade(address)
         viewModelScope.launch {
-            if (!withContext(work) { join.setupCodeDeleted(address) }) showLine(JoinLine.NotSaved)
+            if (!withContext(work) { join.setupCodeDeleted(address, made) }) showLine(JoinLine.NotSaved)
         }
     }
 
@@ -626,7 +627,8 @@ class JoinViewModel(
     /** **Done** at step 8: this server's address leaves the list, and Apps opens. */
     fun setupCodeDone() {
         val address = screen.value.joinedAddress ?: return restart()
-        busyWith({ join.setupCodeDeleted(address) }) { saved -> if (saved) restart() else showLine(JoinLine.NotSaved) }
+        val made = join.setupCodesMade(address)
+        busyWith({ join.setupCodeDeleted(address, made) }) { saved -> if (saved) restart() else showLine(JoinLine.NotSaved) }
     }
 
     // Back.

@@ -153,15 +153,13 @@ class DevicesViewModel(
         viewModelScope.launch {
             val answer = withContext(work) { devices.list(unreadableName) }
             reading = false
+            val again = readAfter
+            readAfter = null
             // A Leave or a new join while the list was read: it is the earlier server's. A read asked for meanwhile runs now.
             if (join != joins) {
-                readAfter?.let {
-                    readAfter = null
-                    refresh(it)
-                }
+                again?.let { refresh(it) }
                 return@launch
             }
-            readAfter = null
             if (answer is DeviceAnswer.Done) {
                 readAt = clock.nowMillis()
                 screen.update { it.copy(rows = answer.value.rows, readFailed = false) }
@@ -176,6 +174,9 @@ class DevicesViewModel(
             } else {
                 screen.update { it.copy(readFailed = true) }
             }
+            // A read asked for meanwhile, as Devices came to the front again: after one that failed it reads again;
+            // after one that passed, the list is fresh and nothing more is read.
+            again?.let { refresh(it) }
         }
     }
 

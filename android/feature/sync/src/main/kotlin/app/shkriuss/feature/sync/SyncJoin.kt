@@ -12,6 +12,7 @@ import app.shkriuss.core.crypto.SignedJoin
 import app.shkriuss.core.crypto.SyncKeys
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.sync.SyncId
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
@@ -210,6 +211,16 @@ class SyncJoin(
     /** Step 3: how this phone gets its code. */
     fun chooseCode(kind: CodeKind): Boolean = saved { store.update { it.copy(codeKind = kind) } }
 
+    /**
+     * The setup codes made for each address since Sync started, counted
+     * under the store's lock. **Done** of a line takes it only when no code
+     * was made for its address since the press: a new code keeps its line.
+     */
+    private val codesMade = ConcurrentHashMap<String, Long>()
+
+    /** How many setup codes were made for [address] since Sync started: what **Done** passes to [setupCodeDeleted]. */
+    fun setupCodesMade(address: String): Long = codesMade[address] ?: 0L
+
     /** Step 5: the setup code of this join, made and stored before it shows. The same code shows again. */
     fun setupCode(): SetupCodeStep {
         val state = store.now()
@@ -221,14 +232,26 @@ class SyncJoin(
         } catch (_: BlobException) {
             return SetupCodeStep.NotSaved
         }
-        if (!saved { store.update { it.copy(codeKind = CodeKind.SETUP_CODE, setupCode = code, deleteSetupCode = (it.deleteSetupCode + address).distinct()) } }) {
+        val made = saved {
+            store.update {
+                codesMade.merge(address, 1L, Long::plus)
+                it.copy(codeKind = CodeKind.SETUP_CODE, setupCode = code, deleteSetupCode = (it.deleteSetupCode + address).distinct())
+            }
+        }
+        if (!made) {
             return SetupCodeStep.NotSaved
         }
         return SetupCodeStep.Code(code)
     }
 
-    /** **Done** of a line to delete a setup code, or of step 8: the address leaves the list. */
-    fun setupCodeDeleted(address: String): Boolean = saved { store.update { it.copy(deleteSetupCode = it.deleteSetupCode - address) } }
+    /**
+     * **Done** of a line to delete a setup code, or of step 8: the address
+     * leaves the list, unless a code was made for it since the press, when
+     * [madeBefore] codes were made: that newer code keeps its line.
+     */
+    fun setupCodeDeleted(address: String, madeBefore: Long): Boolean = saved {
+        store.update { if (setupCodesMade(address) != madeBefore) it else it.copy(deleteSetupCode = it.deleteSetupCode - address) }
+    }
 
     /**
      * Step 6: the device key of this join, made here if it has none, and

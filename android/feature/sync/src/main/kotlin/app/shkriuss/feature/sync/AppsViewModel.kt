@@ -342,8 +342,9 @@ class AppsViewModel(
 
     /** **Done** of a line to delete a setup code. */
     fun setupCodeDeleted(address: String) {
+        val made = services.join.setupCodesMade(address)
         viewModelScope.launch {
-            val saved = withContext(work) { services.join.setupCodeDeleted(address) }
+            val saved = withContext(work) { services.join.setupCodeDeleted(address, made) }
             flags.update { it.copy(notSaved = !saved) }
         }
     }

@@ -93,12 +93,28 @@ class SyncJoinTest {
     }
 
     @Test
+    fun aDonePressedBeforeANewCodeOfTheSameAddressKeepsItsLine() {
+        join.enterAddress("sync.example.workers.dev")
+        assertTrue(join.setupCode() is SetupCodeStep.Code)
+        // Done of the line is pressed. Before it runs, that join is cancelled and a new one makes a new code there.
+        val made = join.setupCodesMade(server.address)
+        assertTrue(join.cancel())
+        join.enterAddress("sync.example.workers.dev")
+        assertTrue(join.setupCode() is SetupCodeStep.Code)
+        assertTrue(join.setupCodeDeleted(server.address, made))
+        assertEquals("the new code keeps its line", listOf(server.address), store.now().deleteSetupCode)
+        // A Done pressed now takes it.
+        assertTrue(join.setupCodeDeleted(server.address, join.setupCodesMade(server.address)))
+        assertTrue(store.now().deleteSetupCode.isEmpty())
+    }
+
+    @Test
     fun withEightSetupCodesWaitingNoNewCodeIsMade() {
         val waiting = (1..8).map { "https://s$it.example.org" }
         store.update { it.copy(deleteSetupCode = waiting) }
         join.enterAddress("sync.example.workers.dev")
         assertEquals(SetupCodeStep.TooManyWaiting, join.setupCode())
-        assertTrue(join.setupCodeDeleted("https://s1.example.org"))
+        assertTrue(join.setupCodeDeleted("https://s1.example.org", join.setupCodesMade("https://s1.example.org")))
         assertTrue(join.setupCode() is SetupCodeStep.Code)
     }
 

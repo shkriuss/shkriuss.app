@@ -243,6 +243,25 @@ class DevicesViewModelTest {
     }
 
     @Test
+    fun aReadAskedForWhileAFailingOneGoesRunsAfterIt() {
+        twoDevices()
+        val queued = ArrayDeque<Runnable>()
+        val model = DevicesViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher()) { waitEnds.receive() }
+        sync.server.answerNext("/v1/devices", HttpResult.NoAnswer)
+        model.refresh("?")
+        // Devices comes to the front again while that read goes, and the read gets no answer.
+        model.refresh("?")
+        while (true) {
+            sync.idle()
+            if (queued.isEmpty()) break
+            queued.removeFirst().run()
+        }
+        assertEquals(2, sync.server.paths().count { it == "/v1/devices" })
+        assertFalse(model.state.value.readFailed)
+        assertEquals(2, model.state.value.rows!!.size)
+    }
+
+    @Test
     fun removeTwiceRemovesOnce() {
         twoDevices()
         val queued = ArrayDeque<Runnable>()

@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 324 tests. They use real keys
+- `feature/sync` has 16 test classes with 326 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -910,7 +910,9 @@ second build must write the same mapping file, or the release stops. See
     one that comes after the join was cancelled or started anew, a
     version refusal, a refusal twice or an answer not of a sync server
     at the check of a sent `enrol`, a **Try again** of an earlier join,
-    a key made while the join was cancelled, the actions of Devices and
+    a key made while the join was cancelled, **Done** of a setup code
+    pressed before a new code of the same address, which keeps its line,
+    the actions of Devices and
     **Close the server**, a Leave whose request gets a problem, which
     keeps the join unless the server no longer holds the phone, a device request that clears the fault and the
     clock, also when a removal after the list fails, and each removal
@@ -986,7 +988,7 @@ second build must write the same mapping file, or the release stops. See
     until its end, also on a phone whose clock is off, a code request that **Cancel** left on its way, which
     is not sent twice and is not shown for a new join, a list read for
     an earlier join, which is dropped, and a read asked for meanwhile,
-    which runs after it, Rename, which takes no typing and stays open
+    which runs after it, also after a failed read of the same join, Rename, which takes no typing and stays open
     while **Save** goes, Remove,
     also twice, which removes once, and Leave, Rename, Remove, Leave and
     a code request only in the join they were pressed in, and a new join, which does
