@@ -116,6 +116,10 @@ Other components that libraries add, none of them a permission:
   `app.shkriuss.water.keeper`, exported with no permission. It checks
   the calling app first
   ([The handover between apps](#the-handover-between-apps)).
+- The courier provider of `core/sync-client`, authority
+  `app.shkriuss.water.courier`, exported with no permission. It answers
+  only the Sync app
+  ([Apps that use `core/sync-client`](#apps-that-use-coresync-client)).
 - `androidx.room3.MultiInstanceInvalidationService`: added by Room, not
   exported. Room starts it only for a database opened with
   multi-instance invalidation, which Water does not use.
@@ -127,7 +131,8 @@ Other components that libraries add, none of them a permission:
   callers with `android.permission.DUMP`, the system and the developer
   shell, so that developer tools can install or save the start-up
   profile from outside the app. Water lets no other app reach any part
-  of it but its screen and the two parts of the handover. The start-up
+  of it but its screen, the two parts of the handover and the courier
+  provider. The start-up
   profile is still installed when the
   app starts, by the profile installer's initializer in
   `androidx.startup`.
@@ -136,10 +141,14 @@ Other components that libraries add, none of them a permission:
   Water starts its `AppLockWatcher`.
 - `<queries>` for the action `app.shkriuss.action.HANDOVER`, from
   `core/security`: Water sees the other apps with a handover screen.
-- `WaterManifestTest` fails unless `WaterActivity`, the handover screen
-  and the status provider are the only exported parts of Water's merged
-  manifest, and unless the two parts of the handover have no permission.
-  So a library that adds another exported part fails the tests.
+- `<queries>` for the authorities `app.shkriuss.sync.courier` and
+  `app.shkriuss.sync.preview.courier`, from `core/sync-client`: Water
+  sees the Sync app, to poke it and to ask for its `state`.
+- `WaterManifestTest` fails unless `WaterActivity`, the handover screen,
+  the status provider and the courier provider are the only exported
+  parts of Water's merged manifest, and unless the three parts of the
+  suite have no permission. So a library that adds another exported part
+  fails the tests.
 
 Water stores its data in its own database and backs it up only into the
 backup file of the suite, so Android backup and device-to-device transfer
@@ -383,6 +392,7 @@ Sync's manifest removes what libraries add:
 | The eight screens and the status provider of `core/security` | `core/security` | Removed. Sync keeps no recovery key and no app lock, and is no keeper. |
 | `app.shkriuss.sync.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | `androidx.core` | Removed, as in Water. |
 | `androidx.room3.MultiInstanceInvalidationService` | Room, through `core/sync-client` | Removed. Sync has no database. |
+| The courier provider `app.shkriuss.core.sync.CourierProvider`, and the `<queries>` for the Sync app's two courier authorities | `core/sync-client` | Removed. Sync declares its own courier provider under the same authority, and calls only the data apps, which it finds by their handover screen. |
 | `androidx.profileinstaller.ProfileInstallReceiver` | `androidx.profileinstaller` | Removed, as in Water. |
 
 What Sync exports, and nothing else (`SyncManifestTest` checks it):
@@ -414,6 +424,32 @@ Other parts:
 
 Sync keeps only state of this phone and has no backup, so Android
 backup and device-to-device transfer are turned off.
+
+## Apps that use `core/sync-client`
+
+`core/sync-client` is sync in each data app. Its manifest adds no
+permission. It adds two parts, which every data app that uses the
+module gets, and which the Sync app removes
+([sync-protocol.md](../architecture/sync-protocol.md#no-permission-of-our-own)):
+
+- The courier provider, `app.shkriuss.core.sync.CourierProvider`,
+  authority `<application ID>.courier`, exported with no permission:
+  the suite defines none. Its check runs first, before it reads anything
+  else of the call. It answers only `app.shkriuss.sync`, or
+  `app.shkriuss.sync.preview` exactly for a preview, as Android names
+  the calling package, with one signer and the same certificate as the
+  app now. Any other caller, and a call of another name, gets no answer.
+  The calls hand out sealed records and the app's sync state, and take
+  in sealed records and streams; no plaintext leaves the app.
+- `<queries>` for the authorities `app.shkriuss.sync.courier` and
+  `app.shkriuss.sync.preview.courier`, so that the app sees the Sync
+  app. The app calls it only when the Sync app declares that authority
+  and passes the same check. A query is no permission.
+
+Lint's `ExportedContentProvider` is told to ignore the provider, in the
+module's manifest only (the owner's decision,
+[build.md](../development/build.md#lint)). `ManifestTest` of the module
+checks the provider's attributes and the queries.
 
 ## Apps that use `core/notify`
 
@@ -636,6 +672,7 @@ at it.
 |---|---|---|
 | `app.shkriuss.core.crypto.test` | `android.permission.USE_BIOMETRIC` | Android's own system prompt needs it. The tests of the Lock key and the Recovery guard show the prompt and answer it with the emulator's PIN. |
 | `app.shkriuss.core.notify.test` | `android.permission.POST_NOTIFICATIONS`, `android.permission.USE_EXACT_ALARM`, `android.permission.RECEIVE_BOOT_COMPLETED` | The three permissions of `core/notify`, from the module's own manifest, as an app gets them. The tests set real alarms and show real notifications on the emulator. The test APK also has the module's three receivers. |
+| `app.shkriuss.core.sync.test` | `android.permission.USE_BIOMETRIC`, `android.permission.HIDE_OVERLAY_WINDOWS` | The two permissions of `core/security`, which `core/sync-client` builds on, from that module's manifest. The test APK also has that module's screens and its two exported parts, and the courier provider of `core/sync-client`, which the tests call to show that it answers no caller but the Sync app. A provider of the tests runs in a second process, not exported. The tests show no screen and make no key. |
 | `app.shkriuss.feature.notes.test` | `android.permission.USE_BIOMETRIC`, `android.permission.HIDE_OVERLAY_WINDOWS` | The two permissions of `core/security`, which `feature/notes` builds on, from that module's manifest, as an app gets them. The test APK also has that module's screens and its two exported parts, `HandoverActivity` and `KeeperStatusProvider` ([The handover between apps](#the-handover-between-apps)). The tests of Notes at its limits use none of them: they show no screen and make no key. |
 
 No app gets `USE_BIOMETRIC` from the test APK. Apps get it from

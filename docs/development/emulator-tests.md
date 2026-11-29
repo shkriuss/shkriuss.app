@@ -1,8 +1,9 @@
 # Emulator tests
 
 Tests that need a real Android run on an emulator in GitHub Actions. They
-are called instrumented tests. Three modules have them: `core/crypto`,
-for the hardware keys, `core/notify`, for alarms and notifications, and
+are called instrumented tests. Four modules have them: `core/crypto`,
+for the hardware keys, `core/notify`, for alarms and notifications,
+`core/sync-client`, for the courier interface between two processes, and
 `feature/notes`, for Notes at its limits on a real Android heap.
 
 Emulator tests run only in GitHub Actions. The cloud environment has no
@@ -50,7 +51,7 @@ the tests compile.
    `ci.yml` changes.
 
 Today only library modules have instrumented tests: `core/crypto`,
-`core/notify` and `feature/notes`. A library's test APK
+`core/notify`, `core/sync-client` and `feature/notes`. A library's test APK
 holds the library and its tests, and is its own app on the emulator. An
 app module would need its app APK installed too. The job does not do that
 yet.
@@ -357,6 +358,33 @@ nothing.
 Each test writes a `NOTE` with the heap and the room of the emulator,
 one with what it stores, and one with the seconds of each step.
 
+## The tests of the courier interface
+
+`core/sync-client` has six tests on the emulator, in
+`CourierOnAndroidTest`. Robolectric runs a call in one process, and its
+pipes never block, so its tests cannot show these.
+
+1. **Ends of pipes between two processes.** The test APK has a provider
+   of its own in a second process, `PipesProvider`, which hands over the
+   ends of pipes as a data app's courier provider does, with the same
+   code. A read end in an answer carries 600,000 bytes, more than a pipe
+   holds, and is read after the other process has closed its own copy.
+   A read end in a call's arguments carries the largest page. A write
+   end in an answer takes 1,000,000 bytes, and the other process sees
+   their end once it closes its own copy, as `finishStream` does.
+2. **A closed pipe ends a blocked read or write.** A thread blocks on a
+   read with nothing written, or on a write that nobody reads. Closing
+   that end of the pipe ends it. The Sync app's watch of a data app's
+   pipe depends on this.
+3. **The gate.** The courier provider of the module, which every data
+   app has, gives no answer to the test APK itself: a data app calling
+   a data app.
+
+The tests with two apps installed, the Sync app and a data app, signed
+alike or not, stopped or never opened, are not built: the job installs
+each module's test APK alone
+([Sync's spec](../apps/sync/spec.md#open), item 1).
+
 ## What an emulator cannot check
 
 The emulator has a software Keystore, no fingerprint and no GrapheneOS.
@@ -426,6 +454,10 @@ The owner's decisions:
   above. Today the restart is tested with Robolectric. Alarms that
   fire, and a change of the time and the time zone, are tested on the
   emulator.
+- The courier interface with two apps installed: the Sync app and a
+  data app, each from its own APK, signed alike or not, stopped or never
+  opened. The job installs only test APKs, and changing it is the
+  owner's ([Sync's spec](../apps/sync/spec.md#open), item 1).
 - The other instrumented tests the plan names: Compose accessibility
   checks (plan section 11). Compose's test rule for instrumented tests
   expects the AndroidX runner, so the work that adds them decides about

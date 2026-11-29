@@ -78,7 +78,7 @@ Why activities and not screens inside the app's own window:
 ## The recovery key when first needed
 
 An app opens on its main screen with no setup. The recovery key comes
-when a backup, a restore or the app lock is first asked for
+when a backup, a restore, the app lock or sync is first asked for
 ([ADR 0035](../adr/0035-recovery-key-when-first-needed.md)). The dialog,
 its words and the "go on after" are built once, in `FirstNeed.kt`, so
 every app shows the same.
@@ -89,7 +89,7 @@ What an app does:
    `rememberRecoveryKeyFirstNeedState()` and draws
    `RecoveryKeyFirstNeed(state, onReady)` once, inside `AppLockGate`.
 2. A button calls `state.start(need)`. `RecoveryKeyNeed` says which of
-   the three it is for: `BACKUP`, `RESTORE` or `APP_LOCK`.
+   the four it is for: `BACKUP`, `RESTORE`, `APP_LOCK` or `SYNC`.
 3. `onReady(need)` is the app's next step: the file picker, or the app
    lock screen.
 
@@ -102,7 +102,7 @@ What it does:
 
    | Form | Title | Buttons |
    |---|---|---|
-   | A backup, or the app lock | "Set up your recovery key first", with one sentence on why, which differs for the two, and under it: "If another shkriuss app already has your recovery key, tap I already have one and enter the same words." | **Create a recovery key**, **I already have one**, **Not now**. With a keeper on the phone, also **Get the keys from Water**, one for each keeper. |
+   | A backup, the app lock, or sync | "Set up your recovery key first", with one sentence on why, which differs for the three, and under it: "If another shkriuss app already has your recovery key, tap I already have one and enter the same words." | **Create a recovery key**, **I already have one**, **Not now**. With a keeper on the phone, also **Get the keys from Water**, one for each keeper. |
    | A restore | "Enter your recovery key first" | **Enter the words**, **Cancel**. There is no "create": a new key cannot open an old backup. With a keeper on the phone, also **Get the keys from Water**. |
    | A setup that stopped, whatever was started | "Finish your recovery key" | **Open the security screen**, **Not now** |
 
@@ -775,7 +775,7 @@ file says that.
 - Catalog shows each state of the app lock screens on the page "App
   lock screens": the lock screen, the app lock screen, its dialogs drawn
   in place, the notices, and turning it on.
-- Catalog lists the four forms of the first-need dialog on the page
+- Catalog lists the five forms of the first-need dialog on the page
   "Recovery key when first needed". Each opens on a screen of its own,
   drawn in place (`RecoveryKeyFirstNeedSample`). The dialog shows no
   recovery words, so the page has no switch to protect it.
@@ -920,8 +920,9 @@ file says that.
   those of backup and restore and the Licences screen
   ([Every screen is behind the gate](#every-screen-is-behind-the-gate)). `FlowViewModelsTest` also covers the note that a repair or
   the words after a reset turned the app lock off.
-- Catalog's `FirstNeedScreenshotTest`: the four forms of the first-need
-  dialog in the four standard configurations.
+- Catalog's `FirstNeedScreenshotTest`: the five forms of the first-need
+  dialog, and two of them with a keeper, in the four standard
+  configurations.
 - Catalog's `AppLockScreensScreenshotTest`: every state of the app lock
   screens in the four standard configurations.
 - Catalog's `CatalogScreenTest`: the switch on both pages protects the

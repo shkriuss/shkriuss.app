@@ -5,6 +5,8 @@ development.
 
 ## Unreleased
 
+- **Recovery key when first needed** shows a fifth form of the dialog:
+  before sync is turned on in an app.
 - **Recovery key screens** show the screen a data app shows when the
   Sync app asks it to sign that this phone may join a sync server: in a
   keeper, in an app that takes the 24 words, with the words of another

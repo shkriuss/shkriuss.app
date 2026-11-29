@@ -198,12 +198,14 @@ title.
 
 ## Sync, later
 
-The sync server is built. The Sync app is not released, so nothing
-syncs yet.
+The sync server is built. The Sync app is built and not released, so
+nothing syncs yet. Water is the first app that will sync through it,
+only while you turn sync on in Water's Settings.
 This is what is decided:
 
 1. Only the Sync app will use the network. The data apps will hand it
-   their data already locked, and it cannot open it.
+   their data already locked, and it cannot open it. A data app hands
+   it only to the Sync app of shkriuss.app, signed like the app itself.
 2. The server runs in your own Cloudflare account. Nobody else runs a
    server for you.
 3. The server stores only locked data. Without your 24 words, it cannot
