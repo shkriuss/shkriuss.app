@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 15 test classes with 268 tests. They use real keys
+- `feature/sync` has 15 test classes with 271 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -953,14 +953,16 @@ second build must write the same mapping file, or the release stops. See
     and `SyncSettingsViewModelTest`, under Robolectric, on the same
     server and data apps in memory: each join step and its lines, Back,
     which cancels the join at step 1, also while `info` is on its way,
-    the step the join opens at after a stop, a join whose `enrol` was
-    sent, which asks the server when the steps open, **Try again**, the
+    the step the join opens at after a stop, once the checks at start
+    ended, from what they left, a join whose `enrol` was sent, which asks
+    the server when the steps open, **Try again**, the
     data app's refusals, `0A` for an older key, which asks the same app
     once more, a device code lost with the app, which is typed again,
     **Join again**; the first line of a row in the spec's order, its
     counts, the device line, **Sync now**, **Compare** and when the
     dialog of a close shows; when the list of devices is read, a code
-    until its end, Rename, Remove and Leave, and a new join, which does
+    until its end, a code request that **Cancel** left on its way, which
+    is not sent twice, Rename, Remove and Leave, and a new join, which does
     not show the list of the server before; the setting and **Close the
     server**.
   - `SyncFormatTest`: times in the phone's zone, today, yesterday or the
