@@ -12,6 +12,7 @@ import java.io.File
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
 
 /** What the screens get beside the services, in memory: the data apps of step 6, the requests to sign, and the apps opened. */
@@ -43,7 +44,10 @@ internal class ScreenTestSync(folder: File, val couriers: FakeCouriers = FakeCou
     val scheduler = FakeScheduler()
     var metered = false
     val parts = FakeScreenParts()
-    val services = SyncServices(
+    val services = newStart().also { started(it) }
+
+    /** Services as a new start of Sync builds them, on the same state, keys, server and apps. Their checks have not run yet. */
+    fun newStart(): SyncServices = SyncServices(
         store,
         keys.sync.crypto.sync,
         SyncServer(server, keys.sync.crypto.sync, clock),
@@ -53,6 +57,12 @@ internal class ScreenTestSync(folder: File, val couriers: FakeCouriers = FakeCou
         clock,
         "Pixel 9 Pro",
     )
+
+    /** Runs the checks at start of [services], as the app class does, and waits for them. */
+    fun started(services: SyncServices) {
+        services.start()
+        runBlocking { services.awaitStart() }
+    }
 
     /** Runs what waits on the main thread, as the screen would see it next. */
     fun idle() {

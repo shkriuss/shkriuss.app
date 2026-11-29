@@ -249,6 +249,50 @@ class JoinViewModelTest {
     }
 
     @Test
+    fun theStepsOpenAfterTheChecksAtStartFromWhatTheyLeft() {
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        model.continueWithSetupCode()
+        sync.idle()
+        sync.server.unreachable = true
+        model.signedByWater()
+        assertEquals(Stage.ENROL_SENT, sync.store.now().stage)
+
+        // Android ended Sync. At the next start, the screen is made before the start's checks end.
+        sync.server.unreachable = false
+        val start = sync.newStart()
+        val again = JoinViewModel(start, sync.parts, ScreenTestSync.WORK)
+        assertEquals(JoinStep.JOINING, again.screen.step)
+        assertTrue("its buttons wait for the checks", again.screen.busy)
+        sync.started(start)
+        sync.idle()
+        assertEquals(Stage.JOINED, sync.store.now().stage)
+        assertEquals("the start's heads found it taken: step 8", JoinStep.DELETE_SETUP_CODE, again.screen.step)
+        assertEquals(1, sync.server.paths().count { it == "/v1/heads" })
+    }
+
+    @Test
+    fun aJoinThatTheStartCancelsShowsNoSetupCode() {
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        assertNotNull(model.screen.setupCode)
+
+        // A day later, Sync starts again: the start cancels the join, so no setup code stays on the phone.
+        sync.clock.advanceBy(SyncJoin.JOIN_LIFE_MILLIS)
+        val start = sync.newStart()
+        val again = JoinViewModel(start, sync.parts, ScreenTestSync.WORK)
+        sync.started(start)
+        sync.idle()
+        assertEquals(Stage.NOT_JOINED, sync.store.now().stage)
+        assertEquals(JoinStep.START, again.screen.step)
+        assertNull(again.screen.setupCode)
+    }
+
+    @Test
     fun tryAgainSendsTheSameEnrol() {
         val model = model()
         model.toHow()
@@ -308,7 +352,7 @@ class JoinViewModelTest {
     }
 
     @Test
-    fun anOtherAccountForAnOlderKeyAsksTheSameAppAgainOnce() {
+    fun anOtherAccountForAnOlderKeyAsksTheSameAppAgainNamingThatKey() {
         val model = model()
         model.toHow()
         model.choose(CodeKind.SETUP_CODE)
@@ -327,7 +371,7 @@ class JoinViewModelTest {
     }
 
     @Test
-    fun aDeviceCodeJoinWhoseCodeWasLostGoesBackToStep4() {
+    fun aDeviceCodeJoinWhoseCodeWasLostIsTypedAgainAndSendsNothing() {
         val first = model()
         first.toHow()
         first.choose(CodeKind.DEVICE_CODE)

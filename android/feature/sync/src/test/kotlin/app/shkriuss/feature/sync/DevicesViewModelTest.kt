@@ -2,6 +2,8 @@ package app.shkriuss.feature.sync
 
 import app.shkriuss.core.sync.SyncId
 import kotlinx.coroutines.channels.Channel
+import java.util.concurrent.Executor
+import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -109,6 +111,23 @@ class DevicesViewModelTest {
         assertEquals(CodeDialog.Failed, model.state.value.code)
         model.closeCode()
         assertNull(model.state.value.code)
+    }
+
+    @Test
+    fun aCodeRequestThatCancelLeftOnItsWayIsNotSentTwice() {
+        sync.joined()
+        // The request waits until the test lets it go, as on a slow network.
+        val queued = ArrayDeque<Runnable>()
+        val network = Executor { queued += it }.asCoroutineDispatcher()
+        val model = DevicesViewModel(sync.services, network) { waitEnds.receive() }
+        model.showCode()
+        model.closeCode()
+        model.showCode()
+        assertEquals(CodeDialog.Asking, model.state.value.code)
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals("one request at a time", 1, sync.server.paths().count { it == "/v1/enrol-code" })
+        assertTrue("the dialog shows the last code the server made", model.state.value.code is CodeDialog.Shown)
     }
 
     @Test

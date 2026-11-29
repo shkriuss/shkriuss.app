@@ -19,6 +19,7 @@ import app.shkriuss.core.security.courierPeer
 import app.shkriuss.core.sync.Courier
 import app.shkriuss.core.sync.Refusal
 import app.shkriuss.core.sync.SyncStatus
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -81,9 +82,20 @@ class SyncServices(
                 // The Keystore cannot be used now: the next start checks again.
             } catch (_: CouldNotSaveException) {
                 // The next start checks again.
+            } finally {
+                started.complete(Unit)
             }
         }
     }
+
+    private val started = CompletableDeferred<Unit>()
+
+    /**
+     * Waits until the checks of [start] ended. The join steps open after
+     * them, from what they left: a join they cancelled, or whose `enrol`
+     * they asked about, is not shown as it was before.
+     */
+    suspend fun awaitStart() = started.await()
 
     internal fun startChecks() {
         join.cleanUpKeys()

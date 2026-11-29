@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.shkriuss.core.crypto.DeviceNames
 import app.shkriuss.core.sync.SyncId
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -95,8 +97,11 @@ class DevicesViewModel(
     private var readAt: Long? = null
     private var reading = false
 
-    /** The request for a code that goes, and the wait for the end of the code shown. */
+    /** The dialog's wait for the code, and then for the end of the code shown. */
     private var codeWork: Job? = null
+
+    /** The request for a code, which goes on after **Cancel**: Android cannot take back a request on its way. */
+    private var codeRequest: Deferred<DeviceAnswer<DeviceCode>>? = null
 
     init {
         viewModelScope.launch {
@@ -145,13 +150,19 @@ class DevicesViewModel(
 
     // Add a device.
 
-    /** **Show the code**, or **New code**, or **Try again**: a new code, which voids the one before. One request at a time. */
+    /**
+     * **Show the code**, or **New code**, or **Try again**: a new code,
+     * which voids the one before. One request at a time: a request that
+     * **Cancel** left on its way is not sent twice, and its answer is the
+     * code the dialog shows, since it is the last one the server got.
+     */
     fun showCode() {
         if (screen.value.code == CodeDialog.Asking) return
         codeWork?.cancel()
         screen.update { it.copy(code = CodeDialog.Asking) }
+        val request = codeRequest?.takeIf { it.isActive } ?: viewModelScope.async(work) { devices.deviceCode() }.also { codeRequest = it }
         codeWork = viewModelScope.launch {
-            when (val answer = withContext(work) { devices.deviceCode() }) {
+            when (val answer = request.await()) {
                 is DeviceAnswer.Done -> {
                     screen.update { it.copy(code = CodeDialog.Shown(answer.value)) }
                     // The server's clock decides the end; the phone's is within 5 minutes of it.

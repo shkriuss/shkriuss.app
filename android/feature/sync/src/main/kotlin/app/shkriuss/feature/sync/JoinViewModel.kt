@@ -151,20 +151,51 @@ class JoinViewModel(
     private var fillIn = ""
 
     init {
-        val now = store.now()
-        screen.value = opening(now)
-        if (now.stage == Stage.ENROL_SENT) checkSentEnrol()
-        // The same setup code shows again, and the same device key is used.
-        if (screen.value.step == JoinStep.SETUP_CODE) makeSetupCode()
-        if (screen.value.step == JoinStep.ALLOW) prepareAllow()
+        val first = store.now()
+        // Until the checks at start ended, a join shows where it was, and its buttons do nothing.
+        screen.value = opening(first).let { if (first.stage == Stage.NOT_JOINED) it else it.copy(busy = true) }
+        val untouched = moves
         viewModelScope.launch {
-            var before = now.stage
+            services.awaitStart()
+            // Step 1 that the user already left, or Back meanwhile, stays as the user made it.
+            if (moves == untouched) open(first, store.now())
+            var before = store.now().stage
             store.state.collect { state ->
                 screen.update { it.copy(deleteSetupCode = state.deleteSetupCode) }
-                // A Leave, a cancel at start or Join again: the steps open at step 1 again.
+                // A Leave or Join again: the steps open at step 1 again.
                 if (state.stage == Stage.NOT_JOINED && (before == Stage.JOINED || before == Stage.STOPPED)) restart()
                 before = state.stage
             }
+        }
+    }
+
+    /**
+     * Opens the steps where the join is [now], after the checks at start,
+     * which found it [first]. A join whose `enrol` was sent, and that the
+     * start found taken, ends at step 8 if it showed a setup code; one that
+     * the start found closed shows step 2 with the line of a closed server.
+     */
+    private fun open(first: SyncState, now: SyncState) {
+        moves++
+        if (first.stage == Stage.ENROL_SENT && now.stage == Stage.JOINED) {
+            if (first.codeKind == CodeKind.SETUP_CODE) {
+                screen.value = JoinScreen(step = JoinStep.DELETE_SETUP_CODE, joinedAddress = now.address, deleteSetupCode = now.deleteSetupCode)
+            } else {
+                restart()
+            }
+            return
+        }
+        if (first.stage == Stage.ENROL_SENT && now.stage == Stage.NOT_JOINED) {
+            val shown = first.address?.let(ServerAddress::shown).orEmpty()
+            screen.value = JoinScreen(step = JoinStep.ADDRESS, address = shown, line = JoinLine.OfAddress(AddressStep.Closed), deleteSetupCode = now.deleteSetupCode)
+            return
+        }
+        screen.value = opening(now)
+        when {
+            now.stage == Stage.ENROL_SENT -> checkSentEnrol()
+            // The same setup code shows again, and the same device key is used.
+            screen.value.step == JoinStep.SETUP_CODE -> makeSetupCode()
+            screen.value.step == JoinStep.ALLOW -> prepareAllow()
         }
     }
 
@@ -185,6 +216,12 @@ class JoinViewModel(
             Stage.ENROL_SENT -> base.copy(step = JoinStep.JOINING, address = shown, busy = true, canGoBack = false)
             else -> base.copy(address = fillIn)
         }
+    }
+
+    /** The join changed under a step, as a cancel at start does: the steps open where it is now, and that step's work starts. */
+    private fun reopen() {
+        val now = store.now()
+        open(now, now)
     }
 
     private fun restart() {
@@ -344,7 +381,7 @@ class JoinViewModel(
                 }
                 KeyStep.CouldNotMake -> showLine(JoinLine.CouldNotMakeKey, canTryAgain = true)
                 KeyStep.NotSaved -> showLine(JoinLine.NotSaved, canTryAgain = true)
-                KeyStep.Changed -> moveTo(opening(store.now()).step)
+                KeyStep.Changed -> reopen()
             }
         }
     }
@@ -450,7 +487,7 @@ class JoinViewModel(
                 busyWith({ join.takeSignedJoin(answer, asked, code) }, then = ::enrolAnswered)
             state.stage == Stage.ENROL_SENT && answer != null && code != null -> busyWith({ join.enrolAgain(answer, code) }, then = ::enrolAnswered)
             state.stage == Stage.ENROL_SENT -> checkSentEnrol()
-            else -> moveTo(opening(state).step)
+            else -> reopen()
         }
     }
 
@@ -505,7 +542,7 @@ class JoinViewModel(
                 moveTo(JoinStep.ALLOW) { it.copy(line = JoinLine.SignRefused(signedBy?.let(::labelOf).orEmpty())) }
                 prepareAllow(keepLine = true)
             }
-            EnrolStep.Changed -> moveTo(opening(store.now()).step)
+            EnrolStep.Changed -> reopen()
             is EnrolStep.Line -> showJoiningLine(JoinLine.OfAddress(answer.line))
             EnrolStep.NotSaved -> showJoiningLine(JoinLine.NotSaved)
         }

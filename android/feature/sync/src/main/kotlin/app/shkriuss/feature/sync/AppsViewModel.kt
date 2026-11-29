@@ -135,8 +135,9 @@ class AppsViewModel(
 
     private data class Flags(val runRefused: Boolean = false, val notSaved: Boolean = false)
 
-    /** One refresh at a time: a second one while one goes waits for the next front. */
+    /** One refresh at a time. One asked for while one goes runs after it, once. */
     private var refreshing = false
+    private var again = false
 
     /** What Apps shows. */
     val state: StateFlow<AppsScreen> = combine(
@@ -177,8 +178,13 @@ class AppsViewModel(
     /** Apps comes to the front: the clock is read again, and each app that a run is not serving is asked for its `status`. */
     fun refresh() {
         now.value = services.clock.nowMillis()
-        if (refreshing) return
+        if (refreshing) {
+            // A run may have ended meanwhile: its app, which this refresh skipped, is asked next.
+            again = true
+            return
+        }
         refreshing = true
+        again = false
         viewModelScope.launch {
             try {
                 withContext(work) {
@@ -195,6 +201,7 @@ class AppsViewModel(
             } finally {
                 refreshing = false
             }
+            if (again) refresh()
         }
     }
 

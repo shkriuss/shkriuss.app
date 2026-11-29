@@ -134,6 +134,7 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
             confirmAction = ShkDialogAction(stringResource(R.string.sync_show_the_code), onClick = model::showCode),
             dismissAction = ShkDialogAction(stringResource(R.string.sync_cancel), onClick = {}),
             onDismissRequest = { addQuestion = false },
+            modifier = Modifier.ignoresObscuredTaps(),
         )
     }
     screen.code?.let { CodeDialogContent(it, format, model) }

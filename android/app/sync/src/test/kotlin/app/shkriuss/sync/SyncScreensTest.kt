@@ -140,6 +140,11 @@ class SyncScreensTest {
         compose.tapDescribed(words(R.string.sync_add_a_device))
         compose.tap(R.string.sync_show_the_code)
         compose.waitForText(R.string.sync_code_text, "15:10")
+        // The code is drawn in the dialog's own window: that window blocks screenshots, as the screen's does under it.
+        val screen = onActivity { it.window.decorView }
+        val dialog = windows().single { it !== screen }
+        assertTrue((dialog.layoutParams as WindowManager.LayoutParams).flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+        assertTrue(dialog.filterTouchesWhenObscured)
         assertTrue(blocksScreenshots())
         compose.tap(R.string.sync_done)
         compose.waitUntil(5_000) { !blocksScreenshots() }
