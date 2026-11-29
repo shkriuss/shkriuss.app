@@ -36,6 +36,9 @@ sealed interface SyncLine {
     /** "Sync has not joined a server. Open Sync to join one." */
     data object NotJoined : SyncLine
 
+    /** "Water has another recovery key than your server, so nothing of Water syncs." */
+    data object OtherKey : SyncLine
+
     /** "Another phone has a newer Water. Update Water." */
     data object UpdateWater : SyncLine
 
@@ -165,6 +168,7 @@ class WaterSync(
     private fun lineOf(look: SyncLook, state: SyncAppState): SyncLine = when {
         !look.canSyncNow -> SyncLine.KeysNotNow
         !state.joined -> SyncLine.NotJoined
+        look.otherKey -> SyncLine.OtherKey
         look.stop == SendBlock.UPDATE_THE_APP -> SyncLine.UpdateWater
         look.stop == SendBlock.ENTER_THE_NEW_RECOVERY_KEY -> SyncLine.EnterNewKey
         else -> stopLineOf(state) ?: when {

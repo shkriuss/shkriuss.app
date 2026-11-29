@@ -54,7 +54,10 @@ class WaterSyncContentTest {
     /** One phone with Water: its database, its keys from the recovery key, its sync, and how often a fetch ended. */
     private inner class Phone(crypto: ShkCrypto) {
         val database = memoryDatabase().also { databases += it }
-        val repository = WaterRepository(database, clock, TestIdSource())
+
+        /** How many writes of Water's own reached the hook that pokes the Sync app. */
+        var ownWrites = 0
+        val repository = WaterRepository(database, clock, TestIdSource()) { ownWrites++ }
         var fetchesEnded = 0
         val content = WaterSyncContent(database, clock, TestIdSource()) { fetchesEnded++ }
         val client = SyncClient(database, content, SyncKeys.ofSealer(crypto.records), clock, temporary.newFolder())
@@ -113,6 +116,7 @@ class WaterSyncContentTest {
 
         assertEquals(4, (taken as ImportResult.Taken).records)
         assertEquals(phone.records(), tablet.records())
+        assertEquals("what sync writes is not poked: it comes in past the repository", 0, tablet.ownWrites)
         assertEquals("the reminders follow the data", 1, tablet.fetchesEnded)
         assertEquals(2_500, tablet.repository.factsOf(THE_DAY).goalMl)
         assertTrue(tablet.repository.settingsNow().remindersOn)

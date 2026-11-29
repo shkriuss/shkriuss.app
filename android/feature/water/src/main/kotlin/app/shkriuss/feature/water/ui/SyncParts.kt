@@ -60,6 +60,7 @@ private fun syncLineText(line: SyncLine, section: SyncSection, format: WaterForm
     SyncLine.SyncNotRunning -> stringResource(R.string.water_sync_not_running)
     SyncLine.KeysNotNow -> stringResource(R.string.water_sync_keys_not_now)
     SyncLine.NotJoined -> stringResource(R.string.water_sync_not_joined)
+    SyncLine.OtherKey -> stringResource(R.string.water_sync_other_key)
     SyncLine.UpdateWater -> stringResource(R.string.water_sync_update_water)
     SyncLine.EnterNewKey -> stringResource(R.string.water_sync_enter_new_key)
     SyncLine.UpdateSyncApp -> stringResource(R.string.water_sync_update_sync)

@@ -3,7 +3,9 @@
 Water helps you drink enough during the day. You log each drink with one
 tap and see how close you are to your daily goal. It can remind you
 during the hours you choose. Everything stays on your phone, with no
-account and no network.
+account and no network. If you turn on sync, the Sync app carries your
+records, locked with your recovery key, to your own server and your
+other phones.
 
 ## Install it
 
@@ -240,7 +242,18 @@ own and the Sync app of shkriuss.app. The Sync app is not released yet.
   settings sync, so each phone with reminders on reminds you. **Drank**
   on one phone does not take away a reminder that shows on another.
 - Water seals each record with your recovery key before the Sync app
-  takes it. The server never sees an amount or a time.
+  takes it. The server never sees an amount or the time of a drink. It
+  can see when a record changes, as [Privacy](privacy.md#sync-later)
+  says.
+- Use the same 24 words on every phone. If Water asks for a recovery
+  key when you turn on sync, tap **I already have one** and enter the
+  words your other apps use, or **Get the keys from** an app that keeps
+  them.
+- If the line says "Water has another recovery key than your server, so
+  nothing of Water syncs.", Water has its own words. Water cannot change
+  its words today. To sync it, clear Water's storage and enter your
+  server's 24 words. That deletes Water's drinks on this phone: they
+  come back from the server only if another phone synced them.
 - The line under the switch says where sync stands, such as "Synced
   today at 14:05.", or what to do, such as "Sync has not joined a
   server. Open Sync to join one."

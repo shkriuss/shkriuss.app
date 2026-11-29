@@ -1291,6 +1291,7 @@ first that applies:
 | It gives no answer | "Sync is not running. Open Sync once." |
 | Water cannot use its keys now | "Water cannot use its keys now." |
 | `state` byte 19 is `01`: not joined | "Sync has not joined a server. Open Sync to join one." |
+| A call of the Sync app came, and none named Water's recovery key | "Water has another recovery key than your server, so nothing of Water syncs." |
 | Water stopped sending: a record of a newer Water came | "Another phone has a newer Water. Update Water." |
 | Water stopped sending: the server refused Water's key | "The server names a newer recovery key. Enter it in Water." |
 | `state` byte 19 is `02` | "Update the Sync app." |
@@ -1312,7 +1313,15 @@ first that applies:
 2. `state` byte 28 is about files. Water has none, so it never shows.
 3. Where the server's current key ID leaves Water, as "Water waits for
    the server to take its new recovery key", is known only in a call of
-   the Sync app. Sync's [Apps](../sync/spec.md#apps) shows it.
+   the Sync app. Sync's [Apps](../sync/spec.md#apps) shows it. One case
+   Water knows itself: a call came, and no call named Water's current
+   key, which Water keeps from the first call that does. So the server
+   syncs with another recovery key, as when Water made a new one at the
+   first-need dialog while the server uses the words of another phone.
+   Nothing of Water syncs then. Water refuses the words of another
+   recovery key while it has keys, and the screens of a new recovery
+   key are not built ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
+   question 2), so the line says what is wrong and asks for nothing.
 4. "Install the Sync app" counts only the Sync app of the same build
    kind: `app.shkriuss.sync` for Water, `app.shkriuss.sync.preview`
    for a preview.
@@ -1535,8 +1544,8 @@ The owner's decisions on this page. Each is built into the page above.
 ## Assumptions
 
 Choices this page made without a decision by the owner on that point.
-The owner accepted them as written. A later reader may still object to
-each one.
+The owner accepted 1 to 18 as written. 19 to 25 came with sync and wait
+for the owner. A later reader may still object to each one.
 
 1. Three destinations: Today, History, Settings.
 2. Defaults: goal 2,000 ml, quick amounts 150, 250 and 500 ml,
@@ -1572,6 +1581,22 @@ each one.
     files. A version that stores files must take this out first
     ([Files](#files)).
 18. The percentage is rounded down.
+19. Water's sync line shows what Water knows itself and what Sync's
+    `state` says. Where the server's key ID leaves Water, but for
+    assumption 24, Sync's Apps shows it ([The line](#the-line)).
+20. The line is read each time Water comes to the front, not only on
+    Settings.
+21. The section Sync shows once Water has read its own tables, together
+    with Backup and Security. The line shows once the Sync app answered.
+22. The clock's offset is said in whole minutes below 2 hours, in hours
+    below 2 days, then in days, as Sync says it.
+23. A first-need flow for sync that ends after the user left Settings
+    still turns sync on.
+24. "Water has another recovery key than your server, so nothing of
+    Water syncs." shows once a call of the Sync app came and none named
+    Water's key.
+25. **Open Sync** is hidden while the Sync app is not installed or fails
+    the check of the suite.
 
 ## Open
 

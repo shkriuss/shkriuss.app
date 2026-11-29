@@ -1,6 +1,8 @@
 package app.shkriuss.feature.water
 
 import android.content.Intent
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
@@ -151,6 +153,20 @@ class SyncViewModelTest {
         assertNull(waiting.line)
         letAnswer.countDown()
         assertEquals(SyncLine.SyncNotRunning, model.state.await { it.line != null }.line)
+    }
+
+    @Test
+    fun aWriteThatTheDatabaseRefusesLeavesTheSwitchAsStored() {
+        val (model, client) = model()
+        model.refresh()
+        model.state.await { it.loaded }
+        // A full disk: the state of sync cannot be written.
+        runBlocking { database.useWriterConnection { it.executeSQL("CREATE TRIGGER refuse BEFORE UPDATE ON sync_state BEGIN SELECT RAISE(ABORT, 'full'); END") } }
+        model.keysAreThere()
+        val read = model.state.await { it.loaded && !it.isOn }
+        assertFalse(runBlocking { client.isOn() })
+        assertNull(read.line)
+        assertEquals("nothing was turned on, so nothing was poked", 0, app.pokes.get())
     }
 
     @Test

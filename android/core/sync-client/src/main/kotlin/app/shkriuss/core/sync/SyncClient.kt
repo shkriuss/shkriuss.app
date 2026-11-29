@@ -54,10 +54,19 @@ class CourierRefused(val refusal: Refusal) : Exception("Refused: $refusal")
  * What a data app knows of its sync on this phone, for its own **Sync**
  * row ([SyncClient.look]): whether sync is on, whether its keys can be used
  * now, why it stopped sending if it did (a newer record came, or the server
- * refused its key), whether a comparison of everything runs, and whether
- * it has records to send. It holds no ID and no content.
+ * refused its key), whether the server syncs with another recovery key,
+ * whether a comparison of everything runs, and whether it has records to
+ * send. It holds no ID and no content.
  */
-class SyncLook(val isOn: Boolean, val canSyncNow: Boolean, val stop: SendBlock?, val comparing: Boolean, val hasChanges: Boolean) {
+class SyncLook(
+    val isOn: Boolean,
+    val canSyncNow: Boolean,
+    val stop: SendBlock?,
+    val comparing: Boolean,
+    val hasChanges: Boolean,
+    /** True when the server syncs with another recovery key than this app's: no call of the Sync app named the app's current key. */
+    val otherKey: Boolean = false,
+) {
     override fun toString(): String = "SyncLook(on $isOn, stop $stop)"
 }
 
@@ -157,9 +166,13 @@ class SyncClient(
             val store = SyncStore(this)
             val state = store.state(content.dataVersion)
             val on = state.isOn
+            val keys = keyIdsNow()
             SyncLook(
                 isOn = on,
-                canSyncNow = keyIdsNow() != null,
+                canSyncNow = keys != null,
+                // A call of the Sync app came, and the app can use its keys, but no call named its current key: S is
+                // set at the first call that does. So the server syncs with another recovery key than this app's.
+                otherKey = on && keys != null && state.serverId != null && state.syncKeyId == null,
                 stop = when (state.stopped) {
                     Stop.NONE -> null
                     Stop.NEWER -> SendBlock.UPDATE_THE_APP

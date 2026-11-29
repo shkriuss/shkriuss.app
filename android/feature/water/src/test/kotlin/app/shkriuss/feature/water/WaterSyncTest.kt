@@ -47,10 +47,22 @@ class WaterSyncTest {
     @After
     fun close() = database.close()
 
+    /** The current key ID of the Water that [sync] made last, as the server names it when both use the same recovery key. */
+    private var waterKey = KeyId(0)
+
+    /** A call of the Sync app that names [serverKey] as the server's current key. */
+    private fun call(serverKey: KeyId): CourierCall {
+        val random = Random(3)
+        return CourierCall(1, SyncId(random.nextBytes(16)), SyncId(random.nextBytes(16)), SyncId(random.nextBytes(16)), serverKey)
+    }
+
     /** Water with keys from a recovery key, or with none when [keys] is false. */
     private fun sync(keys: Boolean = true): Pair<WaterSync, SyncClient> {
         val crypto = SoftwareKeysApp(temporary.newFolder(), WaterServices.APP_NAME).crypto
-        if (keys) crypto.setup.storeDerivedKeys(SoftwareKeysApp(temporary.newFolder(), WaterServices.APP_NAME).crypto.setup.createRecoveryKey())
+        if (keys) {
+            crypto.setup.storeDerivedKeys(SoftwareKeysApp(temporary.newFolder(), WaterServices.APP_NAME).crypto.setup.createRecoveryKey())
+            waterKey = crypto.records.keyIds().current
+        }
         val client = SyncClient(database, WaterSyncContent(database, clock, TestIdSource()) {}, SyncKeys.ofSealer(crypto.records), clock, temporary.newFolder())
         return WaterSync(client, app, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined) to client
     }
@@ -90,8 +102,7 @@ class WaterSyncTest {
         sync.setOn(true)
         val synced = state(goodAt = 1_699_999_000_000)
         // The first call of the Sync app starts a comparison of everything.
-        val random = Random(3)
-        client.status(CourierCall(1, SyncId(random.nextBytes(16)), SyncId(random.nextBytes(16)), SyncId(random.nextBytes(16)), KeyId(1)))
+        client.status(call(waterKey))
         assertEquals(SyncLine.Comparing, lineOf(sync, synced))
         assertEquals("a problem of Sync comes first", SyncLine.Full, lineOf(sync, state(SyncStop.FULL)))
     }
@@ -114,6 +125,24 @@ class WaterSyncTest {
         database.useWriterConnection { it.executeSQL("UPDATE sync_state SET stopped = 2") }
         assertEquals(SyncLine.EnterNewKey, lineOf(sync, state(SyncStop.FULL)))
         assertEquals("not joined comes first", SyncLine.NotJoined, lineOf(sync, state(SyncStop.NOT_JOINED)))
+    }
+
+    @Test
+    fun aServerOnAnotherRecoveryKeyIsNamedAndNotTakenForASync() = runBlocking {
+        val (sync, client) = sync()
+        sync.setOn(true)
+        val synced = state(goodAt = 1_699_999_000_000)
+        assertEquals("before any call of the Sync app, nothing is known of the server's key", SyncLine.NotSynced, lineOf(sync, state()))
+
+        // Water made its own recovery key, and the server syncs with the words of another phone: no call names Water's key.
+        client.status(call(KeyId(waterKey.value + 1)))
+        assertEquals(SyncLine.OtherKey, lineOf(sync, synced))
+        assertEquals("it comes before a problem of Sync", SyncLine.OtherKey, lineOf(sync, state(SyncStop.FULL)))
+        assertEquals("not joined comes first", SyncLine.NotJoined, lineOf(sync, state(SyncStop.NOT_JOINED)))
+
+        // A call that names Water's key: Water syncs with it from now on.
+        client.status(call(waterKey))
+        assertEquals(SyncLine.Comparing, lineOf(sync, synced))
     }
 
     @Test

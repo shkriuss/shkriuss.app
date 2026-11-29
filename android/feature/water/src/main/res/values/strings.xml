@@ -165,6 +165,7 @@
     <string name="water_sync_not_running">Sync is not running. Open Sync once.</string>
     <string name="water_sync_keys_not_now">Water cannot use its keys now.</string>
     <string name="water_sync_not_joined">Sync has not joined a server. Open Sync to join one.</string>
+    <string name="water_sync_other_key">Water has another recovery key than your server, so nothing of Water syncs.</string>
     <string name="water_sync_update_water">Another phone has a newer Water. Update Water.</string>
     <string name="water_sync_enter_new_key">The server names a newer recovery key. Enter it in Water.</string>
     <string name="water_sync_update_sync">Update the Sync app.</string>

@@ -464,7 +464,8 @@ Each user runs the sync server in their own Cloudflare account (plan
 section 7). Whoever controls that server or that account, Cloudflare
 included, is this attacker
 ([ADR 0009](../adr/0009-sync-protocol-and-server.md)). The server is
-built, in `backend/`. No app syncs yet.
+built, in `backend/`. No released app syncs yet: Water's sync comes
+with its next release and the Sync app.
 
 What stops it:
 
@@ -1022,7 +1023,7 @@ How this fits with an unlocked phone in an attacker's hands:
 
 ## What the sync server and the network can still learn
 
-No app syncs yet. This section says what follows from the
+No released app syncs yet. This section says what follows from the
 design ([sync-protocol.md](../architecture/sync-protocol.md#what-the-server-can-still-learn) has
 the whole table).
 
@@ -1309,7 +1310,7 @@ Status: **Partly met.**
   `file-key` is dropped when the app locks. An app that waits with a
   timer keeps it until it comes back or locks.
 - MASWE-0025, non-repudiation: does not apply today. Nothing is sent to
-  anyone. No app syncs yet.
+  anyone. No released app syncs yet.
 - MASWE-0016 and 0019: as above.
 
 ### Network
