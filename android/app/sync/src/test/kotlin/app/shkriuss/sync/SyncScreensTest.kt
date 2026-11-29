@@ -391,6 +391,24 @@ class SyncScreensTest {
     }
 
     @Test
+    fun leaveAnywayGoesWhenThePhoneStops() {
+        test.joined()
+        start()
+        compose.tap(R.string.sync_devices)
+        compose.tap("Pixel 9 Pro")
+        compose.tap(R.string.sync_leave_the_server)
+        compose.waitForText(R.string.sync_leave_text)
+        test.server.unreachable = true
+        compose.tap(R.string.sync_leave)
+        compose.waitForText(R.string.sync_leave_anyway_text)
+        // A run finds this phone removed while "Leave anyway?" shows: Join again, on Apps, keeps the address.
+        test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodes(hasText(words(R.string.sync_leave_anyway_text))).fetchSemanticsNodes().isEmpty())
+        assertEquals("the server is not forgotten", Stage.STOPPED, test.store.now().stage)
+    }
+
+    @Test
     fun theQuestionOfAddADeviceGoesWhenThePhoneStops() {
         test.joined()
         start()

@@ -290,6 +290,17 @@ class AppsViewModelTest {
     }
 
     @Test
+    fun syncNowAsksForNoRunOnceSyncStopped() {
+        sync.joined()
+        sync.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        val model = model()
+        model.syncNow()
+        sync.idle()
+        assertEquals("the stop cancelled the jobs, and none comes back", emptyList<Boolean>(), sync.scheduler.soon)
+        assertFalse(model.state.value.runRefused)
+    }
+
+    @Test
     fun compareCallsTheAppThenAsksForARun() {
         sync.joined()
         val model = model()

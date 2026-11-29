@@ -290,9 +290,12 @@ class AppsViewModel(
         answers.update { it + (packageName to Asked(join, answer)) }
     }
 
-    /** **Sync now**. While a run goes it does nothing. */
+    /**
+     * **Sync now**. While a run goes it does nothing, and once sync stopped
+     * too: a stop cancelled the jobs, and a run would do nothing.
+     */
     fun syncNow() {
-        if (services.run.isRunning.value) return
+        if (services.run.isRunning.value || services.store.now().stage != Stage.JOINED) return
         viewModelScope.launch {
             val asked = withContext(work) { services.syncNow() }
             flags.update { it.copy(runRefused = !asked) }

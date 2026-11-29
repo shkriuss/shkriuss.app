@@ -103,7 +103,8 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
         )
     }
     // Sync stopped while a question, Rename or a code showed: the server takes no request of this phone, so they go.
-    // Leave too: it would forget the server without telling it, and without "Leave anyway?". A code too: a closed
+    // Leave and Leave anyway too: they would forget the server without telling it, and the problem's
+    // **Join again** keeps its address. A code too: a closed
     // server voided it, and **New code** would get none. A Save on its way ends first, and its dialog closes then.
     LaunchedEffect(joined, screen.busy) {
         if (!joined) {
@@ -112,6 +113,7 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
             addQuestion = false
             model.closeRename()
             model.closeCode()
+            model.stayJoined()
         }
     }
     if (joined) rows?.firstOrNull { it.id.hex == removing }?.let { row ->
@@ -135,7 +137,7 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
             modifier = Modifier.ignoresObscuredTaps(),
         )
     }
-    if (screen.leaveAnyway) {
+    if (screen.leaveAnyway && joined) {
         ShkDialog(
             title = stringResource(R.string.sync_leave_anyway_question),
             text = stringResource(R.string.sync_leave_anyway_text),

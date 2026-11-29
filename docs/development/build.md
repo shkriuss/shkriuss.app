@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 315 tests. They use real keys
+- `feature/sync` has 16 test classes with 316 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -978,7 +978,7 @@ second build must write the same mapping file, or the release stops. See
     shows, as after **Compare**, which is dropped, the answers of an earlier
     join, which a new join does not show and asks again, a run that
     serves an app, which shows over a status that said otherwise, the device
-    line, **Sync now**, whose refusal goes once a run goes and stays after a **Compare** that asks for none, **Compare**, which a stopped phone does not offer or send, nor a row while a run compares its app, also twice, which calls the app
+    line, **Sync now**, which asks for no run once sync stopped, whose refusal goes once a run goes and stays after a **Compare** that asks for none, **Compare**, which a stopped phone does not offer or send, nor a row while a run compares its app, also twice, which calls the app
     once, and when the
     dialog of a close shows; when the list of devices is read, a code
     until its end, also on a phone whose clock is off, a code request that **Cancel** left on its way, which
@@ -1017,8 +1017,8 @@ second build must write the same mapping file, or the release stops. See
     had left Sync before it, and while a window of the system takes the
     focus for a moment, and the clip of another app, which stays, a close's question
     that ignores one and goes when the phone stops, the questions of
-    Remove, Leave, **Add a device** and Compare, Rename and the code
-    shown, which go when the phone stops, Rename with the name the server holds after a stop
+    Remove, Leave, **Add a device** and Compare, **Leave anyway**, Rename
+    and the code shown, which go when the phone stops, Rename with the name the server holds after a stop
     during a rename, the dialog of a device once sync stopped, which
     offers only **Close**,
     Back, a join with a device code that ends on Apps, **Join again**,
