@@ -232,13 +232,17 @@ class SyncJoin(
         } catch (_: BlobException) {
             return SetupCodeStep.NotSaved
         }
+        // Only into the join it was made for: a cancel or a new join while the code was made keeps no code of it.
+        var ofThisJoin = false
         val made = saved {
             store.update {
+                if (!it.sameJoinAs(state)) return@update it
+                ofThisJoin = true
                 codesMade.merge(address, 1L, Long::plus)
                 it.copy(codeKind = CodeKind.SETUP_CODE, setupCode = code, deleteSetupCode = (it.deleteSetupCode + address).distinct())
             }
         }
-        if (!made) {
+        if (!made || !ofThisJoin) {
             return SetupCodeStep.NotSaved
         }
         return SetupCodeStep.Code(code)

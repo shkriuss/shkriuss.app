@@ -13,6 +13,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 
 /**
  * The join steps (docs/apps/sync/spec.md, "The join steps"), with each
@@ -32,6 +34,26 @@ class SyncJoinTest {
     private val join by lazy { SyncJoin(store, SyncServer(server, keys.sync.crypto.sync, clock), keys.sync.crypto.sync, scheduler, clock, "Pixel 9 Pro") }
 
     private fun requestFor(): DeviceJoinRequest = (join.joinRequest() as KeyStep.Request).request
+
+    @Test
+    fun aSetupCodeMadeWhileItsJoinWasCancelledIsNotStored() {
+        join.enterAddress("sync.example.workers.dev")
+        // The join is cancelled while the code is made: the cancel holds the store until the code waits to be written.
+        val inCancel = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val cancel = thread { store.update { inCancel.countDown(); release.await(); SyncState(deleteSetupCode = it.deleteSetupCode) } }
+        inCancel.await()
+        var answer: SetupCodeStep? = null
+        val making = thread { answer = join.setupCode() }
+        val until = System.nanoTime() + 5_000_000_000L
+        while (making.state != Thread.State.BLOCKED && making.isAlive && System.nanoTime() < until) Thread.sleep(1)
+        release.countDown()
+        cancel.join()
+        making.join()
+        assertEquals(SetupCodeStep.NotSaved, answer)
+        assertNull("a cancelled join keeps no setup code", store.now().setupCode)
+        assertTrue("no code showed, so none waits to be deleted", store.now().deleteSetupCode.isEmpty())
+    }
 
     @Test
     fun theAddressStepStartsTheJoinWithWhatInfoGives() {

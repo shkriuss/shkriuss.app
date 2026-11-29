@@ -564,6 +564,22 @@ class SyncScreensTest {
     }
 
     @Test
+    fun appsAsksADataAppOnceAfterAJoin() {
+        test.couriers.answers[CourierApp("app.shkriuss.water", "Water", AppName.of("water"))] = CourierAnswer.NoAnswer
+        test.parts.answer = { request -> SignDeviceAnswer.Signed(test.sign(request)) }
+        start()
+        toStep3()
+        compose.tap(R.string.sync_code_from_device)
+        compose.type("abcd 2345")
+        compose.tap(R.string.sync_next)
+        compose.tap(R.string.sync_continue_in, "Water")
+        compose.waitForText(R.string.sync_now)
+        compose.waitUntil(5_000) { test.couriers.statusCalls.get() >= 1 }
+        val askedAgain = runCatching { compose.waitUntil(1_000) { test.couriers.statusCalls.get() > 1 } }.isSuccess
+        assertFalse("asked once", askedAgain)
+    }
+
+    @Test
     fun openWaterOpensTheDataApp() {
         test.joined()
         test.couriers.answers[CourierApp("app.shkriuss.water", "Water", AppName.of("water"))] = CourierAnswer.NoAnswer

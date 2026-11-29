@@ -182,17 +182,8 @@ class AppsViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AppsScreen(state = services.store.now(), now = now.value))
 
     init {
-        viewModelScope.launch {
-            // A new join, after Leave or Join again: the apps are asked for their status in it.
-            var askedIn = services.store.now().takeIf { it.stage == Stage.JOINED }?.let { it.serverId to it.deviceId }
-            services.store.state.collect { state ->
-                val join = state.serverId to state.deviceId
-                if (state.stage == Stage.JOINED && join != askedIn) {
-                    askedIn = join
-                    refresh()
-                }
-            }
-        }
+        // A new join, after Leave or Join again, is asked for its status by the screen: Apps shows again only after the
+        // join steps, and asks when it opens. Answers of the earlier join are not shown in it (rows).
         viewModelScope.launch {
             var wasRunning = services.run.isRunning.value
             services.run.isRunning.collect { running ->

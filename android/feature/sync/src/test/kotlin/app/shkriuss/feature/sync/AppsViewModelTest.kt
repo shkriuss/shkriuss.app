@@ -150,9 +150,10 @@ class AppsViewModelTest {
         model.refresh()
         sync.idle()
         assertEquals(AppLine.UpToDate, model.state.value.rows!!.single { it.app == water.app }.line)
-        // Leave, and a join to another server, which Apps asks at once; Water does not answer there.
+        // Leave, and a join to another server, which Apps asks when it opens after the join steps; Water does not answer there.
         water.answers = false
         sync.store.update { it.copy(serverId = SyncId(ByteArray(16) { 7 }), deviceId = SyncId(ByteArray(16) { 8 })) }
+        model.refresh()
         sync.idle()
         assertEquals(AppLine.NoAnswer, model.state.value.rows!!.single { it.app == water.app }.line)
     }
@@ -162,11 +163,14 @@ class AppsViewModelTest {
         sync.joined()
         val model = model()
         // Leave and a new join, while Water's answer to status is on its way: the answer is of the join before.
-        // Water does not answer in the new join, which Apps asks once this refresh ends.
+        // Water does not answer in the new join, which Apps asks when it opens after the join steps.
         water.onStatus = {
             sync.store.update { it.copy(serverId = SyncId(ByteArray(16) { 7 }), deviceId = SyncId(ByteArray(16) { 8 })) }
             water.answers = false
         }
+        model.refresh()
+        sync.idle()
+        assertNull("the answer of the join before is dropped: the row has its name only", model.state.value.rows!!.single { it.app == water.app }.line)
         model.refresh()
         sync.idle()
         assertEquals("the earlier join's 'sync is on' does not count", AppLine.NoAnswer, model.state.value.rows!!.single { it.app == water.app }.line)
@@ -181,8 +185,9 @@ class AppsViewModelTest {
         while (queued.isNotEmpty()) queued.removeFirst().run()
         sync.idle()
         assertTrue(model.state.value.rows!!.single { it.app == water.app }.canCompare)
-        // Leave, and a join to another server: Apps asks the apps again, which waits on the queue.
+        // Leave, and a join to another server: Apps opens again and asks the apps, which waits on the queue.
         sync.store.update { it.copy(serverId = SyncId(ByteArray(16) { 7 }), deviceId = SyncId(ByteArray(16) { 8 })) }
+        model.refresh()
         sync.idle()
         val row = model.state.value.rows!!.single { it.app == water.app }
         assertNull("not asked in this join yet: its name only", row.line)
