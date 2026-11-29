@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 333 tests. They use real keys
+- `feature/sync` has 16 test classes with 336 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -935,7 +935,8 @@ second build must write the same mapping file, or the release stops. See
     a day-old join that a new one replaced meanwhile, which stays, the
     name key of an earlier server at a new join, a version check that
     passes, which clears the fault and the clock, a version stop whose
-    device key is gone, which becomes the stop for lost keys, the key of
+    device key is gone, which becomes the stop for lost keys, the version
+    check of **Try again**, which leaves a join started since, the key of
     a removed
     phone and lost keys found before a Leave, `poke` and `state`, also
     from an app whose name is too long, which get nothing, the
@@ -957,7 +958,8 @@ second build must write the same mapping file, or the release stops. See
   - `JoinViewModelTest`, `AppsViewModelTest`, `DevicesViewModelTest`
     and `SyncSettingsViewModelTest`, under Robolectric, on the same
     server and data apps in memory: each join step and its lines, Back,
-    which cancels the join at step 1, also while `info` is on its way,
+    which cancels the join at step 1, also while `info` is on its way
+    and when Sync is left at once,
     and step 1, which waits for that cancel and keeps nothing of the
     join it left, Back at steps 3, 5 and 6, which waits while the step's
     work goes or a data app is asked, an address that takes no typing while

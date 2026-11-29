@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlin.coroutines.CoroutineContext
 
 /**
  * The app class of Sync implements this, so that the parts Android
@@ -56,9 +57,11 @@ class SyncServices(
     /** The phone's clock, for the times the screens show. */
     val clock: Clock,
     model: String,
+    /** The threads of the work that outlives a screen. A test holds them back. */
+    work: CoroutineContext = Dispatchers.IO,
 ) {
     /** The scope of the work that outlives a screen: runs and the checks at start. */
-    val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val scope: CoroutineScope = CoroutineScope(SupervisorJob() + work)
 
     private val problems = ProblemWriter(store, keys, scheduler, clock)
 
@@ -135,7 +138,7 @@ class SyncServices(
                 }
                 else -> schedulePeriodicWhileJoinedAs(state)
             }
-            Stage.STOPPED -> if (state.stop == Stop.UPDATE_SYNC || state.stop == Stop.UPDATE_SERVER) checkVersion()
+            Stage.STOPPED -> if (state.stop == Stop.UPDATE_SYNC || state.stop == Stop.UPDATE_SERVER) checkVersion(state)
         }
     }
 
@@ -161,7 +164,7 @@ class SyncServices(
         if (state.stage == Stage.STOPPED && (state.stop == Stop.UPDATE_SYNC || state.stop == Stop.UPDATE_SERVER)) {
             scope.launch {
                 try {
-                    checkVersion()
+                    checkVersion(state)
                 } catch (_: CouldNotSaveException) {
                     // Try again once more.
                 }
@@ -238,11 +241,14 @@ class SyncServices(
     }
 
     /**
-     * At `stop` 4 or 6: `info` again. When it names version 1, the stop
-     * ends and the periodic work is asked for again.
+     * At `stop` 4 or 6 of [madeIn], while the phone is still in it: `info`
+     * again. When it names version 1, the stop ends and the periodic work
+     * is asked for again.
      */
-    private fun checkVersion() {
+    private fun checkVersion(madeIn: SyncState) {
         val state = store.now()
+        // Only the stop it was asked for: after a Join again and a new join since, nothing is checked or written.
+        if (!state.isSameDeviceAs(madeIn) || state.stop != madeIn.stop) return
         if (keysLost(state)) {
             problems.stop(Stop.KEYS_GONE, onlyIf = { it.isSameDeviceAs(state) })
             return

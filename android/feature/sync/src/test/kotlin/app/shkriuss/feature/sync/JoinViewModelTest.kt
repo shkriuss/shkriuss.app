@@ -1,5 +1,9 @@
 package app.shkriuss.feature.sync
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import app.shkriuss.core.crypto.DeviceJoinRequest
 import app.shkriuss.core.crypto.KeyId
 import app.shkriuss.core.crypto.NameKeyState
@@ -207,6 +211,56 @@ class JoinViewModelTest {
         assertEquals(JoinStep.START, model.screen.step)
         assertEquals(Stage.NOT_JOINED, sync.store.now().stage)
         assertFalse("Back from step 1 leaves the app", model.back())
+    }
+
+    /** The join steps in a store that the test clears, as when the user leaves Sync, on a work thread that runs [queued] when told. */
+    private fun heldModel(store: ViewModelStore, queued: ArrayDeque<Runnable>): JoinViewModel {
+        val work = Executor { queued += it }.asCoroutineDispatcher()
+        val factory = viewModelFactory { initializer { JoinViewModel(sync.services, sync.parts, work) } }
+        return ViewModelProvider(store, factory)[JoinViewModel::class.java].also {
+            while (queued.isNotEmpty()) queued.removeFirst().run()
+            sync.idle()
+        }
+    }
+
+    @Test
+    fun backAtStep2StopsTheCheckOnItsWayAlsoWhenSyncIsLeftAtOnce() {
+        val queued = ArrayDeque<Runnable>()
+        val store = ViewModelStore()
+        val model = heldModel(store, queued)
+        model.start()
+        model.setAddress("sync.example.workers.dev")
+        // `info` is on its way when the user presses Back, then Back again at step 1, which leaves Sync.
+        sync.server.onRequest = { path ->
+            if (path == "/v1/info") {
+                sync.server.onRequest = {}
+                assertTrue(model.back())
+                store.clear()
+            }
+        }
+        model.enterAddress()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(Stage.NOT_JOINED, sync.store.now().stage)
+        assertNull(sync.store.now().address)
+    }
+
+    @Test
+    fun theCancelOfBackAtStep2GoesAlsoWhenSyncIsLeftAtOnce() {
+        val queued = ArrayDeque<Runnable>()
+        val store = ViewModelStore()
+        val model = heldModel(store, queued)
+        model.start()
+        model.setAddress("sync.example.workers.dev")
+        // `info` answered and the join is written. Before the screen heard of it, the user presses Back, then leaves Sync.
+        sync.preferences.afterCommit = {
+            assertTrue(model.back())
+            store.clear()
+        }
+        model.enterAddress()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(Stage.NOT_JOINED, sync.store.now().stage)
     }
 
     @Test

@@ -8,6 +8,7 @@ import app.shkriuss.core.crypto.SignedJoin
 import app.shkriuss.core.security.SignDeviceAnswer
 import app.shkriuss.core.security.SigningApps
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -283,11 +284,13 @@ class JoinViewModel(
      * the main thread if the step did not move meanwhile. The step's line
      * goes, unless [keepLine].
      */
-    private fun <T> busyWith(call: () -> T, keepLine: Boolean = false, then: (T) -> Unit) {
+    private fun <T> busyWith(call: () -> T, keepLine: Boolean = false, outlivesTheScreen: Boolean = false, then: (T) -> Unit) {
         val at = moves
         screen.update { it.copy(busy = true, line = if (keepLine) it.line else null, canTryAgain = false) }
+        // With [outlivesTheScreen], the call is on the scope of Sync's services: it goes also when Sync is left at once.
+        val outliving = if (outlivesTheScreen) services.scope.async(work) { call() } else null
         viewModelScope.launch {
-            val result = withContext(work) { call() }
+            val result = if (outliving != null) outliving.await() else withContext(work) { call() }
             if (at != moves) return@launch
             screen.update { it.copy(busy = false) }
             then(result)
@@ -649,12 +652,14 @@ class JoinViewModel(
         when (now.step) {
             JoinStep.START -> return false
             JoinStep.ADDRESS -> {
+                // At the press, also while `info` is on its way: its answer then starts no join, also once Sync is left.
+                join.leaveAddressCheck()
                 // Nothing of the join goes on to the next, such as its setup code or a key ID after `0A`. The field keeps what was typed.
                 restart()
                 screen.update { it.copy(address = now.address) }
-                // Also while `info` is on its way: its answer then starts no join.
+                // A join that `info` started already is cancelled, also when Sync is left at once.
                 // Step 1 waits for the cancel, so that it cannot take a join started after it.
-                busyWith({ join.cancel() }) { saved -> if (!saved) showLine(JoinLine.NotSaved) }
+                busyWith({ join.cancel() }, outlivesTheScreen = true) { saved -> if (!saved) showLine(JoinLine.NotSaved) }
             }
             JoinStep.HOW -> moveTo(JoinStep.ADDRESS)
             JoinStep.DEVICE_CODE -> moveTo(JoinStep.HOW)

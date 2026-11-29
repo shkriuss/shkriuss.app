@@ -473,6 +473,14 @@ class SyncJoin(
     }
 
     /**
+     * Back at step 2, at the press: an `info` of the address on its way,
+     * whose answer has not started the join yet, then starts none.
+     */
+    fun leaveAddressCheck() {
+        attempts.incrementAndGet()
+    }
+
+    /**
      * Cancels the join: `stage` 0 and the join's values go in one write,
      * then the device key and the name key. The addresses whose setup code
      * waits to be deleted stay.
