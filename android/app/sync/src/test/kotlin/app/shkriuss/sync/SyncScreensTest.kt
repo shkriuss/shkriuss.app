@@ -9,6 +9,7 @@ import android.view.View
 import android.view.WindowManager
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.lifecycle.Lifecycle
@@ -249,6 +250,20 @@ class SyncScreensTest {
         val views = global.getDeclaredField("mViews").apply { isAccessible = true }.get(instance)
         @Suppress("UNCHECKED_CAST")
         return (views as List<View>).toList()
+    }
+
+    @Test
+    fun renameShowsTheNameTheServerHoldsAfterAStopDuringARename() {
+        test.joined()
+        // Sync stopped after the server took a new name, before it stored the name.
+        test.store.update { it.copy(name = "Old name") }
+        start()
+        compose.tap(R.string.sync_devices)
+        compose.waitForText("Pixel 9 Pro")
+        compose.tap("Pixel 9 Pro")
+        compose.tap(R.string.sync_rename)
+        compose.onNode(hasSetTextAction() and hasText("Pixel 9 Pro")).assertExists()
+        assertTrue(compose.onAllNodes(hasText("Old name")).fetchSemanticsNodes().isEmpty())
     }
 
     @Test

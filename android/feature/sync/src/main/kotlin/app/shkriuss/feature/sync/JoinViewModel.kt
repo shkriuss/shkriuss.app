@@ -156,6 +156,16 @@ class JoinViewModel(
     /** The address that step 2 shows after **Join again**. */
     private var fillIn = ""
 
+    /** The steps opened, once the checks at start ended. */
+    private var opened = false
+
+    /**
+     * A keeper's answer that came, after Android ended Sync, before step 6
+     * could take it: before the steps opened, or before step 6 had its
+     * apps, whose names its lines use. Step 6 takes it then.
+     */
+    private var waiting: Pair<String, SignDeviceAnswer>? = null
+
     init {
         val first = store.now()
         // Until the checks at start ended, a join shows where it was, and its buttons do nothing.
@@ -165,6 +175,8 @@ class JoinViewModel(
             services.awaitStart()
             // Step 1 that the user already left, or Back meanwhile, stays as the user made it.
             if (moves == untouched) open(first, store.now())
+            opened = true
+            answerThatWaited()
             var before = store.now().stage
             store.state.collect { state ->
                 screen.update { it.copy(deleteSetupCode = state.deleteSetupCode) }
@@ -236,6 +248,7 @@ class JoinViewModel(
 
     private fun restart() {
         moves++
+        waiting = null
         deviceCode = null
         request = null
         olderKey = null
@@ -247,6 +260,7 @@ class JoinViewModel(
     /** Moves to [step] with what [change] sets. An answer on its way to the step before changes nothing. */
     private fun moveTo(step: JoinStep, change: (JoinScreen) -> JoinScreen = { it }) {
         moves++
+        waiting = null
         screen.update { change(it.copy(step = step, line = null, busy = false, canSign = false, canTryAgain = false, canGoBack = true, askAgain = null)) }
     }
 
@@ -289,7 +303,13 @@ class JoinViewModel(
 
     // Step 2.
 
+    /**
+     * The field of step 2. It takes no typing while **Next** checks it, so
+     * the server asked is the one it shows. It keeps its focus and the
+     * keyboard meanwhile.
+     */
     fun setAddress(text: String) {
+        if (screen.value.busy) return
         screen.update { it.copy(address = text, line = null) }
     }
 
@@ -386,6 +406,7 @@ class JoinViewModel(
                 is KeyStep.Request -> {
                     request = key.request
                     screen.update { it.copy(apps = apps, canSign = true) }
+                    answerThatWaited()
                     // After `0A` for an older key, the same app is asked again.
                     // Once, for the `0A` that named the older key: not each time step 6 opens again.
                     if (askOnceMore) {
@@ -419,9 +440,17 @@ class JoinViewModel(
         screen.update { it.copy(askAgain = null) }
     }
 
-    /** What [app] answered. After Android ended Sync, the answer comes to a new ViewModel. */
+    /**
+     * What [app] answered. After Android ended Sync, the answer comes to a
+     * new ViewModel, and waits until step 6 can take it.
+     */
     fun signAnswer(app: String, answer: SignDeviceAnswer) {
         asking = null
+        val now = screen.value
+        if (!opened || (answer !is SignDeviceAnswer.Signed && now.step == JoinStep.ALLOW && now.apps == null)) {
+            waiting = app to answer
+            return
+        }
         screen.update { it.copy(busy = false) }
         val label = labelOf(app)
         when (answer) {
@@ -435,6 +464,13 @@ class JoinViewModel(
             SignDeviceAnswer.OtherKey -> showLine(olderKey?.let { JoinLine.OtherAccount(it.toString()) } ?: JoinLine.SignRefused(label))
             SignDeviceAnswer.Refused, SignDeviceAnswer.Unreadable -> showLine(JoinLine.SignRefused(label))
         }
+    }
+
+    /** Gives step 6 the answer that [waiting] holds. A line of an answer goes with the step it belongs to. */
+    private fun answerThatWaited() {
+        val (app, answer) = waiting ?: return
+        waiting = null
+        if (answer is SignDeviceAnswer.Signed || screen.value.step == JoinStep.ALLOW) signAnswer(app, answer)
     }
 
     private fun labelOf(app: String): String {

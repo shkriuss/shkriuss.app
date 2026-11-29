@@ -106,7 +106,9 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
             modifier = Modifier.ignoresObscuredTaps(),
         )
     }
-    if (screen.renaming) RenameDialog(screen, model, thisPhoneName.orEmpty())
+    // The name of the list read last, which the server holds: the stored one may be older if Sync stopped during a rename.
+    val current = screen.rows?.firstOrNull { it.thisPhone }?.name ?: thisPhoneName.orEmpty()
+    if (screen.renaming) RenameDialog(screen, model, current)
     if (leaving) {
         ShkDialog(
             title = stringResource(R.string.sync_leave_question),

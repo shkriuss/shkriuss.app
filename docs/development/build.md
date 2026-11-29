@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 15 test classes with 287 tests. They use real keys
+- `feature/sync` has 15 test classes with 290 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -954,13 +954,16 @@ second build must write the same mapping file, or the release stops. See
     and `SyncSettingsViewModelTest`, under Robolectric, on the same
     server and data apps in memory: each join step and its lines, Back,
     which cancels the join at step 1, also while `info` is on its way,
+    an address that takes no typing while `info` is on its way,
     the step the join opens at after a stop, once the checks at start
     ended, from what they left, a join whose `enrol` was sent, which asks
     the server when the steps open, once, also when the start asked it,
     and that Back leaves once its answer failed, also with its statement
     gone, step 8 after a setup code that showed, also when a device code
     joined, **Try again**, also at step 5, the
-    data app's refusals, `0A` for an older key, which asks the same app
+    data app's refusals, a keeper's answer that comes before the checks
+    at start end, which step 6 takes once it opens with its apps, `0A`
+    for an older key, which asks the same app
     once more, and not each time step 6 opens again, a device code lost with the app, which is typed again,
     **Join again**, also twice, which forgets the server once; the first line of a row in the spec's order, its
     counts, an app that fails the check of its certificate, which is
@@ -995,7 +998,8 @@ second build must write the same mapping file, or the release stops. See
     clipboard when the user comes back, once Sync's window has focus,
     also when an earlier Sync copied it, and stays at a turn of the
     screen, and the clip of another app, which stays, a close's question
-    that ignores one,
+    that ignores one, Rename with the name the server holds after a stop
+    during a rename,
     Back, a join with a device code that ends on Apps, **Join again**,
     **OK** of a close, **Open Water**, the dialog of an app that fails
     the check of its certificate, which offers no **Open**, and shown

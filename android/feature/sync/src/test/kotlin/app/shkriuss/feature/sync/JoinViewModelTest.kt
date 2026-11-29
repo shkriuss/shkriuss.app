@@ -1,5 +1,6 @@
 package app.shkriuss.feature.sync
 
+import app.shkriuss.core.crypto.DeviceJoinRequest
 import app.shkriuss.core.crypto.KeyId
 import app.shkriuss.core.crypto.NameKeyState
 import app.shkriuss.core.security.KeyApp
@@ -292,6 +293,59 @@ class JoinViewModelTest {
         assertEquals(Stage.NOT_JOINED, sync.store.now().stage)
         assertEquals(JoinStep.START, again.screen.step)
         assertNull(again.screen.setupCode)
+    }
+
+    /** A setup-code join at step 6 that asked Water, and the screen made again after Android ended Sync, before the start's checks end. */
+    private fun restartedWhileWaterSigns(): Triple<JoinViewModel, SyncServices, DeviceJoinRequest> {
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        model.continueWithSetupCode()
+        sync.idle()
+        val request = model.sign("app.shkriuss.water")!!
+        val start = sync.newStart()
+        return Triple(JoinViewModel(start, sync.parts, ScreenTestSync.WORK), start, request)
+    }
+
+    @Test
+    fun aKeepersRefusalThatComesBeforeTheChecksAtStartEndStaysOnStep6() {
+        val (again, start) = restartedWhileWaterSigns()
+        again.signAnswer("app.shkriuss.water", SignDeviceAnswer.Refused)
+        assertTrue("its buttons still wait for the checks", again.screen.busy)
+        sync.started(start)
+        sync.idle()
+        assertEquals(JoinStep.ALLOW, again.screen.step)
+        assertEquals("named as step 6 names the app", JoinLine.SignRefused("Water"), again.screen.line)
+        assertTrue(again.screen.canSign)
+        assertFalse(again.screen.busy)
+    }
+
+    @Test
+    fun aKeepersSignatureThatComesBeforeTheChecksAtStartEndGoesOnToStep7() {
+        val (again, start, request) = restartedWhileWaterSigns()
+        again.signAnswer("app.shkriuss.water", SignDeviceAnswer.Signed(sync.keys.sign(request, sync.clock.nowMillis)))
+        assertEquals("no enrol before the checks end", 0, sync.server.paths().count { it == "/v1/enrol" })
+        sync.started(start)
+        sync.idle()
+        assertEquals(Stage.JOINED, sync.store.now().stage)
+        assertEquals(JoinStep.DELETE_SETUP_CODE, again.screen.step)
+    }
+
+    @Test
+    fun theAddressDoesNotChangeWhileNextChecksIt() {
+        val queued = ArrayDeque<Runnable>()
+        val model = JoinViewModel(sync.services, sync.parts, Executor { queued += it }.asCoroutineDispatcher())
+        model.start()
+        model.setAddress("sync.example.workers.dev")
+        model.enterAddress()
+        assertTrue("info is on its way", model.screen.busy)
+        model.setAddress("other.example.workers.dev")
+        assertEquals("the field shows the address asked", "sync.example.workers.dev", model.screen.address)
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(JoinStep.HOW, model.screen.step)
+        assertEquals(sync.server.address, sync.store.now().address)
     }
 
     @Test
