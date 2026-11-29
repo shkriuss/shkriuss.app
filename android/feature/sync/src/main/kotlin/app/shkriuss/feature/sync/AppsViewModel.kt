@@ -361,8 +361,9 @@ class AppsViewModel(
                 notSent = counts?.let { it.tooLarge + it.refusedByTheServer } ?: 0,
                 filesMismatched = counts?.wrongStreams ?: 0,
                 goodAt = known.goodAt,
-                canCompare = status != null && status.courierVersion == Courier.VERSION && status.isOn && status.canSyncNow &&
-                    status.comparison == ComparisonState.NONE,
+                // Only while this phone is joined: a stopped phone serves no comparison.
+                canCompare = state.stage == Stage.JOINED && status != null && status.courierVersion == Courier.VERSION && status.isOn &&
+                    status.canSyncNow && status.comparison == ComparisonState.NONE,
             )
         }
 

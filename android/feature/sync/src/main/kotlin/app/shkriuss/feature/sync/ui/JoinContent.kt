@@ -170,7 +170,7 @@ private fun SetupCodeStep(screen: JoinScreen, model: JoinViewModel, format: Sync
     val label = stringResource(R.string.sync_setup_code_clip)
     val copyLabel = stringResource(R.string.sync_copy_setup_code)
     TakeSetupCodeBackWhenLeft()
-    Step(stringResource(R.string.sync_setup_code), onBack = { model.back() }) {
+    Step(stringResource(R.string.sync_setup_code), onBack = if (screen.backOffered) ({ model.back() }) else null) {
         val code = screen.setupCode
         if (code != null) {
             CodeGroups(code, format)
@@ -219,7 +219,7 @@ private const val CODE_GROUP = 4
 
 @Composable
 private fun AllowStep(screen: JoinScreen, model: JoinViewModel, format: SyncFormat, sign: (DeviceJoinRequest) -> Unit) {
-    Step(stringResource(R.string.sync_allow_title), onBack = { model.back() }) {
+    Step(stringResource(R.string.sync_allow_title), onBack = if (screen.backOffered) ({ model.back() }) else null) {
         ShkText(stringResource(R.string.sync_allow_intro))
         val apps = screen.apps
         if (apps != null && screen.canSign) {

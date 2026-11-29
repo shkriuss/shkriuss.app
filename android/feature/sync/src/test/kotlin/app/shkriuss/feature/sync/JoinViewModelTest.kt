@@ -409,6 +409,26 @@ class JoinViewModelTest {
     }
 
     @Test
+    fun backAtStep6WaitsWhileADataAppIsAsked() {
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        model.continueWithSetupCode()
+        sync.idle()
+        assertTrue(model.screen.backOffered)
+        assertNotNull(model.sign("app.shkriuss.water"))
+        // Water is in front, and the user comes back to Sync through the recent apps.
+        assertFalse("the Back key leaves the app meanwhile", model.screen.backOffered)
+        assertFalse(model.back())
+        assertEquals(JoinStep.ALLOW, model.screen.step)
+        model.signAnswer("app.shkriuss.water", SignDeviceAnswer.Declined)
+        assertTrue(model.screen.backOffered)
+        assertTrue(model.back())
+        assertEquals(JoinStep.SETUP_CODE, model.screen.step)
+    }
+
+    @Test
     fun theAddressDoesNotChangeWhileNextChecksIt() {
         val queued = ArrayDeque<Runnable>()
         val model = JoinViewModel(sync.services, sync.parts, Executor { queued += it }.asCoroutineDispatcher())

@@ -101,10 +101,12 @@ data class JoinScreen(
 ) {
     /**
      * Back goes to the step before. Where it is not offered, at step 1,
-     * while step 7 waits and while step 5 makes or stores its code, Back
-     * leaves the app.
+     * while step 7 waits, while step 5 makes or stores its code and while
+     * step 6 makes its request or a data app is asked to sign, Back leaves
+     * the app.
      */
-    val backOffered: Boolean get() = step != JoinStep.START && (step != JoinStep.JOINING || canGoBack) && !(step == JoinStep.SETUP_CODE && busy)
+    val backOffered: Boolean get() = step != JoinStep.START && (step != JoinStep.JOINING || canGoBack) &&
+        !((step == JoinStep.SETUP_CODE || step == JoinStep.ALLOW) && busy)
 }
 
 /**
@@ -643,8 +645,13 @@ class JoinViewModel(
             JoinStep.DEVICE_CODE -> moveTo(JoinStep.HOW)
             // Not while the code is made and stored: it would be stored, and listed to delete, with no step that showed it.
             JoinStep.SETUP_CODE -> if (now.busy) return false else moveTo(JoinStep.HOW)
-            JoinStep.ALLOW -> if (asking == null) {
-                if (store.now().codeKind == CodeKind.DEVICE_CODE) moveTo(JoinStep.DEVICE_CODE) else moveTo(JoinStep.SETUP_CODE) { it.copy(setupCode = store.now().setupCode) }
+            // Not while a data app is asked: its answer would come to another step.
+            JoinStep.ALLOW -> if (asking != null || now.busy) {
+                return false
+            } else if (store.now().codeKind == CodeKind.DEVICE_CODE) {
+                moveTo(JoinStep.DEVICE_CODE)
+            } else {
+                moveTo(JoinStep.SETUP_CODE) { it.copy(setupCode = store.now().setupCode) }
             }
             JoinStep.JOINING -> when {
                 !now.canGoBack || now.busy -> return false

@@ -81,13 +81,16 @@ class AppsViewModelTest {
 
     @Test
     fun aRowCountsWhatItSkippedDidNotSendAndDidNotMatch() {
-        val row = AppsViewModel.rowOf(app, CourierAnswer.Done(status(counts = SyncCounts(1, 2, 3, 6, 2, 1, 1))), SyncState(), null, false, 0)
+        val joined = SyncState(stage = Stage.JOINED)
+        val row = AppsViewModel.rowOf(app, CourierAnswer.Done(status(counts = SyncCounts(1, 2, 3, 6, 2, 1, 1))), joined, null, false, 0)
         assertEquals(12, row.skipped)
         assertEquals(3, row.notSent)
         assertEquals(1, row.filesMismatched)
         assertTrue(row.canCompare)
-        assertFalse(AppsViewModel.rowOf(app, CourierAnswer.Done(status(comparison = ComparisonState.FETCHING)), SyncState(), null, false, 0).canCompare)
-        assertFalse(AppsViewModel.rowOf(app, CourierAnswer.Done(status(on = false)), SyncState(), null, false, 0).canCompare)
+        assertFalse(AppsViewModel.rowOf(app, CourierAnswer.Done(status(comparison = ComparisonState.FETCHING)), joined, null, false, 0).canCompare)
+        assertFalse(AppsViewModel.rowOf(app, CourierAnswer.Done(status(on = false)), joined, null, false, 0).canCompare)
+        val stopped = SyncState(stage = Stage.STOPPED, stop = Stop.REMOVED)
+        assertFalse("a stopped phone serves no comparison", AppsViewModel.rowOf(app, CourierAnswer.Done(status()), stopped, null, false, 0).canCompare)
     }
 
     @Test
