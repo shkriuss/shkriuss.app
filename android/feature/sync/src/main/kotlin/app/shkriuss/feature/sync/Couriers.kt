@@ -1,7 +1,6 @@
 package app.shkriuss.feature.sync
 
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import app.shkriuss.core.crypto.KeyId
@@ -9,10 +8,12 @@ import app.shkriuss.core.security.CourierApp
 import app.shkriuss.core.security.CourierApps
 import app.shkriuss.core.security.courierApps
 import app.shkriuss.core.sync.Courier
+import app.shkriuss.core.sync.CourierCaller
 import app.shkriuss.core.sync.ExportedBatch
 import app.shkriuss.core.sync.ExportedResult
 import app.shkriuss.core.sync.ListedStream
 import app.shkriuss.core.sync.Refusal
+import app.shkriuss.core.sync.ResolverCaller
 import app.shkriuss.core.sync.StatusLayout
 import app.shkriuss.core.sync.StreamFinish
 import app.shkriuss.core.sync.StreamListLayout
@@ -94,38 +95,6 @@ interface Couriers {
      * one: a run ends there when Android stopped its job.
      */
     fun checkingBeforeRead(check: () -> Unit): Couriers = this
-}
-
-/** Calls one method of one app's courier provider. Null for no answer. Tests pass their own. */
-fun interface CourierCaller {
-    fun call(packageName: String, method: String, extras: Bundle): Bundle?
-}
-
-/**
- * [CourierCaller] through Android's content resolver. It calls the
- * authority `<package>.courier` only when that package itself declares
- * it: an authority is free for any app to declare while the data app that
- * should hold it has none, so the app that passed the check must be the
- * one that answers. Android installs no second app with an authority that
- * one already has, so the package that declares it holds it. A call that
- * fails in any way is no answer.
- */
-class ResolverCaller(private val context: Context) : CourierCaller {
-    override fun call(packageName: String, method: String, extras: Bundle): Bundle? = try {
-        val authority = Courier.authority(packageName)
-        if (!declares(packageName, authority)) null else context.contentResolver.call(authority, method, null, extras)
-    } catch (_: RuntimeException) {
-        null
-    }
-
-    private fun declares(packageName: String, authority: String): Boolean = try {
-        val flags = PackageManager.PackageInfoFlags.of(PackageManager.GET_PROVIDERS.toLong())
-        context.packageManager.getPackageInfo(packageName, flags).providers.orEmpty().any { provider ->
-            provider.authority?.split(';')?.contains(authority) == true
-        }
-    } catch (_: PackageManager.NameNotFoundException) {
-        false
-    }
 }
 
 /**

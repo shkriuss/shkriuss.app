@@ -6,20 +6,42 @@ import androidx.room3.RoomDatabase
 import androidx.room3.migration.Migration
 import app.shkriuss.core.data.ChangeCounter
 import app.shkriuss.core.data.systemSqliteDatabaseBuilder
+import app.shkriuss.core.sync.SyncBatchRow
+import app.shkriuss.core.sync.SyncDamagedRow
+import app.shkriuss.core.sync.SyncSeenRow
+import app.shkriuss.core.sync.SyncSendRow
+import app.shkriuss.core.sync.SyncStateRow
+import app.shkriuss.core.sync.SyncStreamRow
+import app.shkriuss.core.sync.SyncTables
+import app.shkriuss.core.sync.SyncTakenRow
 
 /**
  * Water's one database, `water.db`, on the system SQLite
  * (docs/apps/water/spec.md, "The database"). Three record tables share one
  * [ChangeCounter]. Every write goes through a `RecordWriter`
- * ([WaterRepository]).
+ * ([WaterRepository]). The seven `sync_` tables of `core/sync-client` hold
+ * the state of sync on this phone; only its `SyncStore` writes them
+ * (ADR 0044).
  *
  * A schema change bumps [Database.version], adds a step to
  * [WaterMigrations], a migration test, and the exported schema file
  * (docs/architecture/data.md, "How to change a schema").
  */
 @Database(
-    entities = [IntakeEntity::class, GoalEntity::class, SettingsEntity::class, ChangeCounter::class],
-    version = 1,
+    entities = [
+        IntakeEntity::class,
+        GoalEntity::class,
+        SettingsEntity::class,
+        ChangeCounter::class,
+        SyncStateRow::class,
+        SyncSendRow::class,
+        SyncTakenRow::class,
+        SyncSeenRow::class,
+        SyncDamagedRow::class,
+        SyncBatchRow::class,
+        SyncStreamRow::class,
+    ],
+    version = 2,
 )
 abstract class WaterDatabase : RoomDatabase() {
     /** The drinks. */
@@ -44,8 +66,11 @@ abstract class WaterDatabase : RoomDatabase() {
     }
 }
 
-/** The migrations of [WaterDatabase], one for each version step. Version 1 has none. */
+/** The migrations of [WaterDatabase], one for each version step. */
 object WaterMigrations {
+    /** Version 2 adds the seven `sync_` tables, empty. It changes no record, no change number and not the counter. */
+    val From1To2: Migration = Migration(1, 2) { connection -> SyncTables.createAll(connection) }
+
     /** Every migration, for the database builder and the migration tests. */
-    val All: List<Migration> = emptyList()
+    val All: List<Migration> = listOf(From1To2)
 }

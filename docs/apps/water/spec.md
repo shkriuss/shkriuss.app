@@ -1275,9 +1275,10 @@ takes sealed records from it. Sync is off at first.
 
 While sync is on, one line under the switch says where sync stands.
 Water reads it when Settings comes to the front, and after a tap on
-the switch: Sync's [`state`](../../architecture/sync-protocol.md#what-state-gives)
-and Water's own `status`. Both are calls on the phone. Until the first
-read ends, no line shows. The line is the first that applies:
+the switch: Sync's [`state`](../../architecture/sync-protocol.md#what-state-gives),
+a call on the phone, and what Water's own `sync_` tables hold. That read
+changes nothing: it is not the `status` call of the Sync app. Until the
+first read ends, no line shows. The line is the first that applies:
 
 | When | Line |
 |---|---|
@@ -1286,10 +1287,8 @@ read ends, no line shows. The line is the first that applies:
 | It gives no answer | "Sync is not running. Open Sync once." |
 | Water cannot use its keys now | "Water cannot use its keys now." |
 | `state` byte 19 is `01`: not joined | "Sync has not joined a server. Open Sync to join one." |
-| Water's `status` byte 58 is `01` | "Another phone has a newer Water. Update Water." |
-| It is `02` | "The server names a newer recovery key. Enter it in Water." |
-| It is `03` | "Water waits for the server to take its new recovery key." |
-| It is `04` | "The server names an older recovery key than Water's." |
+| Water stopped sending: a record of a newer Water came | "Another phone has a newer Water. Update Water." |
+| Water stopped sending: the server refused Water's key | "The server names a newer recovery key. Enter it in Water." |
 | `state` byte 19 is `02` | "Update the Sync app." |
 | It is `03` | "Update your server." |
 | It is `04`: the clock | "This phone's clock is off by 7 minutes. Set the time in Android's settings." |
@@ -1307,11 +1306,14 @@ read ends, no line shows. The line is the first that applies:
    whole hours from 120 minutes on: "2 hours". The end of the wait is
    shown on the phone's clock.
 2. `state` byte 28 is about files. Water has none, so it never shows.
-3. "Install the Sync app" counts only the Sync app of the same build
+3. Where the server's current key ID leaves Water, as "Water waits for
+   the server to take its new recovery key", is known only in a call of
+   the Sync app. Sync's [Apps](../sync/spec.md#apps) shows it.
+4. "Install the Sync app" counts only the Sync app of the same build
    kind: `app.shkriuss.sync` for Water, `app.shkriuss.sync.preview`
    for a preview.
-4. The times are in the phone's time zone when the line is read.
-5. The line is text. TalkBack reads it after the switch.
+5. The times are in the phone's time zone when the line is read.
+6. The line is text. TalkBack reads it after the switch.
 
 ### Open Sync
 

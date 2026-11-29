@@ -31,6 +31,7 @@ dependencies {
     // dialog for the moment the recovery key is first needed (ADR 0035).
     // It comes after core/design, as in the build files of the apps.
     implementation(project(":core:security"))
+    implementation(project(":core:sync-client"))
     implementation(libs.activity.compose)
 
     testImplementation(project(":core:testing"))

@@ -95,7 +95,8 @@ class BackupViewModel(
      * of the first-need dialog is: so only one screen opens.
      */
     fun goOn(need: RecoveryKeyNeed) {
-        if (goingOn) return
+        // Sync goes on in the Sync section, which the screen calls for it (SyncViewModel.keysAreThere).
+        if (need == RecoveryKeyNeed.SYNC || goingOn) return
         goingOn = true
         viewModelScope.launch(work) {
             readKeys()
@@ -103,6 +104,7 @@ class BackupViewModel(
                 RecoveryKeyNeed.BACKUP -> BackupOpen.NewDocument(backups.suggestedName())
                 RecoveryKeyNeed.RESTORE -> BackupOpen.Document
                 RecoveryKeyNeed.APP_LOCK -> BackupOpen.AppLock
+                RecoveryKeyNeed.SYNC -> return@launch
             }
             screen.update { it.copy(open = next) }
         }

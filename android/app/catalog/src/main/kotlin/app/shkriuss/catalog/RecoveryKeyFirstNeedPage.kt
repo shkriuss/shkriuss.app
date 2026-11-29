@@ -21,6 +21,7 @@ import app.shkriuss.core.security.SecurityScreenSamples
 enum class FirstNeedSample(@param:StringRes val title: Int, val form: FirstNeedForm, val withKeeper: Boolean = false) {
     Backup(R.string.sample_first_need_backup, FirstNeedForm.SET_UP_FOR_BACKUP),
     AppLock(R.string.sample_first_need_app_lock, FirstNeedForm.SET_UP_FOR_APP_LOCK),
+    Sync(R.string.sample_first_need_sync, FirstNeedForm.SET_UP_FOR_SYNC),
     Restore(R.string.sample_first_need_restore, FirstNeedForm.ENTER_FOR_RESTORE),
     Finish(R.string.sample_first_need_finish, FirstNeedForm.FINISH),
     BackupWithKeeper(R.string.sample_first_need_backup_keeper, FirstNeedForm.SET_UP_FOR_BACKUP, withKeeper = true),
@@ -30,7 +31,8 @@ enum class FirstNeedSample(@param:StringRes val title: Int, val form: FirstNeedF
 /**
  * The dialog of `core/security` for the moment the recovery key is first
  * needed (ADR 0035), in each of its forms, drawn in place. An app shows it
- * before a backup, a restore or the app lock while it has no recovery key.
+ * before a backup, a restore, the app lock or sync while it has no
+ * recovery key.
  * Catalog holds no keys, so nothing here opens a screen of the recovery
  * key. The dialog shows no recovery words, so the page has no switch to
  * protect it.

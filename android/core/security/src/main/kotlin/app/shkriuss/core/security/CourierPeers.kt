@@ -1,6 +1,7 @@
 package app.shkriuss.core.security
 
 import android.content.Context
+import android.content.Intent
 import app.shkriuss.core.crypto.AppName
 
 /**
@@ -45,3 +46,50 @@ fun courierApps(context: Context): CourierApps = AndroidSuiteApps(context).couri
  */
 fun courierPeer(context: Context, callingPackage: String?): AppName? =
     callingPackage?.let { AndroidSuiteApps(context).peerName(it) }
+
+/** Where the Sync app of a data app's build kind stands on this phone. */
+enum class SyncAppCheck {
+    /** It is not installed: "Install the Sync app". */
+    NOT_INSTALLED,
+
+    /** It is installed, but not signed now with exactly this app's certificate: "Update both apps". It is never called. */
+    SIGNED_OTHERWISE,
+
+    /** It passes the check of the suite: this app may call it, and take its calls. */
+    PASSED,
+}
+
+/**
+ * The package name of the Sync app for the data app [context]:
+ * `app.shkriuss.sync`, or `app.shkriuss.sync.preview` exactly when the data
+ * app is a preview (docs/architecture/sync-protocol.md, "No permission of
+ * our own", point 3).
+ */
+fun syncAppPackage(context: Context): String = SuitePeers.syncPackageFor(context.packageName)
+
+/**
+ * True if [callingPackage] may call a data app's courier provider: exactly
+ * the Sync app of the same build kind, signed now with exactly this app's
+ * certificate, one signer on each side. False for every other caller,
+ * which then gets no answer. Android gives a provider the calling package
+ * only when that package belongs to the calling user ID.
+ */
+fun isSyncApp(context: Context, callingPackage: String?): Boolean =
+    callingPackage != null && AndroidSuiteApps(context).isSyncApp(callingPackage)
+
+/**
+ * Where the Sync app stands for the data app [context]. Call it on a
+ * background thread: it asks the package manager.
+ */
+fun syncAppCheck(context: Context): SyncAppCheck = AndroidSuiteApps(context).syncAppCheck()
+
+/**
+ * The intent that opens the Sync app's launcher screen, or null if it does
+ * not pass [syncAppCheck] now. A data app checks again at the tap, so it
+ * opens no other app that took Sync's place: such an app could ask for the
+ * recovery words.
+ */
+fun syncAppLaunchIntent(context: Context): Intent? {
+    val apps = AndroidSuiteApps(context)
+    return if (apps.syncAppCheck() == SyncAppCheck.PASSED) apps.launchIntent(syncAppPackage(context)) else null
+}

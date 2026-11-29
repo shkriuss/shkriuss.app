@@ -3,6 +3,8 @@ package app.shkriuss.core.sync
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 
 /*
  * The tables of sync in a data app's database
@@ -133,3 +135,42 @@ class SyncStreamRow(
     /** Whether this phone's copy of the stream is to be removed: sync took the deletion of its record. */
     val toRemove: Boolean,
 )
+
+/**
+ * The seven `sync_` tables for a data app's migration: the step of the
+ * app's database that first lists them runs [createAll]
+ * (docs/architecture/data.md, "How to change a schema"). The SQL is the
+ * one Room writes for the entities above, in every app alike. A test
+ * holds it to the committed schema of the test database.
+ */
+object SyncTables {
+    /** The names of the seven tables. They are not records: an app's test of the record conventions leaves them out. */
+    val NAMES: Set<String> = setOf(SyncSql.STATE, SyncSql.SEND, SyncSql.TAKEN, SyncSql.SEEN, SyncSql.DAMAGED, SyncSql.BATCH, SyncSql.STREAM)
+
+    /** The statements that create the seven tables and their indexes, empty. */
+    val CREATE: List<String> = listOf(
+        "CREATE TABLE IF NOT EXISTS `${SyncSql.STATE}` (`id` INTEGER NOT NULL, `isOn` INTEGER NOT NULL, `serverId` TEXT, " +
+            "`epoch` TEXT, `deviceId` TEXT, `cursor` INTEGER NOT NULL, `known` INTEGER NOT NULL, `syncKeyId` INTEGER, " +
+            "`sendMark` INTEGER NOT NULL, `comparison` INTEGER NOT NULL, `stopped` INTEGER NOT NULL, `stoppedKeyId` INTEGER, " +
+            "`dataVersion` INTEGER NOT NULL, `plaintextVersion` INTEGER NOT NULL, `skippedFrom` INTEGER, " +
+            "`skippedAnotherKey` INTEGER NOT NULL, `skippedDamaged` INTEGER NOT NULL, `skippedNewer` INTEGER NOT NULL, " +
+            "`skippedNotValid` INTEGER NOT NULL, `tooLarge` INTEGER NOT NULL, `refused` INTEGER NOT NULL, " +
+            "`wrongStreams` INTEGER NOT NULL, `lastToken` INTEGER NOT NULL, `sealFileKeys` INTEGER NOT NULL, " +
+            "`afterImportDue` INTEGER NOT NULL, `countedThrough` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "CREATE TABLE IF NOT EXISTS `${SyncSql.SEND}` (`recordId` TEXT NOT NULL, `kind` INTEGER NOT NULL, " +
+            "`position` INTEGER NOT NULL, PRIMARY KEY(`recordId`))",
+        "CREATE INDEX IF NOT EXISTS `index_sync_send_kind_position_recordId` ON `${SyncSql.SEND}` (`kind`, `position`, `recordId`)",
+        "CREATE TABLE IF NOT EXISTS `${SyncSql.TAKEN}` (`recordId` TEXT NOT NULL, `changeNumber` INTEGER NOT NULL, PRIMARY KEY(`recordId`))",
+        "CREATE INDEX IF NOT EXISTS `index_sync_taken_changeNumber` ON `${SyncSql.TAKEN}` (`changeNumber`)",
+        "CREATE TABLE IF NOT EXISTS `${SyncSql.SEEN}` (`recordId` TEXT NOT NULL, PRIMARY KEY(`recordId`))",
+        "CREATE TABLE IF NOT EXISTS `${SyncSql.DAMAGED}` (`recordId` TEXT NOT NULL, PRIMARY KEY(`recordId`))",
+        "CREATE TABLE IF NOT EXISTS `${SyncSql.BATCH}` (`position` INTEGER NOT NULL, `recordId` TEXT NOT NULL, " +
+            "`deletedFile` INTEGER NOT NULL, PRIMARY KEY(`position`))",
+        "CREATE TABLE IF NOT EXISTS `${SyncSql.STREAM}` (`fileId` TEXT NOT NULL, `length` INTEGER NOT NULL, `hash` TEXT, " +
+            "`onServer` INTEGER NOT NULL, `here` INTEGER NOT NULL, `recordDeleted` INTEGER NOT NULL, `doesNotFit` INTEGER NOT NULL, " +
+            "`toDelete` INTEGER NOT NULL, `deletedNumber` INTEGER, `wrongAt` INTEGER, `toRemove` INTEGER NOT NULL, PRIMARY KEY(`fileId`))",
+    )
+
+    /** Creates the seven tables in [connection], in the migration step that adds them. They start empty: sync is off. */
+    fun createAll(connection: SQLiteConnection) = CREATE.forEach(connection::execSQL)
+}

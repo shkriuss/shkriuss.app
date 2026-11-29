@@ -55,6 +55,7 @@ class FirstNeedFormTest {
     fun withNoRecoveryKeyEachNeedHasItsForm() {
         assertEquals(FirstNeedForm.SET_UP_FOR_BACKUP, firstNeedForm(RecoveryKeyNeed.BACKUP, hasDerivedKeys = false, setupIsUnfinished = false))
         assertEquals(FirstNeedForm.SET_UP_FOR_APP_LOCK, firstNeedForm(RecoveryKeyNeed.APP_LOCK, hasDerivedKeys = false, setupIsUnfinished = false))
+        assertEquals(FirstNeedForm.SET_UP_FOR_SYNC, firstNeedForm(RecoveryKeyNeed.SYNC, hasDerivedKeys = false, setupIsUnfinished = false))
         assertEquals(FirstNeedForm.ENTER_FOR_RESTORE, firstNeedForm(RecoveryKeyNeed.RESTORE, hasDerivedKeys = false, setupIsUnfinished = false))
     }
 

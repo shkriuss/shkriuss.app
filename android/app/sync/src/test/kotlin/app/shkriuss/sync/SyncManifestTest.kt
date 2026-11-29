@@ -84,6 +84,8 @@ class SyncManifestTest {
         }
         assertEquals(listOf("app.shkriuss.action.HANDOVER"), actions)
         assertEquals(0, elements("queries").sumOf { it.getElementsByTagName("package").length })
+        // core/sync-client lets a data app see the Sync app's courier. Sync removes that: it sees no Sync app.
+        assertEquals(0, elements("queries").sumOf { it.getElementsByTagName("provider").length })
     }
 
     @Test

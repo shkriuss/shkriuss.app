@@ -33,6 +33,7 @@ dependencies {
     // are exported, and each checks the calling app first (ADR 0041,
     // docs/security/permissions.md).
     implementation(project(":core:security"))
+    implementation(project(":core:sync-client"))
     implementation(libs.activity.compose)
 
     // The check that every screen of the app is behind the app lock

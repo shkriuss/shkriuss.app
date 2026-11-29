@@ -271,6 +271,9 @@ internal object SuitePeers {
 
     private const val SYNC = "sync"
 
+    /** The package name of the Sync app for [ownPackage]: `app.shkriuss.sync`, with `.preview` exactly when [ownPackage] is a preview. */
+    fun syncPackageFor(ownPackage: String): String = ID_PREFIX + SYNC + if (ownPackage.endsWith(PREVIEW_SUFFIX)) PREVIEW_SUFFIX else ""
+
     /** The app name of [packageName] if it is exactly `app.shkriuss.<name>`, plus `.preview` when [preview]. */
     private fun nameOf(packageName: String, preview: Boolean): AppName? {
         val rest = packageName.removePrefix(ID_PREFIX).takeIf { packageName.startsWith(ID_PREFIX) } ?: return null
@@ -374,6 +377,13 @@ internal class AndroidSuiteApps(private val context: Context) : SuiteApps {
     }
 
     override fun launchIntent(packageName: String): Intent? = packages.getLaunchIntentForPackage(packageName)
+
+    /** Whether the Sync app of this app's build kind is installed, and whether it passes [SuitePeers.isSyncApp]. */
+    fun syncAppCheck(): SyncAppCheck {
+        val own = signedApp(context.packageName) ?: return SyncAppCheck.NOT_INSTALLED
+        val sync = signedApp(SuitePeers.syncPackageFor(context.packageName)) ?: return SyncAppCheck.NOT_INSTALLED
+        return if (SuitePeers.isSyncApp(own, sync)) SyncAppCheck.PASSED else SyncAppCheck.SIGNED_OTHERWISE
+    }
 
     /**
      * The data apps with a handover screen, as the Sync app finds them for

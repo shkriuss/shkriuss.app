@@ -9,6 +9,9 @@ import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.notify.Notify
+import app.shkriuss.core.sync.CourierAnswers
+import app.shkriuss.core.sync.SyncClient
+import app.shkriuss.core.sync.SyncKeys
 import app.shkriuss.feature.water.data.WaterDatabase
 import java.io.File
 import java.time.ZoneId
@@ -21,16 +24,17 @@ import kotlinx.coroutines.launch
 /**
  * Everything of Water that lives as long as the app: its database, the
  * repository on it, the phone's local time, today's date for the screens,
- * the reminders, and backup and restore. The app class builds one, calls [start] when the app starts,
+ * the reminders, backup and restore, and sync. The app class builds one, calls [start] when the app starts,
  * and hands it out through [WaterHost]. Nothing here is found by a lookup:
  * the ViewModels get what they need through their constructors.
  *
  * [open] is the screen a tap on a reminder opens, Today. [notify] gives
  * the app's one `Notify`, which the app class builds with [reminders], so
  * it is read only when a reminder needs it. [crypto] is the app's one
- * `ShkCrypto`, made with [APP_NAME]: its backup keys lock a backup. [work]
- * runs the reminders' reads after a change, and the reads of the keys, off
- * the main thread.
+ * `ShkCrypto`, made with [APP_NAME]: its backup keys lock a backup, and its
+ * record keys seal what syncs. [syncApp] is the Sync app on this phone.
+ * [work] runs the reminders' reads after a change, the reads of the keys
+ * and the calls of the Sync app, off the main thread.
  */
 class WaterServices(
     context: Context,
@@ -43,6 +47,7 @@ class WaterServices(
     crypto: ShkCrypto,
     zone: () -> ZoneId = ZoneId::systemDefault,
     work: CoroutineContext = Dispatchers.IO,
+    syncApp: SyncApp = AndroidSyncApp(context),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + work)
 
@@ -52,8 +57,11 @@ class WaterServices(
     /** Today's date, for every screen: the one source that the ViewModels observe. */
     val today: WaterToday = WaterToday(time, scope)
 
-    /** The drinks, the goals and the settings. After every change, the reminders follow. */
-    val repository: WaterRepository = WaterRepository(database, clock, ids) { change -> reminders.afterChange(change) }
+    /** The drinks, the goals and the settings. After every change, the reminders follow, and the Sync app is poked. */
+    val repository: WaterRepository = WaterRepository(database, clock, ids) { change ->
+        reminders.afterChange(change)
+        sync.poke()
+    }
 
     /** The reminders: the app's `AlarmSource`, `AlarmHandler` and `ButtonHandler`. */
     val reminders: WaterReminders = WaterReminders(context, repository, time, ReminderBook.of(context), open, notify, work)
@@ -77,7 +85,29 @@ class WaterServices(
         clock,
         zone,
         work,
+        afterRestore = { sync.poke() },
     )
+
+    /**
+     * Sync in Water: its state in the `sync_` tables of [database], its
+     * records sealed with the record keys of [crypto]. After the last page
+     * of a fetch the reminders follow the data, as after a restore
+     * (docs/apps/water/spec.md, "What syncs", point 6).
+     */
+    private val syncClient = SyncClient(
+        database,
+        WaterSyncContent(database, clock, ids) { reminders.afterRestore() },
+        SyncKeys.ofSealer(crypto.records),
+        clock,
+        // Water fetches no streams, so nothing is ever written here. In the no-backup files folder, as sync's state.
+        File(context.noBackupFilesDir, FETCH_FOLDER),
+    )
+
+    /** The answers of Water's courier provider to the Sync app. */
+    val courier: CourierAnswers = CourierAnswers(syncClient)
+
+    /** The Sync section of Settings, and the pokes. */
+    val sync: WaterSync = WaterSync(syncClient, syncApp, scope, work)
 
     /**
      * Call once in the app class's `onCreate`. It calls `Backups.start()`,
@@ -97,6 +127,9 @@ class WaterServices(
 
         /** The folder a restore puts a backup aside in, until the whole of it was checked. Only `Backups` uses it. */
         private const val STAGING_FOLDER = "shk-restore"
+
+        /** The folder where sync would put a stream while it is fetched. Water has none, so it stays empty. */
+        private const val FETCH_FOLDER = "shk-sync-fetch"
     }
 }
 

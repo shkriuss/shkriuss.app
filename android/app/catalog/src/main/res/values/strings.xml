@@ -68,10 +68,11 @@
     <string name="page_app_lock_summary">The lock screen, the app lock screen, and turning the app lock on.</string>
     <string name="page_first_need_title">Recovery key when first needed</string>
     <string name="page_first_need_summary">The dialog an app shows when a backup, a restore or the app lock first needs the recovery key.</string>
-    <string name="first_need_intro">An app opens with no setup. When the user starts a backup, a restore or the app lock and the app has no recovery key yet, it shows this dialog first. It is the same in every app. Catalog holds no keys, so the buttons here do nothing.</string>
+    <string name="first_need_intro">An app opens with no setup. When the user starts a backup, a restore, the app lock or sync and the app has no recovery key yet, it shows this dialog first. It is the same in every app. Catalog holds no keys, so the buttons here do nothing.</string>
     <string name="first_need_forms_heading">Forms</string>
     <string name="sample_first_need_backup">For a backup</string>
     <string name="sample_first_need_app_lock">For the app lock</string>
+    <string name="sample_first_need_sync">For sync</string>
     <string name="sample_first_need_restore">For a restore</string>
     <string name="sample_first_need_finish">After a setup that stopped</string>
     <string name="sample_first_need_backup_keeper">Before a backup, with another app that keeps the key</string>

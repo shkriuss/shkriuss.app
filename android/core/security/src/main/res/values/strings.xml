@@ -212,6 +212,7 @@
     <string name="sec_first_need_set_up_title">Set up your recovery key first</string>
     <string name="sec_first_need_backup_text">A backup is locked with your recovery key: 24 words that you write on paper. Only these words open your backups, on this phone or on a new one. If you lose them, nobody can open your backups.</string>
     <string name="sec_first_need_app_lock_text">The app lock needs your recovery key: 24 words that you write on paper. They are the way back in if the app lock cannot be opened.</string>
+    <string name="sec_first_need_sync_text">Sync locks every record with your recovery key: 24 words that you write on paper. Every phone that syncs this app needs the same words.</string>
     <!-- After the reason, in both forms that offer to create a key (docs/apps/reminders/spec.md, "The recovery key"). -->
     <string name="sec_first_need_other_app">If another shkriuss app already has your recovery key, tap I already have one and enter the same words.</string>
     <string name="sec_first_need_create">Create a recovery key</string>

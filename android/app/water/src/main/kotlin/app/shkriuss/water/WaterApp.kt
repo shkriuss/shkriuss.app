@@ -9,6 +9,8 @@ import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyHost
 import app.shkriuss.core.security.AppLockWatcher
 import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.CourierAnswers
+import app.shkriuss.core.sync.CourierHost
 import app.shkriuss.feature.water.WaterHost
 import app.shkriuss.feature.water.WaterReminders
 import app.shkriuss.feature.water.WaterServices
@@ -22,9 +24,10 @@ import app.shkriuss.feature.water.data.WaterDatabase
  * does", and docs/architecture/notifications.md, "What an app does").
  * [WaterServices] builds the app's `Backups` with the backup keys of
  * [crypto], and [onCreate] starts it (docs/architecture/backup-format.md,
- * "Staging").
+ * "Staging"). The courier provider of `core/sync-client` reaches Water's
+ * answers to the Sync app through [courier].
  */
-class WaterApp : Application(), SecurityHost, WaterHost, NotifyHost {
+class WaterApp : Application(), SecurityHost, WaterHost, NotifyHost, CourierHost {
     override val crypto: ShkCrypto by lazy { ShkCrypto.create(this, WaterServices.APP_NAME).also { it.start() } }
 
     override val appLock: AppLockWatcher by lazy {
@@ -35,6 +38,8 @@ class WaterApp : Application(), SecurityHost, WaterHost, NotifyHost {
     override val water: WaterServices by lazy {
         WaterServices(this, WaterDatabase.open(this), Clock.System, IdSource.RandomUuid, openToday(), notify = { notify }, crypto = crypto)
     }
+
+    override val courier: CourierAnswers get() = water.courier
 
     override val notify: Notify by lazy {
         Notify(
