@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -43,7 +44,10 @@ fun SyncScreens(models: SyncModels, versionName: String, sign: (DeviceJoinReques
     val state by models.services.store.state.collectAsState()
     val join by models.join.state.collectAsState()
     val front by models.front.collectAsState()
-    val format = rememberSyncFormat(models.parts.zone())
+    // The phone's clock, read again each minute: the time zone is read with it, as Android tells no screen of a new zone.
+    val clock by models.apps.state.collectAsState()
+    val zone = remember(clock.now, front) { models.parts.zone() }
+    val format = rememberSyncFormat(zone)
     val joining = state.stage == Stage.NOT_JOINED || state.stage == Stage.JOINING || state.stage == Stage.ENROL_SENT ||
         join.step == JoinStep.DELETE_SETUP_CODE
     if (joining) {

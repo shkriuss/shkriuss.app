@@ -1,6 +1,7 @@
 package app.shkriuss.sync
 
 import android.app.Activity
+import android.os.Looper
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.ui.test.hasText
@@ -22,6 +23,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -171,6 +174,18 @@ class SyncScreensTest {
         assertEquals(1, dialogs.size)
         assertTrue(dialogs.single().filterTouchesWhenObscured)
         assertFalse("only the dialog", screen.filterTouchesWhenObscured)
+    }
+
+    @Test
+    fun shownTimesMoveWithTheTimeZoneWhileAppsShows() {
+        test.joined()
+        start()
+        compose.waitForText(R.string.sync_synced, "today at 14:05")
+        // A trip: the phone is in UTC now, and a minute passes with Apps in front.
+        test.parts.zone = java.time.ZoneOffset.UTC
+        test.clock.advanceBy(60_000)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1))
+        compose.waitForText(R.string.sync_synced, "today at 10:05")
     }
 
     @Test

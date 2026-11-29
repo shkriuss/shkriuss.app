@@ -1,5 +1,6 @@
 package app.shkriuss.sync
 
+import android.os.Looper
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
@@ -19,12 +20,14 @@ import app.shkriuss.feature.sync.Stage
 import app.shkriuss.feature.sync.Stop
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import java.time.Duration
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -299,6 +302,63 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.sync_show_the_code)
         compose.waitForText(R.string.sync_code_text, "15:10")
         captureWindows("DeviceCode")
+    }
+
+    @Test
+    fun theDialogOfAnotherDevice() {
+        toDevices()
+        compose.tap(R.string.sync_unreadable_name)
+        compose.waitForText(R.string.sync_remove)
+        captureWindows("DeviceOther")
+    }
+
+    @Test
+    fun rename() {
+        toDevices()
+        compose.tap("Pixel 9 Pro")
+        compose.tap(R.string.sync_rename)
+        compose.waitForText(R.string.sync_name)
+        captureWindows("Rename")
+    }
+
+    @Test
+    fun theQuestionBeforeLeave() {
+        toDevices()
+        compose.tap("Pixel 9 Pro")
+        compose.tap(R.string.sync_leave_the_server)
+        compose.waitForText(R.string.sync_leave_text)
+        captureWindows("LeaveQuestion")
+    }
+
+    @Test
+    fun theQuestionBeforeACode() {
+        toDevices()
+        compose.tapDescribed(words(R.string.sync_add_a_device))
+        compose.waitForText(R.string.sync_add_text)
+        captureWindows("AddQuestion")
+    }
+
+    @Test
+    fun aCodeThatEnded() {
+        toDevices()
+        compose.tapDescribed(words(R.string.sync_add_a_device))
+        compose.tap(R.string.sync_show_the_code)
+        compose.waitForText(R.string.sync_code_text, "15:10")
+        // Ten minutes later.
+        test.clock.advanceBy(10 * 60_000)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(11))
+        compose.waitForText(R.string.sync_code_ended)
+        captureWindows("CodeEnded")
+    }
+
+    @Test
+    fun aCodeThatCouldNotBeGot() {
+        toDevices()
+        compose.tapDescribed(words(R.string.sync_add_a_device))
+        test.server.unreachable = true
+        compose.tap(R.string.sync_show_the_code)
+        compose.waitForText(R.string.sync_could_not_get_code)
+        captureWindows("CodeFailed")
     }
 
     @Test

@@ -205,7 +205,10 @@ class ScreenParts : SyncScreenParts {
         return true
     }
 
-    override fun zone(): ZoneId = TBILISI
+    /** The phone's time zone: a test changes it as a trip does. */
+    var zone: ZoneId = TBILISI
+
+    override fun zone(): ZoneId = zone
 }
 
 /**

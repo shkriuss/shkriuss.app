@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 15 test classes with 286 tests. They use real keys
+- `feature/sync` has 15 test classes with 287 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -971,7 +971,8 @@ second build must write the same mapping file, or the release stops. See
     dialog of a close shows; when the list of devices is read, a code
     until its end, a code request that **Cancel** left on its way, which
     is not sent twice and is not shown for a new join, a list read for
-    an earlier join, which is dropped, Rename, Remove,
+    an earlier join, which is dropped, and a read asked for meanwhile,
+    which runs after it, Rename, Remove,
     also twice, which removes once, and Leave, and a new join, which does
     not show the list of the server before; the setting and **Close the
     server**.
@@ -992,12 +993,15 @@ second build must write the same mapping file, or the release stops. See
     that block screenshots or ignore a tap through another app's window,
     and stop when they are left, a close's question that ignores one,
     Back, a join with a device code that ends on Apps, **Join again**,
-    **OK** of a close, **Open Water**, and the dialog of an app that
-    fails the check of its certificate, which offers no **Open**.
+    **OK** of a close, **Open Water**, the dialog of an app that fails
+    the check of its certificate, which offers no **Open**, and shown
+    times that move with a new time zone while Apps shows.
   - `SyncScreenshotTest`: each join step, Apps with its rows and with
-    two problems, the dialog of an app, Devices with its dialogs and the
-    code, Settings, the question and the dialog of a close, and
-    Licences, in the four standard configurations. A run that moves
+    two problems, the dialog of an app, Devices with the dialog of each
+    kind of row, Rename, the questions before a code, Remove and Leave,
+    **Leave anyway**, and the code shown, ended and not got, Settings,
+    the question and the dialog of a close, and Licences, in the four
+    standard configurations. A run that moves
     files has no screenshot: a row shows it only while a run goes.
 
 ### Instrumented tests

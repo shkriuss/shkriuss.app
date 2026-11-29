@@ -100,6 +100,9 @@ class DevicesViewModel(
     private var readAt: Long? = null
     private var reading = false
 
+    /** A read asked for while one went, with the text for an unreadable name: it runs once that one ended. */
+    private var readAfter: String? = null
+
     /** The dialog's wait for the code, and then for the end of the code shown. */
     private var codeWork: Job? = null
 
@@ -134,14 +137,25 @@ class DevicesViewModel(
     fun refresh(unreadableName: String) {
         val read = readAt
         val now = clock.nowMillis()
-        if (reading || (screen.value.rows != null && read != null && now >= read && now - read < FRESH_MILLIS)) return
+        if (reading) {
+            readAfter = unreadableName
+            return
+        }
+        if (screen.value.rows != null && read != null && now >= read && now - read < FRESH_MILLIS) return
         reading = true
         val join = joins
         viewModelScope.launch {
             val answer = withContext(work) { devices.list(unreadableName) }
             reading = false
-            // A Leave or a new join while the list was read: it is the earlier server's, and the next front reads again.
-            if (join != joins) return@launch
+            // A Leave or a new join while the list was read: it is the earlier server's. A read asked for meanwhile runs now.
+            if (join != joins) {
+                readAfter?.let {
+                    readAfter = null
+                    refresh(it)
+                }
+                return@launch
+            }
+            readAfter = null
             if (answer is DeviceAnswer.Done) {
                 readAt = clock.nowMillis()
                 screen.update { it.copy(rows = answer.value, readFailed = false) }

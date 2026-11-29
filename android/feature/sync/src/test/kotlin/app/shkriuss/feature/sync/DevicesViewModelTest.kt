@@ -169,6 +169,26 @@ class DevicesViewModelTest {
     }
 
     @Test
+    fun aReadAskedForWhileAnEarlierJoinsReadGoesRunsAfterIt() {
+        val joined = twoDevices()
+        val queued = ArrayDeque<Runnable>()
+        val model = DevicesViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher()) { waitEnds.receive() }
+        model.refresh("unreadable")
+        sync.store.update { it.copy(deviceId = SyncId(ByteArray(16) { 7 })) }
+        sync.idle()
+        sync.store.update { joined }
+        sync.idle()
+        // Devices comes to the front for the new join while the earlier read is still on its way.
+        model.refresh("unreadable")
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(2, sync.server.paths().count { it == "/v1/devices" })
+        assertEquals("the new join's list, not a loading screen", 2, model.state.value.rows!!.size)
+    }
+
+    @Test
     fun removeTwiceRemovesOnce() {
         twoDevices()
         val queued = ArrayDeque<Runnable>()
