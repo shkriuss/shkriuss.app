@@ -105,6 +105,9 @@ class DevicesViewModel(
     /** A read asked for while one went, with the text for an unreadable name: it runs once that one ended. */
     private var readAfter: String? = null
 
+    /** Counts the Renames and Removes that changed the rows shown: a list read while one ended can be older than the rows. */
+    private var rowChanges = 0
+
     /** The dialog's wait for the code, and then for the end of the code shown. */
     private var codeWork: Job? = null
 
@@ -150,6 +153,7 @@ class DevicesViewModel(
         if (screen.value.rows != null && read != null && now >= read && now - read < FRESH_MILLIS) return
         reading = true
         val join = joins
+        val changes = rowChanges
         viewModelScope.launch {
             val answer = withContext(work) { devices.list(unreadableName) }
             reading = false
@@ -158,6 +162,13 @@ class DevicesViewModel(
             // A Leave or a new join while the list was read: it is the earlier server's. A read asked for meanwhile runs now.
             if (join != joins) {
                 again?.let { refresh(it) }
+                return@launch
+            }
+            // A Rename or a Remove ended while the list was read: the list can be older than the rows shown, and would
+            // undo them. It is read again.
+            if (answer is DeviceAnswer.Done && changes != rowChanges) {
+                readAt = null
+                refresh(again ?: unreadableName)
                 return@launch
             }
             if (answer is DeviceAnswer.Done) {
@@ -264,6 +275,7 @@ class DevicesViewModel(
             val answer = withContext(work) { devices.rename(name, pressedIn) }
             // A Leave or a new join meanwhile reset the screen: the answer is of the earlier join, and its list is gone.
             if (join != joins) return@launch
+            if (answer is DeviceAnswer.Done) rowChanges++
             screen.update {
                 when (answer) {
                     is DeviceAnswer.Done -> it.copy(busy = false, renaming = false, rows = it.rows?.map { row -> if (row.thisPhone) row.copy(name = name) else row })
@@ -289,13 +301,17 @@ class DevicesViewModel(
         if (!removing.add(id.hex)) return
         val pressedIn = services.store.now()
         val join = joins
+        // On the scope of Sync's services, not this screen's: a removal the user confirmed goes also when the screen
+        // is left at once. Only its answer is the screen's.
+        val removal = services.scope.async(work) { devices.remove(id, pressedIn) }
         viewModelScope.launch {
             val answer = try {
-                withContext(work) { devices.remove(id, pressedIn) }
+                removal.await()
             } finally {
                 removing.remove(id.hex)
             }
             if (join != joins) return@launch
+            if (answer is DeviceAnswer.Done) rowChanges++
             screen.update {
                 when (answer) {
                     is DeviceAnswer.Done -> it.copy(rows = it.rows?.filterNot { row -> row.id == id })
@@ -318,8 +334,10 @@ class DevicesViewModel(
         screen.update { it.copy(busy = true, leaveAnyway = false) }
         val pressedIn = services.store.now()
         val join = joins
+        // On the scope of Sync's services, as a removal: a Leave the user confirmed goes also when the screen is left.
+        val leaving = services.scope.async(work) { devices.leave(anyway, pressedIn) }
         viewModelScope.launch {
-            val answer = withContext(work) { devices.leave(anyway, pressedIn) }
+            val answer = leaving.await()
             if (join != joins) return@launch
             screen.update {
                 when (answer) {

@@ -249,6 +249,9 @@ internal class FakeServer(private val clock: TestClock, val address: String = "h
                 Bytes().u8(0).i64(revision).done()
             }
             "/v1/devices/name" -> {
+                // N (2 bytes) and the sealed name, for the device that signed the request.
+                val caller = request.headers["shk-device"]
+                devices.filter { it.id.hex == caller }.forEach { it.sealedName = body.copyOfRange(2, body.size) }
                 revision++
                 Bytes().u8(0).i64(revision).done()
             }

@@ -1,6 +1,11 @@
 package app.shkriuss.feature.sync
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import app.shkriuss.core.sync.SyncId
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import java.util.concurrent.Executor
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -289,6 +294,76 @@ class DevicesViewModelTest {
         }
         val rows = model.state.value.rows!!
         assertEquals("Pixel 9 Pro", rows.single { it.thisPhone }.name)
+    }
+
+    /** A model of Devices in a store that the test clears, as when the user leaves the screen, on the work thread [work]. */
+    private fun modelIn(store: ViewModelStore, work: kotlinx.coroutines.CoroutineDispatcher): DevicesViewModel {
+        val factory = viewModelFactory { initializer { DevicesViewModel(sync.services, work) { awaitCancellation() } } }
+        return ViewModelProvider(store, factory)[DevicesViewModel::class.java]
+    }
+
+    @Test
+    fun aConfirmedRemoveGoesAlsoWhenTheScreenIsLeftAtOnce() {
+        twoDevices()
+        val queued = ArrayDeque<Runnable>()
+        val store = ViewModelStore()
+        val model = modelIn(store, Executor { queued += it }.asCoroutineDispatcher())
+        sync.idle()
+        model.remove(syncId(9))
+        // The user leaves Devices before the work thread runs the removal: the screen's models are cleared.
+        store.clear()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertTrue(syncId(9).hex in sync.store.now().removed)
+        assertTrue(sync.server.paths().contains("/v1/devices/remove"))
+    }
+
+    @Test
+    fun aConfirmedLeaveGoesAlsoWhenTheScreenIsLeftAtOnce() {
+        twoDevices()
+        val queued = ArrayDeque<Runnable>()
+        val store = ViewModelStore()
+        val model = modelIn(store, Executor { queued += it }.asCoroutineDispatcher())
+        sync.idle()
+        model.leave(anyway = false)
+        store.clear()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertTrue(sync.server.paths().contains("/v1/devices/remove"))
+        assertEquals(Stage.NOT_JOINED, sync.store.now().stage)
+    }
+
+    @Test
+    fun aListReadBeforeARenameEndedIsReadAgain() {
+        twoDevices()
+        val queued = ArrayDeque<Runnable>()
+        val model = DevicesViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher()) { waitEnds.receive() }
+        fun runAll() {
+            while (true) {
+                sync.idle()
+                if (queued.isEmpty()) break
+                queued.removeFirst().run()
+            }
+        }
+        model.refresh("?")
+        runAll()
+        // A minute later Devices reads the list again. The server answers with the list as it is then, and the
+        // answer is on its way while a rename sent after it ends.
+        sync.clock.advanceBy(60_000)
+        model.refresh("?")
+        model.openRename("Pixel 9 Pro")
+        model.rename("Tablet")
+        sync.server.onRequest = { path ->
+            if (path == "/v1/devices") {
+                sync.server.onRequest = {}
+                sync.server.answerNext("/v1/devices", sync.server.send(sync.server.requests.last()))
+                queued.removeFirst().run()
+                sync.idle()
+                assertEquals("Tablet", model.state.value.rows!!.single { it.thisPhone }.name)
+            }
+        }
+        runAll()
+        assertEquals("the rename is not undone", "Tablet", model.state.value.rows!!.single { it.thisPhone }.name)
     }
 
     @Test
