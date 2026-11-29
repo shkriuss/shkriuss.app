@@ -1,0 +1,269 @@
+package app.shkriuss.feature.sync
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.shkriuss.core.crypto.DeviceNames
+import app.shkriuss.core.sync.SyncId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
+
+/** The dialog "Add a device" (docs/apps/sync/spec.md, "Devices", point 3). */
+sealed interface CodeDialog {
+    /** `enrol-code` is on its way. */
+    data object Asking : CodeDialog
+
+    /** The code, until [DeviceCode.endsAt]. */
+    data class Shown(val code: DeviceCode) : CodeDialog
+
+    /** "This code has ended.", with **New code**. */
+    data object Ended : CodeDialog
+
+    /** "Could not get a code. Try again.", with **Try again** and **Cancel**. */
+    data object Failed : CodeDialog
+}
+
+/** Why **Save** of Rename did not take the name. */
+enum class RenameLine {
+    /** "Enter a name." */
+    ENTER_A_NAME,
+
+    /** "A name has at most 40 characters." */
+    TOO_LONG,
+
+    /** "Could not reach the server. Try again." */
+    UNREACHABLE,
+
+    /** "Sync could not save. Try again." */
+    NOT_SAVED,
+}
+
+/** A short message of Devices, shown once. */
+enum class DevicesMessage {
+    /** "Could not reach the server. Try again." */
+    UNREACHABLE,
+
+    /** "Sync could not save. Try again." */
+    NOT_SAVED,
+}
+
+/** What Devices shows. */
+data class DevicesScreen(
+    /** The devices that are in, or null until a list was read. */
+    val rows: List<DeviceRow>? = null,
+    /** The last read failed: "Could not read the list of devices." */
+    val readFailed: Boolean = false,
+    val code: CodeDialog? = null,
+    /** The Rename dialog is open. */
+    val renaming: Boolean = false,
+    val renameLine: RenameLine? = null,
+    /** **Save** of Rename, **Leave** or **Remove** goes. */
+    val busy: Boolean = false,
+    /** "Could not reach the server. Leave anyway? …", with **Leave anyway** and **Cancel**. */
+    val leaveAnyway: Boolean = false,
+    val message: DevicesMessage? = null,
+)
+
+/**
+ * The ViewModel of Devices (docs/apps/sync/spec.md, "Devices"). It reads
+ * the list when the screen comes to the front, unless the screen shows a
+ * list read less than a minute ago. Every action calls [SyncDevices],
+ * which writes what "Stopped between two writes" says. An answer that
+ * means a problem only closes its dialog: Apps shows the problem. [wait]
+ * waits that many milliseconds; tests pass their own.
+ */
+class DevicesViewModel(
+    private val services: SyncServices,
+    private val work: CoroutineContext = Dispatchers.IO,
+    private val wait: suspend (millis: Long) -> Unit = { delay(it) },
+) : ViewModel() {
+    private val devices = services.devices
+    private val clock = services.clock
+    private val screen = MutableStateFlow(DevicesScreen())
+
+    /** What Devices shows. */
+    val state: StateFlow<DevicesScreen> = screen.asStateFlow()
+
+    /** When the list on the screen was read. */
+    private var readAt: Long? = null
+    private var reading = false
+
+    /** The request for a code that goes, and the wait for the end of the code shown. */
+    private var codeWork: Job? = null
+
+    init {
+        viewModelScope.launch {
+            var joinedAs = services.store.now().let { it.serverId to it.deviceId }
+            services.store.state.collect { state ->
+                // A Leave or a new join: the list of the earlier server is not shown again.
+                val now = state.serverId to state.deviceId
+                if (now != joinedAs) {
+                    readAt = null
+                    screen.value = DevicesScreen()
+                }
+                joinedAs = now
+            }
+        }
+    }
+
+    /**
+     * Devices comes to the front: the list is read, unless the screen shows
+     * one read less than a minute ago. [unreadableName] is what a row says
+     * for a name this phone cannot open; the list is sorted with it.
+     */
+    fun refresh(unreadableName: String) {
+        val read = readAt
+        val now = clock.nowMillis()
+        if (reading || (screen.value.rows != null && read != null && now >= read && now - read < FRESH_MILLIS)) return
+        reading = true
+        viewModelScope.launch {
+            val answer = withContext(work) { devices.list(unreadableName) }
+            reading = false
+            if (answer is DeviceAnswer.Done) {
+                readAt = clock.nowMillis()
+                screen.update { it.copy(rows = answer.value, readFailed = false) }
+                // A list read after the put-back was found: its line on Apps no longer waits.
+                withContext(work) {
+                    try {
+                        devices.putBackSeen()
+                    } catch (_: CouldNotSaveException) {
+                        // The next list read clears it.
+                    }
+                }
+            } else {
+                screen.update { it.copy(readFailed = true) }
+            }
+        }
+    }
+
+    // Add a device.
+
+    /** **Show the code**, or **New code**, or **Try again**: a new code, which voids the one before. One request at a time. */
+    fun showCode() {
+        if (screen.value.code == CodeDialog.Asking) return
+        codeWork?.cancel()
+        screen.update { it.copy(code = CodeDialog.Asking) }
+        codeWork = viewModelScope.launch {
+            when (val answer = withContext(work) { devices.deviceCode() }) {
+                is DeviceAnswer.Done -> {
+                    screen.update { it.copy(code = CodeDialog.Shown(answer.value)) }
+                    // The server's clock decides the end; the phone's is within 5 minutes of it.
+                    val left = answer.value.endsAt - clock.nowMillis()
+                    if (left > 0) wait(left)
+                    screen.update { if (it.code is CodeDialog.Shown) it.copy(code = CodeDialog.Ended) else it }
+                }
+                DeviceAnswer.Unreachable, DeviceAnswer.NotSaved -> screen.update { it.copy(code = CodeDialog.Failed) }
+                // Any other answer closes the dialog, and Apps shows its problem.
+                DeviceAnswer.Problem -> screen.update { it.copy(code = null) }
+            }
+        }
+    }
+
+    /** **Done** or **Cancel** of the code's dialog. */
+    fun closeCode() {
+        codeWork?.cancel()
+        codeWork = null
+        screen.update { it.copy(code = null) }
+    }
+
+    // Rename.
+
+    fun openRename() {
+        screen.update { it.copy(renaming = true, renameLine = null) }
+    }
+
+    fun closeRename() {
+        screen.update { it.copy(renaming = false, renameLine = null) }
+    }
+
+    /** **Save** of Rename: the name is checked, sealed and sent. The dialog stays open until the server took it. */
+    fun rename(typed: String) {
+        if (screen.value.busy) return
+        val name = typed.trim()
+        val line = when {
+            name.isEmpty() -> RenameLine.ENTER_A_NAME
+            name.codePointCount(0, name.length) > DeviceNames.LONGEST -> RenameLine.TOO_LONG
+            !DeviceNames.isValid(name) -> if (name.toByteArray(Charsets.UTF_8).size > MOST_NAME_BYTES) RenameLine.TOO_LONG else RenameLine.ENTER_A_NAME
+            else -> null
+        }
+        if (line != null) {
+            screen.update { it.copy(renameLine = line) }
+            return
+        }
+        screen.update { it.copy(busy = true, renameLine = null) }
+        viewModelScope.launch {
+            val answer = withContext(work) { devices.rename(name) }
+            screen.update {
+                when (answer) {
+                    is DeviceAnswer.Done -> it.copy(busy = false, renaming = false, rows = it.rows?.map { row -> if (row.thisPhone) row.copy(name = name) else row })
+                    DeviceAnswer.Unreachable -> it.copy(busy = false, renameLine = RenameLine.UNREACHABLE)
+                    DeviceAnswer.NotSaved -> it.copy(busy = false, renameLine = RenameLine.NOT_SAVED)
+                    DeviceAnswer.Problem -> it.copy(busy = false, renaming = false)
+                }
+            }
+        }
+    }
+
+    // Remove.
+
+    /** **Remove** of another device. Its dialog closed at the press, so a second press cannot come. */
+    fun remove(id: SyncId) {
+        viewModelScope.launch {
+            val answer = withContext(work) { devices.remove(id) }
+            screen.update {
+                when (answer) {
+                    is DeviceAnswer.Done -> it.copy(rows = it.rows?.filterNot { row -> row.id == id })
+                    DeviceAnswer.Unreachable -> it.copy(message = DevicesMessage.UNREACHABLE)
+                    DeviceAnswer.NotSaved -> it.copy(message = DevicesMessage.NOT_SAVED)
+                    DeviceAnswer.Problem -> it
+                }
+            }
+        }
+    }
+
+    // Leave.
+
+    /**
+     * **Leave**, or **Leave anyway** with [anyway]: this phone stops
+     * syncing. When it has left, the join steps open.
+     */
+    fun leave(anyway: Boolean) {
+        if (screen.value.busy) return
+        screen.update { it.copy(busy = true, leaveAnyway = false) }
+        viewModelScope.launch {
+            val answer = withContext(work) { devices.leave(anyway) }
+            screen.update {
+                when (answer) {
+                    DeviceAnswer.Unreachable -> it.copy(busy = false, leaveAnyway = true)
+                    DeviceAnswer.NotSaved -> it.copy(busy = false, message = DevicesMessage.NOT_SAVED)
+                    else -> it.copy(busy = false)
+                }
+            }
+        }
+    }
+
+    /** **Cancel** of "Leave anyway?". */
+    fun stayJoined() {
+        screen.update { it.copy(leaveAnyway = false) }
+    }
+
+    /** The screen showed [DevicesScreen.message]. */
+    fun messageShown() {
+        screen.update { it.copy(message = null) }
+    }
+
+    private companion object {
+        /** A list read less than a minute ago is not read again when the screen comes to the front. */
+        const val FRESH_MILLIS = 60_000L
+
+        /** The most bytes of a name in UTF-8. */
+        const val MOST_NAME_BYTES = 160
+    }
+}

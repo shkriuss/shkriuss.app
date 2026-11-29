@@ -15,8 +15,8 @@ does not. It ends with the OWASP MASVS controls and every open question.
   core modules ([modules.md](../architecture/modules.md)). Water is the
   first data app, Reminders the second, Tasks the third and Notes the
   fourth. The sync server is built, in `backend/`, and so is what each
-  data app does for sync, in `core/sync-client`. The Sync app is built
-  but for its screens, and is not released. No data app has its content
+  data app does for sync, in `core/sync-client`. The Sync app is built,
+  with its screens, and is not released. No data app has its content
   provider for sync yet, so no app syncs. Where this page speaks of the
   content provider of each data app, it describes what is decided for
   it, not what is built. The handover between apps is built. What each app stores is in the
@@ -1234,7 +1234,7 @@ protocols and follows the relevant best practices.**
 Status: **Met for what is built.**
 
 - No released app talks to a server yet, so there is no remote login.
-  The Sync app's requests and its join are built, without its screens:
+  The Sync app's requests, its join and its screens are built:
   every request is signed by a key that cannot leave the device, and a
   device joins only with a statement signed by a key from the recovery
   key, and a one-time code

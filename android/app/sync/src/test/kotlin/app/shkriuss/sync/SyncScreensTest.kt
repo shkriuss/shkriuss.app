@@ -1,0 +1,212 @@
+package app.shkriuss.sync
+
+import android.app.Activity
+import android.view.View
+import android.view.WindowManager
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso
+import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.security.CourierApp
+import app.shkriuss.core.security.SignDeviceAnswer
+import app.shkriuss.feature.sync.CourierAnswer
+import app.shkriuss.feature.sync.R
+import app.shkriuss.feature.sync.Stage
+import app.shkriuss.feature.sync.Stop
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Sync's screens as the user meets them (docs/apps/sync/spec.md,
+ * "Screens"): the join steps until the phone has joined, the three
+ * destinations after, the code screens that block screenshots, the
+ * buttons that ignore a tap through another app's window, Back, and **Join
+ * again**.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = TestSyncApp::class)
+class SyncScreensTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private var scenario: ActivityScenario<SyncActivity>? = null
+
+    private val test get() = testApp.test
+
+    @After
+    fun closeTheScreen() {
+        scenario?.close()
+    }
+
+    private fun start() {
+        use24HourClock()
+        test.startChecksDone()
+        scenario = ActivityScenario.launch(SyncActivity::class.java)
+        compose.waitForIdle()
+    }
+
+    private fun <T> onActivity(read: (Activity) -> T): T {
+        var value: T? = null
+        scenario!!.onActivity { value = read(it) }
+        @Suppress("UNCHECKED_CAST")
+        return value as T
+    }
+
+    private fun blocksScreenshots(): Boolean = onActivity { it.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0 }
+
+    private fun ignoresCoveredTaps(): Boolean = onActivity { it.window.decorView.filterTouchesWhenObscured }
+
+    private fun toStep3() {
+        compose.tap(R.string.sync_join_a_server)
+        compose.type("sync.example.workers.dev")
+        compose.tap(R.string.sync_next)
+        compose.waitForText(R.string.sync_setup_code_row)
+    }
+
+    @Test
+    fun aPhoneThatHasNotJoinedSeesTheJoinStepsWithNoDestinations() {
+        start()
+        compose.waitForText(R.string.sync_join_intro)
+        assertTrue(compose.onAllNodes(hasText(words(R.string.sync_devices))).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun theSetupCodeStepBlocksScreenshotsAndCoveredTapsUntilItIsLeft() {
+        start()
+        toStep3()
+        assertFalse(blocksScreenshots())
+        compose.tap(R.string.sync_setup_code_row)
+        compose.waitForText(R.string.sync_setup_code_save)
+        assertTrue(blocksScreenshots())
+        assertTrue(ignoresCoveredTaps())
+        Espresso.pressBack()
+        compose.waitForText(R.string.sync_setup_code_row)
+        assertFalse(blocksScreenshots())
+        assertFalse(ignoresCoveredTaps())
+    }
+
+    @Test
+    fun theDeviceCodeStepIgnoresCoveredTaps() {
+        start()
+        toStep3()
+        compose.tap(R.string.sync_code_from_device)
+        compose.waitForText(R.string.sync_code)
+        assertTrue(ignoresCoveredTaps())
+        assertFalse("a device code shows nothing secret on the phone that types it", blocksScreenshots())
+    }
+
+    @Test
+    fun backToStep1CancelsTheJoin() {
+        start()
+        toStep3()
+        assertEquals(Stage.JOINING, test.store.now().stage)
+        Espresso.pressBack()
+        compose.waitForText(R.string.sync_server_address)
+        Espresso.pressBack()
+        compose.waitForText(R.string.sync_join_intro)
+        compose.waitUntil(5_000) { test.store.now().stage == Stage.NOT_JOINED }
+        assertNull(test.store.now().address)
+    }
+
+    @Test
+    fun aJoinWithADeviceCodeEndsOnApps() {
+        test.parts.answer = { request -> SignDeviceAnswer.Signed(test.sign(request)) }
+        start()
+        toStep3()
+        compose.tap(R.string.sync_code_from_device)
+        compose.type("abcd 2345")
+        compose.tap(R.string.sync_next)
+        compose.tap(R.string.sync_continue_in, "Water")
+        compose.waitForText(R.string.sync_now)
+        assertEquals(Stage.JOINED, test.store.now().stage)
+        compose.waitForText(R.string.sync_not_synced)
+    }
+
+    @Test
+    fun theDeviceCodeDialogBlocksScreenshotsWhileItShows() {
+        test.joined()
+        start()
+        compose.tap(R.string.sync_devices)
+        compose.waitForText("Pixel 9 Pro")
+        compose.tapDescribed(words(R.string.sync_add_a_device))
+        compose.tap(R.string.sync_show_the_code)
+        compose.waitForText(R.string.sync_code_text, "15:10")
+        assertTrue(blocksScreenshots())
+        compose.tap(R.string.sync_done)
+        compose.waitUntil(5_000) { !blocksScreenshots() }
+    }
+
+    /** The root views of every window that shows now, the screen's and its dialogs'. */
+    private fun windows(): List<View> {
+        val global = Class.forName("android.view.WindowManagerGlobal")
+        val instance = global.getMethod("getInstance").invoke(null)
+        val views = global.getDeclaredField("mViews").apply { isAccessible = true }.get(instance)
+        @Suppress("UNCHECKED_CAST")
+        return (views as List<View>).toList()
+    }
+
+    @Test
+    fun theQuestionOfACloseIgnoresCoveredTaps() {
+        test.joined()
+        start()
+        compose.tap(R.string.sync_settings)
+        compose.tap(R.string.sync_close_the_server)
+        compose.waitForText(R.string.sync_close_text)
+        val screen = onActivity { it.window.decorView }
+        val dialogs = windows().filter { it !== screen }
+        assertEquals(1, dialogs.size)
+        assertTrue(dialogs.single().filterTouchesWhenObscured)
+        assertFalse("only the dialog", screen.filterTouchesWhenObscured)
+    }
+
+    @Test
+    fun backFromDevicesGoesToApps() {
+        test.joined()
+        start()
+        compose.tap(R.string.sync_devices)
+        compose.waitForText("Pixel 9 Pro")
+        Espresso.pressBack()
+        compose.waitForText(R.string.sync_now)
+    }
+
+    @Test
+    fun joinAgainForgetsTheServerAndFillsInItsAddress() {
+        test.joined()
+        test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        start()
+        compose.tap(R.string.sync_join_again)
+        compose.waitForText(R.string.sync_join_intro)
+        assertEquals(Stage.NOT_JOINED, test.store.now().stage)
+        compose.tap(R.string.sync_join_a_server)
+        compose.waitForText("sync.example.workers.dev")
+    }
+
+    @Test
+    fun okReadsTheDialogOfAClose() {
+        test.joined()
+        test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.CLOSED, closing = true) }
+        start()
+        compose.tap(R.string.sync_ok)
+        compose.waitUntil(5_000) { !test.store.now().closing }
+        compose.waitForText(R.string.sync_problem_closed)
+    }
+
+    @Test
+    fun openWaterOpensTheDataApp() {
+        test.joined()
+        test.couriers.answers[CourierApp("app.shkriuss.water", "Water", AppName.of("water"))] = CourierAnswer.NoAnswer
+        start()
+        compose.tap("Water")
+        compose.tap(R.string.sync_open_app, "Water")
+        assertEquals(listOf("app.shkriuss.water"), test.parts.opened)
+    }
+}

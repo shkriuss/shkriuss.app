@@ -14,9 +14,11 @@ import app.shkriuss.core.crypto.NameKeyState
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.crypto.SyncKeys
 import app.shkriuss.core.data.Clock
+import app.shkriuss.core.security.CourierApp
 import app.shkriuss.core.security.courierPeer
 import app.shkriuss.core.sync.Courier
 import app.shkriuss.core.sync.Refusal
+import app.shkriuss.core.sync.SyncStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -24,11 +26,14 @@ import kotlinx.coroutines.launch
 
 /**
  * The app class of Sync implements this, so that the parts Android
- * creates itself, the job service and the courier provider, reach the one
- * [SyncServices] of the app.
+ * creates itself, the screen, the job service and the courier provider,
+ * reach the one [SyncServices] of the app.
  */
 interface SyncHost {
     val sync: SyncServices
+
+    /** What the screen needs from Android beside [sync]. */
+    val screenParts: SyncScreenParts
 }
 
 /**
@@ -41,10 +46,13 @@ class SyncServices(
     val store: SyncStateStore,
     private val keys: SyncKeys,
     private val server: SyncServer,
-    couriers: Couriers,
+    /** The data apps on this phone, for the runs and for the rows of Apps. */
+    val couriers: Couriers,
     private val scheduler: Scheduler,
-    private val network: NetworkState,
-    private val clock: Clock,
+    /** Whether the network is metered now, for "Files wait for Wi-Fi." on Apps. */
+    val network: NetworkState,
+    /** The phone's clock, for the times the screens show. */
+    val clock: Clock,
     model: String,
 ) {
     /** The scope of the work that outlives a screen: runs and the checks at start. */
@@ -139,6 +147,26 @@ class SyncServices(
     /** **Sync now**. False if Android refused: "Could not start a run. Try again." */
     fun syncNow(): Boolean = scheduler.runSoon(asked = true)
 
+    /**
+     * The `status` of [app] for its row on Apps, a call on the phone with
+     * no network. Null while this phone holds no join, so the app has no
+     * context to answer for.
+     */
+    fun statusOf(app: CourierApp): CourierAnswer<SyncStatus>? {
+        val context = contextOf(store.now()) ?: return null
+        return couriers.status(app, context)
+    }
+
+    /**
+     * **Compare** in the dialog of [app] on Apps: `compare`, then a run
+     * soon.
+     */
+    fun compare(app: CourierApp): CompareResult {
+        val context = contextOf(store.now()) ?: return CompareResult.NOT_TAKEN
+        if (couriers.compare(app, context) !is CourierAnswer.Done) return CompareResult.NOT_TAKEN
+        return if (scheduler.runSoon(asked = true)) CompareResult.STARTED else CompareResult.RUN_REFUSED
+    }
+
     /** **Files on mobile data**. */
     fun setFilesOnMobile(on: Boolean): Boolean = try {
         store.update { it.copy(filesOnMobile = on) }
@@ -179,6 +207,16 @@ class SyncServices(
         }
         // Only while the phone is still the join this check read: a Leave just then gets no periodic job after it.
         if (joined) schedulePeriodicWhile(store, scheduler) { it.address == address && it.deviceId == state.deviceId }
+    }
+
+    /** What every courier call of the screens passes: the join's server ID, epoch, device ID and key ID. */
+    private fun contextOf(state: SyncState): CourierContext? {
+        val serverId = state.serverId ?: return null
+        val epoch = state.epoch ?: return null
+        val deviceId = state.deviceId ?: return null
+        val keyId = state.keyId ?: return null
+        if (state.stage != Stage.JOINED && state.stage != Stage.STOPPED) return null
+        return CourierContext(serverId, epoch, deviceId, keyId)
     }
 
     /**
@@ -286,4 +324,16 @@ class SyncCourierProvider : ContentProvider() {
     override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
 
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
+}
+
+/** What **Compare** in an app's dialog on Apps did. */
+enum class CompareResult {
+    /** The app took `compare`, and a run was asked for. */
+    STARTED,
+
+    /** The app gave no answer or refused: its row says why after the next `status`. */
+    NOT_TAKEN,
+
+    /** The app took it, and Android refused the run: "Could not start a run. Try again." */
+    RUN_REFUSED,
 }

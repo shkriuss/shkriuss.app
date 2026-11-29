@@ -1,0 +1,94 @@
+package app.shkriuss.feature.sync
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
+
+/** A short message of Settings, shown once. */
+enum class SettingsMessage {
+    /** "Could not reach the server. Try again." */
+    UNREACHABLE,
+
+    /** "Sync could not save. Try again." */
+    NOT_SAVED,
+}
+
+/** What Settings shows. */
+data class SettingsScreen(
+    /** **Files on mobile data**. */
+    val filesOnMobile: Boolean = false,
+    /** The server's address, as the screen names it, or null when there is none. */
+    val address: String? = null,
+    /** **Close the server** is offered: only a joined phone can close its server. */
+    val canClose: Boolean = false,
+    /** A close goes. */
+    val closing: Boolean = false,
+    val message: SettingsMessage? = null,
+)
+
+/**
+ * The ViewModel of Sync's Settings (docs/apps/sync/spec.md, "Settings"):
+ * **Files on mobile data**, the server, and **Close the server**. A close
+ * that ends shows its dialog from the stored state, so it shows again at
+ * the next start until it is read.
+ */
+class SyncSettingsViewModel(
+    private val services: SyncServices,
+    private val work: CoroutineContext = Dispatchers.IO,
+) : ViewModel() {
+    private val local = MutableStateFlow(Local())
+
+    private data class Local(val closing: Boolean = false, val message: SettingsMessage? = null)
+
+    /** What Settings shows. */
+    val state: StateFlow<SettingsScreen> = combine(services.store.state, local) { state, local ->
+        SettingsScreen(
+            filesOnMobile = state.filesOnMobile,
+            address = state.address?.let(ServerAddress::shown),
+            canClose = state.stage == Stage.JOINED,
+            closing = local.closing,
+            message = local.message,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsScreen())
+
+    /** **Files on mobile data**: the change takes effect at the next chunk request. */
+    fun setFilesOnMobile(on: Boolean) {
+        viewModelScope.launch {
+            if (!withContext(work) { services.setFilesOnMobile(on) }) local.update { it.copy(message = SettingsMessage.NOT_SAVED) }
+        }
+    }
+
+    /** **Close the server** in its question. The dialog closed at the press. */
+    fun close() {
+        if (local.value.closing) return
+        local.update { it.copy(closing = true) }
+        viewModelScope.launch {
+            val answer = withContext(work) { services.devices.close() }
+            local.update {
+                it.copy(
+                    closing = false,
+                    message = when (answer) {
+                        DeviceAnswer.Unreachable -> SettingsMessage.UNREACHABLE
+                        DeviceAnswer.NotSaved -> SettingsMessage.NOT_SAVED
+                        // Done shows the dialog of a close from the stored state. A problem shows on Apps.
+                        is DeviceAnswer.Done, DeviceAnswer.Problem -> null
+                    },
+                )
+            }
+        }
+    }
+
+    /** The screen showed [SettingsScreen.message]. */
+    fun messageShown() {
+        local.update { it.copy(message = null) }
+    }
+}

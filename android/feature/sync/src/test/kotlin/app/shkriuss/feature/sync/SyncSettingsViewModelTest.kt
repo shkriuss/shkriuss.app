@@ -1,0 +1,66 @@
+package app.shkriuss.feature.sync
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** Sync's Settings (docs/apps/sync/spec.md, "Settings"): the setting, the server, and **Close the server**. */
+@RunWith(RobolectricTestRunner::class)
+class SyncSettingsViewModelTest {
+    @get:Rule
+    val temporary = TemporaryFolder()
+
+    private val sync by lazy { ScreenTestSync(temporary.newFolder()) }
+
+    private fun model() = SyncSettingsViewModel(sync.services, ScreenTestSync.WORK)
+
+    @Test
+    fun filesOnMobileDataIsOffAtFirstAndStored() {
+        val model = model()
+        assertFalse(model.state.value.filesOnMobile)
+        model.setFilesOnMobile(true)
+        sync.idle()
+        assertTrue(sync.store.now().filesOnMobile)
+        assertTrue(model.state.value.filesOnMobile)
+        sync.preferences.failWrites = true
+        model.setFilesOnMobile(false)
+        sync.idle()
+        assertEquals(SettingsMessage.NOT_SAVED, model.state.value.message)
+        assertTrue(sync.store.now().filesOnMobile)
+    }
+
+    @Test
+    fun onlyAJoinedPhoneCanCloseItsServer() {
+        val model = model()
+        sync.idle()
+        assertNull(model.state.value.address)
+        assertFalse(model.state.value.canClose)
+        sync.joined()
+        sync.idle()
+        assertEquals("sync.example.workers.dev", model.state.value.address)
+        assertTrue(model.state.value.canClose)
+    }
+
+    @Test
+    fun aCloseThatEndsStopsSyncAndKeepsItsDialog() {
+        sync.joined()
+        val model = model()
+        sync.server.unreachable = true
+        model.close()
+        sync.idle()
+        assertEquals(SettingsMessage.UNREACHABLE, model.state.value.message)
+        assertEquals(Stage.JOINED, sync.store.now().stage)
+        sync.server.unreachable = false
+        model.close()
+        sync.idle()
+        assertEquals(Stop.CLOSED, sync.store.now().stop)
+        assertTrue(sync.store.now().closing)
+        assertFalse(model.state.value.closing)
+    }
+}

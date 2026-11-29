@@ -596,13 +596,18 @@ the Android Keystore holds.
 
 - Nothing goes to shkriuss.app, to Google or to anyone else. Sync
   checks versions only with the user's own server.
+- **Copy** at the setup code step puts **the setup code** on Android's
+  clipboard, marked sensitive, so that Android does not show it in its
+  preview of what was copied. Sync puts nothing else there. The step
+  that shows the setup code, and the dialog that shows a device code,
+  block screenshots and the recent-apps preview.
 - A data app gives Sync records only sealed, and keys never
   ([sync-protocol.md](../architecture/sync-protocol.md#the-courier-interface)).
 
 ### How to delete it
 
-- In Sync, **Leave the server** removes this phone from the server and
-  deletes its keys. Its screens are not built yet.
+- In Sync, open **Devices**, tap this phone, then **Leave the
+  server**. It removes this phone from the server and deletes its keys.
 - In Android's Settings, open **Apps**, then **Sync**, **Storage**, and
   tap **Clear storage**. Everything above goes, the keys too.
   Uninstalling Sync does the same. The server keeps this phone in its

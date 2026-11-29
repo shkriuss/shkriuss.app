@@ -1,0 +1,79 @@
+package app.shkriuss.feature.sync.ui
+
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.feature.sync.AppsViewModel
+import app.shkriuss.feature.sync.CouldNotSaveException
+import app.shkriuss.feature.sync.DevicesViewModel
+import app.shkriuss.feature.sync.JoinViewModel
+import app.shkriuss.feature.sync.Stage
+import app.shkriuss.feature.sync.Stop
+import app.shkriuss.feature.sync.SyncScreenParts
+import app.shkriuss.feature.sync.SyncServices
+import app.shkriuss.feature.sync.SyncSettingsViewModel
+import app.shkriuss.feature.sync.SyncState
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * The four ViewModels of Sync's screens, made once for the activity
+ * [owner] and kept while the phone is turned. Sync has no navigation
+ * library (ADR 0003, point 2): the join steps and the three destinations
+ * are these ViewModels and the screen's saved state.
+ */
+class SyncModels(owner: ViewModelStoreOwner, val services: SyncServices, val parts: SyncScreenParts) {
+    private val provider = ViewModelProvider(
+        owner,
+        viewModelFactory {
+            initializer { JoinViewModel(services, parts) }
+            initializer { AppsViewModel(services) }
+            initializer { DevicesViewModel(services) }
+            initializer { SyncSettingsViewModel(services) }
+        },
+    )
+
+    /** The join steps. */
+    val join: JoinViewModel = provider[JoinViewModel::class.java]
+
+    /** Apps. */
+    val apps: AppsViewModel = provider[AppsViewModel::class.java]
+
+    /** Devices. */
+    val devices: DevicesViewModel = provider[DevicesViewModel::class.java]
+
+    /** Settings. */
+    val settings: SyncSettingsViewModel = provider[SyncSettingsViewModel::class.java]
+
+    private val fronts = MutableStateFlow(0)
+
+    /** Changes each time the screen comes to the front: Apps asks the data apps again, and Devices reads an old list again. */
+    val front: StateFlow<Int> = fronts.asStateFlow()
+
+    /** The activity came to the front. */
+    fun cameToTheFront() {
+        fronts.value++
+        apps.refresh()
+    }
+
+    /** **OK** in the dialog of a close that ended. If Sync could not save, the dialog stays. */
+    fun closeRead() {
+        try {
+            services.devices.closeRead()
+        } catch (_: CouldNotSaveException) {
+            // The dialog shows again: the next OK tries again.
+        }
+    }
+
+    companion object {
+        /**
+         * True when [state] holds a close that ended and whose dialog was not
+         * read: the server answered `00` or `06` to it. A close that got no
+         * answer keeps `closing` on a joined phone, and shows nothing.
+         */
+        fun closeEnded(state: SyncState): Boolean = state.closing &&
+            ((state.stage == Stage.STOPPED && state.stop == Stop.CLOSED) || state.stage == Stage.NOT_JOINED || state.stage == Stage.JOINING)
+    }
+}

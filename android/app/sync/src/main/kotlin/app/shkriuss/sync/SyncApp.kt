@@ -3,7 +3,9 @@ package app.shkriuss.sync
 import android.app.Application
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
+import app.shkriuss.feature.sync.AndroidScreenParts
 import app.shkriuss.feature.sync.SyncHost
+import app.shkriuss.feature.sync.SyncScreenParts
 import app.shkriuss.feature.sync.SyncServices
 
 /**
@@ -18,6 +20,8 @@ open class SyncApp : Application(), SyncHost {
     open val crypto: ShkCrypto by lazy { ShkCrypto.create(this, APP_NAME).also { it.start() } }
 
     override val sync: SyncServices by lazy { SyncServices.create(this, crypto) }
+
+    override val screenParts: SyncScreenParts by lazy { AndroidScreenParts(this) }
 
     override fun onCreate() {
         super.onCreate()

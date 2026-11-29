@@ -1,0 +1,570 @@
+package app.shkriuss.feature.sync
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.shkriuss.core.crypto.DeviceJoinRequest
+import app.shkriuss.core.crypto.KeyId
+import app.shkriuss.core.crypto.SignedJoin
+import app.shkriuss.core.security.SignDeviceAnswer
+import app.shkriuss.core.security.SigningApps
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
+
+/** The steps of docs/apps/sync/spec.md, "The join steps", 1 to 8. */
+enum class JoinStep {
+    START,
+    ADDRESS,
+    HOW,
+    DEVICE_CODE,
+    SETUP_CODE,
+    ALLOW,
+    JOINING,
+    DELETE_SETUP_CODE,
+}
+
+/** A line a join step shows under its field or its buttons. */
+sealed interface JoinLine {
+    /** A line of step 2, which `enrol` and its check also give. */
+    data class OfAddress(val step: AddressStep) : JoinLine
+
+    /** "Enter the 8 characters of the code." */
+    data object EnterTheCode : JoinLine
+
+    /** "The code is wrong, used or too old." at step 4. */
+    data object WrongCode : JoinLine
+
+    /** The same at step 5, with "Check the secret SETUP_CODE in the dashboard: this code, with no spaces." */
+    data object WrongSetupCode : JoinLine
+
+    /** "Delete the setup codes that Sync lists first." */
+    data object TooManySetupCodes : JoinLine
+
+    /** "Sync could not make a key for this phone. Try again." */
+    data object CouldNotMakeKey : JoinLine
+
+    /** "Sync could not save. Try again." */
+    data object NotSaved : JoinLine
+
+    /** `REFUSED`: "Sync cannot use Water: one of the two is signed otherwise or not up to date. Update both apps." */
+    data class SignRefused(val app: String) : JoinLine
+
+    /** `UPDATE`: "Update both apps, Water and Sync." */
+    data class SignUpdate(val app: String) : JoinLine
+
+    /** `NOT_KEEPER`: "Water does not keep the recovery key now." */
+    data class NotKeeper(val app: String) : JoinLine
+
+    /** `0A` for a key no app here holds: "This server belongs to another recovery key, with the short name 1a2b3c4d. …" */
+    data class OtherAccount(val keyId: String) : JoinLine
+
+    /** `04` twice: "The server refused this phone. Try again later." */
+    data object ServerRefused : JoinLine
+
+    /** "Could not reach the server." */
+    data object CouldNotReach : JoinLine
+}
+
+/** What the join steps show. */
+data class JoinScreen(
+    val step: JoinStep = JoinStep.START,
+    /** The field of step 2. */
+    val address: String = "",
+    /** The field of step 4. Never stored: Android's saved state does not hold it either. */
+    val code: String = "",
+    val line: JoinLine? = null,
+    /** A call of this step goes: its button does nothing until it ends. */
+    val busy: Boolean = false,
+    /** False for a server with no account: step 3 offers only a setup code. */
+    val hasAccount: Boolean = true,
+    /** The setup code of step 5, once made and stored. */
+    val setupCode: String? = null,
+    /** The data apps of step 6, once Sync asked them. */
+    val apps: SigningApps? = null,
+    /** True at step 6 once the device key is made and the request is ready. */
+    val canSign: Boolean = false,
+    /** Step 7 offers **Try again**. */
+    val canTryAgain: Boolean = false,
+    /** Back is offered: false at step 7 while `enrol` waits for its answer. */
+    val canGoBack: Boolean = true,
+    /** The addresses whose setup code waits to be deleted from the Worker, each with its line on step 1. */
+    val deleteSetupCode: List<String> = emptyList(),
+    /** The address of step 8: the line it ends. */
+    val joinedAddress: String? = null,
+    /** After `0A` for an older key: Sync asks this data app again, by itself. */
+    val askAgain: String? = null,
+)
+
+/**
+ * The ViewModel of the join steps (docs/apps/sync/spec.md, "The join
+ * steps"). Each step calls [SyncJoin], which writes what the spec's
+ * "Stopped between two writes" says, in its order. A device code and the
+ * keeper's signed join stay in this ViewModel's memory only: neither is
+ * stored, and neither goes into the screen's saved state.
+ *
+ * It opens where the stored state says the join is: at step 2 with the
+ * address after a stop at step 3, at step 4 for a device code, at step 5
+ * or 6 for a setup code, and at step 7 for a join whose `enrol` was sent,
+ * which asks the server whether it took it. A Leave or a **Join again**
+ * opens step 1 again.
+ */
+class JoinViewModel(
+    private val services: SyncServices,
+    private val parts: SyncScreenParts,
+    private val work: CoroutineContext = Dispatchers.IO,
+) : ViewModel() {
+    private val join = services.join
+    private val store = services.store
+    private val screen = MutableStateFlow(JoinScreen())
+
+    /** What the steps show. */
+    val state: StateFlow<JoinScreen> = screen.asStateFlow()
+
+    /** The device code typed at step 4, in its checked form. Memory only. */
+    private var deviceCode: String? = null
+
+    /** The request of step 6, for the device key of this join. */
+    private var request: DeviceJoinRequest? = null
+
+    /** The key ID a request names after `0A`, or null for the keeper's own. */
+    private var olderKey: KeyId? = null
+
+    /** The keeper's answer, for **Try again** at step 7. Memory only. */
+    private var signed: SignedJoin? = null
+
+    /** The data app asked to sign, until it answers. The screen's saved state holds it through [SignDeviceCall][app.shkriuss.core.security.SignDeviceCall]. */
+    var asking: String? = null
+        private set
+
+    /** The data app that signed last, to ask again after `0A`. */
+    private var signedBy: String? = null
+
+    /** Counts each move to another step: an answer that comes after a move changes nothing on the screen. */
+    private var moves = 0L
+
+    /** The address that step 2 shows after **Join again**. */
+    private var fillIn = ""
+
+    init {
+        val now = store.now()
+        screen.value = opening(now)
+        if (now.stage == Stage.ENROL_SENT) checkSentEnrol()
+        // The same setup code shows again, and the same device key is used.
+        if (screen.value.step == JoinStep.SETUP_CODE) makeSetupCode()
+        if (screen.value.step == JoinStep.ALLOW) prepareAllow()
+        viewModelScope.launch {
+            var before = now.stage
+            store.state.collect { state ->
+                screen.update { it.copy(deleteSetupCode = state.deleteSetupCode) }
+                // A Leave, a cancel at start or Join again: the steps open at step 1 again.
+                if (state.stage == Stage.NOT_JOINED && (before == Stage.JOINED || before == Stage.STOPPED)) restart()
+                before = state.stage
+            }
+        }
+    }
+
+    /** The step the stored state [now] says, as "Stopped between two writes" asks. */
+    private fun opening(now: SyncState): JoinScreen {
+        val base = JoinScreen(deleteSetupCode = now.deleteSetupCode)
+        val shown = now.address?.let(ServerAddress::shown).orEmpty()
+        return when (now.stage) {
+            Stage.JOINING -> when (now.codeKind) {
+                null -> base.copy(step = JoinStep.ADDRESS, address = shown)
+                CodeKind.DEVICE_CODE -> base.copy(step = JoinStep.DEVICE_CODE, address = shown)
+                CodeKind.SETUP_CODE -> if (now.deviceId != null) {
+                    base.copy(step = JoinStep.ALLOW, address = shown, setupCode = now.setupCode)
+                } else {
+                    base.copy(step = JoinStep.SETUP_CODE, address = shown, setupCode = now.setupCode)
+                }
+            }
+            Stage.ENROL_SENT -> base.copy(step = JoinStep.JOINING, address = shown, busy = true, canGoBack = false)
+            else -> base.copy(address = fillIn)
+        }
+    }
+
+    private fun restart() {
+        moves++
+        deviceCode = null
+        request = null
+        olderKey = null
+        signed = null
+        asking = null
+        screen.value = JoinScreen(address = fillIn, deleteSetupCode = store.now().deleteSetupCode)
+    }
+
+    /** Moves to [step] with what [change] sets. An answer on its way to the step before changes nothing. */
+    private fun moveTo(step: JoinStep, change: (JoinScreen) -> JoinScreen = { it }) {
+        moves++
+        screen.update { change(it.copy(step = step, line = null, busy = false, canSign = false, canTryAgain = false, canGoBack = true, askAgain = null)) }
+    }
+
+    /**
+     * Runs [call] off the main thread with the step busy, then [then] on
+     * the main thread if the step did not move meanwhile. The step's line
+     * goes, unless [keepLine].
+     */
+    private fun <T> busyWith(call: () -> T, keepLine: Boolean = false, then: (T) -> Unit) {
+        val at = moves
+        screen.update { it.copy(busy = true, line = if (keepLine) it.line else null, canTryAgain = false) }
+        viewModelScope.launch {
+            val result = withContext(work) { call() }
+            if (at != moves) return@launch
+            screen.update { it.copy(busy = false) }
+            then(result)
+        }
+    }
+
+    private fun showLine(line: JoinLine, canTryAgain: Boolean = false) {
+        screen.update { it.copy(line = line, canTryAgain = canTryAgain, busy = false) }
+    }
+
+    // Step 1.
+
+    /** **Join a server**. */
+    fun start() {
+        if (screen.value.step != JoinStep.START) return
+        moveTo(JoinStep.ADDRESS)
+        // Only Join again fills in the address: a later Leave opens step 1 with none.
+        fillIn = ""
+    }
+
+    /** **Done** of a line to delete a setup code: the address leaves the list. */
+    fun setupCodeDeleted(address: String) {
+        viewModelScope.launch {
+            if (!withContext(work) { join.setupCodeDeleted(address) }) showLine(JoinLine.NotSaved)
+        }
+    }
+
+    // Step 2.
+
+    fun setAddress(text: String) {
+        screen.update { it.copy(address = text, line = null) }
+    }
+
+    /** **Next** at step 2: the address is checked, then the server is asked for `info`. */
+    fun enterAddress() {
+        val now = screen.value
+        if (now.step != JoinStep.ADDRESS || now.busy) return
+        if (ServerAddress.of(now.address) == null) {
+            showLine(JoinLine.OfAddress(AddressStep.NotAnAddress))
+            return
+        }
+        busyWith({ join.enterAddress(now.address) }) { answer ->
+            when (answer) {
+                is AddressStep.Ready -> moveTo(JoinStep.HOW) { it.copy(hasAccount = answer.hasAccount) }
+                AddressStep.Changed -> Unit
+                AddressStep.NotSaved -> showLine(JoinLine.NotSaved)
+                else -> showLine(JoinLine.OfAddress(answer))
+            }
+        }
+    }
+
+    // Step 3.
+
+    /** A row of step 3: how this phone gets its code. */
+    fun choose(kind: CodeKind) {
+        val now = screen.value
+        if (now.step != JoinStep.HOW || now.busy || (kind == CodeKind.DEVICE_CODE && !now.hasAccount)) return
+        busyWith({ join.chooseCode(kind) }) { saved ->
+            when {
+                !saved -> showLine(JoinLine.NotSaved)
+                kind == CodeKind.DEVICE_CODE -> moveTo(JoinStep.DEVICE_CODE) { it.copy(code = "") }
+                else -> {
+                    moveTo(JoinStep.SETUP_CODE)
+                    makeSetupCode()
+                }
+            }
+        }
+    }
+
+    // Step 4.
+
+    fun setCode(text: String) {
+        screen.update { it.copy(code = text, line = null) }
+    }
+
+    /** **Next** at step 4: the code is checked here, and the server checks it at step 7. */
+    fun enterCode() {
+        val now = screen.value
+        if (now.step != JoinStep.DEVICE_CODE || now.busy) return
+        val code = DeviceCodeInput.of(now.code)
+        if (code == null) {
+            showLine(JoinLine.EnterTheCode)
+            return
+        }
+        deviceCode = code
+        moveTo(JoinStep.ALLOW)
+        prepareAllow()
+    }
+
+    // Step 5.
+
+    /** The setup code of this join, made and stored before it shows. The same code shows again. */
+    fun makeSetupCode() {
+        if (screen.value.step != JoinStep.SETUP_CODE || screen.value.busy) return
+        busyWith({ join.setupCode() }) { answer ->
+            when (answer) {
+                is SetupCodeStep.Code -> screen.update { it.copy(setupCode = answer.code) }
+                SetupCodeStep.TooManyWaiting -> showLine(JoinLine.TooManySetupCodes)
+                SetupCodeStep.NotSaved -> showLine(JoinLine.NotSaved)
+            }
+        }
+    }
+
+    /** **Continue** at step 5. */
+    fun continueWithSetupCode() {
+        val now = screen.value
+        if (now.step != JoinStep.SETUP_CODE || now.busy || now.setupCode == null) return
+        moveTo(JoinStep.ALLOW) { it.copy(setupCode = now.setupCode) }
+        prepareAllow()
+    }
+
+    // Step 6.
+
+    /**
+     * Step 6: the device key of this join, made here if it has none, and
+     * the data apps that may sign. [keepLine] keeps the line the step
+     * shows, such as a refusal.
+     */
+    fun prepareAllow(keepLine: Boolean = false) {
+        if (screen.value.step != JoinStep.ALLOW || screen.value.busy) return
+        val keyId = olderKey
+        busyWith({ join.joinRequest(keyId) to parts.signingApps() }, keepLine) { (key, apps) ->
+            when (key) {
+                is KeyStep.Request -> {
+                    request = key.request
+                    screen.update { it.copy(apps = apps, canSign = true) }
+                    // After `0A` for an older key, the same app is asked again.
+                    signedBy?.takeIf { keyId != null && asking == null }?.let { app -> screen.update { it.copy(askAgain = app) } }
+                }
+                KeyStep.CouldNotMake -> showLine(JoinLine.CouldNotMakeKey, canTryAgain = true)
+                KeyStep.NotSaved -> showLine(JoinLine.NotSaved, canTryAgain = true)
+                KeyStep.Changed -> moveTo(opening(store.now()).step)
+            }
+        }
+    }
+
+    /**
+     * A data app's button at step 6: the request it is asked to sign, or
+     * null while a call goes or the request is not ready. The screen hands
+     * it to the [DeviceSigner].
+     */
+    fun sign(app: String): DeviceJoinRequest? {
+        val now = screen.value
+        val ready = request
+        if (now.step != JoinStep.ALLOW || now.busy || ready == null || asking != null) return null
+        asking = app
+        screen.update { it.copy(busy = true, line = null, askAgain = null) }
+        return ready
+    }
+
+    /** The screen asked again after `0A`, or chose not to. */
+    fun askedAgain() {
+        screen.update { it.copy(askAgain = null) }
+    }
+
+    /** What [app] answered. After Android ended Sync, the answer comes to a new ViewModel. */
+    fun signAnswer(app: String, answer: SignDeviceAnswer) {
+        asking = null
+        screen.update { it.copy(busy = false) }
+        val label = labelOf(app)
+        when (answer) {
+            is SignDeviceAnswer.Signed -> signedWith(app, answer.signed)
+            SignDeviceAnswer.Declined -> Unit
+            SignDeviceAnswer.NotKeeper -> {
+                showLine(JoinLine.NotKeeper(label))
+                reloadApps()
+            }
+            SignDeviceAnswer.Update -> showLine(JoinLine.SignUpdate(label))
+            SignDeviceAnswer.OtherKey -> showLine(olderKey?.let { JoinLine.OtherAccount(it.toString()) } ?: JoinLine.SignRefused(label))
+            SignDeviceAnswer.Refused, SignDeviceAnswer.Unreadable -> showLine(JoinLine.SignRefused(label))
+        }
+    }
+
+    private fun labelOf(app: String): String {
+        val apps = screen.value.apps
+        return apps?.withKeys?.firstOrNull { it.packageName == app }?.label
+            ?: apps?.silent?.firstOrNull { it.packageName == app }?.label
+            ?: app
+    }
+
+    private fun reloadApps() {
+        val at = moves
+        viewModelScope.launch {
+            val apps = withContext(work) { parts.signingApps() }
+            if (at == moves) screen.update { it.copy(apps = apps) }
+        }
+    }
+
+    private fun signedWith(app: String, answer: SignedJoin) {
+        val state = store.now()
+        val code = when (state.codeKind) {
+            CodeKind.SETUP_CODE -> state.setupCode
+            CodeKind.DEVICE_CODE -> deviceCode
+            null -> null
+        }
+        if (state.stage != Stage.JOINING || code == null) {
+            // A device code is never stored: after Android ended Sync, it is typed again.
+            if (state.stage == Stage.JOINING && state.codeKind == CodeKind.DEVICE_CODE) moveTo(JoinStep.DEVICE_CODE) { it.copy(code = "") }
+            return
+        }
+        signed = answer
+        signedBy = app
+        moveTo(JoinStep.JOINING) { it.copy(canGoBack = false) }
+        val known = request
+        busyWith({
+            // After Android ended Sync, the request is made again from the same device key.
+            val asked = known ?: (join.joinRequest(olderKey) as? KeyStep.Request)?.request
+            if (asked == null) EnrolStep.NotForThisJoin else join.takeSignedJoin(answer, asked, code)
+        }, then = ::enrolAnswered)
+    }
+
+    // Step 7.
+
+    /** **Try again** at step 7: the same `enrol`, or the check of the one sent. */
+    fun tryAgain() {
+        val now = screen.value
+        if (now.busy) return
+        when (now.step) {
+            JoinStep.ALLOW -> prepareAllow()
+            JoinStep.SETUP_CODE -> makeSetupCode()
+            JoinStep.JOINING -> enrolAgain()
+            else -> Unit
+        }
+    }
+
+    private fun enrolAgain() {
+        val state = store.now()
+        val answer = signed
+        val code = if (state.codeKind == CodeKind.SETUP_CODE) state.setupCode else deviceCode
+        val asked = request
+        screen.update { it.copy(canGoBack = false) }
+        when {
+            // The keeper's answer was not taken yet: it is taken now.
+            state.stage == Stage.JOINING && answer != null && asked != null && code != null ->
+                busyWith({ join.takeSignedJoin(answer, asked, code) }, then = ::enrolAnswered)
+            state.stage == Stage.ENROL_SENT && answer != null && code != null -> busyWith({ join.enrolAgain(answer, code) }, then = ::enrolAnswered)
+            state.stage == Stage.ENROL_SENT -> checkSentEnrol()
+            else -> moveTo(opening(state).step)
+        }
+    }
+
+    /** A join whose `enrol` was sent and whose answer was not seen: `heads` tells whether the server took it. */
+    private fun checkSentEnrol() {
+        busyWith({ join.checkSentEnrol() }, then = ::enrolAnswered)
+    }
+
+    private fun enrolAnswered(answer: EnrolStep) {
+        val kind = store.now().codeKind
+        when (answer) {
+            is EnrolStep.Joined -> if (answer.showedSetupCode) {
+                moveTo(JoinStep.DELETE_SETUP_CODE) { it.copy(joinedAddress = store.now().address) }
+            } else {
+                restart()
+            }
+            EnrolStep.WrongCode -> if (kind == CodeKind.SETUP_CODE) {
+                moveTo(JoinStep.SETUP_CODE) { it.copy(setupCode = store.now().setupCode, line = JoinLine.WrongSetupCode) }
+            } else {
+                deviceCode = null
+                moveTo(JoinStep.DEVICE_CODE) { it.copy(code = "", line = JoinLine.WrongCode) }
+            }
+            is EnrolStep.OtherAccount -> {
+                val keyId = answer.keyId
+                if (olderKey != keyId && signedBy != null && signed?.keyId != keyId) {
+                    // Perhaps the keeper holds that older key: it is asked again, naming it.
+                    olderKey = keyId
+                    request = null
+                    moveTo(JoinStep.ALLOW)
+                    prepareAllow()
+                } else {
+                    screen.update { it.copy(line = JoinLine.OtherAccount(keyId.toString()), canGoBack = true) }
+                }
+            }
+            EnrolStep.KeyRemoved, EnrolStep.TooOld -> {
+                request = null
+                moveTo(JoinStep.ALLOW)
+                prepareAllow()
+            }
+            EnrolStep.Closed -> moveTo(JoinStep.ADDRESS) { it.copy(line = JoinLine.OfAddress(AddressStep.Closed)) }
+            EnrolStep.Refused -> showJoiningLine(JoinLine.ServerRefused)
+            EnrolStep.Unreachable -> showJoiningLine(JoinLine.CouldNotReach)
+            EnrolStep.NotTaken -> if (kind == CodeKind.SETUP_CODE) {
+                moveTo(JoinStep.ALLOW)
+                prepareAllow()
+            } else {
+                deviceCode = null
+                moveTo(JoinStep.DEVICE_CODE) { it.copy(code = "") }
+            }
+            EnrolStep.NotForThisJoin -> {
+                request = null
+                moveTo(JoinStep.ALLOW) { it.copy(line = JoinLine.SignRefused(signedBy?.let(::labelOf).orEmpty())) }
+                prepareAllow(keepLine = true)
+            }
+            EnrolStep.Changed -> moveTo(opening(store.now()).step)
+            is EnrolStep.Line -> showJoiningLine(JoinLine.OfAddress(answer.line))
+            EnrolStep.NotSaved -> showJoiningLine(JoinLine.NotSaved)
+        }
+    }
+
+    /** A line at step 7 with **Try again**. Back is offered only once the join is back before `enrol`. */
+    private fun showJoiningLine(line: JoinLine) {
+        screen.update { it.copy(line = line, canTryAgain = true, busy = false, canGoBack = store.now().stage == Stage.JOINING) }
+    }
+
+    // Step 8.
+
+    /** **Done** at step 8: this server's address leaves the list, and Apps opens. */
+    fun setupCodeDone() {
+        val address = screen.value.joinedAddress ?: return restart()
+        busyWith({ join.setupCodeDeleted(address) }) { saved -> if (saved) restart() else showLine(JoinLine.NotSaved) }
+    }
+
+    // Back.
+
+    /**
+     * Back: to the step before. Back to step 1 cancels the join. From step
+     * 8 it goes to Apps, which keeps the line to delete the setup code.
+     * False at step 1, where Back leaves the app.
+     */
+    fun back(): Boolean {
+        val now = screen.value
+        when (now.step) {
+            JoinStep.START -> return false
+            JoinStep.ADDRESS -> {
+                moveTo(JoinStep.START)
+                // Also while `info` is on its way: its answer then starts no join.
+                viewModelScope.launch { if (!withContext(work) { join.cancel() }) showLine(JoinLine.NotSaved) }
+            }
+            JoinStep.HOW -> moveTo(JoinStep.ADDRESS)
+            JoinStep.DEVICE_CODE, JoinStep.SETUP_CODE -> moveTo(JoinStep.HOW)
+            JoinStep.ALLOW -> if (asking == null) {
+                if (store.now().codeKind == CodeKind.DEVICE_CODE) moveTo(JoinStep.DEVICE_CODE) else moveTo(JoinStep.SETUP_CODE) { it.copy(setupCode = store.now().setupCode) }
+            }
+            JoinStep.JOINING -> if (now.canGoBack && !now.busy) {
+                moveTo(JoinStep.ALLOW)
+                prepareAllow()
+            }
+            JoinStep.DELETE_SETUP_CODE -> restart()
+        }
+        return true
+    }
+
+    /**
+     * **Join again** or **Join another server** on Apps: the server's values
+     * go first, then the keys, and step 1 opens. **Join again** keeps the
+     * address for step 2. False if Sync could not save.
+     */
+    fun joinAgain(keepAddress: Boolean, onDone: (Boolean) -> Unit = {}) {
+        fillIn = if (keepAddress) store.now().address?.let(ServerAddress::shown).orEmpty() else ""
+        viewModelScope.launch {
+            val saved = withContext(work) { join.cancel() }
+            if (saved) restart()
+            onDone(saved)
+        }
+    }
+}

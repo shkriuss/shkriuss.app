@@ -1,0 +1,312 @@
+package app.shkriuss.feature.sync
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.shkriuss.core.security.CourierApp
+import app.shkriuss.core.sync.ComparisonState
+import app.shkriuss.core.sync.Courier
+import app.shkriuss.core.sync.Refusal
+import app.shkriuss.core.sync.SendBlock
+import app.shkriuss.core.sync.SyncStatus
+import java.text.Collator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
+
+/** The first line under an app's name on Apps (docs/apps/sync/spec.md, "Apps", point 5). */
+sealed interface AppLine {
+    /** "Update both apps, Water and Sync." */
+    data object UpdateBoth : AppLine
+
+    /** "Open Water once, so that it can sync again." */
+    data object OpenOnce : AppLine
+
+    /** "Water did not answer." */
+    data object NoAnswer : AppLine
+
+    /** "Sync is off in Water." */
+    data object Off : AppLine
+
+    /** "Water cannot use its keys now. Open Water." */
+    data object CannotUseKeys : AppLine
+
+    /** `status` byte 58: "Update Water.", "Enter the new recovery key in Water.", and the two lines of a new recovery key. */
+    data class Blocked(val block: SendBlock) : AppLine
+
+    /** A run serves it now: what the run does, and for files how far it got. */
+    data class Running(val step: RunStep, val done: Long, val total: Long) : AppLine
+
+    /** "Files wait for Wi-Fi." */
+    data object FilesWaitForWifi : AppLine
+
+    /** "Comparing everything. It goes on at 04:00.": [until] is 00:00 UTC. */
+    data class ComparisonWaits(val until: Long) : AppLine
+
+    /** "Comparing everything." */
+    data object Comparing : AppLine
+
+    /** "Has changes to send." */
+    data object HasChanges : AppLine
+
+    /** "Has files to move." */
+    data object HasFiles : AppLine
+
+    /** "Up to date." */
+    data object UpToDate : AppLine
+}
+
+/** One data app on Apps. */
+data class AppRow(
+    val app: CourierApp,
+    /** Null while Sync has not asked the app: this phone holds no join to ask for. */
+    val line: AppLine?,
+    /** Records skipped, for the four reasons of skipping. */
+    val skipped: Long = 0,
+    /** Records not sent: too large, or refused by the server. */
+    val notSent: Long = 0,
+    /** Fetched streams that did not match. */
+    val filesMismatched: Long = 0,
+    /** When a run last ended well for this app, or null for never. */
+    val goodAt: Long? = null,
+    /** **Compare everything** is offered: sync is on there, it can sync, and no comparison runs. */
+    val canCompare: Boolean = false,
+)
+
+/** The line at the top of Apps: what stops sync, or where this phone stands. */
+sealed interface DeviceLine {
+    data class Problem(val problem: SyncProblem) : DeviceLine
+
+    /** "Syncing". */
+    data object Syncing : DeviceLine
+
+    /** "Synced today at 14:05." */
+    data class Synced(val at: Long) : DeviceLine
+
+    /** "Not synced yet." */
+    data object NotSynced : DeviceLine
+}
+
+/** What Apps shows. */
+data class AppsScreen(
+    val device: DeviceLine = DeviceLine.NotSynced,
+    /** A run goes: **Sync now** reads "Syncing" and does nothing. */
+    val running: Boolean = false,
+    /** The stored state, for the times and the address of the lines. */
+    val state: SyncState = SyncState(),
+    /** The rows, or null until Sync found the data apps. */
+    val rows: List<AppRow>? = null,
+    /** "Could not start a run. Try again." under **Sync now**. */
+    val runRefused: Boolean = false,
+    /** "Sync could not save. Try again." */
+    val notSaved: Boolean = false,
+    /** The phone's clock, read again each minute while Apps shows. */
+    val now: Long = 0,
+)
+
+/**
+ * The ViewModel of Apps (docs/apps/sync/spec.md, "Apps" and "Problems").
+ * When Apps comes to the front ([refresh]), and when a run ends, it asks
+ * each data app that a run is not serving for its `status`, a call on the
+ * phone with no network. While a run serves an app, its row shows what
+ * the run does. None of it is stored. [wait] waits that many
+ * milliseconds; tests pass their own.
+ */
+class AppsViewModel(
+    private val services: SyncServices,
+    private val work: CoroutineContext = Dispatchers.IO,
+    private val wait: suspend (millis: Long) -> Unit = { delay(it) },
+) : ViewModel() {
+    /** What each app last answered to `status`, by package name. */
+    private val answers = MutableStateFlow<Map<String, CourierAnswer<SyncStatus>?>>(emptyMap())
+    private val found = MutableStateFlow<FoundApps?>(null)
+    private val flags = MutableStateFlow(Flags())
+    private val now = MutableStateFlow(services.clock.nowMillis())
+
+    /** The apps Sync found, those that pass and those that fail only the comparison of certificates. */
+    private class FoundApps(val passed: List<CourierApp>, val signedOtherwise: List<CourierApp>)
+
+    private data class Flags(val runRefused: Boolean = false, val notSaved: Boolean = false)
+
+    /** One refresh at a time: a second one while one goes waits for the next front. */
+    private var refreshing = false
+
+    /** What Apps shows. */
+    val state: StateFlow<AppsScreen> = combine(
+        combine(services.store.state, services.run.isRunning, services.run.now) { state, running, progress -> Triple(state, running, progress) },
+        answers,
+        found,
+        flags,
+        now,
+    ) { (state, running, progress), answers, found, flags, now ->
+        AppsScreen(
+            device = deviceLine(state, running, now),
+            running = running,
+            state = state,
+            rows = found?.let { rows(it, answers, state, progress, now) },
+            runRefused = flags.runRefused,
+            notSaved = flags.notSaved,
+            now = now,
+        )
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, AppsScreen(state = services.store.now(), now = now.value))
+
+    init {
+        viewModelScope.launch {
+            var wasRunning = services.run.isRunning.value
+            services.run.isRunning.collect { running ->
+                // A run that ended changed what the apps have to do.
+                if (wasRunning && !running) refresh()
+                wasRunning = running
+            }
+        }
+        viewModelScope.launch {
+            while (true) {
+                wait(MINUTE_MILLIS - services.clock.nowMillis().mod(MINUTE_MILLIS))
+                now.value = services.clock.nowMillis()
+            }
+        }
+    }
+
+    /** Apps comes to the front: the clock is read again, and each app that a run is not serving is asked for its `status`. */
+    fun refresh() {
+        now.value = services.clock.nowMillis()
+        if (refreshing) return
+        refreshing = true
+        viewModelScope.launch {
+            try {
+                withContext(work) {
+                    val apps = services.couriers.find()
+                    found.value = FoundApps(apps.passed, apps.signedOtherwise)
+                    apps.passed.forEach { app ->
+                        if (services.run.now.value?.app == app.name.value) return@forEach
+                        val answer = services.statusOf(app)
+                        answers.update { it + (app.packageName to answer) }
+                    }
+                    // An app that is gone keeps no answer.
+                    answers.update { all -> all.filterKeys { name -> apps.passed.any { it.packageName == name } } }
+                }
+            } finally {
+                refreshing = false
+            }
+        }
+    }
+
+    /** **Sync now**. While a run goes it does nothing. */
+    fun syncNow() {
+        if (services.run.isRunning.value) return
+        viewModelScope.launch {
+            val asked = withContext(work) { services.syncNow() }
+            flags.update { it.copy(runRefused = !asked) }
+        }
+    }
+
+    /** **Try again** of a problem. */
+    fun tryAgain() {
+        viewModelScope.launch {
+            val asked = withContext(work) { services.tryAgain() }
+            flags.update { it.copy(runRefused = !asked) }
+        }
+    }
+
+    /** **Compare** in the question of an app's dialog. */
+    fun compare(app: CourierApp) {
+        viewModelScope.launch {
+            val result = withContext(work) { services.compare(app) }
+            flags.update { it.copy(runRefused = result == CompareResult.RUN_REFUSED) }
+            refresh()
+        }
+    }
+
+    /** **Done** of a line to delete a setup code. */
+    fun setupCodeDeleted(address: String) {
+        viewModelScope.launch {
+            val saved = withContext(work) { services.join.setupCodeDeleted(address) }
+            flags.update { it.copy(notSaved = !saved) }
+        }
+    }
+
+    /** The screen showed "Sync could not save. Try again." */
+    fun notSavedShown() {
+        flags.update { it.copy(notSaved = false) }
+    }
+
+    /** "Sync could not save. Try again.", for an action of Apps that another model does, such as **Join again**. */
+    fun showNotSaved() {
+        flags.update { it.copy(notSaved = true) }
+    }
+
+    private fun deviceLine(state: SyncState, running: Boolean, now: Long): DeviceLine {
+        problemOf(state, now)?.let { return DeviceLine.Problem(it) }
+        if (running) return DeviceLine.Syncing
+        return state.syncedAt?.let(DeviceLine::Synced) ?: DeviceLine.NotSynced
+    }
+
+    private fun rows(found: FoundApps, answers: Map<String, CourierAnswer<SyncStatus>?>, state: SyncState, progress: RunProgress?, now: Long): List<AppRow> {
+        val metered = services.network.isMetered()
+        val rows = found.passed.map { app ->
+            rowOf(app, answers[app.packageName], state, progress?.takeIf { it.app == app.name.value }, metered, now)
+        } + found.signedOtherwise.map { app -> AppRow(app, AppLine.UpdateBoth) }
+        val collator = Collator.getInstance()
+        return rows.sortedWith(compareBy(collator) { row: AppRow -> row.app.label }.thenBy { it.app.packageName })
+    }
+
+    companion object {
+        private const val MINUTE_MILLIS = 60_000L
+
+        /**
+         * The row of [app], from its [last] answer to `status` (null when
+         * Sync did not ask it), what Sync knows of it in [state], what a run
+         * does for it now ([progress]), whether the network is [metered],
+         * at [now]. The first line that applies, in the spec's order.
+         */
+        fun rowOf(app: CourierApp, last: CourierAnswer<SyncStatus>?, state: SyncState, progress: RunProgress?, metered: Boolean, now: Long): AppRow {
+            val known = state.app(app.name.value)
+            // An app that a run serves now answers the run: an earlier "no answer" is over.
+            val answer = if (progress != null && last is CourierAnswer.NoAnswer) null else last
+            val status = (answer as? CourierAnswer.Done)?.value
+            val running = progress?.let { AppLine.Running(it.step, it.done, it.total) }
+            val line: AppLine? = when {
+                answer is CourierAnswer.Refused && answer.refusal == Refusal.UPDATE -> AppLine.UpdateBoth
+                status != null && status.courierVersion != Courier.VERSION -> AppLine.UpdateBoth
+                answer is CourierAnswer.NoAnswer -> if (known.on) AppLine.OpenOnce else AppLine.NoAnswer
+                answer is CourierAnswer.Refused && answer.refusal == Refusal.OFF -> AppLine.Off
+                status != null && !status.isOn -> AppLine.Off
+                answer is CourierAnswer.Refused -> AppLine.CannotUseKeys
+                status != null && !status.canSyncNow -> AppLine.CannotUseKeys
+                status != null && status.sendBlock != SendBlock.NONE -> AppLine.Blocked(status.sendBlock)
+                running != null -> running
+                status == null -> null
+                status.hasStreamsToMove && !state.filesOnMobile && metered -> AppLine.FilesWaitForWifi
+                status.comparison != ComparisonState.NONE && comparisonsWait(state, now) -> AppLine.ComparisonWaits(state.dayWaitUntil ?: 0)
+                status.comparison != ComparisonState.NONE -> AppLine.Comparing
+                status.hasOrdinaryChanges || status.hasComparisonRecords -> AppLine.HasChanges
+                status.hasStreamsToMove -> AppLine.HasFiles
+                else -> AppLine.UpToDate
+            }
+            val counts = status?.counts
+            return AppRow(
+                app = app,
+                line = line,
+                skipped = counts?.let { it.anotherRecoveryKey + it.damaged + it.newer + it.notValid } ?: 0,
+                notSent = counts?.let { it.tooLarge + it.refusedByTheServer } ?: 0,
+                filesMismatched = counts?.wrongStreams ?: 0,
+                goodAt = known.goodAt,
+                canCompare = status != null && status.courierVersion == Courier.VERSION && status.isOn && status.canSyncNow &&
+                    status.comparison == ComparisonState.NONE,
+            )
+        }
+
+        /** `07 01` holds: only the batches of a comparison wait, until 00:00 UTC. */
+        private fun comparisonsWait(state: SyncState, now: Long): Boolean {
+            val until = state.dayWaitUntil ?: return false
+            return state.dayWait == DayWait.COMPARISONS && now < until && until - now <= SyncRun.DAY_MILLIS
+        }
+    }
+}

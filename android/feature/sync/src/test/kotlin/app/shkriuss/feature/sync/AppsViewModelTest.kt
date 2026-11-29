@@ -1,0 +1,153 @@
+package app.shkriuss.feature.sync
+
+import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.security.CourierApp
+import app.shkriuss.core.sync.ComparisonState
+import app.shkriuss.core.sync.Refusal
+import app.shkriuss.core.sync.SendBlock
+import app.shkriuss.core.sync.SyncCounts
+import app.shkriuss.core.sync.SyncStatus
+import app.shkriuss.feature.sync.ui.SyncModels
+import kotlinx.coroutines.awaitCancellation
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * Apps (docs/apps/sync/spec.md, "Apps" and "Problems"): the device line,
+ * each row's first line in the spec's order, its counts, **Sync now**,
+ * **Compare** and the dialog of a close that ended.
+ */
+@RunWith(RobolectricTestRunner::class)
+class AppsViewModelTest {
+    @get:Rule
+    val temporary = TemporaryFolder()
+
+    private val water = FakeDataApp("water")
+    private val notes = FakeDataApp("notes")
+    private val sync by lazy { ScreenTestSync(temporary.newFolder(), FakeCouriers(water, notes)) }
+
+    private fun model() = AppsViewModel(sync.services, ScreenTestSync.WORK) { awaitCancellation() }
+
+    private val app = CourierApp("app.shkriuss.water", "Water", AppName.of("water"))
+
+    private fun status(
+        on: Boolean = true,
+        canSync: Boolean = true,
+        version: Int = 1,
+        comparison: ComparisonState = ComparisonState.NONE,
+        changes: Boolean = false,
+        streams: Boolean = false,
+        block: SendBlock = SendBlock.NONE,
+        counts: SyncCounts = SyncCounts(0, 0, 0, 0, 0, 0, 0),
+    ) = SyncStatus(version, 1, on, canSync, null, 0, 0, null, comparison, changes, false, streams, false, block, counts)
+
+    private fun lineOf(answer: CourierAnswer<SyncStatus>?, state: SyncState = SyncState(), progress: RunProgress? = null, metered: Boolean = false) =
+        AppsViewModel.rowOf(app, answer, state, progress, metered, 0).line
+
+    @Test
+    fun eachRowSaysTheFirstLineThatApplies() {
+        assertEquals(AppLine.UpdateBoth, lineOf(CourierAnswer.Refused(Refusal.UPDATE)))
+        assertEquals(AppLine.UpdateBoth, lineOf(CourierAnswer.Done(status(version = 2))))
+        assertEquals(AppLine.NoAnswer, lineOf(CourierAnswer.NoAnswer))
+        val wasOn = SyncState().withApp("water") { it.copy(on = true) }
+        assertEquals(AppLine.OpenOnce, lineOf(CourierAnswer.NoAnswer, wasOn))
+        assertEquals(AppLine.Off, lineOf(CourierAnswer.Refused(Refusal.OFF)))
+        assertEquals(AppLine.Off, lineOf(CourierAnswer.Done(status(on = false))))
+        assertEquals(AppLine.CannotUseKeys, lineOf(CourierAnswer.Refused(Refusal.NOT_NOW)))
+        assertEquals(AppLine.CannotUseKeys, lineOf(CourierAnswer.Done(status(canSync = false))))
+        assertEquals(AppLine.Blocked(SendBlock.ENTER_THE_NEW_RECOVERY_KEY), lineOf(CourierAnswer.Done(status(block = SendBlock.ENTER_THE_NEW_RECOVERY_KEY))))
+        val sending = RunProgress("water", RunStep.SENDING_FILES, 120_000_000, 1_200_000_000)
+        assertEquals(AppLine.Running(RunStep.SENDING_FILES, 120_000_000, 1_200_000_000), lineOf(CourierAnswer.Done(status(changes = true)), progress = sending))
+        assertEquals("a run serves it: it answered the run", AppLine.Running(RunStep.SENDING_FILES, 120_000_000, 1_200_000_000), lineOf(CourierAnswer.NoAnswer, progress = sending))
+        assertEquals(AppLine.FilesWaitForWifi, lineOf(CourierAnswer.Done(status(streams = true)), metered = true))
+        assertEquals(AppLine.HasFiles, lineOf(CourierAnswer.Done(status(streams = true)), SyncState(filesOnMobile = true), metered = true))
+        val waits = SyncState(dayWait = DayWait.COMPARISONS, dayWaitUntil = SyncRun.DAY_MILLIS)
+        assertEquals(AppLine.ComparisonWaits(SyncRun.DAY_MILLIS), lineOf(CourierAnswer.Done(status(comparison = ComparisonState.SENDING)), waits))
+        assertEquals(AppLine.Comparing, lineOf(CourierAnswer.Done(status(comparison = ComparisonState.FETCHING))))
+        assertEquals(AppLine.HasChanges, lineOf(CourierAnswer.Done(status(changes = true, streams = true))))
+        assertEquals(AppLine.UpToDate, lineOf(CourierAnswer.Done(status())))
+        assertNull("not asked: no line", lineOf(null))
+    }
+
+    @Test
+    fun aRowCountsWhatItSkippedDidNotSendAndDidNotMatch() {
+        val row = AppsViewModel.rowOf(app, CourierAnswer.Done(status(counts = SyncCounts(1, 2, 3, 6, 2, 1, 1))), SyncState(), null, false, 0)
+        assertEquals(12, row.skipped)
+        assertEquals(3, row.notSent)
+        assertEquals(1, row.filesMismatched)
+        assertTrue(row.canCompare)
+        assertFalse(AppsViewModel.rowOf(app, CourierAnswer.Done(status(comparison = ComparisonState.FETCHING)), SyncState(), null, false, 0).canCompare)
+        assertFalse(AppsViewModel.rowOf(app, CourierAnswer.Done(status(on = false)), SyncState(), null, false, 0).canCompare)
+    }
+
+    @Test
+    fun theRowsAreTheDataAppsByNameWithWhatTheirStatusSays() {
+        sync.joined()
+        water.toSend += byteArrayOf(1) to byteArrayOf(2)
+        notes.on = false
+        val model = model()
+        model.refresh()
+        sync.idle()
+        val rows = model.state.value.rows!!
+        assertEquals(listOf("Notes", "Water"), rows.map { it.app.label })
+        assertEquals(AppLine.Off, rows[0].line)
+        assertEquals(AppLine.HasChanges, rows[1].line)
+        assertTrue("a status call on the phone, with no network", sync.server.requests.isEmpty())
+    }
+
+    @Test
+    fun theDeviceLineSaysAProblemFirstThenWhetherItSynced() {
+        val model = model()
+        sync.joined()
+        sync.idle()
+        assertEquals(DeviceLine.NotSynced, model.state.value.device)
+        sync.store.update { it.copy(syncedAt = 5) }
+        sync.idle()
+        assertEquals(DeviceLine.Synced(5), model.state.value.device)
+        sync.store.update { it.copy(fault = true) }
+        sync.idle()
+        assertEquals(DeviceLine.Problem(SyncProblem.FAULT), model.state.value.device)
+    }
+
+    @Test
+    fun syncNowSaysWhenAndroidRefusedTheRun() {
+        sync.joined()
+        val model = model()
+        model.syncNow()
+        sync.idle()
+        assertEquals(listOf(true), sync.scheduler.soon)
+        assertFalse(model.state.value.runRefused)
+        sync.scheduler.refuse = true
+        model.syncNow()
+        sync.idle()
+        assertTrue(model.state.value.runRefused)
+    }
+
+    @Test
+    fun compareCallsTheAppThenAsksForARun() {
+        sync.joined()
+        val model = model()
+        model.compare(water.app)
+        sync.idle()
+        assertTrue(water.calls.contains("compare"))
+        assertEquals(listOf(true), sync.scheduler.soon)
+        assertEquals(AppLine.Comparing, model.state.value.rows!!.single { it.app == water.app }.line)
+    }
+
+    @Test
+    fun theDialogOfACloseShowsOnlyOnceTheCloseEnded() {
+        val joined = SyncState(stage = Stage.JOINED, closing = true)
+        assertFalse("a close that got no answer shows nothing", SyncModels.closeEnded(joined))
+        assertTrue(SyncModels.closeEnded(SyncState(stage = Stage.STOPPED, stop = Stop.CLOSED, closing = true)))
+        assertTrue("after Join another server", SyncModels.closeEnded(SyncState(closing = true)))
+        assertFalse(SyncModels.closeEnded(SyncState(stage = Stage.STOPPED, stop = Stop.CLOSED)))
+        assertFalse(SyncModels.closeEnded(SyncState(stage = Stage.STOPPED, stop = Stop.REMOVED, closing = true)))
+    }
+}

@@ -1,5 +1,6 @@
 plugins {
     id("shkriuss.android.library")
+    id("shkriuss.android.compose")
     id("shkriuss.android.unit-test")
 }
 
@@ -16,10 +17,18 @@ dependencies {
     // core/data. Sync holds no records: it uses none of the module's
     // tables, and R8 leaves out what Sync does not reach.
     api(project(":core:sync-client"))
+    implementation(libs.lifecycle.viewmodel)
+    // The screens: the Shk* components, and BackHandler from Activity
+    // Compose, which the app has already. No navigation library: Sync has
+    // three destinations and the join steps before them (ADR 0003,
+    // point 2).
+    implementation(project(":core:design"))
     // The data apps on this phone and the check of each one
     // (courierApps, courierPeer), and "Sign a device" (SignDeviceCall,
-    // signingApps).
+    // signingApps). It comes after core/design, as in the build files of
+    // the apps.
     implementation(project(":core:security"))
+    implementation(libs.activity.compose)
 
     testImplementation(project(":core:testing"))
     // Real keys for the unit tests, where no Android Keystore exists

@@ -1,0 +1,271 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The words of Sync's screens (docs/apps/sync/spec.md). An app's name, such as Water, is %1$s. -->
+<resources>
+    <!-- The three destinations, in the navigation, and the titles of their screens. -->
+    <string name="sync_app_name">Sync</string>
+    <string name="sync_apps">Apps</string>
+    <string name="sync_devices">Devices</string>
+    <string name="sync_settings">Settings</string>
+
+    <!-- Words of more than one screen. -->
+    <string name="sync_next">Next</string>
+    <string name="sync_continue">Continue</string>
+    <string name="sync_done">Done</string>
+    <string name="sync_cancel">Cancel</string>
+    <string name="sync_close">Close</string>
+    <string name="sync_save">Save</string>
+    <string name="sync_try_again">Try again</string>
+    <string name="sync_could_not_save">Sync could not save. Try again.</string>
+    <string name="sync_could_not_reach_try_again">Could not reach the server. Try again.</string>
+    <string name="sync_asking_the_server">Asking the server</string>
+    <!-- TalkBack's name for the action of a row of Apps or Devices, which opens its dialog. -->
+    <string name="sync_show_details">Show details</string>
+    <string name="sync_update_sync">Update the Sync app.</string>
+    <string name="sync_update_server">Update your server.</string>
+    <string name="sync_update_both">Update both apps, %1$s and Sync.</string>
+
+    <!-- The join steps. Step 1. -->
+    <string name="sync_join_intro">Sync keeps your apps the same on your phones and tablets, through a server in your own Cloudflare account. The server gets only what it cannot read. Set up the server first: the self-hosting guide says how.</string>
+    <string name="sync_join_a_server">Join a server</string>
+    <!-- The section above the lines to delete a setup code, on step 1 and on Apps. -->
+    <string name="sync_setup_codes_section">Setup codes</string>
+    <!-- %1$s is a server address, such as sync.example.workers.dev. -->
+    <string name="sync_delete_setup_code_line">Delete the secret SETUP_CODE of the Worker at %1$s in the Cloudflare dashboard, so that no one can use it.</string>
+
+    <!-- Step 2. -->
+    <string name="sync_server_address">Server address</string>
+    <string name="sync_server_address_hint" translatable="false">sync.example.workers.dev</string>
+    <string name="sync_not_an_address">Enter only the address, such as sync.example.workers.dev.</string>
+    <string name="sync_could_not_reach_address">Could not reach the server. Check the address and that the phone is online.</string>
+    <string name="sync_untrusted">The server\'s certificate is not one this phone trusts.</string>
+    <string name="sync_not_a_sync_server">This address does not answer as a sync server.</string>
+    <string name="sync_server_closed_join">This server was closed. Deploy a new server to sync again.</string>
+    <!-- %1$s is how far the clock is off, such as "7 minutes". -->
+    <string name="sync_clock_off_join">This phone\'s clock is off by %1$s. Set the time in Android\'s settings, then try again.</string>
+
+    <!-- Step 3. -->
+    <string name="sync_how_to_add">How to add this phone</string>
+    <string name="sync_code_from_device">A code from another device</string>
+    <string name="sync_code_from_device_line">On a device that has joined, open Sync, then Devices, then Add a device.</string>
+    <string name="sync_setup_code_row">A setup code in the Cloudflare dashboard</string>
+    <string name="sync_setup_code_row_line">For the first device, or when none of your devices has joined.</string>
+    <string name="sync_no_devices_yet">This server has no devices yet.</string>
+
+    <!-- Step 4. -->
+    <string name="sync_code">Code</string>
+    <string name="sync_enter_the_code">Enter the 8 characters of the code.</string>
+    <string name="sync_code_wrong">The code is wrong, used or too old.</string>
+
+    <!-- Step 5. -->
+    <string name="sync_setup_code">Setup code</string>
+    <string name="sync_making_the_code">Making the code</string>
+    <string name="sync_setup_code_save">Save this code as a secret of your Worker, named SETUP_CODE, with no spaces. Then come back here.</string>
+    <string name="sync_copy">Copy</string>
+    <!-- What TalkBack calls the button Copy. -->
+    <string name="sync_copy_setup_code">Copy the setup code</string>
+    <!-- The name of what is on the clipboard, which Android may show. -->
+    <string name="sync_setup_code_clip">Setup code</string>
+    <string name="sync_check_setup_code">Check the secret SETUP_CODE in the dashboard: this code, with no spaces.</string>
+    <string name="sync_too_many_setup_codes">Delete the setup codes that Sync lists first.</string>
+
+    <!-- Step 6. -->
+    <string name="sync_allow_title">Allow it in an app with your recovery key</string>
+    <string name="sync_allow_intro">An app that keeps your recovery key signs that this phone may join. Sync never sees your words.</string>
+    <string name="sync_making_the_key">Making a key for this phone</string>
+    <string name="sync_continue_in">Continue in %1$s</string>
+    <!-- Under a button of step 6: the short name of the app's recovery key, such as b19d376f. -->
+    <string name="sync_key_id">Key %1$s</string>
+    <string name="sync_no_keeper">No app on this phone keeps your recovery key. Enter the words in one of your apps.</string>
+    <string name="sync_enter_words_in">Enter the words in %1$s</string>
+    <string name="sync_app_did_not_answer_join">%1$s did not answer. Update %1$s, or open it once, then try again.</string>
+    <string name="sync_no_app_with_keys">Install an app of shkriuss.app and set up its recovery key first.</string>
+    <string name="sync_could_not_make_key">Sync could not make a key for this phone. Try again.</string>
+    <string name="sync_sign_refused">Sync cannot use %1$s: one of the two is signed otherwise or not up to date. Update both apps.</string>
+    <string name="sync_not_keeper">%1$s does not keep the recovery key now.</string>
+
+    <!-- Step 7. -->
+    <string name="sync_joining">Joining</string>
+    <string name="sync_joining_the_server">Joining the server</string>
+    <!-- %1$s is the short name of a recovery key, such as 1a2b3c4d. -->
+    <string name="sync_other_account">This server belongs to another recovery key, with the short name %1$s. Join with an app that keeps that key, or deploy a new server.</string>
+    <string name="sync_server_refused">The server refused this phone. Try again later.</string>
+    <string name="sync_could_not_reach">Could not reach the server.</string>
+
+    <!-- Step 8. -->
+    <string name="sync_delete_setup_code_title">Delete the setup code</string>
+    <string name="sync_joined_delete_setup_code">This phone has joined. Now delete the secret SETUP_CODE of your Worker in the Cloudflare dashboard, so that no one can use it again.</string>
+
+    <!-- Apps: the device line. %1$s is a time, such as "today at 14:05". -->
+    <string name="sync_synced">Synced %1$s.</string>
+    <string name="sync_not_synced">Not synced yet.</string>
+    <string name="sync_syncing">Syncing</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_run_refused">Could not start a run. Try again.</string>
+
+    <!-- Apps: the problems. -->
+    <string name="sync_problem_closed">This server was closed. Nothing on this phone changed.</string>
+    <string name="sync_problem_removed">This phone was removed from the server. Its apps keep everything.</string>
+    <string name="sync_problem_not_a_device">The server does not know this phone.</string>
+    <string name="sync_problem_keys_gone">Sync lost this phone\'s keys for the server. Join again, then remove the old entry of this phone on another device.</string>
+    <string name="sync_problem_clock">This phone\'s clock is off by %1$s. Set the time in Android\'s settings.</string>
+    <string name="sync_problem_fault">Sync has a fault: the server refused a request.</string>
+    <!-- %1$s is 00:00 UTC in the phone's time, such as 04:00. -->
+    <string name="sync_problem_day_limit">The server\'s limit for today is used. Sync goes on at %1$s.</string>
+    <string name="sync_problem_full">The server is full. Changes wait on this phone. The self-hosting guide says what to do.</string>
+    <!-- %1$s is when sync last worked, such as 14:05. -->
+    <string name="sync_problem_cannot_reach_since">Could not reach the server since %1$s. Sync tries every 4 hours.</string>
+    <string name="sync_problem_cannot_reach">Could not reach the server. Sync tries every 4 hours.</string>
+    <string name="sync_problem_put_back">The server was put back to an earlier time. Check the list of devices.</string>
+    <string name="sync_join_another_server">Join another server</string>
+    <string name="sync_join_again">Join again</string>
+
+    <!-- Apps: the rows. -->
+    <string name="sync_no_data_app">Install an app of shkriuss.app and turn on Sync in its settings.</string>
+    <string name="sync_open_once">Open %1$s once, so that it can sync again.</string>
+    <string name="sync_app_did_not_answer">%1$s did not answer.</string>
+    <string name="sync_off_in">Sync is off in %1$s.</string>
+    <string name="sync_cannot_use_keys">%1$s cannot use its keys now. Open %2$s.</string>
+    <string name="sync_update_app">Update %1$s.</string>
+    <string name="sync_enter_new_key">Enter the new recovery key in %1$s.</string>
+    <string name="sync_waits_for_server">%1$s waits for the server to take its new recovery key.</string>
+    <string name="sync_older_key">The server names an older recovery key than %1$s\'s.</string>
+    <string name="sync_fetching">Fetching changes</string>
+    <string name="sync_sending">Sending changes</string>
+    <!-- A run compares now. -->
+    <string name="sync_comparing_now">Comparing everything</string>
+    <!-- %1$s and %2$s are sizes, such as 120 MB and 1.2 GB. -->
+    <string name="sync_sending_files">Sending files: %1$s of %2$s</string>
+    <string name="sync_fetching_files">Fetching files: %1$s of %2$s</string>
+    <!-- What TalkBack reads: %1$s and %2$s are sizes in words, such as 120 megabytes. -->
+    <string name="sync_sending_files_spoken">Sending files, %1$s of %2$s</string>
+    <string name="sync_fetching_files_spoken">Fetching files, %1$s of %2$s</string>
+    <string name="sync_files_wait">Files wait for Wi-Fi.</string>
+    <!-- %1$s is 00:00 UTC in the phone's time, such as 04:00. -->
+    <string name="sync_comparison_waits">Comparing everything. It goes on at %1$s.</string>
+    <string name="sync_comparing">Comparing everything.</string>
+    <string name="sync_has_changes">Has changes to send.</string>
+    <string name="sync_has_files">Has files to move.</string>
+    <string name="sync_up_to_date">Up to date.</string>
+    <plurals name="sync_records_skipped">
+        <item quantity="one">%s record skipped</item>
+        <item quantity="other">%s records skipped</item>
+    </plurals>
+    <plurals name="sync_records_not_sent">
+        <item quantity="one">%s record not sent</item>
+        <item quantity="other">%s records not sent</item>
+    </plurals>
+    <plurals name="sync_files_mismatched">
+        <item quantity="one">%s file did not match</item>
+        <item quantity="other">%s files did not match</item>
+    </plurals>
+
+    <!-- Apps: the dialog of a row. -->
+    <string name="sync_last_synced">Last synced %1$s.</string>
+    <string name="sync_compare_everything">Compare everything</string>
+    <string name="sync_open_app">Open %1$s</string>
+    <string name="sync_compare_question">Compare everything in %1$s?</string>
+    <string name="sync_compare_text">%1$s checks each of its records against the server and sends what the server lacks. This can take a day or more.</string>
+    <string name="sync_compare">Compare</string>
+
+    <!-- Devices. -->
+    <string name="sync_reading_devices">Reading the list of devices</string>
+    <string name="sync_could_not_read_devices">Could not read the list of devices.</string>
+    <string name="sync_unreadable_name">A device with a name this phone cannot read</string>
+    <!-- %1$s is a date, such as 16 Nov 2026. -->
+    <string name="sync_this_phone_added">This phone · Added %1$s</string>
+    <!-- %1$s is the date it was added, %2$s the day it was last seen, such as 14 Nov. -->
+    <string name="sync_added_seen">Added %1$s · Last seen %2$s</string>
+    <string name="sync_added">Added %1$s</string>
+    <!-- What TalkBack reads for a row: %1$s is the name, %2$s the date in words, such as 16 November 2026. -->
+    <string name="sync_this_phone_spoken">%1$s, this phone, added %2$s</string>
+    <string name="sync_device_spoken">%1$s, added %2$s, last seen %3$s</string>
+    <string name="sync_device_never_seen_spoken">%1$s, added %2$s</string>
+    <string name="sync_add_a_device">Add a device</string>
+    <string name="sync_add_question">Show a code to add a device?</string>
+    <string name="sync_add_text">Anyone who has your recovery words and sees this code in the next 10 minutes can add a device.</string>
+    <string name="sync_show_the_code">Show the code</string>
+    <!-- %1$s is when the code ends, such as 14:15. -->
+    <string name="sync_code_text">On the new device, open Sync, tap Join a server, and type this code. It works once, until %1$s.</string>
+    <string name="sync_code_ended">This code has ended.</string>
+    <string name="sync_new_code">New code</string>
+    <string name="sync_could_not_get_code">Could not get a code. Try again.</string>
+    <string name="sync_rename">Rename</string>
+    <string name="sync_name">Name</string>
+    <string name="sync_enter_a_name">Enter a name.</string>
+    <string name="sync_name_too_long">A name has at most 40 characters.</string>
+    <string name="sync_leave_the_server">Leave the server</string>
+    <string name="sync_remove">Remove</string>
+    <string name="sync_remove_question">Remove %1$s?</string>
+    <string name="sync_remove_text">It can no longer sync with this server. What is on it stays on it. If it is lost, read A lost device in the self-hosting guide.</string>
+    <string name="sync_leave_question">Leave the server?</string>
+    <string name="sync_leave_text">This phone stops syncing. Its apps keep everything. To sync again, it joins as a new device.</string>
+    <string name="sync_leave">Leave</string>
+    <string name="sync_leave_anyway_question">Could not reach the server. Leave anyway?</string>
+    <string name="sync_leave_anyway_text">The server keeps this phone in its list until another device removes it.</string>
+    <string name="sync_leave_anyway">Leave anyway</string>
+
+    <!-- Settings. -->
+    <string name="sync_section_network">Network</string>
+    <string name="sync_files_on_mobile">Files on mobile data</string>
+    <string name="sync_files_on_mobile_line">Off: files, and the changes that add or change a file, move only on Wi-Fi and other networks that are not metered. Other changes always go on any network.</string>
+    <string name="sync_section_server">Server</string>
+    <string name="sync_server">Server</string>
+    <string name="sync_close_the_server">Close the server</string>
+    <string name="sync_close_question">Close the server?</string>
+    <string name="sync_close_text">Every device stops syncing with it, for good. Nothing on any phone is deleted. To sync again, you deploy a new server.</string>
+    <string name="sync_closed_title">The server is closed</string>
+    <string name="sync_closed_text">The server is closed. Now delete the Worker, its database and its bucket in the Cloudflare dashboard. That removes your data from the server.</string>
+    <string name="sync_ok">OK</string>
+    <string name="sync_section_about">About</string>
+    <string name="sync_version">Version</string>
+
+    <!-- Licences: every third-party part that ships in Sync, and its notice and licence in full. -->
+    <string name="sync_licences">Licences</string>
+    <string name="sync_licences_intro">Sync contains these parts made by others. Tap one to read its notice and its licence.</string>
+    <string name="sync_choose_a_part">Choose a part.</string>
+    <string name="sync_licence_notice">Notice</string>
+
+    <!-- Times. %1$s is a time of day, such as 14:05, or a day, such as Mon 16 Nov. -->
+    <string name="sync_today_at">today at %1$s</string>
+    <string name="sync_yesterday_at">yesterday at %1$s</string>
+    <string name="sync_on_day">on %1$s</string>
+    <plurals name="sync_minutes">
+        <item quantity="one">%s minute</item>
+        <item quantity="other">%s minutes</item>
+    </plurals>
+    <plurals name="sync_hours">
+        <item quantity="one">%s hour</item>
+        <item quantity="other">%s hours</item>
+    </plurals>
+    <plurals name="sync_days">
+        <item quantity="one">%s day</item>
+        <item quantity="other">%s days</item>
+    </plurals>
+
+    <!-- Sizes, in steps of 1,000. %1$s is a number, such as 1.2. -->
+    <string name="sync_bytes">%1$s B</string>
+    <string name="sync_kilobytes">%1$s kB</string>
+    <string name="sync_megabytes">%1$s MB</string>
+    <string name="sync_gigabytes">%1$s GB</string>
+    <string name="sync_terabytes">%1$s TB</string>
+    <plurals name="sync_bytes_spoken">
+        <item quantity="one">%s byte</item>
+        <item quantity="other">%s bytes</item>
+    </plurals>
+    <plurals name="sync_kilobytes_spoken">
+        <item quantity="one">%s kilobyte</item>
+        <item quantity="other">%s kilobytes</item>
+    </plurals>
+    <plurals name="sync_megabytes_spoken">
+        <item quantity="one">%s megabyte</item>
+        <item quantity="other">%s megabytes</item>
+    </plurals>
+    <plurals name="sync_gigabytes_spoken">
+        <item quantity="one">%s gigabyte</item>
+        <item quantity="other">%s gigabytes</item>
+    </plurals>
+    <plurals name="sync_terabytes_spoken">
+        <item quantity="one">%s terabyte</item>
+        <item quantity="other">%s terabytes</item>
+    </plurals>
+</resources>

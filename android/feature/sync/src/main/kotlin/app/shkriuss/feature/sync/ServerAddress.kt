@@ -43,3 +43,20 @@ object ServerAddress {
     /** The address as a screen names the server: without `https://`. */
     fun shown(address: String): String = address.removePrefix(SECURE)
 }
+
+/**
+ * What the user types into "Code" at join step 4, a device code another
+ * device showed (docs/apps/sync/spec.md, "Limits and defaults"): 8
+ * characters of the code alphabet, `A` to `Z` without `I` and `O`, and `2`
+ * to `9`. Spaces and hyphens are dropped, and lower case is taken as upper.
+ */
+object DeviceCodeInput {
+    /** The length of a device code. */
+    const val LENGTH: Int = 8
+
+    /** The code in [typed], or null for anything else: "Enter the 8 characters of the code." */
+    fun of(typed: String): String? {
+        val code = typed.filterNot { it.isWhitespace() || it == '-' }.uppercase()
+        return code.takeIf { it.length == LENGTH && it.all { letter -> letter in SyncState.CODE_ALPHABET } }
+    }
+}

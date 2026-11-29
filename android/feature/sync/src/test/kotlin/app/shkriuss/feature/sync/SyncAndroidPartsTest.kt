@@ -54,6 +54,8 @@ class TestSyncHost : Application(), SyncHost {
         val keys = SoftwareKeysApp(File(cacheDir, "shk-keys"), AppName.of("sync")).crypto.sync
         SyncServices(SyncStateStore(MemoryPreferences()), keys, SyncServer({ HttpResult.NoAnswer }, keys, Clock.System), FakeCouriers(), FakeScheduler(), { false }, Clock.System, "Test")
     }
+
+    override val screenParts: SyncScreenParts = FakeScreenParts()
 }
 
 /**

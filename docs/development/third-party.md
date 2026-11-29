@@ -6,7 +6,8 @@ and its notice.
 - Status: complete for Water, Reminders, Tasks and Notes: everything
   that ships in the release APK of Water `1.0.2`, of Reminders `1.0.1`,
   of Tasks `1.0.0` and of Notes `1.0.0`, and the screen that shows it
-  in each app.
+  in each app. Also for Sync, which is not released: its release APK
+  as built from `main`, and its screen.
   [How to check again](#how-to-check-again) says how to keep it right.
 - The project's own licences are in
   [ADR 0018](../adr/0018-licences.md).
@@ -76,10 +77,24 @@ notices and licence texts in that module's `res/raw`, as the owner
 decided for every app. `LicencesTest` of Notes checks the seven, as
 Water's does.
 
+## What ships in Sync
+
+The same seven parts, in the same versions, in Sync's release APK. Its
+release runtime class path is the same as Notes', and so is what R8
+removes ([How the list is made](#how-the-list-is-made)). Sync has no
+database, so R8 also removes the classes of Room and SQLite. Their
+files `META-INF/*.version` stay in the APK, so the AndroidX entry still
+names them.
+
+The app's list is `Licences` in `android/feature/sync`, with its own
+notices and licence texts in that module's `res/raw`, as the owner
+decided for every app. `LicencesTest` of Sync checks the seven, as
+Water's does.
+
 ## On the class path, not in the APK
 
 Seven libraries are on the release runtime class path of Water, of
-Reminders, of Tasks and of Notes, and R8 removes all of them, because
+Reminders, of Tasks, of Notes and of Sync, and R8 removes all of them, because
 nothing in these apps uses them. No class of theirs is
 named in the APK's dex files. They are not in the app's list.
 
@@ -111,7 +126,9 @@ three in `android/feature/reminders/src/main/res/raw/`, named
 `android/feature/tasks/src/main/res/raw/`, named
 `tasks_licence_<part>.txt`, and in
 `android/feature/notes/src/main/res/raw/`, named
-`notes_licence_<part>.txt`. Each is byte for byte the file of its
+`notes_licence_<part>.txt`, and in
+`android/feature/sync/src/main/res/raw/`, named
+`sync_licence_<part>.txt`. Each is byte for byte the file of its
 source. Each app's `LicencesTest` checks the SHA-256.
 
 | File | The source's file | SHA-256 |
@@ -123,7 +140,8 @@ source. Each app's `LicencesTest` checks the SHA-256.
 - The Apache-2.0 text is shown once for each of the five parts under it.
 - The notice of each part is a file of its own in the same folder,
   `water_notice_<part>.txt`, `reminders_notice_<part>.txt`,
-  `tasks_notice_<part>.txt` and `notes_notice_<part>.txt`. They differ
+  `tasks_notice_<part>.txt`, `notes_notice_<part>.txt` and
+  `sync_notice_<part>.txt`. They differ
   only in the app they name. It says whose the part is, with the copyright
   lines read at the source, and where the source is. The notices are
   written for this project; only the copyright lines and Kotlin's
@@ -280,7 +298,7 @@ keysets. It is not a separate dependency.
 them as they come
 ([crypto-design.md](../security/crypto-design.md#the-library)). None of
 the four jars holds a licence text or a notice file. Three of them are
-not in the APK of Water, Reminders, Tasks or Notes; the fourth, AndroidX
+not in the APK of Water, Reminders, Tasks, Notes or Sync; the fourth, AndroidX
 Annotation, is one of the [AndroidX libraries](#androidx-libraries).
 
 ### Gson
@@ -363,7 +381,7 @@ In the cloud environment, with dependency verification on:
 
 1. `./gradlew :app:<app>:dependencies --configuration
    releaseRuntimeClasspath`, from `android/`, for `water`, `reminders`,
-   `tasks` and `notes`. Each lists 110 modules, the same for all four. They are
+   `tasks`, `notes` and `sync`. Each lists 110 modules, the same for all five. They are
    the 14 projects of the two tables above.
 2. `./gradlew :app:<app>:assembleRelease`. Then the APK,
    `app/<app>/build/outputs/apk/release/`, is read as a zip file:
@@ -389,8 +407,9 @@ page names the version that was checked
 2. Run step 2. Look for a package in the dex files that no row of
    [What ships in Water](#what-ships-in-water) covers.
 3. Change this page, `Licences` in `android/feature/water`, in
-   `android/feature/reminders`, in `android/feature/tasks` and in
-   `android/feature/notes`, and the files in their `res/raw`, together. Each `LicencesTest` then needs the new count.
+   `android/feature/reminders`, in `android/feature/tasks`, in
+   `android/feature/notes` and in `android/feature/sync`, and the files
+   in their `res/raw`, together. Each `LicencesTest` then needs the new count.
 
 ### What the APK of Water 1.0.2 holds
 
@@ -431,6 +450,14 @@ with classes of the seven parts and of none of the seven libraries that
 R8 removes, no Google Play services, no `WebView`, no native library, 54
 files `META-INF/*.version`, and the three licence texts by their
 SHA-256.
+
+### What the APK of Sync holds
+
+As built from `main`, before its first release: the 110 modules on the
+class path, one dex file with classes of the seven parts and of none of
+the seven libraries that R8 removes, no class of Room or SQLite, no
+Google Play services, no `WebView`, no native library, 54 files
+`META-INF/*.version`, and the three licence texts by their SHA-256.
 
 ## Open
 
