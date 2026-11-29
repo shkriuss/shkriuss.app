@@ -197,8 +197,12 @@ use it." Only its **Done** takes the address out.
    and "1 file did not match" (fetched streams), joined by " · ".
 6. A tap opens a dialog with the app's name, its lines, "Last synced
    today at 14:05." or "Not synced yet.", and **Compare everything**,
-   **Open Water** and **Close**. **Compare everything** shows only while
-   sync is on there, it can sync and no comparison runs. It asks
+   **Open Water** and **Close**. **Open Water** shows only for an app
+   that passed the comparison of certificates. Sync checks the app
+   again at the tap, and opens nothing that fails: another app under
+   Water's name could ask for the recovery words. **Compare everything**
+   shows only while sync is on there, it can sync and no comparison
+   runs. It asks
    "Compare everything in Water?", "Water checks each of its records
    against the server and sends what the server lacks. This can take a
    day or more.", with **Compare** and **Cancel**. **Compare** calls
