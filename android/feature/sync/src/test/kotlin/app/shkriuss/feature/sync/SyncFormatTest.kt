@@ -56,6 +56,7 @@ class SyncFormatTest {
         assertEquals("7 minutes", format.clockOff(6 * 60_000L + 1))
         assertEquals("1 minute", format.clockOff(-30_000L))
         assertEquals("119 minutes", format.clockOff(119 * 60_000L))
+        assertEquals("what rounds up to 120 minutes", "2 hours", format.clockOff(119 * 60_000L + 30_000))
         assertEquals("2 hours", format.clockOff(2 * 3_600_000L + 59 * 60_000L))
         assertEquals("47 hours", format.clockOff(47 * 3_600_000L))
         assertEquals("3 days", format.clockOff(3 * 86_400_000L))

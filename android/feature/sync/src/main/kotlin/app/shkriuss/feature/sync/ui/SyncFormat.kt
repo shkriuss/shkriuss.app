@@ -87,7 +87,8 @@ class SyncFormat(
         val off = abs(offset)
         val minutes = (off + MINUTE - 1) / MINUTE
         if (minutes < 2 * MINUTES_PER_HOUR) return quantity(R.plurals.sync_minutes, minutes)
-        val hours = off / HOUR
+        // From 2 hours on, also for what rounds up to 120 minutes.
+        val hours = maxOf(2, off / HOUR)
         if (hours < 2 * HOURS_PER_DAY) return quantity(R.plurals.sync_hours, hours)
         return quantity(R.plurals.sync_days, off / DAY)
     }

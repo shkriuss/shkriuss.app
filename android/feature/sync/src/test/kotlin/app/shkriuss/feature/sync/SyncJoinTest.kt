@@ -144,6 +144,28 @@ class SyncJoinTest {
     }
 
     @Test
+    fun aJoinThatShowedASetupCodeAndUsedADeviceCodeShowsTheStepToDeleteIt() {
+        join.enterAddress("sync.example.workers.dev")
+        join.setupCode()
+        join.chooseCode(CodeKind.DEVICE_CODE)
+        val request = requestFor()
+        assertEquals(EnrolStep.Joined(showedSetupCode = true), join.takeSignedJoin(keys.sign(request, clock.nowMillis), request, "ABCD2345"))
+    }
+
+    @Test
+    fun aSentEnrolCanBeLeftToSignAndSendAgain() {
+        join.enterAddress("sync.example.workers.dev")
+        join.chooseCode(CodeKind.DEVICE_CODE)
+        val request = requestFor()
+        server.unreachable = true
+        assertEquals(EnrolStep.Unreachable, join.takeSignedJoin(keys.sign(request, clock.nowMillis), request, "ABCD2345"))
+        assertEquals(EnrolStep.NotTaken, join.leaveSentEnrol())
+        assertEquals(Stage.JOINING, store.now().stage)
+        assertEquals("the same device key", request.devicePublicKey.toList(), requestFor().devicePublicKey.toList())
+        assertEquals(EnrolStep.Changed, join.leaveSentEnrol())
+    }
+
+    @Test
     fun aJoinThatWasSignedForAnotherRequestIsNotSent() {
         join.enterAddress("sync.example.workers.dev")
         join.chooseCode(CodeKind.DEVICE_CODE)

@@ -90,7 +90,7 @@ data class JoinScreen(
     val canSign: Boolean = false,
     /** Step 7 offers **Try again**. */
     val canTryAgain: Boolean = false,
-    /** Back is offered: false at step 7 while `enrol` waits for its answer. */
+    /** Back is offered at step 7: false while `enrol`, or the check of it, waits for its answer. */
     val canGoBack: Boolean = true,
     /** The addresses whose setup code waits to be deleted from the Worker, each with its line on step 1. */
     val deleteSetupCode: List<String> = emptyList(),
@@ -98,7 +98,10 @@ data class JoinScreen(
     val joinedAddress: String? = null,
     /** After `0A` for an older key: Sync asks this data app again, by itself. */
     val askAgain: String? = null,
-)
+) {
+    /** Back goes to the step before. Where it is not offered, at step 1 and while step 7 waits, Back leaves the app. */
+    val backOffered: Boolean get() = step != JoinStep.START && (step != JoinStep.JOINING || canGoBack)
+}
 
 /**
  * The ViewModel of the join steps (docs/apps/sync/spec.md, "The join
@@ -144,6 +147,9 @@ class JoinViewModel(
     /** The data app that signed last, to ask again after `0A`. */
     private var signedBy: String? = null
 
+    /** Step 6 asks [signedBy] again by itself, once, after `0A` named an older key. */
+    private var askOnceMore = false
+
     /** Counts each move to another step: an answer that comes after a move changes nothing on the screen. */
     private var moves = 0L
 
@@ -178,7 +184,8 @@ class JoinViewModel(
     private fun open(first: SyncState, now: SyncState) {
         moves++
         if (first.stage == Stage.ENROL_SENT && now.stage == Stage.JOINED) {
-            if (first.codeKind == CodeKind.SETUP_CODE) {
+            // A setup code that showed, used or not.
+            if (first.setupCode != null) {
                 screen.value = JoinScreen(step = JoinStep.DELETE_SETUP_CODE, joinedAddress = now.address, deleteSetupCode = now.deleteSetupCode)
             } else {
                 restart()
@@ -351,7 +358,7 @@ class JoinViewModel(
             when (answer) {
                 is SetupCodeStep.Code -> screen.update { it.copy(setupCode = answer.code) }
                 SetupCodeStep.TooManyWaiting -> showLine(JoinLine.TooManySetupCodes)
-                SetupCodeStep.NotSaved -> showLine(JoinLine.NotSaved)
+                SetupCodeStep.NotSaved -> showLine(JoinLine.NotSaved, canTryAgain = true)
             }
         }
     }
@@ -380,7 +387,11 @@ class JoinViewModel(
                     request = key.request
                     screen.update { it.copy(apps = apps, canSign = true) }
                     // After `0A` for an older key, the same app is asked again.
-                    signedBy?.takeIf { keyId != null && asking == null }?.let { app -> screen.update { it.copy(askAgain = app) } }
+                    // Once, for the `0A` that named the older key: not each time step 6 opens again.
+                    if (askOnceMore) {
+                        askOnceMore = false
+                        signedBy?.takeIf { keyId != null && asking == null }?.let { app -> screen.update { it.copy(askAgain = app) } }
+                    }
                 }
                 KeyStep.CouldNotMake -> showLine(JoinLine.CouldNotMakeKey, canTryAgain = true)
                 KeyStep.NotSaved -> showLine(JoinLine.NotSaved, canTryAgain = true)
@@ -518,6 +529,7 @@ class JoinViewModel(
                 if (olderKey != keyId && signedBy != null && signed?.keyId != keyId) {
                     // Perhaps the keeper holds that older key: it is asked again, naming it.
                     olderKey = keyId
+                    askOnceMore = true
                     request = null
                     moveTo(JoinStep.ALLOW)
                     prepareAllow()
@@ -551,9 +563,9 @@ class JoinViewModel(
         }
     }
 
-    /** A line at step 7 with **Try again**. Back is offered only once the join is back before `enrol`. */
+    /** A line at step 7 with **Try again**. Back is offered too: nothing is on its way. */
     private fun showJoiningLine(line: JoinLine) {
-        screen.update { it.copy(line = line, canTryAgain = true, busy = false, canGoBack = store.now().stage == Stage.JOINING) }
+        screen.update { it.copy(line = line, canTryAgain = true, busy = false, canGoBack = true) }
     }
 
     // Step 8.
@@ -569,7 +581,9 @@ class JoinViewModel(
     /**
      * Back: to the step before. Back to step 1 cancels the join. From step
      * 8 it goes to Apps, which keeps the line to delete the setup code.
-     * False at step 1, where Back leaves the app.
+     * From step 7, once the answer to a sent `enrol` failed, the join goes
+     * back before it. False at step 1, and at step 7 while a request is on
+     * its way: there Back leaves the app.
      */
     fun back(): Boolean {
         val now = screen.value
@@ -585,9 +599,14 @@ class JoinViewModel(
             JoinStep.ALLOW -> if (asking == null) {
                 if (store.now().codeKind == CodeKind.DEVICE_CODE) moveTo(JoinStep.DEVICE_CODE) else moveTo(JoinStep.SETUP_CODE) { it.copy(setupCode = store.now().setupCode) }
             }
-            JoinStep.JOINING -> if (now.canGoBack && !now.busy) {
-                moveTo(JoinStep.ALLOW)
-                prepareAllow()
+            JoinStep.JOINING -> when {
+                !now.canGoBack || now.busy -> return false
+                // The answer to a sent `enrol` failed: the join goes back before it, to sign and send again.
+                store.now().stage == Stage.ENROL_SENT -> busyWith({ join.leaveSentEnrol() }, then = ::enrolAnswered)
+                else -> {
+                    moveTo(JoinStep.ALLOW)
+                    prepareAllow()
+                }
             }
             JoinStep.DELETE_SETUP_CODE -> restart()
         }

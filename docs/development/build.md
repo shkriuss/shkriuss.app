@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 15 test classes with 280 tests. They use real keys
+- `feature/sync` has 15 test classes with 286 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -957,9 +957,11 @@ second build must write the same mapping file, or the release stops. See
     the step the join opens at after a stop, once the checks at start
     ended, from what they left, a join whose `enrol` was sent, which asks
     the server when the steps open, once, also when the start asked it,
-    **Try again**, the
+    and that Back leaves once its answer failed, also with its statement
+    gone, step 8 after a setup code that showed, also when a device code
+    joined, **Try again**, also at step 5, the
     data app's refusals, `0A` for an older key, which asks the same app
-    once more, a device code lost with the app, which is typed again,
+    once more, and not each time step 6 opens again, a device code lost with the app, which is typed again,
     **Join again**, also twice, which forgets the server once; the first line of a row in the spec's order, its
     counts, an app that fails the check of its certificate, which is
     listed and neither called nor opened, no answer after a status that
@@ -974,7 +976,8 @@ second build must write the same mapping file, or the release stops. See
     not show the list of the server before; the setting and **Close the
     server**.
   - `SyncFormatTest`: times in the phone's zone, today, yesterday or the
-    day, dates of devices, a clock that is off, sizes in steps of 1,000
+    day, dates of devices, a clock that is off, also by what rounds up to
+    2 hours, sizes in steps of 1,000
     and in words, a code read one character at a time, and the
     device-code rule.
   - `LicencesTest`, as Water's: the seven parts, their notices, and each

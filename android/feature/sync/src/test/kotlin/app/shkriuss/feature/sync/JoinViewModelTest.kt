@@ -238,7 +238,7 @@ class JoinViewModelTest {
         assertEquals(JoinStep.JOINING, model.screen.step)
         assertEquals(JoinLine.CouldNotReach, model.screen.line)
         assertTrue(model.screen.canTryAgain)
-        assertFalse("no Back while enrol waits for its answer", model.screen.canGoBack)
+        assertTrue("the answer failed, and nothing is on its way: Back is offered", model.screen.backOffered)
         assertEquals(Stage.ENROL_SENT, sync.store.now().stage)
 
         // Android ended Sync. The server took the enrol meanwhile.
@@ -415,6 +415,93 @@ class JoinViewModelTest {
         assertEquals(NameKeyState.MISSING, sync.keys.sync.crypto.sync.nameKeyState())
         assertEquals(JoinStep.START, model.screen.step)
         assertEquals("sync.example.workers.dev", model.screen.address)
+    }
+
+    @Test
+    fun aSentEnrolWhoseStatementIsGoneIsNotATrap() {
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        model.continueWithSetupCode()
+        sync.idle()
+        sync.server.unreachable = true
+        model.signedByWater()
+        assertEquals(Stage.ENROL_SENT, sync.store.now().stage)
+
+        // Android ended Sync: the statement is gone, and the server still cannot be reached.
+        val start = sync.newStart()
+        val again = JoinViewModel(start, sync.parts, ScreenTestSync.WORK)
+        assertFalse("while the check waits, Back leaves the app", again.screen.backOffered)
+        sync.started(start)
+        sync.idle()
+        assertEquals(JoinLine.CouldNotReach, again.screen.line)
+        assertTrue("once it failed, Back is offered", again.screen.backOffered)
+        assertTrue(again.back())
+        sync.idle()
+        assertEquals("back before enrol, to sign again", Stage.JOINING, sync.store.now().stage)
+        assertEquals(JoinStep.ALLOW, again.screen.step)
+        assertTrue(again.back())
+        assertTrue(again.back())
+        assertTrue(again.back())
+        assertTrue(again.back())
+        sync.idle()
+        assertEquals(JoinStep.START, again.screen.step)
+        assertEquals(Stage.NOT_JOINED, sync.store.now().stage)
+    }
+
+    @Test
+    fun aJoinThatShowedASetupCodeEndsAtStep8AlsoWithADeviceCode() {
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        assertNotNull(model.screen.setupCode)
+        model.back()
+        model.choose(CodeKind.DEVICE_CODE)
+        sync.idle()
+        model.setCode("ABCD2345")
+        model.enterCode()
+        sync.idle()
+        model.signedByWater()
+        assertEquals(Stage.JOINED, sync.store.now().stage)
+        assertEquals("used or not", JoinStep.DELETE_SETUP_CODE, model.screen.step)
+    }
+
+    @Test
+    fun step6AsksAgainByItselfOnlyOnceAfterAnOtherAccount() {
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        model.continueWithSetupCode()
+        sync.idle()
+        sync.server.refuseNext("/v1/enrol", 0x0a, 1, 2, 3, 4)
+        model.signedByWater()
+        assertEquals("app.shkriuss.water", model.screen.askAgain)
+        model.askedAgain()
+        model.sign("app.shkriuss.water")
+        model.signAnswer("app.shkriuss.water", SignDeviceAnswer.OtherKey)
+        model.back()
+        model.continueWithSetupCode()
+        sync.idle()
+        assertEquals(JoinStep.ALLOW, model.screen.step)
+        assertNull("the app does not open again by itself", model.screen.askAgain)
+    }
+
+    @Test
+    fun step5OffersTryAgainWhenItCouldNotSaveItsCode() {
+        sync.store.update { it.copy(stage = Stage.JOINING, address = sync.server.address, serverId = sync.server.serverId, joinedAt = sync.clock.nowMillis, codeKind = CodeKind.SETUP_CODE) }
+        sync.preferences.failWrites = true
+        val model = model()
+        sync.idle()
+        assertEquals(JoinStep.SETUP_CODE, model.screen.step)
+        assertEquals(JoinLine.NotSaved, model.screen.line)
+        assertTrue(model.screen.canTryAgain)
+        sync.preferences.failWrites = false
+        model.tryAgain()
+        sync.idle()
+        assertNotNull(model.screen.setupCode)
     }
 
     @Test

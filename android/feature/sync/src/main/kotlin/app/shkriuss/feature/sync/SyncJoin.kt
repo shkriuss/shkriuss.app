@@ -376,6 +376,20 @@ class SyncJoin(
     }
 
     /**
+     * Back at step 7, once the answer to a sent `enrol`, or the check of
+     * it, failed: the join goes back before `stage` 2, as when the server
+     * did not take it, to sign and send again. That is safe also if the
+     * server took it: it answers `00` to a device that is in already,
+     * whatever its code. So a join whose statement is gone, as after
+     * Android ended Sync, is never stuck at step 7.
+     */
+    fun leaveSentEnrol(): EnrolStep {
+        val state = store.now()
+        if (state.stage != Stage.ENROL_SENT) return EnrolStep.Changed
+        return back(JoinMark.of(state), EnrolStep.NotTaken)
+    }
+
+    /**
      * At a start of Sync with `stage` 2: `enrol` was sent and its answer
      * not seen. `heads`, signed with the join's key, tells whether the
      * server took it.
@@ -456,7 +470,8 @@ class SyncJoin(
         serverId == other.serverId && joinedAt == other.joinedAt && deviceAlias == other.deviceAlias && deviceId == other.deviceId
 
     private fun joined(mark: JoinMark, epoch: SyncId, keyId: KeyId, heads: Heads? = null): EnrolStep {
-        val showed = store.now().codeKind == CodeKind.SETUP_CODE
+        // A setup code that showed, used or not: also when the user then chose a device code (spec, step 7).
+        val showed = store.now().setupCode != null
         val applied = applyTo(mark) {
             it.copy(
                 stage = Stage.JOINED,
