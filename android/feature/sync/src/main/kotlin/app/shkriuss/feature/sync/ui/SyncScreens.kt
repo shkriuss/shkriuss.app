@@ -34,6 +34,8 @@ import app.shkriuss.feature.sync.Stage
  *   leaves the app.
  * - The dialog of a close that ended shows over any screen, until **OK**,
  *   also at the next start.
+ * - A setup code that **Copy** put on the clipboard is taken back each
+ *   time the user comes back to Sync, on any screen.
  *
  * Nothing is inside an app lock: Sync holds no key that opens data.
  * [sign] opens the data app that join step 6 names, with the request to
@@ -48,6 +50,7 @@ fun SyncScreens(models: SyncModels, versionName: String, sign: (DeviceJoinReques
     val clock by models.apps.state.collectAsState()
     val zone = remember(clock.now, front) { models.parts.zone() }
     val format = rememberSyncFormat(zone)
+    TakeSetupCodeBackAtEachStart()
     val joining = state.stage == Stage.NOT_JOINED || state.stage == Stage.JOINING || state.stage == Stage.ENROL_SENT ||
         join.step == JoinStep.DELETE_SETUP_CODE
     if (joining) {

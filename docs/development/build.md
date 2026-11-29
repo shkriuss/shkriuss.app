@@ -992,8 +992,10 @@ second build must write the same mapping file, or the release stops. See
   - `SyncScreensTest`: the join steps with no destinations, the steps
     that block screenshots or ignore a tap through another app's window,
     and stop when they are left, a copied setup code, which leaves the
-    clipboard when the user comes back, and the clip of another app,
-    which stays, a close's question that ignores one,
+    clipboard when the user comes back, once Sync's window has focus,
+    also when an earlier Sync copied it, and stays at a turn of the
+    screen, and the clip of another app, which stays, a close's question
+    that ignores one,
     Back, a join with a device code that ends on Apps, **Join again**,
     **OK** of a close, **Open Water**, the dialog of an app that fails
     the check of its certificate, which offers no **Open**, and shown

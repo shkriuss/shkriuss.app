@@ -21,6 +21,7 @@ import app.shkriuss.feature.sync.CourierAnswer
 import app.shkriuss.feature.sync.R
 import app.shkriuss.feature.sync.Stage
 import app.shkriuss.feature.sync.Stop
+import app.shkriuss.feature.sync.ui.SetupCodeClip
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,6 +34,8 @@ import org.robolectric.Shadows.shadowOf
 import java.time.Duration
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowViewRootImpl
 
 /**
  * Sync's screens as the user meets them (docs/apps/sync/spec.md,
@@ -107,8 +110,20 @@ class SyncScreensTest {
 
     private fun clipText(): String? = clipboard().primaryClip?.getItemAt(0)?.text?.toString()
 
-    @Test
-    fun aCopiedSetupCodeLeavesTheClipboardWhenTheUserComesBack() {
+    /**
+     * Gives Sync's window the focus or takes it, as Android does when
+     * another app comes in front and leaves. Android shows the clipboard
+     * only to an app whose window has focus.
+     */
+    private fun windowFocus(focused: Boolean) {
+        onActivity {
+            val root = View::class.java.getMethod("getViewRootImpl").invoke(it.window.decorView)
+            Shadow.extract<ShadowViewRootImpl>(root).callWindowFocusChanged(focused)
+        }
+        compose.waitForIdle()
+    }
+
+    private fun copyTheSetupCode(): String {
         start()
         toStep3()
         compose.tap(R.string.sync_setup_code_row)
@@ -117,23 +132,57 @@ class SyncScreensTest {
         compose.waitForIdle()
         val code = test.store.now().setupCode!!
         assertEquals(code, clipText())
+        return code
+    }
+
+    @Test
+    fun aCopiedSetupCodeLeavesTheClipboardWhenTheUserComesBack() {
+        val code = copyTheSetupCode()
         assertTrue(clipboard().primaryClipDescription!!.extras!!.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))
         // The user pastes it into the dashboard and comes back to Sync.
-        scenario!!.moveToState(Lifecycle.State.STARTED)
+        scenario!!.moveToState(Lifecycle.State.CREATED)
+        windowFocus(false)
         scenario!!.moveToState(Lifecycle.State.RESUMED)
         compose.waitForIdle()
-        assertNull("taken back", clipboard().primaryClip?.takeIf { it.itemCount > 0 && it.getItemAt(0).text != null })
+        assertEquals("not before Sync's window has focus", code, clipText())
+        windowFocus(true)
+        assertNull("taken back", clipText())
+    }
+
+    @Test
+    fun aSetupCodeThatAnEarlierSyncCopiedLeavesTheClipboardAtTheNextStart() {
+        // Android ended Sync while the user pasted the code: the new Sync has nothing of the copy but the clip itself.
+        SetupCodeClip.put(testApp, words(R.string.sync_setup_code_clip), "ABCD2345EFGH")
+        test.joined()
+        start()
+        compose.waitForText(R.string.sync_now)
+        assertNull(clipText())
+    }
+
+    @Test
+    fun aTurnOfTheScreenKeepsTheCopiedSetupCodeUntilTheStepIsLeft() {
+        val code = copyTheSetupCode()
+        scenario!!.recreate()
+        compose.waitForText(R.string.sync_setup_code_save)
+        assertEquals(code, clipText())
+        Espresso.pressBack()
+        compose.waitForText(R.string.sync_setup_code_row)
+        assertNull(clipText())
     }
 
     @Test
     fun theSetupCodeStepLeavesTheClipOfAnotherAppAlone() {
-        clipboard().setPrimaryClip(ClipData.newPlainText("note", "a line from another app"))
+        // The same label as Sync's clip, but not Sync's mark.
+        clipboard().setPrimaryClip(ClipData.newPlainText(words(R.string.sync_setup_code_clip), "a line from another app"))
         start()
         toStep3()
         compose.tap(R.string.sync_setup_code_row)
         compose.waitForText(R.string.sync_setup_code_save)
         Espresso.pressBack()
         compose.waitForText(R.string.sync_setup_code_row)
+        scenario!!.moveToState(Lifecycle.State.CREATED)
+        scenario!!.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
         assertEquals("a line from another app", clipText())
     }
 

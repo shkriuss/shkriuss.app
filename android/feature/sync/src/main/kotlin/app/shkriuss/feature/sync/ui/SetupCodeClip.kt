@@ -1,0 +1,98 @@
+package app.shkriuss.feature.sync.ui
+
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.PersistableBundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.first
+
+/**
+ * The setup code on Android's clipboard (docs/security/data-inventory.md,
+ * Sync). **Copy** puts it there, and Sync takes it off again, so that an
+ * app in front later cannot read a code that is still good. The clip
+ * carries Sync's own mark, so a new process of Sync knows it too: nothing
+ * about it is kept in memory or stored.
+ */
+object SetupCodeClip {
+    /** The extra of the clip's description that marks Sync's setup code. It holds no part of the code. */
+    private const val MARK = "app.shkriuss.sync.SETUP_CODE"
+
+    /** Puts [code] on the clipboard, marked sensitive so that Android shows no preview of it, and marked as Sync's. */
+    fun put(context: Context, label: String, code: String) {
+        val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+        val clip = ClipData.newPlainText(label, code)
+        clip.description.extras = PersistableBundle().apply {
+            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            putBoolean(MARK, true)
+        }
+        clipboard.setPrimaryClip(clip)
+    }
+
+    /**
+     * Takes the setup code off the clipboard if it is the clip there now;
+     * any other clip stays. Reads only the clip's description, never its
+     * text, so Android shows no notice of a paste. Android answers only
+     * while a window of Sync has focus.
+     */
+    fun takeBack(context: Context) {
+        val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+        if (clipboard.primaryClipDescription?.extras?.getBoolean(MARK) == true) clipboard.clearPrimaryClip()
+    }
+}
+
+/**
+ * Takes the setup code back each time the user comes back to Sync, on
+ * any screen, also when Android ended Sync while the code was pasted
+ * elsewhere. It waits for the focus of Sync's window, as Android shows
+ * the clipboard to no app without it, and Sync's window gets it only
+ * after `onResume`. A new configuration, such as a turn of the screen or
+ * a split screen, starts Sync's screen again without the user leaving
+ * it: the copied code then stays.
+ */
+@Composable
+internal fun TakeSetupCodeBackAtEachStart() {
+    val activity = LocalActivity.current as? ComponentActivity ?: return
+    val window = LocalWindowInfo.current
+    var newConfiguration by rememberSaveable { mutableStateOf(false) }
+    DisposableEffect(activity) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) newConfiguration = activity.isChangingConfigurations
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose { activity.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(activity, window) {
+        activity.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            if (newConfiguration) {
+                newConfiguration = false
+            } else {
+                snapshotFlow { window.isWindowFocused }.first { it }
+                SetupCodeClip.takeBack(activity)
+            }
+        }
+    }
+}
+
+/** Takes the setup code back when the step that shows it is left, but not for a new configuration. */
+@Composable
+internal fun TakeSetupCodeBackWhenLeft() {
+    val activity = LocalActivity.current ?: return
+    DisposableEffect(activity) {
+        onDispose { if (!activity.isChangingConfigurations) SetupCodeClip.takeBack(activity) }
+    }
+}
