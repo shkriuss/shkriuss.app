@@ -100,6 +100,22 @@ class JoinViewModelTest {
     }
 
     @Test
+    fun step2ShowsTheAddressAsItIsStored() {
+        val model = model()
+        model.start()
+        model.setAddress(" SYNC.Example.workers.dev/ ")
+        model.enterAddress()
+        sync.idle()
+        assertEquals(JoinStep.HOW, model.screen.step)
+        assertEquals("https://sync.example.workers.dev", sync.store.now().address)
+        assertEquals("sync.example.workers.dev", model.screen.address)
+        // Back to step 2: the field shows what is stored, as after a new start of Sync.
+        model.back()
+        assertEquals(JoinStep.ADDRESS, model.screen.step)
+        assertEquals("sync.example.workers.dev", model.screen.address)
+    }
+
+    @Test
     fun step2SaysWhatIsWrongWithTheAddressOrTheServer() {
         val model = model()
         model.start()

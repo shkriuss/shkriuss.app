@@ -1,5 +1,7 @@
 package app.shkriuss.feature.sync
 
+import java.util.concurrent.Executor
+import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -46,6 +48,23 @@ class SyncSettingsViewModelTest {
         sync.idle()
         assertFalse(sync.server.paths().contains("/v1/account/delete"))
         assertFalse(sync.store.now().closing)
+    }
+
+    @Test
+    fun aCloseGoesOnlyToTheJoinItWasConfirmedIn() {
+        sync.joined()
+        // The close waits for the work thread, as on a busy phone.
+        val queued = ArrayDeque<Runnable>()
+        val model = SyncSettingsViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher())
+        sync.idle()
+        model.close()
+        // Before it goes, the phone left and joined again, with a new device key: another join.
+        sync.joined()
+        queued.removeFirst().run()
+        sync.idle()
+        assertFalse(sync.server.paths().contains("/v1/account/delete"))
+        assertFalse(sync.store.now().closing)
+        assertFalse(model.state.value.closing)
     }
 
     @Test

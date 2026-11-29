@@ -70,10 +70,12 @@ class SyncSettingsViewModel(
     /** **Close the server** in its question. The dialog closed at the press. */
     fun close() {
         // Only while this phone is joined: a stopped phone sends no `account/delete`.
-        if (local.value.closing || services.store.now().stage != Stage.JOINED) return
+        val confirmedIn = services.store.now()
+        if (local.value.closing || confirmedIn.stage != Stage.JOINED) return
         local.update { it.copy(closing = true) }
         viewModelScope.launch {
-            val answer = withContext(work) { services.devices.close() }
+            // Only the join the user confirmed the close in: after a Leave and a new join meanwhile, nothing goes.
+            val answer = withContext(work) { services.devices.close(confirmedIn) }
             local.update {
                 it.copy(
                     closing = false,

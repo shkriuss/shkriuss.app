@@ -331,7 +331,10 @@ class JoinViewModel(
         }
         busyWith({ join.enterAddress(now.address) }) { answer ->
             when (answer) {
-                is AddressStep.Ready -> moveTo(JoinStep.HOW) { it.copy(hasAccount = answer.hasAccount) }
+                // The field shows the address as it is stored, as after a new start of Sync: lower case, IDNA, no `/`.
+                is AddressStep.Ready -> moveTo(JoinStep.HOW) {
+                    it.copy(hasAccount = answer.hasAccount, address = ServerAddress.of(now.address)?.let(ServerAddress::shown) ?: it.address)
+                }
                 AddressStep.Changed -> Unit
                 AddressStep.NotSaved -> showLine(JoinLine.NotSaved)
                 else -> showLine(JoinLine.OfAddress(answer))

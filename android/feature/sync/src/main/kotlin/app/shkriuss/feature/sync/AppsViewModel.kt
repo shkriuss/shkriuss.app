@@ -301,7 +301,15 @@ class AppsViewModel(
                 val same = services.store.now().stage == Stage.JOINED && joinNow() == pressedIn
                 if (same) services.compare(app).also { askStatus(app) } else null
             }
-            flags.update { it.copy(runRefused = result == CompareResult.RUN_REFUSED, comparing = it.comparing - name) }
+            flags.update {
+                // Only a run that Android took or refused says anything new of runs; a compare that asked for none keeps the line.
+                val refused = when (result) {
+                    CompareResult.RUN_REFUSED -> true
+                    CompareResult.STARTED -> false
+                    CompareResult.NOT_TAKEN, null -> it.runRefused
+                }
+                it.copy(runRefused = refused, comparing = it.comparing - name)
+            }
         }
     }
 

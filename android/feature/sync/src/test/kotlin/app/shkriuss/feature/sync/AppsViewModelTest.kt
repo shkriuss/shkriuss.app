@@ -262,6 +262,25 @@ class AppsViewModelTest {
     }
 
     @Test
+    fun aCompareThatAsksForNoRunKeepsTheRefusalOfSyncNow() {
+        sync.joined()
+        val model = model()
+        model.refresh()
+        sync.idle()
+        sync.scheduler.refuse = true
+        model.syncNow()
+        sync.idle()
+        assertTrue(model.state.value.runRefused)
+        // The app gives no answer to compare: no run is asked for, so Android's refusal still stands.
+        water.failCalls += "compare"
+        val asked = sync.scheduler.soon.size
+        model.compare(water.app)
+        sync.idle()
+        assertEquals("no run asked for", asked, sync.scheduler.soon.size)
+        assertTrue(model.state.value.runRefused)
+    }
+
+    @Test
     fun compareCallsTheAppThenAsksForARun() {
         sync.joined()
         val model = model()

@@ -191,7 +191,7 @@ class SyncDevicesTest {
     @Test
     fun closeSetsClosingFirstAndStopsForGood() {
         joined()
-        assertEquals(DeviceAnswer.Done(Unit), devices.close())
+        assertEquals(DeviceAnswer.Done(Unit), devices.close(store.now()))
         assertEquals(ServerState.CLOSED, server.serverState)
         assertEquals(Stop.CLOSED, store.now().stop)
         assertTrue("the dialog of a close shows until it is read", store.now().closing)
@@ -213,7 +213,7 @@ class SyncDevicesTest {
         joined()
         store.update { it.copy(stage = Stage.STOPPED, stop = Stop.UPDATE_SERVER) }
         server.requests.clear()
-        assertEquals(DeviceAnswer.Problem, devices.close())
+        assertEquals(DeviceAnswer.Problem, devices.close(store.now()))
         assertFalse(store.now().closing)
         assertEquals(emptyList<String>(), server.paths())
     }
@@ -255,14 +255,14 @@ class SyncDevicesTest {
     fun aCloseThatGotNoAnswerGoesWithItsServerAndOneThatEndedKeepsItsDialog() {
         joined()
         server.unreachable = true
-        assertEquals(DeviceAnswer.Unreachable, devices.close())
+        assertEquals(DeviceAnswer.Unreachable, devices.close(store.now()))
         assertTrue(store.now().closing)
         assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = true))
         assertFalse("no start sends that close to the next server", store.now().closing)
 
         server.unreachable = false
         joined()
-        assertEquals(DeviceAnswer.Done(Unit), devices.close())
+        assertEquals(DeviceAnswer.Done(Unit), devices.close(store.now()))
         forgetServer(store, keys.sync.crypto.sync, scheduler)
         assertTrue("the dialog of a close that ended shows until OK", store.now().closing)
     }
@@ -294,7 +294,7 @@ class SyncDevicesTest {
                 leftBeforeTheCloseEnded = store.now().stage == Stage.NOT_JOINED
             }
         }
-        assertEquals(DeviceAnswer.Done(Unit), devices.close())
+        assertEquals(DeviceAnswer.Done(Unit), devices.close(store.now()))
         leave!!.join()
         assertFalse("the Leave waited for the close", leftBeforeTheCloseEnded)
         // The close ended first: the server is closed, and the phone left it with the dialog of the close unread.
@@ -307,7 +307,7 @@ class SyncDevicesTest {
     fun aCloseWhoseAnswerWasLostEndsAtTheNext06() {
         joined()
         server.serverState = ServerState.CLOSED
-        assertEquals(DeviceAnswer.Done(Unit), devices.close())
+        assertEquals(DeviceAnswer.Done(Unit), devices.close(store.now()))
         assertEquals(Stop.CLOSED, store.now().stop)
         assertTrue(store.now().closing)
     }

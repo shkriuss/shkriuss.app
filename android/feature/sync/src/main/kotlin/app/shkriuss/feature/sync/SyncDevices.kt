@@ -215,10 +215,12 @@ class SyncDevices(
      * answer `00`, or a `06` while `closing` is set, ends the close: Sync
      * stops for good with this server, and `closing` stays until the user
      * has read its dialog ([closeRead]).
+     * Only for [madeIn], the join that the user confirmed the close in: a
+     * close never goes to another server.
      */
-    fun close(): DeviceAnswer<Unit> = synchronized(joinLock) { closeLocked() }
+    fun close(madeIn: SyncState): DeviceAnswer<Unit> = synchronized(joinLock) { closeLocked(madeIn) }
 
-    private fun closeLocked(): DeviceAnswer<Unit> = withSession { session ->
+    private fun closeLocked(madeIn: SyncState): DeviceAnswer<Unit> = withSession(madeIn) { session ->
         // `closing` and `account/delete` are both for the server of this one session, read once.
         var marked = false
         store.update {
