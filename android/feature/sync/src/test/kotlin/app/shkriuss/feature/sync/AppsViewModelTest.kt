@@ -6,6 +6,7 @@ import app.shkriuss.core.sync.ComparisonState
 import app.shkriuss.core.sync.Refusal
 import app.shkriuss.core.sync.SendBlock
 import app.shkriuss.core.sync.SyncCounts
+import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.sync.SyncStatus
 import app.shkriuss.feature.sync.ui.SyncModels
 import java.util.concurrent.Executor
@@ -115,6 +116,39 @@ class AppsViewModelTest {
         model.refresh()
         sync.idle()
         assertEquals(AppLine.OpenOnce, model.state.value.rows!!.single { it.app == water.app }.line)
+    }
+
+    @Test
+    fun aRunThatServesAnAppShowsOverAStatusThatSaidOtherwise() {
+        // A poke started a run before Apps asked again: the run's answers are the newer ones.
+        val sending = RunProgress("water", RunStep.SENDING_FILES, 120_000_000, 1_200_000_000)
+        val running = AppLine.Running(RunStep.SENDING_FILES, 120_000_000, 1_200_000_000)
+        assertEquals(running, lineOf(CourierAnswer.Done(status(on = false)), progress = sending))
+        assertEquals(running, lineOf(CourierAnswer.Done(status(canSync = false)), progress = sending))
+        assertEquals(running, lineOf(CourierAnswer.Done(status(version = 2)), progress = sending))
+        assertEquals(running, lineOf(CourierAnswer.Refused(Refusal.OFF), progress = sending))
+        assertEquals(running, lineOf(CourierAnswer.Refused(Refusal.NOT_NOW), progress = sending))
+        assertEquals(running, lineOf(CourierAnswer.Refused(Refusal.UPDATE), progress = sending))
+        assertEquals(
+            "byte 58 comes before a run, as the spec orders them",
+            AppLine.Blocked(SendBlock.ENTER_THE_NEW_RECOVERY_KEY),
+            lineOf(CourierAnswer.Done(status(block = SendBlock.ENTER_THE_NEW_RECOVERY_KEY)), progress = sending),
+        )
+    }
+
+    @Test
+    fun whatAnAppSaidOfSyncBeingOnDoesNotOutliveItsJoin() {
+        sync.joined()
+        val model = model()
+        model.refresh()
+        sync.idle()
+        assertEquals(AppLine.UpToDate, model.state.value.rows!!.single { it.app == water.app }.line)
+        // Leave, and a join to another server; then Water does not answer.
+        sync.store.update { it.copy(serverId = SyncId(ByteArray(16) { 7 }), deviceId = SyncId(ByteArray(16) { 8 })) }
+        water.answers = false
+        model.refresh()
+        sync.idle()
+        assertEquals(AppLine.NoAnswer, model.state.value.rows!!.single { it.app == water.app }.line)
     }
 
     @Test

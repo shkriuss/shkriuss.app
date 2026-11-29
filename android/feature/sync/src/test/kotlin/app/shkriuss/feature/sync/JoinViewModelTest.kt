@@ -11,6 +11,7 @@ import java.util.concurrent.Executor
 import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -381,6 +382,30 @@ class JoinViewModelTest {
         assertTrue(model.screen.backOffered)
         assertTrue(model.back())
         assertEquals(JoinStep.HOW, model.screen.step)
+    }
+
+    @Test
+    fun aJoinLeftAtStep2LeavesNothingForTheNextJoin() {
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        val first = model.screen.setupCode!!
+        // Back to step 3, to step 2, and to step 1, which cancels the join.
+        assertTrue(model.back())
+        assertTrue(model.back())
+        assertTrue(model.back())
+        sync.idle()
+        assertEquals(JoinStep.START, model.screen.step)
+        assertNull("the cancelled join's code is not kept for the next", model.screen.setupCode)
+        model.start()
+        assertEquals("the field keeps what was typed", "sync.example.workers.dev", model.screen.address)
+        model.enterAddress()
+        sync.idle()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        assertNotEquals(first, model.screen.setupCode)
+        assertEquals(sync.store.now().setupCode, model.screen.setupCode)
     }
 
     @Test

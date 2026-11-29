@@ -258,6 +258,8 @@ class JoinViewModel(
         olderKey = null
         signed = null
         asking = null
+        signedBy = null
+        askOnceMore = false
         screen.value = JoinScreen(address = fillIn, deleteSetupCode = store.now().deleteSetupCode)
     }
 
@@ -630,7 +632,9 @@ class JoinViewModel(
         when (now.step) {
             JoinStep.START -> return false
             JoinStep.ADDRESS -> {
-                moveTo(JoinStep.START)
+                // Nothing of the join goes on to the next, such as its setup code or a key ID after `0A`. The field keeps what was typed.
+                restart()
+                screen.update { it.copy(address = now.address) }
                 // Also while `info` is on its way: its answer then starts no join.
                 // Step 1 waits for the cancel, so that it cannot take a join started after it.
                 busyWith({ join.cancel() }) { saved -> if (!saved) showLine(JoinLine.NotSaved) }

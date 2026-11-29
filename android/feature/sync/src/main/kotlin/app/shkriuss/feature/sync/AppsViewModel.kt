@@ -7,6 +7,7 @@ import app.shkriuss.core.sync.ComparisonState
 import app.shkriuss.core.sync.Courier
 import app.shkriuss.core.sync.Refusal
 import app.shkriuss.core.sync.SendBlock
+import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.sync.SyncStatus
 import java.text.Collator
 import java.util.concurrent.ConcurrentHashMap
@@ -135,7 +136,10 @@ class AppsViewModel(
     private val answers = MutableStateFlow<Map<String, CourierAnswer<SyncStatus>?>>(emptyMap())
 
     /** Whether the last status of each app that this screen saw said that sync is on, by package name. */
-    private val seenOn = ConcurrentHashMap<String, Boolean>()
+    private val seenOn = ConcurrentHashMap<String, SeenOn>()
+
+    /** What the last status of an app said about sync being on, in the join of [server] and [device]. */
+    private data class SeenOn(val server: SyncId?, val device: SyncId?, val on: Boolean)
     private val found = MutableStateFlow<FoundApps?>(null)
     private val flags = MutableStateFlow(Flags())
     private val now = MutableStateFlow(services.clock.nowMillis())
@@ -207,8 +211,9 @@ class AppsViewModel(
                         if (services.run.now.value?.app == app.name.value) return@forEach
                         record(app.packageName, services.statusOf(app))
                     }
-                    // An app that is gone keeps no answer.
+                    // An app that is gone keeps no answer, and nothing of what it said.
                     answers.update { all -> all.filterKeys { name -> apps.passed.any { it.packageName == name } } }
+                    seenOn.keys.retainAll(apps.passed.map { it.packageName }.toSet())
                 }
             } finally {
                 refreshing = false
@@ -224,12 +229,15 @@ class AppsViewModel(
      */
     private fun record(packageName: String, answer: CourierAnswer<SyncStatus>?) {
         when (answer) {
-            is CourierAnswer.Done -> seenOn[packageName] = answer.value.isOn
-            is CourierAnswer.Refused -> if (answer.refusal == Refusal.OFF) seenOn[packageName] = false
+            is CourierAnswer.Done -> seenOn[packageName] = seen(answer.value.isOn)
+            is CourierAnswer.Refused -> if (answer.refusal == Refusal.OFF) seenOn[packageName] = seen(false)
             CourierAnswer.NoAnswer, null -> Unit
         }
         answers.update { it + (packageName to answer) }
     }
+
+    /** [on] as seen in the join that is stored now: another join, after Leave and a new join, starts with none. */
+    private fun seen(on: Boolean): SeenOn = services.store.now().let { SeenOn(it.serverId, it.deviceId, on) }
 
     /** **Sync now**. While a run goes it does nothing. */
     fun syncNow() {
@@ -294,7 +302,8 @@ class AppsViewModel(
     private fun rows(found: FoundApps, answers: Map<String, CourierAnswer<SyncStatus>?>, state: SyncState, progress: RunProgress?, now: Long): List<AppRow> {
         val metered = services.network.isMetered()
         val rows = found.passed.map { app ->
-            rowOf(app, answers[app.packageName], state, progress?.takeIf { it.app == app.name.value }, metered, now, seenOn[app.packageName] == true)
+            val seen = seenOn[app.packageName]?.takeIf { it.server == state.serverId && it.device == state.deviceId }
+            rowOf(app, answers[app.packageName], state, progress?.takeIf { it.app == app.name.value }, metered, now, seen?.on == true)
         } + found.signedOtherwise.map { app -> AppRow(app, AppLine.UpdateBoth, passed = false) }
         val collator = Collator.getInstance()
         return rows.sortedWith(compareBy(collator) { row: AppRow -> row.app.label }.thenBy { it.app.packageName })
@@ -320,18 +329,20 @@ class AppsViewModel(
             seenOn: Boolean = false,
         ): AppRow {
             val known = state.app(app.name.value)
-            // An app that a run serves now answers the run: an earlier "no answer" is over.
-            val answer = if (progress != null && last is CourierAnswer.NoAnswer) null else last
+            // An app that a run serves now answers the run, with sync on and its keys at hand:
+            // an earlier "no answer", refusal or status that said otherwise is over.
+            val answer = if (progress != null && last !is CourierAnswer.Done) null else last
             val status = (answer as? CourierAnswer.Done)?.value
+            val gate = status?.takeIf { progress == null }
             val running = progress?.let { AppLine.Running(it.step, it.done, it.total) }
             val line: AppLine? = when {
                 answer is CourierAnswer.Refused && answer.refusal == Refusal.UPDATE -> AppLine.UpdateBoth
-                status != null && status.courierVersion != Courier.VERSION -> AppLine.UpdateBoth
+                gate != null && gate.courierVersion != Courier.VERSION -> AppLine.UpdateBoth
                 answer is CourierAnswer.NoAnswer -> if (known.on || seenOn) AppLine.OpenOnce else AppLine.NoAnswer
                 answer is CourierAnswer.Refused && answer.refusal == Refusal.OFF -> AppLine.Off
-                status != null && !status.isOn -> AppLine.Off
+                gate != null && !gate.isOn -> AppLine.Off
                 answer is CourierAnswer.Refused -> AppLine.CannotUseKeys
-                status != null && !status.canSyncNow -> AppLine.CannotUseKeys
+                gate != null && !gate.canSyncNow -> AppLine.CannotUseKeys
                 status != null && status.sendBlock != SendBlock.NONE -> AppLine.Blocked(status.sendBlock)
                 running != null -> running
                 status == null -> null
