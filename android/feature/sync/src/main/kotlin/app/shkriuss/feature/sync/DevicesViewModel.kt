@@ -259,8 +259,11 @@ class DevicesViewModel(
         }
         screen.update { it.copy(busy = true, renameLine = null) }
         val pressedIn = services.store.now()
+        val join = joins
         viewModelScope.launch {
             val answer = withContext(work) { devices.rename(name, pressedIn) }
+            // A Leave or a new join meanwhile reset the screen: the answer is of the earlier join, and its list is gone.
+            if (join != joins) return@launch
             screen.update {
                 when (answer) {
                     is DeviceAnswer.Done -> it.copy(busy = false, renaming = false, rows = it.rows?.map { row -> if (row.thisPhone) row.copy(name = name) else row })
@@ -285,12 +288,14 @@ class DevicesViewModel(
     fun remove(id: SyncId) {
         if (!removing.add(id.hex)) return
         val pressedIn = services.store.now()
+        val join = joins
         viewModelScope.launch {
             val answer = try {
                 withContext(work) { devices.remove(id, pressedIn) }
             } finally {
                 removing.remove(id.hex)
             }
+            if (join != joins) return@launch
             screen.update {
                 when (answer) {
                     is DeviceAnswer.Done -> it.copy(rows = it.rows?.filterNot { row -> row.id == id })
@@ -312,8 +317,10 @@ class DevicesViewModel(
         if (screen.value.busy) return
         screen.update { it.copy(busy = true, leaveAnyway = false) }
         val pressedIn = services.store.now()
+        val join = joins
         viewModelScope.launch {
             val answer = withContext(work) { devices.leave(anyway, pressedIn) }
+            if (join != joins) return@launch
             screen.update {
                 when (answer) {
                     DeviceAnswer.Unreachable -> it.copy(busy = false, leaveAnyway = true)

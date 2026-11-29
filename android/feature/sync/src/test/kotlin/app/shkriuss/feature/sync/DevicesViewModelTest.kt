@@ -262,6 +262,36 @@ class DevicesViewModelTest {
     }
 
     @Test
+    fun aRenameAnsweredAfterANewJoinLeavesTheNewList() {
+        twoDevices()
+        val queued = ArrayDeque<Runnable>()
+        val model = DevicesViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher()) { waitEnds.receive() }
+        model.openRename("Pixel 9 Pro")
+        model.rename("Tablet")
+        // While the rename's answer is on its way, the phone joins again, and Devices reads the new join's list.
+        sync.server.onRequest = { path ->
+            if (path == "/v1/devices/name") {
+                sync.server.onRequest = {}
+                val again = sync.joined()
+                val keys = sync.keys.sync.crypto.sync
+                val key = keys.deviceKey(again.deviceAlias!!)!!
+                sync.server.devices += FakeDevice(again.deviceId!!, key.publicKey, removed = false, addedAt = 3, keys.sealName(key.deviceId, "Pixel 9 Pro"))
+                sync.idle()
+                model.refresh("?")
+                queued.removeFirst().run()
+                sync.idle()
+            }
+        }
+        while (true) {
+            sync.idle()
+            if (queued.isEmpty()) break
+            queued.removeFirst().run()
+        }
+        val rows = model.state.value.rows!!
+        assertEquals("Pixel 9 Pro", rows.single { it.thisPhone }.name)
+    }
+
+    @Test
     fun removeTwiceRemovesOnce() {
         twoDevices()
         val queued = ArrayDeque<Runnable>()
