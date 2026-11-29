@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
@@ -557,6 +558,8 @@ class SyncScreensTest {
         compose.tap(R.string.sync_join_again)
         compose.waitForText(R.string.sync_join_intro)
         assertEquals(Stage.NOT_JOINED, test.store.now().stage)
+        // Join a server waits until Join again has deleted the keys too.
+        compose.waitFor(hasText(words(R.string.sync_join_a_server)) and isEnabled())
         compose.tap(R.string.sync_join_a_server)
         compose.waitForText("sync.example.workers.dev")
     }

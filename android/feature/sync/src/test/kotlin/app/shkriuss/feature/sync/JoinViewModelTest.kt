@@ -1094,6 +1094,26 @@ class JoinViewModelTest {
     }
 
     @Test
+    fun joinAServerWaitsUntilJoinAgainHasForgottenTheServer() {
+        sync.joined()
+        sync.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        val queued = ArrayDeque<Runnable>()
+        val model = JoinViewModel(sync.services, sync.parts, Executor { queued += it }.asCoroutineDispatcher())
+        model.joinAgain(keepAddress = true)
+        // The cancel waits on the work thread. Join a server meanwhile does nothing: the steps are busy.
+        assertTrue(model.screen.busy)
+        model.start()
+        assertEquals(JoinStep.START, model.screen.step)
+
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertFalse(model.screen.busy)
+        model.start()
+        assertEquals(JoinStep.ADDRESS, model.screen.step)
+        assertEquals("sync.example.workers.dev", model.screen.address)
+    }
+
+    @Test
     fun theStartsAnswerToASentEnrolIsShownWithoutAskingAgain() {
         val model = model()
         model.toHow()

@@ -89,6 +89,8 @@ private fun StartStep(screen: JoinScreen, model: JoinViewModel) {
             text = stringResource(R.string.sync_join_a_server),
             onClick = model::start,
             modifier = Modifier.padding(top = ShkSpacing.Medium),
+            // While Join again still forgets the server: step 1 opens anew once that ends.
+            enabled = !screen.busy,
         )
         line(screen.line)?.let { ErrorLine(it) }
         DeleteSetupCodeLines(screen.deleteSetupCode, model::setupCodeDeleted)
