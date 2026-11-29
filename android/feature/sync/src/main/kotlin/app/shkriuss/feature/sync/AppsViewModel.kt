@@ -426,9 +426,10 @@ class AppsViewModel(
                 notSent = counts?.let { it.tooLarge + it.refusedByTheServer } ?: 0,
                 filesMismatched = counts?.wrongStreams ?: 0,
                 goodAt = known.goodAt,
-                // Only while this phone is joined: a stopped phone serves no comparison.
+                // Only while this phone is joined: a stopped phone serves no comparison. Not while a run compares it either,
+                // over a status from before: a compare would start the comparison again.
                 canCompare = state.stage == Stage.JOINED && status != null && status.courierVersion == Courier.VERSION && status.isOn &&
-                    status.canSyncNow && status.comparison == ComparisonState.NONE,
+                    status.canSyncNow && status.comparison == ComparisonState.NONE && progress?.step != RunStep.COMPARING,
             )
         }
 

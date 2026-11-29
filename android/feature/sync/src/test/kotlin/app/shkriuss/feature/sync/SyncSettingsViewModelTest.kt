@@ -68,6 +68,24 @@ class SyncSettingsViewModelTest {
     }
 
     @Test
+    fun twoQuickTapsOfFilesOnMobileStoreTheLast() {
+        sync.joined()
+        val queued = ArrayDeque<Runnable>()
+        val model = SyncSettingsViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher())
+        sync.idle()
+        model.setFilesOnMobile(true)
+        model.setFilesOnMobile(false)
+        // The work thread runs the later write first whenever it can.
+        while (true) {
+            sync.idle()
+            if (queued.isEmpty()) break
+            queued.removeLast().run()
+        }
+        assertFalse(sync.store.now().filesOnMobile)
+        assertFalse(model.state.value.filesOnMobile)
+    }
+
+    @Test
     fun onlyAJoinedPhoneCanCloseItsServer() {
         val model = model()
         sync.idle()

@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 312 tests. They use real keys
+- `feature/sync` has 16 test classes with 315 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -910,7 +910,8 @@ second build must write the same mapping file, or the release stops. See
     version refusal, a refusal twice or an answer not of a sync server
     at the check of a sent `enrol`, a **Try again** of an earlier join,
     a key made while the join was cancelled, the actions of Devices and
-    **Close the server**, a device request that clears the fault and the
+    **Close the server**, a Leave whose request gets a problem, which
+    keeps the join unless the server no longer holds the phone, a device request that clears the fault and the
     clock, also when a removal after the list fails, and each removal
     that passes, also when a later one fails, also on a phone
     that is not joined, a Remove with every removed ID that Sync keeps,
@@ -977,7 +978,7 @@ second build must write the same mapping file, or the release stops. See
     shows, as after **Compare**, which is dropped, the answers of an earlier
     join, which a new join does not show and asks again, a run that
     serves an app, which shows over a status that said otherwise, the device
-    line, **Sync now**, whose refusal goes once a run goes and stays after a **Compare** that asks for none, **Compare**, which a stopped phone does not offer or send, also twice, which calls the app
+    line, **Sync now**, whose refusal goes once a run goes and stays after a **Compare** that asks for none, **Compare**, which a stopped phone does not offer or send, nor a row while a run compares its app, also twice, which calls the app
     once, and when the
     dialog of a close shows; when the list of devices is read, a code
     until its end, also on a phone whose clock is off, a code request that **Cancel** left on its way, which
@@ -989,7 +990,8 @@ second build must write the same mapping file, or the release stops. See
     only in the join they were pressed in, and a new join, which does
     not show the list of the server before; the setting and **Close the
     server**, which a stopped phone does not send, and which goes only
-    in the join it was confirmed in.
+    in the join it was confirmed in, and two quick taps of the setting,
+    which store the last.
   - `SyncFormatTest`: times in the phone's zone, today, yesterday or the
     day, dates of devices, a clock that is off, also by what rounds up to
     2 hours, sizes in steps of 1,000

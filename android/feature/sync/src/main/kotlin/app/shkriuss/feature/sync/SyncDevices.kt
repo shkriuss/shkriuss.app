@@ -188,7 +188,9 @@ class SyncDevices(
     /**
      * **Leave the server**: `devices/remove` of this phone, then the
      * server's values go, then the keys. With [anyway], after "Could not
-     * reach the server", the request is not made. A Leave waits for a
+     * reach the server", the request is not made. Another problem keeps
+     * the join, unless the server no longer holds this phone: Apps shows
+     * it, and **Join again** forgets the server. A Leave waits for a
      * close whose request is on its way: that request could still close
      * the server after the Leave. Only in [madeIn], the join it was pressed
      * in: after a new join meanwhile, nothing is sent and nothing is
@@ -203,6 +205,8 @@ class SyncDevices(
         if (!anyway) {
             val removed = withSession(madeIn) { session -> SyncRun.valueOf(server.removeDevice(session, session.key.deviceId.toSyncId())) }
             if (removed is DeviceAnswer.Unreachable || removed is DeviceAnswer.NotSaved) return removed
+            // Any other problem left this phone in the server's list: the join stays, and Apps shows the problem.
+            if (removed is DeviceAnswer.Problem && !serverLetGo(store.now())) return removed
         }
         return try {
             // Only the server and key this Leave was for: a join that started meanwhile, after another Leave, is kept.
@@ -212,6 +216,10 @@ class SyncDevices(
             DeviceAnswer.NotSaved
         }
     }
+
+    /** The server no longer holds this phone: it removed it, does not know it, or was closed. Leave then only forgets. */
+    private fun serverLetGo(state: SyncState): Boolean =
+        state.stage == Stage.STOPPED && state.stop in setOf(Stop.REMOVED, Stop.NOT_A_DEVICE, Stop.CLOSED)
 
     private fun SyncState.isSameServerAndKeyAs(other: SyncState): Boolean = address == other.address &&
         serverId == other.serverId && deviceAlias == other.deviceAlias && deviceId == other.deviceId

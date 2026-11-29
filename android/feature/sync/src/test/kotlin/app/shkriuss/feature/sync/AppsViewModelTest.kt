@@ -281,6 +281,15 @@ class AppsViewModelTest {
     }
 
     @Test
+    fun compareIsNotOfferedWhileARunComparesTheApp() {
+        val joined = SyncState(stage = Stage.JOINED)
+        fun canCompare(progress: RunProgress?) = AppsViewModel.rowOf(app, CourierAnswer.Done(status()), joined, progress, false, 0).canCompare
+        assertTrue(canCompare(null))
+        assertTrue(canCompare(RunProgress("water", RunStep.FETCHING)))
+        assertFalse("a run compares it, over a status from before", canCompare(RunProgress("water", RunStep.COMPARING)))
+    }
+
+    @Test
     fun compareCallsTheAppThenAsksForARun() {
         sync.joined()
         val model = model()

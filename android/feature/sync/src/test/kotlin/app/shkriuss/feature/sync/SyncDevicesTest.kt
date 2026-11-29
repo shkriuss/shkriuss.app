@@ -7,6 +7,7 @@ import app.shkriuss.core.testing.TestClock
 import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -148,6 +149,21 @@ class SyncDevicesTest {
     fun theDeviceCodeComesFromTheServer() {
         joined()
         assertEquals(DeviceAnswer.Done(DeviceCode("ABCD2345", clock.nowMillis + 600_000)), devices.deviceCode())
+    }
+
+    @Test
+    fun aLeaveThatGetsAProblemKeepsTheJoinUnlessTheServerLetGo() {
+        val state = joined()
+        // The day's requests are used: the server removed nothing, so this phone is still in its list.
+        server.refuseNext("/v1/devices/remove", 0x07, 0x02)
+        assertEquals(DeviceAnswer.Problem, devices.leave(anyway = false, madeIn = store.now()))
+        assertEquals(Stage.JOINED, store.now().stage)
+        assertEquals("Apps shows the problem", DayWait.EVERYTHING, store.now().dayWait)
+        assertNotNull(keys.sync.crypto.sync.deviceKey(state.deviceAlias!!))
+        // The server answers that it removed this phone already: it holds it no longer, and Leave forgets it.
+        server.refuseNext("/v1/devices/remove", 0x03)
+        assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = false, madeIn = store.now()))
+        assertEquals(Stage.NOT_JOINED, store.now().stage)
     }
 
     @Test
