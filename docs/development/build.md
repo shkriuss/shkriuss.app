@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 15 test classes with 301 tests. They use real keys
+- `feature/sync` has 15 test classes with 302 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -972,7 +972,8 @@ second build must write the same mapping file, or the release stops. See
     counts, an app that fails the check of its certificate, which is
     listed and neither called nor opened, no answer after a status that
     said sync is on, which counts only in the same join, a status asked
-    in an earlier join, which is dropped, a run that
+    in an earlier join, which is dropped, the answers of an earlier
+    join, which a new join does not show and asks again, a run that
     serves an app, which shows over a status that said otherwise, the device
     line, **Sync now**, **Compare**, which a stopped phone does not offer, also twice, which calls the app
     once, and when the
@@ -1003,8 +1004,9 @@ second build must write the same mapping file, or the release stops. See
     and stop when they are left, a copied setup code, which leaves the
     clipboard when the user comes back, also from an app beside Sync in
     a split screen, once Sync's window has focus, also when an earlier
-    Sync copied it, and stays at a turn of the screen and while a window
-    of the system takes the focus for a moment, and the clip of another app, which stays, a close's question
+    Sync copied it, and stays at a turn of the screen, unless the user
+    had left Sync before it, and while a window of the system takes the
+    focus for a moment, and the clip of another app, which stays, a close's question
     that ignores one, Rename with the name the server holds after a stop
     during a rename, the dialog of a device once sync stopped, which
     offers only **Close**,

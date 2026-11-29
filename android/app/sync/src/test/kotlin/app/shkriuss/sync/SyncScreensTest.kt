@@ -163,6 +163,18 @@ class SyncScreensTest {
     }
 
     @Test
+    fun aCopiedSetupCodeLeavesTheClipboardAfterARelaunchOnceTheUserHadLeft() {
+        val code = copyTheSetupCode()
+        // A split screen: the user goes to the app beside Sync, then the screen turns, which starts both apps again.
+        onActivity { it.onTopResumedActivityChanged(false) }
+        assertEquals(code, clipText())
+        scenario!!.recreate()
+        compose.waitForIdle()
+        windowFocus(true)
+        assertNull("the user comes back to Sync: taken back", clipText())
+    }
+
+    @Test
     fun aWindowOfTheSystemThatTakesTheFocusForAMomentLeavesTheCopiedCode() {
         val code = copyTheSetupCode()
         // Android's preview of what was copied, or the notification shade: Sync stays the app in front.

@@ -132,8 +132,11 @@ class AppsViewModel(
     private val work: CoroutineContext = Dispatchers.IO,
     private val wait: suspend (millis: Long) -> Unit = { delay(it) },
 ) : ViewModel() {
-    /** What each app last answered to `status`, by package name. */
-    private val answers = MutableStateFlow<Map<String, CourierAnswer<SyncStatus>?>>(emptyMap())
+    /** What each app last answered to `status`, by package name, with the join it was asked in. */
+    private val answers = MutableStateFlow<Map<String, Asked>>(emptyMap())
+
+    /** An answer to `status`, asked in the join of [join]. A row shows it only in that join. */
+    private class Asked(val join: Pair<SyncId?, SyncId?>, val answer: CourierAnswer<SyncStatus>?)
 
     /** Whether the last status of each app that this screen saw said that sync is on, by package name. */
     private val seenOn = ConcurrentHashMap<String, SeenOn>()
@@ -176,6 +179,17 @@ class AppsViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, AppsScreen(state = services.store.now(), now = now.value))
 
     init {
+        viewModelScope.launch {
+            // A new join, after Leave or Join again: the apps are asked for their status in it.
+            var askedIn = services.store.now().takeIf { it.stage == Stage.JOINED }?.let { it.serverId to it.deviceId }
+            services.store.state.collect { state ->
+                val join = state.serverId to state.deviceId
+                if (state.stage == Stage.JOINED && join != askedIn) {
+                    askedIn = join
+                    refresh()
+                }
+            }
+        }
         viewModelScope.launch {
             var wasRunning = services.run.isRunning.value
             services.run.isRunning.collect { running ->
@@ -247,7 +261,7 @@ class AppsViewModel(
             is CourierAnswer.Refused -> if (answer.refusal == Refusal.OFF) seenOn[packageName] = SeenOn(join.first, join.second, false)
             CourierAnswer.NoAnswer, null -> Unit
         }
-        answers.update { it + (packageName to answer) }
+        answers.update { it + (packageName to Asked(join, answer)) }
     }
 
     /** **Sync now**. While a run goes it does nothing. */
@@ -310,11 +324,14 @@ class AppsViewModel(
         return state.syncedAt?.let(DeviceLine::Synced) ?: DeviceLine.NotSynced
     }
 
-    private fun rows(found: FoundApps, answers: Map<String, CourierAnswer<SyncStatus>?>, state: SyncState, progress: RunProgress?, now: Long): List<AppRow> {
+    private fun rows(found: FoundApps, answers: Map<String, Asked>, state: SyncState, progress: RunProgress?, now: Long): List<AppRow> {
+        val join = state.serverId to state.deviceId
         val metered = services.network.isMetered()
         val rows = found.passed.map { app ->
             val seen = seenOn[app.packageName]?.takeIf { it.server == state.serverId && it.device == state.deviceId }
-            rowOf(app, answers[app.packageName], state, progress?.takeIf { it.app == app.name.value }, metered, now, seen?.on == true)
+            // An answer of another join, before Leave and a new join, says nothing of this one.
+            val answer = answers[app.packageName]?.takeIf { it.join == join }?.answer
+            rowOf(app, answer, state, progress?.takeIf { it.app == app.name.value }, metered, now, seen?.on == true)
         } + found.signedOtherwise.map { app -> AppRow(app, AppLine.UpdateBoth, passed = false) }
         val collator = Collator.getInstance()
         return rows.sortedWith(compareBy(collator) { row: AppRow -> row.app.label }.thenBy { it.app.packageName })

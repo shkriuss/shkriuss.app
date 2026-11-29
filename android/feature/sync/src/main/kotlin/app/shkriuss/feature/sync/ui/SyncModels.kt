@@ -68,9 +68,23 @@ class SyncModels(owner: ViewModelStoreOwner, val services: SyncServices, val par
      */
     val top: StateFlow<Int> = tops.asStateFlow()
 
+    /**
+     * The user left Sync for another app, also one beside it in a split
+     * screen, since Sync was last the app in front. A new configuration,
+     * such as a turn of the screen, is no leaving.
+     */
+    var leftSinceTop = false
+        private set
+
     /** The activity became the top resumed one. */
     fun cameToTheTop() {
+        leftSinceTop = false
         tops.value++
+    }
+
+    /** The activity is no longer the top resumed one: for a [newConfiguration] only, or because another app is. */
+    fun leftTheTop(newConfiguration: Boolean) {
+        if (!newConfiguration) leftSinceTop = true
     }
 
     /** **OK** in the dialog of a close that ended. If Sync could not save, the dialog stays. */

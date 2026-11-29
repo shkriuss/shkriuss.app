@@ -601,7 +601,8 @@ the Android Keystore holds.
   preview of what was copied. Sync takes it off again each time you come
   back to Sync, on any screen, also from an app beside it in a split
   screen, and after Android ended Sync in the meantime, and when you
-  leave that step. A turn of the screen leaves it there. Sync takes off only its own clip, which it knows by a mark on
+  leave that step. A turn of the screen while Sync is in front leaves it
+  there. Sync takes off only its own clip, which it knows by a mark on
   the clip that holds no part of the code. Until you open Sync again, the
   code stays there, unless you copy something else. Sync puts nothing
   else there. The step

@@ -65,16 +65,19 @@ object SetupCodeClip {
  * to no app without it, and Sync's window gets it only after `onResume`.
  * A new configuration, such as a turn of the screen or a split screen,
  * starts Sync's screen again without the user leaving it: the copied code
- * then stays.
+ * then stays, unless the user had left Sync for another app before it
+ * ([leftSinceTop]).
  */
 @Composable
-internal fun TakeSetupCodeBackEachReturn(top: Int) {
+internal fun TakeSetupCodeBackEachReturn(top: Int, leftSinceTop: () -> Boolean) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
     val window = LocalWindowInfo.current
     var newConfiguration by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(activity) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) newConfiguration = activity.isChangingConfigurations
+            // Only a new configuration while Sync was in front: once the user left for another app, as in a split
+            // screen where both apps start again, the next return to Sync is a return like any other.
+            if (event == Lifecycle.Event.ON_STOP) newConfiguration = activity.isChangingConfigurations && !leftSinceTop()
         }
         activity.lifecycle.addObserver(observer)
         onDispose { activity.lifecycle.removeObserver(observer) }
