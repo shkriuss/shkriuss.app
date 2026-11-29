@@ -281,6 +281,22 @@ class SyncScreensTest {
         compose.waitUntil(5_000) { !blocksScreenshots() }
     }
 
+    @Test
+    fun theCodeOfAddADeviceGoesWhenThePhoneStops() {
+        test.joined()
+        start()
+        compose.tap(R.string.sync_devices)
+        compose.waitForText("Pixel 9 Pro")
+        compose.tapDescribed(words(R.string.sync_add_a_device))
+        compose.tap(R.string.sync_show_the_code)
+        compose.waitForText(R.string.sync_code_text, "15:10")
+        // A run finds the server closed while the code shows: the server voided the code.
+        test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.CLOSED) }
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodes(hasText(words(R.string.sync_code_text, "15:10"))).fetchSemanticsNodes().isEmpty())
+        compose.waitUntil(5_000) { !blocksScreenshots() }
+    }
+
     /** The root views of every window that shows now, the screen's and its dialogs'. */
     private fun windows(): List<View> {
         val global = Class.forName("android.view.WindowManagerGlobal")

@@ -1012,8 +1012,8 @@ second build must write the same mapping file, or the release stops. See
     had left Sync before it, and while a window of the system takes the
     focus for a moment, and the clip of another app, which stays, a close's question
     that ignores one and goes when the phone stops, the questions of
-    Remove, Leave, **Add a device** and Compare and Rename, which go
-    when the phone stops, Rename with the name the server holds after a stop
+    Remove, Leave, **Add a device** and Compare, Rename and the code
+    shown, which go when the phone stops, Rename with the name the server holds after a stop
     during a rename, the dialog of a device once sync stopped, which
     offers only **Close**,
     Back, a join with a device code that ends on Apps, **Join again**,

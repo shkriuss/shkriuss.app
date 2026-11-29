@@ -40,8 +40,8 @@ import app.shkriuss.feature.sync.RenameLine
  * server** for this phone, **Remove** for another. [joined] is false
  * while sync stopped: no code can be shown then, a row's dialog offers
  * only **Close**, as the server takes no request of this phone, and a
- * question or **Rename** that showed goes, also the one of **Leave**,
- * which would forget the server without telling it. [front] changes each time the
+ * question, **Rename** or a code that showed goes, also the question of
+ * **Leave**, which would forget the server without telling it. [front] changes each time the
  * screen comes to the front: the list is read then, unless it is less
  * than a minute old. [now] is the phone's clock, for the dates.
  */
@@ -102,15 +102,16 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
             onClose = { open = null },
         )
     }
-    // Sync stopped while a question or Rename showed: the server takes no request of this phone, so they go.
-    // Leave too: it would forget the server without telling it, and without "Leave anyway?".
-    // A Save on its way ends first, and its dialog closes then.
+    // Sync stopped while a question, Rename or a code showed: the server takes no request of this phone, so they go.
+    // Leave too: it would forget the server without telling it, and without "Leave anyway?". A code too: a closed
+    // server voided it, and **New code** would get none. A Save on its way ends first, and its dialog closes then.
     LaunchedEffect(joined, screen.busy) {
         if (!joined) {
             removing = null
             leaving = false
             addQuestion = false
             model.closeRename()
+            model.closeCode()
         }
     }
     if (joined) rows?.firstOrNull { it.id.hex == removing }?.let { row ->
@@ -154,7 +155,7 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
             modifier = Modifier.ignoresObscuredTaps(),
         )
     }
-    screen.code?.let { CodeDialogContent(it, format, model) }
+    if (joined) screen.code?.let { CodeDialogContent(it, format, model) }
 }
 
 /** One device that is in: its name, and when it was added and last seen. One TalkBack item, with the action "Show details". */
