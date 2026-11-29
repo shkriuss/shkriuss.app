@@ -252,7 +252,7 @@ internal class FakeServer(private val clock: TestClock, val address: String = "h
                 revision++
                 Bytes().u8(0).i64(revision).done()
             }
-            "/v1/enrol-code" -> Bytes().u8(0).bytes("ABCD2345".toByteArray()).i64(clock.nowMillis + 600_000).done()
+            "/v1/enrol-code" -> Bytes().u8(0).bytes("ABCD2345".toByteArray()).i64(clock.nowMillis + clockOffset + 600_000).done()
             "/v1/enrol" -> Bytes().u8(0).bytes(epoch.toBytes()).done()
             "/v1/account/delete" -> {
                 serverState = ServerState.CLOSED

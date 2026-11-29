@@ -114,6 +114,23 @@ class DevicesViewModelTest {
     }
 
     @Test
+    fun aCodeEndsWhenTheServerEndsItOnAPhoneWhoseClockIsOff() {
+        sync.joined()
+        // The phone's clock is 4 minutes behind the server's, then 4 minutes ahead: both within the margin.
+        for (offset in listOf(4 * 60_000L, -4 * 60_000L)) {
+            sync.server.clockOffset = offset
+            waits.clear()
+            val model = model()
+            model.showCode()
+            sync.idle()
+            val shown = model.state.value.code as CodeDialog.Shown
+            assertEquals("ten minutes on the phone's clock, from when the request left", sync.clock.nowMillis + 600_000, shown.code.endsAt)
+            assertEquals(listOf(600_000L), waits)
+            model.closeCode()
+        }
+    }
+
+    @Test
     fun aCodeRequestThatCancelLeftOnItsWayIsNotSentTwice() {
         sync.joined()
         // The request waits until the test lets it go, as on a slow network.

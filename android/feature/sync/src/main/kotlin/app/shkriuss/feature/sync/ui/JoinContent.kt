@@ -95,7 +95,7 @@ private fun StartStep(screen: JoinScreen, model: JoinViewModel) {
 
 @Composable
 private fun AddressStepContent(screen: JoinScreen, model: JoinViewModel, format: SyncFormat) {
-    Step(stringResource(R.string.sync_server_address), onBack = { model.back() }) {
+    Step(stringResource(R.string.sync_server_address), onBack = if (screen.backOffered) ({ model.back() }) else null) {
         ShkTextField(
             value = screen.address,
             onValueChange = model::setAddress,
@@ -117,7 +117,7 @@ private fun AddressStepContent(screen: JoinScreen, model: JoinViewModel, format:
 
 @Composable
 private fun HowStep(screen: JoinScreen, model: JoinViewModel) {
-    Step(stringResource(R.string.sync_how_to_add), onBack = { model.back() }) {
+    Step(stringResource(R.string.sync_how_to_add), onBack = if (screen.backOffered) ({ model.back() }) else null) {
         if (screen.hasAccount) {
             ShkListItem(
                 headline = stringResource(R.string.sync_code_from_device),
@@ -139,7 +139,7 @@ private fun HowStep(screen: JoinScreen, model: JoinViewModel) {
 @Composable
 private fun DeviceCodeStep(screen: JoinScreen, model: JoinViewModel, format: SyncFormat) {
     IgnoreObscuredTaps()
-    Step(stringResource(R.string.sync_code_from_device), onBack = { model.back() }) {
+    Step(stringResource(R.string.sync_code_from_device), onBack = if (screen.backOffered) ({ model.back() }) else null) {
         ShkTextField(
             value = screen.code,
             onValueChange = model::setCode,
@@ -264,7 +264,7 @@ private fun SignButton(text: String, keyLine: String, onClick: () -> Unit) {
 
 @Composable
 private fun JoiningStep(screen: JoinScreen, model: JoinViewModel, format: SyncFormat) {
-    Step(stringResource(R.string.sync_joining), onBack = if (screen.canGoBack) ({ model.back() }) else null) {
+    Step(stringResource(R.string.sync_joining), onBack = if (screen.backOffered) ({ model.back() }) else null) {
         if (screen.busy) BusyLine(stringResource(R.string.sync_joining_the_server))
         joinLineText(screen.line, format)?.let { ErrorLine(it) }
         if (screen.canTryAgain) {
@@ -279,7 +279,7 @@ private fun JoiningStep(screen: JoinScreen, model: JoinViewModel, format: SyncFo
 
 @Composable
 private fun DeleteSetupCodeStep(screen: JoinScreen, model: JoinViewModel) {
-    Step(stringResource(R.string.sync_delete_setup_code_title), onBack = { model.back() }) {
+    Step(stringResource(R.string.sync_delete_setup_code_title), onBack = if (screen.backOffered) ({ model.back() }) else null) {
         ShkText(stringResource(R.string.sync_joined_delete_setup_code))
         line(screen.line)?.let { ErrorLine(it) }
         ShkFilledButton(

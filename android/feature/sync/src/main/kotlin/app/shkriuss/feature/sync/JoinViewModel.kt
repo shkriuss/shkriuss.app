@@ -100,13 +100,13 @@ data class JoinScreen(
     val askAgain: String? = null,
 ) {
     /**
-     * Back goes to the step before. Where it is not offered, at step 1,
-     * while step 7 waits, while step 5 makes or stores its code and while
-     * step 6 makes its request or a data app is asked to sign, Back leaves
-     * the app.
+     * Back goes to the step before. Where it is not offered, at step 1
+     * and while a step's work goes, Back leaves the app: work that ends
+     * after the step was left would store what the user went back from.
+     * Step 2 is the one exception: Back cancels the check of its address.
      */
     val backOffered: Boolean get() = step != JoinStep.START && (step != JoinStep.JOINING || canGoBack) &&
-        !((step == JoinStep.SETUP_CODE || step == JoinStep.ALLOW) && busy)
+        (!busy || step == JoinStep.ADDRESS)
 }
 
 /**
@@ -631,6 +631,8 @@ class JoinViewModel(
      */
     fun back(): Boolean {
         val now = screen.value
+        // Not while a step's work goes, as `backOffered` says: work that ends after the step was left would store what the user went back from.
+        if (!now.backOffered) return false
         when (now.step) {
             JoinStep.START -> return false
             JoinStep.ADDRESS -> {
@@ -643,10 +645,9 @@ class JoinViewModel(
             }
             JoinStep.HOW -> moveTo(JoinStep.ADDRESS)
             JoinStep.DEVICE_CODE -> moveTo(JoinStep.HOW)
-            // Not while the code is made and stored: it would be stored, and listed to delete, with no step that showed it.
-            JoinStep.SETUP_CODE -> if (now.busy) return false else moveTo(JoinStep.HOW)
+            JoinStep.SETUP_CODE -> moveTo(JoinStep.HOW)
             // Not while a data app is asked: its answer would come to another step.
-            JoinStep.ALLOW -> if (asking != null || now.busy) {
+            JoinStep.ALLOW -> if (asking != null) {
                 return false
             } else if (store.now().codeKind == CodeKind.DEVICE_CODE) {
                 moveTo(JoinStep.DEVICE_CODE)
@@ -654,7 +655,7 @@ class JoinViewModel(
                 moveTo(JoinStep.SETUP_CODE) { it.copy(setupCode = store.now().setupCode) }
             }
             JoinStep.JOINING -> when {
-                !now.canGoBack || now.busy -> return false
+                !now.canGoBack -> return false
                 // The answer to a sent `enrol` failed: the join goes back before it, to sign and send again.
                 store.now().stage == Stage.ENROL_SENT -> busyWith({ join.leaveSentEnrol() }, then = ::enrolAnswered)
                 else -> {

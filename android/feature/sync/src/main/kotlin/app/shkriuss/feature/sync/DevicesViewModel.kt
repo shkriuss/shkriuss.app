@@ -108,8 +108,12 @@ class DevicesViewModel(
     /** The dialog's wait for the code, and then for the end of the code shown. */
     private var codeWork: Job? = null
 
-    /** The request for a code, which goes on after **Cancel**: Android cannot take back a request on its way. */
-    private var codeRequest: Deferred<DeviceAnswer<DeviceCode>>? = null
+    /**
+     * The request for a code, which goes on after **Cancel**: Android
+     * cannot take back a request on its way. With the phone's time when it
+     * was sent.
+     */
+    private var codeRequest: Deferred<Pair<DeviceAnswer<DeviceCode>, Long>>? = null
 
     init {
         viewModelScope.launch {
@@ -187,13 +191,20 @@ class DevicesViewModel(
         if (screen.value.code == CodeDialog.Asking) return
         codeWork?.cancel()
         screen.update { it.copy(code = CodeDialog.Asking) }
-        val request = codeRequest?.takeIf { it.isActive } ?: viewModelScope.async(work) { devices.deviceCode() }.also { codeRequest = it }
+        val request = codeRequest?.takeIf { it.isActive } ?: viewModelScope.async(work) {
+            val sentAt = clock.nowMillis()
+            devices.deviceCode() to sentAt
+        }.also { codeRequest = it }
         codeWork = viewModelScope.launch {
-            when (val answer = request.await()) {
+            val (answer, sentAt) = request.await()
+            when (answer) {
                 is DeviceAnswer.Done -> {
-                    screen.update { it.copy(code = CodeDialog.Shown(answer.value)) }
-                    // The server's clock decides the end; the phone's is within 5 minutes of it.
-                    val left = answer.value.endsAt - clock.nowMillis()
+                    // A code lives 10 minutes from when the server made it, after the request left
+                    // (sync-protocol.md, "Codes"). The phone's clock only counts the time since then:
+                    // one off by up to 5 minutes changes neither the end nor the time shown.
+                    val endsAt = sentAt + DEVICE_CODE_LIFE_MILLIS
+                    screen.update { it.copy(code = CodeDialog.Shown(answer.value.copy(endsAt = endsAt))) }
+                    val left = endsAt - clock.nowMillis()
                     if (left > 0) wait(left)
                     screen.update { if (it.code is CodeDialog.Shown) it.copy(code = CodeDialog.Ended) else it }
                 }
@@ -324,5 +335,8 @@ class DevicesViewModel(
 
         /** The most bytes of a name in UTF-8. */
         const val MOST_NAME_BYTES = 160
+
+        /** How long a device code lives on the server. */
+        const val DEVICE_CODE_LIFE_MILLIS = 10 * 60 * 1000L
     }
 }

@@ -363,6 +363,23 @@ class JoinViewModelTest {
     }
 
     @Test
+    fun backAtStep3WaitsWhileItsChoiceIsSaved() {
+        val queued = ArrayDeque<Runnable>()
+        val model = JoinViewModel(sync.services, sync.parts, Executor { queued += it }.asCoroutineDispatcher())
+        model.toHowQueued(queued)
+        model.choose(CodeKind.DEVICE_CODE)
+        // The choice is saved on the queue: Back would let it land after the user left step 3.
+        assertFalse("the Back key leaves the app meanwhile", model.screen.backOffered)
+        assertFalse(model.back())
+        assertEquals(JoinStep.HOW, model.screen.step)
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(JoinStep.DEVICE_CODE, model.screen.step)
+        assertTrue(model.back())
+        assertEquals(JoinStep.HOW, model.screen.step)
+    }
+
+    @Test
     fun backAtStep5WaitsUntilItsCodeIsStored() {
         val queued = ArrayDeque<Runnable>()
         val model = JoinViewModel(sync.services, sync.parts, Executor { queued += it }.asCoroutineDispatcher())
