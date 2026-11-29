@@ -564,8 +564,7 @@ you copy goes to the clipboard.
 
 Sync is the only app with the network. It keeps state of this phone
 only: no records, no content of any app, no key that opens data and
-never the recovery words. Its screens are not built yet; what is below
-is what its code stores and sends.
+never the recovery words.
 
 ### On the phone
 
@@ -604,7 +603,9 @@ the Android Keystore holds.
   leave that step. A turn of the screen while Sync is in front leaves it
   there. Sync takes off only its own clip, which it knows by a mark on
   the clip that holds no part of the code. Until you open Sync again, the
-  code stays there, unless you copy something else. Sync puts nothing
+  code stays there, unless you copy something else or Android clears
+  the clipboard. A keyboard that keeps its own history of what was
+  copied can keep a copy that Sync cannot reach. Sync puts nothing
   else there. The step
   that shows the setup code, and the dialog that shows a device code,
   block screenshots and the recent-apps preview.

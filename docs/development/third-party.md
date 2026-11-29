@@ -7,7 +7,7 @@ and its notice.
   that ships in the release APK of Water `1.0.2`, of Reminders `1.0.1`,
   of Tasks `1.0.0` and of Notes `1.0.0`, and the screen that shows it
   in each app. Also for Sync, which is not released: its release APK
-  as built from `main`, and its screen.
+  of `1.0.0-alpha.1`, and its screen.
   [How to check again](#how-to-check-again) says how to keep it right.
 - The project's own licences are in
   [ADR 0018](../adr/0018-licences.md).
@@ -453,7 +453,7 @@ SHA-256.
 
 ### What the APK of Sync holds
 
-As built from `main`, before its first release: the 110 modules on the
+Version `1.0.0-alpha.1`, before its first release: the 110 modules on the
 class path, one dex file with classes of the seven parts and of none of
 the seven libraries that R8 removes, no class of Room or SQLite, no
 Google Play services, no `WebView`, no native library, 54 files

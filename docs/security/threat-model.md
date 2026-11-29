@@ -1407,6 +1407,8 @@ Status: **Partly met.**
   - The word screens block screenshots, screen recording and the
     recent-apps picture.
   - While the app lock is on, the app is blank in recent apps.
+  - Sync's setup code step, and its dialog that shows the code of **Add
+    a device**, block them while they show.
   - Other screens block screenshots only with "Hide in recent apps and
     block screenshots", which is off by default.
 - MASWE-0039, overlays (MASTG-TEST-0340). Met on the screens of
@@ -1437,7 +1439,10 @@ Status: **Partly met.**
       elsewhere (`FLAG_WINDOW_IS_PARTIALLY_OBSCURED`). That would refuse
       taps whenever a video in picture-in-picture overlaps the screen.
 - MASWE-0040, accessibility services. Met on the screens of
-  `core/security`, as above.
+  `core/security`, as above, and on Sync's two code screens.
+  - Sync's setup code step and its dialog of a device code ignore a tap
+    under another app's window. So Android also keeps them from
+    accessibility services that are not accessibility tools.
   - The eight screens and their four dialogs speak only to accessibility services that declare themselves
     accessibility tools. Other services can neither read them nor act on
     them. From Android 16, their gestures are blocked too.
@@ -1781,7 +1786,7 @@ The handover between apps:
 Sync:
 
 10. The protocol. The server is built, and so is what each data app
-    does (`core/sync-client`), and the Sync app without its screens. No
+    does (`core/sync-client`), and the Sync app. No
     data app uses it yet: the content provider of each data app is
     designed and not built
     ([sync-protocol.md](../architecture/sync-protocol.md),

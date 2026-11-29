@@ -62,8 +62,11 @@ only what that server cannot read, and holds no data of its own.
 ### The join steps
 
 Sync opens here until the phone has joined. Each step has a top bar and
-Back to the step before. Back from the first leaves the app. Back to
-step 1 cancels the join: one write sets `stage` 0 and drops the values
+Back to the step before. Back from the first leaves the app. While a
+step's work goes, such as a call to the server or the making of a key,
+the step shows no Back and the Back key does nothing: the step stays.
+Step 2 is the one exception: there Back cancels the check of the
+address. Back to step 1 cancels the join: one write sets `stage` 0 and drops the values
 of the join and `setupCode`, then the device key and the name key are
 deleted. A join left at `stage` 1 for a day is cancelled in the same
 way at the next start of Sync. A join at `stage` 2 never is: the next
@@ -72,8 +75,8 @@ start first asks `heads` ([Stopped between two writes](#stopped-between-two-writ
 The secret in the Worker outlives a cancel. So from the moment a setup
 code first shows, `deleteSetupCode` holds that server's address, and no
 cancel, no one-day rule and no other server takes it out. For each
-address a line shows with **Done**: on step 1 before the phone joins,
-and on Apps after it. "Delete the secret SETUP_CODE of the Worker at
+address a line shows with **Done**, under the header "Setup codes": on
+step 1 before the phone joins, and on Apps after it. "Delete the secret SETUP_CODE of the Worker at
 sync.example.workers.dev in the Cloudflare dashboard, so that no one can
 use it." Only its **Done** takes the address out.
 
@@ -102,7 +105,11 @@ use it." Only its **Done** takes the address out.
    device."; and **A setup code in the Cloudflare dashboard**, "For the
    first device, or when none of your devices has joined." A server with
    no account has only the second, under "This server has no devices
-   yet."
+   yet." After Android ended Sync, which keeps no answer of `info`,
+   step 3 asks `info` again before it shows its rows, with "Asking the
+   server". It fails with the lines of step 2 and **Try again**. A server
+   that answers with another server ID sends the join back to step 2,
+   with the address filled in.
 4. **Code from another device.** One field, "Code". **Next** goes to
    step 6. A wrong one: "Enter the 8 characters of the code."
 5. **Setup code.** Sync makes a code and stores it before it shows it:
@@ -110,7 +117,8 @@ use it." Only its **Done** takes the address out.
    "Save this code as a secret of your Worker, named SETUP_CODE, with no
    spaces. Then come back here." **Copy** puts it on the clipboard,
    marked sensitive. **Continue** goes to step 6. The screen blocks
-   screenshots and the recent-apps preview.
+   screenshots and the recent-apps preview. While the code is made:
+   "Making the code".
 6. **Allow it in an app with your recovery key.** "An app that keeps
    your recovery key signs that this phone may join. Sync never sees
    your words." Sync makes the device key here, if this join has none.
@@ -119,13 +127,16 @@ use it." Only its **Done** takes the address out.
    lists them: **Continue in Water**, with "Key b19d376f" under it. With
    no keeper: "No app on this phone keeps your recovery key. Enter the
    words in one of your apps.", and **Enter the words in Water** for each
-   data app that has its keys from a recovery key. That app takes only
+   data app that has its keys from a recovery key, also with its "Key
+   b19d376f". That app takes only
    the 24 words of its own key: "These words are for another recovery
    key." For each data app that gave no answer, a version older than
    this step or one that Android holds stopped, a line with no button:
    "Water did not answer. Update Water, or open it once, then try
    again." With no data app that has keys: "Install an app of
-   shkriuss.app and set up its recovery key first."
+   shkriuss.app and set up its recovery key first." With either, **Try
+   again** asks the apps again. While the key is made and the apps are
+   asked: "Making a key for this phone".
 
    A button opens that app's handover screen in the mode "Sign a device"
    ([crypto-design.md](../../security/crypto-design.md#the-handover-format-version-2)).
@@ -148,8 +159,14 @@ use it." Only its **Done** takes the address out.
    | `05`, `01` | The lines of step 2 |
    | `06` | The join is cancelled, and step 2 says the server was closed. No more requests go to it. |
    | `03` | The key was removed: Sync deletes it, and the join goes back to step 6 with a new key. |
-   | `04` twice | "The server refused this phone. Try again later." |
+   | `04` twice | "The server refused this phone. Try again later.", with no button |
    | No answer | "Could not reach the server." **Try again** sends the same `enrol`, or goes back to step 6 when the statement is older than 10 minutes. |
+
+   Once an answer failed, Back goes to step 6, to sign again. A device
+   code Sync still holds goes with it; one it lost, as after Android
+   ended Sync, is typed again at step 4. A keeper's answer that reaches
+   Sync more than 10 minutes after it signed goes back to step 6, and
+   nothing is sent.
 
 8. **Delete the setup code.** "This phone has joined. Now delete the
    secret SETUP_CODE of your Worker in the Cloudflare dashboard, so that
@@ -169,7 +186,9 @@ use it." Only its **Done** takes the address out.
    check ([sync-protocol.md](../../architecture/sync-protocol.md#no-permission-of-our-own)),
    by name in the phone's language order, ties by package name. An app
    `app.shkriuss.<name>` with a handover screen that fails only the
-   comparison of certificates gets a row too, and is never called.
+   comparison of certificates gets a row too, and is never called. Its
+   row is named after `<name>`, as "Water" for `app.shkriuss.water`, not
+   by the name the app gives itself.
    When Apps comes to the front, Sync asks each data app that a run is
    not serving for its `status`, a call on the phone with no network,
    and the rows show what it gives.
@@ -223,14 +242,16 @@ data app's `streams` say at the next run.
 1. Top bar: "Devices". Sync reads
    [`devices`](../../architecture/sync-protocol.md#devices) when the
    screen comes to the front, unless the screen shows a list read less
-   than a minute ago. `ShkLoadingState` until a list is there. After a
-   failed read, a list the screen shows stays, with "Could not read the
-   list of devices."
+   than a minute ago. `ShkLoadingState`, "Reading the list of devices",
+   until a list is there. When the first read fails: "Could not read
+   the list of devices.", with **Try again**. After a failed read, a
+   list the screen shows stays, with "Could not read the list of
+   devices."
 2. Only devices that are in: this phone first, then the others by name
    in the phone's language order, ties by when added, then device ID.
    A row: the name, or "A device with a name this phone cannot read",
    and under it "This phone · Added 16 Nov 2026" or "Added 2 Oct 2026 ·
-   Last seen 14 Nov".
+   Last seen 14 Nov", or "Added 2 Oct 2026" for a device never seen.
 3. A floating button, **Add a device**, asks "Show a code to add a
    device?", "Anyone who has your recovery words and sees this code in
    the next 10 minutes can add a device.", with **Show the code** and
@@ -268,10 +289,10 @@ data app's `streams` say at the next run.
 | About | Version, Licences | As in Water | As in Water |
 
 Sync sets `closing` before it sends `account/delete`. The answer `00`,
-or a later `06` while `closing` is set, ends the close: "The server is
-closed. Now delete the Worker, its database and its bucket in the
-Cloudflare dashboard. That removes your data from the server.", with
-**OK**. `closing` stays until **OK**, so the dialog shows again at the
+or a later `06` while `closing` is set, ends the close: a dialog, "The
+server is closed", "Now delete the Worker, its database and its bucket
+in the Cloudflare dashboard. That removes your data from the server.",
+with **OK**. `closing` stays until **OK**, so the dialog shows again at the
 next start until it is read. A close that gets no answer, or that Sync
 stops before its request leaves, keeps `closing` on a joined phone:
 each start of Sync sends `account/delete` again, for the same join,
@@ -299,7 +320,7 @@ The device line on Apps shows the first that applies, as the protocol's
 | A fault (`04` twice, an answer that breaks its layout or a limit, except `info`'s three limits, or more removed devices than Sync keeps). `fault` is set. | "Sync has a fault: the server refused a request." | **Try again** | A request passes, which clears `fault`. The next run tries. |
 | The day's limit (`07 02`, or Cloudflare's) | "The server's limit for today is used. Sync goes on at 04:00." | | 00:00 UTC |
 | Full (`08`) | "The server is full. Changes wait on this phone. The self-hosting guide says what to do." | **Try again** | A batch is stored. Fetching goes on. Sending is tried once a day and on **Try again**. |
-| Three failed runs in a row | "Could not reach the server since 14:05. Sync tries every 4 hours." | **Try again** | A run works |
+| Three failed runs in a row | "Could not reach the server since 14:05. Sync tries every 4 hours.", or with no sync yet "Could not reach the server. Sync tries every 4 hours." | **Try again** | A run works |
 | Put back ([`heads`](../../architecture/sync-protocol.md#heads), point 5) | "The server was put back to an earlier time. Check the list of devices." | **Devices** | Devices shows a list read after the put-back was found |
 
 1. Another epoch (`0B`) is no problem: every data app compares
@@ -573,11 +594,16 @@ As in Water, and:
    not at each step of a transfer.
 2. A row is one item: "Water, sending files, 120 megabytes of 1.2
    gigabytes, 12 records skipped", or "Pixel 9 Pro, this phone, added
-   16 November 2026". Its action: "Show details".
+   16 November 2026", or "…, last seen 14 November 2026". Dates are read
+   in full words. Its action: "Show details".
 3. A code is read one character at a time: "A, B, C, D, 2, 3, 4, 5".
    The gaps are not read. **Copy** says "Copy the setup code".
 4. The title of each join step, the section Apps and the sections of
-   Settings are headings. A field's error is read when it shows.
+   Settings are headings. A field's error is read when it shows, and so
+   is a line under a step's buttons, or one that says the step waits,
+   once and politely.
+5. Each **Done** beside a line to delete a setup code says its address:
+   "Done for sync.example.workers.dev".
 
 ## Changes to shared modules
 
