@@ -178,6 +178,19 @@ class FirstNeedTest {
     }
 
     @Test
+    fun syncWithNoRecoveryKeyOffersTheWordsFirst() {
+        tap(SYNC)
+
+        compose.onNodeWithText(text(R.string.sec_first_need_set_up_title)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_first_need_sync_text)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_first_need_other_app)).assertExists()
+        // Stacked, the main button is on top: the words come before a new key.
+        val haveOne = compose.onNode(hasText(text(R.string.sec_first_need_have_one)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        val create = compose.onNode(hasText(text(R.string.sec_first_need_create)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        assertTrue("I already have one comes before Create", haveOne.top < create.top || (haveOne.top == create.top && haveOne.left > create.left))
+    }
+
+    @Test
     fun aRestoreWithNoRecoveryKeyOffersOnlyToEnterTheWords() {
         tap(RESTORE)
 
@@ -321,10 +334,11 @@ class FirstNeedTest {
         const val BACKUP = "Start a backup"
         const val RESTORE = "Start a restore"
         const val APP_LOCK = "Start the app lock"
+        const val SYNC = "Turn on sync"
     }
 }
 
-/** A screen of an app with three buttons that each need the recovery key, inside the gate. */
+/** A screen of an app with four buttons that each need the recovery key, inside the gate. */
 class FirstNeedScreen : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -337,6 +351,7 @@ class FirstNeedScreen : ComponentActivity() {
                         ShkFilledButton("Start a backup", { firstNeed.start(RecoveryKeyNeed.BACKUP) })
                         ShkFilledButton("Start a restore", { firstNeed.start(RecoveryKeyNeed.RESTORE) })
                         ShkFilledButton("Start the app lock", { firstNeed.start(RecoveryKeyNeed.APP_LOCK) })
+                        ShkFilledButton("Turn on sync", { firstNeed.start(RecoveryKeyNeed.SYNC) })
                     }
                 }
             }

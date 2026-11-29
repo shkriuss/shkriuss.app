@@ -331,8 +331,17 @@ internal fun FirstNeedDialogView(
                     else -> R.string.sec_first_need_sync_text
                 },
             )
-            confirm = ShkDialogAction(stringResource(R.string.sec_first_need_create), onCreate, closesDialog = false)
-            other = ShkDialogAction(stringResource(R.string.sec_first_need_have_one), onEnter, closesDialog = false)
+            val create = ShkDialogAction(stringResource(R.string.sec_first_need_create), onCreate, closesDialog = false)
+            val haveOne = ShkDialogAction(stringResource(R.string.sec_first_need_have_one), onEnter, closesDialog = false)
+            // For sync, the words come first: every phone that syncs needs the same, and a new key here would never sync
+            // with a server that uses the words of another phone (the owner's decision).
+            if (form == FirstNeedForm.SET_UP_FOR_SYNC) {
+                confirm = haveOne
+                other = create
+            } else {
+                confirm = create
+                other = haveOne
+            }
             dismiss = ShkDialogAction(stringResource(R.string.sec_first_need_not_now), {})
             otherApp = stringResource(R.string.sec_first_need_other_app)
         }

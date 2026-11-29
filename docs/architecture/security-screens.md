@@ -102,7 +102,7 @@ What it does:
 
    | Form | Title | Buttons |
    |---|---|---|
-   | A backup, the app lock, or sync | "Set up your recovery key first", with one sentence on why, which differs for the three, and under it: "If another shkriuss app already has your recovery key, tap I already have one and enter the same words." | **Create a recovery key**, **I already have one**, **Not now**. With a keeper on the phone, also **Get the keys from Water**, one for each keeper. |
+   | A backup, the app lock, or sync | "Set up your recovery key first", with one sentence on why, which differs for the three, and under it: "If another shkriuss app already has your recovery key, tap I already have one and enter the same words." | **Create a recovery key**, **I already have one**, **Not now**. For sync, **I already have one** comes first (the owner's decision): every phone that syncs needs the same words. With a keeper on the phone, also **Get the keys from Water**, one for each keeper. |
    | A restore | "Enter your recovery key first" | **Enter the words**, **Cancel**. There is no "create": a new key cannot open an old backup. With a keeper on the phone, also **Get the keys from Water**. |
    | A setup that stopped, whatever was started | "Finish your recovery key" | **Open the security screen**, **Not now** |
 

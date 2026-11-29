@@ -1022,6 +1022,10 @@ recovery key:
      (`SecurityScreens.enterIntent`). For example, words you made in
      another app of the suite, or on your old phone.
    - **Not now**: closes the dialog.
+   - For sync, **I already have one** comes first and **Create a
+     recovery key** second: every phone that syncs needs the same
+     words, and a new key would not sync with a server that uses the
+     words of another phone (owner's decision).
 3. When another app of the suite keeps a recovery key on this phone,
    the dialog also says: "Another app of the suite keeps a recovery key
    on this phone. This app can get its own keys from it, with no words
@@ -1531,7 +1535,7 @@ The owner's decisions on this page. Each is built into the page above.
 | Buttons on a reminder | **Drank** with the first quick amount, and **Later** for 15 minutes. The owner asked for rules on the app lock, the lock screen, the amount and undo, for every later app ([Buttons on a reminder](#buttons-on-a-reminder), [ADR 0034](../../adr/0034-notification-buttons.md)). |
 | Missed reminders | Skipped. Never shown late. |
 | Reminder settings and sync | Reminder settings are a record, so with sync they reach every device, and every device reminds. No setting is per device ([ADR 0009](../../adr/0009-sync-protocol-and-server.md), point 25; [Open](#open), item 6). |
-| Sync in Water | The section is written into this page together with the code. One **Sync** section in Settings: a switch, one line from Sync's `state` and Water's own `status`, and **Open Sync**. With no recovery key, the switch opens the first-need dialog. No screen of its own: **Compare everything** and the counts stay in the Sync app ([Sync](#sync)). |
+| Sync in Water | The section is written into this page together with the code. One **Sync** section in Settings: a switch, one line from Sync's `state` and Water's own tables, and **Open Sync**. With no recovery key, the switch opens the first-need dialog, whose form for sync offers **I already have one** first ([What you see at that moment](#what-you-see-at-that-moment)). No screen of its own: **Compare everything** and the counts stay in the Sync app ([Sync](#sync)). Assumptions 19 to 25 accepted as written. |
 | The decision records and the assumptions | [ADR 0034](../../adr/0034-notification-buttons.md), [ADR 0035](../../adr/0035-recovery-key-when-first-needed.md) and [ADR 0036](../../adr/0036-app-settings-as-records.md) accepted. The 18 [assumptions](#assumptions) accepted as written. |
 | The file key move | Water may finish a pending move at once only because it stores no files. A later version that stores files must take this call out first, or files sealed with the old key are lost. The spec says so under [Files](#files), and the code carries the same warning as a comment on that call. |
 | A drink while a snooze is set | A snooze holds only while the press of **Later** is still the latest of the four. A drink timed at or after the press ends it; a drink entered with an earlier time does not. Rule 3 and two rows of [the table](#when-the-next-reminder-comes) say so. |
@@ -1544,8 +1548,8 @@ The owner's decisions on this page. Each is built into the page above.
 ## Assumptions
 
 Choices this page made without a decision by the owner on that point.
-The owner accepted 1 to 18 as written. 19 to 25 came with sync and wait
-for the owner. A later reader may still object to each one.
+The owner accepted them as written. A later reader may still object to
+each one.
 
 1. Three destinations: Today, History, Settings.
 2. Defaults: goal 2,000 ml, quick amounts 150, 250 and 500 ml,
