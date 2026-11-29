@@ -52,7 +52,7 @@ fun SyncScreens(models: SyncModels, versionName: String, sign: (DeviceJoinReques
     val zone = remember(clock.now, front) { models.parts.zone() }
     val format = rememberSyncFormat(zone)
     val top by models.top.collectAsState()
-    TakeSetupCodeBackEachReturn(top, leftSinceTop = { models.leftSinceTop })
+    TakeSetupCodeBackEachReturn(top, leftSinceTop = { models.leftSinceTop }, relaunch = models.relaunch)
     val joining = state.stage == Stage.NOT_JOINED || state.stage == Stage.JOINING || state.stage == Stage.ENROL_SENT ||
         join.step == JoinStep.DELETE_SETUP_CODE
     if (joining) {

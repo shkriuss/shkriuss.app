@@ -10,14 +10,11 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.first
 
 /**
@@ -69,15 +66,14 @@ object SetupCodeClip {
  * ([leftSinceTop]).
  */
 @Composable
-internal fun TakeSetupCodeBackEachReturn(top: Int, leftSinceTop: () -> Boolean) {
+internal fun TakeSetupCodeBackEachReturn(top: Int, leftSinceTop: () -> Boolean, relaunch: RelaunchMark) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
     val window = LocalWindowInfo.current
-    var newConfiguration by rememberSaveable { mutableStateOf(false) }
     DisposableEffect(activity) {
         val observer = LifecycleEventObserver { _, event ->
             // Only a new configuration while Sync was in front: once the user left for another app, as in a split
             // screen where both apps start again, the next return to Sync is a return like any other.
-            if (event == Lifecycle.Event.ON_STOP) newConfiguration = activity.isChangingConfigurations && !leftSinceTop()
+            if (event == Lifecycle.Event.ON_STOP) relaunch.newConfiguration = activity.isChangingConfigurations && !leftSinceTop()
         }
         activity.lifecycle.addObserver(observer)
         onDispose { activity.lifecycle.removeObserver(observer) }
@@ -85,13 +81,24 @@ internal fun TakeSetupCodeBackEachReturn(top: Int, leftSinceTop: () -> Boolean) 
     LaunchedEffect(top) {
         // Not yet in front.
         if (top == 0) return@LaunchedEffect
-        if (newConfiguration) {
-            newConfiguration = false
+        if (relaunch.newConfiguration) {
+            relaunch.newConfiguration = false
             return@LaunchedEffect
         }
         snapshotFlow { window.isWindowFocused }.first { it }
         SetupCodeClip.takeBack(activity)
     }
+}
+
+/**
+ * That the activity stopped for a new configuration while Sync was in
+ * front: the next return is that same screen started again, not the user
+ * coming back. A ViewModel, so that it lives through the new configuration
+ * and no longer: a new process of Sync, after Android ended it, always
+ * takes the code back.
+ */
+internal class RelaunchMark : ViewModel() {
+    var newConfiguration = false
 }
 
 /** Takes the setup code back when the step that shows it is left, but not for a new configuration. */

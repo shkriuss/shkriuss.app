@@ -32,6 +32,7 @@ class SyncModels(owner: ViewModelStoreOwner, val services: SyncServices, val par
             initializer { AppsViewModel(services) }
             initializer { DevicesViewModel(services) }
             initializer { SyncSettingsViewModel(services) }
+            initializer { RelaunchMark() }
         },
     )
 
@@ -46,6 +47,9 @@ class SyncModels(owner: ViewModelStoreOwner, val services: SyncServices, val par
 
     /** Settings. */
     val settings: SyncSettingsViewModel = provider[SyncSettingsViewModel::class.java]
+
+    /** Whether the activity stopped for a new configuration while Sync was in front: kept in memory only. */
+    internal val relaunch: RelaunchMark = provider[RelaunchMark::class.java]
 
     private val fronts = MutableStateFlow(0)
 
