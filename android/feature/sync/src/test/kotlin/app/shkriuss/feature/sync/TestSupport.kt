@@ -152,17 +152,26 @@ internal class FakeScheduler : Scheduler {
     var cancels = 0
     var refuse = false
 
+    /** What was asked, in order: "soon" and "cancel". */
+    val events = java.util.Collections.synchronizedList(mutableListOf<String>())
+
+    /** Runs at each [runSoon], before it is counted: a test makes a stop come just then. */
+    var onRunSoon: () -> Unit = {}
+
     override fun schedulePeriodic() {
         periodic++
     }
 
     override fun runSoon(asked: Boolean): Boolean {
+        onRunSoon()
         soon += asked
+        events += "soon"
         return !refuse
     }
 
     override fun cancel() {
         cancels++
+        events += "cancel"
     }
 }
 

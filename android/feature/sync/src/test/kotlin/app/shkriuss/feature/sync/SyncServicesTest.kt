@@ -20,6 +20,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import kotlin.concurrent.thread
 
 /**
  * What Sync does at each start, what its own courier provider answers, and
@@ -334,6 +335,26 @@ class SyncServicesTest {
         while (queued.isNotEmpty()) queued.removeFirst().run()
         assertEquals("the new join is kept", joining, store.now())
         assertTrue(server.paths().none { it == "/v1/info" })
+    }
+
+    @Test
+    fun aStopThatComesWithAPokeCancelsTheJobThePokeAskedFor() {
+        store.update { joinedState(keys, server, clock) }
+        // A run finds this phone removed just as Water pokes: the stop writes, then cancels the jobs.
+        var stop: Thread? = null
+        scheduler.onRunSoon = {
+            scheduler.onRunSoon = {}
+            val stopping = thread {
+                store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+                scheduler.cancel()
+            }
+            stop = stopping
+            // A stop that waits for the store comes after this job, and cancels it.
+            stopping.join(300)
+        }
+        call(Courier.POKE)
+        stop!!.join()
+        assertEquals("the poke's job does not outlive the stop", "cancel", scheduler.events.last())
     }
 
     @Test

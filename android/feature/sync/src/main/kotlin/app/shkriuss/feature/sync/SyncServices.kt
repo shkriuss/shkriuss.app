@@ -185,16 +185,17 @@ class SyncServices(
      * Asks for a run soon while this phone is joined, and with [madeIn],
      * in the join of [madeIn], under the store's lock: a stop or a Leave,
      * which cancel the jobs after their write, come before this or after
-     * it, never in between. False if Android refused the run; null when
-     * nothing was asked for.
+     * it, never in between. [asked] as [Scheduler.runSoon] takes it: false
+     * for a poke. False if Android refused the run; null when nothing was
+     * asked for.
      */
-    private fun runSoonWhileJoined(madeIn: SyncState? = null): Boolean? {
-        var asked: Boolean? = null
+    private fun runSoonWhileJoined(madeIn: SyncState? = null, asked: Boolean = true): Boolean? {
+        var taken: Boolean? = null
         store.update {
-            if (it.stage == Stage.JOINED && (madeIn == null || it.isSameDeviceAs(madeIn))) asked = scheduler.runSoon(asked = true)
+            if (it.stage == Stage.JOINED && (madeIn == null || it.isSameDeviceAs(madeIn))) taken = scheduler.runSoon(asked)
             it
         }
-        return asked
+        return taken
     }
 
     /**
@@ -327,15 +328,18 @@ class SyncServices(
         }
     }
 
-    /** A poke starts no network call by itself: it marks the app and asks Android for a run soon. A lost poke loses nothing. */
+    /**
+     * A poke starts no network call by itself: it marks the app and asks
+     * Android for a run soon, both only while the phone is joined, under the
+     * store's lock, as **Sync now** does. A lost poke loses nothing.
+     */
     private fun poke(app: AppName) {
-        if (store.now().stage != Stage.JOINED) return
         try {
-            store.update { state -> state.withApp(app.value) { it.copy(poked = true) } }
+            store.update { state -> if (state.stage != Stage.JOINED) state else state.withApp(app.value) { it.copy(poked = true) } }
         } catch (_: CouldNotSaveException) {
             // The daily status of every app finds what the poke was for.
         }
-        scheduler.runSoon(asked = false)
+        runSoonWhileJoined(asked = false)
     }
 
     companion object {

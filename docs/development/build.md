@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 355 tests. They use real keys
+- `feature/sync` has 16 test classes with 356 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -943,8 +943,9 @@ second build must write the same mapping file, or the release stops. See
     from an app whose name is too long, which get nothing, the
     problems in their order, and answers that come after a Leave, also
     of a second Leave, which write nothing. Also a keeper's answer older
-    than 10 minutes, which is not sent, and `info` again for step 3,
-    which writes nothing.
+    than 10 minutes, which is not sent, `info` again for step 3, which
+    writes nothing, and a poke at the moment of a stop, whose job the
+    stop cancels.
   - `SyncStateStoreTest` and `ServerAddressTest`: every stored value and
     its limits, one write for one step, a write that fails after Android
     took it into its map, and the address rules.
