@@ -206,6 +206,30 @@ class DevicesViewModelTest {
     }
 
     @Test
+    fun deviceActionsGoOnlyInTheJoinTheyWerePressedIn() {
+        twoDevices()
+        val queued = ArrayDeque<Runnable>()
+        val model = DevicesViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher()) { waitEnds.receive() }
+        // Each press waits for the work thread. Before it runs, the phone left and joined again, as another device.
+        model.remove(syncId(9))
+        sync.joined()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        model.openRename("Pixel 9 Pro")
+        model.rename("Tablet")
+        sync.joined()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        model.leave(anyway = false)
+        val joinedAgain = sync.joined()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertTrue(sync.server.paths().none { it == "/v1/devices/remove" || it == "/v1/devices/name" })
+        assertTrue(sync.store.now().removed.isEmpty())
+        assertEquals("the new join is not forgotten", joinedAgain, sync.store.now())
+    }
+
+    @Test
     fun removeTwiceRemovesOnce() {
         twoDevices()
         val queued = ArrayDeque<Runnable>()

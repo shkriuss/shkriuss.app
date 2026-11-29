@@ -136,10 +136,13 @@ class SyncDevices(
         )
     }
 
-    /** **Rename**: seals [name], sends `devices/name`, then stores the name and the revision. */
-    fun rename(name: String): DeviceAnswer<Unit> {
+    /**
+     * **Rename**: seals [name], sends `devices/name`, then stores the name
+     * and the revision. Only in [madeIn], the join it was pressed in.
+     */
+    fun rename(name: String, madeIn: SyncState): DeviceAnswer<Unit> {
         require(DeviceNames.isValid(name)) { "Not a name a device can have" }
-        return withSession { session ->
+        return withSession(madeIn) { session ->
             val sealed = keys.sealName(session.key.deviceId, name)
             val revision = SyncRun.valueOf(server.renameDevice(session, sealed))
             store.update { if (it.isJoinedWith(session)) it.copy(name = name, revision = keptRevision(it, revision)) else it }
@@ -149,14 +152,13 @@ class SyncDevices(
     /**
      * **Remove** another device: its ID goes into `removed` before the
      * request, so a request that did not arrive is made again. The ID and
-     * the request are for the join this Remove was made in: after a Leave
-     * or a new join, nothing is marked and nothing is sent.
+     * the request are for [madeIn], the join this Remove was pressed in:
+     * after a Leave or a new join, nothing is marked and nothing is sent.
      */
-    fun remove(id: SyncId): DeviceAnswer<Unit> {
-        val state = store.now()
-        if (id == state.deviceId) return DeviceAnswer.Problem
+    fun remove(id: SyncId, madeIn: SyncState): DeviceAnswer<Unit> {
+        if (id == madeIn.deviceId) return DeviceAnswer.Problem
         return try {
-            withSession<Unit>(madeIn = state) { session ->
+            withSession<Unit>(madeIn = madeIn) { session ->
                 // The limit is checked in the write itself, so that an ID that another write added meanwhile counts too.
                 var full = false
                 val marked = store.update {
@@ -188,14 +190,18 @@ class SyncDevices(
      * server's values go, then the keys. With [anyway], after "Could not
      * reach the server", the request is not made. A Leave waits for a
      * close whose request is on its way: that request could still close
-     * the server after the Leave.
+     * the server after the Leave. Only in [madeIn], the join it was pressed
+     * in: after a new join meanwhile, nothing is sent and nothing is
+     * forgotten.
      */
-    fun leave(anyway: Boolean): DeviceAnswer<Unit> = synchronized(joinLock) { leaveLocked(anyway) }
+    fun leave(anyway: Boolean, madeIn: SyncState): DeviceAnswer<Unit> = synchronized(joinLock) { leaveLocked(anyway, madeIn) }
 
-    private fun leaveLocked(anyway: Boolean): DeviceAnswer<Unit> {
+    private fun leaveLocked(anyway: Boolean, madeIn: SyncState): DeviceAnswer<Unit> {
         val before = store.now()
+        // The same server and device key, whatever the stage: a close that ended while this Leave waited still lets it leave.
+        if (!before.isSameServerAndKeyAs(madeIn)) return DeviceAnswer.Problem
         if (!anyway) {
-            val removed = withSession { session -> SyncRun.valueOf(server.removeDevice(session, session.key.deviceId.toSyncId())) }
+            val removed = withSession(madeIn) { session -> SyncRun.valueOf(server.removeDevice(session, session.key.deviceId.toSyncId())) }
             if (removed is DeviceAnswer.Unreachable || removed is DeviceAnswer.NotSaved) return removed
         }
         return try {

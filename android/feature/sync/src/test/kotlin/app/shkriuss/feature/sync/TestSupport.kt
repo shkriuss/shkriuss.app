@@ -399,6 +399,9 @@ internal class FakeDataApp(val name: String) {
     /** Runs once, at the next `status`, before the answer: a test makes the user act while a run goes. */
     var onStatus: () -> Unit = {}
 
+    /** Runs once, at the next `status`, after its answer is made and before it is given: an answer on its way while the user acts. */
+    var afterStatus: () -> Unit = {}
+
     /** Runs once, at the next `export`, before the answer. */
     var onExport: () -> Unit = {}
 
@@ -526,7 +529,12 @@ internal class FakeCouriers(vararg apps: FakeDataApp) : Couriers {
 
     override fun find(): CourierApps = CourierApps(apps.map { it.app }, signedOtherwise)
 
-    override fun status(app: CourierApp, context: CourierContext) = answer(app, "status") { status(context) }
+    override fun status(app: CourierApp, context: CourierContext) = answer(app, "status") { status(context) }.also {
+        val fake = of(app)
+        val hook = fake.afterStatus
+        fake.afterStatus = {}
+        hook()
+    }
 
     override fun compare(app: CourierApp, context: CourierContext) = answer(app, "compare") { comparison = ComparisonState.FETCHING }
 

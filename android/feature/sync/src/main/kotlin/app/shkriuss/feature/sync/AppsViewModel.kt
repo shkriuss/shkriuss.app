@@ -153,6 +153,9 @@ class AppsViewModel(
     /** [comparing]: the apps whose `compare` goes, until their next `status` is in. */
     private data class Flags(val runRefused: Boolean = false, val notSaved: Boolean = false, val comparing: Set<String> = emptySet())
 
+    /** The `status` asks of each app, so that an answer older than the one shown is dropped. */
+    private val statusAsks = StatusAsks()
+
     /** One refresh at a time. One asked for while one goes runs after it, once. */
     private var refreshing = false
     private var again = false
@@ -245,8 +248,29 @@ class AppsViewModel(
      */
     private fun askStatus(app: CourierApp) {
         val asked = joinNow()
+        val number = statusAsks.start(app.packageName)
         val answer = services.statusOf(app)
-        if (joinNow() == asked) record(app.packageName, answer, asked)
+        // An answer that took longer than a later ask's, such as the one right after Compare, is of before it: dropped.
+        synchronized(statusAsks) {
+            if (joinNow() == asked && statusAsks.take(app.packageName, number)) record(app.packageName, answer, asked)
+        }
+    }
+
+    /** The `status` asks of each app, numbered in the order they start, and the latest whose answer a row shows. */
+    private class StatusAsks {
+        private val started = mutableMapOf<String, Long>()
+        private val shown = mutableMapOf<String, Long>()
+
+        @Synchronized
+        fun start(app: String): Long = ((started[app] ?: 0L) + 1).also { started[app] = it }
+
+        /** True when no later ask of [app] has its answer shown: the answer of ask [number] is then the one shown. */
+        @Synchronized
+        fun take(app: String, number: Long): Boolean {
+            if (number < (shown[app] ?: 0L)) return false
+            shown[app] = number
+            return true
+        }
     }
 
     /** The server ID and device ID of the join stored now. */

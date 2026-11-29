@@ -314,6 +314,30 @@ class AppsViewModelTest {
     }
 
     @Test
+    fun aStatusAnswerOlderThanACompareIsDropped() {
+        sync.joined()
+        val queued = ArrayDeque<Runnable>()
+        val model = AppsViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher()) { awaitCancellation() }
+        model.refresh()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertTrue(model.state.value.rows!!.single { it.app == water.app }.canCompare)
+        // Apps comes to the front again. Water's answer is on its way when the user presses Compare on the row shown,
+        // and the compare and the status after it end first.
+        water.afterStatus = {
+            model.compare(water.app)
+            queued.removeFirst().run()
+        }
+        model.refresh()
+        queued.removeFirst().run()
+        sync.idle()
+        assertEquals(1, water.calls.count { it == "compare" })
+        val row = model.state.value.rows!!.single { it.app == water.app }
+        assertEquals("the older answer is dropped", AppLine.Comparing, row.line)
+        assertFalse("not offered while the comparison runs", row.canCompare)
+    }
+
+    @Test
     fun aCompareThatAStopOvertookReachesNoApp() {
         sync.joined()
         val queued = ArrayDeque<Runnable>()
