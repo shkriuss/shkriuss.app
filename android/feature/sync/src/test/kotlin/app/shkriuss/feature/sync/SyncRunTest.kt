@@ -460,7 +460,8 @@ class SyncRunTest {
         joined()
         server.revision = 5
         run()
-        assertNotNull(store.now().devicesAt)
+        val earlier = store.now().devicesAt
+        assertNotNull(earlier)
         val sync = keys.sync.crypto.sync
         val devices = SyncDevices(store, SyncServer(server, sync, clock), sync, scheduler, ProblemWriter(store, sync, scheduler, clock), clock)
 
@@ -469,12 +470,31 @@ class SyncRunTest {
         server.answerNext("/v1/devices", HttpResult.NoAnswer)
         run()
         assertTrue(store.now().putBack)
-        devices.putBackSeen()
+        devices.putBackSeen(earlier)
         assertTrue("only a list read before the put-back was found", store.now().putBack)
 
-        assertTrue(devices.list("?") is DeviceAnswer.Done)
-        devices.putBackSeen()
+        val read = (devices.list("?") as DeviceAnswer.Done).value
+        devices.putBackSeen(read.readAt)
         assertFalse(store.now().putBack)
+    }
+
+    @Test
+    fun aListThatDevicesReadBeforeALaterPutBackDoesNotClearIt() {
+        joined()
+        server.revision = 5
+        run()
+        val sync = keys.sync.crypto.sync
+        val devices = SyncDevices(store, SyncServer(server, sync, clock), sync, scheduler, ProblemWriter(store, sync, scheduler, clock), clock)
+        val read = (devices.list("?") as DeviceAnswer.Done).value
+
+        // Before Devices shows that list, a run finds a put-back and reads the list itself.
+        clock.advanceBy(1_000)
+        server.revision = 3
+        run()
+        assertTrue(store.now().putBack)
+        assertNotNull(store.now().devicesAt)
+        devices.putBackSeen(read.readAt)
+        assertTrue("Devices showed no list read after it", store.now().putBack)
     }
 
     @Test

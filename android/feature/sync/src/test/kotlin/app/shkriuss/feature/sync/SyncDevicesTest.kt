@@ -46,7 +46,7 @@ class SyncDevicesTest {
         joined()
         server.devices += FakeDevice(syncId(8), ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60) { 1 })
         server.devices += FakeDevice(syncId(9), ByteArray(65), removed = true, addedAt = 3, sealedName = ByteArray(60) { 2 })
-        val rows = (devices.list(UNREADABLE) as DeviceAnswer.Done).value
+        val rows = (devices.list(UNREADABLE) as DeviceAnswer.Done).value.rows
         assertEquals(2, rows.size)
         val own = rows.single { it.thisPhone }
         assertEquals("Pixel 9 Pro", own.name)
@@ -349,7 +349,7 @@ class SyncDevicesTest {
             sealedName = name?.let { sync.sealName(DeviceId.ofBytes(id(id))!!, it) } ?: ByteArray(60),
         )
         server.devices += listOf(named(0x20, "Tablet", 5), named(0x21, "anna", 9), named(0x22, "Bert", 1), named(0x24, "Bert", 1), named(0x23, "Bert", 0), named(0x25, null, 2))
-        val rows = (devices.list(UNREADABLE) as DeviceAnswer.Done).value
+        val rows = (devices.list(UNREADABLE) as DeviceAnswer.Done).value.rows
         assertTrue(rows.first().thisPhone)
         assertEquals(
             listOf(syncId(0x25), syncId(0x21), syncId(0x23), syncId(0x22), syncId(0x24), syncId(0x20)),

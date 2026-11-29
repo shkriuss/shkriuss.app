@@ -164,11 +164,11 @@ class DevicesViewModel(
             readAfter = null
             if (answer is DeviceAnswer.Done) {
                 readAt = clock.nowMillis()
-                screen.update { it.copy(rows = answer.value, readFailed = false) }
-                // A list read after the put-back was found: its line on Apps no longer waits.
+                screen.update { it.copy(rows = answer.value.rows, readFailed = false) }
+                // A list read after the put-back was found: its line on Apps no longer waits. Only this read counts.
                 withContext(work) {
                     try {
-                        devices.putBackSeen()
+                        devices.putBackSeen(answer.value.readAt)
                     } catch (_: CouldNotSaveException) {
                         // The next list read clears it.
                     }

@@ -17,6 +17,10 @@ import java.text.Collator
  * removed join the IDs this phone remembers, up to 10,000.
  */
 internal class DeviceList(private val store: SyncStateStore, private val server: SyncServer, private val clock: Clock) {
+    /** The `devicesAt` that this read wrote, or null when it wrote none. */
+    var writtenAt: Long? = null
+        private set
+
     /**
      * The list. [revision] is the one `heads` named, or null when the list
      * is read without it. [before] is the stored revision before `heads`
@@ -42,6 +46,8 @@ internal class DeviceList(private val store: SyncStateStore, private val server:
         val newlyRemoved = devices.filter { it.removed && it.id.hex != thisPhone }.map { it.id.hex }
         if ((state.removed + newlyRemoved).size > SyncState.MOST_REMOVED) throw EndRun(Reason.Fault)
         var full = false
+        val at = clock.nowMillis()
+        var wrote = false
         store.update {
             // From the state as it is now: an ID that Remove added meanwhile stays, and counts against the limit too.
             val removed = it.removed + newlyRemoved
@@ -52,11 +58,12 @@ internal class DeviceList(private val store: SyncStateStore, private val server:
                     removed = removed,
                     // A put-back found by `heads` lowers the revision, but not past one that a device action wrote meanwhile.
                     revision = if (it.revision == before) latest else maxOf(it.revision, latest),
-                    devicesAt = clock.nowMillis(),
+                    devicesAt = at,
                     putBack = it.putBack || inAgain.isNotEmpty(),
-                )
+                ).also { wrote = true }
             }
         }
+        if (wrote) writtenAt = at
         // More removed devices than Sync keeps: a fault (spec, Problems), also when a Remove meanwhile made them so.
         if (full) throw EndRun(Reason.Fault)
         return devices.map { device -> if (device.id in inAgain.map { it.id }) device.asRemoved() else device }
@@ -75,6 +82,9 @@ internal class DeviceList(private val store: SyncStateStore, private val server:
 
     private fun ListedDevice.asRemoved() = ListedDevice(id, publicKey, removed = true, addedAt, seenDay, sealedName)
 }
+
+/** A list that Devices read: its [rows], and [readAt], the `devicesAt` that the read wrote, for the put-back line. */
+data class DeviceListing(val rows: List<DeviceRow>, val readAt: Long?)
 
 /** One device of the list as Devices shows it. [name] is null for a name this phone cannot open. */
 data class DeviceRow(val id: SyncId, val name: String?, val thisPhone: Boolean, val addedAt: Long, val seenDay: Long)
@@ -116,8 +126,9 @@ class SyncDevices(
      * ID. A name that does not open counts as [unreadableName], the text
      * the screen shows for it. Also keeps the removed ones removed.
      */
-    fun list(unreadableName: String): DeviceAnswer<List<DeviceRow>> = withSession { session ->
-        val devices = DeviceList(store, server, clock).read(session, revision = null)
+    fun list(unreadableName: String): DeviceAnswer<DeviceListing> = withSession { session ->
+        val read = DeviceList(store, server, clock)
+        val devices = read.read(session, revision = null)
         val thisPhone = store.now().deviceId
         val rows = devices.filter { !it.removed }.map { device ->
             val name = try {
@@ -128,12 +139,13 @@ class SyncDevices(
             DeviceRow(device.id, name, device.id == thisPhone, device.addedAt, device.seenDay)
         }
         val collator = Collator.getInstance()
-        rows.sortedWith(
+        val sorted = rows.sortedWith(
             compareByDescending<DeviceRow> { it.thisPhone }
                 .thenComparator { first, second -> collator.compare(first.name ?: unreadableName, second.name ?: unreadableName) }
                 .thenBy { it.addedAt }
                 .thenBy { it.id.hex },
         )
+        DeviceListing(sorted, read.writtenAt)
     }
 
     /**
@@ -278,13 +290,15 @@ class SyncDevices(
     }
 
     /**
-     * Devices shows a list read after the put-back was found: its line no
-     * longer waits. A run that finds a put-back clears `devicesAt`, so a
-     * list read before it does not count.
+     * Devices shows the list it read at [readAt], after the put-back was
+     * found: its line no longer waits. Only while `devicesAt` is still that
+     * read's: a run that finds a put-back clears it, and then writes its own
+     * when it reads the list, so a list that Devices read before a later
+     * put-back does not count.
      */
-    fun putBackSeen() {
-        val state = store.now()
-        if (state.putBack && state.devicesAt != null) store.update { it.copy(putBack = false) }
+    fun putBackSeen(readAt: Long?) {
+        if (readAt == null) return
+        store.update { if (it.putBack && it.devicesAt == readAt) it.copy(putBack = false) else it }
     }
 
     /**
