@@ -111,7 +111,7 @@ data class AppsScreen(
     val state: SyncState = SyncState(),
     /** The rows, or null until Sync found the data apps. */
     val rows: List<AppRow>? = null,
-    /** "Could not start a run. Try again." under **Sync now**. */
+    /** "Could not start a run. Try again." under **Sync now**, until a run goes or Android takes the next ask. */
     val runRefused: Boolean = false,
     /** "Sync could not save. Try again." */
     val notSaved: Boolean = false,
@@ -193,6 +193,8 @@ class AppsViewModel(
         viewModelScope.launch {
             var wasRunning = services.run.isRunning.value
             services.run.isRunning.collect { running ->
+                // A run goes, so Android no longer refuses one: "Could not start a run." is no longer true.
+                if (running) flags.update { it.copy(runRefused = false) }
                 // A run that ended changed what the apps have to do.
                 if (wasRunning && !running) refresh()
                 wasRunning = running

@@ -38,10 +38,11 @@ import app.shkriuss.feature.sync.RenameLine
  * this phone first, and **Add a device**, which shows a code for a new
  * device. A tap on a row opens its dialog: **Rename** and **Leave the
  * server** for this phone, **Remove** for another. [joined] is false
- * while sync stopped: no code can be shown then, and a row's dialog
- * offers only **Close**, as the server takes no request of this phone. [front] changes each
- * time the screen comes to the front: the list is read then, unless it is
- * less than a minute old. [now] is the phone's clock, for the dates.
+ * while sync stopped: no code can be shown then, a row's dialog offers
+ * only **Close**, as the server takes no request of this phone, and a
+ * question or **Rename** that showed goes. [front] changes each time the
+ * screen comes to the front: the list is read then, unless it is less
+ * than a minute old. [now] is the phone's clock, for the dates.
  */
 @Composable
 internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined: Boolean, front: Int, now: Long, thisPhoneName: String?) {
@@ -100,7 +101,16 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
             onClose = { open = null },
         )
     }
-    rows?.firstOrNull { it.id.hex == removing }?.let { row ->
+    // Sync stopped while a question or Rename showed: the server takes no request of this phone, so they go.
+    // A Save on its way ends first, and its dialog closes then.
+    LaunchedEffect(joined, screen.busy) {
+        if (!joined) {
+            removing = null
+            addQuestion = false
+            model.closeRename()
+        }
+    }
+    if (joined) rows?.firstOrNull { it.id.hex == removing }?.let { row ->
         ShkDialog(
             title = stringResource(R.string.sync_remove_question, row.name ?: unreadable),
             text = stringResource(R.string.sync_remove_text),
@@ -110,7 +120,7 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
             modifier = Modifier.ignoresObscuredTaps(),
         )
     }
-    if (screen.renaming) RenameDialog(screen, model)
+    if (screen.renaming && joined) RenameDialog(screen, model)
     if (leaving) {
         ShkDialog(
             title = stringResource(R.string.sync_leave_question),
@@ -131,7 +141,7 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
             modifier = Modifier.ignoresObscuredTaps(),
         )
     }
-    if (addQuestion) {
+    if (addQuestion && joined) {
         ShkDialog(
             title = stringResource(R.string.sync_add_question),
             text = stringResource(R.string.sync_add_text),

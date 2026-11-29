@@ -96,7 +96,9 @@ internal fun AppsContent(
         AppDialog(openRow, screen, format, parts, onCompare = { comparing = openRow.app.packageName }, onClose = { open = null })
     }
     val compareRow = screen.rows?.firstOrNull { it.app.packageName == comparing }
-    if (compareRow != null) {
+    // The phone stopped, or a comparison began, while the question showed: Compare would do nothing.
+    LaunchedEffect(compareRow?.canCompare) { if (compareRow?.canCompare == false) comparing = null }
+    if (compareRow != null && compareRow.canCompare) {
         ShkDialog(
             title = stringResource(R.string.sync_compare_question, compareRow.app.label),
             text = stringResource(R.string.sync_compare_text, compareRow.app.label),

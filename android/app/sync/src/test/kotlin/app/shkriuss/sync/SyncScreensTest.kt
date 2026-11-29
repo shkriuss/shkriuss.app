@@ -18,6 +18,11 @@ import androidx.test.espresso.Espresso
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.security.CourierApp
 import app.shkriuss.core.security.SignDeviceAnswer
+import app.shkriuss.core.sync.ComparisonState
+import app.shkriuss.core.sync.SendBlock
+import app.shkriuss.core.sync.SyncCounts
+import app.shkriuss.core.sync.SyncId
+import app.shkriuss.core.sync.SyncStatus
 import app.shkriuss.feature.sync.CourierAnswer
 import app.shkriuss.feature.sync.R
 import app.shkriuss.feature.sync.Stage
@@ -325,6 +330,62 @@ class SyncScreensTest {
         test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
         compose.waitForIdle()
         assertTrue(compose.onAllNodes(hasText(words(R.string.sync_close_text))).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun theQuestionOfARemoveGoesWhenThePhoneStops() {
+        test.joined()
+        test.server.devices += ListedOnServer(SyncId(ByteArray(16) { 9 }), ByteArray(65), tbilisi("2026-10-02T12:00"), test.dayOf("2026-11-14"), ByteArray(60))
+        start()
+        compose.tap(R.string.sync_devices)
+        compose.tap(R.string.sync_unreadable_name)
+        compose.tap(R.string.sync_remove)
+        compose.waitForText(R.string.sync_remove_text)
+        // A run finds this phone removed while the question shows.
+        test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodes(hasText(words(R.string.sync_remove_text))).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun renameGoesWhenThePhoneStops() {
+        test.joined()
+        start()
+        compose.tap(R.string.sync_devices)
+        compose.tap("Pixel 9 Pro")
+        compose.tap(R.string.sync_rename)
+        compose.onNode(hasSetTextAction()).assertExists()
+        test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun theQuestionOfAddADeviceGoesWhenThePhoneStops() {
+        test.joined()
+        start()
+        compose.tap(R.string.sync_devices)
+        compose.waitForText("Pixel 9 Pro")
+        compose.tapDescribed(words(R.string.sync_add_a_device))
+        compose.waitForText(R.string.sync_add_text)
+        test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodes(hasText(words(R.string.sync_add_text))).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun theQuestionOfACompareGoesWhenThePhoneStops() {
+        test.joined()
+        test.couriers.answers[CourierApp("app.shkriuss.water", "Water", AppName.of("water"))] = CourierAnswer.Done(
+            SyncStatus(1, 1, true, true, null, 0, 0, null, ComparisonState.NONE, false, false, false, false, SendBlock.NONE, SyncCounts(0, 0, 0, 0, 0, 0, 0)),
+        )
+        start()
+        compose.tap("Water")
+        compose.tap(R.string.sync_compare_everything)
+        compose.waitForText(R.string.sync_compare_text, "Water")
+        test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodes(hasText(words(R.string.sync_compare_text, "Water"))).fetchSemanticsNodes().isEmpty())
     }
 
     @Test

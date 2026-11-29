@@ -9,9 +9,13 @@ import app.shkriuss.core.sync.SyncCounts
 import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.sync.SyncStatus
 import app.shkriuss.feature.sync.ui.SyncModels
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -229,6 +233,32 @@ class AppsViewModelTest {
         model.syncNow()
         sync.idle()
         assertTrue(model.state.value.runRefused)
+    }
+
+    @Test
+    fun aRunThatGoesTakesBackTheRefusalOfSyncNow() {
+        sync.joined()
+        val model = model()
+        sync.scheduler.refuse = true
+        model.syncNow()
+        sync.idle()
+        assertTrue(model.state.value.runRefused)
+        // The periodic job starts a run later. Its first request waits, so the test sees Apps while it goes.
+        val reached = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        sync.server.onRequest = {
+            reached.countDown()
+            release.await(10, TimeUnit.SECONDS)
+        }
+        val run = thread { runBlocking { sync.services.run.run(asked = false) } }
+        assertTrue(reached.await(10, TimeUnit.SECONDS))
+        sync.idle()
+        assertTrue(model.state.value.running)
+        assertFalse("a run goes: Android took it", model.state.value.runRefused)
+        release.countDown()
+        run.join()
+        sync.idle()
+        assertFalse(model.state.value.runRefused)
     }
 
     @Test
