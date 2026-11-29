@@ -79,6 +79,12 @@ data class AppRow(
     val goodAt: Long? = null,
     /** **Compare everything** is offered: sync is on there, it can sync, and no comparison runs. */
     val canCompare: Boolean = false,
+    /**
+     * The app passed the check of its certificate. One that failed it is
+     * listed with "Update both apps", is never called and is not opened:
+     * it may be another app under the same name.
+     */
+    val passed: Boolean = true,
 )
 
 /** The line at the top of Apps: what stops sync, or where this phone stands. */
@@ -289,7 +295,7 @@ class AppsViewModel(
         val metered = services.network.isMetered()
         val rows = found.passed.map { app ->
             rowOf(app, answers[app.packageName], state, progress?.takeIf { it.app == app.name.value }, metered, now, seenOn[app.packageName] == true)
-        } + found.signedOtherwise.map { app -> AppRow(app, AppLine.UpdateBoth) }
+        } + found.signedOtherwise.map { app -> AppRow(app, AppLine.UpdateBoth, passed = false) }
         val collator = Collator.getInstance()
         return rows.sortedWith(compareBy(collator) { row: AppRow -> row.app.label }.thenBy { it.app.packageName })
     }

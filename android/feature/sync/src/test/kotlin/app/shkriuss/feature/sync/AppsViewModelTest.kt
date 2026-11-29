@@ -118,6 +118,21 @@ class AppsViewModelTest {
     }
 
     @Test
+    fun anAppThatFailsTheCheckOfItsCertificateIsListedAndNeitherCalledNorOpened() {
+        sync.joined()
+        val other = CourierApp("app.shkriuss.tasks", "Tasks", AppName.of("tasks"))
+        sync.couriers.signedOtherwise = listOf(other)
+        val model = model()
+        model.refresh()
+        sync.idle()
+        val row = model.state.value.rows!!.single { it.app == other }
+        assertEquals(AppLine.UpdateBoth, row.line)
+        assertFalse("not opened from Sync", row.passed)
+        assertFalse(row.canCompare)
+        assertTrue(model.state.value.rows!!.single { it.app == water.app }.passed)
+    }
+
+    @Test
     fun theDeviceLineSaysAProblemFirstThenWhetherItSynced() {
         val model = model()
         sync.joined()

@@ -5,6 +5,9 @@ import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.ProviderInfo
@@ -106,6 +109,18 @@ class SyncAndroidPartsTest {
             shadow.setCallingPackage(it)
             assertNull(it, provider.call(Courier.STATE, null, extras))
         }
+    }
+
+    @Test
+    fun openWaterOpensNoAppThatFailsTheCheckOfItsCertificate() {
+        // Another app under Water's name, which Android can open.
+        install("app.shkriuss.water", otherCertificate)
+        val screen = ComponentName("app.shkriuss.water", "app.shkriuss.water.WaterActivity")
+        packages.addActivityIfNotPresent(screen)
+        packages.addIntentFilterForActivity(screen, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        assertNotNull("Android could open it", app.packageManager.getLaunchIntentForPackage("app.shkriuss.water"))
+        assertFalse(AndroidScreenParts(app).open(app, "app.shkriuss.water"))
+        assertNull("nothing was opened", shadowOf(app).nextStartedActivity)
     }
 
     @Test

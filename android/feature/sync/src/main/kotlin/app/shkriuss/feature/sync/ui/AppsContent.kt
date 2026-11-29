@@ -258,7 +258,8 @@ private fun appLineSpoken(line: AppLine, app: String, format: SyncFormat): Strin
 /**
  * The dialog of a row: its lines, when it last synced, and **Compare
  * everything** (only while sync is on there, it can sync and no
- * comparison runs), **Open Water** and **Close**.
+ * comparison runs), **Open Water** (only for an app that passed the check
+ * of its certificate) and **Close**.
  */
 @Composable
 private fun AppDialog(row: AppRow, screen: AppsScreen, format: SyncFormat, parts: SyncScreenParts, onCompare: () -> Unit, onClose: () -> Unit) {
@@ -266,13 +267,16 @@ private fun AppDialog(row: AppRow, screen: AppsScreen, format: SyncFormat, parts
     val label = row.app.label
     val synced = row.goodAt?.let { stringResource(R.string.sync_last_synced, format.whenWas(it, screen.now)) } ?: stringResource(R.string.sync_not_synced)
     val text = listOfNotNull(row.line?.let { appLineText(it, label, format) }, countsText(row, format), synced).joinToString("\n")
-    val openApp = ShkDialogAction(stringResource(R.string.sync_open_app, label), onClick = { parts.open(context, row.app.packageName) })
+    // An app that failed the check of its certificate is not opened from Sync: it may be another app under the same name.
+    val openApp = if (row.passed) ShkDialogAction(stringResource(R.string.sync_open_app, label), onClick = { parts.open(context, row.app.packageName) }) else null
+    val close = ShkDialogAction(stringResource(R.string.sync_close), onClick = {})
+    val compare = if (row.canCompare) ShkDialogAction(stringResource(R.string.sync_compare_everything), onClick = onCompare) else null
     ShkDialog(
         title = label,
         text = text,
-        confirmAction = if (row.canCompare) ShkDialogAction(stringResource(R.string.sync_compare_everything), onClick = onCompare) else openApp,
-        otherAction = if (row.canCompare) openApp else null,
-        dismissAction = ShkDialogAction(stringResource(R.string.sync_close), onClick = {}),
+        confirmAction = compare ?: openApp ?: close,
+        otherAction = if (compare != null) openApp else null,
+        dismissAction = if (compare != null || openApp != null) close else null,
         onDismissRequest = onClose,
     )
 }

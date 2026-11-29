@@ -7,6 +7,7 @@ import app.shkriuss.core.crypto.DeviceJoinRequest
 import app.shkriuss.core.security.SignDeviceAnswer
 import app.shkriuss.core.security.SignDeviceCall
 import app.shkriuss.core.security.SigningApps
+import app.shkriuss.core.security.courierApps
 import app.shkriuss.core.security.signingApps
 import java.time.ZoneId
 
@@ -33,7 +34,11 @@ interface SyncScreenParts {
      */
     fun signer(activity: ComponentActivity, asked: () -> String?, onAnswer: (app: String, answer: SignDeviceAnswer) -> Unit): DeviceSigner
 
-    /** Opens the data app [packageName], for **Open Water**. False when it cannot be opened. */
+    /**
+     * Opens the data app [packageName], for **Open Water**, only if it
+     * passes the check of its certificate now. False when it does not, or
+     * cannot be opened.
+     */
     fun open(context: Context, packageName: String): Boolean
 
     /** The phone's time zone now. Times are stored in UTC and shown in it. */
@@ -50,6 +55,8 @@ class AndroidScreenParts(private val context: Context) : SyncScreenParts {
     }
 
     override fun open(context: Context, packageName: String): Boolean {
+        // Checked again at the tap: the app may have been replaced since Apps listed it.
+        if (courierApps(context).passed.none { it.packageName == packageName }) return false
         val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
         return try {
             context.startActivity(intent)

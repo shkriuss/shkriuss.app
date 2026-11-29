@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 15 test classes with 278 tests. They use real keys
+- `feature/sync` has 15 test classes with 280 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -947,8 +947,9 @@ second build must write the same mapping file, or the release stops. See
     does not come back in time, which is no answer and whose late pipe is
     closed, no second call to an app while one still hangs, a stop of
     the job while a call hangs, the watch that closes a pipe whose read
-    blocks, after its limit or at a stop of the job, and a courier
-    authority that another app holds.
+    blocks, after its limit or at a stop of the job, a courier
+    authority that another app holds, and **Open Water** for another app
+    under Water's name, which is not opened.
   - `JoinViewModelTest`, `AppsViewModelTest`, `DevicesViewModelTest`
     and `SyncSettingsViewModelTest`, under Robolectric, on the same
     server and data apps in memory: each join step and its lines, Back,
@@ -960,7 +961,9 @@ second build must write the same mapping file, or the release stops. See
     data app's refusals, `0A` for an older key, which asks the same app
     once more, a device code lost with the app, which is typed again,
     **Join again**, also twice, which forgets the server once; the first line of a row in the spec's order, its
-    counts, no answer after a status that said sync is on, the device
+    counts, an app that fails the check of its certificate, which is
+    listed and neither called nor opened, no answer after a status that
+    said sync is on, the device
     line, **Sync now**, **Compare**, also twice, which calls the app
     once, and when the
     dialog of a close shows; when the list of devices is read, a code
@@ -986,7 +989,8 @@ second build must write the same mapping file, or the release stops. See
     that block screenshots or ignore a tap through another app's window,
     and stop when they are left, a close's question that ignores one,
     Back, a join with a device code that ends on Apps, **Join again**,
-    **OK** of a close and **Open Water**.
+    **OK** of a close, **Open Water**, and the dialog of an app that
+    fails the check of its certificate, which offers no **Open**.
   - `SyncScreenshotTest`: each join step, Apps with its rows and with
     two problems, the dialog of an app, Devices with its dialogs and the
     code, Settings, the question and the dialog of a close, and

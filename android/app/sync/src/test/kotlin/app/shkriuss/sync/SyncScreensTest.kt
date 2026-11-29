@@ -206,6 +206,17 @@ class SyncScreensTest {
     }
 
     @Test
+    fun theDialogOfAnAppThatFailsTheCheckOfItsCertificateOffersNoOpen() {
+        test.joined()
+        test.couriers.signedOtherwise = listOf(CourierApp("app.shkriuss.water", "Water", AppName.of("water")))
+        start()
+        compose.tap("Water")
+        compose.waitForText(R.string.sync_update_both, "Water")
+        compose.waitForText(R.string.sync_close)
+        assertTrue(compose.onAllNodes(hasText(words(R.string.sync_open_app, "Water"))).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
     fun openWaterOpensTheDataApp() {
         test.joined()
         test.couriers.answers[CourierApp("app.shkriuss.water", "Water", AppName.of("water"))] = CourierAnswer.NoAnswer
