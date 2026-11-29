@@ -111,6 +111,10 @@ class DevicesViewModel(
                 val now = state.serverId to state.deviceId
                 if (now != joinedAs) {
                     readAt = null
+                    // A code asked for the earlier server is not shown for this one.
+                    codeWork?.cancel()
+                    codeWork = null
+                    codeRequest = null
                     screen.value = DevicesScreen()
                 }
                 joinedAs = now
@@ -224,10 +228,22 @@ class DevicesViewModel(
 
     // Remove.
 
-    /** **Remove** of another device. Its dialog closed at the press, so a second press cannot come. */
+    /** The devices whose removal goes. */
+    private val removing = mutableSetOf<String>()
+
+    /**
+     * **Remove** of another device. One removal at a time for a device:
+     * a press while its removal goes, from its dialog opened again, does
+     * nothing.
+     */
     fun remove(id: SyncId) {
+        if (!removing.add(id.hex)) return
         viewModelScope.launch {
-            val answer = withContext(work) { devices.remove(id) }
+            val answer = try {
+                withContext(work) { devices.remove(id) }
+            } finally {
+                removing.remove(id.hex)
+            }
             screen.update {
                 when (answer) {
                     is DeviceAnswer.Done -> it.copy(rows = it.rows?.filterNot { row -> row.id == id })

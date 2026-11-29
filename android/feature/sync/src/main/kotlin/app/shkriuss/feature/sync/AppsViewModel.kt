@@ -133,7 +133,8 @@ class AppsViewModel(
     /** The apps Sync found, those that pass and those that fail only the comparison of certificates. */
     private class FoundApps(val passed: List<CourierApp>, val signedOtherwise: List<CourierApp>)
 
-    private data class Flags(val runRefused: Boolean = false, val notSaved: Boolean = false)
+    /** [comparing]: the apps whose `compare` goes, until their next `status` is in. */
+    private data class Flags(val runRefused: Boolean = false, val notSaved: Boolean = false, val comparing: Set<String> = emptySet())
 
     /** One refresh at a time. One asked for while one goes runs after it, once. */
     private var refreshing = false
@@ -151,7 +152,9 @@ class AppsViewModel(
             device = deviceLine(state, running, now),
             running = running,
             state = state,
-            rows = found?.let { rows(it, answers, state, progress, now) },
+            rows = found?.let { rows(it, answers, state, progress, now) }?.map { row ->
+                if (row.app.packageName in flags.comparing) row.copy(canCompare = false) else row
+            },
             runRefused = flags.runRefused,
             notSaved = flags.notSaved,
             now = now,
@@ -222,12 +225,22 @@ class AppsViewModel(
         }
     }
 
-    /** **Compare** in the question of an app's dialog. */
+    /**
+     * **Compare** in the question of an app's dialog. One `compare` at a
+     * time: the press does nothing while one goes for that app, or when its
+     * row no longer offers it. The app's `status` is asked right after, so
+     * its row shows the comparison before the button could come back.
+     */
     fun compare(app: CourierApp) {
+        val name = app.packageName
+        val row = state.value.rows?.firstOrNull { it.app.packageName == name }
+        if (row == null || !row.canCompare || name in flags.value.comparing) return
+        flags.update { it.copy(comparing = it.comparing + name) }
         viewModelScope.launch {
-            val result = withContext(work) { services.compare(app) }
-            flags.update { it.copy(runRefused = result == CompareResult.RUN_REFUSED) }
-            refresh()
+            val result = withContext(work) {
+                services.compare(app).also { answers.update { all -> all + (name to services.statusOf(app)) } }
+            }
+            flags.update { it.copy(runRefused = result == CompareResult.RUN_REFUSED, comparing = it.comparing - name) }
         }
     }
 

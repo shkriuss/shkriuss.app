@@ -131,6 +131,36 @@ class DevicesViewModelTest {
     }
 
     @Test
+    fun aCodeAskedForAnEarlierServerIsNotShownForTheNext() {
+        val joined = sync.joined()
+        val queued = ArrayDeque<Runnable>()
+        val model = DevicesViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher()) { waitEnds.receive() }
+        model.showCode()
+        model.closeCode()
+        // A Leave and a new join while that request is on its way: the screen sees another device, then this one.
+        sync.store.update { it.copy(deviceId = SyncId(ByteArray(16) { 7 })) }
+        sync.idle()
+        sync.store.update { joined }
+        sync.idle()
+        model.showCode()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals("a request of its own", 2, sync.server.paths().count { it == "/v1/enrol-code" })
+    }
+
+    @Test
+    fun removeTwiceRemovesOnce() {
+        twoDevices()
+        val queued = ArrayDeque<Runnable>()
+        val model = DevicesViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher()) { waitEnds.receive() }
+        model.remove(syncId(9))
+        model.remove(syncId(9))
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(1, sync.server.paths().count { it == "/v1/devices/remove" })
+    }
+
+    @Test
     fun renameChecksTheNameThenKeepsTheDialogUntilTheServerTookIt() {
         sync.joined()
         val model = model()

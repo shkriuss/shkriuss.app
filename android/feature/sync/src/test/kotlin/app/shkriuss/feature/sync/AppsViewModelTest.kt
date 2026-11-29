@@ -8,6 +8,8 @@ import app.shkriuss.core.sync.SendBlock
 import app.shkriuss.core.sync.SyncCounts
 import app.shkriuss.core.sync.SyncStatus
 import app.shkriuss.feature.sync.ui.SyncModels
+import java.util.concurrent.Executor
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -134,11 +136,33 @@ class AppsViewModelTest {
     fun compareCallsTheAppThenAsksForARun() {
         sync.joined()
         val model = model()
+        model.refresh()
+        sync.idle()
         model.compare(water.app)
         sync.idle()
         assertTrue(water.calls.contains("compare"))
         assertEquals(listOf(true), sync.scheduler.soon)
-        assertEquals(AppLine.Comparing, model.state.value.rows!!.single { it.app == water.app }.line)
+        val row = model.state.value.rows!!.single { it.app == water.app }
+        assertEquals(AppLine.Comparing, row.line)
+        assertFalse("not offered while a comparison runs", row.canCompare)
+    }
+
+    @Test
+    fun compareTwiceCallsTheAppOnce() {
+        sync.joined()
+        // The call waits until the test lets it go, as for a slow app.
+        val queued = ArrayDeque<Runnable>()
+        val model = AppsViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher()) { awaitCancellation() }
+        model.refresh()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        model.compare(water.app)
+        assertFalse("not offered while its compare goes", model.state.value.rows!!.single { it.app == water.app }.canCompare)
+        model.compare(water.app)
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(1, water.calls.count { it == "compare" })
+        assertEquals(listOf(true), sync.scheduler.soon)
     }
 
     @Test
