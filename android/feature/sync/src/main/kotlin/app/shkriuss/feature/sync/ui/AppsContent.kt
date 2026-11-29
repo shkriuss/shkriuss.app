@@ -72,8 +72,9 @@ internal fun AppsContent(
     val notSaved = stringResource(R.string.sync_could_not_save)
     LaunchedEffect(screen.notSaved) {
         if (screen.notSaved) {
-            model.notSavedShown()
+            // Marked shown once it has gone: marked first, this effect's key would change and take the snackbar away at once.
             snackbars.show(notSaved)
+            model.notSavedShown()
         }
     }
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.sync_app_name)) }, scrollable = true, snackbarHostState = snackbars) {

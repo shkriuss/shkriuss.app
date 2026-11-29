@@ -378,7 +378,9 @@ class DevicesViewModelTest {
         sync.idle()
         assertEquals(DevicesMessage.UNREACHABLE, model.state.value.message)
         assertTrue("kept, so the next list removes it", syncId(8).hex in sync.store.now().removed)
-        model.messageShown()
+        model.messageShown(DevicesMessage.NOT_SAVED)
+        assertEquals("a newer message stays", DevicesMessage.UNREACHABLE, model.state.value.message)
+        model.messageShown(DevicesMessage.UNREACHABLE)
         assertNull(model.state.value.message)
     }
 

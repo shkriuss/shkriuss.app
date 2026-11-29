@@ -405,6 +405,9 @@ internal class FakeDataApp(val name: String) {
     /** Runs once, at the next `export`, before the answer. */
     var onExport: () -> Unit = {}
 
+    /** Runs once, at the next `compare`, before the answer: a slow app while the user acts. */
+    var onCompare: () -> Unit = {}
+
     /** The calls this app gives no answer to. */
     val failCalls = mutableSetOf<String>()
 
@@ -539,7 +542,12 @@ internal class FakeCouriers(vararg apps: FakeDataApp) : Couriers {
         hook()
     }
 
-    override fun compare(app: CourierApp, context: CourierContext) = answer(app, "compare") { comparison = ComparisonState.FETCHING }
+    override fun compare(app: CourierApp, context: CourierContext) = answer(app, "compare") {
+        val hook = onCompare
+        onCompare = {}
+        hook()
+        comparison = ComparisonState.FETCHING
+    }
 
     override fun export(app: CourierApp, context: CourierContext, comparison: Boolean, mostRecords: Int, mostBytes: Int) =
         answer(app, "export") {

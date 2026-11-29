@@ -336,9 +336,9 @@ class DevicesViewModel(
         screen.update { it.copy(leaveAnyway = false) }
     }
 
-    /** The screen showed [DevicesScreen.message]. */
-    fun messageShown() {
-        screen.update { it.copy(message = null) }
+    /** The screen showed [message]. A newer message that came while it showed stays, to show next. */
+    fun messageShown(message: DevicesMessage) {
+        screen.update { if (it.message == message) it.copy(message = null) else it }
     }
 
     private companion object {

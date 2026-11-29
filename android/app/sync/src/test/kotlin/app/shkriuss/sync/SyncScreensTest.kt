@@ -12,6 +12,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
@@ -434,6 +436,51 @@ class SyncScreensTest {
         test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
         compose.waitForIdle()
         assertTrue(compose.onAllNodes(hasText(words(R.string.sync_compare_text, "Water"))).fetchSemanticsNodes().isEmpty())
+    }
+
+    /** A snackbar that shows for a while: [text] still shows once the screen has had a second to settle. */
+    private fun stillShows(text: String) {
+        compose.waitForText(text)
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        assertTrue("still shows", compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun appsShowsThatItCouldNotSaveUntilTheSnackbarGoes() {
+        test.joined()
+        test.store.update { it.copy(deleteSetupCode = listOf("https://sync.example.workers.dev")) }
+        start()
+        compose.waitForText(R.string.sync_setup_codes_section)
+        test.preferences.refuseWrites = true
+        compose.tap(R.string.sync_done)
+        stillShows(words(R.string.sync_could_not_save))
+    }
+
+    @Test
+    fun devicesShowsThatItCouldNotReachTheServerUntilTheSnackbarGoes() {
+        test.joined()
+        test.server.devices += ListedOnServer(SyncId(ByteArray(16) { 9 }), ByteArray(65), tbilisi("2026-10-02T12:00"), test.dayOf("2026-11-14"), ByteArray(60))
+        start()
+        compose.tap(R.string.sync_devices)
+        compose.tap(R.string.sync_unreadable_name)
+        compose.tap(R.string.sync_remove)
+        compose.waitForText(R.string.sync_remove_text)
+        test.server.unreachable = true
+        compose.tap(R.string.sync_remove)
+        stillShows(words(R.string.sync_could_not_reach_try_again))
+    }
+
+    @Test
+    fun settingsShowsThatItCouldNotReachTheServerUntilTheSnackbarGoes() {
+        test.joined()
+        start()
+        compose.tap(R.string.sync_settings)
+        compose.tap(R.string.sync_close_the_server)
+        compose.waitForText(R.string.sync_close_text)
+        test.server.unreachable = true
+        compose.onAllNodes(hasText(words(R.string.sync_close_the_server)) and hasClickAction()).onLast().performClick()
+        stillShows(words(R.string.sync_could_not_reach_try_again))
     }
 
     @Test

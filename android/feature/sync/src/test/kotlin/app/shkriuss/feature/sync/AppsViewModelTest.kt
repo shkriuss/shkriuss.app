@@ -416,6 +416,21 @@ class AppsViewModelTest {
     }
 
     @Test
+    fun aCompareAnsweredAfterANewJoinAsksForNoRunOfThatJoin() {
+        sync.joined()
+        val model = model()
+        model.refresh()
+        sync.idle()
+        // While Water takes the compare, the phone leaves and joins another server, as another device.
+        water.onCompare = { sync.joined() }
+        model.compare(water.app)
+        sync.idle()
+        assertEquals(1, water.calls.count { it == "compare" })
+        assertEquals("no run for the new join", emptyList<Boolean>(), sync.scheduler.soon)
+        assertFalse(model.state.value.runRefused)
+    }
+
+    @Test
     fun theDialogOfACloseShowsOnlyOnceTheCloseEnded() {
         val joined = SyncState(stage = Stage.JOINED, closing = true)
         assertFalse("a close that got no answer shows nothing", SyncModels.closeEnded(joined))

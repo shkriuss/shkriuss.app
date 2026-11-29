@@ -2,6 +2,7 @@ package app.shkriuss.sync
 
 import android.app.Application
 import android.content.Context
+import android.content.SharedPreferences
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
@@ -226,7 +227,8 @@ class TestSync(app: TestSyncApp) {
     val couriers = ScreenCouriers()
     val scheduler = CountingScheduler()
     val parts = ScreenParts()
-    val store: SyncStateStore = SyncStateStore.open(app)
+    val preferences = RefusablePreferences(app.getSharedPreferences(SyncStateStore.FILE, Context.MODE_PRIVATE))
+    val store: SyncStateStore = SyncStateStore(preferences)
     private val keys = app.crypto.sync
     val services = SyncServices(store, keys, SyncServer(server, keys, clock), couriers, scheduler, { false }, clock, "Pixel 9 Pro")
 
@@ -267,4 +269,17 @@ class TestSync(app: TestSyncApp) {
 
     /** The first millisecond of the UTC day [date]. */
     fun dayOf(date: String): Long = java.time.LocalDate.parse(date).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+}
+
+/** Sync's real preferences file, whose writes a test can make fail, as a full storage does. */
+class RefusablePreferences(private val file: SharedPreferences) : SharedPreferences by file {
+    /** True: each commit fails and leaves the file as it was. */
+    @Volatile
+    var refuseWrites = false
+
+    override fun edit(): SharedPreferences.Editor = Edit(file.edit())
+
+    private inner class Edit(private val edit: SharedPreferences.Editor) : SharedPreferences.Editor by edit {
+        override fun commit(): Boolean = !refuseWrites && edit.commit()
+    }
 }

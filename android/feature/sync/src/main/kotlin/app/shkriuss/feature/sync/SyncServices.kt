@@ -168,7 +168,7 @@ class SyncServices(
             }
             return true
         }
-        return runSoonWhileJoined()
+        return runSoonWhileJoined() != false
     }
 
     /**
@@ -176,18 +176,19 @@ class SyncServices(
      * the stop cancelled the jobs. False if Android refused: "Could not
      * start a run. Try again."
      */
-    fun syncNow(): Boolean = runSoonWhileJoined()
+    fun syncNow(): Boolean = runSoonWhileJoined() != false
 
     /**
-     * Asks for a run soon while this phone is joined, under the store's
-     * lock: a stop or a Leave, which cancel the jobs after their write,
-     * come before this or after it, never in between. True when nothing was
-     * asked for, as nothing was refused.
+     * Asks for a run soon while this phone is joined, and with [madeIn],
+     * in the join of [madeIn], under the store's lock: a stop or a Leave,
+     * which cancel the jobs after their write, come before this or after
+     * it, never in between. False if Android refused the run; null when
+     * nothing was asked for.
      */
-    private fun runSoonWhileJoined(): Boolean {
-        var asked = true
+    private fun runSoonWhileJoined(madeIn: SyncState? = null): Boolean? {
+        var asked: Boolean? = null
         store.update {
-            if (it.stage == Stage.JOINED) asked = scheduler.runSoon(asked = true)
+            if (it.stage == Stage.JOINED && (madeIn == null || it.isSameDeviceAs(madeIn))) asked = scheduler.runSoon(asked = true)
             it
         }
         return asked
@@ -216,10 +217,16 @@ class SyncServices(
      * soon.
      */
     fun compare(app: CourierApp): CompareResult {
-        val context = contextOf(store.now()) ?: return CompareResult.NOT_TAKEN
+        val askedIn = store.now()
+        val context = contextOf(askedIn) ?: return CompareResult.NOT_TAKEN
         if (!stillPasses(app)) return CompareResult.NOT_TAKEN
         if (couriers.compare(app, context) !is CourierAnswer.Done) return CompareResult.NOT_TAKEN
-        return if (runSoonWhileJoined()) CompareResult.STARTED else CompareResult.RUN_REFUSED
+        // The run is for the join the app compares in: after a Leave and a new join meanwhile, nothing is asked for.
+        return when (runSoonWhileJoined(askedIn)) {
+            true -> CompareResult.STARTED
+            false -> CompareResult.RUN_REFUSED
+            null -> CompareResult.NOT_TAKEN
+        }
     }
 
     /** **Files on mobile data**. */
@@ -386,7 +393,10 @@ enum class CompareResult {
     /** The app took `compare`, and a run was asked for. */
     STARTED,
 
-    /** The app gave no answer or refused: its row says why after the next `status`. */
+    /**
+     * The app gave no answer or refused: its row says why after the next
+     * `status`. Or this phone no longer holds the join it was asked in.
+     */
     NOT_TAKEN,
 
     /** The app took it, and Android refused the run: "Could not start a run. Try again." */

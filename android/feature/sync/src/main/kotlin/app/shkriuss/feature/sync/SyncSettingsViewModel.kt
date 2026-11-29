@@ -113,8 +113,8 @@ class SyncSettingsViewModel(
         }
     }
 
-    /** The screen showed [SettingsScreen.message]. */
-    fun messageShown() {
-        local.update { it.copy(message = null) }
+    /** The screen showed [message]. A newer message that came while it showed stays, to show next. */
+    fun messageShown(message: SettingsMessage) {
+        local.update { if (it.message == message) it.copy(message = null) else it }
     }
 }

@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 329 tests. They use real keys
+- `feature/sync` has 16 test classes with 330 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -984,14 +984,16 @@ second build must write the same mapping file, or the release stops. See
     join, which a new join does not show and asks again, a run that
     serves an app, which shows over a status that said otherwise, the device
     line, **Sync now** and **Try again**, which ask for no run once sync stopped, also since the press, an app replaced since it was listed, which is not called, whose refusal goes once a run goes and stays after a **Compare** that asks for none, **Compare**, which a stopped phone does not offer or send, nor a row while a run compares its app, also twice, which calls the app
-    once, and when the
+    once, and an answer that comes after a new join, which asks for no
+    run of that join, and when the
     dialog of a close shows; when the list of devices is read, a code
     until its end, also on a phone whose clock is off, a code request that **Cancel** left on its way, which
     is not sent twice and is not shown for a new join, a list read for
     an earlier join, which is dropped, and a read asked for meanwhile,
     which runs after it, also after a failed read of the same join, Rename, which takes no typing and stays open
     while **Save** goes, Remove,
-    also twice, which removes once, and Leave, Rename, Remove, Leave and
+    also twice, which removes once, a newer message, which stays when
+    the one shown goes, and Leave, Rename, Remove, Leave and
     a code request only in the join they were pressed in, a rename
     answered after a new join, which leaves the new list, and a new join, which does
     not show the list of the server before; the setting and **Close the
@@ -1032,8 +1034,10 @@ second build must write the same mapping file, or the release stops. See
     Back, a join with a device code that ends on Apps, Apps, which asks
     a data app once when it comes to the front, **Join again**,
     **OK** of a close, **Open Water**, the dialog of an app that fails
-    the check of its certificate, which offers no **Open**, and shown
-    times that move with a new time zone while Apps shows.
+    the check of its certificate, which offers no **Open**, the
+    snackbars of Apps, Devices and Settings, which stay until they go by
+    themselves, and shown times that move with a new time zone while
+    Apps shows.
   - `SyncScreenshotTest`: each join step, Apps with its rows and with
     two problems, the dialog of an app, Devices with the dialog of each
     kind of row, also once sync stopped, Rename, the questions before a code, Remove and Leave,

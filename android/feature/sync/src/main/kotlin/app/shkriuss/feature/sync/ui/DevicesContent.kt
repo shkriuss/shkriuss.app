@@ -59,8 +59,9 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
     val notSaved = stringResource(R.string.sync_could_not_save)
     LaunchedEffect(screen.message) {
         val message = screen.message ?: return@LaunchedEffect
-        model.messageShown()
+        // Marked shown once it has gone: marked first, this effect's key would change and take the snackbar away at once.
         snackbars.show(if (message == DevicesMessage.UNREACHABLE) unreachable else notSaved)
+        model.messageShown(message)
     }
     val rows = screen.rows
     ShkScreen(

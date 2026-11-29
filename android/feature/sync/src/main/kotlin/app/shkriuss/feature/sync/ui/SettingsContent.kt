@@ -40,8 +40,9 @@ internal fun SettingsContent(model: SyncSettingsViewModel, versionName: String, 
     val notSaved = stringResource(R.string.sync_could_not_save)
     LaunchedEffect(screen.message) {
         val message = screen.message ?: return@LaunchedEffect
-        model.messageShown()
+        // Marked shown once it has gone: marked first, this effect's key would change and take the snackbar away at once.
         snackbars.show(if (message == SettingsMessage.UNREACHABLE) unreachable else notSaved)
+        model.messageShown(message)
     }
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.sync_settings)) }, scrollable = true, snackbarHostState = snackbars) {
         ShkSectionHeader(stringResource(R.string.sync_section_network))
