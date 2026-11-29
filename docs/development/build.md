@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 326 tests. They use real keys
+- `feature/sync` has 16 test classes with 328 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -965,7 +965,8 @@ second build must write the same mapping file, or the release stops. See
     checks at start end,
     the step the join opens at after a stop, once the checks at start
     ended, from what they left, also when they ended before the steps
-    were made, a join whose `enrol` was sent, which asks
+    were made, step 6 with a new key after a start that found the key
+    removed, a join whose `enrol` was sent, which asks
     the server when the steps open, once, also when the start asked it,
     and that Back leaves once its answer failed, also with its statement
     gone, step 8 after a setup code that showed, also when a device code
@@ -994,7 +995,8 @@ second build must write the same mapping file, or the release stops. See
     a code request only in the join they were pressed in, and a new join, which does
     not show the list of the server before; the setting and **Close the
     server**, which a stopped phone does not send, and which goes only
-    in the join it was confirmed in, and two quick taps of the setting,
+    in the join it was confirmed in, also when the screen is left at
+    once, and two quick taps of the setting,
     which store the last, also when the second comes before the first
     write ends.
   - `SyncFormatTest`: times in the phone's zone, today, yesterday or the

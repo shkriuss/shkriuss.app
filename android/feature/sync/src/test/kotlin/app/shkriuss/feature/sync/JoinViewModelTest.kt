@@ -341,6 +341,29 @@ class JoinViewModelTest {
     }
 
     @Test
+    fun aKeyThatTheStartFoundRemovedTakesTheJoinToStep6() {
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        model.continueWithSetupCode()
+        sync.idle()
+        sync.server.unreachable = true
+        model.signedByWater()
+        assertEquals(Stage.ENROL_SENT, sync.store.now().stage)
+
+        // Android ended Sync. At the next start, `heads` answers `03`: the key was deleted.
+        sync.server.unreachable = false
+        sync.server.refuseNext("/v1/heads", 0x03)
+        val start = sync.newStart()
+        val again = JoinViewModel(start, sync.parts, ScreenTestSync.WORK)
+        sync.started(start)
+        sync.idle()
+        assertEquals(Stage.JOINING, sync.store.now().stage)
+        assertEquals("a new key at step 6, not the setup code again", JoinStep.ALLOW, again.screen.step)
+    }
+
+    @Test
     fun aJoinThatTheStartCancelsShowsNoSetupCode() {
         val model = model()
         model.toHow()

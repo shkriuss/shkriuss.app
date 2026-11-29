@@ -222,8 +222,10 @@ class JoinViewModel(
         }
         screen.value = opening(now)
         when {
-            // The start asked `heads` already: its answer is shown, and the server is not asked again.
-            now.stage == Stage.ENROL_SENT && first.stage == Stage.ENROL_SENT && atStart != null -> enrolAnswered(atStart.answer)
+            // The start asked `heads` already: its answer is shown, and the server is not asked again. Also when it took
+            // the join back before `enrol`, as for a key the server removed: step 6 then makes a new key.
+            first.stage == Stage.ENROL_SENT && atStart != null && (now.stage == Stage.ENROL_SENT || now.stage == Stage.JOINING) ->
+                enrolAnswered(atStart.answer)
             now.stage == Stage.ENROL_SENT -> checkSentEnrol()
             // The same setup code shows again, and the same device key is used.
             screen.value.step == JoinStep.SETUP_CODE -> makeSetupCode()

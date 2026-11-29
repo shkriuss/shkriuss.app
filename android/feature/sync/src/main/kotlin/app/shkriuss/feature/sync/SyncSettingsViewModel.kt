@@ -3,6 +3,7 @@ package app.shkriuss.feature.sync
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -93,9 +94,11 @@ class SyncSettingsViewModel(
         val confirmedIn = services.store.now()
         if (local.value.closing || confirmedIn.stage != Stage.JOINED) return
         local.update { it.copy(closing = true) }
+        // On the scope of Sync's services, not this screen's: a close the user confirmed goes also when the screen is
+        // left at once. Only in the join the user confirmed it in: after a Leave and a new join meanwhile, nothing goes.
+        val closed = services.scope.async(work) { services.devices.close(confirmedIn) }
         viewModelScope.launch {
-            // Only the join the user confirmed the close in: after a Leave and a new join meanwhile, nothing goes.
-            val answer = withContext(work) { services.devices.close(confirmedIn) }
+            val answer = closed.await()
             local.update {
                 it.copy(
                     closing = false,

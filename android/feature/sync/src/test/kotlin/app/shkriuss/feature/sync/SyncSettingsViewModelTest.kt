@@ -1,5 +1,9 @@
 package app.shkriuss.feature.sync
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import java.util.concurrent.Executor
 import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.Assert.assertEquals
@@ -103,6 +107,23 @@ class SyncSettingsViewModelTest {
         }
         assertFalse(sync.store.now().filesOnMobile)
         assertFalse(model.state.value.filesOnMobile)
+    }
+
+    @Test
+    fun aConfirmedCloseGoesAlsoWhenTheScreenIsLeftAtOnce() {
+        sync.joined()
+        val queued = ArrayDeque<Runnable>()
+        val work = Executor { queued += it }.asCoroutineDispatcher()
+        val store = ViewModelStore()
+        val factory = viewModelFactory { initializer { SyncSettingsViewModel(sync.services, work) } }
+        val model = ViewModelProvider(store, factory)[SyncSettingsViewModel::class.java]
+        sync.idle()
+        model.close()
+        // The user leaves Settings before the work thread runs the close: the screen's models are cleared.
+        store.clear()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertTrue(sync.server.paths().contains("/v1/account/delete"))
     }
 
     @Test
