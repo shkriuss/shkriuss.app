@@ -7,6 +7,7 @@ import app.shkriuss.core.testing.TestClock
 import kotlin.concurrent.thread
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -45,7 +46,7 @@ class SyncDevicesTest {
         joined()
         server.devices += FakeDevice(syncId(8), ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60) { 1 })
         server.devices += FakeDevice(syncId(9), ByteArray(65), removed = true, addedAt = 3, sealedName = ByteArray(60) { 2 })
-        val rows = (devices.list(UNREADABLE) as DeviceAnswer.Done).value
+        val rows = (devices.list(UNREADABLE) as DeviceAnswer.Done).value.rows
         assertEquals(2, rows.size)
         val own = rows.single { it.thisPhone }
         assertEquals("Pixel 9 Pro", own.name)
@@ -57,11 +58,11 @@ class SyncDevicesTest {
     @Test
     fun renameSealsTheNameAndStoresItWithTheRevision() {
         joined()
-        assertEquals(DeviceAnswer.Done(Unit), devices.rename("Tablet"))
+        assertEquals(DeviceAnswer.Done(Unit), devices.rename("Tablet", store.now()))
         assertEquals("Tablet", store.now().name)
         assertEquals(1, store.now().revision)
         server.unreachable = true
-        assertEquals(DeviceAnswer.Unreachable, devices.rename("Phone"))
+        assertEquals(DeviceAnswer.Unreachable, devices.rename("Phone", store.now()))
         assertEquals("a rename that did not go changes nothing", "Tablet", store.now().name)
     }
 
@@ -71,7 +72,7 @@ class SyncDevicesTest {
         val lost = FakeDevice(syncId(8), ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))
         server.devices += lost
         server.unreachable = true
-        assertEquals(DeviceAnswer.Unreachable, devices.remove(syncId(8)))
+        assertEquals(DeviceAnswer.Unreachable, devices.remove(syncId(8), store.now()))
         assertTrue(syncId(8).hex in store.now().removed)
         server.unreachable = false
         devices.list(UNREADABLE)
@@ -137,9 +138,9 @@ class SyncDevicesTest {
     @Test
     fun aRemoveAfterLeaveMarksNothingForTheNextJoinAndSendsNothing() {
         joined()
-        assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = true))
+        assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = true, madeIn = store.now()))
         server.requests.clear()
-        assertEquals(DeviceAnswer.Problem, devices.remove(syncId(8)))
+        assertEquals(DeviceAnswer.Problem, devices.remove(syncId(8), store.now()))
         assertTrue("the next join starts with no removed device", store.now().removed.isEmpty())
         assertTrue(server.requests.isEmpty())
     }
@@ -147,13 +148,28 @@ class SyncDevicesTest {
     @Test
     fun theDeviceCodeComesFromTheServer() {
         joined()
-        assertEquals(DeviceAnswer.Done(DeviceCode("ABCD2345", clock.nowMillis + 600_000)), devices.deviceCode())
+        assertEquals(DeviceAnswer.Done(DeviceCode("ABCD2345", clock.nowMillis + 600_000)), devices.deviceCode(store.now()))
+    }
+
+    @Test
+    fun aLeaveThatGetsAProblemKeepsTheJoinUnlessTheServerLetGo() {
+        val state = joined()
+        // The day's requests are used: the server removed nothing, so this phone is still in its list.
+        server.refuseNext("/v1/devices/remove", 0x07, 0x02)
+        assertEquals(DeviceAnswer.Problem, devices.leave(anyway = false, madeIn = store.now()))
+        assertEquals(Stage.JOINED, store.now().stage)
+        assertEquals("Apps shows the problem", DayWait.EVERYTHING, store.now().dayWait)
+        assertNotNull(keys.sync.crypto.sync.deviceKey(state.deviceAlias!!))
+        // The server answers that it removed this phone already: it holds it no longer, and Leave forgets it.
+        server.refuseNext("/v1/devices/remove", 0x03)
+        assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = false, madeIn = store.now()))
+        assertEquals(Stage.NOT_JOINED, store.now().stage)
     }
 
     @Test
     fun leaveRemovesThisPhoneThenForgetsTheServerAndItsKeys() {
         val state = joined()
-        assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = false))
+        assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = false, madeIn = store.now()))
         assertTrue(server.devices.single { it.id == state.deviceId }.removed)
         assertEquals(Stage.NOT_JOINED, store.now().stage)
         assertNull(store.now().address)
@@ -174,7 +190,7 @@ class SyncDevicesTest {
                 store.update { newer }
             }
         }
-        assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = false))
+        assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = false, madeIn = store.now()))
         assertEquals(newer, store.now())
     }
 
@@ -182,16 +198,16 @@ class SyncDevicesTest {
     fun leaveAnywayWhenTheServerCannotBeReached() {
         joined()
         server.unreachable = true
-        assertEquals(DeviceAnswer.Unreachable, devices.leave(anyway = false))
+        assertEquals(DeviceAnswer.Unreachable, devices.leave(anyway = false, madeIn = store.now()))
         assertEquals(Stage.JOINED, store.now().stage)
-        assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = true))
+        assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = true, madeIn = store.now()))
         assertEquals(Stage.NOT_JOINED, store.now().stage)
     }
 
     @Test
     fun closeSetsClosingFirstAndStopsForGood() {
         joined()
-        assertEquals(DeviceAnswer.Done(Unit), devices.close())
+        assertEquals(DeviceAnswer.Done(Unit), devices.close(store.now()))
         assertEquals(ServerState.CLOSED, server.serverState)
         assertEquals(Stop.CLOSED, store.now().stop)
         assertTrue("the dialog of a close shows until it is read", store.now().closing)
@@ -203,7 +219,7 @@ class SyncDevicesTest {
     fun aDeviceRequestThatPassesClearsTheFaultAndTheClock() {
         joined()
         store.update { it.copy(fault = true, clockOff = 7 * 60_000L) }
-        assertTrue(devices.deviceCode() is DeviceAnswer.Done)
+        assertTrue(devices.deviceCode(store.now()) is DeviceAnswer.Done)
         assertFalse(store.now().fault)
         assertNull(store.now().clockOff)
     }
@@ -213,7 +229,7 @@ class SyncDevicesTest {
         joined()
         store.update { it.copy(stage = Stage.STOPPED, stop = Stop.UPDATE_SERVER) }
         server.requests.clear()
-        assertEquals(DeviceAnswer.Problem, devices.close())
+        assertEquals(DeviceAnswer.Problem, devices.close(store.now()))
         assertFalse(store.now().closing)
         assertEquals(emptyList<String>(), server.paths())
     }
@@ -236,9 +252,9 @@ class SyncDevicesTest {
         // The server was put back from revision 10 to 5: the next `heads` must still find that.
         store.update { it.copy(revision = 10) }
         server.revision = 5
-        assertEquals(DeviceAnswer.Done(Unit), devices.rename("Tablet"))
+        assertEquals(DeviceAnswer.Done(Unit), devices.rename("Tablet", store.now()))
         assertEquals(10, store.now().revision)
-        assertEquals(DeviceAnswer.Done(Unit), devices.remove(syncId(0x66)))
+        assertEquals(DeviceAnswer.Done(Unit), devices.remove(syncId(0x66), store.now()))
         assertEquals(10, store.now().revision)
     }
 
@@ -246,7 +262,7 @@ class SyncDevicesTest {
     fun aRemoveWithEveryRemovedIdThatSyncKeepsIsAFault() {
         joined()
         store.update { it.copy(removed = (1..SyncState.MOST_REMOVED).map { number -> "%032x".format(number) }.toSet()) }
-        assertEquals(DeviceAnswer.Problem, devices.remove(syncId(0x77)))
+        assertEquals(DeviceAnswer.Problem, devices.remove(syncId(0x77), store.now()))
         assertTrue(store.now().fault)
         assertEquals(SyncState.MOST_REMOVED, store.now().removed.size)
     }
@@ -255,14 +271,14 @@ class SyncDevicesTest {
     fun aCloseThatGotNoAnswerGoesWithItsServerAndOneThatEndedKeepsItsDialog() {
         joined()
         server.unreachable = true
-        assertEquals(DeviceAnswer.Unreachable, devices.close())
+        assertEquals(DeviceAnswer.Unreachable, devices.close(store.now()))
         assertTrue(store.now().closing)
-        assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = true))
+        assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = true, madeIn = store.now()))
         assertFalse("no start sends that close to the next server", store.now().closing)
 
         server.unreachable = false
         joined()
-        assertEquals(DeviceAnswer.Done(Unit), devices.close())
+        assertEquals(DeviceAnswer.Done(Unit), devices.close(store.now()))
         forgetServer(store, keys.sync.crypto.sync, scheduler)
         assertTrue("the dialog of a close that ended shows until OK", store.now().closing)
     }
@@ -289,12 +305,12 @@ class SyncDevicesTest {
         var leftBeforeTheCloseEnded = false
         server.onRequest = { path ->
             if (path == "/v1/account/delete") {
-                leave = thread { devices.leave(anyway = true) }
+                leave = thread { devices.leave(anyway = true, madeIn = store.now()) }
                 Thread.sleep(300)
                 leftBeforeTheCloseEnded = store.now().stage == Stage.NOT_JOINED
             }
         }
-        assertEquals(DeviceAnswer.Done(Unit), devices.close())
+        assertEquals(DeviceAnswer.Done(Unit), devices.close(store.now()))
         leave!!.join()
         assertFalse("the Leave waited for the close", leftBeforeTheCloseEnded)
         // The close ended first: the server is closed, and the phone left it with the dialog of the close unread.
@@ -307,7 +323,7 @@ class SyncDevicesTest {
     fun aCloseWhoseAnswerWasLostEndsAtTheNext06() {
         joined()
         server.serverState = ServerState.CLOSED
-        assertEquals(DeviceAnswer.Done(Unit), devices.close())
+        assertEquals(DeviceAnswer.Done(Unit), devices.close(store.now()))
         assertEquals(Stop.CLOSED, store.now().stop)
         assertTrue(store.now().closing)
     }
@@ -333,7 +349,7 @@ class SyncDevicesTest {
             sealedName = name?.let { sync.sealName(DeviceId.ofBytes(id(id))!!, it) } ?: ByteArray(60),
         )
         server.devices += listOf(named(0x20, "Tablet", 5), named(0x21, "anna", 9), named(0x22, "Bert", 1), named(0x24, "Bert", 1), named(0x23, "Bert", 0), named(0x25, null, 2))
-        val rows = (devices.list(UNREADABLE) as DeviceAnswer.Done).value
+        val rows = (devices.list(UNREADABLE) as DeviceAnswer.Done).value.rows
         assertTrue(rows.first().thisPhone)
         assertEquals(
             listOf(syncId(0x25), syncId(0x21), syncId(0x23), syncId(0x22), syncId(0x24), syncId(0x20)),
@@ -345,7 +361,7 @@ class SyncDevicesTest {
     fun aRenameWhoseAnswerCameAfterALeaveWritesNothing() {
         joined()
         server.onRequest = { path -> if (path == "/v1/devices/name") forgetServer(store, keys.sync.crypto.sync, scheduler) }
-        devices.rename("Tablet")
+        devices.rename("Tablet", store.now())
         assertEquals(SyncState(), store.now())
     }
 

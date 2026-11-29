@@ -17,6 +17,10 @@ import java.text.Collator
  * removed join the IDs this phone remembers, up to 10,000.
  */
 internal class DeviceList(private val store: SyncStateStore, private val server: SyncServer, private val clock: Clock) {
+    /** The `devicesAt` that this read wrote, or null when it wrote none. */
+    var writtenAt: Long? = null
+        private set
+
     /**
      * The list. [revision] is the one `heads` named, or null when the list
      * is read without it. [before] is the stored revision before `heads`
@@ -42,6 +46,8 @@ internal class DeviceList(private val store: SyncStateStore, private val server:
         val newlyRemoved = devices.filter { it.removed && it.id.hex != thisPhone }.map { it.id.hex }
         if ((state.removed + newlyRemoved).size > SyncState.MOST_REMOVED) throw EndRun(Reason.Fault)
         var full = false
+        val at = clock.nowMillis()
+        var wrote = false
         store.update {
             // From the state as it is now: an ID that Remove added meanwhile stays, and counts against the limit too.
             val removed = it.removed + newlyRemoved
@@ -52,11 +58,12 @@ internal class DeviceList(private val store: SyncStateStore, private val server:
                     removed = removed,
                     // A put-back found by `heads` lowers the revision, but not past one that a device action wrote meanwhile.
                     revision = if (it.revision == before) latest else maxOf(it.revision, latest),
-                    devicesAt = clock.nowMillis(),
+                    devicesAt = at,
                     putBack = it.putBack || inAgain.isNotEmpty(),
-                )
+                ).also { wrote = true }
             }
         }
+        if (wrote) writtenAt = at
         // More removed devices than Sync keeps: a fault (spec, Problems), also when a Remove meanwhile made them so.
         if (full) throw EndRun(Reason.Fault)
         return devices.map { device -> if (device.id in inAgain.map { it.id }) device.asRemoved() else device }
@@ -75,6 +82,9 @@ internal class DeviceList(private val store: SyncStateStore, private val server:
 
     private fun ListedDevice.asRemoved() = ListedDevice(id, publicKey, removed = true, addedAt, seenDay, sealedName)
 }
+
+/** A list that Devices read: its [rows], and [readAt], the `devicesAt` that the read wrote, for the put-back line. */
+data class DeviceListing(val rows: List<DeviceRow>, val readAt: Long?)
 
 /** One device of the list as Devices shows it. [name] is null for a name this phone cannot open. */
 data class DeviceRow(val id: SyncId, val name: String?, val thisPhone: Boolean, val addedAt: Long, val seenDay: Long)
@@ -116,8 +126,9 @@ class SyncDevices(
      * ID. A name that does not open counts as [unreadableName], the text
      * the screen shows for it. Also keeps the removed ones removed.
      */
-    fun list(unreadableName: String): DeviceAnswer<List<DeviceRow>> = withSession { session ->
-        val devices = DeviceList(store, server, clock).read(session, revision = null)
+    fun list(unreadableName: String): DeviceAnswer<DeviceListing> = withSession { session ->
+        val read = DeviceList(store, server, clock)
+        val devices = read.read(session, revision = null)
         val thisPhone = store.now().deviceId
         val rows = devices.filter { !it.removed }.map { device ->
             val name = try {
@@ -128,18 +139,22 @@ class SyncDevices(
             DeviceRow(device.id, name, device.id == thisPhone, device.addedAt, device.seenDay)
         }
         val collator = Collator.getInstance()
-        rows.sortedWith(
+        val sorted = rows.sortedWith(
             compareByDescending<DeviceRow> { it.thisPhone }
                 .thenComparator { first, second -> collator.compare(first.name ?: unreadableName, second.name ?: unreadableName) }
                 .thenBy { it.addedAt }
                 .thenBy { it.id.hex },
         )
+        DeviceListing(sorted, read.writtenAt)
     }
 
-    /** **Rename**: seals [name], sends `devices/name`, then stores the name and the revision. */
-    fun rename(name: String): DeviceAnswer<Unit> {
+    /**
+     * **Rename**: seals [name], sends `devices/name`, then stores the name
+     * and the revision. Only in [madeIn], the join it was pressed in.
+     */
+    fun rename(name: String, madeIn: SyncState): DeviceAnswer<Unit> {
         require(DeviceNames.isValid(name)) { "Not a name a device can have" }
-        return withSession { session ->
+        return withSession(madeIn) { session ->
             val sealed = keys.sealName(session.key.deviceId, name)
             val revision = SyncRun.valueOf(server.renameDevice(session, sealed))
             store.update { if (it.isJoinedWith(session)) it.copy(name = name, revision = keptRevision(it, revision)) else it }
@@ -149,14 +164,13 @@ class SyncDevices(
     /**
      * **Remove** another device: its ID goes into `removed` before the
      * request, so a request that did not arrive is made again. The ID and
-     * the request are for the join this Remove was made in: after a Leave
-     * or a new join, nothing is marked and nothing is sent.
+     * the request are for [madeIn], the join this Remove was pressed in:
+     * after a Leave or a new join, nothing is marked and nothing is sent.
      */
-    fun remove(id: SyncId): DeviceAnswer<Unit> {
-        val state = store.now()
-        if (id == state.deviceId) return DeviceAnswer.Problem
+    fun remove(id: SyncId, madeIn: SyncState): DeviceAnswer<Unit> {
+        if (id == madeIn.deviceId) return DeviceAnswer.Problem
         return try {
-            withSession<Unit>(madeIn = state) { session ->
+            withSession<Unit>(madeIn = madeIn) { session ->
                 // The limit is checked in the write itself, so that an ID that another write added meanwhile counts too.
                 var full = false
                 val marked = store.update {
@@ -180,23 +194,35 @@ class SyncDevices(
     /** A Leave or a new join came while an action went: it stops there. */
     private class JoinChanged : Exception("The join changed")
 
-    /** **Show the code**: a new device code, which voids the one before. */
-    fun deviceCode(): DeviceAnswer<DeviceCode> = withSession { session -> SyncRun.valueOf(server.enrolCode(session)) }
+    /**
+     * **Show the code**: a new device code, which voids the one before. Only
+     * in [madeIn], the join it was pressed in: a request of an earlier join
+     * that waited voids no code of the new one.
+     */
+    fun deviceCode(madeIn: SyncState): DeviceAnswer<DeviceCode> = withSession(madeIn) { session -> SyncRun.valueOf(server.enrolCode(session)) }
 
     /**
      * **Leave the server**: `devices/remove` of this phone, then the
      * server's values go, then the keys. With [anyway], after "Could not
-     * reach the server", the request is not made. A Leave waits for a
+     * reach the server", the request is not made. Another problem keeps
+     * the join, unless the server no longer holds this phone: Apps shows
+     * it, and **Join again** forgets the server. A Leave waits for a
      * close whose request is on its way: that request could still close
-     * the server after the Leave.
+     * the server after the Leave. Only in [madeIn], the join it was pressed
+     * in: after a new join meanwhile, nothing is sent and nothing is
+     * forgotten.
      */
-    fun leave(anyway: Boolean): DeviceAnswer<Unit> = synchronized(joinLock) { leaveLocked(anyway) }
+    fun leave(anyway: Boolean, madeIn: SyncState): DeviceAnswer<Unit> = synchronized(joinLock) { leaveLocked(anyway, madeIn) }
 
-    private fun leaveLocked(anyway: Boolean): DeviceAnswer<Unit> {
+    private fun leaveLocked(anyway: Boolean, madeIn: SyncState): DeviceAnswer<Unit> {
         val before = store.now()
+        // The same server and device key, whatever the stage: a close that ended while this Leave waited still lets it leave.
+        if (!before.isSameServerAndKeyAs(madeIn)) return DeviceAnswer.Problem
         if (!anyway) {
-            val removed = withSession { session -> SyncRun.valueOf(server.removeDevice(session, session.key.deviceId.toSyncId())) }
+            val removed = withSession(madeIn) { session -> SyncRun.valueOf(server.removeDevice(session, session.key.deviceId.toSyncId())) }
             if (removed is DeviceAnswer.Unreachable || removed is DeviceAnswer.NotSaved) return removed
+            // Any other problem left this phone in the server's list: the join stays, and Apps shows the problem.
+            if (removed is DeviceAnswer.Problem && !serverLetGo(store.now())) return removed
         }
         return try {
             // Only the server and key this Leave was for: a join that started meanwhile, after another Leave, is kept.
@@ -207,6 +233,10 @@ class SyncDevices(
         }
     }
 
+    /** The server no longer holds this phone: it removed it, does not know it, or was closed. Leave then only forgets. */
+    private fun serverLetGo(state: SyncState): Boolean =
+        state.stage == Stage.STOPPED && state.stop in setOf(Stop.REMOVED, Stop.NOT_A_DEVICE, Stop.CLOSED)
+
     private fun SyncState.isSameServerAndKeyAs(other: SyncState): Boolean = address == other.address &&
         serverId == other.serverId && deviceAlias == other.deviceAlias && deviceId == other.deviceId
 
@@ -215,10 +245,12 @@ class SyncDevices(
      * answer `00`, or a `06` while `closing` is set, ends the close: Sync
      * stops for good with this server, and `closing` stays until the user
      * has read its dialog ([closeRead]).
+     * Only for [madeIn], the join that the user confirmed the close in: a
+     * close never goes to another server.
      */
-    fun close(): DeviceAnswer<Unit> = synchronized(joinLock) { closeLocked() }
+    fun close(madeIn: SyncState): DeviceAnswer<Unit> = synchronized(joinLock) { closeLocked(madeIn) }
 
-    private fun closeLocked(): DeviceAnswer<Unit> = withSession { session ->
+    private fun closeLocked(madeIn: SyncState): DeviceAnswer<Unit> = withSession(madeIn) { session ->
         // `closing` and `account/delete` are both for the server of this one session, read once.
         var marked = false
         store.update {
@@ -258,13 +290,15 @@ class SyncDevices(
     }
 
     /**
-     * Devices shows a list read after the put-back was found: its line no
-     * longer waits. A run that finds a put-back clears `devicesAt`, so a
-     * list read before it does not count.
+     * Devices shows the list it read at [readAt], after the put-back was
+     * found: its line no longer waits. Only while `devicesAt` is still that
+     * read's: a run that finds a put-back clears it, and then writes its own
+     * when it reads the list, so a list that Devices read before a later
+     * put-back does not count.
      */
-    fun putBackSeen() {
-        val state = store.now()
-        if (state.putBack && state.devicesAt != null) store.update { it.copy(putBack = false) }
+    fun putBackSeen(readAt: Long?) {
+        if (readAt == null) return
+        store.update { if (it.putBack && it.devicesAt == readAt) it.copy(putBack = false) else it }
     }
 
     /**

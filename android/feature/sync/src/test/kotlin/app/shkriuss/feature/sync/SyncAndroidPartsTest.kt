@@ -5,6 +5,9 @@ import android.app.job.JobInfo
 import android.app.job.JobScheduler
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.ComponentName
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.ProviderInfo
@@ -47,6 +50,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowContentProvider
+import kotlinx.coroutines.runBlocking
 
 /** An app class for the tests: [SyncServices] with keys on the stand-in for the Keystore, and a server that never answers. */
 class TestSyncHost : Application(), SyncHost {
@@ -54,6 +58,8 @@ class TestSyncHost : Application(), SyncHost {
         val keys = SoftwareKeysApp(File(cacheDir, "shk-keys"), AppName.of("sync")).crypto.sync
         SyncServices(SyncStateStore(MemoryPreferences()), keys, SyncServer({ HttpResult.NoAnswer }, keys, Clock.System), FakeCouriers(), FakeScheduler(), { false }, Clock.System, "Test")
     }
+
+    override val screenParts: SyncScreenParts = FakeScreenParts()
 }
 
 /**
@@ -104,6 +110,18 @@ class SyncAndroidPartsTest {
             shadow.setCallingPackage(it)
             assertNull(it, provider.call(Courier.STATE, null, extras))
         }
+    }
+
+    @Test
+    fun openWaterOpensNoAppThatFailsTheCheckOfItsCertificate() {
+        // Another app under Water's name, which Android can open.
+        install("app.shkriuss.water", otherCertificate)
+        val screen = ComponentName("app.shkriuss.water", "app.shkriuss.water.WaterActivity")
+        packages.addActivityIfNotPresent(screen)
+        packages.addIntentFilterForActivity(screen, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        assertNotNull("Android could open it", app.packageManager.getLaunchIntentForPackage("app.shkriuss.water"))
+        assertFalse(runBlocking { AndroidScreenParts(app).open(app, "app.shkriuss.water") })
+        assertNull("nothing was opened", shadowOf(app).nextStartedActivity)
     }
 
     @Test

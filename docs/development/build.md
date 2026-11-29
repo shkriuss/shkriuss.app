@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 9 test classes with 219 tests. They use real keys
+- `feature/sync` has 16 test classes with 360 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -864,7 +864,8 @@ second build must write the same mapping file, or the release stops. See
     which asks for less of what the refused request carries, a page that
     moves nothing, or holds more records than asked or more bytes than
     `info` names, a put-back server with a removed device in again,
-    whose line waits for a list read after it was found, a revision that
+    whose line waits for a list read after it was found, and which a
+    list that Devices read before a later put-back does not clear, a revision that
     Rename writes while `heads` is on its way, which is no put-back and
     stays, lost keys, an app that gives no answer, or answers `import` with another
     cursor, more chunks on the server than a stream has, streams sent,
@@ -909,8 +910,12 @@ second build must write the same mapping file, or the release stops. See
     one that comes after the join was cancelled or started anew, a
     version refusal, a refusal twice or an answer not of a sync server
     at the check of a sent `enrol`, a **Try again** of an earlier join,
-    a key made while the join was cancelled, the actions of Devices and
-    **Close the server**, a device request that clears the fault and the
+    a key or a setup code made while the join was cancelled, which is
+    not stored, **Done** of a setup code
+    pressed before a new code of the same address, which keeps its line,
+    the actions of Devices and
+    **Close the server**, a Leave whose request gets a problem, which
+    keeps the join unless the server no longer holds the phone, a device request that clears the fault and the
     clock, also when a removal after the list fails, and each removal
     that passes, also when a later one fails, also on a phone
     that is not joined, a Remove with every removed ID that Sync keeps,
@@ -931,12 +936,17 @@ second build must write the same mapping file, or the release stops. See
     a day-old join that a new one replaced meanwhile, which stays, the
     name key of an earlier server at a new join, a version check that
     passes, which clears the fault and the clock, a version stop whose
-    device key is gone, which becomes the stop for lost keys, the key of
+    device key is gone, which becomes the stop for lost keys, the version
+    check of **Try again**, which leaves a join started since, the key of
     a removed
     phone and lost keys found before a Leave, `poke` and `state`, also
     from an app whose name is too long, which get nothing, the
     problems in their order, and answers that come after a Leave, also
-    of a second Leave, which write nothing.
+    of a second Leave, which write nothing. Also a keeper's answer older
+    than 10 minutes, which is not sent, `info` again for step 3, which
+    writes nothing, a poke at the moment of a stop, whose job the stop
+    cancels, and a close that a version stop cut, which goes again when
+    the stop ends.
   - `SyncStateStoreTest` and `ServerAddressTest`: every stored value and
     its limits, one write for one step, a write that fails after Android
     took it into its map, and the address rules.
@@ -947,13 +957,148 @@ second build must write the same mapping file, or the release stops. See
     does not come back in time, which is no answer and whose late pipe is
     closed, no second call to an app while one still hangs, a stop of
     the job while a call hangs, the watch that closes a pipe whose read
-    blocks, after its limit or at a stop of the job, and a courier
-    authority that another app holds.
-- `app/sync` has two test classes: `SyncManifestTest` names everything
-  Sync's merged manifest lets another app reach, its three permissions,
-  the removals, and the only three checks that Sync's manifests tell
-  lint to ignore; `SyncPlaceholderScreenshotTest` draws the screen
-  that stands in for Sync's screens.
+    blocks, after its limit or at a stop of the job, a courier
+    authority that another app holds, and **Open Water** for another app
+    under Water's name, which is not opened.
+  - `JoinViewModelTest`, under Robolectric, on the same server and data
+    apps in memory: the join steps.
+    - Each step and its lines, and **Try again** at steps 3, 5, 6 and 7.
+    - Back. It cancels the join at step 1, also while `info` is on its
+      way and when Sync is left at once. Step 1 waits for that cancel,
+      and keeps nothing of the join it left.
+    - Back does nothing while a step's work goes, as at steps 3, 5 and
+      6, or while a data app is asked.
+    - A new address, or a closed server, leaves nothing of the join
+      before: no setup code, and no key ID after `0A`.
+    - The fields take no typing while their step waits.
+    - The step a join opens at after a stop, once the checks at start
+      ended, from what they left, also when they ended before the steps
+      were made. Step 3 then asks `info` again.
+    - A join whose `enrol` was sent. It asks the server once when the
+      steps open, also when the start asked it. Back leaves it once its
+      answer failed, also with its statement gone, and keeps a device
+      code this session has.
+    - Each answer of `enrol` in a join: `03`, `04` twice, `01` and `06`.
+      A keeper's answer more than 10 minutes old, and **Try again**
+      after 10 minutes, go back to step 6.
+    - Step 8 after a setup code that showed, also when a device code
+      joined, and Back at step 8.
+    - The data app's refusals, an answer Sync cannot read, and an answer
+      that comes before the checks at start end, which step 6 takes once
+      it opens with its apps.
+    - `0A` for an older key. It asks the same app once more, not each
+      time step 6 opens again, and shows its line at step 7.
+    - Step 5 with eight codes waiting, and a device code lost with the
+      app, which is typed again.
+    - **Join again**, also twice, which forgets the server once.
+    - The text of the screen, which holds no code.
+  - `AppsViewModelTest`: Apps.
+    - The first line of a row in the spec's order, and its counts.
+    - An app that fails the check of its certificate. It is listed by
+      its app name, and neither called nor opened. An app replaced since
+      it was listed is not called.
+    - No answer after a status that said sync is on, which counts only
+      in the same join.
+    - Answers that are dropped: a status asked in an earlier join, and
+      one older than the row shows, as after **Compare**. A new join
+      shows none of the earlier join's answers.
+    - A run that serves an app shows over its status. While a run goes,
+      the device line says "Syncing" and **Sync now** does nothing.
+    - **Sync now** and **Try again** ask for no run once sync stopped,
+      also since the press. "Could not start a run." goes once a run
+      goes, and stays after a **Compare** that asks for none.
+    - **Compare**. A stopped phone does not offer or send it, nor a row
+      while a run compares its app. Pressed twice, it calls the app once.
+      An answer after a new join asks for no run of that join.
+    - When the dialog of a close shows.
+  - `DevicesViewModelTest`: Devices.
+    - When the list is read. A list of an earlier join is dropped. A
+      read asked for meanwhile runs after it, also after a failed read.
+      A list read while a rename ended is read again.
+    - A code until its end, also on a phone whose clock is off. A request
+      that **Cancel** left on its way is not sent twice, and is not shown
+      for a new join. A problem answer closes the dialog.
+    - Rename, which takes no typing and stays open while **Save** goes.
+      Remove, also twice, which removes once. Leave.
+    - A Leave waits for a removal confirmed before it, also on a
+      screen made since.
+    - Rename, Remove, Leave and a code request go only in the join they
+      were pressed in. A confirmed Remove and Leave go also when the
+      screen is left at once. A rename answered after a new join leaves
+      the new list.
+    - A newer message stays when the one shown goes.
+  - `SyncSettingsViewModelTest`: Settings.
+    - The setting. A tap is stored also when the screen is left at once.
+      Two quick taps store the last, also when the second comes before
+      the first write ends.
+    - **Close the server**. A stopped phone does not send it. It goes
+      only in the join it was confirmed in, also when the screen is left
+      at once.
+  - `SyncFormatTest`: times in the phone's zone, today, yesterday or the
+    day, dates of devices, also the day last seen in words, a clock that
+    is off, also by what rounds up to 2 hours, sizes in steps of 1,000
+    and in words, a code read one character at a time, and the
+    device-code rule.
+  - `LicencesTest`, as Water's: the seven parts, their notices, and each
+    licence text by its SHA-256.
+  - `SyncModelsTest`: the mark of a relaunch for a new configuration,
+    which lives through it in memory and not into a new process, so that
+    a new process of Sync takes a copied setup code back.
+- `app/sync` has three test classes. They start the real activity on
+  Sync's preferences file, with a server, data apps and a scheduler in
+  memory (`TestSync`), and keys on the stand-in for the Keystore:
+  - `SyncManifestTest` names everything Sync's merged manifest lets
+    another app reach, its three permissions, the removals, and the only
+    three checks that Sync's manifests tell lint to ignore.
+  - `SyncScreensTest`: Sync's screens as the user meets them.
+    - The join steps, with no destinations. Their titles and the
+      sections of Apps and Settings are headings.
+    - The steps that block screenshots, ignore a tap through another
+      app's window and keep their code from accessibility services that
+      are not accessibility tools, until they are left.
+    - A copied setup code. It leaves the clipboard when the user comes
+      back, also from an app beside Sync in a split screen, once Sync's
+      window has focus, also when an earlier Sync copied it. It stays at
+      a turn of the screen, unless the user had left Sync before it, and
+      while a window of the system takes the focus for a moment. The clip
+      of another app stays.
+    - Back does nothing while a step waits for its answer. Step 3 after
+      a restart asks the server again. Lines are read politely, and each
+      **Done** names its address.
+    - The questions and dialogs that go when the phone stops: Close,
+      Remove, Leave, **Add a device**, Compare, **Leave anyway**, Rename
+      and the code shown. The dialog of a device once sync stopped offers
+      only **Close**. The question of a close ignores a covered tap.
+    - Rename with the name the server holds, after a stop during a
+      rename.
+    - A row of Apps and of Devices, each one item with "Show details",
+      and the device line, read politely.
+    - Each problem with its button.
+    - Devices with **Try again** after a first read that failed.
+    - Back, a join with a device code that ends on Apps, and Apps, which
+      asks a data app once when it comes to the front, also after a join.
+    - **Join again**, **OK** of a close, **Open Water**, which opens the
+      app after its dialog closed, and the dialog of an app that fails
+      the check of its certificate, which offers no **Open**.
+    - The snackbars of Apps, Devices and Settings, which stay until they
+      go by themselves.
+    - Shown times, which move with a new time zone and at midnight while
+      Apps shows.
+  - `SyncScreenshotTest`: the screens in the four standard
+    configurations.
+    - Each join step, step 3 after a restart that could not reach the
+      server, step 6 with no app that has keys, and step 7 while it joins.
+    - Apps with its rows and with two problems, the dialog of an app, and
+      the question before **Compare everything**.
+    - Devices, also while its list is read and after a read that failed,
+      and the dialog of each kind of row, also once sync stopped.
+    - Rename, also with its line, the questions before a code, Remove and
+      Leave, **Leave anyway**, and the code while it is asked for, shown,
+      ended and not got.
+    - Settings, the question and the dialog of a close, and Licences with
+      the notice of a part. On a tablet, each pane is captured to its end.
+    - A run that moves files has no screenshot: a row shows it only while
+      a run goes.
 
 ### Instrumented tests
 

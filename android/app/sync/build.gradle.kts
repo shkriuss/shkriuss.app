@@ -20,7 +20,7 @@ dependencies {
     // with the feature first, Gradle reads the metadata of an old Compose UI
     // before the Compose BOM settles the version.
     implementation(project(":core:design"))
-    // Everything of Sync but its screens: the state, the server, the
+    // Everything of Sync: its screens, the state, the server, the
     // couriers of the data apps, the run, the join, the devices, Sync's
     // own courier provider and its JobScheduler service.
     implementation(project(":feature:sync"))

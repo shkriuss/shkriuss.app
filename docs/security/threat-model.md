@@ -15,8 +15,8 @@ does not. It ends with the OWASP MASVS controls and every open question.
   core modules ([modules.md](../architecture/modules.md)). Water is the
   first data app, Reminders the second, Tasks the third and Notes the
   fourth. The sync server is built, in `backend/`, and so is what each
-  data app does for sync, in `core/sync-client`. The Sync app is built
-  but for its screens, and is not released. No data app has its content
+  data app does for sync, in `core/sync-client`. The Sync app is built,
+  with its screens, and is not released. No data app has its content
   provider for sync yet, so no app syncs. Where this page speaks of the
   content provider of each data app, it describes what is decided for
   it, not what is built. The handover between apps is built. What each app stores is in the
@@ -1234,7 +1234,7 @@ protocols and follows the relevant best practices.**
 Status: **Met for what is built.**
 
 - No released app talks to a server yet, so there is no remote login.
-  The Sync app's requests and its join are built, without its screens:
+  The Sync app's requests, its join and its screens are built:
   every request is signed by a key that cannot leave the device, and a
   device joins only with a statement signed by a key from the recovery
   key, and a one-time code
@@ -1353,7 +1353,10 @@ Status: **Met for what is built.**
 - MASWE-0030, the clipboard: met. The words never go on the clipboard,
   and a paste never lands in the word field
   ([security-screens.md](../architecture/security-screens.md#what-protects-the-words)).
-  No app puts anything else on the clipboard. Other text fields, such
+  Sync's **Copy** puts the setup code there, marked sensitive, and Sync
+  takes it off again when the user comes back
+  ([data-inventory.md](data-inventory.md)). No app puts anything else on
+  the clipboard. Other text fields, such
   as a reminder's title, offer the usual copy and paste, so what the
   user copies there goes to the clipboard.
 - MASWE-0031, app extensions: does not apply. The apps offer no
@@ -1404,6 +1407,8 @@ Status: **Partly met.**
   - The word screens block screenshots, screen recording and the
     recent-apps picture.
   - While the app lock is on, the app is blank in recent apps.
+  - Sync's setup code step, and its dialog that shows the code of **Add
+    a device**, block them while they show.
   - Other screens block screenshots only with "Hide in recent apps and
     block screenshots", which is off by default.
 - MASWE-0039, overlays (MASTG-TEST-0340). Met on the screens of
@@ -1434,7 +1439,10 @@ Status: **Partly met.**
       elsewhere (`FLAG_WINDOW_IS_PARTIALLY_OBSCURED`). That would refuse
       taps whenever a video in picture-in-picture overlaps the screen.
 - MASWE-0040, accessibility services. Met on the screens of
-  `core/security`, as above.
+  `core/security`, as above, and on Sync's two code screens.
+  - Sync's setup code step and its dialog of a device code ignore a tap
+    under another app's window. So Android also keeps them from
+    accessibility services that are not accessibility tools.
   - The eight screens and their four dialogs speak only to accessibility services that declare themselves
     accessibility tools. Other services can neither read them nor act on
     them. From Android 16, their gestures are blocked too.
@@ -1778,7 +1786,7 @@ The handover between apps:
 Sync:
 
 10. The protocol. The server is built, and so is what each data app
-    does (`core/sync-client`), and the Sync app without its screens. No
+    does (`core/sync-client`), and the Sync app. No
     data app uses it yet: the content provider of each data app is
     designed and not built
     ([sync-protocol.md](../architecture/sync-protocol.md),

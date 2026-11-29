@@ -14,21 +14,36 @@ import app.shkriuss.core.crypto.NameKeyState
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.crypto.SyncKeys
 import app.shkriuss.core.data.Clock
+import app.shkriuss.core.security.CourierApp
 import app.shkriuss.core.security.courierPeer
 import app.shkriuss.core.sync.Courier
 import app.shkriuss.core.sync.Refusal
+import app.shkriuss.core.sync.SyncStatus
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import app.shkriuss.core.sync.SyncId
 
 /**
  * The app class of Sync implements this, so that the parts Android
- * creates itself, the job service and the courier provider, reach the one
- * [SyncServices] of the app.
+ * creates itself, the screen, the job service and the courier provider,
+ * reach the one [SyncServices] of the app.
  */
 interface SyncHost {
     val sync: SyncServices
+
+    /** What the screen needs from Android beside [sync]. */
+    val screenParts: SyncScreenParts
 }
 
 /**
@@ -41,14 +56,19 @@ class SyncServices(
     val store: SyncStateStore,
     private val keys: SyncKeys,
     private val server: SyncServer,
-    couriers: Couriers,
+    /** The data apps on this phone, for the runs and for the rows of Apps. */
+    val couriers: Couriers,
     private val scheduler: Scheduler,
-    private val network: NetworkState,
-    private val clock: Clock,
+    /** Whether the network is metered now, for "Files wait for Wi-Fi." on Apps. */
+    val network: NetworkState,
+    /** The phone's clock, for the times the screens show. */
+    val clock: Clock,
     model: String,
+    /** The threads of the work that outlives a screen. A test holds them back. */
+    work: CoroutineContext = Dispatchers.IO,
 ) {
     /** The scope of the work that outlives a screen: runs and the checks at start. */
-    val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val scope: CoroutineScope = CoroutineScope(SupervisorJob() + work)
 
     private val problems = ProblemWriter(store, keys, scheduler, clock)
 
@@ -73,9 +93,31 @@ class SyncServices(
                 // The Keystore cannot be used now: the next start checks again.
             } catch (_: CouldNotSaveException) {
                 // The next start checks again.
+            } finally {
+                started.complete(Unit)
             }
         }
     }
+
+    private val started = CompletableDeferred<Unit>()
+
+    /** What the start's check of a sent `enrol` gave, until the join steps take it. */
+    private val enrolAtStart = AtomicReference<EnrolAtStart?>(null)
+
+    /**
+     * What the check at start of a join whose `enrol` was sent gave, once:
+     * the join steps show it instead of asking the server again, also when
+     * the check ended before they were made. Null when the start made no
+     * such check, or its answer was taken.
+     */
+    fun takeEnrolAtStart(): EnrolAtStart? = enrolAtStart.getAndSet(null)
+
+    /**
+     * Waits until the checks of [start] ended. The join steps open after
+     * them, from what they left: a join they cancelled, or whose `enrol`
+     * they asked about, is not shown as it was before.
+     */
+    suspend fun awaitStart() = started.await()
 
     internal fun startChecks() {
         join.cleanUpKeys()
@@ -92,7 +134,7 @@ class SyncServices(
                 val since = state.joinedAt
                 if (since == null || since > now || now - since >= SyncJoin.JOIN_LIFE_MILLIS) join.cancelStale(state)
             }
-            Stage.ENROL_SENT -> join.checkSentEnrol()
+            Stage.ENROL_SENT -> enrolAtStart.set(EnrolAtStart(state, join.checkSentEnrol()))
             Stage.JOINED -> when {
                 // Only the state that was read: a Leave or a new join meanwhile, which deletes the keys, is kept.
                 keysLost(state) -> problems.stop(Stop.KEYS_GONE, onlyIf = { it.isSameDeviceAs(state) })
@@ -103,7 +145,7 @@ class SyncServices(
                 }
                 else -> schedulePeriodicWhileJoinedAs(state)
             }
-            Stage.STOPPED -> if (state.stop == Stop.UPDATE_SYNC || state.stop == Stop.UPDATE_SERVER) checkVersion()
+            Stage.STOPPED -> if (state.stop == Stop.UPDATE_SYNC || state.stop == Stop.UPDATE_SERVER) checkVersion(state)
         }
     }
 
@@ -118,26 +160,85 @@ class SyncServices(
 
     /**
      * **Try again** of a problem: a phone stopped for a version reads
-     * `info` again; any other asks for a run that skips the 4-hour wait.
-     * False if Android refused the run: "Could not start a run. Try again."
+     * `info` again; a joined phone asks for a run that skips the 4-hour
+     * wait. A phone stopped otherwise, also since the press, asks for
+     * nothing: the stop cancelled the jobs, and its problem offers **Join
+     * again**. False if Android refused the run: "Could not start a run.
+     * Try again."
      */
     fun tryAgain(): Boolean {
         val state = store.now()
         if (state.stage == Stage.STOPPED && (state.stop == Stop.UPDATE_SYNC || state.stop == Stop.UPDATE_SERVER)) {
             scope.launch {
                 try {
-                    checkVersion()
+                    checkVersion(state)
                 } catch (_: CouldNotSaveException) {
                     // Try again once more.
                 }
             }
             return true
         }
-        return scheduler.runSoon(asked = true)
+        return runSoonWhileJoined() != false
     }
 
-    /** **Sync now**. False if Android refused: "Could not start a run. Try again." */
-    fun syncNow(): Boolean = scheduler.runSoon(asked = true)
+    /**
+     * **Sync now**. A phone that stopped since the press asks for nothing:
+     * the stop cancelled the jobs. False if Android refused: "Could not
+     * start a run. Try again."
+     */
+    fun syncNow(): Boolean = runSoonWhileJoined() != false
+
+    /**
+     * Asks for a run soon while this phone is joined, and with [madeIn],
+     * in the join of [madeIn], under the store's lock: a stop or a Leave,
+     * which cancel the jobs after their write, come before this or after
+     * it, never in between. [asked] as [Scheduler.runSoon] takes it: false
+     * for a poke. False if Android refused the run; null when nothing was
+     * asked for.
+     */
+    private fun runSoonWhileJoined(madeIn: SyncState? = null, asked: Boolean = true): Boolean? {
+        var taken: Boolean? = null
+        store.update {
+            if (it.stage == Stage.JOINED && (madeIn == null || it.isSameDeviceAs(madeIn))) taken = scheduler.runSoon(asked)
+            it
+        }
+        return taken
+    }
+
+    /**
+     * [app] still passes the check of `core/security`: it may have been
+     * replaced since Apps listed it, by an app of the same name signed
+     * otherwise, which is never called (docs/apps/sync/spec.md, "Apps").
+     */
+    private fun stillPasses(app: CourierApp): Boolean = couriers.find().passed.any { it.packageName == app.packageName }
+
+    /**
+     * The `status` of [app] for its row on Apps, a call on the phone with
+     * no network. Null while this phone holds no join, so the app has no
+     * context to answer for.
+     */
+    fun statusOf(app: CourierApp): CourierAnswer<SyncStatus>? {
+        val context = contextOf(store.now()) ?: return null
+        if (!stillPasses(app)) return null
+        return couriers.status(app, context)
+    }
+
+    /**
+     * **Compare** in the dialog of [app] on Apps: `compare`, then a run
+     * soon.
+     */
+    fun compare(app: CourierApp): CompareResult {
+        val askedIn = store.now()
+        val context = contextOf(askedIn) ?: return CompareResult.NOT_TAKEN
+        if (!stillPasses(app)) return CompareResult.NOT_TAKEN
+        if (couriers.compare(app, context) !is CourierAnswer.Done) return CompareResult.NOT_TAKEN
+        // The run is for the join the app compares in: after a Leave and a new join meanwhile, nothing is asked for.
+        return when (runSoonWhileJoined(askedIn)) {
+            true -> CompareResult.STARTED
+            false -> CompareResult.RUN_REFUSED
+            null -> CompareResult.NOT_TAKEN
+        }
+    }
 
     /** **Files on mobile data**. */
     fun setFilesOnMobile(on: Boolean): Boolean = try {
@@ -147,12 +248,57 @@ class SyncServices(
         false
     }
 
+    /** One write of **Files on mobile data** at a time, in the order of the taps, also of a screen made since. */
+    private val settingWrites = Mutex()
+
     /**
-     * At `stop` 4 or 6: `info` again. When it names version 1, the stop
-     * ends and the periodic work is asked for again.
+     * A tap of **Files on mobile data**, on this scope, so that the tap's
+     * value is stored also when its screen goes at once. The writes go one at
+     * a time on [work], in the order of the calls: the lock is asked for in
+     * the caller's thread. True if the value was stored.
      */
-    private fun checkVersion() {
+    fun saveFilesOnMobile(on: Boolean, work: CoroutineContext): Deferred<Boolean> =
+        scope.async(work, start = CoroutineStart.UNDISPATCHED) {
+            settingWrites.withLock { withContext(work) { setFilesOnMobile(on) } }
+        }
+
+    /** The removals of Devices that the user confirmed and that have not ended. */
+    private val removals = mutableSetOf<Deferred<DeviceAnswer<Unit>>>()
+
+    /**
+     * **Remove** of the device [id], confirmed in [madeIn], on this scope:
+     * it goes also when Devices is left at once. Until it ends, a Leave
+     * waits for it, also one from a screen made since.
+     */
+    fun removeDevice(id: SyncId, madeIn: SyncState, work: CoroutineContext): Deferred<DeviceAnswer<Unit>> {
+        val removal = scope.async(work) { devices.remove(id, madeIn) }
+        synchronized(removals) { removals += removal }
+        removal.invokeOnCompletion { synchronized(removals) { removals -= removal } }
+        return removal
+    }
+
+    /**
+     * **Leave**, or **Leave anyway** with [anyway], confirmed in [madeIn], on
+     * this scope. It waits for each removal confirmed before it: a Leave
+     * forgets the server, and with it what a removal still has to send.
+     */
+    fun leave(anyway: Boolean, madeIn: SyncState, work: CoroutineContext): Deferred<DeviceAnswer<Unit>> {
+        val before = synchronized(removals) { removals.toList() }
+        return scope.async(work) {
+            before.forEach { it.join() }
+            devices.leave(anyway, madeIn)
+        }
+    }
+
+    /**
+     * At `stop` 4 or 6 of [madeIn], while the phone is still in it: `info`
+     * again. When it names version 1, the stop ends and the periodic work
+     * is asked for again.
+     */
+    private fun checkVersion(madeIn: SyncState) {
         val state = store.now()
+        // Only the stop it was asked for: after a Join again and a new join since, nothing is checked or written.
+        if (!state.isSameDeviceAs(madeIn) || state.stop != madeIn.stop) return
         if (keysLost(state)) {
             problems.stop(Stop.KEYS_GONE, onlyIf = { it.isSameDeviceAs(state) })
             return
@@ -167,18 +313,31 @@ class SyncServices(
         }
         // Only the state this answer is for: a Leave or a new join while `info` was on its way is kept.
         fun same(now: SyncState) = now.stage == Stage.STOPPED && now.stop == state.stop && now.address == address && now.deviceId == state.deviceId
-        var joined = false
+        var joined: SyncState? = null
         store.update {
             when {
                 !same(it) -> it
                 // `info` passed: the fault and the clock no longer hold (spec, Problems).
                 stop != null -> it.copy(stop = stop, fault = false, clockOff = null)
                 else -> it.copy(stage = Stage.JOINED, stop = null, limits = info.limits, infoAt = clock.nowMillis(), fault = false, clockOff = null)
-                    .also { joined = true }
+                    .also { now -> joined = now }
             }
         }
+        val rejoined = joined ?: return
+        // A close that this stop cut off goes again now, as at a start that finds the phone joined.
+        if (rejoined.closing) devices.closeAgain(rejoined)
         // Only while the phone is still the join this check read: a Leave just then gets no periodic job after it.
-        if (joined) schedulePeriodicWhile(store, scheduler) { it.address == address && it.deviceId == state.deviceId }
+        schedulePeriodicWhile(store, scheduler) { it.address == address && it.deviceId == state.deviceId }
+    }
+
+    /** What every courier call of the screens passes: the join's server ID, epoch, device ID and key ID. */
+    private fun contextOf(state: SyncState): CourierContext? {
+        val serverId = state.serverId ?: return null
+        val epoch = state.epoch ?: return null
+        val deviceId = state.deviceId ?: return null
+        val keyId = state.keyId ?: return null
+        if (state.stage != Stage.JOINED && state.stage != Stage.STOPPED) return null
+        return CourierContext(serverId, epoch, deviceId, keyId)
     }
 
     /**
@@ -221,15 +380,18 @@ class SyncServices(
         }
     }
 
-    /** A poke starts no network call by itself: it marks the app and asks Android for a run soon. A lost poke loses nothing. */
+    /**
+     * A poke starts no network call by itself: it marks the app and asks
+     * Android for a run soon, both only while the phone is joined, under the
+     * store's lock, as **Sync now** does. A lost poke loses nothing.
+     */
     private fun poke(app: AppName) {
-        if (store.now().stage != Stage.JOINED) return
         try {
-            store.update { state -> state.withApp(app.value) { it.copy(poked = true) } }
+            store.update { state -> if (state.stage != Stage.JOINED) state else state.withApp(app.value) { it.copy(poked = true) } }
         } catch (_: CouldNotSaveException) {
             // The daily status of every app finds what the poke was for.
         }
-        scheduler.runSoon(asked = false)
+        runSoonWhileJoined(asked = false)
     }
 
     companion object {
@@ -287,3 +449,25 @@ class SyncCourierProvider : ContentProvider() {
 
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int = 0
 }
+
+/** What **Compare** in an app's dialog on Apps did. */
+enum class CompareResult {
+    /** The app took `compare`, and a run was asked for. */
+    STARTED,
+
+    /**
+     * The app gave no answer or refused: its row says why after the next
+     * `status`. Or this phone no longer holds the join it was asked in.
+     */
+    NOT_TAKEN,
+
+    /** The app took it, and Android refused the run: "Could not start a run. Try again." */
+    RUN_REFUSED,
+}
+
+/**
+ * The check at start of a join whose `enrol` was sent: the join as it was
+ * then, [sent], and the [answer]. The join steps open from [sent] when the
+ * check had already moved the join on before they were made.
+ */
+class EnrolAtStart(val sent: SyncState, val answer: EnrolStep)

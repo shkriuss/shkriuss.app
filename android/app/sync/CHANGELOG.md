@@ -9,9 +9,22 @@ specification is [docs/apps/sync/spec.md](../../../docs/apps/sync/spec.md).
 
 Not released yet.
 
-- The app starts, and shows one line: "Sync's screens are not built
-  yet." The screens replace it.
-- Everything Sync does without its screens is in place, with tests:
+- Sync's screens:
+  - the join steps, before this phone has joined: the server's address,
+    a code from another device or a setup code for the Cloudflare
+    dashboard, the app with your recovery key that allows the join, and
+    the step that asks you to delete the setup code;
+  - **Apps**: when this phone last synced, what stops sync with its
+    button, **Sync now**, and a row for each app of shkriuss.app that
+    says where it stands, with **Compare everything**;
+  - **Devices**: the devices that are in, **Add a device**, which shows
+    a code for ten minutes, **Rename**, **Remove** and **Leave the
+    server**;
+  - **Settings**: **Files on mobile data**, the server, **Close the
+    server**, the version and **Licences**.
+- The screens that show a code block screenshots, and the buttons that
+  remove, leave or close ignore a tap through another app's window.
+- Everything Sync does behind its screens, with tests:
   - joining a server: the address, the server's answer, a setup code
     kept until the join ends, this phone's key, made in the Keystore and
     never leaving it, the join that an app with your recovery key signs,

@@ -564,8 +564,7 @@ you copy goes to the clipboard.
 
 Sync is the only app with the network. It keeps state of this phone
 only: no records, no content of any app, no key that opens data and
-never the recovery words. Its screens are not built yet; what is below
-is what its code stores and sends.
+never the recovery words.
 
 ### On the phone
 
@@ -596,13 +595,27 @@ the Android Keystore holds.
 
 - Nothing goes to shkriuss.app, to Google or to anyone else. Sync
   checks versions only with the user's own server.
+- **Copy** at the setup code step puts **the setup code** on Android's
+  clipboard, marked sensitive, so that Android does not show it in its
+  preview of what was copied. Sync takes it off again each time you come
+  back to Sync, on any screen, also from an app beside it in a split
+  screen, and after Android ended Sync in the meantime, and when you
+  leave that step. A turn of the screen while Sync is in front leaves it
+  there. Sync takes off only its own clip, which it knows by a mark on
+  the clip that holds no part of the code. Until you open Sync again, the
+  code stays there, unless you copy something else or Android clears
+  the clipboard. A keyboard that keeps its own history of what was
+  copied can keep a copy that Sync cannot reach. Sync puts nothing
+  else there. The step
+  that shows the setup code, and the dialog that shows a device code,
+  block screenshots and the recent-apps preview.
 - A data app gives Sync records only sealed, and keys never
   ([sync-protocol.md](../architecture/sync-protocol.md#the-courier-interface)).
 
 ### How to delete it
 
-- In Sync, **Leave the server** removes this phone from the server and
-  deletes its keys. Its screens are not built yet.
+- In Sync, open **Devices**, tap this phone, then **Leave the
+  server**. It removes this phone from the server and deletes its keys.
 - In Android's Settings, open **Apps**, then **Sync**, **Storage**, and
   tap **Clear storage**. Everything above goes, the keys too.
   Uninstalling Sync does the same. The server keeps this phone in its

@@ -9,6 +9,8 @@ import app.shkriuss.core.sync.Refusal
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestClock
+import java.util.concurrent.Executor
+import kotlinx.coroutines.asCoroutineDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,6 +20,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import kotlin.concurrent.thread
 
 /**
  * What Sync does at each start, what its own courier provider answers, and
@@ -311,6 +314,57 @@ class SyncServicesTest {
         assertEquals(listOf(true), scheduler.soon)
         scheduler.refuse = true
         assertFalse("Could not start a run", services.syncNow())
+    }
+
+    @Test
+    fun theVersionCheckOfTryAgainLeavesAJoinStartedSince() {
+        val queued = ArrayDeque<Runnable>()
+        val sync = keys.sync.crypto.sync
+        val held = SyncServices(
+            store, sync, SyncServer(server, sync, clock), FakeCouriers(), scheduler, { metered }, clock, "Pixel 9 Pro",
+            work = Executor { queued += it }.asCoroutineDispatcher(),
+        )
+        store.update { joinedState(keys, server, clock).copy(stage = Stage.STOPPED, stop = Stop.UPDATE_SERVER) }
+        assertTrue(held.tryAgain())
+        // Before the check runs, the user chose Join another server, and step 2 started a new join.
+        forgetServer(store, sync, scheduler)
+        store.update {
+            it.copy(stage = Stage.JOINING, joinedAt = clock.nowMillis, address = server.address, serverId = server.serverId, infoAt = clock.nowMillis)
+        }
+        val joining = store.now()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        assertEquals("the new join is kept", joining, store.now())
+        assertTrue(server.paths().none { it == "/v1/info" })
+    }
+
+    @Test
+    fun aStopThatComesWithAPokeCancelsTheJobThePokeAskedFor() {
+        store.update { joinedState(keys, server, clock) }
+        // A run finds this phone removed just as Water pokes: the stop writes, then cancels the jobs.
+        var stop: Thread? = null
+        scheduler.onRunSoon = {
+            scheduler.onRunSoon = {}
+            val stopping = thread {
+                store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+                scheduler.cancel()
+            }
+            stop = stopping
+            // A stop that waits for the store comes after this job, and cancels it.
+            stopping.join(300)
+        }
+        call(Courier.POKE)
+        stop!!.join()
+        assertEquals("the poke's job does not outlive the stop", "cancel", scheduler.events.last())
+    }
+
+    @Test
+    fun aCloseThatAVersionStopCutGoesAgainWhenTheStopEnds() {
+        // `account/delete` got `01`: the close waits, and the phone stopped for the server's version.
+        store.update { joinedState(keys, server, clock).copy(stage = Stage.STOPPED, stop = Stop.UPDATE_SERVER, closing = true) }
+        // The server was updated. This start finds version 1 and ends the stop.
+        services.startChecks()
+        assertTrue("the close goes again", server.paths().contains("/v1/account/delete"))
+        assertEquals(Stop.CLOSED, store.now().stop)
     }
 
     @Test

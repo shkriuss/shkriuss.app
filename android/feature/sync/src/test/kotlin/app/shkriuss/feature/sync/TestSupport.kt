@@ -152,17 +152,26 @@ internal class FakeScheduler : Scheduler {
     var cancels = 0
     var refuse = false
 
+    /** What was asked, in order: "soon" and "cancel". */
+    val events = java.util.Collections.synchronizedList(mutableListOf<String>())
+
+    /** Runs at each [runSoon], before it is counted: a test makes a stop come just then. */
+    var onRunSoon: () -> Unit = {}
+
     override fun schedulePeriodic() {
         periodic++
     }
 
     override fun runSoon(asked: Boolean): Boolean {
+        onRunSoon()
         soon += asked
+        events += "soon"
         return !refuse
     }
 
     override fun cancel() {
         cancels++
+        events += "cancel"
     }
 }
 
@@ -180,7 +189,7 @@ internal class FakeRecord(val id: ByteArray, var number: Long, var blob: ByteArr
  * server's own do.
  */
 internal class FakeServer(private val clock: TestClock, val address: String = "https://sync.example.workers.dev") : Transport {
-    val serverId = syncId(1)
+    var serverId = syncId(1)
     var epoch = syncId(2)
     var keyId = KeyId(0x0a0b0c0d)
     var revision = 0L
@@ -249,10 +258,13 @@ internal class FakeServer(private val clock: TestClock, val address: String = "h
                 Bytes().u8(0).i64(revision).done()
             }
             "/v1/devices/name" -> {
+                // N (2 bytes) and the sealed name, for the device that signed the request.
+                val caller = request.headers["shk-device"]
+                devices.filter { it.id.hex == caller }.forEach { it.sealedName = body.copyOfRange(2, body.size) }
                 revision++
                 Bytes().u8(0).i64(revision).done()
             }
-            "/v1/enrol-code" -> Bytes().u8(0).bytes("ABCD2345".toByteArray()).i64(clock.nowMillis + 600_000).done()
+            "/v1/enrol-code" -> Bytes().u8(0).bytes("ABCD2345".toByteArray()).i64(clock.nowMillis + clockOffset + 600_000).done()
             "/v1/enrol" -> Bytes().u8(0).bytes(epoch.toBytes()).done()
             "/v1/account/delete" -> {
                 serverState = ServerState.CLOSED
@@ -399,8 +411,14 @@ internal class FakeDataApp(val name: String) {
     /** Runs once, at the next `status`, before the answer: a test makes the user act while a run goes. */
     var onStatus: () -> Unit = {}
 
+    /** Runs once, at the next `status`, after its answer is made and before it is given: an answer on its way while the user acts. */
+    var afterStatus: () -> Unit = {}
+
     /** Runs once, at the next `export`, before the answer. */
     var onExport: () -> Unit = {}
+
+    /** Runs once, at the next `compare`, before the answer: a slow app while the user acts. */
+    var onCompare: () -> Unit = {}
 
     /** The calls this app gives no answer to. */
     val failCalls = mutableSetOf<String>()
@@ -514,6 +532,9 @@ internal class FakeCouriers(vararg apps: FakeDataApp) : Couriers {
     val apps = apps.toMutableList()
     var signedOtherwise = listOf<CourierApp>()
 
+    /** Apps replaced, since they were listed, by an app of the same name signed otherwise. */
+    val replaced = mutableSetOf<CourierApp>()
+
     private fun of(app: CourierApp): FakeDataApp = apps.single { it.app == app }
 
     private fun <T> answer(app: CourierApp, call: String, value: FakeDataApp.() -> T): CourierAnswer<T> {
@@ -524,11 +545,21 @@ internal class FakeCouriers(vararg apps: FakeDataApp) : Couriers {
         return CourierAnswer.Done(fake.value())
     }
 
-    override fun find(): CourierApps = CourierApps(apps.map { it.app }, signedOtherwise)
+    override fun find(): CourierApps = CourierApps(apps.map { it.app }.filter { it !in replaced }, signedOtherwise + replaced)
 
-    override fun status(app: CourierApp, context: CourierContext) = answer(app, "status") { status(context) }
+    override fun status(app: CourierApp, context: CourierContext) = answer(app, "status") { status(context) }.also {
+        val fake = of(app)
+        val hook = fake.afterStatus
+        fake.afterStatus = {}
+        hook()
+    }
 
-    override fun compare(app: CourierApp, context: CourierContext) = answer(app, "compare") { comparison = ComparisonState.FETCHING }
+    override fun compare(app: CourierApp, context: CourierContext) = answer(app, "compare") {
+        val hook = onCompare
+        onCompare = {}
+        hook()
+        comparison = ComparisonState.FETCHING
+    }
 
     override fun export(app: CourierApp, context: CourierContext, comparison: Boolean, mostRecords: Int, mostBytes: Int) =
         answer(app, "export") {

@@ -13,6 +13,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 
 /**
  * The join steps (docs/apps/sync/spec.md, "The join steps"), with each
@@ -32,6 +34,26 @@ class SyncJoinTest {
     private val join by lazy { SyncJoin(store, SyncServer(server, keys.sync.crypto.sync, clock), keys.sync.crypto.sync, scheduler, clock, "Pixel 9 Pro") }
 
     private fun requestFor(): DeviceJoinRequest = (join.joinRequest() as KeyStep.Request).request
+
+    @Test
+    fun aSetupCodeMadeWhileItsJoinWasCancelledIsNotStored() {
+        join.enterAddress("sync.example.workers.dev")
+        // The join is cancelled while the code is made: the cancel holds the store until the code waits to be written.
+        val inCancel = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val cancel = thread { store.update { inCancel.countDown(); release.await(); SyncState(deleteSetupCode = it.deleteSetupCode) } }
+        inCancel.await()
+        var answer: SetupCodeStep? = null
+        val making = thread { answer = join.setupCode() }
+        val until = System.nanoTime() + 5_000_000_000L
+        while (making.state != Thread.State.BLOCKED && making.isAlive && System.nanoTime() < until) Thread.sleep(1)
+        release.countDown()
+        cancel.join()
+        making.join()
+        assertEquals(SetupCodeStep.NotSaved, answer)
+        assertNull("a cancelled join keeps no setup code", store.now().setupCode)
+        assertTrue("no code showed, so none waits to be deleted", store.now().deleteSetupCode.isEmpty())
+    }
 
     @Test
     fun theAddressStepStartsTheJoinWithWhatInfoGives() {
@@ -93,12 +115,28 @@ class SyncJoinTest {
     }
 
     @Test
+    fun aDonePressedBeforeANewCodeOfTheSameAddressKeepsItsLine() {
+        join.enterAddress("sync.example.workers.dev")
+        assertTrue(join.setupCode() is SetupCodeStep.Code)
+        // Done of the line is pressed. Before it runs, that join is cancelled and a new one makes a new code there.
+        val made = join.setupCodesMade(server.address)
+        assertTrue(join.cancel())
+        join.enterAddress("sync.example.workers.dev")
+        assertTrue(join.setupCode() is SetupCodeStep.Code)
+        assertTrue(join.setupCodeDeleted(server.address, made))
+        assertEquals("the new code keeps its line", listOf(server.address), store.now().deleteSetupCode)
+        // A Done pressed now takes it.
+        assertTrue(join.setupCodeDeleted(server.address, join.setupCodesMade(server.address)))
+        assertTrue(store.now().deleteSetupCode.isEmpty())
+    }
+
+    @Test
     fun withEightSetupCodesWaitingNoNewCodeIsMade() {
         val waiting = (1..8).map { "https://s$it.example.org" }
         store.update { it.copy(deleteSetupCode = waiting) }
         join.enterAddress("sync.example.workers.dev")
         assertEquals(SetupCodeStep.TooManyWaiting, join.setupCode())
-        assertTrue(join.setupCodeDeleted("https://s1.example.org"))
+        assertTrue(join.setupCodeDeleted("https://s1.example.org", join.setupCodesMade("https://s1.example.org")))
         assertTrue(join.setupCode() is SetupCodeStep.Code)
     }
 
@@ -144,6 +182,28 @@ class SyncJoinTest {
     }
 
     @Test
+    fun aJoinThatShowedASetupCodeAndUsedADeviceCodeShowsTheStepToDeleteIt() {
+        join.enterAddress("sync.example.workers.dev")
+        join.setupCode()
+        join.chooseCode(CodeKind.DEVICE_CODE)
+        val request = requestFor()
+        assertEquals(EnrolStep.Joined(showedSetupCode = true), join.takeSignedJoin(keys.sign(request, clock.nowMillis), request, "ABCD2345"))
+    }
+
+    @Test
+    fun aSentEnrolCanBeLeftToSignAndSendAgain() {
+        join.enterAddress("sync.example.workers.dev")
+        join.chooseCode(CodeKind.DEVICE_CODE)
+        val request = requestFor()
+        server.unreachable = true
+        assertEquals(EnrolStep.Unreachable, join.takeSignedJoin(keys.sign(request, clock.nowMillis), request, "ABCD2345"))
+        assertEquals(EnrolStep.NotTaken, join.leaveSentEnrol())
+        assertEquals(Stage.JOINING, store.now().stage)
+        assertEquals("the same device key", request.devicePublicKey.toList(), requestFor().devicePublicKey.toList())
+        assertEquals(EnrolStep.Changed, join.leaveSentEnrol())
+    }
+
+    @Test
     fun aJoinThatWasSignedForAnotherRequestIsNotSent() {
         join.enterAddress("sync.example.workers.dev")
         join.chooseCode(CodeKind.DEVICE_CODE)
@@ -179,7 +239,7 @@ class SyncJoinTest {
 
         val alias = store.now().deviceAlias!!
         server.refuseNext("/v1/enrol", 0x03)
-        assertEquals(EnrolStep.KeyRemoved, join.takeSignedJoin(signed, request, "ABCD2345"))
+        assertEquals(EnrolStep.KeyRemoved, join.takeSignedJoin(keys.sign(request, clock.nowMillis), request, "ABCD2345"))
         assertNull(keys.sync.crypto.sync.deviceKey(alias))
         assertNull(store.now().deviceAlias)
 
@@ -188,6 +248,36 @@ class SyncJoinTest {
         assertEquals(EnrolStep.Closed, join.takeSignedJoin(keys.sign(request, clock.nowMillis), request, "ABCD2345"))
         assertEquals(Stage.NOT_JOINED, store.now().stage)
         assertEquals("the join's keys go", NameKeyState.MISSING, keys.sync.crypto.sync.nameKeyState())
+    }
+
+    @Test
+    fun aKeepersAnswerOlderThanTenMinutesIsNotSent() {
+        join.enterAddress("sync.example.workers.dev")
+        join.chooseCode(CodeKind.DEVICE_CODE)
+        val request = requestFor()
+        val signed = keys.sign(request, clock.nowMillis)
+        // The answer reached Sync late, as after Android ended Sync while the keeper's screen was open.
+        clock.advanceBy(SyncJoin.STATEMENT_LIFE_MILLIS + 1)
+        server.requests.clear()
+        assertEquals(EnrolStep.TooOld, join.takeSignedJoin(signed, request, "ABCD2345"))
+        assertTrue("nothing is sent", server.paths().isEmpty())
+        assertEquals("the join stays before stage 2, to sign anew at step 6", Stage.JOINING, store.now().stage)
+    }
+
+    @Test
+    fun step3AsksInfoAgainAndWritesNothing() {
+        join.enterAddress("sync.example.workers.dev")
+        val before = store.now()
+        server.serverState = ServerState.NO_ACCOUNT
+        assertEquals(AddressStep.Ready(hasAccount = false), join.serverAccount())
+        assertEquals("nothing is written", before, store.now())
+        server.unreachable = true
+        assertEquals(AddressStep.Unreachable, join.serverAccount())
+        server.unreachable = false
+        // Another server at the same address: step 2 starts the join again.
+        server.serverId = syncId(5)
+        assertEquals(AddressStep.Changed, join.serverAccount())
+        assertEquals(before, store.now())
     }
 
     @Test

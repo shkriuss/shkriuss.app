@@ -12,6 +12,7 @@ import app.shkriuss.core.crypto.SignedJoin
 import app.shkriuss.core.crypto.SyncKeys
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.sync.SyncId
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
@@ -162,21 +163,10 @@ class SyncJoin(
         // A joined phone leaves its server, or joins again, before it joins another.
         if (before.stage == Stage.JOINED || before.stage == Stage.STOPPED) return AddressStep.NotSaved
         val address = ServerAddress.of(typed) ?: return AddressStep.NotAnAddress
-        val info = when (val answer = server.info(address)) {
-            is ServerAnswer.Done -> answer.value
-            ServerAnswer.UntrustedCertificate -> return AddressStep.Untrusted
-            ServerAnswer.Unreachable -> return AddressStep.Unreachable
-            // A redirect or another HTTP status: "This address does not answer as a sync server."
-            is ServerAnswer.Version -> return if (answer.lowest > ServerInfo.VERSION) AddressStep.UpdateSync else AddressStep.UpdateServer
-            else -> return AddressStep.NotASyncServer
+        val info = when (val checked = checkInfo(address)) {
+            is InfoCheck.Passed -> checked.info
+            is InfoCheck.Failed -> return checked.line
         }
-        when {
-            info.lowest > ServerInfo.VERSION -> return AddressStep.UpdateSync
-            info.highest < ServerInfo.VERSION -> return AddressStep.UpdateServer
-            info.state == ServerState.CLOSED -> return AddressStep.Closed
-        }
-        val offset = info.clock - clock.nowMillis()
-        if (abs(offset) > CLOCK_MARGIN_MILLIS) return AddressStep.ClockOff(offset)
         val joining = before.stage == Stage.JOINING || before.stage == Stage.ENROL_SENT
         val sameServer = joining && before.serverId == info.serverId && before.address == address
         var changed = false
@@ -207,8 +197,65 @@ class SyncJoin(
         return AddressStep.Ready(hasAccount = info.state == ServerState.IN_USE)
     }
 
+    /**
+     * Step 3 after Android ended Sync, which keeps no answer of `info`:
+     * whether the join's server has an account, from `info` again, with
+     * the lines of step 2. Writes nothing. [AddressStep.Changed] when the
+     * join is no longer at its first steps, or the address answers with
+     * another server ID: step 2 then starts the join again.
+     */
+    fun serverAccount(): AddressStep {
+        val state = store.now()
+        if (state.stage != Stage.JOINING) return AddressStep.Changed
+        val address = state.address ?: return AddressStep.Changed
+        val info = when (val checked = checkInfo(address)) {
+            is InfoCheck.Passed -> checked.info
+            is InfoCheck.Failed -> return checked.line
+        }
+        if (info.serverId != state.serverId) return AddressStep.Changed
+        return AddressStep.Ready(hasAccount = info.state == ServerState.IN_USE)
+    }
+
+    /** `info` of [address], with the checks of step 2: the versions, a closed server and the phone's clock. */
+    private fun checkInfo(address: String): InfoCheck {
+        val info = when (val answer = server.info(address)) {
+            is ServerAnswer.Done -> answer.value
+            ServerAnswer.UntrustedCertificate -> return InfoCheck.Failed(AddressStep.Untrusted)
+            ServerAnswer.Unreachable -> return InfoCheck.Failed(AddressStep.Unreachable)
+            // A redirect or another HTTP status: "This address does not answer as a sync server."
+            is ServerAnswer.Version ->
+                return InfoCheck.Failed(if (answer.lowest > ServerInfo.VERSION) AddressStep.UpdateSync else AddressStep.UpdateServer)
+            else -> return InfoCheck.Failed(AddressStep.NotASyncServer)
+        }
+        when {
+            info.lowest > ServerInfo.VERSION -> return InfoCheck.Failed(AddressStep.UpdateSync)
+            info.highest < ServerInfo.VERSION -> return InfoCheck.Failed(AddressStep.UpdateServer)
+            info.state == ServerState.CLOSED -> return InfoCheck.Failed(AddressStep.Closed)
+        }
+        val offset = info.clock - clock.nowMillis()
+        if (abs(offset) > CLOCK_MARGIN_MILLIS) return InfoCheck.Failed(AddressStep.ClockOff(offset))
+        return InfoCheck.Passed(info)
+    }
+
+    /** What [checkInfo] found: the server's `info`, or the line of step 2. */
+    private sealed interface InfoCheck {
+        data class Passed(val info: ServerInfo) : InfoCheck
+
+        data class Failed(val line: AddressStep) : InfoCheck
+    }
+
     /** Step 3: how this phone gets its code. */
     fun chooseCode(kind: CodeKind): Boolean = saved { store.update { it.copy(codeKind = kind) } }
+
+    /**
+     * The setup codes made for each address since Sync started, counted
+     * under the store's lock. **Done** of a line takes it only when no code
+     * was made for its address since the press: a new code keeps its line.
+     */
+    private val codesMade = ConcurrentHashMap<String, Long>()
+
+    /** How many setup codes were made for [address] since Sync started: what **Done** passes to [setupCodeDeleted]. */
+    fun setupCodesMade(address: String): Long = codesMade[address] ?: 0L
 
     /** Step 5: the setup code of this join, made and stored before it shows. The same code shows again. */
     fun setupCode(): SetupCodeStep {
@@ -221,14 +268,30 @@ class SyncJoin(
         } catch (_: BlobException) {
             return SetupCodeStep.NotSaved
         }
-        if (!saved { store.update { it.copy(codeKind = CodeKind.SETUP_CODE, setupCode = code, deleteSetupCode = (it.deleteSetupCode + address).distinct()) } }) {
+        // Only into the join it was made for: a cancel or a new join while the code was made keeps no code of it.
+        var ofThisJoin = false
+        val made = saved {
+            store.update {
+                if (!it.sameJoinAs(state)) return@update it
+                ofThisJoin = true
+                codesMade.merge(address, 1L, Long::plus)
+                it.copy(codeKind = CodeKind.SETUP_CODE, setupCode = code, deleteSetupCode = (it.deleteSetupCode + address).distinct())
+            }
+        }
+        if (!made || !ofThisJoin) {
             return SetupCodeStep.NotSaved
         }
         return SetupCodeStep.Code(code)
     }
 
-    /** **Done** of a line to delete a setup code, or of step 8: the address leaves the list. */
-    fun setupCodeDeleted(address: String): Boolean = saved { store.update { it.copy(deleteSetupCode = it.deleteSetupCode - address) } }
+    /**
+     * **Done** of a line to delete a setup code, or of step 8: the address
+     * leaves the list, unless a code was made for it since the press, when
+     * [madeBefore] codes were made: that newer code keeps its line.
+     */
+    fun setupCodeDeleted(address: String, madeBefore: Long): Boolean = saved {
+        store.update { if (setupCodesMade(address) != madeBefore) it else it.copy(deleteSetupCode = it.deleteSetupCode - address) }
+    }
 
     /**
      * Step 6: the device key of this join, made here if it has none, and
@@ -277,9 +340,13 @@ class SyncJoin(
     /**
      * The keeper's answer: the name key is stored, then `stage` 2 and the
      * name, then `enrol` is sent with [code] of the kind chosen at step 3.
+     * A statement signed more than 10 minutes ago is [EnrolStep.TooOld],
+     * and nothing is written.
      */
     fun takeSignedJoin(signed: SignedJoin, request: DeviceJoinRequest, code: String): EnrolStep {
         if (!signed.isFor(request)) return EnrolStep.NotForThisJoin
+        // A statement lives 10 minutes, as the server checks: an answer that came later goes back to step 6, to sign anew.
+        if (clock.nowMillis() - signed.time > STATEMENT_LIFE_MILLIS) return EnrolStep.TooOld
         val applied = try {
             // One keeper's answer at a time, from the check to the write: an older answer cannot store its name key over a newer one's.
             synchronized(keyWork) {
@@ -376,6 +443,20 @@ class SyncJoin(
     }
 
     /**
+     * Back at step 7, once the answer to a sent `enrol`, or the check of
+     * it, failed: the join goes back before `stage` 2, as when the server
+     * did not take it, to sign and send again. That is safe also if the
+     * server took it: it answers `00` to a device that is in already,
+     * whatever its code. So a join whose statement is gone, as after
+     * Android ended Sync, is never stuck at step 7.
+     */
+    fun leaveSentEnrol(): EnrolStep {
+        val state = store.now()
+        if (state.stage != Stage.ENROL_SENT) return EnrolStep.Changed
+        return back(JoinMark.of(state), EnrolStep.NotTaken)
+    }
+
+    /**
      * At a start of Sync with `stage` 2: `enrol` was sent and its answer
      * not seen. `heads`, signed with the join's key, tells whether the
      * server took it.
@@ -436,6 +517,14 @@ class SyncJoin(
     }
 
     /**
+     * Back at step 2, at the press: an `info` of the address on its way,
+     * whose answer has not started the join yet, then starts none.
+     */
+    fun leaveAddressCheck() {
+        attempts.incrementAndGet()
+    }
+
+    /**
      * Cancels the join: `stage` 0 and the join's values go in one write,
      * then the device key and the name key. The addresses whose setup code
      * waits to be deleted stay.
@@ -456,7 +545,8 @@ class SyncJoin(
         serverId == other.serverId && joinedAt == other.joinedAt && deviceAlias == other.deviceAlias && deviceId == other.deviceId
 
     private fun joined(mark: JoinMark, epoch: SyncId, keyId: KeyId, heads: Heads? = null): EnrolStep {
-        val showed = store.now().codeKind == CodeKind.SETUP_CODE
+        // A setup code that showed, used or not: also when the user then chose a device code (spec, step 7).
+        val showed = store.now().setupCode != null
         val applied = applyTo(mark) {
             it.copy(
                 stage = Stage.JOINED,

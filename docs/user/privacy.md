@@ -229,6 +229,10 @@ This is what is decided:
    from the Sync app, and then delete the server and its storage in
    your Cloudflare account. Nothing on your phones is deleted by
    this.
+7. When you join the first device with a setup code, **Copy** will put
+   that code on the clipboard, marked so that Android does not show it.
+   Sync takes it off again when you come back to Sync. A keyboard that
+   keeps a history of what you copy can keep its own copy.
 
 ## The website and the downloads
 
