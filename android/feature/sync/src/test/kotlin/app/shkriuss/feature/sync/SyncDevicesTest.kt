@@ -148,7 +148,7 @@ class SyncDevicesTest {
     @Test
     fun theDeviceCodeComesFromTheServer() {
         joined()
-        assertEquals(DeviceAnswer.Done(DeviceCode("ABCD2345", clock.nowMillis + 600_000)), devices.deviceCode())
+        assertEquals(DeviceAnswer.Done(DeviceCode("ABCD2345", clock.nowMillis + 600_000)), devices.deviceCode(store.now()))
     }
 
     @Test
@@ -219,7 +219,7 @@ class SyncDevicesTest {
     fun aDeviceRequestThatPassesClearsTheFaultAndTheClock() {
         joined()
         store.update { it.copy(fault = true, clockOff = 7 * 60_000L) }
-        assertTrue(devices.deviceCode() is DeviceAnswer.Done)
+        assertTrue(devices.deviceCode(store.now()) is DeviceAnswer.Done)
         assertFalse(store.now().fault)
         assertNull(store.now().clockOff)
     }

@@ -182,8 +182,12 @@ class SyncDevices(
     /** A Leave or a new join came while an action went: it stops there. */
     private class JoinChanged : Exception("The join changed")
 
-    /** **Show the code**: a new device code, which voids the one before. */
-    fun deviceCode(): DeviceAnswer<DeviceCode> = withSession { session -> SyncRun.valueOf(server.enrolCode(session)) }
+    /**
+     * **Show the code**: a new device code, which voids the one before. Only
+     * in [madeIn], the join it was pressed in: a request of an earlier join
+     * that waited voids no code of the new one.
+     */
+    fun deviceCode(madeIn: SyncState): DeviceAnswer<DeviceCode> = withSession(madeIn) { session -> SyncRun.valueOf(server.enrolCode(session)) }
 
     /**
      * **Leave the server**: `devices/remove` of this phone, then the

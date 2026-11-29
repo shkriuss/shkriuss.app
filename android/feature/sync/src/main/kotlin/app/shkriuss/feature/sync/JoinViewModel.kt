@@ -195,12 +195,17 @@ class JoinViewModel(
 
     /**
      * Opens the steps where the join is [now], after the checks at start,
-     * which found it [first]. A join whose `enrol` was sent, and that the
+     * which found it [seen], or as their check of a sent `enrol` found it,
+     * when that check ended before the steps were made. A join whose
+     * `enrol` was sent, and that the
      * start found taken, ends at step 8 if it showed a setup code; one that
      * the start found closed shows step 2 with the line of a closed server.
      */
-    private fun open(first: SyncState, now: SyncState) {
+    private fun open(seen: SyncState, now: SyncState) {
         moves++
+        val atStart = services.takeEnrolAtStart()
+        // The checks at start may have ended before these steps were made: the join as they found it is the one opened.
+        val first = if (seen.stage != Stage.ENROL_SENT && atStart != null) atStart.sent else seen
         if (first.stage == Stage.ENROL_SENT && now.stage == Stage.JOINED) {
             // A setup code that showed, used or not.
             if (first.setupCode != null) {
@@ -216,10 +221,9 @@ class JoinViewModel(
             return
         }
         screen.value = opening(now)
-        val atStart = services.takeEnrolAtStart()
         when {
             // The start asked `heads` already: its answer is shown, and the server is not asked again.
-            now.stage == Stage.ENROL_SENT && first.stage == Stage.ENROL_SENT && atStart != null -> enrolAnswered(atStart)
+            now.stage == Stage.ENROL_SENT && first.stage == Stage.ENROL_SENT && atStart != null -> enrolAnswered(atStart.answer)
             now.stage == Stage.ENROL_SENT -> checkSentEnrol()
             // The same setup code shows again, and the same device key is used.
             screen.value.step == JoinStep.SETUP_CODE -> makeSetupCode()

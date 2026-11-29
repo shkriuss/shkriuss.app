@@ -92,14 +92,15 @@ class SyncServices(
     private val started = CompletableDeferred<Unit>()
 
     /** What the start's check of a sent `enrol` gave, until the join steps take it. */
-    private val enrolAtStart = AtomicReference<EnrolStep?>(null)
+    private val enrolAtStart = AtomicReference<EnrolAtStart?>(null)
 
     /**
      * What the check at start of a join whose `enrol` was sent gave, once:
-     * the join steps show it instead of asking the server again. Null when
-     * the start made no such check, or its answer was taken.
+     * the join steps show it instead of asking the server again, also when
+     * the check ended before they were made. Null when the start made no
+     * such check, or its answer was taken.
      */
-    fun takeEnrolAtStart(): EnrolStep? = enrolAtStart.getAndSet(null)
+    fun takeEnrolAtStart(): EnrolAtStart? = enrolAtStart.getAndSet(null)
 
     /**
      * Waits until the checks of [start] ended. The join steps open after
@@ -123,7 +124,7 @@ class SyncServices(
                 val since = state.joinedAt
                 if (since == null || since > now || now - since >= SyncJoin.JOIN_LIFE_MILLIS) join.cancelStale(state)
             }
-            Stage.ENROL_SENT -> enrolAtStart.set(join.checkSentEnrol())
+            Stage.ENROL_SENT -> enrolAtStart.set(EnrolAtStart(state, join.checkSentEnrol()))
             Stage.JOINED -> when {
                 // Only the state that was read: a Leave or a new join meanwhile, which deletes the keys, is kept.
                 keysLost(state) -> problems.stop(Stop.KEYS_GONE, onlyIf = { it.isSameDeviceAs(state) })
@@ -391,3 +392,10 @@ enum class CompareResult {
     /** The app took it, and Android refused the run: "Could not start a run. Try again." */
     RUN_REFUSED,
 }
+
+/**
+ * The check at start of a join whose `enrol` was sent: the join as it was
+ * then, [sent], and the [answer]. The join steps open from [sent] when the
+ * check had already moved the join on before they were made.
+ */
+class EnrolAtStart(val sent: SyncState, val answer: EnrolStep)

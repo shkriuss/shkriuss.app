@@ -230,6 +230,19 @@ class DevicesViewModelTest {
     }
 
     @Test
+    fun aCodeRequestGoesOnlyInTheJoinItWasPressedIn() {
+        sync.joined()
+        val queued = ArrayDeque<Runnable>()
+        val model = DevicesViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher()) { waitEnds.receive() }
+        model.showCode()
+        // Before the request goes, the phone left and joined again, as another device: it would void the new join's code.
+        sync.joined()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertTrue(sync.server.paths().none { it == "/v1/enrol-code" })
+    }
+
+    @Test
     fun removeTwiceRemovesOnce() {
         twoDevices()
         val queued = ArrayDeque<Runnable>()

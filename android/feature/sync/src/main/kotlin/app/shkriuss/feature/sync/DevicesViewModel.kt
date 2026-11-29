@@ -191,9 +191,10 @@ class DevicesViewModel(
         if (screen.value.code == CodeDialog.Asking) return
         codeWork?.cancel()
         screen.update { it.copy(code = CodeDialog.Asking) }
+        val pressedIn = services.store.now()
         val request = codeRequest?.takeIf { it.isActive } ?: viewModelScope.async(work) {
             val sentAt = clock.nowMillis()
-            devices.deviceCode() to sentAt
+            devices.deviceCode(pressedIn) to sentAt
         }.also { codeRequest = it }
         codeWork = viewModelScope.launch {
             val (answer, sentAt) = request.await()

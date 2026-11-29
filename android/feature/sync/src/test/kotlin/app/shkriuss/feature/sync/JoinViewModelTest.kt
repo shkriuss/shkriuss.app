@@ -294,6 +294,53 @@ class JoinViewModelTest {
     }
 
     @Test
+    fun theStepsOpenFromTheChecksAtStartAlsoWhenTheyEndedFirst() {
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        model.continueWithSetupCode()
+        sync.idle()
+        sync.server.unreachable = true
+        model.signedByWater()
+        assertEquals(Stage.ENROL_SENT, sync.store.now().stage)
+
+        // Android ended Sync, then started it for a job: the start's checks end before the screen is made.
+        sync.server.unreachable = false
+        val start = sync.newStart()
+        sync.started(start)
+        assertEquals(Stage.JOINED, sync.store.now().stage)
+        val again = JoinViewModel(start, sync.parts, ScreenTestSync.WORK)
+        sync.idle()
+        assertEquals("the start's heads found it taken: step 8", JoinStep.DELETE_SETUP_CODE, again.screen.step)
+        assertEquals(1, sync.server.paths().count { it == "/v1/heads" })
+    }
+
+    @Test
+    fun aJoinThatTheStartFoundClosedShowsStep2AlsoWhenTheChecksEndedFirst() {
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        model.continueWithSetupCode()
+        sync.idle()
+        sync.server.unreachable = true
+        model.signedByWater()
+        assertEquals(Stage.ENROL_SENT, sync.store.now().stage)
+
+        sync.server.unreachable = false
+        sync.server.refuseNext("/v1/heads", 0x06)
+        val start = sync.newStart()
+        sync.started(start)
+        assertEquals(Stage.NOT_JOINED, sync.store.now().stage)
+        val again = JoinViewModel(start, sync.parts, ScreenTestSync.WORK)
+        sync.idle()
+        assertEquals(JoinStep.ADDRESS, again.screen.step)
+        assertEquals(JoinLine.OfAddress(AddressStep.Closed), again.screen.line)
+        assertEquals("sync.example.workers.dev", again.screen.address)
+    }
+
+    @Test
     fun aJoinThatTheStartCancelsShowsNoSetupCode() {
         val model = model()
         model.toHow()

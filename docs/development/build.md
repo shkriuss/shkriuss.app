@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 320 tests. They use real keys
+- `feature/sync` has 16 test classes with 323 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -961,7 +961,8 @@ second build must write the same mapping file, or the release stops. See
     `info` is on its way and shows as it is stored once it passed, a code of step 4 that takes no typing before the
     checks at start end,
     the step the join opens at after a stop, once the checks at start
-    ended, from what they left, a join whose `enrol` was sent, which asks
+    ended, from what they left, also when they ended before the steps
+    were made, a join whose `enrol` was sent, which asks
     the server when the steps open, once, also when the start asked it,
     and that Back leaves once its answer failed, also with its statement
     gone, step 8 after a setup code that showed, also when a device code
@@ -986,8 +987,8 @@ second build must write the same mapping file, or the release stops. See
     an earlier join, which is dropped, and a read asked for meanwhile,
     which runs after it, Rename, which takes no typing and stays open
     while **Save** goes, Remove,
-    also twice, which removes once, and Leave, Rename, Remove and Leave
-    only in the join they were pressed in, and a new join, which does
+    also twice, which removes once, and Leave, Rename, Remove, Leave and
+    a code request only in the join they were pressed in, and a new join, which does
     not show the list of the server before; the setting and **Close the
     server**, which a stopped phone does not send, and which goes only
     in the join it was confirmed in, and two quick taps of the setting,
