@@ -86,6 +86,26 @@ class SyncSettingsViewModelTest {
     }
 
     @Test
+    fun aSecondTapBeforeTheFirstWriteEndsTurnsTheSettingBack() {
+        sync.joined()
+        val queued = ArrayDeque<Runnable>()
+        val model = SyncSettingsViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher())
+        sync.idle()
+        // The switch sends the opposite of what it shows. The first write waits for the work thread.
+        model.setFilesOnMobile(!model.state.value.filesOnMobile)
+        sync.idle()
+        assertTrue("the switch shows the tap at once", model.state.value.filesOnMobile)
+        model.setFilesOnMobile(!model.state.value.filesOnMobile)
+        while (true) {
+            sync.idle()
+            if (queued.isEmpty()) break
+            queued.removeFirst().run()
+        }
+        assertFalse(sync.store.now().filesOnMobile)
+        assertFalse(model.state.value.filesOnMobile)
+    }
+
+    @Test
     fun onlyAJoinedPhoneCanCloseItsServer() {
         val model = model()
         sync.idle()

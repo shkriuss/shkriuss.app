@@ -301,6 +301,18 @@ class AppsViewModelTest {
     }
 
     @Test
+    fun tryAgainAsksForNoRunOnceSyncStopped() {
+        sync.joined()
+        // A request found this phone removed after the press of Try again, before its call went.
+        sync.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        val model = model()
+        model.tryAgain()
+        sync.idle()
+        assertEquals("the stop cancelled the jobs, and none comes back", emptyList<Boolean>(), sync.scheduler.soon)
+        assertFalse(model.state.value.runRefused)
+    }
+
+    @Test
     fun compareCallsTheAppThenAsksForARun() {
         sync.joined()
         val model = model()

@@ -149,8 +149,11 @@ class SyncServices(
 
     /**
      * **Try again** of a problem: a phone stopped for a version reads
-     * `info` again; any other asks for a run that skips the 4-hour wait.
-     * False if Android refused the run: "Could not start a run. Try again."
+     * `info` again; a joined phone asks for a run that skips the 4-hour
+     * wait. A phone stopped otherwise, also since the press, asks for
+     * nothing: the stop cancelled the jobs, and its problem offers **Join
+     * again**. False if Android refused the run: "Could not start a run.
+     * Try again."
      */
     fun tryAgain(): Boolean {
         val state = store.now()
@@ -164,6 +167,7 @@ class SyncServices(
             }
             return true
         }
+        if (state.stage != Stage.JOINED) return true
         return scheduler.runSoon(asked = true)
     }
 

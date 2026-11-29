@@ -49,12 +49,16 @@ class SyncSettingsViewModel(
 ) : ViewModel() {
     private val local = MutableStateFlow(Local())
 
-    private data class Local(val closing: Boolean = false, val message: SettingsMessage? = null)
+    /** [filesOnMobile]: the value of the last tap, until its write ended. */
+    private data class Local(val closing: Boolean = false, val message: SettingsMessage? = null, val filesOnMobile: Boolean? = null)
+
+    /** The taps of **Files on mobile data**, counted on the main thread. */
+    private var taps = 0
 
     /** What Settings shows. */
     val state: StateFlow<SettingsScreen> = combine(services.store.state, local) { state, local ->
         SettingsScreen(
-            filesOnMobile = state.filesOnMobile,
+            filesOnMobile = local.filesOnMobile ?: state.filesOnMobile,
             address = state.address?.let(ServerAddress::shown),
             canClose = state.stage == Stage.JOINED,
             closing = local.closing,
@@ -67,10 +71,19 @@ class SyncSettingsViewModel(
 
     /** **Files on mobile data**: the change takes effect at the next chunk request. */
     fun setFilesOnMobile(on: Boolean) {
+        val tap = ++taps
+        // The switch shows the tap at once, so that a quick second tap sends the other value.
+        local.update { it.copy(filesOnMobile = on) }
         viewModelScope.launch {
             // The lock is taken on the main thread, in the order of the taps, before the write goes to the work thread.
             val saved = settingWrites.withLock { withContext(work) { services.setFilesOnMobile(on) } }
-            if (!saved) local.update { it.copy(message = SettingsMessage.NOT_SAVED) }
+            local.update {
+                it.copy(
+                    // After the last tap's write the switch shows what is stored, also when the write failed.
+                    filesOnMobile = if (tap == taps) null else it.filesOnMobile,
+                    message = if (saved) it.message else SettingsMessage.NOT_SAVED,
+                )
+            }
         }
     }
 
