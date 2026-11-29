@@ -1274,8 +1274,8 @@ takes sealed records from it. Sync is off at first.
 ### The line
 
 While sync is on, one line under the switch says where sync stands.
-Water reads it when Settings comes to the front, and after a tap on
-the switch: Sync's [`state`](../../architecture/sync-protocol.md#what-state-gives),
+Water reads it each time it comes to the front, which is also the way
+back from the Sync app, and after a tap on the switch: Sync's [`state`](../../architecture/sync-protocol.md#what-state-gives),
 a call on the phone, and what Water's own `sync_` tables hold. That read
 changes nothing: it is not the `status` call of the Sync app. Until the
 first read ends, no line shows. The line is the first that applies:
@@ -1301,10 +1301,10 @@ first read ends, no line shows. The line is the first that applies:
 | A run ended well for Water | "Synced today at 14:05.", "Synced yesterday at 09:10." or "Synced on Mon 16 Nov." |
 | Otherwise | "Not synced yet." |
 
-1. The clock's minutes and the end of the day's limit come in `state`
-   byte 20. The offset is rounded to whole minutes, at least 1, and to
-   whole hours from 120 minutes on: "2 hours". The end of the wait is
-   shown on the phone's clock.
+1. The clock's offset and the end of the day's limit come in `state`
+   byte 20. The offset is said in whole minutes, rounded up, below 2
+   hours; in whole hours below 2 days; then in whole days: "7 minutes",
+   "2 hours". The end of the wait is shown on the phone's clock.
 2. `state` byte 28 is about files. Water has none, so it never shows.
 3. Where the server's current key ID leaves Water, as "Water waits for
    the server to take its new recovery key", is known only in a call of

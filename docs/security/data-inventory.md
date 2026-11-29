@@ -174,7 +174,7 @@ Android also keeps some things for Water, outside Water's folders:
    - What comes in: sealed records of the same three types, which
      Water opens and checks as a restore does.
    - Water pokes the Sync app after each change while sync is on, and
-     asks it for its `state` when Settings comes to the front. A poke
+     asks it for its `state` each time Water comes to the front. A poke
      and that question carry nothing but the version of the interface.
    - The Sync app carries the sealed records to the user's own server
      ([Sync](#sync-appshkriusssync)).
