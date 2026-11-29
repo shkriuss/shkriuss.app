@@ -9,10 +9,11 @@ import app.shkriuss.feature.water.DayViewModel
 import app.shkriuss.feature.water.HistoryViewModel
 import app.shkriuss.feature.water.RemindersViewModel
 import app.shkriuss.feature.water.SettingsViewModel
+import app.shkriuss.feature.water.SyncViewModel
 import app.shkriuss.feature.water.WaterServices
 
 /**
- * The six ViewModels of Water's screens, made once for the activity
+ * The seven ViewModels of Water's screens, made once for the activity
  * [owner] and kept while the phone is turned. Water has no navigation
  * library (ADR 0003, point 2): the three destinations and the open day
  * are these ViewModels and the screen's saved state.
@@ -29,6 +30,7 @@ class WaterModels(owner: ViewModelStoreOwner, services: WaterServices) {
             initializer { SettingsViewModel(services.repository, date) }
             initializer { RemindersViewModel(services.repository, services.reminders, date) }
             initializer { BackupViewModel(services.backups) }
+            initializer { SyncViewModel(services.sync, services.time) }
         },
     )
 
@@ -58,6 +60,9 @@ class WaterModels(owner: ViewModelStoreOwner, services: WaterServices) {
     /** Backup and restore, and the rows "Recovery key" and "App lock" of Settings. */
     val backup: BackupViewModel = provider[BackupViewModel::class.java]
 
+    /** The section "Sync" of Settings. */
+    val sync: SyncViewModel = provider[SyncViewModel::class.java]
+
     /**
      * Today's date is read again, so every screen moves to the new day if
      * midnight passed, or the clock or the time zone changed, while the
@@ -65,12 +70,15 @@ class WaterModels(owner: ViewModelStoreOwner, services: WaterServices) {
      * again: the user can change it in Android's settings at any moment.
      * Settings reads the keys again: on the way back from a screen of
      * `core/security` the recovery key or the app lock may have changed.
+     * The section "Sync" asks the Sync app again: on the way back from it,
+     * the phone may have joined a server.
      * The activity calls it each time it comes to the front.
      */
     fun checkTheDay() {
         date.check()
         reminders.refresh()
         backup.refresh()
+        sync.refresh()
     }
 
     private companion object {

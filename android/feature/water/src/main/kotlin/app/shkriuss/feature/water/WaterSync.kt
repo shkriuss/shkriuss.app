@@ -15,6 +15,7 @@ import app.shkriuss.core.sync.SyncLook
 import app.shkriuss.core.sync.SyncStop
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -138,8 +139,8 @@ class WaterSync(
         true
     }
 
-    /** Pokes the Sync app if sync is on, off the main thread. A poke that is lost loses nothing. */
-    fun poke() {
+    /** Pokes the Sync app if sync is on, off the main thread. A poke that is lost loses nothing. Nothing needs to wait for it. */
+    fun poke(): Job =
         scope.launch(work) {
             val on = try {
                 client.isOn()
@@ -148,7 +149,6 @@ class WaterSync(
             }
             if (on) app.poke()
         }
-    }
 
     /** The intent that opens the Sync app, checked again now, or null: then nothing opens. */
     suspend fun openSyncIntent(): Intent? = withContext(work) { app.openIntent() }

@@ -1,0 +1,107 @@
+package app.shkriuss.feature.water
+
+import android.content.Intent
+import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncClient
+import app.shkriuss.core.sync.SyncKeys
+import app.shkriuss.core.sync.SyncStop
+import app.shkriuss.core.testing.TestClock
+import app.shkriuss.core.testing.TestIdSource
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * The section "Sync" of Settings (docs/apps/water/spec.md, "Settings
+ * screen" and "Sync"): nothing until the first read, the switch shows a tap
+ * at once and what is stored once it is written, the line's times are on
+ * the phone's clock, and **Open Sync** opens only an app that passes.
+ */
+@RunWith(RobolectricTestRunner::class)
+class SyncViewModelTest {
+    @get:Rule
+    val temporary = TemporaryFolder()
+
+    private val clock = clockAt(at(14, 5))
+    private val time = WaterTime(clock) { ZoneOffset.UTC }
+    private val database = memoryDatabase()
+    private val app = FakeSyncApp(passes = true)
+
+    @After
+    fun close() = database.close()
+
+    private fun model(): Pair<SyncViewModel, SyncClient> {
+        val crypto = SoftwareKeysApp(temporary.newFolder(), WaterServices.APP_NAME).crypto
+        crypto.setup.storeDerivedKeys(SoftwareKeysApp(temporary.newFolder(), WaterServices.APP_NAME).crypto.setup.createRecoveryKey())
+        val client = SyncClient(database, WaterSyncContent(database, TestClock(), TestIdSource()) {}, SyncKeys.ofSealer(crypto.records), clock, temporary.newFolder())
+        val sync = WaterSync(client, app, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined)
+        return SyncViewModel(sync, time, Dispatchers.Unconfined) to client
+    }
+
+    private fun millisOf(time: LocalDateTime) = time.toInstant(ZoneOffset.UTC).toEpochMilli()
+
+    @Test
+    fun nothingShowsUntilTheFirstReadAndThenTheSwitchIsOff() {
+        val (model, _) = model()
+        assertFalse(model.state.value.loaded)
+        model.refresh()
+        val read = model.state.await { it.loaded }
+        assertFalse(read.isOn)
+        assertNull("no line while sync is off", read.line)
+        assertTrue(read.canOpenSync)
+    }
+
+    @Test
+    fun theKeysThereTurnSyncOnAndTheLineSaysWhenWaterLastSynced() = runBlocking {
+        val (model, client) = model()
+        val synced = millisOf(at(9, 10).minusDays(1))
+        app.answer = SyncAppAnswer.Answered(SyncAppState(true, synced, SyncStop.NONE, 0, filesWaitForUnmetered = false))
+        model.keysAreThere()
+        val on = model.state.await { it.loaded && it.isOn }
+        assertTrue(client.isOn())
+        assertEquals(SyncLine.Synced(synced), on.line)
+        assertEquals(at(9, 10).minusDays(1), on.lineTime)
+        assertEquals(THE_DAY, on.today)
+        assertEquals("turning on pokes the Sync app", 1, app.pokes.get())
+
+        model.turnOff()
+        val off = model.state.await { it.loaded && !it.isOn }
+        assertFalse(client.isOn())
+        assertNull(off.line)
+    }
+
+    @Test
+    fun theEndOfTheDaysWaitIsOnThePhonesClock() {
+        val (model, _) = model()
+        val until = millisOf(THE_DAY.plusDays(1).atStartOfDay())
+        app.answer = SyncAppAnswer.Answered(SyncAppState(true, 0, SyncStop.DAY_LIMIT, until, filesWaitForUnmetered = false))
+        model.keysAreThere()
+        val on = model.state.await { it.loaded && it.line is SyncLine.DayLimit }
+        assertEquals(THE_DAY.plusDays(1).atStartOfDay(), on.lineTime)
+    }
+
+    @Test
+    fun openSyncOpensOnlyWhatPassesWhenTapped() {
+        val (model, _) = model()
+        val opened = mutableListOf<Intent>()
+        model.openSync { opened += it }
+        assertEquals(listOf(app.opens), opened)
+        app.passes = false
+        model.openSync { opened += it }
+        assertEquals("nothing opens once it fails", 1, opened.size)
+    }
+}

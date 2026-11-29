@@ -62,6 +62,7 @@ fun WaterScreens(models: WaterModels, versionName: String) {
                         model = models.settings,
                         reminders = models.reminders,
                         backup = models.backup,
+                        sync = models.sync,
                         firstNeed = firstNeed,
                         versionName = versionName,
                         onLicences = { licencesOpen = true },
@@ -70,7 +71,7 @@ fun WaterScreens(models: WaterModels, versionName: String) {
             }
         }
     }
-    BackupFlow(models.backup, firstNeed)
+    BackupFlow(models.backup, models.sync, firstNeed)
 }
 
 /** The key of the saved state of Licences. No destination has this name. */

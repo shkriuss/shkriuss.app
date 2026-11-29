@@ -21,6 +21,11 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.feature.water.WaterServices
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncStop
+import java.time.ZoneOffset
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.FileNotFoundException
 import java.util.concurrent.CountDownLatch
@@ -384,6 +389,33 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("SettingsSetupNotFinished", config)
     }
 
+    // Sync.
+
+    @Test
+    fun settingsWithSyncOn() {
+        syncOn(SyncAppAnswer.Answered(SyncAppState(true, THE_TIME.minusHours(2).toInstant(ZoneOffset.UTC).toEpochMilli(), SyncStop.NONE, 0, false)))
+        openSettings()
+        compose.waitForText(words(R.string.water_sync_synced, "today at 12:05"))
+        compose.captureWholeScreen("SettingsSyncOn", config)
+    }
+
+    @Test
+    fun settingsWithSyncOnAndNoSyncApp() {
+        syncOn(SyncAppAnswer.NotInstalled, passes = false)
+        openSettings()
+        compose.waitForText(words(R.string.water_sync_install))
+        compose.captureWholeScreen("SettingsSyncNoSyncApp", config)
+    }
+
+    @Test
+    @Config(application = NewWaterApp::class)
+    fun theDialogWhenTheRecoveryKeyIsFirstNeededForSync() {
+        openSettings()
+        compose.tap(R.string.water_sync_switch)
+        compose.waitForText(words(SecurityR.string.sec_first_need_sync_text))
+        captureWindows("FirstNeedSync")
+    }
+
     @Test
     @Config(application = NewWaterApp::class)
     fun theDialogWhenTheRecoveryKeyIsFirstNeededForABackup() {
@@ -666,6 +698,13 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
      * Seven days of drinks before today, two with none, and a goal that
      * changed three days ago: past days keep the goal they had.
      */
+    /** Sync is on in Water, and the Sync app [passes] the check and answers [answer]. */
+    private fun syncOn(answer: SyncAppAnswer, passes: Boolean = true) {
+        testApp.test.syncApp.answer = answer
+        testApp.test.syncApp.passes = passes
+        runBlocking { testApp.test.services.sync.setOn(true) }
+    }
+
     private fun seedAWeek() = seed {
         addDrink(THE_DAY.minusDays(6), 9 * 60, 1_500)
         addDrink(THE_DAY.minusDays(6), 15 * 60, 600)

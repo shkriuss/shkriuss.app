@@ -1,9 +1,11 @@
 package app.shkriuss.feature.water
 
 import android.content.Context
+import android.content.Intent
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.platform.app.InstrumentationRegistry
+import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
 import app.shkriuss.feature.water.data.WaterDatabase
@@ -13,6 +15,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
@@ -138,4 +141,27 @@ internal fun WaterDatabase.refuseReadsOf(table: String) = runBlocking {
 /** Waits up to five seconds for a state that [condition] accepts, and returns it. */
 internal fun <T> StateFlow<T>.await(condition: (T) -> Boolean): T = runBlocking {
     withTimeout(5_000) { first(condition) }
+}
+
+/** A Sync app that a test controls: whether it passes the check, what it answers to `state`, and the pokes it got. */
+internal class FakeSyncApp(
+    var passes: Boolean = false,
+    var answer: SyncAppAnswer = SyncAppAnswer.NotInstalled,
+) : SyncApp {
+    /** How many pokes it got. */
+    val pokes = AtomicInteger()
+
+    /** What **Open Sync** gets while it passes. */
+    val opens: Intent = Intent("open.sync")
+
+    override fun passes(): Boolean = passes
+
+    override fun state(): SyncAppAnswer = answer
+
+    override fun poke(): Boolean {
+        pokes.incrementAndGet()
+        return passes
+    }
+
+    override fun openIntent(): Intent? = if (passes) opens else null
 }

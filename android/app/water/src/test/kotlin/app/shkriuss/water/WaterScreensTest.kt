@@ -24,6 +24,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.feature.water.R
 import java.time.ZoneOffset
@@ -69,6 +72,45 @@ class WaterScreensTest {
         scenario = ActivityScenario.launch(WaterActivity::class.java)
         // Today shows its buttons once the first read of the database is in.
         compose.waitForText(words(R.string.water_other_amount))
+    }
+
+    // Sync.
+
+    @Test
+    fun theSwitchTurnsSyncOnAndThenEachWriteOfWaterPokesTheSyncApp() {
+        val sync = testApp.test.syncApp
+        sync.passes = true
+        sync.answer = SyncAppAnswer.Answered(SyncAppState(true, 0, SyncStop.NONE, 0, filesWaitForUnmetered = false))
+        start()
+        compose.tap(R.string.water_settings)
+        compose.waitForSettings()
+        compose.tap(R.string.water_sync_switch)
+        compose.waitForText(words(R.string.water_sync_not_synced))
+        assertTrue(runBlocking { testApp.test.services.sync.now()!!.isOn })
+        assertEquals("turning on pokes", 1, sync.pokes.get())
+
+        seed { addDrink(THE_DAY, 9 * 60, 250) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 2 }
+
+        compose.tap(R.string.water_sync_switch)
+        compose.waitUntil(5_000) { runBlocking { testApp.test.services.sync.now()?.isOn == false } }
+        seed { addDrink(THE_DAY, 10 * 60, 250) }
+        compose.waitForIdle()
+        assertEquals("no poke while sync is off", 2, sync.pokes.get())
+    }
+
+    @Test
+    fun openSyncShowsOnlyWhileTheSyncAppPasses() {
+        start()
+        compose.tap(R.string.water_settings)
+        compose.waitForSettings()
+        compose.onAllNodes(hasText(words(R.string.water_open_sync))).assertCountEquals(0)
+
+        testApp.test.syncApp.passes = true
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.tap(R.string.water_open_sync)
+        assertEquals("open.sync", shadowOf(RuntimeEnvironment.getApplication()).nextStartedActivity?.action)
     }
 
     // Today.
