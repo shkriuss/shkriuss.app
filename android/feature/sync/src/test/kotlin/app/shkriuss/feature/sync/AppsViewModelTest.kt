@@ -313,6 +313,35 @@ class AppsViewModelTest {
     }
 
     @Test
+    fun anAppReplacedSinceItWasListedIsNotCalled() {
+        sync.joined()
+        val model = model()
+        model.refresh()
+        sync.idle()
+        val calls = water.calls.size
+        // Water is replaced by an app of the same name, signed otherwise, after Apps listed it.
+        sync.couriers.replaced += water.app
+        model.compare(water.app)
+        sync.idle()
+        assertEquals("neither compare nor status", calls, water.calls.size)
+        assertEquals("no run asked for", emptyList<Boolean>(), sync.scheduler.soon)
+    }
+
+    @Test
+    fun syncNowThatAStopOvertookAsksForNoRun() {
+        sync.joined()
+        val queued = ArrayDeque<Runnable>()
+        val model = AppsViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher()) { awaitCancellation() }
+        model.syncNow()
+        // A request finds this phone removed before the work thread asks Android.
+        sync.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(emptyList<Boolean>(), sync.scheduler.soon)
+        assertFalse(model.state.value.runRefused)
+    }
+
+    @Test
     fun compareCallsTheAppThenAsksForARun() {
         sync.joined()
         val model = model()

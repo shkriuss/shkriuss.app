@@ -92,6 +92,7 @@ private fun Destinations(models: SyncModels, format: SyncFormat, versionName: St
                     model = models.apps,
                     parts = models.parts,
                     format = format,
+                    front = front,
                     onJoinAgain = { keep -> models.join.joinAgain(keep) { saved -> if (!saved) models.apps.showNotSaved() } },
                     onDevices = { destination = SyncDestination.DEVICES },
                 )

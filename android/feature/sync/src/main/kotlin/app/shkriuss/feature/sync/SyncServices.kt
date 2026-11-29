@@ -167,12 +167,37 @@ class SyncServices(
             }
             return true
         }
-        if (state.stage != Stage.JOINED) return true
-        return scheduler.runSoon(asked = true)
+        return runSoonWhileJoined()
     }
 
-    /** **Sync now**. False if Android refused: "Could not start a run. Try again." */
-    fun syncNow(): Boolean = scheduler.runSoon(asked = true)
+    /**
+     * **Sync now**. A phone that stopped since the press asks for nothing:
+     * the stop cancelled the jobs. False if Android refused: "Could not
+     * start a run. Try again."
+     */
+    fun syncNow(): Boolean = runSoonWhileJoined()
+
+    /**
+     * Asks for a run soon while this phone is joined, under the store's
+     * lock: a stop or a Leave, which cancel the jobs after their write,
+     * come before this or after it, never in between. True when nothing was
+     * asked for, as nothing was refused.
+     */
+    private fun runSoonWhileJoined(): Boolean {
+        var asked = true
+        store.update {
+            if (it.stage == Stage.JOINED) asked = scheduler.runSoon(asked = true)
+            it
+        }
+        return asked
+    }
+
+    /**
+     * [app] still passes the check of `core/security`: it may have been
+     * replaced since Apps listed it, by an app of the same name signed
+     * otherwise, which is never called (docs/apps/sync/spec.md, "Apps").
+     */
+    private fun stillPasses(app: CourierApp): Boolean = couriers.find().passed.any { it.packageName == app.packageName }
 
     /**
      * The `status` of [app] for its row on Apps, a call on the phone with
@@ -181,6 +206,7 @@ class SyncServices(
      */
     fun statusOf(app: CourierApp): CourierAnswer<SyncStatus>? {
         val context = contextOf(store.now()) ?: return null
+        if (!stillPasses(app)) return null
         return couriers.status(app, context)
     }
 
@@ -190,8 +216,9 @@ class SyncServices(
      */
     fun compare(app: CourierApp): CompareResult {
         val context = contextOf(store.now()) ?: return CompareResult.NOT_TAKEN
+        if (!stillPasses(app)) return CompareResult.NOT_TAKEN
         if (couriers.compare(app, context) !is CourierAnswer.Done) return CompareResult.NOT_TAKEN
-        return if (scheduler.runSoon(asked = true)) CompareResult.STARTED else CompareResult.RUN_REFUSED
+        return if (runSoonWhileJoined()) CompareResult.STARTED else CompareResult.RUN_REFUSED
     }
 
     /** **Files on mobile data**. */

@@ -56,10 +56,9 @@ class SyncModels(owner: ViewModelStoreOwner, val services: SyncServices, val par
     /** Changes each time the screen comes to the front: Apps asks the data apps again, and Devices reads an old list again. */
     val front: StateFlow<Int> = fronts.asStateFlow()
 
-    /** The activity came to the front. */
+    /** The activity came to the front. Apps, when it shows, asks the data apps then: once, at [front]. */
     fun cameToTheFront() {
         fronts.value++
-        apps.refresh()
     }
 
     private val tops = MutableStateFlow(0)

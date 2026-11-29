@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 318 tests. They use real keys
+- `feature/sync` has 16 test classes with 320 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -978,7 +978,7 @@ second build must write the same mapping file, or the release stops. See
     shows, as after **Compare**, which is dropped, the answers of an earlier
     join, which a new join does not show and asks again, a run that
     serves an app, which shows over a status that said otherwise, the device
-    line, **Sync now** and **Try again**, which ask for no run once sync stopped, whose refusal goes once a run goes and stays after a **Compare** that asks for none, **Compare**, which a stopped phone does not offer or send, nor a row while a run compares its app, also twice, which calls the app
+    line, **Sync now** and **Try again**, which ask for no run once sync stopped, also since the press, an app replaced since it was listed, which is not called, whose refusal goes once a run goes and stays after a **Compare** that asks for none, **Compare**, which a stopped phone does not offer or send, nor a row while a run compares its app, also twice, which calls the app
     once, and when the
     dialog of a close shows; when the list of devices is read, a code
     until its end, also on a phone whose clock is off, a code request that **Cancel** left on its way, which
@@ -1022,7 +1022,8 @@ second build must write the same mapping file, or the release stops. See
     and the code shown, which go when the phone stops, Rename with the name the server holds after a stop
     during a rename, the dialog of a device once sync stopped, which
     offers only **Close**,
-    Back, a join with a device code that ends on Apps, **Join again**,
+    Back, a join with a device code that ends on Apps, Apps, which asks
+    a data app once when it comes to the front, **Join again**,
     **OK** of a close, **Open Water**, the dialog of an app that fails
     the check of its certificate, which offers no **Open**, and shown
     times that move with a new time zone while Apps shows.

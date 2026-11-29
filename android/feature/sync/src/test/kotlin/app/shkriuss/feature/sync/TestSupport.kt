@@ -517,6 +517,9 @@ internal class FakeCouriers(vararg apps: FakeDataApp) : Couriers {
     val apps = apps.toMutableList()
     var signedOtherwise = listOf<CourierApp>()
 
+    /** Apps replaced, since they were listed, by an app of the same name signed otherwise. */
+    val replaced = mutableSetOf<CourierApp>()
+
     private fun of(app: CourierApp): FakeDataApp = apps.single { it.app == app }
 
     private fun <T> answer(app: CourierApp, call: String, value: FakeDataApp.() -> T): CourierAnswer<T> {
@@ -527,7 +530,7 @@ internal class FakeCouriers(vararg apps: FakeDataApp) : Couriers {
         return CourierAnswer.Done(fake.value())
     }
 
-    override fun find(): CourierApps = CourierApps(apps.map { it.app }, signedOtherwise)
+    override fun find(): CourierApps = CourierApps(apps.map { it.app }.filter { it !in replaced }, signedOtherwise + replaced)
 
     override fun status(app: CourierApp, context: CourierContext) = answer(app, "status") { status(context) }.also {
         val fake = of(app)

@@ -142,7 +142,10 @@ class ScreenCouriers : Couriers {
 
     override fun find() = CourierApps(answers.keys.toList(), signedOtherwise)
 
-    override fun status(app: CourierApp, context: CourierContext) = answers[app] ?: CourierAnswer.NoAnswer
+    /** How many times a data app was asked for its `status`. */
+    val statusCalls = java.util.concurrent.atomic.AtomicInteger()
+
+    override fun status(app: CourierApp, context: CourierContext) = answers[app].also { statusCalls.incrementAndGet() } ?: CourierAnswer.NoAnswer
 
     override fun compare(app: CourierApp, context: CourierContext): CourierAnswer<Unit> = CourierAnswer.Done(Unit)
 

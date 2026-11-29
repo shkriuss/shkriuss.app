@@ -506,6 +506,17 @@ class SyncScreensTest {
     }
 
     @Test
+    fun appsAsksADataAppOnceWhenItComesToTheFront() {
+        test.joined()
+        test.couriers.answers[CourierApp("app.shkriuss.water", "Water", AppName.of("water"))] = CourierAnswer.NoAnswer
+        start()
+        compose.waitUntil(5_000) { test.couriers.statusCalls.get() >= 1 }
+        // A second pass would come right after the first one.
+        val askedAgain = runCatching { compose.waitUntil(1_000) { test.couriers.statusCalls.get() > 1 } }.isSuccess
+        assertFalse("asked once", askedAgain)
+    }
+
+    @Test
     fun openWaterOpensTheDataApp() {
         test.joined()
         test.couriers.answers[CourierApp("app.shkriuss.water", "Water", AppName.of("water"))] = CourierAnswer.NoAnswer

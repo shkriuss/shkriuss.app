@@ -236,6 +236,8 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         fiveApps()
         start()
         compose.waitForText(R.string.sync_problem_cannot_reach_since, "14:05")
+        // The rows come once the data apps answered.
+        compose.waitForText(words(R.string.sync_up_to_date))
         compose.captureWholeScreen("AppsCannotReach", config)
     }
 

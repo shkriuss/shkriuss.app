@@ -50,19 +50,22 @@ import app.shkriuss.feature.sync.SyncScreenParts
  * the lines to delete a setup code, and a row for each data app. A tap on
  * a row opens its dialog. [onJoinAgain] is **Join again** and **Join
  * another server** of a problem, with whether to keep the address;
- * [onDevices] opens Devices, for the put-back line.
+ * [onDevices] opens Devices, for the put-back line. [front] changes each
+ * time the screen comes to the front: the data apps are asked then, and
+ * when Apps opens.
  */
 @Composable
 internal fun AppsContent(
     model: AppsViewModel,
     parts: SyncScreenParts,
     format: SyncFormat,
+    front: Int,
     onJoinAgain: (keepAddress: Boolean) -> Unit,
     onDevices: () -> Unit,
 ) {
     val screen by model.state.collectAsState()
-    // Apps came to the front: each data app that a run is not serving is asked for its status.
-    LaunchedEffect(model) { model.refresh() }
+    // Apps came to the front, or opened: each data app that a run is not serving is asked for its status, once.
+    LaunchedEffect(front) { model.refresh() }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var comparing by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbars = rememberShkSnackbarHostState()
