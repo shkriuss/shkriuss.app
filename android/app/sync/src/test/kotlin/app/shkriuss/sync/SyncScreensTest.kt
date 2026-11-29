@@ -151,6 +151,27 @@ class SyncScreensTest {
     }
 
     @Test
+    fun aCopiedSetupCodeLeavesTheClipboardWhenTheUserComesBackFromAnAppBesideSync() {
+        val code = copyTheSetupCode()
+        // A split screen: the user pastes the code in the app beside Sync, which stays resumed.
+        onActivity { it.onTopResumedActivityChanged(false) }
+        windowFocus(false)
+        assertEquals(code, clipText())
+        onActivity { it.onTopResumedActivityChanged(true) }
+        windowFocus(true)
+        assertNull("taken back", clipText())
+    }
+
+    @Test
+    fun aWindowOfTheSystemThatTakesTheFocusForAMomentLeavesTheCopiedCode() {
+        val code = copyTheSetupCode()
+        // Android's preview of what was copied, or the notification shade: Sync stays the app in front.
+        windowFocus(false)
+        windowFocus(true)
+        assertEquals(code, clipText())
+    }
+
+    @Test
     fun aSetupCodeThatAnEarlierSyncCopiedLeavesTheClipboardAtTheNextStart() {
         // Android ended Sync while the user pasted the code: the new Sync has nothing of the copy but the clip itself.
         SetupCodeClip.put(testApp, words(R.string.sync_setup_code_clip), "ABCD2345EFGH")

@@ -18,7 +18,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.first
 
 /**
@@ -57,15 +56,19 @@ object SetupCodeClip {
 
 /**
  * Takes the setup code back each time the user comes back to Sync, on
- * any screen, also when Android ended Sync while the code was pasted
- * elsewhere. It waits for the focus of Sync's window, as Android shows
- * the clipboard to no app without it, and Sync's window gets it only
- * after `onResume`. A new configuration, such as a turn of the screen or
- * a split screen, starts Sync's screen again without the user leaving
- * it: the copied code then stays.
+ * any screen: [top] changes then, also for a return from an app beside
+ * Sync in a split screen, and when Android ended Sync while the code was
+ * pasted elsewhere. A window of the system that takes the focus for a
+ * moment, such as Android's preview of what was copied, changes nothing.
+ *
+ * It waits for the focus of Sync's window, as Android shows the clipboard
+ * to no app without it, and Sync's window gets it only after `onResume`.
+ * A new configuration, such as a turn of the screen or a split screen,
+ * starts Sync's screen again without the user leaving it: the copied code
+ * then stays.
  */
 @Composable
-internal fun TakeSetupCodeBackAtEachStart() {
+internal fun TakeSetupCodeBackEachReturn(top: Int) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
     val window = LocalWindowInfo.current
     var newConfiguration by rememberSaveable { mutableStateOf(false) }
@@ -76,15 +79,15 @@ internal fun TakeSetupCodeBackAtEachStart() {
         activity.lifecycle.addObserver(observer)
         onDispose { activity.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(activity, window) {
-        activity.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            if (newConfiguration) {
-                newConfiguration = false
-            } else {
-                snapshotFlow { window.isWindowFocused }.first { it }
-                SetupCodeClip.takeBack(activity)
-            }
+    LaunchedEffect(top) {
+        // Not yet in front.
+        if (top == 0) return@LaunchedEffect
+        if (newConfiguration) {
+            newConfiguration = false
+            return@LaunchedEffect
         }
+        snapshotFlow { window.isWindowFocused }.first { it }
+        SetupCodeClip.takeBack(activity)
     }
 }
 

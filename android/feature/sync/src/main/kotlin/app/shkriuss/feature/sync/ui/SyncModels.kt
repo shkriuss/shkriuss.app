@@ -58,6 +58,21 @@ class SyncModels(owner: ViewModelStoreOwner, val services: SyncServices, val par
         apps.refresh()
     }
 
+    private val tops = MutableStateFlow(0)
+
+    /**
+     * Changes each time Sync becomes the app the user uses: from another
+     * app, also one beside it in a split screen. Neither a window of the
+     * system, such as the notification shade, nor a dialog of Sync
+     * changes it. A setup code on the clipboard is taken back then.
+     */
+    val top: StateFlow<Int> = tops.asStateFlow()
+
+    /** The activity became the top resumed one. */
+    fun cameToTheTop() {
+        tops.value++
+    }
+
     /** **OK** in the dialog of a close that ended. If Sync could not save, the dialog stays. */
     fun closeRead() {
         try {

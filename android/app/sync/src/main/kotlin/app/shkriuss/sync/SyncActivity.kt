@@ -37,4 +37,9 @@ class SyncActivity : ComponentActivity() {
         super.onStart()
         models.cameToTheFront()
     }
+
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (isTopResumedActivity) models.cameToTheTop()
+    }
 }

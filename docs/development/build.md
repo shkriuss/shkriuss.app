@@ -995,9 +995,10 @@ second build must write the same mapping file, or the release stops. See
   - `SyncScreensTest`: the join steps with no destinations, the steps
     that block screenshots or ignore a tap through another app's window,
     and stop when they are left, a copied setup code, which leaves the
-    clipboard when the user comes back, once Sync's window has focus,
-    also when an earlier Sync copied it, and stays at a turn of the
-    screen, and the clip of another app, which stays, a close's question
+    clipboard when the user comes back, also from an app beside Sync in
+    a split screen, once Sync's window has focus, also when an earlier
+    Sync copied it, and stays at a turn of the screen and while a window
+    of the system takes the focus for a moment, and the clip of another app, which stays, a close's question
     that ignores one, Rename with the name the server holds after a stop
     during a rename,
     Back, a join with a device code that ends on Apps, **Join again**,
