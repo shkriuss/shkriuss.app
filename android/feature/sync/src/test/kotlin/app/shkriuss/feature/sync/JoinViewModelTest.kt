@@ -362,6 +362,28 @@ class JoinViewModelTest {
     }
 
     @Test
+    fun backAtStep5WaitsUntilItsCodeIsStored() {
+        val queued = ArrayDeque<Runnable>()
+        val model = JoinViewModel(sync.services, sync.parts, Executor { queued += it }.asCoroutineDispatcher())
+        model.toHowQueued(queued)
+        model.choose(CodeKind.SETUP_CODE)
+        // Only the choice runs: step 5 then makes its code, which waits on the queue.
+        queued.removeFirst().run()
+        sync.idle()
+        assertEquals(JoinStep.SETUP_CODE, model.screen.step)
+        assertTrue(model.screen.busy)
+        assertFalse("the Back key leaves the app meanwhile", model.screen.backOffered)
+        assertFalse(model.back())
+        assertEquals(JoinStep.SETUP_CODE, model.screen.step)
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals("the code that is listed to delete is the one that shows", sync.store.now().setupCode, model.screen.setupCode)
+        assertTrue(model.screen.backOffered)
+        assertTrue(model.back())
+        assertEquals(JoinStep.HOW, model.screen.step)
+    }
+
+    @Test
     fun theAddressDoesNotChangeWhileNextChecksIt() {
         val queued = ArrayDeque<Runnable>()
         val model = JoinViewModel(sync.services, sync.parts, Executor { queued += it }.asCoroutineDispatcher())

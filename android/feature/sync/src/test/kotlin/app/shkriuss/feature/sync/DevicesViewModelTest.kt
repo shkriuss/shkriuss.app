@@ -241,6 +241,25 @@ class DevicesViewModelTest {
     }
 
     @Test
+    fun renameStaysOpenWhileSaveGoes() {
+        sync.joined()
+        val queued = ArrayDeque<Runnable>()
+        val model = DevicesViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher()) { waitEnds.receive() }
+        model.openRename("Pixel 9 Pro")
+        model.rename("Tablet")
+        // Cancel or Back while devices/name is on its way: the dialog shows how it ends.
+        model.closeRename()
+        assertTrue(model.state.value.renaming)
+        sync.server.unreachable = true
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertTrue("the line of a failed rename shows", model.state.value.renaming)
+        assertEquals(RenameLine.UNREACHABLE, model.state.value.renameLine)
+        model.closeRename()
+        assertFalse(model.state.value.renaming)
+    }
+
+    @Test
     fun removeTakesTheDeviceOffTheList() {
         twoDevices()
         val model = model()

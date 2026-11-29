@@ -288,6 +288,21 @@ class SyncScreensTest {
     }
 
     @Test
+    fun aDevicesDialogOffersOnlyCloseOnceSyncStopped() {
+        test.joined()
+        start()
+        compose.tap(R.string.sync_devices)
+        compose.waitForText("Pixel 9 Pro")
+        // A run finds this phone removed while Devices shows the list it read.
+        test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        compose.waitForIdle()
+        compose.tap("Pixel 9 Pro")
+        compose.waitForText(R.string.sync_close)
+        assertTrue(compose.onAllNodes(hasText(words(R.string.sync_rename))).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodes(hasText(words(R.string.sync_leave_the_server))).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
     fun theQuestionOfACloseIgnoresCoveredTaps() {
         test.joined()
         start()

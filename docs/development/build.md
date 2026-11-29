@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 15 test classes with 292 tests. They use real keys
+- `feature/sync` has 15 test classes with 294 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -954,8 +954,9 @@ second build must write the same mapping file, or the release stops. See
     and `SyncSettingsViewModelTest`, under Robolectric, on the same
     server and data apps in memory: each join step and its lines, Back,
     which cancels the join at step 1, also while `info` is on its way,
-    and step 1, which waits for that cancel, an address that takes no
-    typing while `info` is on its way,
+    and step 1, which waits for that cancel, Back at step 5, which waits
+    until its code is stored, an address that takes no typing while
+    `info` is on its way,
     the step the join opens at after a stop, once the checks at start
     ended, from what they left, a join whose `enrol` was sent, which asks
     the server when the steps open, once, also when the start asked it,
@@ -976,8 +977,8 @@ second build must write the same mapping file, or the release stops. See
     until its end, a code request that **Cancel** left on its way, which
     is not sent twice and is not shown for a new join, a list read for
     an earlier join, which is dropped, and a read asked for meanwhile,
-    which runs after it, Rename, which takes no typing while **Save**
-    goes, Remove,
+    which runs after it, Rename, which takes no typing and stays open
+    while **Save** goes, Remove,
     also twice, which removes once, and Leave, and a new join, which does
     not show the list of the server before; the setting and **Close the
     server**.
@@ -1002,14 +1003,15 @@ second build must write the same mapping file, or the release stops. See
     Sync copied it, and stays at a turn of the screen and while a window
     of the system takes the focus for a moment, and the clip of another app, which stays, a close's question
     that ignores one, Rename with the name the server holds after a stop
-    during a rename,
+    during a rename, the dialog of a device once sync stopped, which
+    offers only **Close**,
     Back, a join with a device code that ends on Apps, **Join again**,
     **OK** of a close, **Open Water**, the dialog of an app that fails
     the check of its certificate, which offers no **Open**, and shown
     times that move with a new time zone while Apps shows.
   - `SyncScreenshotTest`: each join step, Apps with its rows and with
     two problems, the dialog of an app, Devices with the dialog of each
-    kind of row, Rename, the questions before a code, Remove and Leave,
+    kind of row, also once sync stopped, Rename, the questions before a code, Remove and Leave,
     **Leave anyway**, and the code shown, ended and not got, Settings,
     the question and the dialog of a close, and Licences, in the four
     standard configurations. A run that moves

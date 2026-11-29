@@ -304,6 +304,17 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         captureWindows("DeviceCode")
     }
 
+    /** A run found this phone stopped while Devices showed its list: a row's dialog offers only **Close**. */
+    @Test
+    fun theDialogOfADeviceOnceSyncStopped() {
+        toDevices()
+        test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        compose.waitForIdle()
+        compose.tap("Pixel 9 Pro")
+        compose.waitForText(R.string.sync_close)
+        captureWindows("DeviceStopped")
+    }
+
     @Test
     fun theDialogOfAnotherDevice() {
         toDevices()

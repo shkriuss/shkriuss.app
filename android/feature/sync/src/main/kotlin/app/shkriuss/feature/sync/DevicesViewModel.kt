@@ -224,7 +224,9 @@ class DevicesViewModel(
         screen.update { it.copy(renameText = text) }
     }
 
+    /** **Cancel** of Rename, or Back. Not while **Save** goes: the dialog shows how it ended. */
     fun closeRename() {
+        if (screen.value.busy) return
         screen.update { it.copy(renaming = false, renameLine = null) }
     }
 

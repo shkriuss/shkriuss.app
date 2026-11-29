@@ -99,8 +99,12 @@ data class JoinScreen(
     /** After `0A` for an older key: Sync asks this data app again, by itself. */
     val askAgain: String? = null,
 ) {
-    /** Back goes to the step before. Where it is not offered, at step 1 and while step 7 waits, Back leaves the app. */
-    val backOffered: Boolean get() = step != JoinStep.START && (step != JoinStep.JOINING || canGoBack)
+    /**
+     * Back goes to the step before. Where it is not offered, at step 1,
+     * while step 7 waits and while step 5 makes or stores its code, Back
+     * leaves the app.
+     */
+    val backOffered: Boolean get() = step != JoinStep.START && (step != JoinStep.JOINING || canGoBack) && !(step == JoinStep.SETUP_CODE && busy)
 }
 
 /**
@@ -632,7 +636,9 @@ class JoinViewModel(
                 busyWith({ join.cancel() }) { saved -> if (!saved) showLine(JoinLine.NotSaved) }
             }
             JoinStep.HOW -> moveTo(JoinStep.ADDRESS)
-            JoinStep.DEVICE_CODE, JoinStep.SETUP_CODE -> moveTo(JoinStep.HOW)
+            JoinStep.DEVICE_CODE -> moveTo(JoinStep.HOW)
+            // Not while the code is made and stored: it would be stored, and listed to delete, with no step that showed it.
+            JoinStep.SETUP_CODE -> if (now.busy) return false else moveTo(JoinStep.HOW)
             JoinStep.ALLOW -> if (asking == null) {
                 if (store.now().codeKind == CodeKind.DEVICE_CODE) moveTo(JoinStep.DEVICE_CODE) else moveTo(JoinStep.SETUP_CODE) { it.copy(setupCode = store.now().setupCode) }
             }

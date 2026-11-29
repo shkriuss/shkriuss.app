@@ -38,7 +38,8 @@ import app.shkriuss.feature.sync.RenameLine
  * this phone first, and **Add a device**, which shows a code for a new
  * device. A tap on a row opens its dialog: **Rename** and **Leave the
  * server** for this phone, **Remove** for another. [joined] is false
- * while sync stopped: no code can be shown then. [front] changes each
+ * while sync stopped: no code can be shown then, and a row's dialog
+ * offers only **Close**, as the server takes no request of this phone. [front] changes each
  * time the screen comes to the front: the list is read then, unless it is
  * less than a minute old. [now] is the phone's clock, for the dates.
  */
@@ -90,6 +91,7 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
     rows?.firstOrNull { it.id.hex == open }?.let { row ->
         DeviceDialog(
             row = row,
+            joined = joined,
             text = rowText(row, format, now),
             title = row.name ?: unreadable,
             onRename = { model.openRename(current) },
@@ -177,9 +179,21 @@ private fun rowText(row: DeviceRow, format: SyncFormat, now: Long): String = whe
 }
 
 @Composable
-private fun DeviceDialog(row: DeviceRow, text: String, title: String, onRename: () -> Unit, onLeave: () -> Unit, onRemove: () -> Unit, onClose: () -> Unit) {
+private fun DeviceDialog(
+    row: DeviceRow,
+    joined: Boolean,
+    text: String,
+    title: String,
+    onRename: () -> Unit,
+    onLeave: () -> Unit,
+    onRemove: () -> Unit,
+    onClose: () -> Unit,
+) {
     val close = ShkDialogAction(stringResource(R.string.sync_close), onClick = {})
-    if (row.thisPhone) {
+    if (!joined) {
+        // Sync stopped: Rename, Leave and Remove would only fail.
+        ShkDialog(title = title, text = text, confirmAction = close, onDismissRequest = onClose)
+    } else if (row.thisPhone) {
         ShkDialog(
             title = title,
             text = text,
