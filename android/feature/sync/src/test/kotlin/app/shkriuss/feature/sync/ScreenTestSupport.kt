@@ -12,6 +12,7 @@ import java.io.File
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Shadows.shadowOf
 
@@ -58,10 +59,15 @@ internal class ScreenTestSync(folder: File, val couriers: FakeCouriers = FakeCou
         "Pixel 9 Pro",
     )
 
-    /** Runs the checks at start of [services], as the app class does, and waits for them. */
+    /**
+     * Runs the checks at start of [services], as the app class does, and
+     * waits for their whole job. Their end is seen before the job has told
+     * a waiting ViewModel, whose turn on the main thread comes only then:
+     * [idle] after this runs it.
+     */
     fun started(services: SyncServices) {
         services.start()
-        runBlocking { services.awaitStart() }
+        runBlocking { services.scope.coroutineContext[Job]!!.children.forEach { it.join() } }
     }
 
     /** Runs what waits on the main thread, as the screen would see it next. */
