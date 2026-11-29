@@ -85,12 +85,14 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
             }
         }
     }
+    // The name of the list read last, which the server holds: the stored one may be older if Sync stopped during a rename.
+    val current = screen.rows?.firstOrNull { it.thisPhone }?.name ?: thisPhoneName.orEmpty()
     rows?.firstOrNull { it.id.hex == open }?.let { row ->
         DeviceDialog(
             row = row,
             text = rowText(row, format, now),
             title = row.name ?: unreadable,
-            onRename = model::openRename,
+            onRename = { model.openRename(current) },
             onLeave = { leaving = true },
             onRemove = { removing = row.id.hex },
             onClose = { open = null },
@@ -106,9 +108,7 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
             modifier = Modifier.ignoresObscuredTaps(),
         )
     }
-    // The name of the list read last, which the server holds: the stored one may be older if Sync stopped during a rename.
-    val current = screen.rows?.firstOrNull { it.thisPhone }?.name ?: thisPhoneName.orEmpty()
-    if (screen.renaming) RenameDialog(screen, model, current)
+    if (screen.renaming) RenameDialog(screen, model)
     if (leaving) {
         ShkDialog(
             title = stringResource(R.string.sync_leave_question),
@@ -201,17 +201,16 @@ private fun DeviceDialog(row: DeviceRow, text: String, title: String, onRename: 
 
 /** **Rename**: one field, **Name**. The dialog stays open until the server took the name. */
 @Composable
-private fun RenameDialog(screen: DevicesScreen, model: DevicesViewModel, current: String) {
-    var text by rememberSaveable { mutableStateOf(current) }
+private fun RenameDialog(screen: DevicesScreen, model: DevicesViewModel) {
     ShkDialog(
         title = stringResource(R.string.sync_rename),
-        confirmAction = ShkDialogAction(stringResource(R.string.sync_save), onClick = { model.rename(text) }, closesDialog = false),
+        confirmAction = ShkDialogAction(stringResource(R.string.sync_save), onClick = { model.rename(screen.renameText) }, closesDialog = false),
         dismissAction = ShkDialogAction(stringResource(R.string.sync_cancel), onClick = {}),
         onDismissRequest = model::closeRename,
     ) {
         ShkTextField(
-            value = text,
-            onValueChange = { text = it },
+            value = screen.renameText,
+            onValueChange = model::setRenameText,
             label = stringResource(R.string.sync_name),
             errorText = screen.renameLine?.let { renameLineText(it) },
         )

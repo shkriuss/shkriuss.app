@@ -204,7 +204,8 @@ class DevicesViewModelTest {
     fun renameChecksTheNameThenKeepsTheDialogUntilTheServerTookIt() {
         sync.joined()
         val model = model()
-        model.openRename()
+        model.openRename("Pixel 9 Pro")
+        assertEquals("the field starts with the name", "Pixel 9 Pro", model.state.value.renameText)
         model.rename("   ")
         assertEquals(RenameLine.ENTER_A_NAME, model.state.value.renameLine)
         model.rename("x".repeat(41))
@@ -217,6 +218,23 @@ class DevicesViewModelTest {
         assertEquals("Pixel 9 Pro", sync.store.now().name)
         sync.server.unreachable = false
         model.rename(" Tablet ")
+        sync.idle()
+        assertFalse(model.state.value.renaming)
+        assertEquals("Tablet", sync.store.now().name)
+    }
+
+    @Test
+    fun renameTakesNoTypingWhileSaveGoes() {
+        sync.joined()
+        // The request waits until the test lets it go, as on a slow network.
+        val queued = ArrayDeque<Runnable>()
+        val model = DevicesViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher()) { waitEnds.receive() }
+        model.openRename("Pixel 9 Pro")
+        model.setRenameText("Tablet")
+        model.rename(model.state.value.renameText)
+        model.setRenameText("Laptop")
+        assertEquals("the field shows the name sent", "Tablet", model.state.value.renameText)
+        while (queued.isNotEmpty()) queued.removeFirst().run()
         sync.idle()
         assertFalse(model.state.value.renaming)
         assertEquals("Tablet", sync.store.now().name)

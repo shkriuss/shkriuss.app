@@ -286,9 +286,9 @@ class JoinViewModel(
 
     // Step 1.
 
-    /** **Join a server**. */
+    /** **Join a server**. It does nothing while the cancel of a join left at step 2 goes. */
     fun start() {
-        if (screen.value.step != JoinStep.START) return
+        if (screen.value.step != JoinStep.START || screen.value.busy) return
         moveTo(JoinStep.ADDRESS)
         // Only Join again fills in the address: a later Leave opens step 1 with none.
         fillIn = ""
@@ -628,7 +628,8 @@ class JoinViewModel(
             JoinStep.ADDRESS -> {
                 moveTo(JoinStep.START)
                 // Also while `info` is on its way: its answer then starts no join.
-                viewModelScope.launch { if (!withContext(work) { join.cancel() }) showLine(JoinLine.NotSaved) }
+                // Step 1 waits for the cancel, so that it cannot take a join started after it.
+                busyWith({ join.cancel() }) { saved -> if (!saved) showLine(JoinLine.NotSaved) }
             }
             JoinStep.HOW -> moveTo(JoinStep.ADDRESS)
             JoinStep.DEVICE_CODE, JoinStep.SETUP_CODE -> moveTo(JoinStep.HOW)

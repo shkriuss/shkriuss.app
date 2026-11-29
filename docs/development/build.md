@@ -835,7 +835,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 15 test classes with 290 tests. They use real keys
+- `feature/sync` has 15 test classes with 292 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -954,7 +954,8 @@ second build must write the same mapping file, or the release stops. See
     and `SyncSettingsViewModelTest`, under Robolectric, on the same
     server and data apps in memory: each join step and its lines, Back,
     which cancels the join at step 1, also while `info` is on its way,
-    an address that takes no typing while `info` is on its way,
+    and step 1, which waits for that cancel, an address that takes no
+    typing while `info` is on its way,
     the step the join opens at after a stop, once the checks at start
     ended, from what they left, a join whose `enrol` was sent, which asks
     the server when the steps open, once, also when the start asked it,
@@ -975,7 +976,8 @@ second build must write the same mapping file, or the release stops. See
     until its end, a code request that **Cancel** left on its way, which
     is not sent twice and is not shown for a new join, a list read for
     an earlier join, which is dropped, and a read asked for meanwhile,
-    which runs after it, Rename, Remove,
+    which runs after it, Rename, which takes no typing while **Save**
+    goes, Remove,
     also twice, which removes once, and Leave, and a new join, which does
     not show the list of the server before; the setting and **Close the
     server**.

@@ -333,6 +333,35 @@ class JoinViewModelTest {
     }
 
     @Test
+    fun step1WaitsForTheCancelOfTheJoinLeftAtStep2() {
+        val queued = ArrayDeque<Runnable>()
+        val model = JoinViewModel(sync.services, sync.parts, Executor { queued += it }.asCoroutineDispatcher())
+        model.toHowQueued(queued)
+        model.back()
+        model.back()
+        assertEquals(JoinStep.START, model.screen.step)
+        // The cancel waits, as on a slow phone: Join a server does nothing until it ended.
+        model.start()
+        assertEquals(JoinStep.START, model.screen.step)
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(Stage.NOT_JOINED, sync.store.now().stage)
+        model.start()
+        assertEquals(JoinStep.ADDRESS, model.screen.step)
+    }
+
+    /** Steps 1 and 2, to step 3, with the work on [queued]. */
+    private fun JoinViewModel.toHowQueued(queued: ArrayDeque<Runnable>) {
+        start()
+        setAddress("sync.example.workers.dev")
+        enterAddress()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(JoinStep.HOW, screen.step)
+        assertEquals(Stage.JOINING, sync.store.now().stage)
+    }
+
+    @Test
     fun theAddressDoesNotChangeWhileNextChecksIt() {
         val queued = ArrayDeque<Runnable>()
         val model = JoinViewModel(sync.services, sync.parts, Executor { queued += it }.asCoroutineDispatcher())

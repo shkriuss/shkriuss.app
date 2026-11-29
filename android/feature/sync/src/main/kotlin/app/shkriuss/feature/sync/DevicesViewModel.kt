@@ -65,6 +65,8 @@ data class DevicesScreen(
     val code: CodeDialog? = null,
     /** The Rename dialog is open. */
     val renaming: Boolean = false,
+    /** The name in the field of Rename. */
+    val renameText: String = "",
     val renameLine: RenameLine? = null,
     /** **Save** of Rename, **Leave** or **Remove** goes. */
     val busy: Boolean = false,
@@ -211,8 +213,15 @@ class DevicesViewModel(
 
     // Rename.
 
-    fun openRename() {
-        screen.update { it.copy(renaming = true, renameLine = null) }
+    /** **Rename** of this phone's row: the field starts with [current]. */
+    fun openRename(current: String) {
+        screen.update { it.copy(renaming = true, renameLine = null, renameText = current) }
+    }
+
+    /** The field of Rename. It takes no typing while **Save** goes, so the name stored is the one it shows. */
+    fun setRenameText(text: String) {
+        if (screen.value.busy) return
+        screen.update { it.copy(renameText = text) }
     }
 
     fun closeRename() {
