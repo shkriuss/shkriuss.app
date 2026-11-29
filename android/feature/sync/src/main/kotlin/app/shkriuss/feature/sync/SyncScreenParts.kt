@@ -10,6 +10,8 @@ import app.shkriuss.core.security.SigningApps
 import app.shkriuss.core.security.courierApps
 import app.shkriuss.core.security.signingApps
 import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Asks the data app that the screen named to sign that this phone may join (join step 6). */
 fun interface DeviceSigner {
@@ -36,10 +38,11 @@ interface SyncScreenParts {
 
     /**
      * Opens the data app [packageName], for **Open Water**, only if it
-     * passes the check of its certificate now. False when it does not, or
-     * cannot be opened.
+     * passes the check of its certificate now. The check reads every
+     * package of the suite, off the main thread; the app opens on the
+     * thread of the call. False when it does not pass, or cannot be opened.
      */
-    fun open(context: Context, packageName: String): Boolean
+    suspend fun open(context: Context, packageName: String): Boolean
 
     /** The phone's time zone now. Times are stored in UTC and shown in it. */
     fun zone(): ZoneId
@@ -54,9 +57,10 @@ class AndroidScreenParts(private val context: Context) : SyncScreenParts {
         return DeviceSigner(call::ask)
     }
 
-    override fun open(context: Context, packageName: String): Boolean {
+    override suspend fun open(context: Context, packageName: String): Boolean {
         // Checked again at the tap: the app may have been replaced since Apps listed it.
-        if (courierApps(context).passed.none { it.packageName == packageName }) return false
+        val passes = withContext(Dispatchers.IO) { courierApps(context).passed.any { it.packageName == packageName } }
+        if (!passes) return false
         val intent = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
         return try {
             context.startActivity(intent)

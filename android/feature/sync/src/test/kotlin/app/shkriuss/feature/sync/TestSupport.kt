@@ -180,7 +180,7 @@ internal class FakeRecord(val id: ByteArray, var number: Long, var blob: ByteArr
  * server's own do.
  */
 internal class FakeServer(private val clock: TestClock, val address: String = "https://sync.example.workers.dev") : Transport {
-    val serverId = syncId(1)
+    var serverId = syncId(1)
     var epoch = syncId(2)
     var keyId = KeyId(0x0a0b0c0d)
     var revision = 0L

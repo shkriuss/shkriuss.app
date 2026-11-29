@@ -63,7 +63,7 @@ class JoinViewModelTest {
         val model = model()
         assertEquals(JoinStep.START, model.screen.step)
         model.toHow()
-        assertTrue(model.screen.hasAccount)
+        assertEquals(true, model.screen.hasAccount)
         model.choose(CodeKind.SETUP_CODE)
         sync.idle()
         assertEquals(JoinStep.SETUP_CODE, model.screen.step)
@@ -148,7 +148,7 @@ class JoinViewModelTest {
         sync.server.serverState = ServerState.NO_ACCOUNT
         val model = model()
         model.toHow()
-        assertFalse(model.screen.hasAccount)
+        assertEquals(false, model.screen.hasAccount)
         model.choose(CodeKind.DEVICE_CODE)
         sync.idle()
         assertEquals("the row is not there", JoinStep.HOW, model.screen.step)
@@ -509,7 +509,7 @@ class JoinViewModelTest {
         model.toHowQueued(queued)
         model.choose(CodeKind.DEVICE_CODE)
         // The choice is saved on the queue: Back would let it land after the user left step 3.
-        assertFalse("the Back key leaves the app meanwhile", model.screen.backOffered)
+        assertFalse("Back is not offered meanwhile, and the Back key does nothing", model.screen.backOffered)
         assertFalse(model.back())
         assertEquals(JoinStep.HOW, model.screen.step)
         while (queued.isNotEmpty()) queued.removeFirst().run()
@@ -530,7 +530,7 @@ class JoinViewModelTest {
         sync.idle()
         assertEquals(JoinStep.SETUP_CODE, model.screen.step)
         assertTrue(model.screen.busy)
-        assertFalse("the Back key leaves the app meanwhile", model.screen.backOffered)
+        assertFalse("Back is not offered meanwhile, and the Back key does nothing", model.screen.backOffered)
         assertFalse(model.back())
         assertEquals(JoinStep.SETUP_CODE, model.screen.step)
         while (queued.isNotEmpty()) queued.removeFirst().run()
@@ -576,7 +576,7 @@ class JoinViewModelTest {
         assertTrue(model.screen.backOffered)
         assertNotNull(model.sign("app.shkriuss.water"))
         // Water is in front, and the user comes back to Sync through the recent apps.
-        assertFalse("the Back key leaves the app meanwhile", model.screen.backOffered)
+        assertFalse("Back is not offered meanwhile, and the Back key does nothing", model.screen.backOffered)
         assertFalse(model.back())
         assertEquals(JoinStep.ALLOW, model.screen.step)
         model.signAnswer("app.shkriuss.water", SignDeviceAnswer.Declined)
@@ -676,6 +676,251 @@ class JoinViewModelTest {
         sync.idle()
         assertEquals(listOf("Water"), model.screen.apps!!.silent.map { it.label })
         assertTrue(model.screen.apps!!.withKeys.isEmpty())
+        // Water was updated or opened: Try again asks the apps again.
+        assertTrue(model.screen.canTryAgain)
+        sync.parts.apps = SigningApps(listOf(KeyApp("app.shkriuss.water", "Water", "0a0b0c0d", keeps = true)), emptyList())
+        model.tryAgain()
+        sync.idle()
+        assertEquals(listOf("Water"), model.screen.apps!!.withKeys.map { it.label })
+        assertFalse(model.screen.canTryAgain)
+    }
+
+    @Test
+    fun step6WithNoAppThatHasKeysOffersTryAgain() {
+        sync.parts.apps = SigningApps(emptyList(), emptyList())
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        model.continueWithSetupCode()
+        sync.idle()
+        assertTrue(model.screen.apps!!.withKeys.isEmpty())
+        assertTrue(model.screen.canTryAgain)
+    }
+
+    /** Steps 1 to 6 with a setup code, as Water signs. */
+    private fun JoinViewModel.toAllowWithSetupCode() {
+        toHow()
+        choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        continueWithSetupCode()
+        sync.idle()
+        assertEquals(JoinStep.ALLOW, screen.step)
+    }
+
+    @Test
+    fun aNewServerAfterBackFromStep3ShowsNoCodeOfTheJoinBefore() {
+        val queued = ArrayDeque<Runnable>()
+        val model = JoinViewModel(sync.services, sync.parts, Executor { queued += it }.asCoroutineDispatcher())
+        model.toHowQueued(queued)
+        model.choose(CodeKind.SETUP_CODE)
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        val first = model.screen.setupCode!!
+        // Back to step 2, and another server at the address, as after a new deploy.
+        assertTrue(model.back())
+        assertTrue(model.back())
+        assertEquals(JoinStep.ADDRESS, model.screen.step)
+        sync.server.serverId = syncId(5)
+        model.enterAddress()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertNull("the code of the join before goes", model.screen.setupCode)
+        model.choose(CodeKind.SETUP_CODE)
+        // The choice is saved; the new code waits on the queue, and its write fails.
+        queued.removeFirst().run()
+        sync.idle()
+        assertEquals(JoinStep.SETUP_CODE, model.screen.step)
+        assertNull("no code shows while the new one is made", model.screen.setupCode)
+        sync.preferences.failWrites = true
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(JoinLine.NotSaved, model.screen.line)
+        assertNull("the code of the earlier server does not stay, with Copy and Continue", model.screen.setupCode)
+        assertNotEquals(first, model.screen.setupCode)
+    }
+
+    @Test
+    fun aNewServerAfterAnOtherAccountAsksWithTheKeepersOwnKey() {
+        val model = model()
+        model.toAllowWithSetupCode()
+        sync.server.refuseNext("/v1/enrol", 0x0a, 1, 2, 3, 4)
+        model.signedByWater()
+        model.askedAgain()
+        model.sign("app.shkriuss.water")
+        model.signAnswer("app.shkriuss.water", SignDeviceAnswer.OtherKey)
+        assertEquals(JoinLine.OtherAccount("01020304"), model.screen.line)
+        // Back to step 2, and a new server at the address: its join names no key ID of the one before.
+        repeat(4) { assertTrue(model.back()) }
+        sync.idle()
+        assertEquals(JoinStep.ADDRESS, model.screen.step)
+        sync.server.serverId = syncId(5)
+        model.enterAddress()
+        sync.idle()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        model.continueWithSetupCode()
+        sync.idle()
+        assertNotEquals(KeyId(0x01020304), model.sign("app.shkriuss.water")!!.keyId)
+    }
+
+    @Test
+    fun aClosedServerLeavesNoCodeForTheNextJoin() {
+        val model = model()
+        model.toAllowWithSetupCode()
+        sync.server.refuseNext("/v1/enrol", 0x06)
+        model.signedByWater()
+        assertEquals(JoinStep.ADDRESS, model.screen.step)
+        assertEquals(JoinLine.OfAddress(AddressStep.Closed), model.screen.line)
+        assertNull("the closed server's setup code goes", model.screen.setupCode)
+        assertNull(model.screen.apps)
+    }
+
+    @Test
+    fun step3AfterARestartAsksTheServerWhetherItHasAnAccount() {
+        sync.server.serverState = ServerState.NO_ACCOUNT
+        sync.store.update {
+            it.copy(stage = Stage.JOINING, address = sync.server.address, serverId = sync.server.serverId, joinedAt = sync.clock.nowMillis, codeKind = CodeKind.SETUP_CODE)
+        }
+        // Android ended Sync at step 5. The new steps know nothing of the server's `info`.
+        val model = model()
+        sync.idle()
+        assertEquals(JoinStep.SETUP_CODE, model.screen.step)
+        sync.server.unreachable = true
+        assertTrue(model.back())
+        sync.idle()
+        assertEquals(JoinStep.HOW, model.screen.step)
+        assertNull("no rows until the server answers", model.screen.hasAccount)
+        assertEquals(JoinLine.OfAddress(AddressStep.Unreachable), model.screen.line)
+        assertTrue(model.screen.canTryAgain)
+        model.choose(CodeKind.DEVICE_CODE)
+        assertEquals(JoinStep.HOW, model.screen.step)
+        sync.server.unreachable = false
+        model.tryAgain()
+        sync.idle()
+        assertEquals("only the setup code on a server with no account", false, model.screen.hasAccount)
+        model.choose(CodeKind.DEVICE_CODE)
+        sync.idle()
+        assertEquals(JoinStep.HOW, model.screen.step)
+    }
+
+    @Test
+    fun backFromStep7KeepsTheDeviceCodeOfThisSession() {
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.DEVICE_CODE)
+        sync.idle()
+        model.setCode("ABCD2345")
+        model.enterCode()
+        sync.idle()
+        // `enrol` was sent and its answer did not come.
+        sync.server.answerNext("/v1/enrol", HttpResult.NoAnswer)
+        model.signedByWater()
+        assertEquals(JoinStep.JOINING, model.screen.step)
+        assertEquals(JoinLine.CouldNotReach, model.screen.line)
+        assertTrue(model.back())
+        sync.idle()
+        assertEquals("back to step 6, to sign again with the same code", JoinStep.ALLOW, model.screen.step)
+    }
+
+    @Test
+    fun eachAnswerOfEnrolInAJoinGoesToItsStep() {
+        val model = model()
+        model.toAllowWithSetupCode()
+        // `03`: the key was removed. Step 6 makes a new one.
+        val device = sync.store.now().deviceId
+        sync.server.refuseNext("/v1/enrol", 0x03)
+        model.signedByWater()
+        assertEquals(JoinStep.ALLOW, model.screen.step)
+        assertNotEquals("a new device key", device, sync.store.now().deviceId)
+        // `04` twice: "Try again later.", with no button.
+        sync.server.refuseNext("/v1/enrol", 0x04)
+        sync.server.refuseNext("/v1/enrol", 0x04)
+        model.signedByWater()
+        assertEquals(JoinStep.JOINING, model.screen.step)
+        assertEquals(JoinLine.ServerRefused, model.screen.line)
+        assertFalse(model.screen.canTryAgain)
+        assertTrue(model.back())
+        sync.idle()
+        // `01`: the line of step 2 for a server that needs a newer Sync.
+        sync.server.refuseNext("/v1/enrol", 0x01, 2, 2)
+        model.signedByWater()
+        assertEquals(JoinLine.OfAddress(AddressStep.UpdateSync), model.screen.line)
+        assertTrue(model.back())
+        sync.idle()
+        // `06`: the join is cancelled, and step 2 says the server was closed.
+        sync.server.refuseNext("/v1/enrol", 0x06)
+        model.signedByWater()
+        assertEquals(JoinStep.ADDRESS, model.screen.step)
+        assertEquals(JoinLine.OfAddress(AddressStep.Closed), model.screen.line)
+        assertEquals(Stage.NOT_JOINED, sync.store.now().stage)
+    }
+
+    @Test
+    fun tryAgainTenMinutesAfterTheKeeperSignedGoesBackToStep6() {
+        val model = model()
+        model.toAllowWithSetupCode()
+        sync.server.answerNext("/v1/enrol", HttpResult.NoAnswer)
+        model.signedByWater()
+        assertEquals(JoinLine.CouldNotReach, model.screen.line)
+        sync.clock.advanceBy(SyncJoin.STATEMENT_LIFE_MILLIS + 1)
+        model.tryAgain()
+        sync.idle()
+        assertEquals(JoinStep.ALLOW, model.screen.step)
+    }
+
+    @Test
+    fun aKeepersAnswerThatCameAfterTenMinutesGoesBackToStep6() {
+        val model = model()
+        model.toAllowWithSetupCode()
+        val request = model.sign("app.shkriuss.water")!!
+        val signed = sync.keys.sign(request, sync.clock.nowMillis)
+        sync.clock.advanceBy(SyncJoin.STATEMENT_LIFE_MILLIS + 1)
+        sync.server.requests.clear()
+        model.signAnswer("app.shkriuss.water", SignDeviceAnswer.Signed(signed))
+        sync.idle()
+        assertEquals(JoinStep.ALLOW, model.screen.step)
+        assertTrue("nothing is sent", sync.server.paths().none { it == "/v1/enrol" })
+    }
+
+    @Test
+    fun backAtStep8GoesToAppsAndKeepsTheLine() {
+        val model = model()
+        model.toAllowWithSetupCode()
+        model.signedByWater()
+        assertEquals(JoinStep.DELETE_SETUP_CODE, model.screen.step)
+        assertTrue(model.back())
+        assertEquals(Stage.JOINED, sync.store.now().stage)
+        assertEquals(listOf(sync.server.address), sync.store.now().deleteSetupCode)
+    }
+
+    @Test
+    fun aKeepersAnswerSyncCannotReadGetsTheLineOfARefusal() {
+        val model = model()
+        model.toAllowWithSetupCode()
+        model.sign("app.shkriuss.water")
+        model.signAnswer("app.shkriuss.water", SignDeviceAnswer.Unreadable)
+        sync.idle()
+        assertEquals(JoinLine.SignRefused("Water"), model.screen.line)
+    }
+
+    @Test
+    fun step5WithEightCodesWaitingAsksToDeleteThemFirst() {
+        val waiting = (1..8).map { "https://sync$it.example.workers.dev" }
+        sync.store.update { it.copy(deleteSetupCode = waiting) }
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.SETUP_CODE)
+        sync.idle()
+        assertEquals(JoinStep.SETUP_CODE, model.screen.step)
+        assertEquals(JoinLine.TooManySetupCodes, model.screen.line)
+        assertNull(model.screen.setupCode)
+    }
+
+    @Test
+    fun theScreensTextHoldsNoCode() {
+        val text = JoinScreen(step = JoinStep.SETUP_CODE, setupCode = "ABCDEFGHJKLMNPQRSTUVWXYZ23", code = "ABCD2345").toString()
+        assertFalse(text.contains("ABCD"))
     }
 
     @Test
@@ -694,7 +939,11 @@ class JoinViewModelTest {
         val request = model.sign("app.shkriuss.water")!!
         assertEquals(KeyId(0x01020304), request.keyId)
         model.signAnswer("app.shkriuss.water", SignDeviceAnswer.OtherKey)
+        assertEquals("the line of `0A` for any other key, at step 7", JoinStep.JOINING, model.screen.step)
         assertEquals(JoinLine.OtherAccount("01020304"), model.screen.line)
+        assertFalse(model.screen.canTryAgain)
+        assertTrue(model.back())
+        assertEquals(JoinStep.ALLOW, model.screen.step)
     }
 
     @Test

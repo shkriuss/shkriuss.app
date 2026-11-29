@@ -11,6 +11,8 @@
     <string name="sync_next">Next</string>
     <string name="sync_continue">Continue</string>
     <string name="sync_done">Done</string>
+    <!-- What TalkBack reads for Done beside a line to delete a setup code, which several lines can show. -->
+    <string name="sync_done_for">Done for %1$s</string>
     <string name="sync_cancel">Cancel</string>
     <string name="sync_close">Close</string>
     <string name="sync_save">Save</string>
@@ -46,6 +48,7 @@
     <!-- Step 3. -->
     <string name="sync_how_to_add">How to add this phone</string>
     <string name="sync_code_from_device">A code from another device</string>
+    <string name="sync_device_code_title">Code from another device</string>
     <string name="sync_code_from_device_line">On a device that has joined, open Sync, then Devices, then Add a device.</string>
     <string name="sync_setup_code_row">A setup code in the Cloudflare dashboard</string>
     <string name="sync_setup_code_row_line">For the first device, or when none of your devices has joined.</string>
@@ -214,7 +217,7 @@
     <string name="sync_close_question">Close the server?</string>
     <string name="sync_close_text">Every device stops syncing with it, for good. Nothing on any phone is deleted. To sync again, you deploy a new server.</string>
     <string name="sync_closed_title">The server is closed</string>
-    <string name="sync_closed_text">The server is closed. Now delete the Worker, its database and its bucket in the Cloudflare dashboard. That removes your data from the server.</string>
+    <string name="sync_closed_text">Now delete the Worker, its database and its bucket in the Cloudflare dashboard. That removes your data from the server.</string>
     <string name="sync_ok">OK</string>
     <string name="sync_section_about">About</string>
     <string name="sync_version">Version</string>

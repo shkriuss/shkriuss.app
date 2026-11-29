@@ -44,6 +44,8 @@ import app.shkriuss.feature.sync.R
 import app.shkriuss.feature.sync.RunStep
 import app.shkriuss.feature.sync.SyncProblem
 import app.shkriuss.feature.sync.SyncScreenParts
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Apps (docs/apps/sync/spec.md, "Apps"): the device line, **Sync now**,
@@ -274,7 +276,12 @@ private fun AppDialog(row: AppRow, screen: AppsScreen, format: SyncFormat, parts
     val synced = row.goodAt?.let { stringResource(R.string.sync_last_synced, format.whenWas(it, screen.now)) } ?: stringResource(R.string.sync_not_synced)
     val text = listOfNotNull(row.line?.let { appLineText(it, label, format) }, countsText(row, format), synced).joinToString("\n")
     // An app that failed the check of its certificate is not opened from Sync: it may be another app under the same name.
-    val openApp = if (row.passed) ShkDialogAction(stringResource(R.string.sync_open_app, label), onClick = { parts.open(context, row.app.packageName) }) else null
+    val scope = rememberCoroutineScope()
+    val openApp = if (row.passed) {
+        ShkDialogAction(stringResource(R.string.sync_open_app, label), onClick = { scope.launch { parts.open(context, row.app.packageName) } })
+    } else {
+        null
+    }
     val close = ShkDialogAction(stringResource(R.string.sync_close), onClick = {})
     val compare = if (row.canCompare) ShkDialogAction(stringResource(R.string.sync_compare_everything), onClick = onCompare) else null
     ShkDialog(

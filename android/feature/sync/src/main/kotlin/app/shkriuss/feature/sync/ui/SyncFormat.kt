@@ -82,6 +82,9 @@ class SyncFormat(
     /** A date as TalkBack reads it: "16 November 2026". */
     fun dateSpoken(millis: Long): String = spokenDate.format(dateOf(millis))
 
+    /** The UTC day a device was last seen, as TalkBack reads it: "14 November 2026", with no short month to spell out. */
+    fun seenDaySpoken(dayMillis: Long): String = spokenDate.format(Instant.ofEpochMilli(dayMillis).atZone(ZoneOffset.UTC).toLocalDate())
+
     /** A clock that is off by [offset] milliseconds: whole minutes, rounded up, below 2 hours; whole hours below 2 days; then days. */
     fun clockOff(offset: Long): String {
         val off = abs(offset)

@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
 import app.shkriuss.core.design.ShkErrorState
+import app.shkriuss.core.design.ShkStateAction
 import app.shkriuss.core.design.ShkExtendedFloatingActionButton
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkLoadingState
@@ -81,7 +82,11 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
         },
     ) {
         when {
-            rows == null && screen.readFailed -> ShkErrorState(title = stringResource(R.string.sync_could_not_read_devices), modifier = Modifier.weight(1f))
+            rows == null && screen.readFailed -> ShkErrorState(
+                title = stringResource(R.string.sync_could_not_read_devices),
+                action = ShkStateAction(stringResource(R.string.sync_try_again)) { model.refresh(unreadable) },
+                modifier = Modifier.weight(1f),
+            )
             rows == null -> ShkLoadingState(text = stringResource(R.string.sync_reading_devices), modifier = Modifier.weight(1f))
             else -> {
                 if (screen.readFailed) ErrorLine(stringResource(R.string.sync_could_not_read_devices))
@@ -168,7 +173,7 @@ private fun DeviceItem(row: DeviceRow, format: SyncFormat, now: Long, unreadable
     val spoken = if (row.thisPhone) {
         stringResource(R.string.sync_this_phone_spoken, name, format.dateSpoken(row.addedAt))
     } else if (row.seenDay > 0) {
-        stringResource(R.string.sync_device_spoken, name, format.dateSpoken(row.addedAt), format.seenDay(row.seenDay, now))
+        stringResource(R.string.sync_device_spoken, name, format.dateSpoken(row.addedAt), format.seenDaySpoken(row.seenDay))
     } else {
         stringResource(R.string.sync_device_never_seen_spoken, name, format.dateSpoken(row.addedAt))
     }

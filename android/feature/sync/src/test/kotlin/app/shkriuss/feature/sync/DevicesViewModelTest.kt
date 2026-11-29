@@ -98,6 +98,17 @@ class DevicesViewModelTest {
     }
 
     @Test
+    fun aProblemAnswerToACodeRequestClosesTheDialog() {
+        sync.joined()
+        val model = model()
+        // `03`: this phone was removed. Apps shows the problem.
+        sync.server.refuseNext("/v1/enrol-code", 0x03)
+        model.showCode()
+        sync.idle()
+        assertNull(model.state.value.code)
+    }
+
+    @Test
     fun theCodeShowsUntilItsEndThenSaysItEnded() {
         sync.joined()
         val model = model()

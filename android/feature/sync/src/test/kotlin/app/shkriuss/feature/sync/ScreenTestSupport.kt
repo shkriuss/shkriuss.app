@@ -27,7 +27,7 @@ internal class FakeScreenParts : SyncScreenParts {
     override fun signer(activity: ComponentActivity, asked: () -> String?, onAnswer: (app: String, answer: SignDeviceAnswer) -> Unit): DeviceSigner =
         DeviceSigner { this.asked += it }
 
-    override fun open(context: Context, packageName: String): Boolean {
+    override suspend fun open(context: Context, packageName: String): Boolean {
         opened += packageName
         return true
     }

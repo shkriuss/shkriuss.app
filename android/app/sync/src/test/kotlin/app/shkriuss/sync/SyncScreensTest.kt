@@ -44,6 +44,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowViewRootImpl
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import app.shkriuss.feature.sync.CodeKind
+import app.shkriuss.feature.sync.DayWait
+import androidx.compose.ui.semantics.getOrNull
 
 /**
  * Sync's screens as the user meets them (docs/apps/sync/spec.md,
@@ -64,8 +71,28 @@ class SyncScreensTest {
 
     @After
     fun closeTheScreen() {
+        test.server.release()
         scenario?.close()
     }
+
+    /** What TalkBack reads when it changes, once and politely. */
+    private val polite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+
+    /** A heading, which TalkBack can move between. */
+    private val heading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+
+    /** One item whose tap TalkBack reads as "Show details". */
+    private val showsDetails = SemanticsMatcher("its action is Show details") {
+        it.config.getOrNull(SemanticsActions.OnClick)?.label == words(R.string.sync_show_details)
+    }
+
+    /**
+     * The window of the screen, or of a dialog, keeps what it shows from
+     * accessibility services that are not accessibility tools, as the word
+     * screens of core/security do: Android treats a window that ignores
+     * covered taps as sensitive.
+     */
+    private fun View.hiddenFromOtherServices(): Boolean = isAccessibilityDataSensitive
 
     private fun start() {
         use24HourClock()
@@ -108,10 +135,12 @@ class SyncScreensTest {
         compose.waitForText(R.string.sync_setup_code_save)
         assertTrue(blocksScreenshots())
         assertTrue(ignoresCoveredTaps())
+        assertTrue("as the word screens of core/security", onActivity { it.window.decorView.hiddenFromOtherServices() })
         Espresso.pressBack()
         compose.waitForText(R.string.sync_setup_code_row)
         assertFalse(blocksScreenshots())
         assertFalse(ignoresCoveredTaps())
+        assertFalse(onActivity { it.window.decorView.hiddenFromOtherServices() })
     }
 
     private fun clipboard() = testApp.getSystemService(ClipboardManager::class.java)
@@ -278,6 +307,7 @@ class SyncScreensTest {
         val dialog = windows().single { it !== screen }
         assertTrue((dialog.layoutParams as WindowManager.LayoutParams).flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
         assertTrue(dialog.filterTouchesWhenObscured)
+        assertTrue(dialog.hiddenFromOtherServices())
         assertTrue(blocksScreenshots())
         compose.tap(R.string.sync_done)
         compose.waitUntil(5_000) { !blocksScreenshots() }
@@ -577,6 +607,150 @@ class SyncScreensTest {
         compose.waitUntil(5_000) { test.couriers.statusCalls.get() >= 1 }
         val askedAgain = runCatching { compose.waitUntil(1_000) { test.couriers.statusCalls.get() > 1 } }.isSuccess
         assertFalse("asked once", askedAgain)
+    }
+
+    @Test
+    fun backDoesNothingWhileAStepWaitsForItsAnswer() {
+        test.parts.answer = { request -> SignDeviceAnswer.Signed(test.sign(request)) }
+        test.server.holdNext("/v1/enrol")
+        start()
+        toStep3()
+        compose.tap(R.string.sync_code_from_device)
+        compose.type("abcd 2345")
+        compose.tap(R.string.sync_next)
+        compose.tap(R.string.sync_continue_in, "Water")
+        compose.waitForText(R.string.sync_joining_the_server)
+        assertTrue("Sync takes the Back key, so it does not leave", onActivity { (it as androidx.activity.ComponentActivity).onBackPressedDispatcher.hasEnabledCallbacks() })
+        Espresso.pressBackUnconditionally()
+        compose.waitForIdle()
+        assertEquals(Lifecycle.State.RESUMED, scenario!!.state)
+        compose.waitForText(R.string.sync_joining_the_server)
+        test.server.release()
+        compose.waitForText(R.string.sync_now)
+    }
+
+    @Test
+    fun theTitleOfEachStepAndEachSectionIsAHeading() {
+        start()
+        compose.waitFor(hasText(words(R.string.sync_app_name)) and heading)
+        toStep3()
+        compose.tap(R.string.sync_code_from_device)
+        compose.waitFor(hasText(words(R.string.sync_device_code_title)) and heading)
+        closeTheScreen()
+        test.joined()
+        start()
+        compose.waitFor(hasText(words(R.string.sync_apps)) and heading)
+        compose.tap(R.string.sync_settings)
+        for (section in listOf(R.string.sync_section_network, R.string.sync_section_server, R.string.sync_section_about)) {
+            compose.waitFor(hasText(words(section)) and heading)
+        }
+    }
+
+    @Test
+    fun aRowOfAppsAndOfDevicesIsOneItemWithShowDetails() {
+        test.joined()
+        test.couriers.answers[CourierApp("app.shkriuss.water", "Water", AppName.of("water"))] = CourierAnswer.NoAnswer
+        test.server.devices += ListedOnServer(SyncId(ByteArray(16) { 9 }), ByteArray(65), tbilisi("2026-10-02T12:00"), test.dayOf("2026-11-14"), ByteArray(60))
+        start()
+        compose.waitFor(showsDetails and hasContentDescription(words(R.string.sync_app_did_not_answer, "Water"), substring = true))
+        compose.tap(R.string.sync_devices)
+        compose.waitFor(showsDetails and hasContentDescription("Pixel 9 Pro, this phone", substring = true))
+        // The day last seen is read in full words, as the day added is, in the phone's language.
+        val spoken = java.time.format.DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "dMMMMy"))
+        compose.waitFor(showsDetails and hasContentDescription("last seen " + spoken.format(java.time.LocalDate.of(2026, 11, 14)), substring = true))
+    }
+
+    @Test
+    fun theDeviceLineIsReadPolitely() {
+        test.joined()
+        start()
+        compose.waitFor(hasText(words(R.string.sync_synced, "today at 14:05")) and polite)
+    }
+
+    @Test
+    fun step3AfterARestartAsksTheServerAndReadsItsLinePolitely() {
+        test.startChecksDone()
+        test.store.update {
+            it.copy(stage = Stage.JOINING, address = test.server.address, serverId = test.server.serverId, joinedAt = test.clock.nowMillis, codeKind = CodeKind.SETUP_CODE)
+        }
+        start()
+        compose.waitForText(R.string.sync_setup_code_save)
+        test.server.unreachable = true
+        Espresso.pressBack()
+        compose.waitFor(hasText(words(R.string.sync_could_not_reach_address)) and polite)
+        assertTrue("no rows until the server answers", compose.onAllNodes(hasText(words(R.string.sync_setup_code_row))).fetchSemanticsNodes().isEmpty())
+        test.server.unreachable = false
+        compose.tap(R.string.sync_try_again)
+        compose.waitForText(R.string.sync_setup_code_row)
+        compose.waitForText(R.string.sync_code_from_device)
+    }
+
+    @Test
+    fun eachDoneNamesTheAddressOfItsLine() {
+        test.startChecksDone()
+        test.store.update { it.copy(deleteSetupCode = listOf("https://old.example.workers.dev", "https://older.example.workers.dev")) }
+        start()
+        compose.waitFor(hasContentDescription(words(R.string.sync_done_for, "old.example.workers.dev")) and hasClickAction())
+        compose.waitFor(hasContentDescription(words(R.string.sync_done_for, "older.example.workers.dev")) and hasClickAction())
+    }
+
+    @Test
+    fun devicesOffersTryAgainAfterAFirstReadThatFailed() {
+        test.joined()
+        start()
+        test.server.unreachable = true
+        compose.tap(R.string.sync_devices)
+        compose.waitForText(R.string.sync_could_not_read_devices)
+        test.server.unreachable = false
+        compose.tap(R.string.sync_try_again)
+        compose.waitForText("Pixel 9 Pro")
+    }
+
+    @Test
+    fun eachProblemOffersItsButton() {
+        val joined = test.joined()
+        start()
+        fun offers(button: Int?) {
+            compose.waitForIdle()
+            for (id in listOf(R.string.sync_join_another_server, R.string.sync_join_again, R.string.sync_try_again)) {
+                val shown = compose.onAllNodes(hasText(words(id)) and hasClickAction()).fetchSemanticsNodes().isNotEmpty()
+                assertEquals(words(id), id == button, shown)
+            }
+            // Devices is also a destination of the navigation: the button of a put-back is a second one.
+            val devices = compose.onAllNodes(hasText(words(R.string.sync_devices)) and hasClickAction()).fetchSemanticsNodes().size
+            assertEquals(if (button == R.string.sync_devices) 2 else 1, devices)
+        }
+        fun stopped(stop: Stop) = joined.copy(stage = Stage.STOPPED, stop = stop)
+        val now = test.clock.nowMillis
+        val cases = listOf(
+            stopped(Stop.CLOSED) to R.string.sync_join_another_server,
+            stopped(Stop.REMOVED) to R.string.sync_join_again,
+            stopped(Stop.NOT_A_DEVICE) to R.string.sync_join_again,
+            stopped(Stop.KEYS_GONE) to R.string.sync_join_again,
+            stopped(Stop.UPDATE_SYNC) to R.string.sync_try_again,
+            stopped(Stop.UPDATE_SERVER) to R.string.sync_try_again,
+            joined.copy(clockOff = 7 * 60_000L) to R.string.sync_try_again,
+            joined.copy(fault = true) to R.string.sync_try_again,
+            joined.copy(dayWait = DayWait.EVERYTHING, dayWaitUntil = now + 60 * 60_000L) to null,
+            joined.copy(full = true) to R.string.sync_try_again,
+            joined.copy(failedRuns = 3) to R.string.sync_try_again,
+            joined.copy(putBack = true) to R.string.sync_devices,
+        )
+        for ((state, button) in cases) {
+            test.store.update { state }
+            offers(button)
+        }
+    }
+
+    @Test
+    fun todayAndYesterdayMoveAtMidnightWhileAppsShows() {
+        test.joined()
+        start()
+        compose.waitForText(R.string.sync_synced, "today at 14:05")
+        // From 15:00 to one minute after midnight, with Apps in front.
+        test.clock.advanceBy(9 * 60 * 60_000L + 60_000L)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMinutes(1))
+        compose.waitForText(R.string.sync_synced, words(R.string.sync_yesterday_at, "14:05"))
     }
 
     @Test

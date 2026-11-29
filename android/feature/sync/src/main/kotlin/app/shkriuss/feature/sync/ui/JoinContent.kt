@@ -15,7 +15,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -51,8 +53,8 @@ import app.shkriuss.feature.sync.ServerAddress
 @Composable
 internal fun JoinContent(model: JoinViewModel, format: SyncFormat, sign: (DeviceJoinRequest) -> Unit) {
     val screen by model.state.collectAsState()
-    // Back from step 1, and from step 7 while it waits, leaves the app.
-    BackHandler(enabled = screen.backOffered) { model.back() }
+    // Back from step 1 leaves the app. While a step's work goes, Back does nothing, and the step stays.
+    BackHandler(enabled = screen.step != JoinStep.START) { model.back() }
     // After `0A` for an older key, the same data app is asked again, by itself.
     LaunchedEffect(screen.askAgain) {
         val app = screen.askAgain ?: return@LaunchedEffect
@@ -62,7 +64,7 @@ internal fun JoinContent(model: JoinViewModel, format: SyncFormat, sign: (Device
     when (screen.step) {
         JoinStep.START -> StartStep(screen, model)
         JoinStep.ADDRESS -> AddressStepContent(screen, model, format)
-        JoinStep.HOW -> HowStep(screen, model)
+        JoinStep.HOW -> HowStep(screen, model, format)
         JoinStep.DEVICE_CODE -> DeviceCodeStep(screen, model, format)
         JoinStep.SETUP_CODE -> SetupCodeStep(screen, model, format)
         JoinStep.ALLOW -> AllowStep(screen, model, format, sign)
@@ -116,9 +118,17 @@ private fun AddressStepContent(screen: JoinScreen, model: JoinViewModel, format:
 }
 
 @Composable
-private fun HowStep(screen: JoinScreen, model: JoinViewModel) {
+private fun HowStep(screen: JoinScreen, model: JoinViewModel, format: SyncFormat) {
     Step(stringResource(R.string.sync_how_to_add), onBack = if (screen.backOffered) ({ model.back() }) else null) {
-        if (screen.hasAccount) {
+        // After Android ended Sync, the rows wait for `info` again.
+        val hasAccount = screen.hasAccount
+        if (hasAccount == null) {
+            if (screen.busy) BusyLine(stringResource(R.string.sync_asking_the_server))
+            joinLineText(screen.line, format)?.let { ErrorLine(it) }
+            if (screen.canTryAgain) ShkTextButton(stringResource(R.string.sync_try_again), onClick = model::tryAgain)
+            return@Step
+        }
+        if (hasAccount) {
             ShkListItem(
                 headline = stringResource(R.string.sync_code_from_device),
                 supportingText = stringResource(R.string.sync_code_from_device_line),
@@ -132,14 +142,14 @@ private fun HowStep(screen: JoinScreen, model: JoinViewModel) {
             supportingText = stringResource(R.string.sync_setup_code_row_line),
             onClick = { model.choose(CodeKind.SETUP_CODE) },
         )
-        line(screen.line)?.let { ErrorLine(it) }
+        joinLineText(screen.line, format)?.let { ErrorLine(it) }
     }
 }
 
 @Composable
 private fun DeviceCodeStep(screen: JoinScreen, model: JoinViewModel, format: SyncFormat) {
     IgnoreObscuredTaps()
-    Step(stringResource(R.string.sync_code_from_device), onBack = if (screen.backOffered) ({ model.back() }) else null) {
+    Step(stringResource(R.string.sync_device_code_title), onBack = if (screen.backOffered) ({ model.back() }) else null) {
         ShkTextField(
             value = screen.code,
             onValueChange = model::setCode,
@@ -290,16 +300,28 @@ private fun DeleteSetupCodeStep(screen: JoinScreen, model: JoinViewModel) {
     }
 }
 
-/** A line that says the step is waiting for an answer, such as "Asking the server". */
+/** A line that says the step is waiting for an answer, such as "Asking the server". TalkBack reads it once, politely. */
 @Composable
 private fun BusyLine(text: String) {
-    ShkText(text, color = ShkTheme.colors.textSecondary, modifier = Modifier.padding(top = ShkSpacing.Small))
+    ShkText(
+        text,
+        color = ShkTheme.colors.textSecondary,
+        modifier = Modifier
+            .padding(top = ShkSpacing.Small)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
-/** A line that says what went wrong. */
+/** A line that says what went wrong. TalkBack reads it when it shows, politely, as Water's lines. */
 @Composable
 internal fun ErrorLine(text: String) {
-    ShkText(text, color = ShkTheme.colors.error, modifier = Modifier.padding(top = ShkSpacing.Medium))
+    ShkText(
+        text,
+        color = ShkTheme.colors.error,
+        modifier = Modifier
+            .padding(top = ShkSpacing.Medium)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 /** The lines to delete a setup code from a Worker, each with **Done**, under a section header. */
@@ -308,8 +330,15 @@ internal fun DeleteSetupCodeLines(addresses: List<String>, onDone: (String) -> U
     if (addresses.isEmpty()) return
     ShkSectionHeader(stringResource(R.string.sync_setup_codes_section))
     addresses.forEach { address ->
-        ShkText(stringResource(R.string.sync_delete_setup_code_line, ServerAddress.shown(address)))
-        ShkTextButton(text = stringResource(R.string.sync_done), onClick = { onDone(address) })
+        val shown = ServerAddress.shown(address)
+        ShkText(stringResource(R.string.sync_delete_setup_code_line, shown))
+        // Each Done names its address for TalkBack: several can show.
+        val doneLabel = stringResource(R.string.sync_done_for, shown)
+        ShkTextButton(
+            text = stringResource(R.string.sync_done),
+            onClick = { onDone(address) },
+            modifier = Modifier.semantics { contentDescription = doneLabel },
+        )
     }
 }
 

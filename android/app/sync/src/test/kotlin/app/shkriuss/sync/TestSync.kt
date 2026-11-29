@@ -115,9 +115,30 @@ class ScreenServer(private val clock: TestClock) : Transport {
     val devices = mutableListOf<ListedOnServer>()
     val paths = mutableListOf<String>()
 
+    /** The path whose next answer waits until [release]: a screen shows what it does while an answer is on its way. */
+    @Volatile
+    private var holding: String? = null
+    private var gate = java.util.concurrent.CountDownLatch(0)
+
+    /** The next request for [path] waits until [release], or 10 seconds. */
+    fun holdNext(path: String) {
+        gate = java.util.concurrent.CountDownLatch(1)
+        holding = path
+    }
+
+    /** The answer that waits goes on. */
+    fun release() {
+        holding = null
+        gate.countDown()
+    }
+
     override fun send(request: HttpRequest): HttpResult {
         val path = request.url.removePrefix(address).substringBefore('?')
         paths += path
+        if (path == holding) {
+            holding = null
+            gate.await(10, java.util.concurrent.TimeUnit.SECONDS)
+        }
         if (unreachable) return HttpResult.NoAnswer
         val now = clock.nowMillis
         val answer = when (path) {
@@ -204,7 +225,7 @@ class ScreenParts : SyncScreenParts {
             answer?.let { onAnswer(app, it(request)) }
         }
 
-    override fun open(context: Context, packageName: String): Boolean {
+    override suspend fun open(context: Context, packageName: String): Boolean {
         opened += packageName
         return true
     }

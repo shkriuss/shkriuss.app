@@ -48,6 +48,8 @@ class SyncFormatTest {
         assertEquals("14 Nov", format.seenDay(at("2026-11-14T00:00"), now))
         assertEquals("14 Nov 2025", format.seenDay(at("2025-11-14T00:00"), now))
         assertEquals("16 November 2026", format.dateSpoken(at("2026-11-16T10:00")))
+        // TalkBack reads the day last seen in full: a short month could be spelled out.
+        assertEquals("14 November 2026", format.seenDaySpoken(at("2026-11-14T00:00")))
     }
 
     @Test

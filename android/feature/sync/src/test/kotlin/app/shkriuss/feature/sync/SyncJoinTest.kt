@@ -239,7 +239,7 @@ class SyncJoinTest {
 
         val alias = store.now().deviceAlias!!
         server.refuseNext("/v1/enrol", 0x03)
-        assertEquals(EnrolStep.KeyRemoved, join.takeSignedJoin(signed, request, "ABCD2345"))
+        assertEquals(EnrolStep.KeyRemoved, join.takeSignedJoin(keys.sign(request, clock.nowMillis), request, "ABCD2345"))
         assertNull(keys.sync.crypto.sync.deviceKey(alias))
         assertNull(store.now().deviceAlias)
 
@@ -248,6 +248,36 @@ class SyncJoinTest {
         assertEquals(EnrolStep.Closed, join.takeSignedJoin(keys.sign(request, clock.nowMillis), request, "ABCD2345"))
         assertEquals(Stage.NOT_JOINED, store.now().stage)
         assertEquals("the join's keys go", NameKeyState.MISSING, keys.sync.crypto.sync.nameKeyState())
+    }
+
+    @Test
+    fun aKeepersAnswerOlderThanTenMinutesIsNotSent() {
+        join.enterAddress("sync.example.workers.dev")
+        join.chooseCode(CodeKind.DEVICE_CODE)
+        val request = requestFor()
+        val signed = keys.sign(request, clock.nowMillis)
+        // The answer reached Sync late, as after Android ended Sync while the keeper's screen was open.
+        clock.advanceBy(SyncJoin.STATEMENT_LIFE_MILLIS + 1)
+        server.requests.clear()
+        assertEquals(EnrolStep.TooOld, join.takeSignedJoin(signed, request, "ABCD2345"))
+        assertTrue("nothing is sent", server.paths().isEmpty())
+        assertEquals("the join stays before stage 2, to sign anew at step 6", Stage.JOINING, store.now().stage)
+    }
+
+    @Test
+    fun step3AsksInfoAgainAndWritesNothing() {
+        join.enterAddress("sync.example.workers.dev")
+        val before = store.now()
+        server.serverState = ServerState.NO_ACCOUNT
+        assertEquals(AddressStep.Ready(hasAccount = false), join.serverAccount())
+        assertEquals("nothing is written", before, store.now())
+        server.unreachable = true
+        assertEquals(AddressStep.Unreachable, join.serverAccount())
+        server.unreachable = false
+        // Another server at the same address: step 2 starts the join again.
+        server.serverId = syncId(5)
+        assertEquals(AddressStep.Changed, join.serverAccount())
+        assertEquals(before, store.now())
     }
 
     @Test

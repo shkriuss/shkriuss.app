@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
+import java.util.Locale
 
 /** The first line under an app's name on Apps (docs/apps/sync/spec.md, "Apps", point 5). */
 sealed interface AppLine {
@@ -364,12 +365,19 @@ class AppsViewModel(
             // An answer of another join, before Leave and a new join, says nothing of this one.
             val answer = answers[app.packageName]?.takeIf { it.join == join }?.answer
             rowOf(app, answer, state, progress?.takeIf { it.app == app.name.value }, metered, now, seen?.on == true)
-        } + found.signedOtherwise.map { app -> AppRow(app, AppLine.UpdateBoth, passed = false) }
+        } + found.signedOtherwise.map { app -> AppRow(app.copy(label = suiteLabel(app)), AppLine.UpdateBoth, passed = false) }
         val collator = Collator.getInstance()
         return rows.sortedWith(compareBy(collator) { row: AppRow -> row.app.label }.thenBy { it.app.packageName })
     }
 
     companion object {
+        /**
+         * The name of an app that failed the check of its certificate, from
+         * its app name in the suite, as `water` gives "Water": its own label
+         * could be any name, such as that of another app.
+         */
+        fun suiteLabel(app: CourierApp): String = app.name.value.replaceFirstChar { it.titlecase(Locale.ROOT) }
+
         private const val MINUTE_MILLIS = 60_000L
 
         /**

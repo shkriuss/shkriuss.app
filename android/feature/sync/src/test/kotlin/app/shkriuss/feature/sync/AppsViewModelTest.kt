@@ -198,6 +198,43 @@ class AppsViewModelTest {
     }
 
     @Test
+    fun anAppThatFailsTheCheckOfItsCertificateIsNamedByItsAppName() {
+        sync.joined()
+        // Another app under the suite's name of Tasks, which calls itself Water.
+        sync.couriers.signedOtherwise = listOf(CourierApp("app.shkriuss.tasks", "Water", AppName.of("tasks")))
+        val model = model()
+        model.refresh()
+        sync.idle()
+        val rows = model.state.value.rows!!
+        assertEquals("named by its app name", "Tasks", rows.single { it.app.packageName == "app.shkriuss.tasks" }.app.label)
+        assertEquals("one Water", 1, rows.count { it.app.label == "Water" })
+    }
+
+    @Test
+    fun appsSaysSyncingWhileARunGoesAndSyncNowDoesNothing() {
+        sync.joined()
+        val model = model()
+        val reached = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        sync.server.onRequest = {
+            reached.countDown()
+            release.await(10, TimeUnit.SECONDS)
+        }
+        val run = thread { runBlocking { sync.services.run.run(asked = false) } }
+        assertTrue(reached.await(10, TimeUnit.SECONDS))
+        sync.idle()
+        assertEquals(DeviceLine.Syncing, model.state.value.device)
+        assertTrue(model.state.value.running)
+        val asked = sync.scheduler.soon.size
+        model.syncNow()
+        sync.idle()
+        assertEquals("one run: the button does nothing while a run goes", asked, sync.scheduler.soon.size)
+        release.countDown()
+        run.join()
+        sync.idle()
+    }
+
+    @Test
     fun anAppThatFailsTheCheckOfItsCertificateIsListedAndNeitherCalledNorOpened() {
         sync.joined()
         val other = CourierApp("app.shkriuss.tasks", "Tasks", AppName.of("tasks"))
@@ -205,7 +242,7 @@ class AppsViewModelTest {
         val model = model()
         model.refresh()
         sync.idle()
-        val row = model.state.value.rows!!.single { it.app == other }
+        val row = model.state.value.rows!!.single { it.app.packageName == other.packageName }
         assertEquals(AppLine.UpdateBoth, row.line)
         assertFalse("not opened from Sync", row.passed)
         assertFalse(row.canCompare)

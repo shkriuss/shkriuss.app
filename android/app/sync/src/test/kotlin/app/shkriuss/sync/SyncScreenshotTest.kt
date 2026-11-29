@@ -59,6 +59,7 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
 
     @After
     fun closeTheScreen() {
+        test.server.release()
         scenario?.close()
     }
 
@@ -112,6 +113,28 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("JoinHow", config)
     }
 
+    /** Step 3 after Android ended Sync at step 5: it asks `info` again, and the server cannot be reached. */
+    @Test
+    fun step3AfterARestartWhenTheServerCannotBeReached() {
+        test.startChecksDone()
+        test.store.update {
+            it.copy(
+                stage = Stage.JOINING,
+                address = test.server.address,
+                serverId = test.server.serverId,
+                joinedAt = test.clock.nowMillis,
+                codeKind = app.shkriuss.feature.sync.CodeKind.SETUP_CODE,
+                setupCode = "GC6S879PRXCTSHURB8LCY6UJLD",
+            )
+        }
+        start()
+        compose.waitForText(R.string.sync_setup_code_save)
+        test.server.unreachable = true
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitForText(R.string.sync_try_again)
+        compose.captureWholeScreen("JoinHowCouldNotReach", config)
+    }
+
     @Test
     fun step3OfAServerWithNoDevices() {
         test.server.serverState = 0
@@ -163,6 +186,27 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.sync_continue)
         compose.waitForText(R.string.sync_enter_words_in, "Water")
         compose.captureWholeScreen("JoinAllowNoKeeper", config)
+    }
+
+    @Test
+    fun step6WithNoAppThatHasKeys() {
+        test.parts.apps = SigningApps(emptyList(), emptyList())
+        toStep5()
+        compose.tap(R.string.sync_continue)
+        compose.waitForText(R.string.sync_no_app_with_keys)
+        compose.captureWholeScreen("JoinAllowNoApp", config)
+    }
+
+    /** Step 7 while `enrol` is on its way. */
+    @Test
+    fun step7WhileItJoins() {
+        test.parts.answer = { request -> app.shkriuss.core.security.SignDeviceAnswer.Signed(test.sign(request)) }
+        toStep5()
+        compose.tap(R.string.sync_continue)
+        test.server.holdNext("/v1/enrol")
+        compose.tap(R.string.sync_continue_in, "Water")
+        compose.waitForText(R.string.sync_joining_the_server)
+        compose.captureWholeScreen("JoinJoiningBusy", config)
     }
 
     @Test
@@ -281,6 +325,26 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     @Test
+    fun devicesWhileTheListIsRead() {
+        test.joined()
+        start()
+        test.server.holdNext("/v1/devices")
+        compose.tap(R.string.sync_devices)
+        compose.waitForText(R.string.sync_reading_devices)
+        compose.captureWholeScreen("DevicesLoading", config)
+    }
+
+    @Test
+    fun devicesWhenTheListCouldNotBeRead() {
+        test.joined()
+        start()
+        test.server.unreachable = true
+        compose.tap(R.string.sync_devices)
+        compose.waitForText(R.string.sync_could_not_read_devices)
+        compose.captureWholeScreen("DevicesFailed", config)
+    }
+
+    @Test
     fun theDialogOfThisPhone() {
         toDevices()
         compose.tap("Pixel 9 Pro")
@@ -332,6 +396,29 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.sync_rename)
         compose.waitForText(R.string.sync_name)
         captureWindows("Rename")
+    }
+
+    /** Rename after **Save** with no name: "Enter a name." under the field. */
+    @Test
+    fun renameWithALine() {
+        toDevices()
+        compose.tap("Pixel 9 Pro")
+        compose.tap(R.string.sync_rename)
+        compose.type("")
+        compose.tap(R.string.sync_save)
+        compose.waitFor(hasError(words(R.string.sync_enter_a_name)))
+        captureWindows("RenameLine")
+    }
+
+    /** "Add a device" while the code is asked for. */
+    @Test
+    fun theCodeWhileItIsAskedFor() {
+        toDevices()
+        compose.tapDescribed(words(R.string.sync_add_a_device))
+        test.server.holdNext("/v1/enrol-code")
+        compose.tap(R.string.sync_show_the_code)
+        compose.waitForText(R.string.sync_asking_the_server)
+        captureWindows("DeviceCodeAsking")
     }
 
     @Test

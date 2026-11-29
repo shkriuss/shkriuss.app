@@ -50,6 +50,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowContentProvider
+import kotlinx.coroutines.runBlocking
 
 /** An app class for the tests: [SyncServices] with keys on the stand-in for the Keystore, and a server that never answers. */
 class TestSyncHost : Application(), SyncHost {
@@ -119,7 +120,7 @@ class SyncAndroidPartsTest {
         packages.addActivityIfNotPresent(screen)
         packages.addIntentFilterForActivity(screen, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
         assertNotNull("Android could open it", app.packageManager.getLaunchIntentForPackage("app.shkriuss.water"))
-        assertFalse(AndroidScreenParts(app).open(app, "app.shkriuss.water"))
+        assertFalse(runBlocking { AndroidScreenParts(app).open(app, "app.shkriuss.water") })
         assertNull("nothing was opened", shadowOf(app).nextStartedActivity)
     }
 

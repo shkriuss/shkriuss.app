@@ -81,8 +81,12 @@ data class JoinScreen(
     val line: JoinLine? = null,
     /** A call of this step goes: its button does nothing until it ends. */
     val busy: Boolean = false,
-    /** False for a server with no account: step 3 offers only a setup code. */
-    val hasAccount: Boolean = true,
+    /**
+     * False for a server with no account: step 3 offers only a setup code.
+     * Null when not known, as after Android ended Sync: step 3 asks `info`
+     * again before it shows its rows.
+     */
+    val hasAccount: Boolean? = null,
     /** The setup code of step 5, once made and stored. */
     val setupCode: String? = null,
     /** The data apps of step 6, once Sync asked them. */
@@ -101,13 +105,17 @@ data class JoinScreen(
     val askAgain: String? = null,
 ) {
     /**
-     * Back goes to the step before. Where it is not offered, at step 1
-     * and while a step's work goes, Back leaves the app: work that ends
-     * after the step was left would store what the user went back from.
-     * Step 2 is the one exception: Back cancels the check of its address.
+     * Back goes to the step before. At step 1 it leaves the app. While a
+     * step's work goes it is not offered, and the Back key does nothing:
+     * work that ends after the step was left would store what the user
+     * went back from. Step 2 is the one exception: Back cancels the check
+     * of its address.
      */
     val backOffered: Boolean get() = step != JoinStep.START && (step != JoinStep.JOINING || canGoBack) &&
         (!busy || step == JoinStep.ADDRESS)
+
+    /** Without the codes: a log or a crash report never holds them. */
+    override fun toString(): String = "JoinScreen($step, busy=$busy, line=$line)"
 }
 
 /**
@@ -261,15 +269,24 @@ class JoinViewModel(
 
     private fun restart() {
         moves++
+        forgetTheJoin()
+        asking = null
+        screen.value = JoinScreen(address = fillIn, deleteSetupCode = store.now().deleteSetupCode)
+    }
+
+    /**
+     * What this ViewModel holds of one join goes, as when a new address
+     * starts another: a device code, the request and its key ID after
+     * `0A`, and the keeper's answer.
+     */
+    private fun forgetTheJoin() {
         waiting = null
         deviceCode = null
         request = null
         olderKey = null
         signed = null
-        asking = null
         signedBy = null
         askOnceMore = false
-        screen.value = JoinScreen(address = fillIn, deleteSetupCode = store.now().deleteSetupCode)
     }
 
     /** Moves to [step] with what [change] sets. An answer on its way to the step before changes nothing. */
@@ -342,8 +359,17 @@ class JoinViewModel(
         busyWith({ join.enterAddress(now.address) }) { answer ->
             when (answer) {
                 // The field shows the address as it is stored, as after a new start of Sync: lower case, IDNA, no `/`.
-                is AddressStep.Ready -> moveTo(JoinStep.HOW) {
-                    it.copy(hasAccount = answer.hasAccount, address = ServerAddress.of(now.address)?.let(ServerAddress::shown) ?: it.address)
+                // Nothing of an earlier join goes on to this one, such as its setup code or a key ID after `0A`.
+                is AddressStep.Ready -> {
+                    forgetTheJoin()
+                    moveTo(JoinStep.HOW) {
+                        it.copy(
+                            hasAccount = answer.hasAccount,
+                            address = ServerAddress.of(now.address)?.let(ServerAddress::shown) ?: it.address,
+                            setupCode = null,
+                            apps = null,
+                        )
+                    }
                 }
                 AddressStep.Changed -> Unit
                 AddressStep.NotSaved -> showLine(JoinLine.NotSaved)
@@ -354,10 +380,29 @@ class JoinViewModel(
 
     // Step 3.
 
+    /** Step 3 opens. After Android ended Sync, which keeps no answer of `info`, it asks the server again. */
+    private fun toStep3() {
+        moveTo(JoinStep.HOW)
+        if (screen.value.hasAccount == null) askAccount()
+    }
+
+    /** `info` again for step 3: its rows show once it says whether the server has an account. */
+    private fun askAccount() {
+        busyWith({ join.serverAccount() }) { answer ->
+            when (answer) {
+                is AddressStep.Ready -> screen.update { it.copy(hasAccount = answer.hasAccount) }
+                // Another server at the address, or the join ended: step 2 starts the join again, with the address filled in.
+                AddressStep.Changed -> moveTo(JoinStep.ADDRESS) { it.copy(address = store.now().address?.let(ServerAddress::shown) ?: it.address) }
+                AddressStep.Closed -> showLine(JoinLine.OfAddress(answer))
+                else -> showLine(JoinLine.OfAddress(answer), canTryAgain = true)
+            }
+        }
+    }
+
     /** A row of step 3: how this phone gets its code. */
     fun choose(kind: CodeKind) {
         val now = screen.value
-        if (now.step != JoinStep.HOW || now.busy || (kind == CodeKind.DEVICE_CODE && !now.hasAccount)) return
+        if (now.step != JoinStep.HOW || now.busy || now.hasAccount == null || (kind == CodeKind.DEVICE_CODE && now.hasAccount == false)) return
         busyWith({ join.chooseCode(kind) }) { saved ->
             when {
                 !saved -> showLine(JoinLine.NotSaved)
@@ -397,6 +442,8 @@ class JoinViewModel(
     /** The setup code of this join, made and stored before it shows. The same code shows again. */
     fun makeSetupCode() {
         if (screen.value.step != JoinStep.SETUP_CODE || screen.value.busy) return
+        // Only the code this call gives shows, with Copy and Continue.
+        screen.update { it.copy(setupCode = null) }
         busyWith({ join.setupCode() }) { answer ->
             when (answer) {
                 is SetupCodeStep.Code -> screen.update { it.copy(setupCode = answer.code) }
@@ -428,7 +475,9 @@ class JoinViewModel(
             when (key) {
                 is KeyStep.Request -> {
                     request = key.request
-                    screen.update { it.copy(apps = apps, canSign = true) }
+                    // An app that did not answer, or none with keys: Try again asks the apps again.
+                    val askAgain = apps.silent.isNotEmpty() || apps.withKeys.isEmpty()
+                    screen.update { it.copy(apps = apps, canSign = true, canTryAgain = askAgain) }
                     answerThatWaited()
                     // After `0A` for an older key, the same app is asked again.
                     // Once, for the `0A` that named the older key: not each time step 6 opens again.
@@ -484,7 +533,10 @@ class JoinViewModel(
                 reloadApps()
             }
             SignDeviceAnswer.Update -> showLine(JoinLine.SignUpdate(label))
-            SignDeviceAnswer.OtherKey -> showLine(olderKey?.let { JoinLine.OtherAccount(it.toString()) } ?: JoinLine.SignRefused(label))
+            // After a request that named an older key: the line of `0A` for any other key, at step 7.
+            SignDeviceAnswer.OtherKey -> olderKey?.let { key ->
+                moveTo(JoinStep.JOINING) { it.copy(line = JoinLine.OtherAccount(key.toString())) }
+            } ?: showLine(JoinLine.SignRefused(label))
             SignDeviceAnswer.Refused, SignDeviceAnswer.Unreadable -> showLine(JoinLine.SignRefused(label))
         }
     }
@@ -536,11 +588,16 @@ class JoinViewModel(
 
     // Step 7.
 
-    /** **Try again** at step 7: the same `enrol`, or the check of the one sent. */
+    /**
+     * **Try again**: at step 3 `info` again, at step 5 the code, at step 6
+     * the key and the apps, at step 7 the same `enrol` or the check of the
+     * one sent.
+     */
     fun tryAgain() {
         val now = screen.value
         if (now.busy) return
         when (now.step) {
+            JoinStep.HOW -> askAccount()
             JoinStep.ALLOW -> prepareAllow()
             JoinStep.SETUP_CODE -> makeSetupCode()
             JoinStep.JOINING -> enrolAgain()
@@ -601,14 +658,19 @@ class JoinViewModel(
                 moveTo(JoinStep.ALLOW)
                 prepareAllow()
             }
-            EnrolStep.Closed -> moveTo(JoinStep.ADDRESS) { it.copy(line = JoinLine.OfAddress(AddressStep.Closed)) }
-            EnrolStep.Refused -> showJoiningLine(JoinLine.ServerRefused)
+            EnrolStep.Closed -> {
+                // The join is cancelled: nothing of it goes on to the next address.
+                forgetTheJoin()
+                moveTo(JoinStep.ADDRESS) { it.copy(line = JoinLine.OfAddress(AddressStep.Closed), setupCode = null, apps = null, hasAccount = null) }
+            }
+            // "Try again later.": no button.
+            EnrolStep.Refused -> showJoiningLine(JoinLine.ServerRefused, canTryAgain = false)
             EnrolStep.Unreachable -> showJoiningLine(JoinLine.CouldNotReach)
-            EnrolStep.NotTaken -> if (kind == CodeKind.SETUP_CODE) {
+            // Back to step 6, to sign again. A device code is typed again only when this ViewModel no longer has it.
+            EnrolStep.NotTaken -> if (kind == CodeKind.SETUP_CODE || deviceCode != null) {
                 moveTo(JoinStep.ALLOW)
                 prepareAllow()
             } else {
-                deviceCode = null
                 moveTo(JoinStep.DEVICE_CODE) { it.copy(code = "") }
             }
             EnrolStep.NotForThisJoin -> {
@@ -622,9 +684,9 @@ class JoinViewModel(
         }
     }
 
-    /** A line at step 7 with **Try again**. Back is offered too: nothing is on its way. */
-    private fun showJoiningLine(line: JoinLine) {
-        screen.update { it.copy(line = line, canTryAgain = true, busy = false, canGoBack = true) }
+    /** A line at step 7, with **Try again** unless [canTryAgain] is false. Back is offered too: nothing is on its way. */
+    private fun showJoiningLine(line: JoinLine, canTryAgain: Boolean = true) {
+        screen.update { it.copy(line = line, canTryAgain = canTryAgain, busy = false, canGoBack = true) }
     }
 
     // Step 8.
@@ -642,8 +704,8 @@ class JoinViewModel(
      * Back: to the step before. Back to step 1 cancels the join. From step
      * 8 it goes to Apps, which keeps the line to delete the setup code.
      * From step 7, once the answer to a sent `enrol` failed, the join goes
-     * back before it. False at step 1, and at step 7 while a request is on
-     * its way: there Back leaves the app.
+     * back before it. False at step 1, where Back leaves the app, and while
+     * a step's work goes, where it does nothing.
      */
     fun back(): Boolean {
         val now = screen.value
@@ -662,8 +724,8 @@ class JoinViewModel(
                 busyWith({ join.cancel() }, outlivesTheScreen = true) { saved -> if (!saved) showLine(JoinLine.NotSaved) }
             }
             JoinStep.HOW -> moveTo(JoinStep.ADDRESS)
-            JoinStep.DEVICE_CODE -> moveTo(JoinStep.HOW)
-            JoinStep.SETUP_CODE -> moveTo(JoinStep.HOW)
+            JoinStep.DEVICE_CODE -> toStep3()
+            JoinStep.SETUP_CODE -> toStep3()
             // Not while a data app is asked: its answer would come to another step.
             JoinStep.ALLOW -> if (asking != null) {
                 return false
