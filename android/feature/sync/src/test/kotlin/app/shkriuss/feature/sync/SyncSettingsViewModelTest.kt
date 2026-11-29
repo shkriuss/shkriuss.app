@@ -36,6 +36,19 @@ class SyncSettingsViewModelTest {
     }
 
     @Test
+    fun aStoppedPhoneSendsNoClose() {
+        sync.joined()
+        val model = model()
+        sync.idle()
+        // A run found this phone removed while the question of a close showed.
+        sync.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        model.close()
+        sync.idle()
+        assertFalse(sync.server.paths().contains("/v1/account/delete"))
+        assertFalse(sync.store.now().closing)
+    }
+
+    @Test
     fun onlyAJoinedPhoneCanCloseItsServer() {
         val model = model()
         sync.idle()

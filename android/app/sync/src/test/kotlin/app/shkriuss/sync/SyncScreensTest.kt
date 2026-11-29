@@ -315,6 +315,19 @@ class SyncScreensTest {
     }
 
     @Test
+    fun theQuestionOfACloseGoesWhenThePhoneStops() {
+        test.joined()
+        start()
+        compose.tap(R.string.sync_settings)
+        compose.tap(R.string.sync_close_the_server)
+        compose.waitForText(R.string.sync_close_text)
+        // A run finds this phone removed while the question shows.
+        test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodes(hasText(words(R.string.sync_close_text))).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
     fun theQuestionOfACloseIgnoresCoveredTaps() {
         test.joined()
         start()

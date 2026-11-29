@@ -359,7 +359,9 @@ class JoinViewModel(
 
     // Step 4.
 
+    /** The field of step 4. It takes no typing while the step waits for the checks at start, which open it anew. */
     fun setCode(text: String) {
+        if (screen.value.busy) return
         screen.update { it.copy(code = text, line = null) }
     }
 

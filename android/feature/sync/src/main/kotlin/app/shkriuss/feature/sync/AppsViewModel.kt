@@ -292,9 +292,12 @@ class AppsViewModel(
         val row = state.value.rows?.firstOrNull { it.app.packageName == name }
         if (row == null || !row.canCompare || name in flags.value.comparing) return
         flags.update { it.copy(comparing = it.comparing + name) }
+        val pressedIn = joinNow()
         viewModelScope.launch {
             val result = withContext(work) {
-                services.compare(app).also { askStatus(app) }
+                // Sync stopped, or the join changed, since the press: no comparison for a join that no run can serve.
+                val same = services.store.now().stage == Stage.JOINED && joinNow() == pressedIn
+                if (same) services.compare(app).also { askStatus(app) } else null
             }
             flags.update { it.copy(runRefused = result == CompareResult.RUN_REFUSED, comparing = it.comparing - name) }
         }

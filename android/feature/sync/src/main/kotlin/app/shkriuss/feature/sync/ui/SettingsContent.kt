@@ -73,7 +73,9 @@ internal fun SettingsContent(model: SyncSettingsViewModel, versionName: String, 
         ShkListItem(headline = stringResource(R.string.sync_version), supportingText = versionName)
         ShkListItem(headline = stringResource(R.string.sync_licences), onClick = onLicences)
     }
-    if (closeQuestion) {
+    // The question goes when Close is no longer offered, as when a run found this phone stopped.
+    LaunchedEffect(screen.canClose) { if (!screen.canClose) closeQuestion = false }
+    if (closeQuestion && screen.canClose) {
         ShkDialog(
             title = stringResource(R.string.sync_close_question),
             text = stringResource(R.string.sync_close_text),

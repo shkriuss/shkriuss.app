@@ -265,6 +265,23 @@ class AppsViewModelTest {
     }
 
     @Test
+    fun aCompareThatAStopOvertookReachesNoApp() {
+        sync.joined()
+        val queued = ArrayDeque<Runnable>()
+        val model = AppsViewModel(sync.services, Executor { queued += it }.asCoroutineDispatcher()) { awaitCancellation() }
+        model.refresh()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        model.compare(water.app)
+        // A run finds this phone removed before the call goes.
+        sync.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(0, water.calls.count { it == "compare" })
+        assertEquals("no run asked for", emptyList<Boolean>(), sync.scheduler.soon)
+    }
+
+    @Test
     fun theDialogOfACloseShowsOnlyOnceTheCloseEnded() {
         val joined = SyncState(stage = Stage.JOINED, closing = true)
         assertFalse("a close that got no answer shows nothing", SyncModels.closeEnded(joined))

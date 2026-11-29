@@ -446,6 +446,24 @@ class JoinViewModelTest {
     }
 
     @Test
+    fun theCodeOfStep4TakesNoTypingBeforeTheChecksAtStartEnd() {
+        val model = model()
+        model.toHow()
+        model.choose(CodeKind.DEVICE_CODE)
+        sync.idle()
+        // Android ended Sync. The new screen shows step 4 before the start's checks end, which open it anew.
+        val start = sync.newStart()
+        val again = JoinViewModel(start, sync.parts, ScreenTestSync.WORK)
+        assertEquals(JoinStep.DEVICE_CODE, again.screen.step)
+        again.setCode("ABCD")
+        assertEquals("typing waits for the checks", "", again.screen.code)
+        sync.started(start)
+        sync.idle()
+        again.setCode("ABCD2345")
+        assertEquals("ABCD2345", again.screen.code)
+    }
+
+    @Test
     fun theAddressDoesNotChangeWhileNextChecksIt() {
         val queued = ArrayDeque<Runnable>()
         val model = JoinViewModel(sync.services, sync.parts, Executor { queued += it }.asCoroutineDispatcher())
