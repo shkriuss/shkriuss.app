@@ -166,13 +166,19 @@ class RemindersSyncContent(
     }
 
     /**
-     * True if [noted] is stored with the date, time, repeat and delete it
-     * came with. Its title may differ: a new title made on this phone in
-     * the meantime moves no entries, so the entries must still follow.
+     * True if [noted] is stored as the version it came with, or a newer
+     * one, with the date, time, repeat and delete it came with. Its title
+     * may differ: a new title made on this phone in the meantime moves no
+     * entries, so the entries must still follow, and it only makes the
+     * version newer. A page that rolled back left an older version, which
+     * never counts, even where its date and time are the same, as after a
+     * new time and then the old time again in one page.
      */
     private suspend fun stillAsItCame(noted: SyncedReminder): Boolean {
         val row = database.reminders().find(noted.id) ?: return false
-        return row.record.isDeleted == noted.row.record.isDeleted && sameTime(row, noted.row)
+        return row.record.updatedAt >= noted.row.record.updatedAt &&
+            row.record.isDeleted == noted.row.record.isDeleted &&
+            sameTime(row, noted.row)
     }
 
     /** Reminders has no file keys to seal again. */

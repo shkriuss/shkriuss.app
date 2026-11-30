@@ -302,6 +302,33 @@ class RemindersSyncContentTest {
     }
 
     @Test
+    fun aPageThatRolledBackAfterTwoVersionsThatEndAtTheStoredTimeIsNotFollowed() = runBlocking<Unit> {
+        val tablet = phone("tablet")
+        val pills = checkNotNull(tablet.repository.add("Pills", pills()))
+        val own = ReminderEntry(mark = monday(8), snoozeMillis = 11L)
+        tablet.book.update(pills.id) { own }
+        val stored = checkNotNull(tablet.database.reminders().find(pills.id)).copy(changeNumber = 0)
+        val newTime = stored.copy(record = stored.record.copy(updatedAt = stored.record.updatedAt + 1), minuteOfDay = 10 * 60)
+        val backAgain = newTime.copy(record = newTime.record.copy(updatedAt = newTime.record.updatedAt + 1), minuteOfDay = stored.minuteOfDay)
+
+        // One page brings a new time, then the old time again, and then fails: it rolls back, and the phone keeps the first version.
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking {
+                tablet.database.withWriteTransaction {
+                    listOf(newTime, backAgain).forEach { row ->
+                        tablet.content.take(checkNotNull(tablet.content.read(1, RemindersBackupCodec.encode(row)))) { _, _ -> 0 }
+                    }
+                    error("the disk is full")
+                }
+            }
+        }
+        clock.setTo(monday(9, 5))
+        tablet.content.afterImport()
+
+        assertEquals("nothing of the page was written, so the entry stays", own, tablet.book.entryOf(pills.id))
+    }
+
+    @Test
     fun aStepWhoseNotificationsFailIsNotDoneAgainOverALaterSnooze() = runBlocking<Unit> {
         val tablet = phone("tablet")
         val pills = checkNotNull(tablet.repository.add("Pills", pills()))

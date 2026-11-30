@@ -535,11 +535,12 @@ reminder from another phone counts from the moment this phone takes it:
    repeat.
 3. So a time that passed before this phone took the reminder does not
    show on this phone ([Examples](#examples)).
-4. The step follows only a reminder whose date, time, repeat and delete
-   are still stored as they came. A new date, time or repeat, a delete
-   or **Undo** made on this phone in the meantime already moved its
-   entries. A new title made here moves none, so it does not stop the
-   step.
+4. The step follows only a reminder that is stored as the version that
+   came, or a newer one, with the date, time, repeat and delete it came
+   with. A page that rolled back left an older version. A new date, time
+   or repeat, a delete or **Undo** made on this phone in the meantime
+   already moved its entries. A new title made here moves none, so it
+   does not stop the step.
 
 ### Settings
 
@@ -688,8 +689,9 @@ Choices this page made without a decision by the owner on that point.
     as after **Undo**.
 16. Of several versions of one reminder in one fetch, it counts from
     then if any of them would.
-17. The step after a page follows only a reminder whose date, time,
-    repeat and delete are still stored as they came. Reminders keeps
+17. The step after a page follows only a reminder stored as the version
+    that came, or a newer one, whose date, time, repeat and delete are
+    still as they came. Reminders keeps
     what came in memory until that step, so a stop before it loses
     that, as [If something goes wrong](#if-something-goes-wrong),
     point 1, says.

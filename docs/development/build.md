@@ -649,7 +649,7 @@ second build must write the same mapping file, or the release stops. See
     back as the picker would.
   - `WaterScreenshotTest`: the screenshots of every screen, sheet and
     dialog.
-- `feature/reminders` has 15 test classes with 255 tests: the occurrences
+- `feature/reminders` has 15 test classes with 256 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -673,8 +673,9 @@ second build must write the same mapping file, or the release stops. See
     phone for each kind of change of the spec's table: a new reminder, a
     new time, a new title alone, a delete and one that comes back, and
     several versions in one fetch, after each page. A page that rolled
-    back and a new time made on the phone in the meantime are not
-    followed; a new title made there is. `RemindersAlarmsTest` checks,
+    back, also one whose versions ended at the stored time, and a new
+    time made on the phone in the meantime are not followed; a new title
+    made there is. `RemindersAlarmsTest` checks,
     through the app's real services, that what sync brought takes its
     notification away and pokes no Sync app, while every write of the
     app's own does.
