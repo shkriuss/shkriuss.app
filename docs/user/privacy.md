@@ -198,14 +198,14 @@ title.
     short name of the key its keys come from.
   - With sync turned on in it, an app hands its records to the Sync
     app, each locked with your recovery key, and takes locked records
-    from it. Today only Water can.
+    from it. Today Water and Reminders can.
 - The apps write no logs of what you enter.
 
 ## Sync, later
 
 The sync server is built. The Sync app is built and not released, so
-nothing syncs yet. Water is the first app that will sync through it,
-only while you turn sync on in Water's Settings.
+nothing syncs yet. Water and Reminders are the first apps that will sync
+through it, each only while you turn sync on in its Settings.
 This is what is decided:
 
 1. Only the Sync app will use the network. The data apps will hand it

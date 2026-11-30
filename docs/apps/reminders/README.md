@@ -7,8 +7,8 @@ notification at its time.
 Pages:
 
 - [Specification](spec.md): every screen, the data, when a reminder
-  shows, the notification, backup contents, permissions and TalkBack
-  notes, and what is out of scope for version 1.
+  shows, the notification, backup contents, sync, permissions and
+  TalkBack notes, and what is out of scope for version 1.
 
 For users:
 
@@ -20,9 +20,10 @@ For users:
 Code:
 
 - `android/feature/reminders`: the data and logic, backup and restore,
-  and the screens, in the package `ui`: Upcoming, Past, Settings with
-  the rows of the backup, the recovery key and the app lock, the form,
-  the dialogs, and Licences.
+  sync, and the screens, in the package `ui`: Upcoming, Past, Settings
+  with the rows of the backup, the recovery key and the app lock and
+  the section Sync of `core/sync-client`, the form, the dialogs, and
+  Licences.
 - `android/app/reminders`: the app.
 - What changed: [CHANGELOG.md](../../../android/app/reminders/CHANGELOG.md).
 - How the modules fit together:

@@ -425,11 +425,13 @@ second build must write the same mapping file, or the release stops. See
   - `RoundTripTest` also checks the counts of records that are not
     deleted, per type name: the same when a backup is written and when
     it is checked.
-- `core/sync-client` has 16 test classes with 109 tests. They are the
+- `core/sync-client` has 19 test classes with 129 tests. They are the
   items for `core/sync-client` of "What the tests must cover" in
   [sync-protocol.md](../architecture/sync-protocol.md#what-the-tests-must-cover),
-  and the layouts that the Sync app reads from a data app and a data app
-  from the Sync app (`CourierLayoutsTest`).
+  the layouts that the Sync app reads from a data app and a data app
+  from the Sync app (`CourierLayoutsTest`), and the section "Sync" of a
+  data app's Settings (`DataAppSyncTest`, `SyncSectionViewModelTest`,
+  `SyncLineFormatTest`).
   - They use real keys: `SoftwareKeysApp` from the
     [test fixtures](#test-fixtures) of `core/crypto`. A made-up app,
     Lists, keeps items and files in a Room database on the system SQLite
@@ -464,6 +466,10 @@ second build must write the same mapping file, or the release stops. See
     `CourierProviderTest` calls the courier provider as Sync, as other
     apps and with no caller, and a data app's calls to the Sync app
     with every answer. `ManifestTest` reads the module's manifest.
+  - `DataAppSyncTest` checks the line under the switch in the spec's
+    order, and the pokes, on Lists. `SyncSectionViewModelTest` checks
+    that a tap is written in order and also after the screen is left,
+    and that a read the tap overtakes does not turn the switch back.
   - `CourierOnAndroidTest` runs on the emulator
     ([emulator-tests.md](emulator-tests.md#the-tests-of-the-courier-interface)).
 - Catalog has `CatalogScreenTest`. It starts the app's activity and checks
@@ -554,7 +560,7 @@ second build must write the same mapping file, or the release stops. See
   - `AppLockGateTest` and `AppLockActivitiesTest` wait for the state
     they read
     ([Tests that wait for a background thread](#tests-that-wait-for-a-background-thread)).
-- `feature/water` has 16 test classes with 278 tests: the units, the
+- `feature/water` has 14 test classes with 259 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the
@@ -563,14 +569,14 @@ second build must write the same mapping file, or the release stops. See
   (`WaterFormatTest`), the reminders (`WaterRemindersTest`,
   `ReminderBookTest`, `RemindersViewModelTest`), backup and restore
   and the licences (`BackupViewModelTest`, `LicencesTest`), and sync
-  (`WaterSyncContentTest`, `WaterSyncTest`, `SyncViewModelTest`).
+  (`WaterSyncContentTest`). The tests of its section "Sync" are in
+  `core/sync-client`.
   - `WaterDatabaseTest` migrates a database of version 1 with rows to
     version 2, and checks the rows, their record fields, their change
     numbers, the counter and the empty `sync_` tables.
   - `WaterSyncContentTest` sends a phone's drinks, goal and settings
     through `core/sync-client` to a second phone with the same recovery
-    key, which takes them as they were. `WaterSyncTest` checks the line
-    under the switch in the spec's order, and the pokes.
+    key, which takes them as they were.
   - The tests of the reminders build a real `Notify` on Robolectric's
     Android, as the app class does, with a worker that runs each piece at
     once (`RemindersSetup`), and call the handler and the buttons as
@@ -642,7 +648,7 @@ second build must write the same mapping file, or the release stops. See
     back as the picker would.
   - `WaterScreenshotTest`: the screenshots of every screen, sheet and
     dialog.
-- `feature/reminders` has 14 test classes with 238 tests: the occurrences
+- `feature/reminders` has 15 test classes with 249 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -654,9 +660,19 @@ second build must write the same mapping file, or the release stops. See
   (`RemindersDatabaseTest`), and the repository, the backup content and
   the ViewModels on a database in memory (`RemindersRepositoryTest`,
   `RemindersBackupContentTest`, `ViewModelsTest`), the notifications
-  (`RemindersAlarmsTest`, `NotificationsViewModelTest`), and backup and
-  restore and the licences (`BackupViewModelTest`, `LicencesTest`). The
-  ViewModels run their work at once, as Water's do.
+  (`RemindersAlarmsTest`, `NotificationsViewModelTest`), backup and
+  restore and the licences (`BackupViewModelTest`, `LicencesTest`), and
+  sync (`RemindersSyncContentTest`). The ViewModels run their work at
+  once, as Water's do.
+  - `RemindersDatabaseTest` migrates a database of version 1 with rows
+    to version 2, as Water's does.
+  - `RemindersSyncContentTest` sends a phone's reminders through
+    `core/sync-client` to a second phone with the same recovery key,
+    which takes them as they were. It checks what follows on the second
+    phone for each kind of change of the spec's table: a new reminder, a
+    new time, a new title alone, a delete and one that comes back, and
+    several versions in one fetch. A page that rolled back and a change
+    made on the phone in the meantime are not followed.
   - `RemindersBackupContentTest` also writes a whole backup through
     `Backups` and restores it on a second app with the same recovery
     key, as Water's does. It checks that a restore hands on the
@@ -679,15 +695,17 @@ second build must write the same mapping file, or the release stops. See
     lets another app reach, as `WaterManifestTest` does for Water: five
     permissions and none that it defines, Reminders' screen and the
     eight of `core/security`, and as the only exported parts Reminders'
-    screen and the two parts of the handover.
+    screen, the two parts of the handover and the courier provider of
+    `core/sync-client`, with the `<queries>`.
   - `RemindersScreensTest`: what the screens do and what TalkBack hears,
-    on a phone and on a tablet.
+    on a phone and on a tablet, with the switch of sync, the pokes
+    after each write and **Open Sync**.
   - `RemindersBackupScreensTest`, a copy of Water's
     `WaterBackupScreensTest`: the rows of Backup and Security and what
     each opens, the first-need dialog with the sentence about another
-    app's key, a backup and a restore on the screen, the answers, and
-    the Licences screen, where a notice beside the list opens at its
-    top.
+    app's key, a backup and a restore on the screen, which pokes the
+    Sync app while sync is on, the answers, and the Licences screen,
+    where a notice beside the list opens at its top.
   - `RemindersNotificationsTest` and
     `RemindersNotificationsWithTheAppLockTest`: the notifications from
     end to end through Robolectric's `AlarmManager` and the receivers of
