@@ -191,8 +191,13 @@ internal class SyncStore(private val connection: PooledConnection) {
             it.bindLong(2, SyncFormat.PLAINTEXT_VERSION.toLong())
             it.step()
         }
-        return connection.usePrepared(SyncSql.READ_STATE) {
-            check(it.step()) { "The state of sync has no row" }
+        return checkNotNull(stored()) { "The state of sync has no row" }
+    }
+
+    /** The stored state, or null while it has no row: before sync was first used. It writes nothing. */
+    suspend fun stored(): SyncState? =
+        connection.usePrepared(SyncSql.READ_STATE) {
+            if (!it.step()) return@usePrepared null
             SyncState(
                 isOn = it.getLong(0) != 0L,
                 serverId = it.textOrNull(1),
@@ -221,7 +226,6 @@ internal class SyncStore(private val connection: PooledConnection) {
                 countedThrough = it.getLong(24),
             )
         }
-    }
 
     suspend fun save(state: SyncState) {
         connection.usePrepared(SyncSql.WRITE_STATE) {

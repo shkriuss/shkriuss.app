@@ -37,10 +37,11 @@ data class SyncSection(
  * `core/security`, which calls [keysAreThere] once the app has its keys
  * from a recovery key, at once when it has them already.
  *
- * Each change of the switch is written once the one before it has ended,
- * and the section is read again after it, so the last tap is the value
- * stored and shown. A read that a tap overtakes changes nothing: the
- * switch keeps the tapped value until the tap's own read.
+ * Each change of the switch is written in Water's own scope, once the one
+ * before it has ended, and the section is read again after it, so the last
+ * tap is the value stored and shown. Leaving the screen does not stop a
+ * write. A read that a tap overtakes changes nothing: the switch keeps the
+ * tapped value until the tap's own read.
  *
  * A read has two steps: what is on this phone, at once, and then the line,
  * which waits for the Sync app's answer.
@@ -55,7 +56,7 @@ class SyncViewModel(
     /** What the section shows. */
     val state: StateFlow<SyncSection> = screen.asStateFlow()
 
-    /** The work this section started last. The next one waits for it. The screen calls from the main thread only. */
+    /** The read this section started last. The next one waits for it. The screen calls from the main thread only. */
     private var last: Job? = null
 
     /** How many times the switch was changed. A read that started before the latest change shows nothing of it. Changed on the main thread only. */
@@ -83,8 +84,9 @@ class SyncViewModel(
     private fun setOn(on: Boolean) {
         changes++
         screen.update { it.copy(isOn = on, line = if (on) it.line else null) }
+        val written = sync.setOnInOrder(on)
         inOrder {
-            sync.setOn(on)
+            written.join()
             read()
         }
     }

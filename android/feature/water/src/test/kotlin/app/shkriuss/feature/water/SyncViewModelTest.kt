@@ -1,6 +1,7 @@
 package app.shkriuss.feature.water
 
 import android.content.Intent
+import androidx.lifecycle.viewModelScope
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
@@ -18,6 +19,7 @@ import kotlin.coroutines.CoroutineContext
 import java.time.ZoneOffset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -125,12 +127,59 @@ class SyncViewModelTest {
         assertTrue(model.state.value.isOn)
         letReadGo.countDown()
 
-        // The read ended before the tap's write, which is held now: the switch still shows the tap.
+        // The read ended, and the tap's write is held now: the switch still shows the tap.
         assertTrue(writeHeld.await(5, TimeUnit.SECONDS))
         assertTrue("the read that the tap overtook turned the switch back", model.state.value.isOn)
         letWriteGo.countDown()
         val read = model.state.await { it.loaded && it.isOn && it.line != null }
         assertEquals(SyncLine.NotSynced, read.line)
+    }
+
+    @Test
+    fun aTapIsWrittenEvenWhenTheScreenIsLeftAtOnce() {
+        val (model, client) = model(syncWork = Dispatchers.IO)
+        runBlocking { client.setOn(true) }
+        val readHeld = CountDownLatch(1)
+        val letReadGo = CountDownLatch(1)
+        app.beforePasses = {
+            app.beforePasses = {}
+            readHeld.countDown()
+            letReadGo.await(5, TimeUnit.SECONDS)
+        }
+
+        // Water comes to the front: a read starts. The user turns sync off and leaves Settings while it goes.
+        model.refresh()
+        assertTrue(readHeld.await(5, TimeUnit.SECONDS))
+        model.turnOff()
+        // What Android does to the ViewModel when the screen is left for good.
+        model.viewModelScope.cancel()
+        letReadGo.countDown()
+
+        assertTrue("the tap was not written", waitUntil { !runBlocking { client.isOn() } })
+    }
+
+    @Test
+    fun aFullDiskCannotStopTheFirstReadOfTheSection() {
+        val (model, _) = model()
+        // Before sync was first used, sync_state has no row, and nothing can be written to it now.
+        runBlocking {
+            database.useWriterConnection {
+                it.executeSQL("CREATE TRIGGER refuse BEFORE INSERT ON sync_state BEGIN SELECT RAISE(ABORT, 'full'); END")
+            }
+        }
+        model.refresh()
+        val read = model.state.await { it.loaded }
+        assertFalse(read.isOn)
+        assertNull(read.line)
+    }
+
+    /** True once [done] is, within 5 seconds. */
+    private fun waitUntil(done: () -> Boolean): Boolean {
+        repeat(50) {
+            if (done()) return true
+            Thread.sleep(100)
+        }
+        return done()
     }
 
     @Test

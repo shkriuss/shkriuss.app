@@ -253,11 +253,14 @@ own and the Sync app of shkriuss.app. The Sync app is not released yet.
   nothing of Water syncs.", Water has its own words. Water cannot change
   its words today. To sync it, clear Water's storage and enter your
   server's 24 words. That deletes Water's drinks on this phone: they
-  come back from the server only if another phone synced them.
+  come back from the server only if another phone synced them. A
+  backup made before then is locked with Water's old words, so it
+  cannot bring those drinks into a Water that syncs.
 - The line under the switch says where sync stands, such as "Synced
   today at 14:05.", or what to do, such as "Sync has not joined a
   server. Open Sync to join one."
-- **Open Sync** shows while the Sync app is installed, and opens it.
+- **Open Sync** shows while the Sync app is installed and signed like
+  Water, and opens it.
 - Turning sync off stops Water on this phone. What is on the server and
   on your other phones stays.
 - Water itself still has no network permission. The Sync app moves what

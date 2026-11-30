@@ -15,7 +15,9 @@ import app.shkriuss.core.sync.SyncLook
 import app.shkriuss.core.sync.SyncStop
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -127,6 +129,24 @@ class WaterSync(
         }
         val canOpen = app.passes()
         SyncNow(look.isOn, if (look.isOn && withLine) lineOf(look, app.state()) else null, canOpen)
+    }
+
+    /** The last write of the switch that [setOnInOrder] started. The next one waits for it. */
+    private var lastWrite: Job? = null
+    private val writes = Any()
+
+    /**
+     * [setOn] in Water's own [scope], once the writes that this started
+     * before have ended: so taps are written in the order they were made,
+     * and a tap is written even when the screen is left at once (spec, "On
+     * and off", point 7).
+     */
+    fun setOnInOrder(on: Boolean): Deferred<Boolean> = synchronized(writes) {
+        val before = lastWrite
+        scope.async(work) {
+            before?.join()
+            setOn(on)
+        }.also { lastWrite = it }
     }
 
     /**

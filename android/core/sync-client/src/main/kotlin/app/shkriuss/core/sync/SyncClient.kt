@@ -1,6 +1,7 @@
 package app.shkriuss.core.sync
 
 import androidx.room3.RoomDatabase
+import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.crypto.BlobAnswer
 import app.shkriuss.core.crypto.BlobException
@@ -139,7 +140,7 @@ class SyncClient(
 
     /** Whether sync is on in this app on this phone. */
     suspend fun isOn(): Boolean = oneAtATime.withLock {
-        database.withWriteTransaction { SyncStore(this).state(content.dataVersion).isOn }
+        database.withReadTransaction { SyncStore(this).stored()?.isOn == true }
     }
 
     /**
@@ -158,15 +159,23 @@ class SyncClient(
      * What the app itself shows of sync in its **Sync** row: what it knows
      * on this phone, without a call of the Sync app. It reads only: unlike
      * [status], it takes no server ID, epoch or key ID, and starts nothing.
-     * Where the server's key ID leaves the app is known only in a call, so
-     * the Sync app shows that.
+     * It writes nothing either, so a full disk cannot stop it. Where the
+     * server's key ID leaves the app is known only in a call, so the Sync
+     * app shows that.
      */
     suspend fun look(): SyncLook = oneAtATime.withLock {
-        database.withWriteTransaction {
+        database.withReadTransaction {
             val store = SyncStore(this)
-            val state = store.state(content.dataVersion)
-            val on = state.isOn
             val keys = keyIdsNow()
+            // Before sync was first used there is no row: it is off.
+            val state = store.stored() ?: return@withReadTransaction SyncLook(
+                isOn = false,
+                canSyncNow = keys != null,
+                stop = null,
+                comparing = false,
+                hasChanges = false,
+            )
+            val on = state.isOn
             SyncLook(
                 isOn = on,
                 canSyncNow = keys != null,
