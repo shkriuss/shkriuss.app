@@ -106,6 +106,18 @@ class TaskRemindersTest {
     }
 
     @Test
+    fun withAMarkOf0310OnTheDayTheClocksGoForwardA0230ReminderRingsAt0330() {
+        // Berlin, 28 Mar 2027: 02:30 is the moment 03:30. The task counts from 03:10, as after sync, a restore or Undo then.
+        val spring = LocalDate.of(2027, 3, 28)
+        val twoThirty = spring.atTime(2, 30)
+        val at = readingAt(spring.atTime(3, 30), BERLIN).millis
+        assertEquals(TaskAlarm.Next(at), TaskReminders.alarmOf(twoThirty, spring.atTime(3, 10), null, readingAt(spring.atTime(3, 10), BERLIN)))
+        assertEquals(TaskAlarm.Due(at), TaskReminders.alarmOf(twoThirty, spring.atTime(3, 10), null, readingAt(spring.atTime(3, 30, 5), BERLIN)))
+        // Once it showed, the handler's mark is 03:30: it is dealt with.
+        assertNull(TaskReminders.alarmOf(twoThirty, spring.atTime(3, 30), null, readingAt(spring.atTime(3, 31), BERLIN)))
+    }
+
+    @Test
     fun theMarkNeverStaysLaterThanNow() {
         assertEquals(monday(9, 30), TaskReminders.markNow(monday(14), readingAt(monday(9, 30, 20))))
         assertEquals(monday(9, 30), TaskReminders.markNow(null, readingAt(monday(9, 30, 20))))

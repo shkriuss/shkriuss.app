@@ -177,7 +177,8 @@ Times are the phone's local time:
 
 - After a change of time zone, 09:00 stays 09:00 on the phone's clock.
 - When the clock jumps forward for summer time, a time that does not
-  exist that day comes later by the jump: 02:30 comes at 03:30. When the
+  exist that day comes later by the jump: 02:30 comes at 03:30. Until
+  03:30 it is still to come, so you can still set it at 03:10. When the
   clock goes back, a time that happens twice comes once.
 - After you set the clock back, a reminder that showed can show again.
 

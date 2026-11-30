@@ -131,7 +131,10 @@ tomorrow at 00:00). Choosing Every week selects the day of the date.
 2. For Once, the date and time must be later than the current minute.
    The picker refuses an earlier time with "That time has passed.", and
    so does Save if the time passed while the form was open. A change of the
-   title alone keeps a past time.
+   title alone keeps a past time. The moment decides
+   ([Occurrences](#occurrences)): at 03:10 on the day the clock jumps
+   from 02:00 to 03:00, 02:30 is the moment 03:30, still to come, so the
+   form takes it.
 3. For Every week, at least one day: "Choose at least one day."
 4. At most 500 reminders that are not deleted: "Reminders keeps 500
    reminders. Delete one to add another." The form checks it when it
@@ -188,6 +191,11 @@ summer time by itself. A time that does not exist, when the clock jumps
 forward, moves later by the jump: 02:30 becomes 03:30. A time that
 happens twice, when the clock goes back, is the first.
 
+The moment decides, not the time on the clock. An occurrence is later
+than the mark, or than now, when its moment is later. So at 03:10 on the
+day the clock jumps from 02:00 to 03:00, 02:30 is still to come: it
+rings at 03:30.
+
 ### The mark
 
 1. Saving a new reminder, or a new date, time or repeat, sets the mark
@@ -209,7 +217,8 @@ happens twice, when the clock goes back, is the first.
 ### The rule
 
 Each reminder has at most one alarm, with the reminder's `id` as its id.
-Pending occurrences are those later than the mark.
+Pending occurrences are those whose moment is later than the moment of
+the mark.
 
 1. **Due first.** If pending occurrences are due, the alarm is at the
    moment of the latest. It has passed, so it fires within seconds: the
@@ -301,6 +310,7 @@ When the alarm for time T reaches the handler:
 | Private Space locked, or the profile stopped | As with the phone off, once it runs again |
 | Notifications not allowed | Alarms fire and marks move on. Android drops the notification. None shows later. |
 | Berlin, Sun 28 Mar 2027, every day at 02:30 | That day at 03:30. The next at 02:30. |
+| Berlin, Sun 28 Mar 2027, once at 02:30, saved, or brought by sync, a restore or **Undo**, at 03:10 | That day at 03:30 |
 | Berlin, Sun 31 Oct 2027, every day at 02:30 | Once, at the first 02:30 |
 | "Pills" showed on Mon at 09:00. At 13:00 the phone is in Berlin. | Tue at 09:00, Berlin time |
 | "Pills" showed on Mon at 09:00. At 11:00 the phone is in Berlin (08:00 there). | Again on Mon at 09:00, Berlin time |

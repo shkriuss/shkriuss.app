@@ -619,6 +619,22 @@ class RemindersAlarmsTest {
     }
 
     @Test
+    fun aReminderBroughtBackAt0310OnTheDayTheClocksGoForwardShowsAt0330() {
+        setup.zone = BERLIN
+        val spring = LocalDate.of(2027, 3, 28)
+        val early = setup.add("Early", schedule(Repeat.ONCE, spring, 2, 30), savedAt = spring.minusDays(1).atTime(12, 0))
+        runBlocking { setup.repository.delete(listOf(early.id)) }
+
+        // Undo at 03:10, after the jump from 02:00 to 03:00: it counts from 03:10, and 02:30 is the moment 03:30.
+        setup.setClock(spring.atTime(3, 10))
+        runBlocking { setup.repository.bringBack(listOf(early.id)) }
+
+        assertEquals(listOf(millisAt(spring.atTime(3, 30), BERLIN)), setup.waiting())
+        setup.fireAt(spring.atTime(3, 30))
+        assertNotNull(setup.shown(early))
+    }
+
+    @Test
     fun inBerlinOnTheDayTheClocksGoBack0230ShowsOnceAtTheFirst() {
         setup.zone = BERLIN
         val autumn = LocalDate.of(2027, 10, 31)

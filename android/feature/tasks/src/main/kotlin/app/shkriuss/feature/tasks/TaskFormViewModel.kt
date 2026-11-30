@@ -127,16 +127,14 @@ object FormRules {
 
     /**
      * True if the reminder moment on [day] at [minuteOfDay] is not later
-     * than the current minute: "That time has passed." Both the local time
-     * and its moment must be later than now, as in Reminders: in the second
-     * pass of the hour that happens twice, 02:45 is the first 02:45, which
-     * has passed; and after the jump, 02:30 moves to 03:30, a moment still
-     * to come, but the local time is not later than the mark of now.
+     * than the current minute: "That time has passed." The moment decides,
+     * as in Reminders: in the second pass of the hour that happens twice,
+     * 02:45 is the first 02:45, which has passed; on the day the clock
+     * jumps from 02:00 to 03:00, 02:30 is the moment 03:30, so at 03:10 it
+     * is still to come.
      */
-    fun hasPassed(day: LocalDate, minuteOfDay: Int, now: ClockReading): Boolean {
-        val time = day.atStartOfDay().plusMinutes(minuteOfDay.toLong())
-        return time <= now.currentMinute || now.millisOf(time) <= now.millis
-    }
+    fun hasPassed(day: LocalDate, minuteOfDay: Int, now: ClockReading): Boolean =
+        now.millisOf(day.atStartOfDay().plusMinutes(minuteOfDay.toLong())) <= now.millis
 
     /**
      * What the form gives, as Save would store it ("Repeats", point 2). A

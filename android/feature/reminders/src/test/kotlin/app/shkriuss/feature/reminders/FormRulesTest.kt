@@ -46,13 +46,18 @@ class FormRulesTest {
     }
 
     @Test
-    fun afterTheJumpATimeOfTheHourThatDoesNotExistHasPassed() {
-        // Berlin, Sun 28 Mar 2027, at 03:10, after the jump from 02:00 to 03:00. 02:30 would move to 03:30, still to
-        // come, but it is not later than the current minute, so it would never show.
+    fun afterTheJumpATimeOfTheHourThatDoesNotExistIsStillToComeUntilItsMoment() {
+        // Berlin, Sun 28 Mar 2027, at 03:10, after the jump from 02:00 to 03:00. The moment decides: 02:30 is the
+        // moment 03:30, still to come, and it rings then. 02:05 is the moment 03:05, which has passed.
         val sunday = LocalDate.of(2027, 3, 28)
         val now = readingAt(sunday.atTime(3, 10), BERLIN)
-        assertTrue(FormRules.hasPassed(sunday, 2 * 60 + 30, now))
+        assertFalse(FormRules.hasPassed(sunday, 2 * 60 + 30, now))
+        assertTrue(FormRules.hasPassed(sunday, 2 * 60 + 5, now))
+        assertTrue(FormRules.hasPassed(sunday, 3 * 60 + 10, now))
         assertFalse(FormRules.hasPassed(sunday, 3 * 60 + 30, now))
+        // The line "Next" says when it rings.
+        val form = FormRules.newForm(now).copy(date = sunday, minuteOfDay = 2 * 60 + 30)
+        assertEquals(sunday.atTime(3, 30), FormRules.nextOf(form, now))
         // Before the jump, 02:30 is still to come: it shows at 03:30.
         assertFalse(FormRules.hasPassed(sunday, 2 * 60 + 30, readingAt(sunday.atTime(1, 50), BERLIN)))
     }

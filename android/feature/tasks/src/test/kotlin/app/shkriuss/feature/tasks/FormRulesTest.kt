@@ -42,14 +42,17 @@ class FormRulesTest {
     }
 
     @Test
-    fun inTheHoursOfSummerTimeBothTheLocalTimeAndItsMomentMustBeLater() {
+    fun inTheHoursOfSummerTimeTheMomentDecides() {
         // Berlin, 31 Oct 2027, in the second 02:00 to 03:00: 02:45 is the first 02:45, which has passed.
         val secondPass = ClockReading(readingAt(LocalDate.of(2027, 10, 31).atTime(1, 30)).millis, BERLIN)
         assertEquals(LocalDate.of(2027, 10, 31).atTime(2, 30), secondPass.local)
         assertTrue(FormRules.hasPassed(LocalDate.of(2027, 10, 31), 2 * 60 + 45, secondPass))
-        // Berlin, 28 Mar 2027 at 03:10: 02:30 moves to 03:30, still to come, but its local time is not later than now.
-        val afterJump = readingAt(LocalDate.of(2027, 3, 28).atTime(3, 10), BERLIN)
-        assertTrue(FormRules.hasPassed(LocalDate.of(2027, 3, 28), 2 * 60 + 30, afterJump))
+        // Berlin, 28 Mar 2027 at 03:10, after the jump from 02:00 to 03:00: 02:30 is the moment 03:30, still to come.
+        val spring = LocalDate.of(2027, 3, 28)
+        val afterJump = readingAt(spring.atTime(3, 10), BERLIN)
+        assertFalse(FormRules.hasPassed(spring, 2 * 60 + 30, afterJump))
+        assertTrue("02:05 is the moment 03:05, which has passed", FormRules.hasPassed(spring, 2 * 60 + 5, afterJump))
+        assertTrue(FormRules.hasPassed(spring, 3 * 60 + 10, afterJump))
     }
 
     @Test

@@ -158,10 +158,12 @@ Rules:
    most 200 characters."
 2. For Every week, at least one day: "Choose at least one day."
 3. A reminder moment that is not later than the current minute is
-   refused, by the time picker and at Save: "That time has passed." It
-   is checked only when the due date, the repeat, the days, the time
-   or **Remind me** changed. A change of the title or the list alone keeps a
-   reminder that passed.
+   refused, by the time picker and at Save: "That time has passed." The
+   moment decides, not the time on the clock: on the day the clock jumps
+   from 02:00 to 03:00, 02:30 is the moment 03:30, so at 03:10 it is
+   still to come, and the form takes it. It is checked only when the
+   due date, the repeat, the days, the time or **Remind me** changed. A
+   change of the title or the list alone keeps a reminder that passed.
 4. At most 5,000 tasks that are not deleted: "Tasks keeps 5,000 tasks.
    Delete some to add more." A list name has 1 to 60 code points, as a
    title: "Enter a name." or "A name has at most 60 characters." At most
@@ -254,7 +256,11 @@ Nov. "Gym": every Mon, Wed and Fri.
    reminder time. Its moment is found as
    [Reminders' moment](../reminders/spec.md#occurrences): a time that
    does not exist moves later by the jump; a time that happens twice is
-   the first.
+   the first. The moment decides, as there: a reminder is pending while
+   its moment is later than the moment of the mark. So a task that
+   counts from 03:10 on the day the clock jumps from 02:00 to 03:00,
+   after a save, sync, a restore or **Undo**, reminds at 02:30, which is
+   03:30.
 2. The reminder follows Reminders' rules for a **one-time reminder**,
    with the moment as its one occurrence:
    [the mark](../reminders/spec.md#the-mark),
@@ -378,7 +384,7 @@ current minute.
 | Change | What follows |
 |---|---|
 | The phone moves to another time zone | Due days stay the same dates. Today is the date in the new zone, so a task can become overdue, or not yet. A 09:00 reminder comes at 09:00 there. One that showed can show again further west, as in [Reminders](../reminders/spec.md#examples). |
-| Summer time starts or ends | As in Reminders: 02:30 becomes 03:30 on the day it does not exist; on the day it happens twice, the first. |
+| Summer time starts or ends | As in Reminders: 02:30 becomes 03:30 on the day it does not exist; on the day it happens twice, the first. At 03:10 on the first day, 02:30 is still to come: the form takes it, and it rings at 03:30. |
 | The clock is set forward past a reminder | It shows at once, late: "Missed: 09:00". |
 | The clock is set back | The mark is never later than now, so a reminder can show again. `updatedAt` still moves forward. A new `doneAt` can be earlier than an older one, and the order of Done can be wrong. |
 | Midnight, or a change of time, date or zone, while a screen is open | The screens take the new date: a task due today moves to Overdue. |

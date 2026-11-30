@@ -632,6 +632,22 @@ class TasksAlarmsTest {
         assertEquals("Due today", shownOf(early).text)
     }
 
+    @Test
+    fun aTaskBroughtBackAt0310OnTheDayTheClocksGoForwardRemindsAt0330() {
+        setup.zone = BERLIN
+        val spring = LocalDate.of(2027, 3, 28)
+        val early = setup.add("Early", Due(spring, null, 2 * 60 + 30), savedAt = spring.minusDays(1).atTime(12, 0))
+        val undo = runBlocking { checkNotNull(setup.repository.deleteTask(early.id)) }
+
+        // Undo at 03:10, after the jump from 02:00 to 03:00: the task counts from 03:10, and 02:30 is the moment 03:30.
+        setup.setClock(spring.atTime(3, 10))
+        runBlocking { setup.repository.undo(undo) }
+
+        assertEquals(listOf(setup.millisOf(spring.atTime(3, 30))), setup.waiting())
+        setup.fireAt(spring.atTime(3, 30))
+        assertEquals("Due today", shownOf(early).text)
+    }
+
     // Changes in the app.
 
     @Test

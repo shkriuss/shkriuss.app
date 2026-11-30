@@ -7,6 +7,11 @@ specification is
 
 ## Unreleased
 
+- On the day the clock jumps forward for summer time, a reminder at
+  02:30 comes at 03:30. Between 03:00 and 03:30 the form now takes that
+  time, and a task brought back by **Undo**, a restore or sync then
+  still reminds at 03:30. Before, the form said "That time has passed.",
+  and the reminder did not come.
 - A new reminder time, saved on a task whose due date another phone
   removed while the form was open, no longer brings that due date back.
   The form stays open and says "This task has no due date now. Add one

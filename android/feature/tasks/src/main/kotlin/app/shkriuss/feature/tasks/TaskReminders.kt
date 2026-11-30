@@ -81,7 +81,9 @@ object TaskReminders {
      * [mark] and the snooze [snoozeMillis], now, or null for none
      * (docs/apps/tasks/spec.md, "Reminders of a task", point 2). It is
      * Reminders' rule for a **one-time reminder**, with the moment as its
-     * one occurrence, pending while it is later than the mark:
+     * one occurrence, pending while it is later than the mark. The moment
+     * decides: on the day the clock jumps from 02:00 to 03:00, a reminder
+     * at 02:30 is the moment 03:30, so it is pending with a mark of 03:10.
      *
      * 1. **Due first.** A pending moment that is at or before now: the
      *    alarm is then, so it fires within seconds, late.
@@ -92,8 +94,8 @@ object TaskReminders {
      * 4. With neither, no alarm: the reminder is dealt with.
      */
     fun alarmOf(moment: LocalDateTime, mark: LocalDateTime, snoozeMillis: Long?, now: ClockReading): TaskAlarm? {
-        val pending = moment > mark
         val atMillis = now.millisOf(moment)
+        val pending = atMillis > now.millisOf(mark)
         if (pending && atMillis <= now.millis) return TaskAlarm.Due(atMillis)
         val next = if (pending) TaskAlarm.Next(atMillis) else null
         if (snoozeMillis != null && (next == null || snoozeMillis <= next.atMillis)) return TaskAlarm.Snooze(snoozeMillis)

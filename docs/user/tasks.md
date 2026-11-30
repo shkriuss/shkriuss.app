@@ -210,7 +210,10 @@ happens, are in
 [Reminders and notifications](reminders.md#what-tasks-does).
 
 Times are the phone's local time. A due date stays the same date in
-another time zone, and a 09:00 reminder comes at 09:00 there.
+another time zone, and a 09:00 reminder comes at 09:00 there. When the
+clock jumps forward for summer time, a time that does not exist that day
+comes later by the jump: 02:30 comes at 03:30. Until 03:30 it is still
+to come, so you can still set it at 03:10.
 
 Who else can see a reminder:
 
