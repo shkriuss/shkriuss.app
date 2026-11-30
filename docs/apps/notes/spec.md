@@ -837,9 +837,13 @@ point 18). While sync is on, Notes pokes the Sync app:
 
 1. When a note closes, and when Notes leaves the screen or locks, if a
    save of that note wrote a change since it opened or since the last
-   such poke. A save while the note stays open pokes nothing: typing
-   would make Sync run again and again, each time with the whole note.
-   A note left open still goes at Sync's run every 15 minutes.
+   such poke. A save while the note stays open pokes nothing at once:
+   typing would make Sync run again and again, each time with the whole
+   note. 15 minutes after the first save that wrote since the last poke,
+   if the note is still open, Notes pokes for what was saved by then. So
+   a note left open goes within about 15 minutes, and typing pokes at
+   most once every 15 minutes. Sync's own run every 15 minutes does not
+   ask an app that was not poked, unless the server changed.
 2. After every other write of its own: **Delete note**, **Remove**, an
    added file, **Undo**, **Pin**, the wipe when an **Undo** ends, a
    restore, a sweep that wrote, and the end of the file key move, which
@@ -891,7 +895,10 @@ As in [Water](../water/spec.md#if-something-goes-wrong), and:
    ([The file key move](#before-the-recovery-key-the-file-key-move),
    point 5). The line says "Has changes to send."
 3. **The phone is full while a stream is fetched.** The Sync app's write
-   fails, and it goes on where the bytes end at a later run.
+   fails, or, when the last bytes fit in the pipe, Notes' own write does,
+   and `finishStream` gives no answer. The bytes that were written stay,
+   and the Sync app goes on where they end at a later run. The owner
+   decided it (point 22).
 
 ## Permissions
 
@@ -1030,7 +1037,7 @@ For the screens, ten more:
     very many very long notes do not use up its memory
     ([Notes](#notes), point 3).
 
-For sync, six more:
+For sync, seven more:
 
 16. **A file of a deleted note**: once the note is deleted and wiped,
     each of its files that is not deleted and is older than the note is
@@ -1041,8 +1048,10 @@ For sync, six more:
 17. **An open note** shows a version that comes from another phone at
     once, unless something typed waits to be saved: then the screen
     keeps it, and its save wins ([An open note](#an-open-note)).
-18. **Pokes**: a save while a note stays open pokes nothing. Closing the
-    note, leaving Notes, and every other change poke the Sync app
+18. **Pokes**: a save while a note stays open pokes nothing at once.
+    Closing the note, leaving Notes, and every other change poke the
+    Sync app. A note that stays open pokes 15 minutes after the first
+    save that wrote since the last poke, so at most once every 15 minutes
     ([Pokes](#pokes)).
 19. **An empty note** is deleted when it closes only if no file was ever
     added to it, here or on another phone. A note made on another phone
@@ -1054,6 +1063,12 @@ For sync, six more:
 21. **"Files wait for Wi-Fi."** shows only while Notes has a file to move,
     by its last answer to the Sync app, and not whenever the phone is on
     mobile data ([Settings](#settings-1)).
+22. **A full phone while a file comes**: when Notes could not write every
+    byte it was given, `finishStream` gives no answer and the bytes stay,
+    so the Sync app goes on where they end at a later run. The file is
+    not counted as wrong, and it is not fetched again from the start the
+    next day ([If something goes wrong](#if-something-goes-wrong),
+    point 3).
 
 ## Assumptions
 

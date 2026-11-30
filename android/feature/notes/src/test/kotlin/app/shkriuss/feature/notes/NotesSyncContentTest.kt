@@ -136,7 +136,7 @@ class NotesSyncContentTest {
             client.streams(call, ByteArrayOutputStream())
             val out = checkNotNull(client.writeStream(call, fileId, 0)) { "the stream is wanted" }
             out.use { it.write(from.notes.store.stream(fileId).readBytes()) }
-            return client.finishStream(call, fileId)
+            return checkNotNull(client.finishStream(call, fileId)) { "every byte was written" }
         }
     }
 

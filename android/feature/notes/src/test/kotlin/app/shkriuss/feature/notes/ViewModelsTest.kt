@@ -462,6 +462,41 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aNoteThatStaysOpenPokesFifteenMinutesAfterASaveThatWroteAndAtMostOnceInThem() {
+        val pokes = AtomicInteger()
+        val pokeWaits = CopyOnWriteArrayList<Long>()
+        val endPokeWait = Channel<Unit>(Channel.UNLIMITED)
+        val id = phone.note("Trip", "")
+        val note = NoteViewModel(
+            repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait,
+            poke = { pokes.incrementAndGet() },
+            pokeWait = { millis ->
+                pokeWaits += millis
+                endPokeWait.receive()
+            },
+        ) { elapsed }
+        note.state.await { !it.loading }
+
+        note.onBodyChange(TextEdit("P", 1))
+        eventually { pauses.size == 1 }
+        endPause.trySend(Unit)
+        eventually { pokeWaits.size == 1 }
+        assertEquals("15 minutes", listOf(900_000L), pokeWaits)
+        note.onBodyChange(TextEdit("Pa", 2))
+        eventually { pauses.size == 2 }
+        endPause.trySend(Unit)
+        eventually { stored(id)?.body == "Pa" }
+        assertEquals("a poke waits already: no second wait", 1, pokeWaits.size)
+        assertEquals("nothing at once", 0, pokes.get())
+
+        endPokeWait.trySend(Unit)
+        eventually { pokes.get() == 1 }
+        note.close()
+        note.state.await { it.closed }
+        assertEquals("nothing written since that poke: closing pokes nothing more", 1, pokes.get())
+    }
+
+    @Test
     fun aSaveWhileTheNoteStaysOpenPokesNothingAndClosingPokesOnce() {
         val pokes = AtomicInteger()
         val id = phone.note("Trip", "")

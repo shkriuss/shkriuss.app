@@ -94,9 +94,10 @@ data class NoteState(
  * something typed, the screen keeps it, and its save wins. Only a version
  * newer than every one this note wrote or showed counts, by its change
  * number (docs/apps/notes/spec.md, "Sync", an open note). A save while
- * the note stays open pokes nothing: once it closes, or Notes leaves the
- * screen, [poke] tells the Sync app, if a save wrote (spec, "Sync",
- * pokes).
+ * the note stays open pokes nothing at once: [poke] tells the Sync app
+ * once it closes, or Notes leaves the screen, and 15 minutes after the
+ * first save that wrote since the last poke, if the note is still open
+ * then (spec, "Sync", pokes).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NoteViewModel(
@@ -111,6 +112,8 @@ class NoteViewModel(
     private val wait: suspend (Long) -> Unit = { delay(it) },
     private val gateOpen: Flow<Boolean> = flowOf(true),
     private val poke: () -> Unit = {},
+    /** Waits the 15 minutes between a save that wrote and the poke of a note that stays open. Tests end it by hand. */
+    private val pokeWait: suspend (Long) -> Unit = { delay(it) },
     private val elapsed: () -> Long = SystemClock::elapsedRealtime,
 ) : ViewModel() {
     private val shown = MutableStateFlow(NoteState())
@@ -146,6 +149,10 @@ class NoteViewModel(
 
     /** True once a save wrote since the last poke. */
     private val wroteSincePoke = AtomicBoolean(false)
+
+    /** The poke that waits while the note stays open, after a save that wrote, under [pokeLock]. */
+    private var pokeTimer: Job? = null
+    private val pokeLock = Any()
 
     /** Held by each change typed and by [follow], so that nothing typed comes between its look and its change. */
     private val edits = Any()
@@ -364,6 +371,7 @@ class NoteViewModel(
         if (saved == Saved.WRITTEN) {
             wasStored = true
             wroteSincePoke.set(true)
+            pokeLater()
         }
         savedThrough = counted
         if (changes == counted) firstUnsaved = null
@@ -394,6 +402,23 @@ class NoteViewModel(
     /** Pokes the Sync app once for the saves that wrote since the last poke. */
     private fun pokeIfWritten() {
         if (wroteSincePoke.getAndSet(false)) poke()
+    }
+
+    /**
+     * After a save that wrote: unless a poke waits already, the Sync app
+     * is poked 15 minutes later for what the saves wrote by then, if the
+     * note did not close or leave the screen first. So a note left open
+     * goes to other phones at most 15 minutes after an edit, and typing
+     * pokes at most once every 15 minutes.
+     */
+    private fun pokeLater() {
+        synchronized(pokeLock) {
+            if (pokeTimer?.isActive == true) return
+            pokeTimer = viewModelScope.launch(work) {
+                pokeWait(POKE_OPEN_NOTE_MILLIS)
+                pokeIfWritten()
+            }
+        }
     }
 
     /**
@@ -609,5 +634,8 @@ class NoteViewModel(
 
         /** And at the latest this long after the first change since the last save. */
         const val MOST_UNSAVED_MILLIS = 10_000L
+
+        /** A note that stays open pokes the Sync app this long after a save that wrote: 15 minutes, as Sync's own runs. */
+        const val POKE_OPEN_NOTE_MILLIS = 900_000L
     }
 }

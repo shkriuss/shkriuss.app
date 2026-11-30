@@ -18,6 +18,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.RandomAccessFile
+import java.util.Collections
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -141,8 +142,17 @@ class SyncClient(
     private val keys: SyncKeys,
     private val clock: Clock,
     private val fetchFolder: File,
+    /** Opens the file that a fetched stream is written into, to add to it. Tests pass one that fails, as a full phone does. */
+    private val openPart: (File) -> OutputStream = { FileOutputStream(it, true) },
 ) {
     private val oneAtATime = Mutex()
+
+    /**
+     * The files whose fetched bytes could not all be written since their
+     * last `writeStream`, as when the phone is full. Kept in memory only:
+     * if the app stops, the Sync app's own write fails too.
+     */
+    private val failedWrites: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
 
     /**
      * What the app last told the Sync app, in `status` or `streams`:
@@ -478,11 +488,18 @@ class SyncClient(
         if (bytesHere < 0 || bytesHere > stream.length || bytesHere > (if (part.exists()) part.length() else 0L)) return@withLock null
         fetchFolder.mkdirs()
         RandomAccessFile(part, "rw").use { it.setLength(bytesHere) }
-        BoundedOutputStream(FileOutputStream(part, true), stream.length - bytesHere)
+        failedWrites -= fileId
+        // A write into the file that fails is noted; one past the record's length is refused before it, and is not.
+        BoundedOutputStream(FailureNoting(openPart(part)) { failedWrites += fileId }, stream.length - bytesHere)
     }
 
-    /** `finishStream`: checks the fetched stream [fileId] and moves it in if it fits. */
-    suspend fun finishStream(call: CourierCall, fileId: String): StreamFinish = oneAtATime.withLock {
+    /**
+     * `finishStream`: checks the fetched stream [fileId] and moves it in if
+     * it fits. Null, for no answer, if this app could not write every
+     * byte it was given, as when the phone is full: the bytes that are
+     * here stay, and the Sync app goes on where they end at a later run.
+     */
+    suspend fun finishStream(call: CourierCall, fileId: String): StreamFinish? = oneAtATime.withLock {
         val stream = database.withWriteTransaction<StreamState?> {
             val store = SyncStore(this)
             if (!store.begin(call).state.isOn) return@withWriteTransaction null
@@ -490,9 +507,11 @@ class SyncClient(
         }
         val part = partFile(fileId)
         if (stream == null) {
+            failedWrites -= fileId
             part.delete()
             return@withLock StreamFinish.NOT_WANTED
         }
+        if (failedWrites.remove(fileId)) return@withLock null
         val fits = part.isFile && part.length() == stream.length && FileInputStream(part).use(::sha256) == stream.hash
         if (fits) {
             // The app's own writes go on beside sync: the record may have been deleted since the check above.
@@ -1097,6 +1116,26 @@ class SyncClient(
 }
 
 /** An output stream that takes at most [room] bytes, and refuses the first byte past them. */
+/** Calls [failed] when a write into [out], its flush or its close fails, and throws on. */
+private class FailureNoting(private val out: OutputStream, private val failed: () -> Unit) : OutputStream() {
+    override fun write(byte: Int) = noting { out.write(byte) }
+
+    override fun write(buffer: ByteArray, offset: Int, count: Int) = noting { out.write(buffer, offset, count) }
+
+    override fun flush() = noting { out.flush() }
+
+    override fun close() = noting { out.close() }
+
+    private inline fun noting(write: () -> Unit) {
+        try {
+            write()
+        } catch (failure: IOException) {
+            failed()
+            throw failure
+        }
+    }
+}
+
 private class BoundedOutputStream(private val out: OutputStream, private var room: Long) : OutputStream() {
     override fun write(byte: Int) {
         if (room < 1) throw IOException("More bytes than the stream's length")

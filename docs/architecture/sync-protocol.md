@@ -1680,7 +1680,13 @@ cursor still moves past it.
 3. `finishStream`: the data app checks the length and the SHA-256 of
    the whole stream. If both fit, it moves the stream in, as after a
    restore. If not, it deletes the bytes, counts it, and wants the
-   stream again, at most once a day.
+   stream again, at most once a day. If the data app could not write
+   every byte it was given, as when the phone is full and the last bytes
+   fit in the pipe, it gives no answer and keeps the bytes that are
+   there: the Sync app goes on where they end at a later run. If the
+   record is no longer live once the data app holds its own lock to move
+   the stream in, the answer is "not wanted": the stream is fetched again
+   if the record comes back.
 4. The Sync app fetches only what a data app lists, never more bytes
    than the listed length, and keeps nothing that a data app did not
    take. So a server cannot fill a phone with bytes that no record

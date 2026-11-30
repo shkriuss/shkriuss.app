@@ -68,6 +68,27 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aFetchThatTheAppCouldNotWriteGetsNoAnswerAndGoesOnWhereItsBytesEnd() = runBlocking {
+        val (_, tablet, id) = fileOnTheServer()
+
+        // The disk fills after 4,000 bytes. The Sync app's write may not see it: here it gives every byte, as into a pipe.
+        tablet.roomForFetches = 4_000
+        runCatching { tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes) } }
+        assertNull("no answer", tablet.client.finishStream(tablet.call(), id))
+        assertEquals("the bytes that were written stay", 4_000L, tablet.fetchFolder.resolve(id).length())
+        assertEquals("not counted as wrong", 0L, tablet.status().counts.wrongStreams)
+        val wanted = listed(tablet).single()
+        assertEquals(StreamWork.FETCH, wanted.work)
+        assertEquals("it goes on where the bytes end", 4_000L, wanted.bytesHere)
+
+        // Room again, at a later run.
+        tablet.roomForFetches = Long.MAX_VALUE
+        tablet.client.writeStream(tablet.call(), id, 4_000)!!.use { it.write(bytes, 4_000, bytes.size - 4_000) }
+        assertEquals(StreamFinish.STORED, tablet.client.finishStream(tablet.call(), id))
+        assertEquals(TestDevice.sha256(bytes), tablet.storedStreams()[id])
+    }
+
+    @Test
     fun statusSaysThatAStreamWaitsToBeFetchedAlsoAfterAFetchStoppedOrDidNotFit() = runBlocking {
         val (_, tablet, id) = fileOnTheServer()
         assertTrue(tablet.status().hasStreamsToMove)

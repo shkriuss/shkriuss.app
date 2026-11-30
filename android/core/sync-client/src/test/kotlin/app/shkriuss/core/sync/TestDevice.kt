@@ -14,6 +14,9 @@ import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import java.util.UUID
@@ -104,7 +107,26 @@ class TestDevice(
     val streamFolder = File(root, "streams")
     val content = ListsContent(database, items, attachments, streamFolder, dataVersion, wipes) { keys.current }
     val fetchFolder = File(root, "fetch")
-    val client = SyncClient(database, content, keys, clock, fetchFolder)
+
+    /** How many more bytes of fetched streams fit on this device's disk. A write past them fails, as on a full phone. */
+    @Volatile
+    var roomForFetches: Long = Long.MAX_VALUE
+
+    val client = SyncClient(database, content, keys, clock, fetchFolder) { part -> FullDiskStream(FileOutputStream(part, true)) }
+
+    /** Writes into [out] only as many bytes as [roomForFetches] leaves, and then fails. */
+    private inner class FullDiskStream(private val out: FileOutputStream) : OutputStream() {
+        override fun write(byte: Int) = write(byteArrayOf(byte.toByte()), 0, 1)
+
+        override fun write(buffer: ByteArray, offset: Int, count: Int) {
+            val fits = minOf(count.toLong(), roomForFetches).toInt()
+            out.write(buffer, offset, fits)
+            roomForFetches -= fits
+            if (fits < count) throw IOException("No space left on device")
+        }
+
+        override fun close() = out.close()
+    }
     /** The device ID of the Sync app here. A test may give it a new one, as when the Sync app joins again. */
     var deviceId: SyncId = from?.deviceId ?: SyncId(random.nextBytes(16))
 

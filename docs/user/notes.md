@@ -250,9 +250,10 @@ It works as [in Water](water.md#sync).
 - A note that is open on this phone shows a change from another phone
   at once, unless you have typed something that is not saved yet: then
   what you typed stays, and it is saved over the other change.
-- While you type in a note, Notes does not ask Sync to run. It does when
-  you close the note or leave Notes. A note you leave open still goes at
-  Sync's next run, within 15 minutes.
+- While you type in a note, Notes does not ask Sync to run at once. It
+  does when you close the note or leave Notes, and 15 minutes after a
+  change was saved if the note is still open then. So a note you leave
+  open goes to your other phones within about 15 minutes.
 - A file can come before its note, or come later than its record. Until
   its note is here, it shows nowhere. Until its file is here, its row
   says "Not on this phone".
@@ -262,6 +263,8 @@ It works as [in Water](water.md#sync).
   deletion, the note comes back. Whether that file comes back with it
   depends on which of the two reached your phone first; all your phones
   end the same either way.
+- If your phone is full while a file comes, the file waits. Sync goes
+  on where it stopped at a later run, once there is room.
 - When Notes has files to move and Sync waits for Wi-Fi, the line under
   the switch says "Files wait for Wi-Fi.". Turn on **Files on mobile
   data** in the Sync app to move them now.
