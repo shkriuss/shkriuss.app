@@ -9,6 +9,17 @@ android {
 }
 
 dependencies {
+    // core/design comes first, as in the build files of the apps: with
+    // core/sync-client first, Gradle reads the metadata of an old Compose
+    // UI (1.0.1, asked for by Activity Compose, which core/sync-client
+    // brings through core/security) before the Compose BOM settles the
+    // version, and dependency verification refuses it. The versions
+    // resolved are the same either way.
+    // The screens: the Shk* components, and BackHandler from Activity
+    // Compose, which the app has already. No navigation library: Sync has
+    // three destinations and the join steps before them (ADR 0003,
+    // point 2).
+    implementation(project(":core:design"))
     // The names and layouts of the courier interface, which every data app
     // shares (Courier, StatusLayout, StreamListLayout, ExportedBatch,
     // SyncAppState), and the server's pages and answers to a batch, read
@@ -18,11 +29,6 @@ dependencies {
     // tables, and R8 leaves out what Sync does not reach.
     api(project(":core:sync-client"))
     implementation(libs.lifecycle.viewmodel)
-    // The screens: the Shk* components, and BackHandler from Activity
-    // Compose, which the app has already. No navigation library: Sync has
-    // three destinations and the join steps before them (ADR 0003,
-    // point 2).
-    implementation(project(":core:design"))
     // The data apps on this phone and the check of each one
     // (courierApps, courierPeer), and "Sign a device" (SignDeviceCall,
     // signingApps). It comes after core/design, as in the build files of
