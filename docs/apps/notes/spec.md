@@ -159,8 +159,12 @@ no account and no network, and encrypts every file.
    change writes nothing.
 2. A new note writes nothing until it has a title, a text or a file.
 3. A note that is empty when it closes, with no title, text or file, and
-   no file being added to it, is
-   deleted and wiped, with no snackbar: nothing is lost.
+   no file being added to it, is deleted and wiped, with no snackbar:
+   nothing is lost. Only if no file was ever added to it, here or on
+   another phone (its `fileChanges` is 0): a note whose files are still
+   on their way through sync stays, and so does a note whose files were
+   all removed. It shows as "Empty note" until it is deleted
+   ([Decided by the owner](#decided-by-the-owner), point 19).
 
 ### The image view
 
@@ -760,7 +764,10 @@ one of its files is not deleted here.
    shows nowhere until a later version of its note comes.
 4. Notes does it in [the sweep](#removing-a-file-and-the-wipe), when the
    **Undo** of a deleted note ends, and in the transaction of each page
-   of sync that takes the note or the file. Then the file's stream goes
+   of sync that takes the note or the file. Never while an **Undo** may
+   still bring the note back: an empty note that is deleted looks wiped,
+   so Notes asks its snackbars, and such a deletion also waits to be
+   sent until the **Undo** is over. Then the file's stream goes
    from this phone, and the write-ahead file is checkpointed, as after
    every wipe. The Sync app asks the server to delete the file's chunks
    ([Removing a file](../../architecture/sync-protocol.md#removing-a-file)).
@@ -768,6 +775,13 @@ one of its files is not deleted here.
    is deleted or missing
    ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
    point 10).
+6. **A known limit**, kept by the owner (point 20): the end can depend
+   on the order in which records arrive. A file is added on phone A,
+   then phone B deletes its note before it sees the file, then A, which
+   has not seen the deletion, edits the note, so the note comes back
+   everywhere. If the file reaches B before A's edit, B deletes the file
+   with the note's time, and the file goes on every phone. If the edit
+   comes first, the file stays. Both phones always end the same.
 
 ### An open note
 
@@ -779,7 +793,8 @@ point 17).
    its place in the text, or goes to the end of a shorter one.
 2. When something typed waits to be saved, the screen keeps it. Its save
    then writes the whole title and text over what came: the later edit
-   wins, as it always does.
+   wins, as it always does. A version that sync wrote after the save's
+   own write shows once the save is done, if nothing else was typed.
 3. Notes compares change numbers, so a version that this phone already
    wrote or showed changes nothing, and a late read never brings back an
    older text.
@@ -812,8 +827,8 @@ point 18). While sync is on, Notes pokes the Sync app:
    A note left open still goes at Sync's run every 15 minutes.
 2. After every other write of its own: **Delete note**, **Remove**, an
    added file, **Undo**, **Pin**, the wipe when an **Undo** ends, a
-   restore, a sweep that wrote, and the file key move, which lets the
-   records of files go. Also when sync is turned on.
+   restore, a sweep that wrote, and the end of the file key move, which
+   lets the records of files go. Also when sync is turned on.
 3. What sync itself writes is not poked.
 
 ### The courier provider
@@ -1000,7 +1015,7 @@ For the screens, ten more:
     very many very long notes do not use up its memory
     ([Notes](#notes), point 3).
 
-For sync, three more:
+For sync, five more:
 
 16. **A file of a deleted note**: once the note is deleted and wiped,
     each of its files that is not deleted and is older than the note is
@@ -1014,6 +1029,13 @@ For sync, three more:
 18. **Pokes**: a save while a note stays open pokes nothing. Closing the
     note, leaving Notes, and every other change poke the Sync app
     ([Pokes](#pokes)).
+19. **An empty note** is deleted when it closes only if no file was ever
+    added to it, here or on another phone. A note made on another phone
+    with only a photo comes before its photo: deleting it would delete
+    the photo on every phone ([Saving](#saving), point 3).
+20. **The order of arrival** may decide whether a file of a deleted note
+    goes, in one rare case. It is kept as a known limit of "the note's
+    time" ([A file of a deleted note](#a-file-of-a-deleted-note), point 6).
 
 ## Assumptions
 
@@ -1024,8 +1046,8 @@ Choices this page made without a decision by the owner on that point.
 2. A title and a text, as two fields. With no title, the list shows the
    first line of the text.
 3. Saving is automatic, one second after the last change and at least
-   every 10 seconds while typing goes on. An empty note is deleted when
-   it closes.
+   every 10 seconds while typing goes on. An empty note that never had a
+   file is deleted when it closes.
 4. Limits: 5,000 notes, a title of 200 characters, a text of 100,000, a
    file name of 255.
 5. Both fields ask the keyboard not to learn, as Reminders and Tasks do.
@@ -1099,3 +1121,10 @@ Choices this page made without a decision by the owner on that point.
    could bring one in, and one of the two would not sync
    ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
    question 13).
+9. **A new recovery key.** Sync then asks Notes to seal its file keys
+   again (`sealFileKeysAgain`). Notes runs the move of the file keys,
+   which acts only while `file-key-old` exists. When the screens of a
+   new recovery key are built
+   ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
+   question 2), they must leave it, or Notes needs another way. Until
+   then, every file's record would wait.

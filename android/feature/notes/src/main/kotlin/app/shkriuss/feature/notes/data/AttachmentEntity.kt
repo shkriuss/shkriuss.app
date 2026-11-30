@@ -82,6 +82,10 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
     @Query("SELECT * FROM attachment WHERE " + RecordSql.CHANGED_SINCE)
     override suspend fun changedSince(afterChangeNumber: Long, limit: Int): List<AttachmentEntity>
 
+    /** As [changedSince], but only the `id` and the change number of each, for sync. */
+    @Query("SELECT id, changeNumber FROM attachment WHERE " + RecordSql.CHANGED_SINCE)
+    suspend fun changedMarksSince(afterChangeNumber: Long, limit: Int): List<NoteMark>
+
     /**
      * As [changedSince], but only the files whose note is stored, deleted
      * or not. A backup lists these: a restore refuses a file without its
@@ -156,14 +160,16 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
      * is not in it.
      */
     @Query(
-        "SELECT attachment.id AS id, note.updatedAt AS noteUpdatedAt FROM attachment JOIN note ON note.id = attachment.noteId " +
+        "SELECT attachment.id AS id, attachment.noteId AS noteId, note.updatedAt AS noteUpdatedAt FROM attachment " +
+            "JOIN note ON note.id = attachment.noteId " +
             "WHERE attachment.deletedAt IS NULL AND attachment.updatedAt < note.updatedAt AND " + WIPED_NOTE,
     )
     suspend fun olderThanTheirWipedNote(): List<FileOfWipedNote>
 
     /** What [olderThanTheirWipedNote] gives, for the files of the note [noteId] only. */
     @Query(
-        "SELECT attachment.id AS id, note.updatedAt AS noteUpdatedAt FROM attachment JOIN note ON note.id = attachment.noteId " +
+        "SELECT attachment.id AS id, attachment.noteId AS noteId, note.updatedAt AS noteUpdatedAt FROM attachment " +
+            "JOIN note ON note.id = attachment.noteId " +
             "WHERE attachment.noteId = :noteId AND attachment.deletedAt IS NULL AND attachment.updatedAt < note.updatedAt AND " +
             WIPED_NOTE,
     )
@@ -193,7 +199,12 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
     suspend fun keysAfter(afterId: String, limit: Int): List<KeyOfFile>
 }
 
-/** The condition on the joined `note` of a note that is deleted and in the wiped form (spec, "The wiped form"). */
+/**
+ * The condition on the joined `note` of a note that is deleted and in the
+ * wiped form (spec, "The wiped form"). An empty note that is deleted looks
+ * the same while its Undo is open: the callers leave out the notes of the
+ * Undo that is open.
+ */
 private const val WIPED_NOTE =
     "note.deletedAt IS NOT NULL AND note.title = '' AND note.body = '' AND note.pinned = 0 AND note.fileChanges = 0"
 
@@ -201,6 +212,8 @@ private const val WIPED_NOTE =
 data class FileOfWipedNote(
     /** The file's `id`. */
     val id: String,
+    /** The `id` of its note. */
+    val noteId: String,
     /** The `updatedAt` of its note, deleted and wiped: the file's `updatedAt` and `deletedAt` once it goes. */
     val noteUpdatedAt: Long,
 )

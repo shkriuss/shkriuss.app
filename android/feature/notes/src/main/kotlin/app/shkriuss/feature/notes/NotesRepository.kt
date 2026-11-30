@@ -357,14 +357,15 @@ class NotesRepository(
         val wiped = database.withWriteTransaction<List<String>> {
             // Only what this action deleted and nothing changed since: a file removed again after its Undo belongs to
             // the new action, and its own Undo must still find it. The rest goes at the next start.
-            val noteWiped = undo.action == Undo.Action.NOTE_DELETED &&
-                notes.find(undo.note.id)?.changeNumber == undo.note.changeNumber &&
-                noteWriter.wipe(undo.note.id, NoteRules::wiped) != null
+            // The note as this action left it: wiped now. An empty note is in its wiped form already, so its wipe writes
+            // nothing, but its Undo is over all the same: its deletion may go, and its files with it.
+            val noteEnded = undo.action == Undo.Action.NOTE_DELETED && notes.find(undo.note.id)?.changeNumber == undo.note.changeNumber
+            if (noteEnded) noteWriter.wipe(undo.note.id, NoteRules::wiped)
             val files = undo.files.mapNotNull { step ->
                 if (attachments.find(step.id)?.changeNumber != step.changeNumber) null else fileWriter.wipe(step.id, NoteRules::wiped)?.record?.id
             }
-            val withTheNote = if (noteWiped) deleteWithTheirNote(attachments.olderThanTheirWipedNote(undo.note.id)) else emptyList()
-            if (noteWiped || files.isNotEmpty()) wroteAny = true
+            val withTheNote = if (noteEnded) deleteWithTheirNote(attachments.olderThanTheirWipedNote(undo.note.id)) else emptyList()
+            if (noteEnded || files.isNotEmpty()) wroteAny = true
             files + withTheNote
         }
         // The deletions wait on this phone until they are wiped: now they can go.
@@ -375,16 +376,19 @@ class NotesRepository(
 
     /**
      * Deletes and wipes the note [id] when it is empty as it closes: no
-     * title, no text, no file (spec, "Saving", point 3). A removed file
-     * that is not wiped yet counts as a file: its Undo may still bring it
-     * back, and it would find its note deleted. The caller knows that no
-     * file is being added to it. True if it was.
+     * title, no text, and no file was ever added to it, here or on
+     * another phone (spec, "Saving", point 3). A note whose `fileChanges`
+     * is not 0 stays: its files may still be on their way through sync,
+     * and deleting it would delete them on every phone. A removed file
+     * that is not wiped yet counts as a file too: its Undo may still bring
+     * it back, and it would find its note deleted. The caller knows that
+     * no file is being added to it. True if it was.
      */
     suspend fun deleteIfEmpty(id: String): Boolean = withContext(NonCancellable) {
         val deleted = database.withWriteTransaction<Boolean> {
             val stored = notes.find(id)
             if (stored == null || stored.record.isDeleted || stored.title.isNotEmpty() || stored.body.isNotEmpty() ||
-                attachments.unwipedCountOf(id) > 0
+                stored.fileChanges != 0 || attachments.unwipedCountOf(id) > 0
             ) {
                 false
             } else {
@@ -477,7 +481,8 @@ class NotesRepository(
             database.withWriteTransaction {
                 val notesWiped = notes.deletedNotWipedIds().filter { it !in openUndo }.count { noteWriter.wipe(it, NoteRules::wiped) != null }
                 val filesWiped = attachments.deletedNotWipedIds().filter { it !in openUndo }.count { fileWriter.wipe(it, NoteRules::wiped) != null }
-                val withTheirNote = deleteWithTheirNote(attachments.olderThanTheirWipedNote())
+                // An empty note that is deleted looks wiped while its Undo is open: its files wait for the end of the Undo.
+                val withTheirNote = deleteWithTheirNote(attachments.olderThanTheirWipedNote().filter { it.noteId !in openUndo })
                 notesWiped + filesWiped + withTheirNote.size > 0
             }
         }
@@ -500,7 +505,8 @@ class NotesRepository(
      * one of its files: if the note is deleted and wiped, its files that
      * are older go with its time (spec, "A file of a deleted note").
      * Returns the `id`s of those it wrote. Their streams go in
-     * [tidyAfterSync].
+     * [tidyAfterSync]. The caller leaves out a note whose Undo may still
+     * be open: an empty note that is deleted looks wiped.
      */
     internal suspend fun deleteFilesWithTheirNote(noteId: String): List<String> =
         deleteWithTheirNote(attachments.olderThanTheirWipedNote(noteId))

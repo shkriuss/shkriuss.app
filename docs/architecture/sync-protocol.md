@@ -1569,6 +1569,10 @@ Rules that keep every device ending the same:
     note's time is left alone: deleted, it would lose the tie of step
     2.1, and devices would send it back and forth
     ([Notes' spec](../apps/notes/spec.md#a-file-of-a-deleted-note)).
+    Kept as a known limit by the owner, against point 6: when the note
+    comes back through an edit made elsewhere before that device saw the
+    deletion, whether an older file of it stays depends on whether the
+    file or the edit arrived first. Every device ends the same.
 11. Records may arrive in any order, and one may never arrive. A
     record can name another record that is not here, for example a
     file whose note has not come yet. Each app says in its

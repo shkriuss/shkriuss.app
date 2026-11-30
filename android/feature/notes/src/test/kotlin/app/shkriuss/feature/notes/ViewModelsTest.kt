@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -409,11 +410,49 @@ class ViewModelsTest {
         eventually { pauses.size == 1 }
 
         fromSync(id, "Trip", "Visa")
+        assertNull(
+            "the screen keeps what is typed",
+            runBlocking { withTimeoutOrNull(500) { note.state.first { it.body.text == "Visa" } } },
+        )
         endPause.trySend(Unit)
 
         eventually { stored(id)?.body == "Passport and tickets" }
         assertEquals("Passport and tickets", note.state.value.body.text)
         assertEquals(20, note.state.value.body.start)
+    }
+
+    @Test
+    fun aVersionOlderThanOneThisNoteWroteOrShowedNeverShows() {
+        val id = phone.note("Trip", "Passport")
+        val note = open(id)
+        note.state.await { !it.loading }
+        val first = checkNotNull(runBlocking { repository.findNote(id) })
+        note.onBodyChange(TextEdit("Passport and visa", 17))
+        eventually { pauses.size == 1 }
+        endPause.trySend(Unit)
+        eventually { stored(id)?.body == "Passport and visa" }
+
+        // A late read of the version the note opened with.
+        note.follow(first.copy(body = "Passport"))
+
+        assertEquals("Passport and visa", note.state.value.body.text)
+    }
+
+    @Test
+    fun aVersionThatCameWhileSomethingTypedWaitedShowsAfterTheSaveIfItIsNewer() {
+        val id = phone.note("Trip", "Passport")
+        val note = open(id)
+        note.state.await { !it.loading }
+        note.onBodyChange(TextEdit("Passport and visa", 17))
+        eventually { pauses.size == 1 }
+        val stored = checkNotNull(runBlocking { repository.findNote(id) })
+
+        // Newer than what the save will write: as a version that sync wrote between the save's write and the end of its count.
+        note.follow(stored.copy(body = "Visa", changeNumber = stored.changeNumber + 100))
+        assertEquals("while something typed waits, the screen keeps it", "Passport and visa", note.state.value.body.text)
+        endPause.trySend(Unit)
+
+        note.state.await { it.body.text == "Visa" }
     }
 
     @Test
@@ -1041,7 +1080,7 @@ class ViewModelsTest {
     }
 
     @Test
-    fun anEmptyNoteKeptForTheUndoOfItsFileIsDeletedWhenThatUndoEnds() {
+    fun anEmptyNoteThatHadAFileStaysWhenTheUndoOfItsFileEnds() {
         val id = phone.note("Photo", "")
         val note = open(id)
         note.state.await { !it.loading }
@@ -1056,7 +1095,9 @@ class ViewModelsTest {
 
         snackbars.gone(removed)
 
-        eventually { stored(id)?.let(NoteRules::isWiped) == true }
+        eventually { runBlocking { phone.database.attachments().find(file.id) }?.let(NoteRules::isWiped) == true }
+        // A file was added to it once: its files could still be on their way from another phone, so it stays as "Empty note".
+        assertNull(stored(id)?.record?.deletedAt)
     }
 
     @Test

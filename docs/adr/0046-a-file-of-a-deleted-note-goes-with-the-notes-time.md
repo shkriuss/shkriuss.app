@@ -83,6 +83,17 @@
 - A file with exactly the note's time is left alone. Written, it would
   lose the tie to the file that is not deleted (step 2.1 of the conflict
   rules), and devices would send it back and forth.
+- An empty note that is deleted looks wiped while its **Undo** is open.
+  Notes leaves its files, and its deletion, alone until the Undo is
+  over.
+- A known limit, which the owner kept on 2026-11-30: in one case the end
+  depends on the order of arrival, against rule 6 of the conflict rules.
+  A file is added on device A; device B deletes the note before it sees
+  the file; A, which has not seen the deletion, then edits the note. If
+  the file reaches B before A's edit, the file goes with the note's time
+  on every device; if the edit comes first, the file stays. Every device
+  ends the same either way, and nothing is sent back and forth. The
+  option rejected above, "Hidden, never written", has no such case.
 - No byte, call or limit of the protocol changes. No version of Notes
   synced before this rule, so no version number changes.
 - `core/data` gets the write and its tests.

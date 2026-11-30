@@ -165,6 +165,16 @@ class NotesSyncContentTest {
 
     private fun recordsIn(batch: ByteArray): Int = ByteBuffer.wrap(batch, 50, 4).int
 
+    /** The record IDs of [batch], in their order. */
+    private fun idsIn(batch: ByteArray): List<String> {
+        var at = 54
+        return List(recordsIn(batch)) {
+            val id = ByteBuffer.wrap(batch, at, 16)
+            at += 20 + ByteBuffer.wrap(batch, at + 16, 4).int
+            java.util.UUID(id.long, id.long).toString()
+        }
+    }
+
     private fun sha256(file: File): ByteArray = file.inputStream().use { input -> MessageDigest.getInstance("SHA-256").digest(input.readBytes()) }
 
     private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
@@ -357,17 +367,63 @@ class NotesSyncContentTest {
     }
 
     @Test
-    fun everyFileRecordWaitsWhileTheMoveOfTheFileKeysIsPending() = runBlocking<Unit> {
+    fun everyFileRecordWaitsWhileTheMoveOfTheFileKeysIsPendingAndTheEndOfTheMovePokes() = runBlocking<Unit> {
         // Files added before the recovery key are sealed by the random key of this phone.
-        val notes = NotesPhone(temporary.newFolder()).also { phones += it }
+        val pokes = NoSyncApp()
+        val notes = NotesPhone(temporary.newFolder(), syncApp = pokes).also { phones += it }
         val id = notes.note("Trip")
-        notes.add(id, picked("ticket.jpg", 1_000))
+        val file = notes.add(id, picked("ticket.jpg", 1_000)).single()
         notes.giveKeys(recoveryKey)
         val content = notes.services.syncContent
+        val client = notes.services.syncClient
+        val call = CourierCall(1, server, epoch, SyncId(random.nextBytes(16)), notes.keys.crypto.records.keyIds().current)
+        client.setOn(true)
+        client.status(call)
+        // Notes held records when sync was turned on, so the first call started a comparison of everything. An empty server's
+        // one page ends its fetch, and the records go in its batches.
+        val emptyPage = ByteBuffer.allocate(1 + 16 + 8 + 8 + 1 + 4).put(0).put(epoch.toBytes()).putLong(0).putLong(0).put(0).putInt(0).array()
+        assertTrue(client.import(call, emptyPage) is ImportResult.Taken)
+        val request = ExportRequest(comparison = true, mostRecords = 100, mostBytes = 524_288)
+        client.export(call, request)
+        client.streams(call, ByteArrayOutputStream())
+        client.streamSent(call, file.record.id, sha256(notes.store.stream(file.record.id)), fits = true)
         assertTrue(content.fileKeysOnlyOnThisPhone())
+        val waiting = client.export(call, request) as ExportResult.Batch
+        assertEquals("the note goes; the file's record, whose stream is on the server, waits for the move", 1, recordsIn(waiting.bytes))
+        val pokesBefore = pokes.pokes.get()
 
         assertTrue(notes.services.keyMove.run())
+
         assertFalse(content.fileKeysOnlyOnThisPhone())
+        // Its key sealed again is a new change: it goes as an ordinary one.
+        val ordinary = client.export(call, ExportRequest(comparison = false, mostRecords = 100, mostBytes = 524_288)) as ExportResult.Batch
+        assertEquals("now the file goes", listOf(file.record.id), idsIn(ordinary.bytes))
+        eventually { pokes.pokes.get() == pokesBefore + 1 }
+    }
+
+    @Test
+    fun anEmptyNoteDeletedWhileItsUndoIsOpenWaitsAndSoDoesAFileOfItThatCame() = runBlocking<Unit> {
+        val phone = syncingPhone()
+        val tablet = syncingPhone()
+        val id = tablet.notes.note("Trip")
+        phone.takeOne(checkNotNull(tablet.notes.database.notes().find(id)).copy(changeNumber = 0))
+        val file = tablet.notes.add(id, picked("ticket.jpg", 1_000)).single().copy(changeNumber = 0)
+        // On the phone the note is empty: an empty note that is deleted looks wiped.
+        phone.notes.clock.advanceBy(60_000)
+        phone.repository.save(id, "", "")
+        val snackbars = phone.notes.services.snackbars
+        val deleted = checkNotNull(snackbars.offer { phone.repository.deleteNote(id)?.let(NotesMessage::NoteDeleted) })
+        val content = phone.notes.services.syncContent
+
+        assertFalse("while its Undo is open, its deletion is not wiped yet: it waits", checkNotNull(content.find(id)).wiped)
+        phone.takeOne(file)
+        assertNull("its Undo may still bring the note back", phone.notes.database.attachments().find(file.record.id)?.record?.deletedAt)
+
+        snackbars.gone(deleted)
+        eventually { runBlocking { phone.notes.database.attachments().find(file.record.id) }?.record?.deletedAt != null }
+        val deletedAt = checkNotNull(phone.notes.database.notes().find(id)).record.updatedAt
+        assertEquals(deletedAt, checkNotNull(phone.notes.database.attachments().find(file.record.id)).record.deletedAt)
+        eventually { runBlocking { content.find(id) }?.wiped == true }
     }
 
     @Test

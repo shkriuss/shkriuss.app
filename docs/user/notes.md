@@ -63,7 +63,9 @@ every 10 seconds while you type, and when the note closes.
 
 - A new note opens with the keyboard in the text. It is stored only
   once it has a title, a text or a file. A note you leave empty is
-  deleted when it closes.
+  deleted when it closes, unless a file was ever added to it, here or
+  on another phone: then it stays as "Empty note", because its files
+  may still be on their way.
 - A title has at most 200 characters, and a text 100,000. Past that,
   the field keeps what it had and says so under it.
 - The menu in the top bar has **Pin** or **Unpin**, and **Delete note**.
@@ -256,8 +258,10 @@ It works as [in Water](water.md#sync).
   says "Not on this phone".
 - If another phone added a file to a note that you deleted here before
   that phone saw it, the file goes too, once the note is deleted for
-  good. If that phone changed the note after you deleted it, the note
-  comes back, with that file.
+  good. If that phone then changed the note, before it saw your
+  deletion, the note comes back. Whether that file comes back with it
+  depends on which of the two reached your phone first; all your phones
+  end the same either way.
 - When Sync waits for Wi-Fi to move files, the line under the switch
   says "Files wait for Wi-Fi.". Turn on **Files on mobile data** in the
   Sync app to move them now.

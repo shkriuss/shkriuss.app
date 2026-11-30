@@ -999,11 +999,16 @@ class SyncClient(
         val record = content.find(stream.fileId)
         if (record == null) {
             removeStream(stream.fileId)
+            // A fetch that stopped part way leaves its bytes in the folder of fetches: nothing wants them now.
+            partFile(stream.fileId).delete()
             return null
         }
         val length = record.streamLength
         if (record.isDeleted || length == null) {
             if (!stream.recordDeleted && !stream.toRemove) putStream(stream.copy(recordDeleted = true))
+            // Deleted on this phone, as by the app's own write: the bytes of a fetch that stopped part way go. A version that
+            // brings the file back fetches it again from the start.
+            partFile(stream.fileId).delete()
             return null
         }
         val here = !stream.doesNotFit && content.hasStream(stream.fileId, length)

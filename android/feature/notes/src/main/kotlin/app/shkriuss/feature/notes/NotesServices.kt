@@ -92,7 +92,7 @@ class NotesServices(
     /** The one snackbar of Notes. When its Undo ends, the move of the file keys goes on. */
     val snackbars: NotesSnackbars = NotesSnackbars(repository, { keyMove.run() }, scope, work, isAdding = { adds.isAddingTo(it) })
 
-    /** The move of the file keys to the recovery key. Once it sealed keys again, the records of those files may go: a poke. */
+    /** The move of the file keys to the recovery key. Once it finished, the records of the files may go: a poke. */
     val keyMove: FileKeyMove = FileKeyMove(repository, crypto, fileKeys, snackbars, work, moved = { sync.poke() })
 
     /** The adds of files, one at a time, while Notes is on the screen and the gate is open. */
@@ -156,7 +156,9 @@ class NotesServices(
         clock,
         ids,
         fileKeysPending = { crypto.setup.fileKeyMoveIsPending() },
-        sealAgain = { keyMove.run() },
+        // Sync's own work: it pokes nothing.
+        sealAgain = { keyMove.run(poke = false) },
+        undoMayBringBack = snackbars::undoMayBringBack,
     )
 
     /** Sync's side in Notes, which the courier provider answers through. Tests call it as the Sync app would. */

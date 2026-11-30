@@ -307,6 +307,19 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun theBytesOfAFetchThatStoppedGoWhenThisPhoneDeletesTheFileItself() = runBlocking {
+        val (_, tablet, id) = fileOnTheServer()
+        tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes, 0, 4_000) }
+        assertTrue(tablet.fetchFolder.resolve(id).exists())
+
+        // A write of the app's own, not a record that sync took.
+        tablet.deleteFile(id)
+
+        assertEquals(emptyList<ListedStream>(), listed(tablet))
+        assertFalse("nothing wants them now", tablet.fetchFolder.resolve(id).exists())
+    }
+
+    @Test
     fun aNewDeviceIdOnTheSameServerKeepsTheDeletionOfChunksThatWasDue() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         tablet.moveStreams()

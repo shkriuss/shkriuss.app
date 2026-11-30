@@ -4,6 +4,7 @@ import android.database.SQLException
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
+import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
@@ -236,7 +237,7 @@ class NotesRepositoryTest {
     }
 
     @Test
-    fun aNoteWhoseRemovedFileIsNotWipedYetIsNotEmpty() = runBlocking {
+    fun aNoteThatEverHadAFileIsNotEmpty() = runBlocking {
         val id = phone.note("Trip").also { repository.save(it, "", "") }
         val ticket = file(id)
         val undo = checkNotNull(repository.removeFile(ticket))
@@ -246,7 +247,21 @@ class NotesRepositoryTest {
         assertNull(storedFile(ticket)?.record?.deletedAt)
 
         repository.wipe(checkNotNull(repository.removeFile(ticket)))
-        assertTrue("Once the file is wiped, the note is empty", repository.deleteIfEmpty(id))
+        assertFalse("A file was added to it: its files may still be on their way through sync", repository.deleteIfEmpty(id))
+        assertNull(stored(id)?.record?.deletedAt)
+    }
+
+    @Test
+    fun anEmptyNoteFromAnotherPhoneWhoseFileHasNotComeIsNotDeletedOnClose() = runBlocking {
+        // As sync takes it: a note made on another phone with only a photo, whose photo's record waits there.
+        val id = "44444444-4444-4444-8444-000000000001"
+        RecordWriter(phone.database, phone.database.notes(), phone.clock, phone.ids).takeFromSync(
+            NoteEntity(RecordFields(id, THE_TIME, THE_TIME, null), 0, title = "", body = "", pinned = false, fileChanges = 1),
+        ) { _, _ -> 1 }
+
+        assertFalse(repository.deleteIfEmpty(id))
+        assertNull(stored(id)?.record?.deletedAt)
+        assertTrue("one that never had a file is", repository.deleteIfEmpty(phone.note("Trip").also { repository.save(it, "", "") }))
     }
 
     @Test

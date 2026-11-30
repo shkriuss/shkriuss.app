@@ -150,6 +150,14 @@ class NoteViewModel(
     /** Held by each change typed and by [follow], so that nothing typed comes between its look and its change. */
     private val edits = Any()
 
+    /**
+     * The newest version that came while something typed waited to be
+     * saved, under [edits]. Once the save is done, it shows if it is newer
+     * than what the save wrote: so a version that came between the save's
+     * write and the end of its count is not lost.
+     */
+    private var deferred: Note? = null
+
     @Volatile
     private var closing = false
 
@@ -209,14 +217,18 @@ class NoteViewModel(
      * A version of the note that the database gives: if it is newer than
      * every one this screen read, showed or wrote, and nothing typed waits
      * to be saved, the note shows its title and text. The cursor keeps its
-     * place, or goes to the end of a shorter text.
+     * place, or goes to the end of a shorter text. While something typed
+     * waits, the version is kept for the end of the save ([afterSave]).
      */
-    private fun follow(note: Note) {
+    internal fun follow(note: Note) {
         synchronized(edits) {
-            if (note.changeNumber <= known.get()) return
+            if (note.changeNumber <= known.get() || closing) return
+            // Something typed waits, or a save writes it: its save wins, unless this version is newer than what it writes.
+            if (changes != savedThrough) {
+                if (note.changeNumber > (deferred?.changeNumber ?: 0)) deferred = note
+                return
+            }
             saw(note.changeNumber)
-            // Something typed waits, or a save writes it: its save wins.
-            if (closing || changes != savedThrough) return
             val now = shown.value
             if (note.title == NoteText.savedTitle(now.title) && note.body == now.body.text) return
             val cursor = now.body.start.coerceAtMost(note.body.length)
@@ -355,9 +367,19 @@ class NoteViewModel(
         }
         savedThrough = counted
         if (changes == counted) firstUnsaved = null
+        afterSave()
         shown.update { it.copy(saveFailed = false) }
         if (saved == Saved.GONE && !closing) shown.update { it.copy(closed = true) }
         true
+    }
+
+    /** A version that came while the save ran shows now, if it is newer than what the save wrote and nothing else waits. */
+    private fun afterSave() {
+        synchronized(edits) {
+            val waiting = deferred ?: return
+            deferred = null
+            follow(waiting)
+        }
     }
 
     /** Notes leaves the screen or locks: what is typed is saved, also if the screen goes meanwhile. Then the Sync app is poked, if a save wrote. */
@@ -378,7 +400,8 @@ class NoteViewModel(
      * Back, another note, or the destination changes: the note closes
      * after its save. If the save fails, the question "This note is not
      * saved" asks first. A note that is empty then, with no file and no
-     * file being added to it, is deleted and wiped, with no snackbar.
+     * file being added to it, and to which no file was ever added, is
+     * deleted and wiped, with no snackbar.
      */
     fun close() {
         if (closing || shown.value.closed) return

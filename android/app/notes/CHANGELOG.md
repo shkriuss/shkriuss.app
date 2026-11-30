@@ -33,6 +33,9 @@ again with search. Its specification is
 - A file of a deleted note is now deleted with the time of its note,
   not the time of the moment it is cleared, so that a file another phone
   adds later is never lost to it.
+- A note you leave empty is no longer deleted when it closes if a file
+  was ever added to it: it stays as "Empty note", because with sync its
+  files may still be on their way from another phone.
 
 ## 1.0.0 (2026-11-26)
 

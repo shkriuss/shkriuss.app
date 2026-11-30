@@ -39,9 +39,11 @@ import kotlin.coroutines.cancellation.CancellationException
  * A stream moves in, and goes, only under the lock that Notes' own writes
  * of streams take ([repository]). [fileKeysPending] says while the move
  * of the file keys is pending: every file's record then waits.
- * [sealAgain] runs that move, after a new recovery key. Sync makes its
- * calls one at a time, so [take], [afterPage] and [afterImport] never run
- * together.
+ * [sealAgain] runs that move, after a new recovery key. An empty note
+ * that is deleted looks wiped while its Undo is open, so
+ * [undoMayBringBack] keeps such a note from going, and its files from
+ * going with it, until the Undo is over. Sync makes its calls one at a
+ * time, so [take], [afterPage] and [afterImport] never run together.
  */
 class NotesSyncContent(
     private val database: NotesDatabase,
@@ -50,6 +52,7 @@ class NotesSyncContent(
     ids: IdSource,
     private val fileKeysPending: () -> Boolean,
     private val sealAgain: suspend () -> Unit,
+    private val undoMayBringBack: (id: String) -> Boolean = { false },
 ) : SyncContent {
     // takeFromSync keeps the record fields it is given; the clock and the ID source are never used for it.
     private val notes = RecordWriter(database, database.notes(), clock, ids)
@@ -65,9 +68,10 @@ class NotesSyncContent(
     override val wipes: Boolean = true
 
     override suspend fun changesSince(afterChangeNumber: Long, limit: Int): List<SyncChange> {
-        // Each table gives its lowest change numbers; the lowest of the two lists together are the lowest of both.
-        val changed = database.notes().changedSince(afterChangeNumber, limit).map { SyncChange(it.record.id, it.changeNumber) } +
-            database.attachments().changedSince(afterChangeNumber, limit).map { SyncChange(it.record.id, it.changeNumber) }
+        // Each table gives its lowest change numbers; the lowest of the two lists together are the lowest of both. Only the
+        // IDs and the change numbers are read: a list of hundreds of long texts would use up the app's memory.
+        val changed = database.notes().changedMarksSince(afterChangeNumber, limit).map { SyncChange(it.id, it.changeNumber) } +
+            database.attachments().changedMarksSince(afterChangeNumber, limit).map { SyncChange(it.id, it.changeNumber) }
         return changed.sortedBy { it.changeNumber }.take(limit)
     }
 
@@ -107,8 +111,13 @@ class NotesSyncContent(
         val came = NotesBackupCodec.decodeFile(record.entry)
         val result = files.takeFromSync(came) { stored, other -> tie(syncRecordOf(stored), syncRecordOf(other)) }
         if (result.answer == SyncTake.TAKEN) {
-            // A file that came for a note deleted and wiped here goes with the note's time, if it is older.
-            if (came.record.isDeleted || repository.deleteFilesWithTheirNote(came.noteId).isNotEmpty()) tidy = true
+            // A file that came for a note deleted and wiped here goes with the note's time, if it is older. Not while an Undo may
+            // bring the note back: its wipe at the end of the Undo, or the next sweep, does it then.
+            if (came.record.isDeleted) {
+                tidy = true
+            } else if (!undoMayBringBack(came.noteId) && repository.deleteFilesWithTheirNote(came.noteId).isNotEmpty()) {
+                tidy = true
+            }
         }
         return result
     }
@@ -162,9 +171,10 @@ class NotesSyncContent(
     /** Seals the file keys again under the new recovery key: the move of the file keys. */
     override suspend fun sealFileKeysAgain() = sealAgain()
 
+    /** A deleted empty note whose Undo may still bring it back is not wiped yet, though it looks so: it waits (rule 9). */
     private fun syncRecordOf(row: NoteEntity): SyncRecord = SyncRecord(
         NotesBackupCodec.encode(row),
-        wiped = row.record.isDeleted && NoteRules.isWiped(row),
+        wiped = row.record.isDeleted && NoteRules.isWiped(row) && !undoMayBringBack(row.record.id),
         changeNumber = row.changeNumber,
     )
 
