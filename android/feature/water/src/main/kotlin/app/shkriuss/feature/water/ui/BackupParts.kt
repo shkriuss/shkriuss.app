@@ -25,6 +25,7 @@ import app.shkriuss.core.security.RecoveryKeyFirstNeed
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.security.SecurityScreens
+import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.water.BackupOpen
 import app.shkriuss.feature.water.BackupRefusal
 import app.shkriuss.feature.water.BackupScreen
@@ -32,7 +33,6 @@ import app.shkriuss.feature.water.BackupStep
 import app.shkriuss.feature.water.BackupViewModel
 import app.shkriuss.feature.water.R
 import app.shkriuss.feature.water.RecoveryKeyLine
-import app.shkriuss.feature.water.SyncViewModel
 
 /**
  * The sections "Backup" and "Security" of Settings
@@ -104,7 +104,7 @@ internal fun ColumnScope.BackupAndSecuritySections(
  * system prompt.
  */
 @Composable
-internal fun BackupFlow(model: BackupViewModel, sync: SyncViewModel, firstNeed: RecoveryKeyFirstNeedState) {
+internal fun BackupFlow(model: BackupViewModel, sync: SyncSectionViewModel, firstNeed: RecoveryKeyFirstNeedState) {
     val screen by model.state.collectAsState()
     val context = LocalContext.current
     val newDocument = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->

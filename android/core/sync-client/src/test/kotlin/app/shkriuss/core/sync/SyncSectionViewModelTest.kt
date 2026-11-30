@@ -1,22 +1,17 @@
-package app.shkriuss.feature.water
+package app.shkriuss.core.sync
 
 import android.content.Intent
 import androidx.lifecycle.viewModelScope
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
-import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
-import app.shkriuss.core.sync.SyncAppAnswer
-import app.shkriuss.core.sync.SyncAppState
-import app.shkriuss.core.sync.SyncClient
-import app.shkriuss.core.sync.SyncKeys
-import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestClock
-import app.shkriuss.core.testing.TestIdSource
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.CoroutineContext
-import java.time.ZoneOffset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -33,33 +28,34 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The section "Sync" of Settings (docs/apps/water/spec.md, "Settings
- * screen" and "Sync"): nothing until the first read, the switch shows a tap
- * at once and what is stored once it is written, the line's times are on
- * the phone's clock, and **Open Sync** opens only an app that passes.
+ * The section "Sync" of a data app's Settings (docs/apps/water/spec.md,
+ * "Settings screen" and "Sync"): nothing until the first read, the switch
+ * shows a tap at once and what is stored once it is written, the line's
+ * times are on the phone's clock, and **Open Sync** opens only an app that
+ * passes.
  */
 @RunWith(RobolectricTestRunner::class)
-class SyncViewModelTest {
+class SyncSectionViewModelTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
-    private val clock = clockAt(at(14, 5))
-    private val time = WaterTime(clock) { ZoneOffset.UTC }
-    private val database = memoryDatabase()
+    private val clock = TestClock(millisOf(at(14, 5)))
     private val app = FakeSyncApp(passes = true)
+    private val lists by lazy { SectionApp(temporary.newFolder(), clock) }
+    private val database get() = lists.database
 
     @After
-    fun close() = database.close()
+    fun close() = lists.close()
 
-    private fun model(syncWork: CoroutineContext = Dispatchers.Unconfined): Pair<SyncViewModel, SyncClient> {
-        val crypto = SoftwareKeysApp(temporary.newFolder(), WaterServices.APP_NAME).crypto
-        crypto.setup.storeDerivedKeys(SoftwareKeysApp(temporary.newFolder(), WaterServices.APP_NAME).crypto.setup.createRecoveryKey())
-        val client = SyncClient(database, WaterSyncContent(database, TestClock(), TestIdSource()) {}, SyncKeys.ofSealer(crypto.records), clock, temporary.newFolder())
-        val sync = WaterSync(client, app, CoroutineScope(Dispatchers.Unconfined), syncWork)
-        return SyncViewModel(sync, time, Dispatchers.Unconfined) to client
+    private fun model(syncWork: CoroutineContext = Dispatchers.Unconfined): Pair<SyncSectionViewModel, SyncClient> {
+        val sync = DataAppSync(lists.client, app, CoroutineScope(Dispatchers.Unconfined), syncWork, clock) { ZoneOffset.UTC }
+        return SyncSectionViewModel(sync, Dispatchers.Unconfined) to lists.client
     }
 
     private fun millisOf(time: LocalDateTime) = time.toInstant(ZoneOffset.UTC).toEpochMilli()
+
+    /** [THE_DAY] at [hour]:[minute], in UTC, the phone's zone here. */
+    private fun at(hour: Int, minute: Int): LocalDateTime = THE_DAY.atTime(LocalTime.of(hour, minute))
 
     @Test
     fun nothingShowsUntilTheFirstReadAndThenTheSwitchIsOff() {
@@ -73,7 +69,7 @@ class SyncViewModelTest {
     }
 
     @Test
-    fun theKeysThereTurnSyncOnAndTheLineSaysWhenWaterLastSynced() = runBlocking {
+    fun theKeysThereTurnSyncOnAndTheLineSaysWhenTheAppLastSynced() = runBlocking {
         val (model, client) = model()
         val synced = millisOf(at(9, 10).minusDays(1))
         app.answer = SyncAppAnswer.Answered(SyncAppState(true, synced, SyncStop.NONE, 0, filesWaitForUnmetered = false))
@@ -120,7 +116,7 @@ class SyncViewModelTest {
             letWriteGo.await(5, TimeUnit.SECONDS)
         }
 
-        // Water comes to the front: a read starts, and finds sync off. The user taps the switch while it goes.
+        // The app comes to the front: a read starts, and finds sync off. The user taps the switch while it goes.
         model.refresh()
         assertTrue(readHeld.await(5, TimeUnit.SECONDS))
         model.keysAreThere()
@@ -147,7 +143,7 @@ class SyncViewModelTest {
             letReadGo.await(5, TimeUnit.SECONDS)
         }
 
-        // Water comes to the front: a read starts. The user turns sync off and leaves Settings while it goes.
+        // The app comes to the front: a read starts. The user turns sync off and leaves Settings while it goes.
         model.refresh()
         assertTrue(readHeld.await(5, TimeUnit.SECONDS))
         model.turnOff()
@@ -227,5 +223,9 @@ class SyncViewModelTest {
         app.passes = false
         model.openSync { opened += it }
         assertEquals("nothing opens once it fails", 1, opened.size)
+    }
+
+    private companion object {
+        val THE_DAY: LocalDate = LocalDate.of(2026, 11, 13)
     }
 }

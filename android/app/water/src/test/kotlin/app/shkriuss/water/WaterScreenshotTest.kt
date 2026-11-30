@@ -9,27 +9,28 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
-import app.shkriuss.feature.water.R
-import app.shkriuss.feature.water.SettingsRules
-import app.shkriuss.feature.water.WaterReminders
+import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.security.R as SecurityR
-import app.shkriuss.core.testing.TestDocuments
-import app.shkriuss.feature.water.WaterUnit
-import app.shkriuss.core.design.R as DesignR
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
-import com.github.takahirom.roborazzi.captureScreenRoboImage
-import app.shkriuss.core.crypto.AppName
-import app.shkriuss.feature.water.WaterServices
+import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
-import java.time.ZoneOffset
-import kotlinx.coroutines.runBlocking
+import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.feature.water.R
+import app.shkriuss.feature.water.SettingsRules
+import app.shkriuss.feature.water.WaterReminders
+import app.shkriuss.feature.water.WaterServices
+import app.shkriuss.feature.water.WaterUnit
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
 import java.io.FileNotFoundException
+import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -395,7 +396,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
     fun settingsWithSyncOn() {
         syncOn(SyncAppAnswer.Answered(SyncAppState(true, THE_TIME.minusHours(2).toInstant(ZoneOffset.UTC).toEpochMilli(), SyncStop.NONE, 0, false)))
         openSettings()
-        compose.waitForText(words(R.string.water_sync_synced, "today at 12:05"))
+        compose.waitForText(words(SyncR.string.appsync_synced, "today at 12:05"))
         compose.captureWholeScreen("SettingsSyncOn", config)
     }
 
@@ -403,7 +404,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
     fun settingsWithSyncOnAndNoSyncApp() {
         syncOn(SyncAppAnswer.NotInstalled, passes = false)
         openSettings()
-        compose.waitForText(words(R.string.water_sync_install))
+        compose.waitForText(words(SyncR.string.appsync_install, "Water"))
         compose.captureWholeScreen("SettingsSyncNoSyncApp", config)
     }
 
@@ -411,7 +412,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
     @Config(application = NewWaterApp::class)
     fun theDialogWhenTheRecoveryKeyIsFirstNeededForSync() {
         openSettings()
-        compose.tap(R.string.water_sync_switch)
+        compose.tap(SyncR.string.appsync_switch)
         compose.waitForText(words(SecurityR.string.sec_first_need_sync_text))
         captureWindows("FirstNeedSync")
     }

@@ -95,26 +95,4 @@ class WaterFormatTest {
             SettingsRules.INTERVALS.map(uk::interval),
         )
     }
-
-    @Test
-    fun theSyncLineSaysWhenInTheWordsOfTheDay() {
-        val today = java.time.LocalDate.of(2026, 11, 13)
-        assertEquals("today at 14:05", uk.syncedWhen(today.atTime(14, 5), today))
-        assertEquals("yesterday at 09:10", uk.syncedWhen(today.minusDays(1).atTime(9, 10), today))
-        assertEquals("on Mon 9 Nov", uk.syncedWhen(java.time.LocalDate.of(2026, 11, 9).atTime(8, 0), today))
-        assertEquals("on Tue, 9 Dec 2025", uk.syncedWhen(java.time.LocalDate.of(2025, 12, 9).atTime(8, 0), today))
-        assertEquals("today at 2:05 PM", us.syncedWhen(today.atTime(14, 5), today))
-        assertEquals("00:00", uk.timeOf(today.atStartOfDay()))
-    }
-
-    @Test
-    fun aClockThatIsOffIsSaidInMinutesHoursOrDays() {
-        val minute = 60_000L
-        assertEquals("1 minute", uk.clockOff(1))
-        assertEquals("7 minutes", uk.clockOff(-(6 * minute + 1)))
-        assertEquals("119 minutes", uk.clockOff(119 * minute))
-        assertEquals("2 hours", uk.clockOff(119 * minute + 1))
-        assertEquals("47 hours", uk.clockOff(47 * 60 * minute + 59 * minute))
-        assertEquals("2 days", uk.clockOff(48 * 60 * minute))
-    }
 }

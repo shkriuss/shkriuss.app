@@ -95,7 +95,7 @@ class BackupViewModel(
      * of the first-need dialog is: so only one screen opens.
      */
     fun goOn(need: RecoveryKeyNeed) {
-        // Sync goes on in the Sync section, which the screen calls for it (SyncViewModel.keysAreThere).
+        // Sync goes on in the Sync section, which the screen calls for it (SyncSectionViewModel.keysAreThere of core/sync-client).
         if (need == RecoveryKeyNeed.SYNC || goingOn) return
         goingOn = true
         viewModelScope.launch(work) {

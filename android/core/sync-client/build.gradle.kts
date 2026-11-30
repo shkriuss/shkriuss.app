@@ -1,5 +1,6 @@
 plugins {
     id("shkriuss.android.library")
+    id("shkriuss.android.compose")
     id("shkriuss.android.unit-test")
     id("shkriuss.android.instrumented-test")
     id("shkriuss.android.room")
@@ -17,6 +18,10 @@ dependencies {
     // The check of the Sync app, the one rule of the suite for who may call a courier provider and be called
     // (docs/architecture/sync-protocol.md, "No permission of our own"). The handover checks its peers with it too.
     implementation(project(":core:security"))
+    // The section "Sync" of a data app's Settings, the same in every app that syncs (SyncSectionContent): the Shk*
+    // components and the first-need dialog for sync of core/security, and its ViewModel.
+    implementation(project(":core:design"))
+    implementation(libs.lifecycle.viewmodel)
 
     // The test database, with record tables of a made-up app and the sync tables.
     kspTest(libs.room.compiler)

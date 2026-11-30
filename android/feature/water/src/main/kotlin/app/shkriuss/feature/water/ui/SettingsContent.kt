@@ -32,6 +32,8 @@ import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.design.ShkTimePicker
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
+import app.shkriuss.core.sync.SyncSectionContent
+import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.water.AmountInput
 import app.shkriuss.feature.water.BackupViewModel
 import app.shkriuss.feature.water.R
@@ -39,7 +41,6 @@ import app.shkriuss.feature.water.RemindersViewModel
 import app.shkriuss.feature.water.SettingsRules
 import app.shkriuss.feature.water.SettingsScreen
 import app.shkriuss.feature.water.SettingsViewModel
-import app.shkriuss.feature.water.SyncViewModel
 import app.shkriuss.feature.water.WaterUnit
 import java.time.LocalTime
 
@@ -60,7 +61,7 @@ internal fun SettingsContent(
     model: SettingsViewModel,
     reminders: RemindersViewModel,
     backup: BackupViewModel,
-    sync: SyncViewModel,
+    sync: SyncSectionViewModel,
     firstNeed: RecoveryKeyFirstNeedState,
     versionName: String,
     onLicences: () -> Unit,
@@ -128,7 +129,7 @@ internal fun SettingsContent(
         ReminderLineRow(reminders, format, Modifier.padding(top = ShkSpacing.Small))
 
         // The three sections show together, so that none comes in above a row a finger is on.
-        if (syncSection.loaded) BackupAndSecuritySections(keys, firstNeed) { SyncSectionContent(syncSection, sync, firstNeed, format) }
+        if (syncSection.loaded) BackupAndSecuritySections(keys, firstNeed) { SyncSectionContent(syncSection, sync, firstNeed, stringResource(R.string.water_sync_app_name)) }
 
         ShkSectionHeader(stringResource(R.string.water_section_about))
         ShkListItem(headline = stringResource(R.string.water_version), supportingText = versionName)
