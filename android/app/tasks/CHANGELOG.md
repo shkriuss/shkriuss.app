@@ -7,6 +7,10 @@ specification is
 
 ## Unreleased
 
+- A new reminder time, saved on a task whose due date another phone
+  removed while the form was open, no longer brings that due date back.
+  The form stays open and says "This task has no due date now. Add one
+  to set a reminder."
 - When the phone cannot save a press of **Snooze 10 min**, as on a full
   disk, the notification now stays with its buttons, so you can press it
   again. Before, it went away, and the snooze was lost when Tasks

@@ -173,6 +173,15 @@ Rules:
    **Undo**.
 7. If the task is deleted elsewhere while its form is open, the form
    closes.
+8. A save writes only what changed in the form, so it never brings back
+   a due date or a repeat that was removed elsewhere while the form was
+   open, as by sync. If only the reminder time or **Remind me** changed,
+   to a reminder, and the task has no due date now, Save writes nothing,
+   also not the title or the list. The form then shows the due date as
+   it is now, "No due date", keeps the title and the list as typed, and
+   says under the due date: "This task has no due date now. Add one to
+   set a reminder." A new due date takes the words away, and the next
+   Save writes it.
 
 ## Data
 
@@ -485,7 +494,9 @@ is off at first.
    database through flows. A form whose task came deleted closes
    ([The task form](#the-task-form), rule 7). A save of a form that was
    open while a new version came writes only what changed in the form,
-   so the other parts stay as they came.
+   so the other parts stay as they came. A reminder time alone never
+   brings back a due date that the new version removed
+   ([The task form](#the-task-form), rule 8).
 
 ### Every phone reminds
 
@@ -691,6 +702,9 @@ Choices this page made without a decision by the owner on that point.
     [If something goes wrong](#if-something-goes-wrong), point 1, says.
 16. **Snooze 10 min** and the handler poke nothing. **Done** on the
     notification pokes: it changes the task.
+17. A reminder time saved on a task whose due date sync removed while
+    the form was open is not written. The form asks for a due date
+    instead ([The task form](#the-task-form), rule 8).
 
 ## Open
 

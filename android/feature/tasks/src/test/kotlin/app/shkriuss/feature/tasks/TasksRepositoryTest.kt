@@ -209,11 +209,28 @@ class TasksRepositoryTest {
     }
 
     @Test
-    fun aReminderTimeOnADueDateThatARestoreRemovedWritesTheWholeDueDateOfTheForm() = runBlocking {
+    fun aReminderTimeOnATaskWhoseDueDateWentWritesNothingAndNeverBringsTheDueDateBack() {
         val bank = add("Call the bank")
-        // The form showed Monday; meanwhile the stored task has no due day. Only the time changed in the form.
-        val saved = repository.changeTask(bank.id, TaskEdit(due = DueEdit(Due(MONDAY, null, 600), datesChanged = false, reminderChanged = true)))!!
-        assertEquals(Due(MONDAY, null, 600), saved.due)
+        val before = row(bank.id)
+        changes.clear()
+
+        // The form showed Monday; meanwhile the stored task has no due day. The time and the title changed in the form.
+        val edit = TaskEdit(title = "Call mum", due = DueEdit(Due(MONDAY, null, 600), datesChanged = false, reminderChanged = true))
+        assertThrows(NoDueDateException::class.java) { runBlocking { repository.changeTask(bank.id, edit) } }
+
+        assertEquals("nothing is written, the title neither", before, row(bank.id))
+        assertEquals(emptyList<TaskChange>(), changes)
+    }
+
+    @Test
+    fun aDueDateRemovedInTheFormTakesTheReminderThatCameMeanwhileWithIt() = runBlocking {
+        // The form showed no reminder; meanwhile the task got one. Only the due date changed in the form: it was removed.
+        val pills = add(due = Due(day(1), PILLS, 540))
+
+        val saved = repository.changeTask(pills.id, TaskEdit(due = DueEdit(null, datesChanged = true, reminderChanged = false)))!!
+
+        assertNull(saved.due)
+        assertNull(row(pills.id).remindMinute)
     }
 
     @Test

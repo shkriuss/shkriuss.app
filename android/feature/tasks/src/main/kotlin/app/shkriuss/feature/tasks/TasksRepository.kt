@@ -121,7 +121,9 @@ data class Tick(
  * [datesChanged] false, the stored due day, repeat and days stay, and
  * only the reminder time is written; with [reminderChanged] false the
  * stored reminder time stays. So a save never puts back a due day that
- * **Done** on the notification moved while the form was open.
+ * **Done** on the notification moved, or that sync changed or removed,
+ * while the form was open. A reminder time for a task that has no due
+ * day now is not written: [NoDueDateException].
  */
 data class DueEdit(
     /** The due day, repeat and reminder time the form gives, or null for no due date. */
@@ -131,6 +133,16 @@ data class DueEdit(
     /** True if **Remind me** or the time changed in the form. */
     val reminderChanged: Boolean,
 )
+
+/**
+ * Thrown, with nothing written, by a save of the form that changed only
+ * the reminder time or **Remind me**, to a reminder, on a task that has
+ * no due day now: sync removed it while the form was open. A reminder
+ * needs a due date, and a save never writes back a due date or a repeat
+ * that the user did not change (docs/apps/tasks/spec.md, "The task form",
+ * rule 8).
+ */
+class NoDueDateException : Exception("The task has no due date for a reminder time")
 
 /** What a save of the form changes in a stored task. Each part that is null stays as it is stored now. */
 data class TaskEdit(
@@ -284,7 +296,9 @@ class TasksRepository(
      * Null if there is no such task, or it is deleted. A new list that was
      * deleted in that moment puts the task in Inbox ([listToWrite]); with
      * no new list, the stored `listId` stays, also one of a list that is
-     * gone (spec, "Data", point 2).
+     * gone (spec, "Data", point 2). A reminder time for a task that has no
+     * due day now, with no new due date, writes nothing and throws
+     * [NoDueDateException].
      */
     suspend fun changeTask(id: String, edit: TaskEdit, now: ClockReading = time.reading()): Task? = withContext(NonCancellable) {
         // The write and its entries take one turn, so a cleared tick on another screen cannot come between them.
@@ -630,17 +644,24 @@ class TasksRepository(
         )
 
         /**
-         * [stored] with what [edit] changes. Should the parts that changed
-         * not fit the stored parts, as a reminder time on a task whose due
-         * date a restore removed meanwhile, the whole due date of the form
-         * is written.
+         * [stored] with what [edit] changes, and nothing more: the parts
+         * that did not change in the form stay as they are stored now,
+         * also after sync changed them while the form was open (spec,
+         * "What syncs", point 7). A due date removed in the form takes its
+         * reminder with it. A reminder time for a task that has no due day
+         * now, with no new due date, throws [NoDueDateException]: the form
+         * never writes back a due date the user did not change.
          */
         private fun edited(stored: TaskEntity, edit: TaskEdit): TaskEntity {
             var row = stored.copy(title = edit.title ?: stored.title, listId = edit.listId ?: stored.listId)
             val due = edit.due ?: return row
             if (due.datesChanged) row = withDates(row, due.due)
             if (due.reminderChanged) row = row.copy(remindMinute = due.due?.remindMinute)
-            return if (TaskRules.isStored(row)) row else withDue(row, due.due)
+            if (row.dueDay == null && row.remindMinute != null) {
+                if (!due.datesChanged) throw NoDueDateException()
+                row = row.copy(remindMinute = null)
+            }
+            return row
         }
 
         /** True if [a] and [b] have the same due day, repeat, days, day it counts from and reminder time. */

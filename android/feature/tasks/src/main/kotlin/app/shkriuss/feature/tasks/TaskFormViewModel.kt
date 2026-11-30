@@ -49,6 +49,14 @@ data class TaskForm(
     /** After a Save of a new task while 5,000 are kept: "Tasks keeps 5,000 tasks. Delete some to add more." */
     val limitError: Boolean = false,
     /**
+     * After a Save of a reminder time on a task whose due date sync removed
+     * while the form was open: "This task has no due date now. Add one to
+     * set a reminder.", under the due date. Nothing was written. The form
+     * then shows the due date as it is stored now: none. The words go with
+     * a new due date, or at the next Save.
+     */
+    val dueDateGone: Boolean = false,
+    /**
      * After a Save that the database refused: "Could not save the task. Try
      * again.", in the form, above its buttons. The form is a sheet over the
      * bottom of the screen, where a snackbar would be hidden (the owner's
@@ -280,7 +288,7 @@ class TaskFormViewModel(
      */
     fun onDateChange(date: LocalDate) = change { open ->
         // From today to 31 Dec 2100, as the picker offers; today wins should the clock be past 2100.
-        open.copy(date = maxOf(minOf(date, TaskLimits.LAST_PICKER_DATE), time.reading().today), timeError = false)
+        open.copy(date = maxOf(minOf(date, TaskLimits.LAST_PICKER_DATE), time.reading().today), timeError = false, dueDateGone = false)
     }
 
     /** **Remove** beside the due date: no due date, and so no repeat and no reminder. */
@@ -354,6 +362,7 @@ class TaskFormViewModel(
             // Checked only when the due date, the repeat, the days, the time or Remind me changed (rule 3).
             timeError = (datesChanged || reminderChanged) && due?.remindMinute?.let { FormRules.hasPassed(due.day, it, now) } == true,
             limitError = false,
+            dueDateGone = false,
             saveFailed = false,
         )
         if (checked.titleError != null || checked.daysError || checked.timeError) {
@@ -378,6 +387,10 @@ class TaskFormViewModel(
                 // Nothing changed. Only the form that was saved stays open, with what was typed, and says so.
                 form.compareAndSet(writing, checked.copy(saveFailed = true))
                 return@launch
+            } catch (_: NoDueDateException) {
+                // Nothing changed. The task has no due date now: the form shows none, keeps the title and the list, and asks for one.
+                form.compareAndSet(writing, withoutDueDate(checked))
+                return@launch
             }
             // Only the form that was saved closes, or says it was refused. A form opened, or one closed, while it wrote stays as it is.
             if (saved == null && stored == null) {
@@ -390,6 +403,21 @@ class TaskFormViewModel(
             onSaved(saved)
         }
     }
+
+    /**
+     * [open] after a Save found that its task has no due date now: the due
+     * date as stored now, none, so with no repeat, days or reminder, and
+     * the words that ask for a date. The title and the list stay as typed.
+     * A new due date then counts as a change, and the next Save writes it.
+     */
+    private fun withoutDueDate(open: TaskForm): TaskForm = open.copy(
+        date = null,
+        repeat = Repeat.ONCE,
+        weekdays = Weekdays.NONE,
+        remindMinute = null,
+        stored = open.stored?.copy(due = null),
+        dueDateGone = true,
+    )
 
     /** Cancel: the form closes and nothing is written. While Save writes it does nothing: the form closes when the write ends. */
     fun cancel() {
