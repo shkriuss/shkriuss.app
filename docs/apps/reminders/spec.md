@@ -16,7 +16,8 @@ change to this page first, agreed with the owner.
 
 Reminders shows a notification with your title at the time you set:
 once, or again every day, week, month or year. It keeps everything on
-your phone, with no account and no network.
+your phone, with no account and no network. If you turn on sync, the
+Sync app carries your reminders, encrypted, to your other phones.
 
 ## At a glance
 
@@ -29,6 +30,7 @@ your phone, with no account and no network.
 | Notification buttons | **Done** and **Snooze 10 min** |
 | Missed reminders | Shown late, once: the latest missed time of each reminder |
 | Backup | Data version 1. One record type. No files. |
+| Sync | Off at first. Every reminder, through the Sync app. Every phone reminds ([Sync](#sync)). |
 | Permissions | The five of Water. No network. |
 
 ## As in Water
@@ -39,14 +41,14 @@ Each part below is as Water's spec says, with the change named.
 |---|---|
 | [Navigation](../water/spec.md#navigation) | The activity is `RemindersActivity`. The destinations are **Upcoming** (the start), **Past** and **Settings**. |
 | [Asking for notifications](../water/spec.md#asking-for-notifications) | It comes after every save while Android has not asked (`NotAsked`), also after **Not now** at an earlier save, and from **Allow**. The text: "Reminders shows each reminder as a notification. Android asks next whether Reminders may show notifications." The reminder is saved either way. |
-| [Settings screen](../water/spec.md#settings-screen) | Only the sections Backup, Security and About. Reminders has no settings of its own: the snooze is fixed. |
+| [Settings screen](../water/spec.md#settings-screen) | Only the sections Backup, Sync, Security and About. Reminders has no settings of its own: the snooze is fixed. |
 | [Backup and restore screens](../water/spec.md#backup-and-restore-screens) | "Water" becomes "Reminders", "drinks" becomes "reminders": "It holds 42 reminders." The file name: `reminders-2026-11-16.shkbackup`. |
 | [Licences](../water/spec.md#licences), [Every screen](../water/spec.md#every-screen) | Nothing. Reminders keeps a list of its own, with its notices and licence texts ([Decided by the owner](#decided-by-the-owner), point 12). |
-| [The database](../water/spec.md#the-database) | `reminders.db`, version 1, the table [`reminder`](#table-reminder) and `change_counter`. |
-| [On this phone only](../water/spec.md#on-this-phone-only) | Its first row is [Reminders' own file](#on-this-phone-only). |
+| [The database](../water/spec.md#the-database) | `reminders.db`, version 2, the table [`reminder`](#table-reminder), `change_counter` and the seven `sync_` tables. Version 2 adds the `sync_` tables: the step from version 1 creates them empty and changes no record. |
+| [On this phone only](../water/spec.md#on-this-phone-only) | Its first row is [Reminders' own file](#on-this-phone-only). The `sync_` tables are in `reminders.db`. |
 | [Files](../water/spec.md#files) | Nothing: no files, the pending file key move finished at once, with the same warning. |
 | [The recovery key when first needed](../water/spec.md#the-recovery-key-when-first-needed) | See [The recovery key](#the-recovery-key). |
-| [Permissions](../water/spec.md#permissions) | The same five and the same manifest rules. Exported: `RemindersActivity`, and the handover screen and status provider of `core/security`, authority `app.shkriuss.reminders.keeper`. Both are open to every app, with no permission, but answer only apps of the suite signed with the same key ([ADR 0041](../../adr/0041-the-handover-between-apps.md)). |
+| [Permissions](../water/spec.md#permissions) | The same five and the same manifest rules. Exported: `RemindersActivity`, and the handover screen and status provider of `core/security`, authority `app.shkriuss.reminders.keeper`. Both are open to every app, with no permission, but answer only apps of the suite signed with the same key ([ADR 0041](../../adr/0041-the-handover-between-apps.md)). Also the courier provider of `core/sync-client`, authority `app.shkriuss.reminders.courier`, which answers only the Sync app ([The courier provider](#the-courier-provider)). `<queries>` names the Sync app's two courier authorities. |
 | [TalkBack](../water/spec.md#talkback-and-accessibility) | Reminders' own points are in [TalkBack](#talkback). |
 | [Limits of Android](../../architecture/notifications.md#limits-of-android) and [reminders.md](../../user/reminders.md) | After them, Reminders shows the latest missed time late. |
 
@@ -269,6 +271,9 @@ When the alarm for time T reaches the handler:
 | A swipe or a tap | The notification goes. Nothing more. |
 | An occurrence comes due during a snooze | It shows. The snooze ends. |
 | A delete | Its notification, snooze and entries go. **Undo** counts from now. |
+| Sync brings a reminder that is new here, back after a delete, or with a new date, time or repeat | After the last page of the fetch, it counts from that moment: no snooze, and its notification goes ([Sync](#sync)). |
+| Sync brings a new title only | Nothing more. |
+| Sync brings a delete | As a delete. |
 
 ### Examples
 
@@ -304,6 +309,9 @@ When the alarm for time T reaches the handler:
 | After 09:00 showed, the clock is set back from 09:30 to 08:30 | Again at 09:00 |
 | On Mon at 10:00 the clock is set forward to 15:00 | At once: "Call the bank", "Missed: 14:00" |
 | A restore on Mon at 12:00 | Each reminder it took counts from 12:00: "Pills" on Tue. A one-time reminder whose time passed is past. |
+| "Call the bank" is set on the tablet on Mon at 13:58. The phone fetches it at 14:10. | On the tablet at 14:00. Nothing on the phone: it counts from 14:10 there. |
+| On Mon at 09:30 "Pills" moves to 10:00 on the tablet. The phone fetches it at 09:40. | On both, Mon at 10:00 |
+| Monday's "Pills" shows on both phones. **Done** on one. | The other still shows it. |
 
 ### How Reminders uses `core/notify`
 
@@ -398,7 +406,9 @@ Who sees the title:
 ## The recovery key
 
 As in Water and [ADR 0035](../../adr/0035-recovery-key-when-first-needed.md):
-only a backup, a restore or the app lock needs it. Reminders is set up
+only a backup, a restore, the app lock or sync needs it. For sync, the
+dialog has Water's form for sync, with **I already have one** first
+([What you see at that moment](../water/spec.md#what-you-see-at-that-moment)). Reminders is set up
 on its own: the key is created in it, or the 24 words are entered in it.
 With a key made in Water, tap **I already have one** and enter the same
 words. When Water keeps that key, Reminders then asks "Keep it here
@@ -467,6 +477,107 @@ and Fri at 18:30 from 2026-11-16:
 4. A reminder with a 20-byte title takes 39 + 8 + 32 = 79 bytes in the
    body. 500 reminders take about 40 KB.
 
+## Sync
+
+Reminders syncs through the Sync app, as
+[Water does](../water/spec.md#sync). Each part of Water's section holds
+for Reminders, with "Reminders" for "Water", except what this section
+says. Sync is off at first.
+
+### What syncs
+
+1. Every reminder, deleted ones too. A deleted reminder keeps its title:
+   Reminders does not wipe
+   ([Deletion markers](../../architecture/sync-protocol.md#deletion-markers),
+   point 3).
+2. A sealed record holds the reminder as a backup holds it, in data
+   version 1 ([Backup contents](#backup-contents)). A record that breaks
+   a limit of a backup is skipped as "not valid".
+3. Two versions of one reminder follow the protocol's
+   [conflict rules](../../architecture/sync-protocol.md#conflict-rules):
+   the later edit wins as a whole, title and time together.
+4. No reminder names another record, and Reminders stores no files. It
+   never holds a record back: every change goes in the next batch.
+5. Sync can bring more than the 500 reminders of the form, as a restore
+   can ([The reminder form](#the-reminder-form), point 4).
+6. Upcoming and Past show what came at once: they read the database
+   through flows.
+
+### Every phone reminds
+
+The protocol decided it
+([Decided by the owner](../../architecture/sync-protocol.md#decided-by-the-owner)):
+every phone that has Reminders reminds. The mark, the snooze and
+`showing` are entries of [this phone only](#on-this-phone-only), and
+never sync. So **Done** or **Snooze 10 min** on one phone does nothing
+on another, where the reminder still shows. To silence one phone, the
+user turns off Reminders' notifications there.
+
+After the last page of a fetch, the entries follow what came, as
+[after a restore](#backup-contents). The owner decided that a reminder
+from another phone counts from the moment this phone takes it:
+
+| What came for a reminder | What follows on this phone |
+|---|---|
+| It is new here, or it comes back after a delete | It counts from now: its mark is the current minute, with no snooze. |
+| A new date, time or repeat | As an edit here: the mark is now, the snooze ends, and its notification goes. |
+| A new title only | Nothing more. A notification on screen keeps the old title. |
+| It is deleted | As a delete here: its notification, snooze and entries go. |
+| The same as stored, or a version that loses | Nothing. |
+
+1. "Now" is the moment the step after the last page starts. The entries
+   are written, and the notifications go, with the one lock of the
+   handler and the presses. Then `notify.sync()` follows, also when
+   nothing changed ([How Reminders uses core/notify](#how-reminders-uses-corenotify)).
+2. Of several versions of one reminder in one fetch, it counts from now
+   if any of them was new here, came back, or had a new date, time or
+   repeat.
+3. So a time that passed before this phone took the reminder does not
+   show on this phone ([Examples](#examples)).
+4. The step follows only a reminder that is still stored as it came. If
+   the user changed it on this phone in the meantime, that change
+   already moved its entries.
+
+### Settings
+
+Settings gets Water's section **Sync**, between Backup and Security:
+the switch **Sync with your server**, the line under it and **Open
+Sync** ([On and off](../water/spec.md#on-and-off),
+[The line](../water/spec.md#the-line),
+[Open Sync](../water/spec.md#open-sync)). It is one section of
+`core/sync-client`, the same in every app that syncs, with the app's
+name in its words: "Install the Sync app to sync Reminders."
+
+### Pokes
+
+As in [Water](../water/spec.md#pokes): while sync is on, Reminders pokes
+the Sync app after each write of its own that changed a reminder: a
+save, a delete, **Undo**, **Delete all**, and a restore. Also when sync
+is turned on. **Done**, **Snooze 10 min** and the handler change only
+this phone's entries, so they poke nothing.
+
+### The courier provider
+
+As [Water's](../water/spec.md#the-courier-provider), with the authority
+`app.shkriuss.reminders.courier`.
+
+### If something goes wrong
+
+As in [Water](../water/spec.md#if-something-goes-wrong), and:
+
+1. **Reminders stopped between a page and the step after the last
+   page.** The page is written. The step runs at the Sync app's next
+   call, but it no longer knows what came. A reminder that came new
+   counts from when Reminders next sees it
+   ([The mark](#the-mark), point 2). One that came with a new date,
+   time or repeat keeps its old mark: a time of the new repeat between
+   that mark and now shows once, late. One that came deleted loses its
+   notification at the next start, by the review.
+2. **A page that fails** rolls back, and the entries stay as they were.
+   The Sync app sends the page again.
+3. **A restore while sync is on.** As in Water, and the entries follow
+   the restore ([Backup contents](#backup-contents), point 3).
+
 ## TalkBack
 
 As in Water, and:
@@ -488,7 +599,10 @@ As in Water, and:
   ([ADR 0010](../../adr/0010-exact-alarms-and-reminder-storage.md),
   point 5). Alarm-style alerts that ring until stopped.
 - Widgets, tiles, shortcuts, Wear OS, search, undo in the notification,
-  sync, Georgian, and "restore as it was".
+  Georgian, and "restore as it was".
+- **Done** on one phone for every phone, and a switch per phone for
+  sync's reminders: Android's notification switch does that
+  ([Every phone reminds](#every-phone-reminds)).
 
 ## Decided by the owner
 
@@ -531,6 +645,17 @@ For the title, one more:
     keyboard app does not keep the words of a title in its own
     dictionary ([The reminder form](#the-reminder-form), point 1).
 
+For sync, two more:
+
+14. [Sync](#sync) is written into this page together with the code.
+    Settings gets Water's section **Sync**, between Backup and Security,
+    moved into `core/sync-client` so that every app that syncs shares
+    it.
+15. A reminder that comes from another phone new, or with a new date,
+    time or repeat, counts from the moment this phone takes it, as
+    after a restore. A time that passed before then does not show on
+    this phone ([Every phone reminds](#every-phone-reminds)).
+
 ## Assumptions
 
 Choices this page made without a decision by the owner on that point.
@@ -555,14 +680,24 @@ Choices this page made without a decision by the owner on that point.
 12. A new title alone leaves a notification and a snooze as they are.
 13. The words of the notification, the form and the lines.
 14. A fixed binary content. The type name is the table name.
+15. A reminder that sync brings back after a delete counts from then,
+    as after **Undo**.
+16. Of several versions of one reminder in one fetch, it counts from
+    then if any of them would.
+17. The step after the last page follows only a reminder still stored
+    as it came. Reminders keeps what came in memory until that step,
+    so a stop before it loses that, as
+    [If something goes wrong](#if-something-goes-wrong), point 1, says.
+18. **Done**, **Snooze 10 min** and the handler poke nothing.
 
 ## Open
 
 1. **"Local only" for a watch**, as
    [Water's open item 9](../water/spec.md#open).
 2. **How TalkBack reads "Snooze 10 min"** on the button.
-3. **Sync.** Every device would remind. Marks, snoozes and **Done**
-   stay on one phone. The sync design decides.
+3. **Sync.** Decided: every phone that has Reminders reminds, and
+   marks, snoozes and **Done** stay on one phone
+   ([Every phone reminds](#every-phone-reminds)).
 4. **Titles of deleted reminders** stay in the database and backups as
    deletion markers until a purge exists
    ([data.md](../../architecture/data.md#rules-for-daos), rule 4).
