@@ -572,10 +572,12 @@ As in [Water](../water/spec.md#if-something-goes-wrong), and:
    is written, but the step no longer knows what came. A reminder that
    came new counts from when Reminders next sees it
    ([The mark](#the-mark), point 2). One that came with a new date,
-   time or repeat keeps its old mark: a time of the new repeat between
-   that mark and now shows once, late. One that came deleted loses its
-   notification at the next start, by the review; its entries stay in
-   the file, unused.
+   time or repeat keeps its whole entry until its next change: its old
+   mark, so a time of the new repeat between that mark and now shows
+   once, late; a snooze set on this phone, which still shows at its
+   end; and the notification of its old time, which stays on screen.
+   One that came deleted loses its notification at the next start, by
+   the review; its entries stay in the file, unused.
 2. **A page that fails** rolls back, and the entries stay as they were.
    The Sync app sends the page again.
 3. **A restore while sync is on.** As in Water, and the entries follow

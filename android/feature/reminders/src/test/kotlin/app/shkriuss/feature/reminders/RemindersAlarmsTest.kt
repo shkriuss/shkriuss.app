@@ -642,6 +642,33 @@ class RemindersAlarmsTest {
     }
 
     @Test
+    fun everyWriteOfRemindersOwnPokesTheSyncAppButWhatSyncTookDoesNot() {
+        val pokes = setup.syncApp.pokes
+        runBlocking { setup.services.sync.setOn(true) }
+        assertEquals("turning sync on pokes", 1, pokes.get())
+        val pills = savePills()
+        awaitPokes(2)
+
+        // What sync took: the step after a page, with a reminder and with none.
+        val stored = runBlocking { checkNotNull(setup.services.database.reminders().find(pills.id)) }
+        runBlocking {
+            setup.repository.afterSync(listOf(SyncedReminder(stored.copy(changeNumber = 0), countsFromNow = true)))
+            setup.repository.afterSync(emptyList())
+        }
+        // A write of the app's own after it. Its poke comes last, so once it is in, a poke of the steps would be too.
+        runBlocking { setup.repository.delete(listOf(pills.id)) }
+        awaitPokes(3)
+        assertEquals("what sync took poked nothing", 3, pokes.get())
+    }
+
+    /** Waits up to five seconds until the Sync app got [count] pokes: a poke runs off the thread of the write. */
+    private fun awaitPokes(count: Int) {
+        val until = System.nanoTime() + 5_000_000_000L
+        while (setup.syncApp.pokes.get() < count && System.nanoTime() < until) Thread.sleep(10)
+        assertEquals(count, setup.syncApp.pokes.get())
+    }
+
+    @Test
     fun aReminderThatSyncBringsWithANewTimeOrDeletedLosesItsNotificationAndTheAlarmsFollow() {
         val pills = savePills()
         val gym = setup.add("Gym", schedule(Repeat.DAILY, MONDAY.minusDays(1), 9), savedAt = day(-1, 9, 30))
