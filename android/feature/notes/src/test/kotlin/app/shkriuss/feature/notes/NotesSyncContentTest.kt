@@ -564,24 +564,26 @@ class NotesSyncContentTest {
     }
 
     @Test
-    fun filesAreFetchedOnlyWithinOneGigabyteCountedFromTheOldestAndOneMoreOnceAnotherGoes() = runBlocking<Unit> {
+    fun filesAreFetchedOnlyWhileTheStreamsHereStayWithinTheRoomAndOneMoreOnceAnotherGoes() = runBlocking<Unit> {
         val tablet = syncingPhone()
         val id = tablet.notes.note("Trip")
-        val template = tablet.notes.add(id, picked("ticket.jpg", 1_000)).single()
+        val added = tablet.notes.add(id, picked("a.jpg", 1_000), picked("b.jpg", 1_000), picked("c.jpg", 1_000))
+        tablet.sendStreams(*added.map { it.record.id }.toTypedArray())
         val phone = syncingPhone()
-        val content = phone.notes.services.syncContent
-        phone.takeOne(checkNotNull(tablet.notes.database.notes().find(id)).copy(changeNumber = 0))
-        // As a server could hand them out: 41 files of 25 MB, one millisecond apart.
-        val files = (0 until 41).map { i ->
-            val time = template.record.createdAt + i
-            template.copy(record = RecordFields(UUID.randomUUID().toString(), time, time, null), size = NoteLimits.MOST_FILE_BYTES, changeNumber = 0)
-        }
-        files.forEach { phone.takeOne(it) }
+        phone.take(tablet.batch())
+        // Room for two of the three, as 1 GB is for Notes.
+        val services = phone.notes.services
+        val room = NotesSyncContent(phone.notes.database, phone.repository, phone.notes.clock, TestIdSource(), { false }, {}, mostStreamBytes = 2_500)
+        val (a, b, c) = added.map { it.record.id }
 
-        assertTrue("the 40th makes 1 GB exactly", content.wantsStream(files[39].record.id))
-        assertFalse("the 41st is past 1 GB: it waits", content.wantsStream(files[40].record.id))
-        checkNotNull(phone.repository.removeFile(files[0].record.id))
-        assertTrue("once an older one is removed, it fits", content.wantsStream(files[40].record.id))
+        assertTrue("nothing is here yet: each fits", listOf(a, b, c).all { room.wantsStream(it) })
+        assertEquals(StreamFinish.STORED, phone.fetchStream(a, tablet))
+        assertEquals(StreamFinish.STORED, phone.fetchStream(b, tablet))
+        assertFalse("the third is past the room: it waits, however its time compares", room.wantsStream(c))
+
+        checkNotNull(phone.repository.removeFile(a))
+        assertTrue("once one is removed, it fits", room.wantsStream(c))
+        assertTrue("the content of the app counts the same way", services.syncContent.wantsStream(c))
     }
 
     @Test

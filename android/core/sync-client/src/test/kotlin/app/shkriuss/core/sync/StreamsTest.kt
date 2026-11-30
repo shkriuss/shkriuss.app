@@ -217,6 +217,21 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun theBytesOfAFetchThatStoppedGoWhenTheAppNoLongerWantsTheStream() = runBlocking {
+        val (_, tablet, id) = fileOnTheServer()
+        tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes, 0, 4_000) }
+        assertTrue(tablet.fetchFolder.resolve(id).exists())
+
+        // As a file that is past the app's room for files now.
+        tablet.content.wantsStreams = { false }
+        assertEquals(emptyList<ListedStream>(), listed(tablet))
+        assertFalse("its bytes go: none pile up while it waits", tablet.fetchFolder.resolve(id).exists())
+
+        tablet.content.wantsStreams = { true }
+        assertEquals("fetched again from the start", 0L, listed(tablet).single().bytesHere)
+    }
+
+    @Test
     fun chunksOnlyToDeleteAreWorkButNoFileToMove() = runBlocking {
         val (phone, _, id) = fileOnTheServer()
         clock.advanceBy(10)

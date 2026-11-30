@@ -257,9 +257,9 @@ It works as [in Water](water.md#sync).
 - A file can come before its note, or come later than its record. Until
   its note is here, it shows nowhere, and Sync does not fetch it. Until
   its file is here, its row says "Not on this phone".
-- Sync fetches files only up to Notes' limit of 1 GB, counted from the
-  oldest file. A file past it says "Not on this phone" until you remove
-  other files; then it comes at Sync's next run.
+- Sync fetches files only while the files on this phone stay within
+  Notes' limit of 1 GB. A file past it says "Not on this phone" until
+  you remove other files; then it comes at Sync's next run.
 - If another phone added a file to a note that you deleted here before
   that phone saw it, the file goes too, once the note is deleted for
   good. If that phone then changed the note, before it saw your

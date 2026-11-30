@@ -515,7 +515,9 @@ class SyncClient(
             return@withLock StreamFinish.NOT_WANTED
         }
         if (failedWrites.remove(fileId)) return@withLock null
-        val fits = part.isFile && part.length() == stream.length && FileInputStream(part).use(::sha256) == stream.hash
+        // Its bytes went meanwhile, because the app stopped wanting it: nothing is checked, and nothing counts as wrong.
+        if (!part.isFile) return@withLock StreamFinish.NOT_WANTED
+        val fits = part.length() == stream.length && FileInputStream(part).use(::sha256) == stream.hash
         if (fits) {
             // The app's own writes go on beside sync: the record may have been deleted since the check above.
             val stillWanted = database.withWriteTransaction { content.find(fileId)?.let { !it.isDeleted && it.streamLength != null } == true }
@@ -1059,8 +1061,14 @@ class SyncClient(
         if (here != stream.here || stream.recordDeleted) putStream(stream.copy(here = here, recordDeleted = false))
         if (here) return if (stream.onServer) null else StreamWork.SEND
         val wrongToday = stream.wrongAt != null && clock.nowMillis() - stream.wrongAt < DAY_MILLIS
-        // A file that the app shows nowhere yet, such as one whose note has not come, waits: it is asked again at each look.
-        return if (stream.hash != null && !wrongToday && content.wantsStream(stream.fileId)) StreamWork.FETCH else null
+        if (stream.hash == null || wrongToday) return null
+        // A file that the app does not want now, such as one whose note has not come, or one past the app's room for files,
+        // waits: it is asked again at each look. Bytes of a fetch of it that stopped part way go, so none pile up meanwhile.
+        if (!content.wantsStream(stream.fileId)) {
+            partFile(stream.fileId).delete()
+            return null
+        }
+        return StreamWork.FETCH
     }
 
     /** Whether some stream has work now, and whether some has a file to send or fetch, not only chunks to delete. */

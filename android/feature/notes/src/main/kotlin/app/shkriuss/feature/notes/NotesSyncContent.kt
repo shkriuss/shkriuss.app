@@ -53,11 +53,17 @@ class NotesSyncContent(
     private val fileKeysPending: () -> Boolean,
     private val sealAgain: suspend () -> Unit,
     private val undoMayBringBack: (id: String) -> Boolean = { false },
+    /** The most bytes of files that sync fills this phone with: Notes' 1 GB. Tests give less. */
+    private val mostStreamBytes: Long = NoteLimits.MOST_ALL_FILE_BYTES,
 ) : SyncContent {
     // takeFromSync keeps the record fields it is given; the clock and the ID source are never used for it.
     private val notes = RecordWriter(database, database.notes(), clock, ids)
     private val files = RecordWriter(database, database.attachments(), clock, ids)
     private val store = repository.store
+
+    /** The bytes of the shown files whose stream is here, as worked out last, and for which state of the database and the folder. */
+    @Volatile
+    private var counted: StreamsHere? = null
 
     /** True once a page wiped a record here, or deleted files with their note, until [afterPage] tidied. */
     @Volatile
@@ -149,17 +155,33 @@ class NotesSyncContent(
      * Only the stream of a file whose note is here and not deleted is
      * fetched: a file shows nowhere else (spec, "Sync", what syncs, point
      * 5). The note is sent before its file, so a file usually finds it
-     * here. And only while the shown files, counted from the oldest up to
-     * this one, stay within Notes' 1 GB (point 6): so a server that hands
-     * out old notes and files cannot fill the phone. A file past that
-     * shows "Not on this phone" until files are removed.
+     * here. And only while the shown files whose stream is here, with this
+     * one, stay within Notes' 1 GB (point 6): so a server that hands out
+     * old notes and files cannot fill the phone, in one run or in many.
+     * A file past that shows "Not on this phone" until files are removed.
      */
     override suspend fun wantsStream(fileId: String): Boolean {
         val files = database.attachments()
         val file = files.find(fileId) ?: return false
         if (database.notes().find(file.noteId)?.record?.isDeleted != false) return false
-        return files.shownBytesBefore(file.record.createdAt, file.record.id) + file.size <= NoteLimits.MOST_ALL_FILE_BYTES
+        return bytesHere() + file.size <= mostStreamBytes
     }
+
+    /**
+     * The bytes of the shown files whose stream is on the phone. Sync asks
+     * for every stream of a look, so it is worked out once for each state
+     * of the database and of the folder of streams, not once a file.
+     */
+    private suspend fun bytesHere(): Long {
+        val state = database.attachments().lastChangeNumber() to store.changeCount
+        counted?.takeIf { it.state == state }?.let { return it.bytes }
+        val bytes = database.attachments().shownFileSizes().sumOf { if (store.isWhole(it.id, it.size)) it.size else 0L }
+        counted = StreamsHere(state, bytes)
+        return bytes
+    }
+
+    /** [bytes] of shown files whose stream is here, worked out in [state]: the last change number and the store's count of changes. */
+    private class StreamsHere(val state: Pair<Long, Long>, val bytes: Long)
 
     /**
      * After a page is written: if it wiped a record here, or deleted files

@@ -1675,8 +1675,10 @@ cursor still moves past it.
 
 1. After a page, the app wants the stream of each file record that is
    not deleted, whose stream is not on the phone, and that the app
-   shows now (`wantsStream`): Notes waits for the file's note, so a
-   file that would show nowhere is not fetched. `streams` lists them,
+   wants now (`wantsStream`): Notes waits for the file's note, so a
+   file that would show nowhere is not fetched, and keeps its files on
+   the phone within its 1 GB. The bytes of a fetch that stopped go while
+   the app does not want the stream. `streams` lists them,
    each with its length, its hash and how many bytes are here.
 2. The Sync app fetches the missing chunks and writes them through
    `writeStream`, in order. A fetch that stops goes on where the
@@ -1689,8 +1691,9 @@ cursor still moves past it.
    fit in the pipe, it gives no answer and keeps the bytes that are
    there: the Sync app goes on where they end at a later run. If the
    record is no longer live once the data app holds its own lock to move
-   the stream in, the answer is "not wanted": the stream is fetched again
-   if the record comes back.
+   the stream in, or its bytes went because the app stopped wanting it,
+   the answer is "not wanted": the stream is fetched again once it is
+   wanted.
 4. The Sync app fetches only what a data app lists, never more bytes
    than the listed length, and keeps nothing that a data app did not
    take. So a server cannot fill a phone with bytes that no record

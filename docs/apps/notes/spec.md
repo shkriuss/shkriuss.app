@@ -747,11 +747,14 @@ is off at first. Notes is the first app that syncs files.
 6. Sync can bring more than 5,000 notes, more than 20 files in a note,
    or more than 1 GB of files, as a restore can
    ([Limits and defaults](#limits-and-defaults)). But the streams of
-   files are fetched only within 1 GB: the shown files, counted from the
-   oldest up to a file, must stay within it. A file past it shows "Not on
-   this phone", with **Remove**, until files are removed; then it comes
-   at Sync's next run. So a server that hands out old notes and files
-   cannot fill the phone. The owner decided it (point 24).
+   files are fetched only within 1 GB: the shown files whose stream is
+   on this phone, with the one to fetch, must stay within it. A file
+   past it shows "Not on this phone", with **Remove**, until files are
+   removed; then it comes at Sync's next run. The bytes of a fetch that
+   stopped go while the file waits. So a server that hands out old notes
+   and files cannot fill the phone, in one run or over many. No stream
+   that is here is removed to make room. The owner decided it (point
+   24).
 7. The list, a search, the line of Files in Settings and the files of an
    open note show what came at once: they read the database through
    flows. A file whose stream has not come yet shows "Not on this phone"
@@ -1086,9 +1089,10 @@ For sync, nine more:
 23. **A file whose note is not here** is not fetched until its note is
     here and not deleted, so a server cannot fill a new phone with old
     files that show nowhere ([What syncs](#what-syncs), point 5).
-24. **Files are fetched only within 1 GB**, counted from the oldest
-    shown file, so a server that hands out old notes with their files
-    cannot fill a new phone either ([What syncs](#what-syncs), point 6).
+24. **Files are fetched only within 1 GB**: the shown files whose stream
+    is on this phone, with the one to fetch. So a server that hands out
+    old notes with their files cannot fill a new phone either
+    ([What syncs](#what-syncs), point 6).
 
 ## Assumptions
 
