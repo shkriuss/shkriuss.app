@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.reminders.BackupViewModel
 import app.shkriuss.feature.reminders.NotificationsViewModel
 import app.shkriuss.feature.reminders.PastViewModel
@@ -40,6 +41,7 @@ class RemindersModels(owner: ViewModelStoreOwner, services: RemindersServices) {
                 // A form outlives this object when the phone is turned, so it holds the question's ViewModel only, not this.
                 initializer { ReminderFormViewModel(services.repository, services.time, now, onSaved = asks::saved) }
                 initializer { BackupViewModel(services.backups) }
+                initializer { SyncSectionViewModel(services.sync) }
             },
         )
     }
@@ -59,6 +61,9 @@ class RemindersModels(owner: ViewModelStoreOwner, services: RemindersServices) {
     /** Backup and restore, and the rows "Recovery key" and "App lock" of Settings. */
     val backup: BackupViewModel = provider[BackupViewModel::class.java]
 
+    /** The section "Sync" of Settings. */
+    val sync: SyncSectionViewModel = provider[SyncSectionViewModel::class.java]
+
     /**
      * The clock is read again, so every screen shows what is upcoming and
      * what is past now, also if the clock or the time zone changed while
@@ -66,12 +71,15 @@ class RemindersModels(owner: ViewModelStoreOwner, services: RemindersServices) {
      * again: the user can change it in Android's settings at any moment.
      * Settings reads the keys again: on the way back from a screen of
      * `core/security` the recovery key or the app lock may have changed.
+     * The section "Sync" asks the Sync app again: on the way back from it,
+     * the phone may have joined a server.
      * The activity calls it each time it comes to the front.
      */
     fun check() {
         now.check()
         notifications.refresh()
         backup.refresh()
+        sync.refresh()
     }
 
     private companion object {

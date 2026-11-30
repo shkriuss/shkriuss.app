@@ -110,6 +110,9 @@
     <string name="reminders_make_backup">Make a backup</string>
     <string name="reminders_restore_backup">Restore a backup</string>
 
+    <!-- The app's name in the words of the section Sync of core/sync-client: "Install the Sync app to sync Reminders." -->
+    <string name="reminders_sync_app_name">Reminders</string>
+
     <!-- Security, in Settings. Each row shows its state under its name. -->
     <string name="reminders_section_security">Security</string>
     <string name="reminders_recovery_key">Recovery key</string>

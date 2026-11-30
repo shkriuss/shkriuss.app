@@ -78,13 +78,13 @@ fun RemindersScreens(models: RemindersModels, versionName: String) {
                 RemindersDestination.SETTINGS -> if (licences) {
                     LicencesContent(onBack = { licencesOpen = false })
                 } else {
-                    SettingsContent(models.backup, firstNeed, versionName, onLicences = { licencesOpen = true })
+                    SettingsContent(models.backup, models.sync, firstNeed, versionName, onLicences = { licencesOpen = true })
                 }
             }
         }
     }
     NotificationQuestion(models.notifications)
-    BackupFlow(models.backup, firstNeed)
+    BackupFlow(models.backup, models.sync, firstNeed)
 }
 
 /** The key of the saved state of Licences. No destination has this name. */

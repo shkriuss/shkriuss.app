@@ -1,5 +1,6 @@
 package app.shkriuss.reminders
 
+import android.content.Intent
 import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
@@ -10,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -28,7 +30,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.feature.reminders.R
 import app.shkriuss.feature.reminders.ReminderLimits
 import app.shkriuss.feature.reminders.Repeat
@@ -36,6 +42,7 @@ import app.shkriuss.feature.reminders.Schedule
 import app.shkriuss.feature.reminders.Weekdays
 import java.time.DayOfWeek
 import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,9 +52,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.sync.R as SyncR
 
 /**
  * What Reminders' screens do and what TalkBack hears
@@ -77,6 +86,51 @@ class RemindersScreensTest {
         use24HourClock()
         scenario = ActivityScenario.launch(RemindersActivity::class.java)
         compose.waitForText(ready)
+    }
+
+    // Sync.
+
+    @Test
+    fun theSwitchTurnsSyncOnAndThenEachWriteOfRemindersPokesTheSyncApp() {
+        val sync = testApp.test.syncApp
+        sync.passes = true
+        sync.answer = SyncAppAnswer.Answered(SyncAppState(true, 0, SyncStop.NONE, 0, filesWaitForUnmetered = false))
+        start()
+        compose.tap(R.string.reminders_settings)
+        compose.waitForSettings()
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SyncR.string.appsync_not_synced))
+        assertTrue(runBlocking { testApp.test.services.sync.now()!!.isOn })
+        assertEquals("turning on pokes", 1, sync.pokes.get())
+
+        val pills = runBlocking { testApp.test.services.repository.addSaved("Pills", Schedule(Repeat.DAILY, TODAY.minusDays(1), 9 * 60)) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 2 }
+        seed { delete(listOf(pills.id)) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 3 }
+
+        // The switch turns it off again. That a write then pokes nothing is checked without timing in DataAppSyncTest of core/sync-client.
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitUntil(5_000) { runBlocking { testApp.test.services.sync.now(withLine = false)?.isOn == false } }
+    }
+
+    @Test
+    fun openSyncShowsOnlyWhileTheSyncAppPasses() {
+        start()
+        compose.tap(R.string.reminders_settings)
+        compose.waitForSettings()
+        compose.onAllNodes(hasText(words(SyncR.string.appsync_open_sync))).assertCountEquals(0)
+
+        testApp.test.syncApp.passes = true
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.tap(SyncR.string.appsync_open_sync)
+        // The Sync app is checked again off the main thread before it opens.
+        compose.waitUntil(5_000) {
+            var opened: Intent? = null
+            scenario.onActivity { opened = shadowOf(it).peekNextStartedActivity() }
+            opened != null
+        }
+        scenario.onActivity { assertEquals("open.sync", shadowOf(it).nextStartedActivity.action) }
     }
 
     // Upcoming.

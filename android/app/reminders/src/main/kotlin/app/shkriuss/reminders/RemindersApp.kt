@@ -9,6 +9,8 @@ import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyHost
 import app.shkriuss.core.security.AppLockWatcher
 import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.CourierAnswers
+import app.shkriuss.core.sync.CourierHost
 import app.shkriuss.feature.reminders.RemindersAlarms
 import app.shkriuss.feature.reminders.RemindersHost
 import app.shkriuss.feature.reminders.RemindersServices
@@ -22,9 +24,10 @@ import app.shkriuss.feature.reminders.data.RemindersDatabase
  * does", and docs/architecture/notifications.md, "What an app does").
  * [RemindersServices] builds the app's `Backups` with the backup keys of
  * [crypto], and [onCreate] starts it (docs/architecture/backup-format.md,
- * "Staging").
+ * "Staging"). The courier provider of `core/sync-client` reaches
+ * Reminders' answers to the Sync app through [courier].
  */
-class RemindersApp : Application(), SecurityHost, RemindersHost, NotifyHost {
+class RemindersApp : Application(), SecurityHost, RemindersHost, NotifyHost, CourierHost {
     override val crypto: ShkCrypto by lazy { ShkCrypto.create(this, RemindersServices.APP_NAME).also { it.start() } }
 
     override val appLock: AppLockWatcher by lazy {
@@ -43,6 +46,8 @@ class RemindersApp : Application(), SecurityHost, RemindersHost, NotifyHost {
             crypto = crypto,
         )
     }
+
+    override val courier: CourierAnswers get() = reminders.courier
 
     override val notify: Notify by lazy {
         Notify(

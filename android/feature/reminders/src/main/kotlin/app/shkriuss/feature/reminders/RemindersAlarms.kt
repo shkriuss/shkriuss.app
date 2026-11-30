@@ -227,8 +227,9 @@ class RemindersAlarms(
 
     /**
      * Runs after every write that changed something (spec, "The rule", the
-     * table of changes), and after a restore. A reminder with a new date,
-     * time or repeat, a deleted one, and one that a restore took, lose
+     * table of changes), after a restore, and after a fetch of sync. A
+     * reminder with a new date, time or repeat, a deleted one, one that a
+     * restore took, and one that sync took and the entries follow, lose
      * their notification. The repository has already written their
      * entries, with nothing on screen. Then the alarms move.
      *
@@ -307,7 +308,7 @@ class RemindersAlarms(
 
         /** The changes after which a reminder's notification goes. After a new title or Undo, it stays as it is. */
         private val LOSE_THEIR_NOTIFICATION =
-            setOf(ReminderChange.Kind.NEW_TIME, ReminderChange.Kind.DELETED, ReminderChange.Kind.RESTORED)
+            setOf(ReminderChange.Kind.NEW_TIME, ReminderChange.Kind.DELETED, ReminderChange.Kind.RESTORED, ReminderChange.Kind.SYNCED)
 
         /** A reminder shown more than this long after its moment is late (spec, "Words used on this page"). */
         private const val LATE_MILLIS = 60_000L

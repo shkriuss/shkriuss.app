@@ -23,6 +23,7 @@ import app.shkriuss.feature.reminders.R
 import app.shkriuss.feature.reminders.Repeat
 import app.shkriuss.feature.reminders.Schedule
 import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -216,6 +217,9 @@ class RemindersBackupScreensTest {
         // As a new phone with the same recovery words: the database starts empty.
         (testApp as NotifyingRemindersApp).startOnAPhoneWithNoData()
         assertEquals(emptyList<String>(), titles())
+        // Sync is on: a restore pokes the Sync app, which sends the restored records. Turning it on pokes once.
+        runBlocking { testApp.test.services.sync.setOn(true) }
+        val pokes = testApp.test.syncApp.pokes
         openSettings()
 
         compose.tap(R.string.reminders_restore_backup)
@@ -236,6 +240,7 @@ class RemindersBackupScreensTest {
         compose.tap(R.string.reminders_ok)
         assertNotShown(words(R.string.reminders_restored_title))
         assertEquals(listOf("Gym", "Pills"), titles())
+        compose.waitUntil(5_000) { pokes.get() == 2 }
         // Upcoming shows them at once: its list reads the database through a flow.
         compose.tap(R.string.reminders_upcoming)
         compose.waitForText("Pills")

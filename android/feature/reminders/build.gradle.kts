@@ -34,6 +34,11 @@ dependencies {
     // moment the recovery key is first needed (ADR 0035). It comes after
     // core/design, as in the build files of the apps.
     implementation(project(":core:security"))
+    // Sync: the seven sync_ tables of reminders.db, Reminders' records for
+    // sync (RemindersSyncContent), and the section "Sync" of Settings, the
+    // same in every app that syncs. It comes after core/security, as in the
+    // build files of the apps.
+    implementation(project(":core:sync-client"))
     implementation(libs.activity.compose)
 
     testImplementation(project(":core:testing"))

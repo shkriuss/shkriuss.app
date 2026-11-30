@@ -45,6 +45,15 @@ data class ReminderChange(
 
         /** Taken from a backup. It counts from the moment of the restore: no snooze, and its notification goes. */
         RESTORED,
+
+        /**
+         * Taken from sync, from another phone: new here, back after a
+         * delete, a new date, time or repeat, or deleted. It counts from
+         * the moment this phone took it, with no snooze, or it is gone. Its
+         * notification goes either way. Sync itself wrote it, so the Sync
+         * app is not poked.
+         */
+        SYNCED,
     }
 }
 
@@ -277,6 +286,32 @@ class RemindersRepository(
             }
         }
         onChange(ReminderChange(ReminderChange.Kind.RESTORED, ids))
+    }
+
+    /**
+     * Runs after the last page of a fetch of sync, with the reminders that
+     * the entries must follow, [taken], as sync took them
+     * (docs/apps/reminders/spec.md, "Every phone reminds"). Sync wrote them
+     * past this repository. One that counts from now gets the current
+     * minute of [now] as its mark: its snooze ends, and its notification
+     * goes. One that came deleted loses its entries, as a delete does. Then
+     * the notifications follow, also when sync took none. Like every write
+     * here, it runs to its end once it has begun.
+     */
+    suspend fun afterSync(taken: List<SyncedReminder>, now: ClockReading = time.reading()) =
+        withContext(NonCancellable) { afterSyncWhole(taken.distinctBy { it.id }, now) }
+
+    private suspend fun afterSyncWhole(taken: List<SyncedReminder>, now: ClockReading) {
+        val counting = taken.filter { !it.row.record.isDeleted && it.countsFromNow }.mapTo(HashSet()) { it.id }
+        val ids = taken.filter { it.id in counting || it.row.record.isDeleted }.map { it.id }
+        if (ids.isNotEmpty()) {
+            withContext(work) {
+                turns.withLock {
+                    book.update(ids) { id, _ -> if (id in counting) ReminderEntry(mark = now.currentMinute) else ReminderEntry() }
+                }
+            }
+        }
+        onChange(ReminderChange(ReminderChange.Kind.SYNCED, ids))
     }
 
     /** The reminders [ids] count from the current minute of [now]: that is their mark, with no snooze and nothing on screen. */
