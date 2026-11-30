@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -33,7 +37,10 @@ import androidx.compose.ui.unit.offset
  *
  * [title] is in the headline style, and TalkBack reads it as a heading.
  * Long titles wrap, so nothing is cut off at large font sizes; the bar
- * grows taller. Pass [onBack] for the Back button, which TalkBack reads as
+ * grows taller, up to two fifths of the window's height. A title longer
+ * than that, such as a file's name of 255 letters at a large font size,
+ * scrolls in its place, so the screen under it keeps the rest of the
+ * window. TalkBack reads it whole. Pass [onBack] for the Back button, which TalkBack reads as
  * "Back". Each of [actions] is an icon button that TalkBack reads by its
  * label. Use at most three; an action that needs words belongs in the
  * content as a button. Actions needed now and then go in [menuItems]: they
@@ -73,6 +80,7 @@ fun ShkTopBar(
             // Without a button beside it, the title moves in to the
             // margin. Beside a button it starts where the button's touch
             // target ends, 12dp from its icon.
+            val mostTitleHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * TITLE_SHARE
             ShkText(
                 text = title,
                 style = ShkTextStyle.Headline,
@@ -82,6 +90,8 @@ fun ShkTopBar(
                         start = if (onBack == null) IconReach else 0.dp,
                         end = if (buttonsAtEnd) 0.dp else IconReach,
                     )
+                    .heightIn(max = mostTitleHeight)
+                    .verticalScroll(rememberScrollState())
                     .padding(vertical = ShkSpacing.Medium)
                     .semantics { heading() },
             )
@@ -152,6 +162,9 @@ class ShkTopBarAction(
 
 /** The smallest height of a top bar, as in Material 3. */
 private val TopBarMinHeight = 64.dp
+
+/** The share of the window's height that a title may take before it scrolls in its place. */
+private const val TITLE_SHARE = 0.4f
 
 /**
  * How far the touch target of an icon button reaches past its 24dp icon,

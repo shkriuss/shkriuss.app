@@ -3,6 +3,7 @@ package app.shkriuss.core.design
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -16,10 +17,12 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -52,6 +55,8 @@ import org.robolectric.annotation.GraphicsMode
  *   wide margin.
  * - A long title wraps between the buttons, is not cut, and makes the bar
  *   taller. The buttons stay centred on it.
+ * - A title taller than two fifths of the window scrolls in that place,
+ *   and TalkBack still gets it whole.
  *
  * The screen is the tablet of the screenshot tests, so bars can be given
  * a narrow and a wide space at once. Graphics run natively, so text is
@@ -186,6 +191,22 @@ class ShkTopBarTest(private val fontScale: Float) {
         }
     }
 
+    @Test
+    @Config(qualifiers = "w320dp-h480dp")
+    fun aTitleTallerThanTwoFifthsOfTheWindowScrollsThereAndTheScreenKeepsTheRest() {
+        show {
+            Box(Modifier.fillMaxSize().testTag(NARROW)) {
+                ShkTopBar(title = NAME_OF_255, onBack = {}, menuItems = listOf(ShkMenuItem(text = ADD, onClick = {})))
+            }
+        }
+
+        val window = bounds(NARROW)
+        val title = compose.onNode(hasText(NAME_OF_255)).assert(isHeading()).fetchSemanticsNode()
+        assertTrue("Two fifths of the window at most: ${title.boundsInRoot}", title.boundsInRoot.height <= window.height * 0.4f + 1f)
+        compose.onNode(hasText(NAME_OF_255) and hasScrollAction()).assertExists()
+        compose.onNode(hasContentDescription(BACK)).assertIsDisplayed()
+    }
+
     /** Draws [content] in the theme. A test calls it once. */
     private fun show(content: @Composable () -> Unit) {
         compose.setContent { ShkTheme { content() } }
@@ -218,6 +239,9 @@ class ShkTopBarTest(private val fontScale: Float) {
         private const val NARROW = "narrow"
         private const val TITLE = "Notes"
         private const val LONG_TITLE = "Ideas for the week in the mountains next summer"
+
+        /** A file's name of 255 wide letters, the longest Notes allows. */
+        private val NAME_OF_255 = "W".repeat(251) + ".png"
         private const val BACK = "Back"
         private const val SEARCH = "Search"
         private const val ADD = "New note"

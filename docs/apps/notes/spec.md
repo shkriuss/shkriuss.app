@@ -169,7 +169,9 @@ no account and no network, and encrypts every file.
 ### The image view
 
 1. It takes the place of the note, in the same pane. Top bar: Back, the
-   file's name, and a menu with **Save a copy** and **Remove**.
+   file's name, and a menu with **Save a copy** and **Remove**. A name
+   taller than two fifths of the window, as 255 letters at a large font
+   size, scrolls in its place, so the image keeps the rest.
    **Remove** goes back to the note, with the snackbar "File removed"
    and **Undo**.
 2. The image fits the pane. Pinch to zoom from 1× to 5×, drag to move it

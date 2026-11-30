@@ -554,6 +554,13 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("ImageView", config)
     }
 
+    /** An image whose name has 255 letters: the name takes at most two fifths of the window and scrolls there; the image keeps the rest. */
+    @Test
+    fun theImageViewOfAnImageWithTheLongestName() {
+        openTheImageView(LONGEST_NAME)
+        compose.captureWholeScreen("ImageViewLongName", config)
+    }
+
     /** The image view after a double tap, at 2.5×: the image stays in its pane, under the top bar. */
     @Test
     fun theImageViewZoomedIn() {
@@ -587,14 +594,14 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     /** Opens the image view of an image added to Trip, and gives the image. */
-    private fun openTheImageView(): SemanticsNodeInteraction {
+    private fun openTheImageView(name: String = "ticket.png"): SemanticsNodeInteraction {
         val trip = seedNotes()
         start()
-        compose.addFiles(trip, BytesPick("ticket.png", "image/png", pngBytes(IMAGE_WIDTH, IMAGE_HEIGHT)))
+        compose.addFiles(trip, BytesPick(name, "image/png", pngBytes(IMAGE_WIDTH, IMAGE_HEIGHT)))
         openNote("Trip")
-        compose.waitFor(hasContentDescription("ticket.png, image", substring = true))
-        compose.tap(rowMatcher("ticket.png"))
-        val image = hasContentDescription("ticket.png") and !hasContentDescription(",", substring = true)
+        compose.waitFor(hasContentDescription("$name, image", substring = true))
+        compose.tap(rowMatcher(name))
+        val image = hasContentDescription(name) and !hasContentDescription(",", substring = true)
         compose.waitFor(image)
         return compose.onNode(image)
     }
@@ -1123,6 +1130,9 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         private const val TOO_LONG_TEXT = 100_001
         private const val CUT_STREAM = 100
         private const val IMAGE_WIDTH = 600
+
+        /** The longest name Notes allows, 255 letters, of wide ones. */
+        private val LONGEST_NAME = "W".repeat(251) + ".png"
         private const val IMAGE_HEIGHT = 400
 
         @JvmStatic
