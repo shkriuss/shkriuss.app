@@ -17,6 +17,22 @@ again with search. Its specification is
   you confirm with your fingerprint or screen lock; if not, you enter
   the 24 words of its own key. Sync gets no keys of Notes and never the
   words.
+- **Sync**, with the Sync app of shkriuss.app, which is not released
+  yet. In Settings, **Sync with your server** sends your notes, sealed
+  with your recovery key, and your files, still encrypted with their own
+  keys, through the Sync app to your own server, and takes in what your
+  other phones sent. It is off at first. Turning it on asks for the
+  recovery key first if Notes has none. A line under the switch says
+  where sync stands, such as "Synced today at 14:05.", "Files wait for
+  Wi-Fi." or what to do, and **Open Sync** opens the Sync app. A deleted
+  note or file goes only once its **Undo** has ended, already cleared.
+  An open note shows a change from another phone at once, unless you
+  typed something that is not saved yet. Notes asks Sync to run when a
+  note closes, not while you type. Notes still has no network
+  permission: the Sync app carries what syncs.
+- A file of a deleted note is now deleted with the time of its note,
+  not the time of the moment it is cleared, so that a file another phone
+  adds later is never lost to it.
 
 ## 1.0.0 (2026-11-26)
 

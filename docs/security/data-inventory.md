@@ -523,7 +523,8 @@ hold no user data.
 
 On Notes' screens you write, change and delete notes, and add and
 remove files through Android's file picker. It stores them as below,
-and makes and restores backups. It shows no notification. When it
+makes and restores backups, and syncs through the Sync app while sync
+is on. It shows no notification. When it
 starts, it sweeps: it wipes what is still deleted and removes the
 streams that no file needs.
 
@@ -534,8 +535,9 @@ Android Keystore holds.
 
 | What | Where | What it holds | In a backup |
 |---|---|---|---|
-| The database `notes.db` | Notes' database folder | Two record tables ([spec.md](../apps/notes/spec.md#data)). `note`, one row per note: its title, its text with its marks, whether it is pinned, and how many times a file of it was added, removed or brought back. `attachment`, one row per file: the random ID of its note, the file's name and type as the picker gave them, its size, and its file key, wrapped by the `file-key` keyset. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. **Text: the titles and texts of notes, and the names of files.** | `note` and `attachment`: yes, deleted rows too, in their wiped form. The change numbers and `change_counter`: no |
+| The database `notes.db` | Notes' database folder | Two record tables ([spec.md](../apps/notes/spec.md#data)). `note`, one row per note: its title, its text with its marks, whether it is pinned, and how many times a file of it was added, removed or brought back. `attachment`, one row per file: the random ID of its note, the file's name and type as the picker gave them, its size, and its file key, wrapped by the `file-key` keyset. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water ([spec.md](../apps/notes/spec.md#sync)): numbers, times, random IDs and the SHA-256 of streams only. **Text: the titles and texts of notes, and the names of files.** | `note` and `attachment`: yes, deleted rows too, in their wiped form, except a file whose note is not on the phone. The change numbers, `change_counter` and the `sync_` tables: no |
 | The streams of the files, `attachments/` | Notes' no-backup folder | One file per attached file, named by the random ID of its record: the file's bytes, **encrypted** with its own random key ([crypto-design.md](crypto-design.md#file-keys)). While a file is added, `<id>.part`, deleted at every start. | Yes, byte for byte, still encrypted: the streams of the files that are not deleted, are on the phone and have the right length |
+| The fetch folder, `shk-sync-fetch/` | Notes' no-backup folder | Only while sync fetches a file: the bytes of its stream that came, still **encrypted** with the file's own key, named by the file's random ID. Once whole and checked, the stream moves into `attachments/`; one that does not fit is deleted ([spec.md](../apps/notes/spec.md#streams)). | No |
 | The preferences file `app.shkriuss.core.security` | Notes' preferences folder | Two settings of the app lock: `lock-after` (when it locks) and `block-screenshots` ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Notes offers no choice about the text of notifications, so it never writes `notification-text`. Whether the app lock is on is not a setting in this file. It is which hardware key wraps the `file-key` keyset. | No |
 | Key files, `shk-keys/` | Notes' no-backup folder | Before the recovery key: `file-key`, one random key that exists only on this phone, made at the first file. With the recovery key: `record`, `backup` and `file-key`, each wrapped by a hardware key, and `file-key-old` until every file key is sealed again ([spec.md](../apps/notes/spec.md#before-the-recovery-key-the-file-key-move)). `recovery`, the recovery key, only if the phone keeps it, wrapped by a key that needs the system prompt for every use ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
 | Set-aside key files, `shk-keys-set-aside/` | Notes' no-backup folder | A copy of a keyset file that could not be read, kept before the file is written again. Still wrapped. | No |
@@ -622,6 +624,34 @@ app. Notes asks it not to learn them
    says only whether Notes keeps the recovery key now, and the short
    name of the key its keys come from, to such an app and to the Sync
    app. Notes takes its own keys from a keeper the same way.
+5. **Sealed records and streams to the Sync app**, only while **Sync
+   with your server** is on ([spec.md](../apps/notes/spec.md#sync)),
+   through Notes' courier provider, as in Water, and only to the Sync
+   app of the suite signed with exactly Notes' own current certificate
+   ([permissions.md](permissions.md#apps-that-use-coresync-client)).
+   - What goes: each record of `note` and `attachment`, deleted ones
+     only in their wiped form, with titles, texts, file names, types,
+     sizes and wrapped file keys, sealed with Notes' record key, which
+     comes from the recovery key. A file's record also holds the length
+     and the SHA-256 of its stream. In the clear beside it: its record
+     ID, and the number of records in a batch. Its length is in the
+     clear too: it gives away how long a note's title and text are in
+     bytes ([threat-model.md](threat-model.md#the-sync-server), point
+     1). Then the stream of each file that is not deleted, byte for
+     byte as stored, still encrypted with the file's own key, whose
+     length gives away the file's size. Also Notes' sync status, as
+     Water's. Never a key, the recovery key, a record or a file in the
+     clear.
+   - What comes in: sealed records of `note` and `attachment`, which
+     Notes opens and checks as a restore does, and the streams of the
+     files it lists, which it checks against their length and SHA-256
+     before they move in.
+   - Notes pokes the Sync app after each change of its own while sync
+     is on, but not after each save while a note is open: once when the
+     note closes or Notes leaves the screen. It asks the Sync app for its
+     `state` each time Notes comes to the front, as Water does.
+   - The Sync app carries them to the user's own server
+     ([Sync](#sync-appshkriusssync)).
 
 Notes has no network permission and shows no notification. Android
 backup and device transfer are off. It writes no file outside its
@@ -637,6 +667,10 @@ you copy goes to the clipboard.
   Uninstalling Notes does the same.
 - Backup files and copies stay where you put them. Delete them there.
 - Without the recovery words, nobody can open those backups.
+- With sync on, your notes and files stay on your server and on your
+  other phones; deleted ones only as wiped deletion markers. Delete them
+  there, or close the server from the Sync app
+  ([privacy.md](../user/privacy.md#sync-later), point 6).
 
 ## Sync (`app.shkriuss.sync`)
 
