@@ -68,10 +68,8 @@ class RemindersSyncContentTest {
             book,
             work = Dispatchers.Unconfined,
             // As RemindersServices does: a write of the app's own that moved the entries forgets what sync kept.
-            onChange = {
-                changes += it
-                if (it.movesEntries) content.forget(it.ids)
-            },
+            entriesMoved = { content.forget(it) },
+            onChange = { changes += it },
         )
 
         /** What the step after a fetch gives on; a test may make it fail. */
@@ -370,6 +368,23 @@ class RemindersSyncContentTest {
         tablet.content.afterImport()
 
         assertEquals("the step leaves the entry that the edits made", ownEntry, tablet.book.entryOf(pills.id))
+    }
+
+    @Test
+    fun aStepAfterAPageNeverThrowsForTheCommittedPage() = runBlocking<Unit> {
+        val tablet = phone("tablet")
+        val pills = checkNotNull(tablet.repository.add("Pills", pills()))
+        val stored = checkNotNull(tablet.database.reminders().find(pills.id)).copy(changeNumber = 0)
+        tablet.takeOne(stored.copy(record = stored.record.copy(updatedAt = stored.record.updatedAt + 1), minuteOfDay = 10 * 60))
+
+        // A failure that is not the database's, as when a notification cannot be taken away.
+        tablet.afterFetch = { _, _ -> error("the notification shade failed") }
+        tablet.content.afterPage()
+
+        tablet.afterFetch = { taken, written -> tablet.repository.afterSync(taken, written = written) }
+        clock.setTo(monday(9, 5))
+        tablet.content.afterImport()
+        assertEquals("what came before the failure is still followed", ReminderEntry(mark = monday(9, 5)), tablet.book.entryOf(pills.id))
     }
 
     @Test

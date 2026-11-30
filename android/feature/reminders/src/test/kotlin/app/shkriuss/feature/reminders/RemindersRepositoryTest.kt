@@ -268,9 +268,32 @@ class RemindersRepositoryTest {
     }
 
     @Test
-    fun everyWriteOfTheAppsOwnButANewTitleMovesTheEntries() {
-        val moving = ReminderChange.Kind.entries.filter { ReminderChange(it, emptyList()).movesEntries }
-        assertEquals(ReminderChange.Kind.entries - ReminderChange.Kind.NEW_TITLE - ReminderChange.Kind.SYNCED, moving)
+    fun everyWriteThatMovesEntriesSaysSoWhileItStillHoldsTheirLock() = runBlocking {
+        val turns = Mutex()
+        val moved = mutableListOf<String>()
+        val own = RemindersRepository(
+            database,
+            clock,
+            TestIdSource(),
+            RemindersTime(clock) { UTC },
+            book,
+            turns,
+            Dispatchers.Unconfined,
+            entriesMoved = { ids ->
+                assertTrue("said while the lock of the entries is held", turns.isLocked)
+                moved += ids
+            },
+        )
+        val pills = checkNotNull(own.add("Pills", pills()))
+        val gym = checkNotNull(own.add("Gym", gym()))
+        own.changeTitle(pills.id, "Vitamins")
+        assertEquals("a new title alone moves no entry", listOf(pills.id, gym.id), moved)
+
+        own.change(pills.id, "Vitamins", schedule(Repeat.DAILY, MONDAY, 10))
+        own.delete(listOf(pills.id))
+        own.bringBack(listOf(pills.id))
+        own.afterRestore(rows(gym.id))
+        assertEquals(listOf(pills.id, gym.id, pills.id, pills.id, pills.id, gym.id), moved)
     }
 
     @Test

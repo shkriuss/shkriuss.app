@@ -82,9 +82,17 @@ class RemindersServices(
      * "Pokes").
      */
     val repository: RemindersRepository =
-        RemindersRepository(database, clock, ids, time, book, turns, work) { change ->
+        RemindersRepository(
+            database,
+            clock,
+            ids,
+            time,
+            book,
+            turns,
+            work,
             // A write of its own moved the entries: what sync kept of these reminders is followed no more.
-            if (change.movesEntries) syncContent.forget(change.ids)
+            entriesMoved = { moved -> syncContent.forget(moved) },
+        ) { change ->
             alarms.afterChange(change)
             if (change.pokesSync) sync.poke()
         }

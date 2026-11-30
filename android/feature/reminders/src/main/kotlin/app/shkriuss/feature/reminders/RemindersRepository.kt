@@ -33,15 +33,6 @@ data class ReminderChange(
      */
     val pokesSync: Boolean get() = kind != Kind.SYNCED
 
-    /**
-     * True if a write of the app's own moved the entries of [ids]: a new
-     * reminder, a new date, time or repeat, a delete, **Undo** or a
-     * restore. Then what sync kept of them must not be followed any more
-     * (docs/apps/reminders/spec.md, "Every phone reminds", point 4), even
-     * where a later edit brings back the date and time that came.
-     */
-    val movesEntries: Boolean get() = kind != Kind.SYNCED && kind != Kind.NEW_TITLE
-
     /** The writes of docs/apps/reminders/spec.md, "The rule", the table of changes. */
     enum class Kind {
         /** A new reminder. It counts from the minute it was saved. */
@@ -107,6 +98,15 @@ class RemindersRepository(
     private val book: ReminderBook,
     private val turns: Mutex = Mutex(),
     private val work: CoroutineContext = Dispatchers.IO,
+    /**
+     * Runs while a write of the app's own still holds [turns], right after
+     * it moved the entries of the reminders it names: a new reminder, a
+     * new date, time or repeat, a delete, **Undo**, **Delete all** or a
+     * restore. Sync forgets there what it kept of them, before any step
+     * after a page can take the lock (docs/apps/reminders/spec.md, "Every
+     * phone reminds", point 4).
+     */
+    private val entriesMoved: (ids: Collection<String>) -> Unit = {},
     private val onChange: suspend (ReminderChange) -> Unit = {},
 ) {
     private val reminders = database.reminders()
@@ -222,7 +222,12 @@ class RemindersRepository(
         val deleted = database.withWriteTransaction { ids.distinct().mapNotNull { writer.markDeleted(it) } }
         if (deleted.isEmpty()) return emptyList()
         val deletedIds = deleted.map { it.record.id }
-        withContext(work) { turns.withLock { book.remove(deletedIds) } }
+        withContext(work) {
+            turns.withLock {
+                book.remove(deletedIds)
+                entriesMoved(deletedIds)
+            }
+        }
         onChange(ReminderChange(ReminderChange.Kind.DELETED, deletedIds))
         return deleted.map(::reminderOf)
     }
@@ -250,6 +255,7 @@ class RemindersRepository(
                         .mapNotNull { writer.markDeleted(it.record.id) }
                 }
                 book.remove(marked.map { it.record.id })
+                entriesMoved(marked.map { it.record.id })
                 marked
             }
         }
@@ -298,6 +304,7 @@ class RemindersRepository(
             withContext(work) {
                 turns.withLock {
                     book.update(ids) { id, _ -> if (id in live) ReminderEntry(mark = now.currentMinute) else ReminderEntry() }
+                    entriesMoved(ids)
                 }
             }
         }
@@ -340,7 +347,10 @@ class RemindersRepository(
 
     /** The reminders [ids] count from the current minute of [now]: that is their mark, with no snooze and nothing on screen. */
     private suspend fun countFrom(now: ClockReading, ids: List<String>) = withContext(work) {
-        turns.withLock { book.update(ids) { _, _ -> ReminderEntry(mark = now.currentMinute) } }
+        turns.withLock {
+            book.update(ids) { _, _ -> ReminderEntry(mark = now.currentMinute) }
+            entriesMoved(ids)
+        }
     }
 
     private fun requireStored(title: String?, schedule: Schedule) {

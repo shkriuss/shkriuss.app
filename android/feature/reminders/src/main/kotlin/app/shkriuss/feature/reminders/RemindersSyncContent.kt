@@ -1,6 +1,5 @@
 package app.shkriuss.feature.reminders
 
-import android.database.SQLException
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
@@ -15,6 +14,7 @@ import app.shkriuss.feature.reminders.data.ReminderEntity
 import app.shkriuss.feature.reminders.data.RemindersDatabase
 import java.io.File
 import java.io.InputStream
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * A reminder that sync took from another phone, as it took it ([row], with
@@ -137,10 +137,10 @@ class RemindersSyncContent(
 
     /**
      * Forgets what was kept for [ids]: a write of the app's own moved
-     * their entries since ([ReminderChange.movesEntries]), so the step
-     * after a page must not follow them, even where the stored version
-     * looks as it came again, as after a new time and the old one back,
-     * or a delete and **Undo**.
+     * their entries since, while it held the lock of the entries, so the
+     * step after a page must not follow them, even where the stored
+     * version looks as it came again, as after a new time and the old one
+     * back, or a delete and **Undo**.
      */
     fun forget(ids: Collection<String>) {
         synchronized(taken) { ids.forEach { taken.remove(it) } }
@@ -166,15 +166,21 @@ class RemindersSyncContent(
     /**
      * After a page is written: the entries and the notifications follow
      * what it brought, so that no alarm runs on a new time with an old
-     * mark until the last page. If the database cannot be read now, what
-     * was kept stays kept, for the next page or [afterImport].
+     * mark until the last page. It never throws, as [SyncContent.afterPage]
+     * asks: the page is written already. If it fails before the entries
+     * are written, as when the database cannot be read now, what was kept
+     * stays kept, for the next page or [afterImport]; if it fails after,
+     * as when a notification cannot be taken away, the next start's
+     * review and the next change let the notifications follow.
      */
     override suspend fun afterPage() {
         if (synchronized(taken) { taken.isEmpty() }) return
         try {
             follow()
-        } catch (_: SQLException) {
-            // Kept: the next page or the step after the last page follows it.
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Kept, or already written: the next page or the step after the last page does what is left.
         }
     }
 
