@@ -22,6 +22,7 @@ import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.feature.tasks.R
 import app.shkriuss.feature.tasks.Due
 import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -217,6 +218,9 @@ class TasksBackupScreensTest {
         // As a new phone with the same recovery words: the database starts empty.
         (testApp as NotifyingTasksApp).startOnAPhoneWithNoData()
         assertEquals(emptyList<String>(), titles())
+        // Sync is on: a restore pokes the Sync app, which sends the restored records. Turning it on pokes once.
+        runBlocking { testApp.test.services.sync.setOn(true) }
+        val pokes = testApp.test.syncApp.pokes
         openSettings()
 
         compose.tap(R.string.tasks_restore_backup)
@@ -238,6 +242,7 @@ class TasksBackupScreensTest {
         assertNotShown(words(R.string.tasks_restored_title))
         assertEquals(listOf("Gym", "Pills"), titles())
         assertEquals(listOf("Home"), storedLists().map { it.name })
+        compose.waitUntil(5_000) { pokes.get() == 2 }
         // Today and Lists show them at once: they read the database through a flow.
         compose.tap(R.string.tasks_today)
         compose.waitFor(rowMatcher("Pills"))

@@ -9,6 +9,12 @@ import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.notify.Notify
+import app.shkriuss.core.sync.AndroidSyncApp
+import app.shkriuss.core.sync.CourierAnswers
+import app.shkriuss.core.sync.DataAppSync
+import app.shkriuss.core.sync.SyncApp
+import app.shkriuss.core.sync.SyncClient
+import app.shkriuss.core.sync.SyncKeys
 import app.shkriuss.feature.tasks.data.TasksDatabase
 import java.io.File
 import java.time.ZoneId
@@ -22,17 +28,19 @@ import kotlinx.coroutines.sync.Mutex
 /**
  * Everything of Tasks that lives as long as the app: its database, the
  * phone's clock and time zone, the clock for the screens, the phone-only
- * entries, the repository on them, the reminders, and backup and
- * restore. The app class builds one, calls [start] when the app starts,
+ * entries, the repository on them, the reminders, backup and restore,
+ * and sync. The app class builds one, calls [start] when the app starts,
  * and hands it out through [TasksHost]. Nothing here is found by a
  * lookup: the ViewModels get what they need through their constructors.
  *
  * [open] is the screen a tap on a notification opens. [notify] gives the
  * app's one `Notify`, which the app class builds with [alarms], so it is
  * read only when a notification needs it. [crypto] is the app's one
- * `ShkCrypto`, made with [APP_NAME]: its backup keys lock a backup.
- * [work] runs the work on the phone-only file, and the reads of the keys,
- * off the main thread. Tests pass their own, and a [zone] they control.
+ * `ShkCrypto`, made with [APP_NAME]: its backup keys lock a backup, and
+ * its record keys seal what syncs. [syncApp] is the Sync app on this
+ * phone. [work] runs the work on the phone-only file, the reads of the
+ * keys and the calls of the Sync app, off the main thread. Tests pass
+ * their own, and a [zone] they control.
  */
 class TasksServices(
     context: Context,
@@ -45,6 +53,7 @@ class TasksServices(
     crypto: ShkCrypto,
     zone: () -> ZoneId = ZoneId::systemDefault,
     work: CoroutineContext = Dispatchers.IO,
+    syncApp: SyncApp = AndroidSyncApp(context),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + work)
 
@@ -66,9 +75,29 @@ class TasksServices(
     /** What this phone remembers of each task: its mark, its snooze, its notification on screen, and the reminder number of all three. */
     private val book = TaskBook.of(context)
 
-    /** The lists and tasks, and the phone-only entries that each write changes. After every change, the notifications follow. */
+    /**
+     * The lists and tasks, and the phone-only entries that each write
+     * changes. After every change of a task, the notifications follow,
+     * and after every write of a list or a task, the Sync app is poked,
+     * but not for what sync itself took (docs/apps/tasks/spec.md,
+     * "Pokes").
+     */
     val repository: TasksRepository =
-        TasksRepository(database, clock, ids, time, book, turns, work) { change -> alarms.afterChange(change) }
+        TasksRepository(
+            database,
+            clock,
+            ids,
+            time,
+            book,
+            turns,
+            work,
+            // A write of its own moved the entries: what sync kept of these tasks is followed no more.
+            entriesMoved = { moved -> syncContent.forget(moved) },
+            listsChanged = { sync.poke() },
+        ) { change ->
+            alarms.afterChange(change)
+            if (change.pokesSync) sync.poke()
+        }
 
     /** The reminders: the app's `AlarmSource`, `AlarmHandler`, `ButtonHandler` and `ShownReview`. */
     val alarms: TasksAlarms = TasksAlarms(context, repository, time, book, turns, open, notify, work)
@@ -95,6 +124,29 @@ class TasksServices(
     )
 
     /**
+     * Sync in Tasks: its state in the `sync_` tables of [database], its
+     * records sealed with the record keys of [crypto]. After each page of a
+     * fetch the entries and the notifications follow what came
+     * (docs/apps/tasks/spec.md, "Every phone reminds").
+     */
+    private val syncContent = TasksSyncContent(database, clock, ids) { taken, written -> repository.afterSync(taken, written = written) }
+
+    private val syncClient = SyncClient(
+        database,
+        syncContent,
+        SyncKeys.ofSealer(crypto.records),
+        clock,
+        // Tasks fetches no streams, so nothing is ever written here. In the no-backup files folder, as sync's state.
+        File(context.noBackupFilesDir, FETCH_FOLDER),
+    )
+
+    /** The answers of Tasks' courier provider to the Sync app. */
+    val courier: CourierAnswers = CourierAnswers(syncClient)
+
+    /** The Sync section of Settings, and the pokes. */
+    val sync: DataAppSync = DataAppSync(syncClient, syncApp, scope, work, clock, zone)
+
+    /**
      * Call once in the app class's `onCreate`. It calls `Backups.start()`,
      * which empties what a restore left behind when the app stopped in the
      * middle of it. Then, off the main thread, it finishes a pending move
@@ -112,6 +164,9 @@ class TasksServices(
 
         /** The folder a restore puts a backup aside in, until the whole of it was checked. Only `Backups` uses it. */
         private const val STAGING_FOLDER = "shk-restore"
+
+        /** The folder where sync would put a stream while it is fetched. Tasks has none, so it stays empty. */
+        private const val FETCH_FOLDER = "shk-sync-fetch"
     }
 }
 

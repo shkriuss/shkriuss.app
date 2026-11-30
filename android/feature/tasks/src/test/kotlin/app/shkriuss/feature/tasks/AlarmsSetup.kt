@@ -9,12 +9,15 @@ import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyHost
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.notify.fixtures.ShownNotification
+import app.shkriuss.core.sync.SyncApp
+import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.robolectric.RuntimeEnvironment
@@ -40,6 +43,9 @@ internal class AlarmsSetup(var zone: ZoneId = TBILISI) {
     private val ids = TestIdSource()
 
     /** The app's keys, on the stand-in for the Keystore. The app has no recovery key until a test gives it one. */
+    /** The Sync app on the phone of the test, which counts the pokes it got. */
+    val syncApp = CountingSyncApp()
+
     val keys = SoftwareKeysApp(File(app.filesDir, "shk-keys"), TasksServices.APP_NAME)
 
     /** What the app lock answers about the text of notifications. */
@@ -95,6 +101,7 @@ internal class AlarmsSetup(var zone: ZoneId = TBILISI) {
             crypto = keys.crypto,
             zone = { zone },
             work = Dispatchers.Unconfined,
+            syncApp = syncApp,
         )
 
     /** The phone's clock shows [local] in [zone]. */
@@ -144,3 +151,20 @@ internal const val DONE = 0
 
 /** The index of **Snooze 10 min** among the buttons of a notification. */
 internal const val SNOOZE = 1
+
+/** A Sync app that passes the check of the suite, gives no answer to `state`, and counts the pokes it got. */
+internal class CountingSyncApp : SyncApp {
+    /** How many pokes it got. */
+    val pokes = AtomicInteger()
+
+    override fun passes(): Boolean = true
+
+    override fun state(): SyncAppAnswer = SyncAppAnswer.NoAnswer
+
+    override fun poke(): Boolean {
+        pokes.incrementAndGet()
+        return true
+    }
+
+    override fun openIntent(): Intent? = null
+}

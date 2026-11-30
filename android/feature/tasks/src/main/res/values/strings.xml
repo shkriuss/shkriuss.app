@@ -175,6 +175,9 @@
     <string name="tasks_make_backup">Make a backup</string>
     <string name="tasks_restore_backup">Restore a backup</string>
 
+    <!-- The app's name in the words of the section Sync of core/sync-client: "Install the Sync app to sync Tasks." -->
+    <string name="tasks_sync_app_name">Tasks</string>
+
     <!-- Security, in Settings. Each row shows its state under its name. -->
     <string name="tasks_section_security">Security</string>
     <string name="tasks_recovery_key">Recovery key</string>

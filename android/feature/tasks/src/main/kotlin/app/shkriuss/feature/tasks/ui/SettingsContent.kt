@@ -12,22 +12,37 @@ import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
+import app.shkriuss.core.sync.SyncSectionContent
+import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.tasks.BackupViewModel
 import app.shkriuss.feature.tasks.R
 
 /**
  * Settings (docs/apps/tasks/spec.md, "As in Water and Reminders",
  * Settings screen): one column of items under section headers. Tasks has
- * no settings of its own. It shows only Backup and Security
+ * no settings of its own. It shows only Backup, Sync
+ * ([SyncSectionContent] of `core/sync-client`) and Security
  * ([BackupAndSecuritySections]), whose rows start [firstNeed], and About,
  * with [versionName], the version name of the installed app, such as
  * `1.0.0`, and Licences, which [onLicences] opens.
  */
 @Composable
-internal fun SettingsContent(backup: BackupViewModel, firstNeed: RecoveryKeyFirstNeedState, versionName: String, onLicences: () -> Unit) {
+internal fun SettingsContent(
+    backup: BackupViewModel,
+    sync: SyncSectionViewModel,
+    firstNeed: RecoveryKeyFirstNeedState,
+    versionName: String,
+    onLicences: () -> Unit,
+) {
     val keys by backup.state.collectAsState()
+    val syncSection by sync.state.collectAsState()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.tasks_settings)) }, scrollable = true) {
-        BackupAndSecuritySections(keys, firstNeed)
+        // The three sections show together, so that none comes in above a row a finger is on.
+        if (syncSection.loaded) {
+            BackupAndSecuritySections(keys, firstNeed) {
+                SyncSectionContent(syncSection, sync, firstNeed, stringResource(R.string.tasks_sync_app_name))
+            }
+        }
 
         ShkSectionHeader(stringResource(R.string.tasks_section_about))
         ShkListItem(headline = stringResource(R.string.tasks_version), supportingText = versionName)

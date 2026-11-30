@@ -22,6 +22,10 @@ import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.security.R as SecurityR
+import app.shkriuss.core.sync.R as SyncR
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.feature.tasks.Due
 import app.shkriuss.feature.tasks.R
@@ -39,6 +43,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.first
@@ -595,6 +600,40 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
     fun settingsAfterASetupThatStopped() {
         openSettings()
         compose.captureWholeScreen("SettingsSetupNotFinished", config)
+    }
+
+    // Sync.
+
+    @Test
+    fun settingsWithSyncOn() {
+        syncOn(SyncAppAnswer.Answered(SyncAppState(true, THE_TIME.minusHours(2).toInstant(ZoneOffset.UTC).toEpochMilli(), SyncStop.NONE, 0, false)))
+        openSettings()
+        compose.waitForText(words(SyncR.string.appsync_synced, "today at 07:30"))
+        compose.captureWholeScreen("SettingsSyncOn", config)
+    }
+
+    @Test
+    fun settingsWithSyncOnAndNoSyncApp() {
+        syncOn(SyncAppAnswer.NotInstalled, passes = false)
+        openSettings()
+        compose.waitForText(words(SyncR.string.appsync_install, "Tasks"))
+        compose.captureWholeScreen("SettingsSyncNoSyncApp", config)
+    }
+
+    @Test
+    @Config(application = NewTasksApp::class)
+    fun theDialogWhenTheRecoveryKeyIsFirstNeededForSync() {
+        openSettings()
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SecurityR.string.sec_first_need_sync_text))
+        captureWindows("FirstNeedSync")
+    }
+
+    /** Sync is on in Tasks, and the Sync app [passes] the check and answers [answer]. */
+    private fun syncOn(answer: SyncAppAnswer, passes: Boolean = true) {
+        testApp.test.syncApp.answer = answer
+        testApp.test.syncApp.passes = passes
+        runBlocking { testApp.test.services.sync.setOn(true) }
     }
 
     /** With the owner's sentence about a recovery key made in another app. */

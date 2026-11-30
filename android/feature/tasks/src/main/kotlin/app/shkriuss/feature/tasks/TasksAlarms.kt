@@ -47,10 +47,10 @@ import kotlinx.coroutines.withContext
  *   say.
  * - As the [ShownReview], it removes at every start a notification that
  *   no longer fits its task.
- * - [afterChange] runs after every write of [repository]: it removes the
- *   notification of a task with a new due day, time or repeat, done,
- *   moved, opened again, deleted or brought back, and calls
- *   `notify.sync()`.
+ * - [afterChange] runs after every write of [repository], and after
+ *   each page of a fetch of sync: it removes the notification of a task
+ *   with a new due day, time or repeat, done, moved, opened again,
+ *   deleted, brought back, or taken from sync, and calls `notify.sync()`.
  *
  * The source, the handler, a press, the review and [afterChange] take
  * turns on [turns], the one lock that the repository's work on the
@@ -271,10 +271,11 @@ class TasksAlarms(
     /**
      * Runs after every write that changed something (spec, "Reminders of
      * a task", the table of changes). A task with a new due day, time or
-     * repeat, one done, moved, opened again, deleted, brought back or
-     * taken from a backup loses its notification. The repository has already written its entries,
-     * with nothing on screen. A new title or list only keeps it. Then the
-     * alarms move.
+     * repeat, one done, moved, opened again, deleted, brought back,
+     * taken from a backup, or taken from sync and followed by the entries,
+     * loses its notification. The repository has already written its
+     * entries, with nothing on screen. A new title or list only keeps it.
+     * Then the alarms move.
      *
      * The repository's write and this one take their turns apart, so the
      * handler can show a reminder between them. That newer notification
@@ -374,6 +375,7 @@ class TasksAlarms(
             TaskChange.Kind.DELETED,
             TaskChange.Kind.BROUGHT_BACK,
             TaskChange.Kind.RESTORED,
+            TaskChange.Kind.SYNCED,
         )
 
         /** A reminder shown more than this long after its moment is late (spec, "Words used on this page"). */
