@@ -201,6 +201,20 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun chunksOnlyToDeleteAreWorkButNoFileToMove() = runBlocking {
+        val (phone, _, id) = fileOnTheServer()
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.wipeFile(id)
+        phone.sendAll(comparison = false)
+
+        assertTrue("the chunks are to delete", phone.status().hasStreamsToMove)
+        assertEquals("but no file waits to be sent or fetched", false, phone.client.look().streamsToMove)
+        assertEquals(StreamWork.DELETE, listed(phone).single().work)
+        assertEquals("the same after the list", false, phone.client.look().streamsToMove)
+    }
+
+    @Test
     fun aFileTheAppBringsBackRightAfterTheImportKeepsItsStream() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         tablet.moveStreams()

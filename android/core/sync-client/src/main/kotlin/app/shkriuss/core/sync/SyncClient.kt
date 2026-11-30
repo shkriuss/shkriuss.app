@@ -229,6 +229,9 @@ class SyncClient(
             val begun = store.begin(call)
             val state = begun.state
             val on = state.isOn
+            val streamWork = if (on) store.streamWork() else StreamWorkFound.NONE
+            // The line of the app's Sync section counts only files to send or fetch: deletions go on any network.
+            streamsToMove = streamWork.moves
             SyncStatus(
                 courierVersion = SyncFormat.COURIER_VERSION,
                 dataVersion = content.dataVersion,
@@ -245,7 +248,7 @@ class SyncClient(
                 },
                 hasOrdinaryChanges = on && (store.countSend(SendKind.ORDINARY) > 0 || store.lastChangeNumber() > state.sendMark),
                 hasComparisonRecords = on && store.countSend(SendKind.COMPARISON) > 0,
-                hasStreamsToMove = (on && store.hasStreamWork()).also { streamsToMove = it },
+                hasStreamsToMove = streamWork.any,
                 wantsFetch = on && begun.keyState == KeyState.FOLLOW,
                 sendBlock = sendBlock(state, begun.keyState),
                 counts = SyncCounts(
@@ -428,7 +431,7 @@ class SyncClient(
         val writer = StreamListWriter(into)
         if (!on) return@withLock
         var afterId = ""
-        var any = false
+        var moves = false
         while (true) {
             val page = database.withWriteTransaction {
                 val store = SyncStore(this)
@@ -439,11 +442,11 @@ class SyncClient(
                 afterId = stream.fileId
                 listed(stream, work)?.let {
                     writer.write(it)
-                    any = true
+                    if (work != StreamWork.DELETE) moves = true
                 }
             }
         }
-        streamsToMove = any
+        streamsToMove = moves
     }
 
     /** `readStream`: the stored stream of [fileId], or null if the app does not want it sent. */
@@ -1059,15 +1062,20 @@ class SyncClient(
         return if (stream.hash != null && !wrongToday) StreamWork.FETCH else null
     }
 
-    /** True if some stream has work now. */
-    private suspend fun SyncStore.hasStreamWork(): Boolean {
+    /** Whether some stream has work now, and whether some has a file to send or fetch, not only chunks to delete. */
+    private suspend fun SyncStore.streamWork(): StreamWorkFound {
         var afterId = ""
+        var any = false
         while (true) {
             val page = streamPage(afterId, STREAM_PAGE)
-            if (page.isEmpty()) return false
+            if (page.isEmpty()) return StreamWorkFound(any, moves = false)
             page.forEach { stream ->
                 afterId = stream.fileId
-                if (workFor(stream) != null) return true
+                when (workFor(stream)) {
+                    null -> Unit
+                    StreamWork.DELETE -> any = true
+                    StreamWork.SEND, StreamWork.FETCH -> return StreamWorkFound(any = true, moves = true)
+                }
             }
         }
     }
@@ -1133,6 +1141,13 @@ private class FailureNoting(private val out: OutputStream, private val failed: (
             failed()
             throw failure
         }
+    }
+}
+
+/** What [SyncClient]'s look at the streams found: some work, and some file to send or fetch. */
+private class StreamWorkFound(val any: Boolean, val moves: Boolean) {
+    companion object {
+        val NONE = StreamWorkFound(any = false, moves = false)
     }
 }
 
