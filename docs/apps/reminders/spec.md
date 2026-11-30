@@ -525,9 +525,10 @@ reminder from another phone counts from the moment this phone takes it:
 | It is deleted | As a delete here: its notification, snooze and entries go. |
 | The same as stored, or a version that loses | Nothing. |
 
-1. "Now" is the moment the step after the page starts. The entries are
-   written, and the notifications go, with the one lock of the handler
-   and the presses. Then `notify.sync()` follows. After the last page of
+1. "Now" is the moment the step after the page starts. The check of
+   point 4 and the entries are done in one turn of the one lock of the
+   handler, the presses and the app's own writes, and then the
+   notifications go. Then `notify.sync()` follows. After the last page of
    a fetch it follows again, also when nothing changed
    ([How Reminders uses core/notify](#how-reminders-uses-corenotify)).
 2. Of several versions of one reminder in one fetch, it counts from now

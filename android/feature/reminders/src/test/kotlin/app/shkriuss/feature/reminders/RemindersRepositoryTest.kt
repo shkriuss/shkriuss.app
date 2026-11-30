@@ -2,6 +2,7 @@ package app.shkriuss.feature.reminders
 
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.reminders.data.ReminderEntity
 import app.shkriuss.feature.reminders.data.RemindersDatabase
@@ -14,6 +15,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -53,6 +55,9 @@ class RemindersRepositoryTest {
     private fun live() = runBlocking { repository.reminders().first() }
 
     private fun add(title: String = "Pills", schedule: Schedule = pills()) = runBlocking { checkNotNull(repository.add(title, schedule)) }
+
+    /** Writes as sync does, past the repository. */
+    private val syncWriter = RecordWriter(database, database.reminders(), clock, TestIdSource())
 
     /** The stored rows of [ids], in their order, as a restore hands on the reminders it wrote. */
     private fun rows(vararg ids: String): List<ReminderEntity> = runBlocking { ids.map { checkNotNull(database.reminders().find(it)) } }
@@ -276,14 +281,17 @@ class RemindersRepositoryTest {
         val own = ReminderEntry(mark = monday(9), snoozeMillis = 1L, showingMillis = 2L)
         book.update(listOf(pills.id, gym.id, bank.id)) { _, _ -> own }
         changes.clear()
-        val (newTime, newTitle, deleted) = rows(pills.id, gym.id, bank.id)
+        // What sync wrote: Pills and Gym as they are, and Call the bank deleted.
+        val (newTime, newTitle, live) = rows(pills.id, gym.id, bank.id)
+        val deleted = live.copy(record = live.record.copy(updatedAt = live.record.updatedAt + 1, deletedAt = live.record.updatedAt + 1), changeNumber = 0)
+        syncWriter.takeFromSync(deleted) { _, _ -> 0 }
 
         clock.setTo(monday(12, 0, 30))
         repository.afterSync(
             listOf(
                 SyncedReminder(newTime, countsFromNow = true),
                 SyncedReminder(newTitle, countsFromNow = false),
-                SyncedReminder(deleted.copy(record = deleted.record.copy(deletedAt = 1L)), countsFromNow = false),
+                SyncedReminder(deleted, countsFromNow = false),
             ),
         )
 
@@ -291,6 +299,28 @@ class RemindersRepositoryTest {
         assertEquals("a new title alone changes nothing", own, book.entryOf(gym.id))
         assertEquals("a deleted one keeps no entry", ReminderEntry(), book.entryOf(bank.id))
         assertEquals(listOf(ReminderChange(ReminderChange.Kind.SYNCED, listOf(pills.id, bank.id))), changes)
+    }
+
+    @Test
+    fun theStepAfterAPageChecksTheReminderOnlyOnceItHoldsTheLockOfTheEntries() = runBlocking {
+        val turns = Mutex()
+        val held = RemindersRepository(database, clock, TestIdSource(), RemindersTime(clock) { UTC }, book, turns, Dispatchers.Unconfined)
+        val pills = add()
+        val came = rows(pills.id).single()
+
+        // The step after a page waits for the lock, which a handler or a press holds now.
+        turns.lock()
+        val step = launch(Dispatchers.Default) { held.afterSync(listOf(SyncedReminder(came, countsFromNow = true))) }
+        Thread.sleep(200)
+        // Meanwhile the user gives Pills a new time here. Its write and its entry do not wait for that lock.
+        clock.setTo(monday(10))
+        repository.change(pills.id, "Pills", schedule(Repeat.DAILY, MONDAY, 11))
+        val afterTheEdit = book.entryOf(pills.id)
+        clock.setTo(monday(10, 30))
+        turns.unlock()
+        step.join()
+
+        assertEquals("the step saw the new time and left the entry of the edit", afterTheEdit, book.entryOf(pills.id))
     }
 
     @Test

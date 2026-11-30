@@ -298,25 +298,32 @@ class RemindersRepository(
     /**
      * Runs after each page of a fetch of sync, and after its last page,
      * with the reminders that the entries must follow, [taken], as sync
-     * took them
-     * (docs/apps/reminders/spec.md, "Every phone reminds"). Sync wrote them
-     * past this repository. One that counts from now gets the current
-     * minute of [now] as its mark: its snooze ends, and its notification
-     * goes. One that came deleted loses its entries, as a delete does. Then
-     * the notifications follow, also when sync took none. Like every write
-     * here, it runs to its end once it has begun.
+     * took them (docs/apps/reminders/spec.md, "Every phone reminds"). Sync
+     * wrote them past this repository. Each is followed only if it is
+     * still stored as it came ([SyncedReminder.isStoredAsItCame]), read
+     * while it holds [turns], so that no write of the app's own, no
+     * handler and no press comes between the check and the entries. One
+     * that counts from now gets the current minute of [now] as its mark:
+     * its snooze ends, and its notification goes. One that came deleted
+     * loses its entries, as a delete does. [written] runs once the entries
+     * are written. Then the notifications follow, also when sync took none.
+     * Like every write here, it runs to its end once it has begun; a read
+     * of the database that fails stops it before any entry is written.
      */
-    suspend fun afterSync(taken: List<SyncedReminder>, now: ClockReading = time.reading()) =
-        withContext(NonCancellable) { afterSyncWhole(taken.distinctBy { it.id }, now) }
+    suspend fun afterSync(taken: List<SyncedReminder>, now: ClockReading = time.reading(), written: () -> Unit = {}) =
+        withContext(NonCancellable) { afterSyncWhole(taken.distinctBy { it.id }, now, written) }
 
-    private suspend fun afterSyncWhole(taken: List<SyncedReminder>, now: ClockReading) {
-        val counting = taken.filter { !it.row.record.isDeleted && it.countsFromNow }.mapTo(HashSet()) { it.id }
-        val ids = taken.filter { it.id in counting || it.row.record.isDeleted }.map { it.id }
-        if (ids.isNotEmpty()) {
-            withContext(work) {
-                turns.withLock {
+    private suspend fun afterSyncWhole(taken: List<SyncedReminder>, now: ClockReading, written: () -> Unit) {
+        val ids = withContext(work) {
+            turns.withLock {
+                val still = taken.filter { it.isStoredAsItCame(reminders.find(it.id)) }
+                val counting = still.filter { !it.row.record.isDeleted && it.countsFromNow }.mapTo(HashSet()) { it.id }
+                val ids = still.filter { it.id in counting || it.row.record.isDeleted }.map { it.id }
+                if (ids.isNotEmpty()) {
                     book.update(ids) { id, _ -> if (id in counting) ReminderEntry(mark = now.currentMinute) else ReminderEntry() }
                 }
+                written()
+                ids
             }
         }
         onChange(ReminderChange(ReminderChange.Kind.SYNCED, ids))

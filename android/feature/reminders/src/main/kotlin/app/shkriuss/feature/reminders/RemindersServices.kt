@@ -119,7 +119,7 @@ class RemindersServices(
      */
     private val syncClient = SyncClient(
         database,
-        RemindersSyncContent(database, clock, ids, afterFetch = repository::afterSync),
+        RemindersSyncContent(database, clock, ids) { taken, written -> repository.afterSync(taken, written = written) },
         SyncKeys.ofSealer(crypto.records),
         clock,
         // Reminders fetches no streams, so nothing is ever written here. In the no-backup files folder, as sync's state.

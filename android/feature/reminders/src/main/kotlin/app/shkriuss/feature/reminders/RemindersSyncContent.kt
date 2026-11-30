@@ -27,8 +27,31 @@ class SyncedReminder(val row: ReminderEntity, val countsFromNow: Boolean) {
     /** The reminder's `id`. */
     val id: String get() = row.record.id
 
+    /**
+     * True if [stored], the reminder as it is stored now, is the version
+     * that came, or a newer one, with the date, time, repeat and delete it
+     * came with. Its title may differ: a new title made on this phone in
+     * the meantime moves no entries, so the entries must still follow, and
+     * it only makes the version newer. A page that rolled back left an
+     * older version, which never counts, even where its date and time are
+     * the same, as after a new time and then the old time again in one
+     * page.
+     */
+    fun isStoredAsItCame(stored: ReminderEntity?): Boolean =
+        stored != null &&
+            stored.record.updatedAt >= row.record.updatedAt &&
+            stored.record.isDeleted == row.record.isDeleted &&
+            sameTime(stored, row)
+
     /** Names the reminder and never shows its title. */
     override fun toString(): String = "SyncedReminder(countsFromNow $countsFromNow)"
+
+    /** How two versions of a reminder compare. */
+    companion object {
+        /** True if [a] and [b] show at the same times: the same date, time, repeat and days. */
+        fun sameTime(a: ReminderEntity, b: ReminderEntity): Boolean =
+            a.day == b.day && a.minuteOfDay == b.minuteOfDay && a.repeat == b.repeat && a.weekdays == b.weekdays
+    }
 }
 
 /**
@@ -42,11 +65,11 @@ class SyncedReminder(val row: ReminderEntity, val countsFromNow: Boolean) {
  * The mark, the snooze and `showing` stay on this phone, so [take] keeps,
  * in memory, each reminder that the entries must follow: new here, back
  * after a delete, a new date, time or repeat, or deleted. A new title
- * alone is not kept. Once a page is written, [afterPage] gives
- * [afterFetch] those whose date, time, repeat and delete are still stored
- * as they came: a page that rolled back, or a new time, a delete or Undo
- * made on this phone since, leaves a reminder out; a new title made here
- * does not. After the last page, [afterImport] does the same with what
+ * alone is not kept. Once a page is written, [afterPage] gives what was
+ * kept to [afterFetch], `RemindersRepository.afterSync`, which follows
+ * only those still stored as they came ([SyncedReminder.isStoredAsItCame]),
+ * and calls back once their entries are written: then they are
+ * forgotten. After the last page, [afterImport] does the same with what
  * is left, and lets the notifications follow also when nothing is. Sync
  * makes its calls one at a time, so [take], [afterPage] and [afterImport]
  * never run together.
@@ -55,7 +78,7 @@ class RemindersSyncContent(
     private val database: RemindersDatabase,
     clock: Clock,
     ids: IdSource,
-    private val afterFetch: suspend (taken: List<SyncedReminder>) -> Unit,
+    private val afterFetch: suspend (taken: List<SyncedReminder>, written: () -> Unit) -> Unit,
 ) : SyncContent {
     // takeFromSync keeps the record fields it is given; the clock and the ID source are never used for it.
     private val reminders = RecordWriter(database, database.reminders(), clock, ids)
@@ -103,7 +126,7 @@ class RemindersSyncContent(
     private fun note(before: ReminderEntity?, came: ReminderEntity) {
         val wasLive = before != null && !before.record.isDeleted
         val isLive = !came.record.isDeleted
-        val counts = isLive && (before == null || !wasLive || !sameTime(before, came))
+        val counts = isLive && (before == null || !wasLive || !SyncedReminder.sameTime(before, came))
         val goes = wasLive && !isLive
         synchronized(taken) {
             val earlier = taken[came.record.id]
@@ -153,42 +176,19 @@ class RemindersSyncContent(
     override suspend fun afterImport() = follow()
 
     /**
-     * Gives [afterFetch] what was kept and is still stored as it came, and
-     * forgets all that was kept, before [afterFetch] runs: once the
-     * entries are written, a failure of what follows must not write them
-     * again later, over a snooze set in between.
+     * Gives [afterFetch] all that was kept, and forgets it once
+     * [afterFetch] says that the entries are written: a failure before,
+     * as a database that cannot be read, keeps it for the next try, and a
+     * failure after, of what lets the notifications follow, never writes
+     * the entries again later, over a snooze set in between.
      */
     private suspend fun follow() {
         val noted = synchronized(taken) { taken.values.toList() }
-        val still = noted.filter { stillAsItCame(it) }
-        synchronized(taken) { noted.forEach { if (taken[it.id] === it) taken.remove(it.id) } }
-        afterFetch(still)
-    }
-
-    /**
-     * True if [noted] is stored as the version it came with, or a newer
-     * one, with the date, time, repeat and delete it came with. Its title
-     * may differ: a new title made on this phone in the meantime moves no
-     * entries, so the entries must still follow, and it only makes the
-     * version newer. A page that rolled back left an older version, which
-     * never counts, even where its date and time are the same, as after a
-     * new time and then the old time again in one page.
-     */
-    private suspend fun stillAsItCame(noted: SyncedReminder): Boolean {
-        val row = database.reminders().find(noted.id) ?: return false
-        return row.record.updatedAt >= noted.row.record.updatedAt &&
-            row.record.isDeleted == noted.row.record.isDeleted &&
-            sameTime(row, noted.row)
+        afterFetch(noted) { synchronized(taken) { noted.forEach { if (taken[it.id] === it) taken.remove(it.id) } } }
     }
 
     /** Reminders has no file keys to seal again. */
     override suspend fun sealFileKeysAgain() = Unit
 
     private fun syncRecordOf(row: ReminderEntity): SyncRecord = SyncRecord(RemindersBackupCodec.encode(row), changeNumber = row.changeNumber)
-
-    private companion object {
-        /** True if [a] and [b] show at the same times: the same date, time, repeat and days. */
-        fun sameTime(a: ReminderEntity, b: ReminderEntity): Boolean =
-            a.day == b.day && a.minuteOfDay == b.minuteOfDay && a.repeat == b.repeat && a.weekdays == b.weekdays
-    }
 }

@@ -70,8 +70,8 @@ class RemindersSyncContentTest {
         )
 
         /** What the step after a fetch gives on; a test may make it fail. */
-        var afterFetch: suspend (List<SyncedReminder>) -> Unit = repository::afterSync
-        val content = RemindersSyncContent(database, clock, TestIdSource()) { afterFetch(it) }
+        var afterFetch: suspend (List<SyncedReminder>, () -> Unit) -> Unit = { taken, written -> repository.afterSync(taken, written = written) }
+        val content = RemindersSyncContent(database, clock, TestIdSource()) { taken, written -> afterFetch(taken, written) }
         val client = SyncClient(database, content, SyncKeys.ofSealer(crypto.records), clock, temporary.newFolder())
         val call = CourierCall(1, server, epoch, SyncId(random.nextBytes(16)), crypto.records.keyIds().current)
 
@@ -335,13 +335,16 @@ class RemindersSyncContentTest {
         val stored = checkNotNull(tablet.database.reminders().find(pills.id)).copy(changeNumber = 0)
         tablet.takeOne(stored.copy(record = stored.record.copy(updatedAt = stored.record.updatedAt + 1), minuteOfDay = 10 * 60))
         // The entries are written, then what lets the notifications follow fails.
-        tablet.afterFetch = { tablet.repository.afterSync(it); error("stopped") }
+        tablet.afterFetch = { taken, written ->
+            tablet.repository.afterSync(taken, written = written)
+            error("stopped")
+        }
         clock.setTo(monday(9, 5))
         assertThrows(IllegalStateException::class.java) { runBlocking { tablet.content.afterImport() } }
         assertEquals(ReminderEntry(mark = monday(9, 5)), tablet.book.entryOf(pills.id))
 
         // A snooze is set in between. The next step after a fetch does not count the reminder from now again.
-        tablet.afterFetch = tablet.repository::afterSync
+        tablet.afterFetch = { taken, written -> tablet.repository.afterSync(taken, written = written) }
         tablet.book.update(pills.id) { it.copy(snoozeMillis = 11L) }
         clock.setTo(monday(9, 30))
         tablet.content.afterImport()
