@@ -612,7 +612,7 @@ As in Water, and:
 |---|---|
 | `core/crypto` | The device key, the name key and a sealed name ([Sync keys](../../security/crypto-design.md#sync-keys)). Random setup codes. The cleanup at start ([Hardware keys](../../security/crypto-design.md#hardware-keys), rule 8) leaves every `shk.device.*` key alone. At each start, after it, Sync calls `deleteOtherDeviceKeys` with the number `deviceAlias` holds, which deletes every other device key. |
 | `core/security` | Handover format version 2, mode "Sign a device", with Sync the only caller that passes for it. The asking side (`SuiteApps`, `keepers`, `KeeperCall`) works for Sync. The check of the handover also finds the data apps for Sync's courier calls and checks a caller of its courier provider (`courierApps`, `courierPeer`). |
-| `core/sync-client` | The names of the courier calls and their arguments, the readers of `status`, a list of streams and a batch, and the layout of `state`, which Sync and the data apps share. Each data app's courier provider, and its calls to `poke` and `state`, when that app syncs |
+| `core/sync-client` | The names of the courier calls and their arguments, the readers of `status`, a list of streams and a batch, and the layout of `state`, which Sync and the data apps share. Each data app's courier provider, declared once in the module's manifest, which Sync removes from its own (`CourierProvider`, `CourierAnswers`), and a data app's calls to `poke` and `state` (`SyncAppCalls`). |
 | `core/design`, `core/notify` | Nothing |
 
 ## Out of scope for version 1
@@ -634,7 +634,7 @@ networks, long transfers and notification. The owner asked this page to
 say, for every value and action, its limits and what happens when Sync
 stops between two writes, a write fails, a press comes twice or late,
 and the clock or the time zone changes
-([When things go wrong](#when-things-go-wrong)). And eleven answers:
+([When things go wrong](#when-things-go-wrong)). And twelve answers:
 
 1. Records go on any network. File chunks only on an unmetered network,
    unless **Files on mobile data** is on. It is off at first. So a
@@ -669,6 +669,10 @@ and the clock or the time zone changes
 11. A close that got no answer, or that Sync stopped before its request
     left, is sent again at each start of Sync, for the same join, until
     the server answers `00` or `06`. Until then sync goes on.
+12. `status` byte 54 stays `01` while every ordinary change of an app
+    is held back: Sync calls that app's `export` at each run, and gets
+    "nothing to send" while the records wait
+    ([What `status` gives](../../architecture/sync-protocol.md#what-status-gives)).
 
 The rest is in
 [sync-protocol.md](../../architecture/sync-protocol.md#decided-by-the-owner).
@@ -703,26 +707,27 @@ Choices this page made without a decision by the owner on that point.
 ## Open
 
 1. **The tests on the emulators** of the courier interface and of the
-   connection ([sync-protocol.md](../../architecture/sync-protocol.md#what-the-tests-must-cover)):
-   with Water's courier provider, the first one built.
-2. **`status` byte 54** is `01` while every record in **To send** is
-   held back, so Sync would wake that app at every run. The protocol
-   page says so, or `status` counts only what `export` would give now.
-   Decided with the courier provider.
-3. **A new recovery key**: its screens and Sync's two steps
+   connection ([sync-protocol.md](../../architecture/sync-protocol.md#what-the-tests-must-cover)).
+   Built: the ends of pipes between two processes, a closed pipe that
+   ends a blocked read or write, and a courier provider that answers
+   no caller but Sync, in `core/sync-client`. Open: the tests with two
+   apps installed, Sync and a data app, signed alike or not, stopped
+   or never opened, and the connection. The emulator job installs each
+   module's test APK alone.
+2. **A new recovery key**: its screens and Sync's two steps
    ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
    question 2).
-4. **A lost or damaged name key**: version 1 joins again.
-5. **A notification when sync stops**, later, with a part of
+3. **A lost or damaged name key**: version 1 joins again.
+4. **A notification when sync stops**, later, with a part of
    `core/notify` that shows one without alarms.
-6. **How often Android runs Sync** when it is rarely opened, on
+5. **How often Android runs Sync** when it is rarely opened, on
    GrapheneOS. Seen on phones.
-7. **Cloudflare's two answers**, for the day's requests and for CPU
+6. **Cloudflare's two answers**, for the day's requests and for CPU
    time: Sync takes HTTP 429 as the first and 503 as the second
    ([sync-protocol.md](../../architecture/sync-protocol.md#answers)),
    checked on the first deployed server; and **a data app that was
    force-stopped or never opened**
    ([sync-protocol.md](../../architecture/sync-protocol.md#assumptions),
    points 8 and 1).
-8. **The pages for users**: a user guide for Sync and the self-hosting
+7. **The pages for users**: a user guide for Sync and the self-hosting
    guide, with Sync's screens.

@@ -8,7 +8,8 @@ what goes into its backup. The app is built from this page.
   screens in its package `ui`, and the app module is `android/app/water`.
   What Water needed in shared modules is under
   [Changes to shared modules](#changes-to-shared-modules). The user guide
-  is [water.md](../../user/water.md).
+  is [water.md](../../user/water.md). [Sync](#sync) is built, and comes
+  with the next release of Water.
 - The owner's decisions on this page are under
   [Decided by the owner](#decided-by-the-owner). Everything else this
   page chose is listed under [Assumptions](#assumptions), which the owner
@@ -37,7 +38,8 @@ The page ends with what the owner [decided](#decided-by-the-owner), every
 Water helps you drink enough during the day: you log each drink with one
 tap and see how close you are to your daily goal. It can remind you at a
 steady rhythm during the hours you choose, and it keeps everything on
-your phone, with no account and no network.
+your phone, with no account and no network. If you turn on sync, the
+Sync app carries your records, encrypted, to your other phones.
 
 ## At a glance
 
@@ -52,8 +54,9 @@ your phone, with no account and no network.
 | First start | Straight to Today. No setup. |
 | Recovery key | Only when first needed: a backup, a restore, the app lock |
 | Backup | Data version 1. Three record types. No files. |
+| Sync | Off at first. Every record, through the Sync app, with the recovery key ([Sync](#sync)) |
 | Permissions | Three from `core/notify`, two from `core/security`. Nothing else. |
-| Network | None. Water declares no network permission. |
+| Network | None. Water declares no network permission. The Sync app carries what syncs. |
 
 ## Words used on this page
 
@@ -312,6 +315,14 @@ otherwise below.
 | Make a backup | The first-need dialog if there is no recovery key, otherwise Android's "create document" screen ([Backup and restore screens](#backup-and-restore-screens)) |
 | Restore a backup | The first-need dialog if there is no recovery key, otherwise Android's "open document" screen |
 
+**Sync**
+
+| Item | Shows | Opens |
+|---|---|---|
+| Sync with your server | A switch | Nothing. Turning it on without a recovery key opens the first-need dialog first ([Sync](#sync)). |
+| A line, only while sync is on | Where sync stands, such as "Synced today at 14:05." ([The line](#the-line)) | Nothing. It is text, not a button. |
+| Open Sync | | The Sync app, only while it is installed and passes the check of the suite. Hidden otherwise. |
+
 **Security**
 
 | Item | Shows | Opens |
@@ -490,10 +501,15 @@ shows its notice in full. Built from
 
 ### The database
 
-1. One Room database, `water.db`, version 1, built with
+1. One Room database, `water.db`, version 2, built with
    `systemSqliteDatabaseBuilder` ([data.md](../../architecture/data.md)).
-2. Three record tables, `intake`, `goal` and `settings`, and the table
-   `change_counter`.
+   Version 2 adds the seven `sync_` tables. The step from version 1
+   creates them empty and changes no record.
+2. Three record tables, `intake`, `goal` and `settings`, the table
+   `change_counter`, and the seven `sync_` tables of `core/sync-client`
+   ([ADR 0044](../../adr/0044-sync-tables-in-each-data-app.md)). These
+   hold the state of sync on this phone. They are not records, and no
+   DAO of Water reads or writes them.
 3. Every record table has the record fields `id`, `createdAt`,
    `updatedAt`, `deletedAt` and the local `changeNumber`, with its unique
    index.
@@ -534,9 +550,9 @@ One row per change of the goal.
    earlier.
 2. The one with the latest `fromDay` counts. If two have the same
    `fromDay`, the one with the later `updatedAt` counts. If they also
-   have the same `updatedAt`, the one with the larger `id` counts, until
-   the sync design decides ties ([Open](#open), item 7). Only a restore or sync
-   can bring such a tie.
+   have the same `updatedAt`, the one with the larger `id` counts, on
+   every device ([Open](#open), item 7). Only a restore or sync can
+   bring such a tie.
 3. If there is none, the goal is 2,000 ml.
 
 Changing the goal:
@@ -567,21 +583,20 @@ The settings that belong to your data
 
 1. The settings in use are those of the record that is not deleted and
    has the latest `updatedAt`. Of two with the same `updatedAt`, the one
-   with the larger `id` counts, until the sync design decides ties
-   ([Open](#open), item 7).
+   with the larger `id` counts, on every device ([Open](#open), item 7).
 2. With no such record, the defaults count: millilitres, 150, 250 and
    500 ml, reminders off, every 60 minutes, from 08:00 until 22:00.
 3. The first change in Settings creates the record, with the defaults
    and that change. Every later change updates the record in use.
 4. Water never deletes a settings record.
-5. Why this rule: a restore, or later sync, can bring a second settings
+5. Why this rule: a restore, or sync, can bring a second settings
    record with another `id`. The newest edit then counts, as for every
    other record ([backup-format.md](../../architecture/backup-format.md#the-restore-rule)).
 
 ### On this phone only
 
 Some state belongs to this phone and is not your data. It is not a
-record, not in a backup and will not be synced
+record, not in a backup and not synced
 ([ADR 0036](../../adr/0036-app-settings-as-records.md), point 3).
 
 | What | Where |
@@ -592,6 +607,7 @@ record, not in a backup and will not be synced
 | Keys | `core/crypto` ([crypto-design.md](../../security/crypto-design.md#where-keys-are-stored)) |
 | Copies of keyset files that could not be read, kept before the file is written again | `core/crypto`'s folder `shk-keys-set-aside/` ([data-inventory.md](../../security/data-inventory.md#on-the-phone)) |
 | The records of a backup while a restore runs, not encrypted. Deleted when the restore ends, and at every start | `core/backup`'s folder `shk-restore/` ([data-inventory.md](../../security/data-inventory.md#on-the-phone)) |
+| Whether sync is on, and where it stands: the cursor, what is to be sent, the counts of skipped records | The seven `sync_` tables in `water.db` ([Sync](#sync)) |
 
 Everything Water stores, file by file, is in the
 [data inventory](../../security/data-inventory.md#water-appshkriusswater).
@@ -939,6 +955,7 @@ Every setting, its default, and where it is kept.
 | "Lock the app" | When it leaves the screen | When it leaves the screen, or 1, 5 or 15 minutes, or 1 hour after, as in [app-lock.md](../../user/app-lock.md#when-the-app-locks) | `core/security`'s file | No |
 | "Show the text in notifications", "Hide in recent apps and block screenshots" | Off | On, off | `core/security`'s file | No |
 | Reminder bookkeeping | | | Water's phone-only file | No |
+| Sync with your server | Off | On, off. State of this phone, not a record ([Sync](#sync)) | `sync_state` in `water.db` | No |
 
 - A change takes effect at once. There is no Save button in Settings.
 - A setting that comes back with a restore follows the restore rule:
@@ -953,11 +970,12 @@ comes only when something needs it. This is the rule for every app, in
 [ADR 0035](../../adr/0035-recovery-key-when-first-needed.md).
 
 Logging drinks, reminders and everything on Today and History need no
-recovery key. Three things do:
+recovery key. Four things do:
 
 - making a backup,
 - restoring a backup,
-- turning on the app lock.
+- turning on the app lock,
+- turning on sync.
 
 ### At the first start
 
@@ -979,7 +997,8 @@ recovery key. Three things do:
 
 ### What you see at that moment
 
-**Make a backup** or **App lock**, with no recovery key:
+**Make a backup**, **App lock** or **Sync with your server**, with no
+recovery key:
 
 1. A dialog, "Set up your recovery key first":
    - For a backup: "A backup is locked with your recovery key: 24 words
@@ -989,7 +1008,10 @@ recovery key. Three things do:
    - For the app lock: "The app lock needs your recovery key: 24 words
      that you write on paper. They are the way back in if the app lock
      cannot be opened."
-   - Under it, for both: "If another shkriuss app already has your
+   - For sync: "Sync locks every record with your recovery key: 24
+     words that you write on paper. Every phone that syncs this app
+     needs the same words."
+   - Under it, for all three: "If another shkriuss app already has your
      recovery key, tap I already have one and enter the same words."
      The owner decided it for every app
      ([Reminders' spec](../reminders/spec.md#the-recovery-key)).
@@ -1000,6 +1022,10 @@ recovery key. Three things do:
      (`SecurityScreens.enterIntent`). For example, words you made in
      another app of the suite, or on your old phone.
    - **Not now**: closes the dialog.
+   - For sync, **I already have one** comes first and **Create a
+     recovery key** second: every phone that syncs needs the same
+     words, and a new key would not sync with a server that uses the
+     words of another phone (owner's decision).
 3. When another app of the suite keeps a recovery key on this phone,
    the dialog also says: "Another app of the suite keeps a recovery key
    on this phone. This app can get its own keys from it, with no words
@@ -1021,7 +1047,7 @@ recovery key. Three things do:
 4. The same sentence and **Get the keys from** buttons as in step 3
    above follow, when another app of the suite keeps a recovery key.
 
-**Any of the three**, after a setup that stopped:
+**Any of the four**, after a setup that stopped:
 
 1. A dialog, "Finish your recovery key": "Setting up your recovery key
    did not finish."
@@ -1035,6 +1061,7 @@ After the flow:
    - Make a backup: Android's "create document" screen.
    - Restore a backup: Android's "open document" screen.
    - App lock: the app lock screen.
+   - Sync with your server: sync turns on.
 2. When you leave the flow before the end, you are back in Settings and
    nothing else happens. Settings shows the new state.
 3. Before it goes on, Water finishes a pending file key move
@@ -1042,10 +1069,10 @@ After the flow:
 
 The dialog, its words and the "go on after" are built once, in
 `core/security`, so every app shows the same: `RecoveryKeyFirstNeed`,
-with `RecoveryKeyNeed` for which of the three it is for
+with `RecoveryKeyNeed` for which of the four it is for
 ([security-screens.md](../../architecture/security-screens.md#the-recovery-key-when-first-needed)).
 Water passes it from the rows "Make a backup", "Restore a backup" and
-"App lock".
+"App lock", and from the switch "Sync with your server".
 
 - "The flow ends" means: the screen that a button of the dialog opened
   has closed, however it was closed. Water then reads the keys again.
@@ -1191,6 +1218,178 @@ a year is about 208 KB, before the 16 bytes per MiB of the stream.
 Backups of Water are small. Progress and a backup while the screen is
 off do not matter for Water.
 
+## Sync
+
+Water syncs through the Sync app, as
+[sync-protocol.md](../../architecture/sync-protocol.md) says. Water has
+no network: it hands sealed records to the Sync app on the phone, and
+takes sealed records from it. Sync is off at first.
+
+### What syncs
+
+1. Every record of Water: drinks, goals and the settings record,
+   deleted ones too. No setting is kept per device
+   ([ADR 0009](../../adr/0009-sync-protocol-and-server.md), point 25).
+   So the reminder settings reach every phone, and every phone that
+   has Water with reminders on reminds.
+2. A sealed record holds the record as a backup holds it, in data
+   version 1 ([Backup contents](#backup-contents)). A record that
+   breaks a limit of a backup is skipped as "not valid".
+3. Two versions of one record follow the protocol's
+   [conflict rules](../../architecture/sync-protocol.md#conflict-rules).
+   Of two settings records, or two goals of one day, with the same
+   `updatedAt`, the larger `id` counts, as it does now
+   (that page's point 13).
+4. No record of Water names another record. So no record waits for
+   another one to come.
+5. Water stores no files and does not wipe deleted records. It never
+   holds a record back: every change goes in the next batch.
+6. After the last page of a fetch, the reminders follow the data, as
+   [after a restore](#after-a-restore), point 1. A drink that came from
+   another phone does not answer a reminder by itself: Drank on one
+   phone does not take away the reminder on another. The next change,
+   or the next fetch, moves the alarm. The protocol accepts this
+   ([Open questions](../../architecture/sync-protocol.md#open-questions),
+   question 4).
+7. Today and History show what came at once: their screens read the
+   database through flows.
+
+### On and off
+
+1. **Sync with your server** in Settings. Off at first.
+2. Turning it on, with keys from a recovery key: sync is on at once,
+   and Water tells the Sync app (a poke).
+3. Turning it on with no recovery key, or a setup that stopped: the
+   [first-need dialog](#what-you-see-at-that-moment) for sync. Once
+   the flow ends with keys, sync turns on, without another tap. If
+   not, the switch stays off.
+4. Turning it off: Water gives the Sync app nothing more and takes
+   nothing. What is on the server and on other phones stays.
+5. Turned on again later, Water takes up where it stopped. If the Sync
+   app has joined another server since, or the server started anew,
+   Water compares everything with it
+   ([The cursor](../../architecture/sync-protocol.md#the-cursor)).
+6. On and off are state of this phone, in `sync_state`. They are not a
+   record, not in a backup and not synced
+   ([Turning sync on](../../architecture/sync-protocol.md#turning-sync-on-in-a-data-app)).
+7. Taps on the switch are written in the order they were made, as the
+   other settings are.
+
+### The line
+
+While sync is on, one line under the switch says where sync stands.
+Water reads it each time it comes to the front, which is also the way
+back from the Sync app, and after a tap on the switch: Sync's [`state`](../../architecture/sync-protocol.md#what-state-gives),
+a call on the phone, and what Water's own `sync_` tables hold. That read
+changes nothing: it is not the `status` call of the Sync app. The
+section shows once Water has read its own tables, together with Backup
+and Security, so that no row moves under a finger. The line shows once
+the Sync app has answered. A read that a tap on the switch overtakes
+changes nothing: the switch keeps the tapped value. The line is the
+first that applies:
+
+| When | Line |
+|---|---|
+| The Sync app is not installed | "Install the Sync app to sync Water." |
+| It fails the check of the suite, or answers that it speaks another version | "Update both apps, Water and Sync." |
+| It gives no answer | "Sync is not running. Open Sync once." |
+| Water cannot use its keys now | "Water cannot use its keys now." |
+| `state` byte 19 is `01`: not joined | "Sync has not joined a server. Open Sync to join one." |
+| A call of the Sync app came, and none named Water's recovery key | "Water has another recovery key than your server, so nothing of Water syncs." |
+| Water stopped sending: a record of a newer Water came | "Another phone has a newer Water. Update Water." |
+| Water stopped sending: the server refused Water's key | "The server names a newer recovery key. Enter it in Water." |
+| `state` byte 19 is `02` | "Update the Sync app." |
+| It is `03` | "Update your server." |
+| It is `04`: the clock | "This phone's clock is off by 7 minutes. Set the time in Android's settings." |
+| It is `05`: a fault | "Sync has a fault: the server refused a request. Open Sync." |
+| It is `06`: the day's limit | "The server's limit for today is used. Sync goes on at 04:00." |
+| It is `07`: full | "The server is full. Changes wait on this phone." |
+| It is `08` | "Could not reach the server. Sync tries again later." |
+| A comparison of everything runs | "Comparing everything." |
+| Water has changes to send | "Has changes to send." |
+| A run ended well for Water | "Synced today at 14:05.", "Synced yesterday at 09:10." or "Synced on Mon 16 Nov." |
+| Otherwise | "Not synced yet." |
+
+1. The clock's offset and the end of the day's limit come in `state`
+   byte 20. The offset is said in whole minutes, rounded up, below 2
+   hours; in whole hours below 2 days; then in whole days: "7 minutes",
+   "2 hours". The end of the wait is shown on the phone's clock.
+2. `state` byte 28 is about files. Water has none, so it never shows.
+3. Where the server's current key ID leaves Water, as "Water waits for
+   the server to take its new recovery key", is known only in a call of
+   the Sync app. Sync's [Apps](../sync/spec.md#apps) shows it. One case
+   Water knows itself: a call came, and no call named Water's current
+   key, which Water keeps from the first call that does. So the server
+   syncs with another recovery key, as when Water made a new one at the
+   first-need dialog while the server uses the words of another phone.
+   Nothing of Water syncs then. Water refuses the words of another
+   recovery key while it has keys, and the screens of a new recovery
+   key are not built ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
+   question 2), so the line says what is wrong and asks for nothing.
+4. "Install the Sync app" counts only the Sync app of the same build
+   kind: `app.shkriuss.sync` for Water, `app.shkriuss.sync.preview`
+   for a preview.
+5. The times are in the phone's time zone when the line is read.
+6. The line is text. TalkBack reads it after the switch.
+
+### Open Sync
+
+1. **Open Sync** shows while the Sync app of the same build kind is
+   installed and passes the check of the suite: one signer, with the
+   same certificate as Water.
+2. A tap checks it again and opens its launcher screen. If the check
+   fails now, nothing opens: another app could stand in Sync's place
+   and ask for the recovery words.
+
+### Pokes
+
+1. While sync is on, Water pokes the Sync app after each write of its
+   own that changed something: a drink, a goal, a setting, Undo, and a
+   restore. Also when sync is turned on.
+2. A poke runs off the main thread, and nothing waits for it. A poke
+   that gets no answer is lost, and loses nothing: Sync's next run asks
+   every app for its `status`
+   ([When the Sync app runs](../../architecture/sync-protocol.md#when-the-sync-app-runs)).
+3. What sync itself writes is not poked.
+
+### The courier provider
+
+1. Water answers the calls of
+   [What a data app answers](../../architecture/sync-protocol.md#what-a-data-app-answers)
+   in one content provider of `core/sync-client`, with the authority
+   `app.shkriuss.water.courier`.
+2. It is exported with no permission, as every courier provider is
+   ([No permission of our own](../../architecture/sync-protocol.md#no-permission-of-our-own)).
+   Its check runs first. It answers only `app.shkriuss.sync`, or
+   `app.shkriuss.sync.preview` exactly for a preview of Water, of the
+   calling user, with one signer and the same certificate as Water.
+   Any other caller gets no answer.
+3. Water calls the Sync app's provider (`poke`, `state`) only when the
+   Sync app declares that authority and passes the same check.
+4. Water names the Sync app's two courier authorities in its
+   `<queries>`, so that Android lets it see the Sync app.
+5. The calls work while Water is locked, and while the phone is locked
+   after the first unlock: the `record` keyset is under the Background
+   key ([crypto-design.md](../../security/crypto-design.md#what-works-while-an-app-is-locked)).
+
+### If something goes wrong
+
+1. **Water stopped between two writes.** Each call of the Sync app is
+   one transaction of `water.db`, or can be done twice. A stop loses
+   nothing: the next run asks again.
+2. **A write fails**, as on a full disk. A courier call that fails
+   writes nothing, and the Sync app tries again in its next run. The
+   switch shows what is stored.
+3. **A tap twice or late.** Two taps on the switch are written in their
+   order. A first-need flow that ends after the user left Settings
+   still turns sync on: the user asked for it.
+4. **The clock or the time zone changes.** Records keep their times.
+   Sync refuses to run while the phone's clock is more than 5 minutes
+   off, and the line says so.
+5. **A restore while sync is on.** The restored records are written
+   with new change numbers, so they are sent, and the newest edit of
+   each record wins on every phone.
+
 ## Permissions
 
 | Permission | From | Why |
@@ -1215,6 +1414,9 @@ off do not matter for Water.
    `app.shkriuss.water.keeper`. Both are open to every app, with no
    permission, but answer only apps of the suite signed with the same
    key. Any other app gets nothing.
+   Also the courier provider of `core/sync-client`, authority
+   `app.shkriuss.water.courier`, which answers only the Sync app
+   ([The courier provider](#the-courier-provider)).
    `androidx.profileinstaller` adds a receiver that is exported to callers
    with `android.permission.DUMP`, for developer tools. Water's manifest
    removes it (owner's decision). The start-up profile
@@ -1224,7 +1426,10 @@ off do not matter for Water.
    - a third one for the buttons of a notification, in `core/notify`
      ([ADR 0034](../../adr/0034-notification-buttons.md)),
    - the screen-off receiver of the app lock, registered at runtime.
-6. [permissions.md](../../security/permissions.md) lists all of this
+6. `<queries>` names the authorities of the Sync app's courier,
+   `app.shkriuss.sync.courier` and `app.shkriuss.sync.preview.courier`,
+   besides the handover screens of the suite. A query is no permission.
+7. [permissions.md](../../security/permissions.md) lists all of this
    under Water. Water's allow list in the APK rules check holds the five
    permissions, and the check makes sure that an app with a screen of
    `core/security` requests both of its permissions
@@ -1256,9 +1461,12 @@ off do not matter for Water.
     quick amounts.
 11. **Focus after a sheet or dialog closes** returns to the element that
     opened it.
-12. **Notification buttons** have only their visible text. Whether
+12. **The sync line** is read after the switch "Sync with your server",
+    as text. It changes only when Settings reads it again, so it is not
+    announced.
+13. **Notification buttons** have only their visible text. Whether
     TalkBack reads "ml" well there is [open](#open).
-13. Automated accessibility checks on an emulator do not exist yet, for
+14. Automated accessibility checks on an emulator do not exist yet, for
     Catalog either. They need the AndroidX test runner and new
     dependencies, which are owner-only files
     ([ADR 0028](../../adr/0028-instrumented-tests-own-runner-and-shell-steps.md)).
@@ -1286,7 +1494,9 @@ off do not matter for Water.
 - Moving a drink to another day. Delete it and add it again.
 - UK fluid ounces, litres or cups as units.
 - An undo button in the notification.
-- Sync.
+- In Water, for sync: **Compare everything**, the counts of skipped
+  records and the progress of a run. The Sync app shows them
+  ([Apps](../sync/spec.md#apps)).
 - Georgian. All text is in string resources, ready for it.
 - "Restore as it was"
   ([backup-format.md](../../architecture/backup-format.md#open-questions),
@@ -1311,6 +1521,8 @@ Water needed these. All are built.
 | `core/backup` | How many records of each type name are not deleted, on `ExportResult.Written` and `BackupSummary`, so that a screen can say how many drinks a backup holds. The file format does not change (owner's decision). |
 | `core/design` | Two additions (owner's decision), each with a sample in Catalog and tests: `ShkProgressDialog`, a dialog with a progress circle and no button, and an optional third button for `ShkDialog` (`otherAction`), whose default leaves every existing dialog as it was. |
 | `core/testing` | App classes with no recovery key (`NewAppForTests`) and with a setup that stopped (`StoppedSetupAppForTests`), and `TestDocuments`, the documents of the file picker for unit tests. |
+| `core/sync-client` | For [Sync](#sync): the courier provider of every data app, declared once in its manifest, which checks the caller and passes each call to the app's `SyncClient` (`CourierProvider`, `CourierHost`); and the calls of a data app to the Sync app, `poke` and `state` (`SyncAppCalls`). |
+| `core/security` | For [Sync](#sync): the first-need dialog for sync (`RecoveryKeyNeed.SYNC`), with its sentence; and the check of the Sync app, for a caller of the courier provider and before a call to the Sync app (`isSyncApp`, `syncAppLaunchIntent`). |
 
 ## Decided by the owner
 
@@ -1322,13 +1534,14 @@ The owner's decisions on this page. Each is built into the page above.
 | How reminders are timed | Every chosen interval inside the reminder hours, counted from the last drink. None once the goal is met. One alarm at a time. The owner asked for the exact next time in each case ([When the next reminder comes](#when-the-next-reminder-comes)). |
 | Buttons on a reminder | **Drank** with the first quick amount, and **Later** for 15 minutes. The owner asked for rules on the app lock, the lock screen, the amount and undo, for every later app ([Buttons on a reminder](#buttons-on-a-reminder), [ADR 0034](../../adr/0034-notification-buttons.md)). |
 | Missed reminders | Skipped. Never shown late. |
-| Reminder settings and sync | Reminder settings are a record, so with sync they would reach every device, and every device would remind. The sync design decides which settings are per device ([Open](#open), item 6). |
+| Reminder settings and sync | Reminder settings are a record, so with sync they reach every device, and every device reminds. No setting is per device ([ADR 0009](../../adr/0009-sync-protocol-and-server.md), point 25; [Open](#open), item 6). |
+| Sync in Water | The section is written into this page together with the code. One **Sync** section in Settings: a switch, one line from Sync's `state` and Water's own tables, and **Open Sync**. With no recovery key, the switch opens the first-need dialog, whose form for sync offers **I already have one** first ([What you see at that moment](#what-you-see-at-that-moment)). No screen of its own: **Compare everything** and the counts stay in the Sync app ([Sync](#sync)). Assumptions 19 to 25 accepted as written. |
 | The decision records and the assumptions | [ADR 0034](../../adr/0034-notification-buttons.md), [ADR 0035](../../adr/0035-recovery-key-when-first-needed.md) and [ADR 0036](../../adr/0036-app-settings-as-records.md) accepted. The 18 [assumptions](#assumptions) accepted as written. |
 | The file key move | Water may finish a pending move at once only because it stores no files. A later version that stores files must take this call out first, or files sealed with the old key are lost. The spec says so under [Files](#files), and the code carries the same warning as a comment on that call. |
 | A drink while a snooze is set | A snooze holds only while the press of **Later** is still the latest of the four. A drink timed at or after the press ends it; a drink entered with an earlier time does not. Rule 3 and two rows of [the table](#when-the-next-reminder-comes) say so. |
 | The screens | Water does not use Navigation 3 ([Navigation](#navigation), item 7, and [ADR 0003](../../adr/0003-kotlin-compose-material-3-navigation-3.md), point 2). Four optional additions to `core/design`, whose defaults change nothing that exists, each announced by TalkBack where it shows an error, with a sample in Catalog. The dialogs of Settings have **Save** and **Cancel**. History's "Goal reached" has its check at the end of the row. The owner confirmed five more choices: the three destination icons are drawn for the suite; on a phone the four buttons of Today take a row each when one does not fit in half the width; the navigation bar stays while a day is open; Version shows the installed version name; TalkBack's words for a row or a button are given by Water where the spec names them. |
 | Reminders | **A handler that fails**: `core/notify` shows a notice in place of the reminder, for every app: the channel's name and "A reminder could not be shown. Open the app to see it.", no buttons, no content of the app, and a tap opens the app. The next reminder still comes and replaces it ([How Water uses core/notify](#how-water-uses-corenotify), point 5; [Open](#open), item 2). **An alarm that is due while Water moves it**: a grace of one minute. A reminder Water set an alarm for stays the next one until one minute after its time, unless its handler ran or something answered it; the handler shows it only while the rule still gives its time ([rule 7](#when-the-next-reminder-comes); [Open](#open), item 3). Without it most reminders would be lost: when Android starts Water for an alarm, the start of the app moves the alarm first. **The reminder line**: Settings shows the same line as Today, also "Next reminder at 14:30" while notifications are allowed; Today says "No more reminders today." when no reminder fits between "From" and "Until" on any day. **The dialog before Android's question** has the title "Allow notifications". |
-| Limits and ties | The words for a goal and for a quick amount outside their limits ([Settings screen](#settings-screen)). Three rules, accepted: on the same `updatedAt` the larger `id` counts, until the sync design decides ties; a change of "From" that leaves less than 30 minutes before "Until" is refused, like a change of "Until"; setting the goal to the value it already has writes nothing. The receiver of `androidx.profileinstaller` is removed from Water's manifest ([Permissions](#permissions)). |
+| Limits and ties | The words for a goal and for a quick amount outside their limits ([Settings screen](#settings-screen)). Three rules, accepted: on the same `updatedAt` the larger `id` counts, which the sync design keeps ([Open](#open), item 7); a change of "From" that leaves less than 30 minutes before "Until" is refused, like a change of "Until"; setting the goal to the value it already has writes nothing. The receiver of `androidx.profileinstaller` is removed from Water's manifest ([Permissions](#permissions)). |
 | Backup and restore | **When a backup is checked**: after every backup, by itself. Water reads the file again and checks it to its last byte. There is no item to check a file on its own; **Restore a backup** checks first and can be cancelled ([Backup and restore screens](#backup-and-restore-screens); [Open](#open), item 4). **How many drinks a backup holds**: `core/backup` counts the records of each type name that are not deleted, and Water shows the count of `intake`. No change to the file format. **Two dialogs the design system lacked**: `ShkProgressDialog` and a third button for `ShkDialog`, added to `core/design`. The owner also accepted: the same progress dialog while a restore runs; the three outcomes of the check after a backup, and that Water does not delete a file that fails it; which reminder "no longer fits" after a restore ([After a restore](#after-a-restore)); "Off" for the app lock after a reset; that Water goes on when the flow's screen closes and the keys are there, however it was closed; that the first-need dialog is checked behind the app lock in `core/security`, because it can never show while the app lock is on; Licences as one entry per project, opened in place of Settings; and the words of the dialogs. |
 | Water 1.0.0 | **Accessibility checks on an emulator**: none for Water 1.0 ([Open](#open), item 8). **Two tables of this page**: the app lock's on and off is not in `core/security`'s file but is which key wraps `file-key`, and "Lock the app" starts at "When it leaves the screen" ([Settings](#settings)); "On this phone only" names `core/notify`'s fired times and its question flag, the set-aside key files and the restore staging folder ([On this phone only](#on-this-phone-only)). **Reminders and a watch**: a known problem of 1.0.0, decided after its release ([Open](#open), item 9). |
 
@@ -1372,6 +1585,22 @@ each one.
     files. A version that stores files must take this out first
     ([Files](#files)).
 18. The percentage is rounded down.
+19. Water's sync line shows what Water knows itself and what Sync's
+    `state` says. Where the server's key ID leaves Water, but for
+    assumption 24, Sync's Apps shows it ([The line](#the-line)).
+20. The line is read each time Water comes to the front, not only on
+    Settings.
+21. The section Sync shows once Water has read its own tables, together
+    with Backup and Security. The line shows once the Sync app answered.
+22. The clock's offset is said in whole minutes below 2 hours, in hours
+    below 2 days, then in days, as Sync says it.
+23. A first-need flow for sync that ends after the user left Settings
+    still turns sync on.
+24. "Water has another recovery key than your server, so nothing of
+    Water syncs." shows once a call of the Sync app came and none named
+    Water's key.
+25. **Open Sync** is hidden while the Sync app is not installed or fails
+    the check of the suite.
 
 ## Open
 
@@ -1394,14 +1623,16 @@ What is left, with what decides it.
    open question 2).
 5. **How TalkBack reads "ml" and "fl oz" on the notification buttons.**
    Still open. No check on a phone has noted it yet.
-6. **Reminder settings with sync.** The reminder settings are a record,
-   so with sync they reach every device, and every device would remind.
-   The sync design decides which settings are per device.
+6. **Reminder settings with sync.** Decided: every record syncs, the
+   reminder settings too, and every device that has Water reminds
+   ([ADR 0009](../../adr/0009-sync-protocol-and-server.md), point 25;
+   [What syncs](#what-syncs)).
 7. **Ties in sync**, for two settings records or two goals with the same
    `updatedAt`
    ([backup-format.md](../../architecture/backup-format.md#the-restore-rule)).
-   The sync design decides them. Until then, the larger `id` counts
-   (owner's decision).
+   Decided: the larger `id` counts, on every device
+   ([sync-protocol.md](../../architecture/sync-protocol.md#conflict-rules),
+   point 13).
 8. **Accessibility checks on an emulator.** Whether Water 1.0 needs them.
    They need the AndroidX test runner and owner-only changes
    ([TalkBack](#talkback-and-accessibility), point 13). **Decided by the

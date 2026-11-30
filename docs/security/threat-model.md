@@ -15,11 +15,11 @@ does not. It ends with the OWASP MASVS controls and every open question.
   core modules ([modules.md](../architecture/modules.md)). Water is the
   first data app, Reminders the second, Tasks the third and Notes the
   fourth. The sync server is built, in `backend/`, and so is what each
-  data app does for sync, in `core/sync-client`. The Sync app is built,
-  with its screens, and is not released. No data app has its content
-  provider for sync yet, so no app syncs. Where this page speaks of the
-  content provider of each data app, it describes what is decided for
-  it, not what is built. The handover between apps is built. What each app stores is in the
+  data app does for sync, in `core/sync-client`, with the courier
+  provider of each data app. The Sync app is built, with its screens,
+  and is not released. Water syncs, and is the only data app with the
+  courier provider; its next release brings it. The handover between
+  apps is built. What each app stores is in the
   [data inventory](data-inventory.md).
 
 ## At a glance
@@ -27,7 +27,7 @@ does not. It ends with the OWASP MASVS controls and every open question.
 | Attacker | What stops it | What does not |
 |---|---|---|
 | [A lost or stolen phone](#a-lost-or-stolen-phone) | Android's file-based encryption, keys in the phone's hardware, the optional app lock | All of it rests on the screen lock. Notification text on the lock screen while the app lock is off. |
-| [Other apps on the phone](#other-apps-on-the-phone) | The app sandbox, nothing exported but the launcher, the two parts of the handover and Sync's courier provider, which check the caller first, and Sync's job service, which only Android can bind, keys per app, other apps' windows hidden over the security screens | A malicious keyboard or accessibility service (out of scope) |
+| [Other apps on the phone](#other-apps-on-the-phone) | The app sandbox, nothing exported but the launcher, the two parts of the handover and the courier providers, which check the caller first, and Sync's job service, which only Android can bind, keys per app, other apps' windows hidden over the security screens | A malicious keyboard or accessibility service (out of scope) |
 | [A network attacker](#a-network-attacker) | Data apps have no network permission. Everything synced is sealed. | Traffic analysis (out of scope). Someone with a false certificate for the sync server sees what the server sees. |
 | [A compromised or curious sync server](#a-compromised-or-curious-sync-server) | It holds only ciphertext. A changed blob does not open. | Sizes, counts, timing, the key ID and which apps sync. It can hold records back, or show an older state. |
 | [Malicious dependencies or CI actions](#malicious-dependencies-or-ci-actions) | Dependency verification, pinned GitHub actions, secrets in one step, reproducible builds, Dependabot alerts for the libraries that ship | Trust on first use. A harmful release signed by its real publisher. Known vulnerabilities in the build tools and test libraries. |
@@ -238,10 +238,11 @@ What stops it:
    recovery key. One app cannot compute the keys of another
    ([crypto-design.md](crypto-design.md#deriving-keys)).
 3. Nothing is exported except each app's launcher screen, the two
-   parts of the handover between apps and, in the Sync app, its courier
+   parts of the handover between apps, the courier provider of a data
+   app that syncs (today Water) and, in the Sync app, its courier
    provider and its job service. Any app may reach the two parts of the
-   handover and Sync's courier provider, but each checks the caller
-   first and gives a refused caller nothing (point 8). Sync's job
+   handover and the courier providers, but each checks the caller first
+   and gives a refused caller nothing (point 8). Sync's job
    service asks for `BIND_JOB_SERVICE`, which only Android holds. The
    alarm receivers and the other security screens are not
    exported. The screen-off
@@ -269,11 +270,21 @@ What stops it:
      (owner's decision).
      Open, for the next change to Catalog: remove it there too
      ([permissions.md](permissions.md#catalog-appshkriusscatalog)).
-4. There are two content providers of our own:
+4. There are three content providers of our own:
    - The status provider of the handover, in each data app. It answers
      one call, whether the app keeps the recovery key now and the short
      name of the key its keys come from, and only to a caller that
      passes the keeper's check, or to the Sync app (point 8).
+   - The courier provider of a data app that syncs, from
+     `core/sync-client`. It answers only the Sync app of the same build
+     kind, signed now with exactly the app's certificate, as Android
+     names the calling package. Before that check it reads nothing of
+     the call. It gives sealed records and the app's sync status, and
+     takes sealed records, which it checks as if a hostile server had
+     handed them over, because one may have
+     ([What a data app answers](../architecture/sync-protocol.md#what-a-data-app-answers),
+     point 7). A caller that took Sync's place would need the suite's
+     signing key ("What does not", point 5).
    - Sync's courier provider. It answers two calls, and only to a data
      app of the suite that passes the check of
      [No permission of our own](../architecture/sync-protocol.md#no-permission-of-our-own),
@@ -283,8 +294,9 @@ What stops it:
      Before the check it reads nothing of the call. After it, only the
      call's name and its version.
 
-   Neither holds data, opens a file or answers a query. There is no
-   file provider and no deep link.
+   The status provider and Sync's courier provider hold no data. None
+   of the three opens a file for another app or answers a query. There
+   is no file provider and no deep link.
 5. Files enter and leave only through the system pickers. No app of the
    suite has a storage permission
    ([permissions.md](permissions.md#rules)).
@@ -303,7 +315,7 @@ What stops it:
    ([ADR 0041](../adr/0041-the-handover-between-apps.md)) and the
    courier interface of sync
    ([ADR 0005](../adr/0005-no-network-permission-in-data-apps.md)),
-   whose side in the Sync app is built.
+   built on both sides, in the Sync app and in Water.
    The handover:
    - The suite defines no permission for it. Its screen and its status
      provider are exported to every app
@@ -383,7 +395,7 @@ What does not:
    The owner accepted this. Testers must never type real words into a
    preview ([crypto-design.md](crypto-design.md#the-owners-decisions)).
 5. The handover trusts every data app signed with the suite's current
-   key, and the courier interface is to trust the suite key too.
+   key, and the courier interface trusts the suite key too.
    Whoever has that key can build an app that passes them
    ([The owner's GitHub account](#the-owners-github-account)). With the
    handover, such an app could ask a keeper for the keys of the app
@@ -402,7 +414,9 @@ What does not:
 
 Open:
 
-- The courier interface (ADR 0005).
+- The courier interface with two apps installed, tested only with
+  Robolectric and on one app's own emulator test APK
+  ([emulator-tests.md](../development/emulator-tests.md#open)).
 
 ### A network attacker
 
@@ -450,7 +464,8 @@ Each user runs the sync server in their own Cloudflare account (plan
 section 7). Whoever controls that server or that account, Cloudflare
 included, is this attacker
 ([ADR 0009](../adr/0009-sync-protocol-and-server.md)). The server is
-built, in `backend/`. No app syncs yet.
+built, in `backend/`. No released app syncs yet: Water's sync comes
+with its next release and the Sync app.
 
 What stops it:
 
@@ -1008,7 +1023,7 @@ How this fits with an unlocked phone in an attacker's hands:
 
 ## What the sync server and the network can still learn
 
-No app syncs yet. This section says what follows from the
+No released app syncs yet. This section says what follows from the
 design ([sync-protocol.md](../architecture/sync-protocol.md#what-the-server-can-still-learn) has
 the whole table).
 
@@ -1295,7 +1310,7 @@ Status: **Partly met.**
   `file-key` is dropped when the app locks. An app that waits with a
   timer keeps it until it comes back or locks.
 - MASWE-0025, non-repudiation: does not apply today. Nothing is sent to
-  anyone. No app syncs yet.
+  anyone. No released app syncs yet.
 - MASWE-0016 and 0019: as above.
 
 ### Network

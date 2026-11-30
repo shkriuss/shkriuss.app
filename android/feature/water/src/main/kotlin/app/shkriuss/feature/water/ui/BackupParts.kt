@@ -32,6 +32,7 @@ import app.shkriuss.feature.water.BackupStep
 import app.shkriuss.feature.water.BackupViewModel
 import app.shkriuss.feature.water.R
 import app.shkriuss.feature.water.RecoveryKeyLine
+import app.shkriuss.feature.water.SyncViewModel
 
 /**
  * The sections "Backup" and "Security" of Settings
@@ -46,7 +47,12 @@ import app.shkriuss.feature.water.RecoveryKeyLine
  * - **Recovery key** always opens the security screen of `core/security`.
  */
 @Composable
-internal fun ColumnScope.BackupAndSecuritySections(screen: BackupScreen, firstNeed: RecoveryKeyFirstNeedState) {
+internal fun ColumnScope.BackupAndSecuritySections(
+    screen: BackupScreen,
+    firstNeed: RecoveryKeyFirstNeedState,
+    /** What shows between the two: the section "Sync". */
+    between: @Composable ColumnScope.() -> Unit = {},
+) {
     if (!screen.loaded) return
     val context = LocalContext.current
 
@@ -62,6 +68,8 @@ internal fun ColumnScope.BackupAndSecuritySections(screen: BackupScreen, firstNe
     }
     ShkListItem(headline = stringResource(R.string.water_make_backup), onClick = { firstNeed.start(RecoveryKeyNeed.BACKUP) })
     ShkListItem(headline = stringResource(R.string.water_restore_backup), onClick = { firstNeed.start(RecoveryKeyNeed.RESTORE) })
+
+    between()
 
     ShkSectionHeader(stringResource(R.string.water_section_security))
     SettingItem(
@@ -86,7 +94,8 @@ internal fun ColumnScope.BackupAndSecuritySections(screen: BackupScreen, firstNe
  * Everything of a backup and a restore that is not a row of Settings
  * (docs/apps/water/spec.md, "Backup and restore screens" and "The recovery
  * key when first needed"): the first-need dialog of `core/security`, the
- * two screens of Android's file picker, and the dialogs. `WaterScreens`
+ * two screens of Android's file picker, and the dialogs. The first-need
+ * dialog for sync goes on in [sync] instead. `WaterScreens`
  * draws it once, inside the app lock's gate, so it does not depend on the
  * destination that shows.
  *
@@ -95,7 +104,7 @@ internal fun ColumnScope.BackupAndSecuritySections(screen: BackupScreen, firstNe
  * system prompt.
  */
 @Composable
-internal fun BackupFlow(model: BackupViewModel, firstNeed: RecoveryKeyFirstNeedState) {
+internal fun BackupFlow(model: BackupViewModel, sync: SyncViewModel, firstNeed: RecoveryKeyFirstNeedState) {
     val screen by model.state.collectAsState()
     val context = LocalContext.current
     val newDocument = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -106,7 +115,7 @@ internal fun BackupFlow(model: BackupViewModel, firstNeed: RecoveryKeyFirstNeedS
     }
 
     // With the recovery key there, Water goes on with what the user started, without another tap.
-    RecoveryKeyFirstNeed(firstNeed, onReady = model::goOn)
+    RecoveryKeyFirstNeed(firstNeed, onReady = { need -> if (need == RecoveryKeyNeed.SYNC) sync.keysAreThere() else model.goOn(need) })
     val open = screen.open
     LaunchedEffect(open) {
         when (open) {

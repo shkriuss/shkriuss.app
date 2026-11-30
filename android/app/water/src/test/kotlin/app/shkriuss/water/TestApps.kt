@@ -6,6 +6,7 @@ import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyHost
 import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.testing.AppLockOnForTests
 import app.shkriuss.core.testing.LockedAppForTests
 import app.shkriuss.core.testing.NewAppForTests
@@ -14,6 +15,7 @@ import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.UnlockedAppForTests
 import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
+import app.shkriuss.feature.water.SyncApp
 import app.shkriuss.feature.water.WaterHost
 import app.shkriuss.feature.water.WaterReminders
 import app.shkriuss.feature.water.WaterServices
@@ -22,6 +24,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The name of the app in keys, as `WaterApp` has it. */
 private val WATER: AppName = WaterServices.APP_NAME
@@ -48,6 +51,8 @@ class TestWater(
     val database: WaterDatabase = inMemoryTestDatabaseBuilder<WaterDatabase>(app).build(),
     val ids: TestIdSource = TestIdSource(),
     open: Intent = Intent(app, WaterActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+    /** The Sync app on the phone of the test. Not installed, unless the test says otherwise. */
+    val syncApp: FakeSyncApp = FakeSyncApp(),
 ) {
     /** What the app class hands to the screens. */
     val services: WaterServices = WaterServices(
@@ -60,6 +65,7 @@ class TestWater(
         // The keys of the test's app class, as `WaterApp` passes its own.
         crypto = (app as SecurityHost).crypto,
         zone = { ZoneOffset.UTC },
+        syncApp = syncApp,
     )
 
     /** The app's one `Notify`. The text of notifications is hidden while the app lock of the test's app class says so. */
@@ -81,6 +87,26 @@ class TestWater(
         services.start()
         notify.start()
     }
+}
+
+/** A Sync app that a test controls: whether it passes the check, what it answers to `state`, and the pokes it got. */
+class FakeSyncApp(
+    @Volatile var passes: Boolean = false,
+    @Volatile var answer: SyncAppAnswer = SyncAppAnswer.NotInstalled,
+) : SyncApp {
+    /** How many pokes it got. */
+    val pokes = AtomicInteger()
+
+    override fun passes(): Boolean = passes
+
+    override fun state(): SyncAppAnswer = answer
+
+    override fun poke(): Boolean {
+        pokes.incrementAndGet()
+        return passes
+    }
+
+    override fun openIntent(): Intent? = if (passes) Intent("open.sync") else null
 }
 
 /** The app class of every test of the screens. It is a `NotifyHost`, as `WaterApp` is, so the receivers of core/notify find it. */
@@ -157,6 +183,6 @@ class RemindersWaterApp : UnlockedAppForTests(WATER), WaterTestApp {
     fun restart(open: Intent = Intent(this, WaterActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) {
         val before = test
         started = null
-        started = TestWater(this, before.clock, before.database, before.ids, open)
+        started = TestWater(this, before.clock, before.database, before.ids, open, before.syncApp)
     }
 }

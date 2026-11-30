@@ -206,6 +206,9 @@ class WaterBackupScreensTest {
             addDrink(THE_DAY, 9 * 60, 250)
             addDrink(THE_DAY, 11 * 60, 500)
         }
+        // Sync is on: a restore pokes the Sync app, which sends the restored records. Turning it on pokes once.
+        runBlocking { testApp.test.services.sync.setOn(true) }
+        val pokes = testApp.test.syncApp.pokes
         writeABackup()
         openSettings()
 
@@ -227,6 +230,7 @@ class WaterBackupScreensTest {
         compose.tap(R.string.water_ok)
         assertNotShown(words(R.string.water_restored_title))
         assertEquals(listOf(500, 250), drinks().map { it.amountMl })
+        compose.waitUntil(5_000) { pokes.get() == 2 }
     }
 
     @Test

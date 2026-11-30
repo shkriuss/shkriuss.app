@@ -125,7 +125,8 @@ sealed interface BackupStep {
  *
  * - A backup is checked right after it is written: the file is read again
  *   to its last byte (the owner's decision).
- * - After a restore, the reminders follow the restored data.
+ * - After a restore, the reminders follow the restored data, and Water
+ *   pokes the Sync app.
  * - A pending move of the file keys is finished here, in [keys], because
  *   Water stores no files (spec, "Files").
  *
@@ -140,6 +141,8 @@ class WaterBackups(
     private val clock: Clock,
     private val zone: () -> ZoneId,
     private val work: CoroutineContext,
+    /** Runs after a restore that wrote its records: Water pokes the Sync app, which sends them. */
+    private val afterRestore: () -> Unit = {},
 ) {
     private val keysLock = Mutex()
 
@@ -261,6 +264,7 @@ class WaterBackups(
             when (val restored = backups.restore(picked, question.backup)) {
                 is RestoreResult.Restored -> {
                     remindersFollow()
+                    afterRestore()
                     BackupStep.Restored
                 }
                 is RestoreResult.Changed -> questionOf(restored.backup)

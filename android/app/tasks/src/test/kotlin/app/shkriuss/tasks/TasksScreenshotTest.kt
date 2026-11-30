@@ -308,6 +308,8 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         seed { repeat(TaskLimits.MOST_TASKS) { addTask("Task ${it + 1}") } }
         start()
         compose.tap(R.string.tasks_add)
+        // The form opens once its lists are read, which takes a while with 5,000 tasks on a busy machine.
+        compose.waitFor(hasText(words(R.string.tasks_title)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
         compose.field(words(R.string.tasks_title)).performTextInput("One more")
         compose.tap(R.string.tasks_save)
         compose.waitForText("Tasks keeps 5,000 tasks. Delete some to add more.")

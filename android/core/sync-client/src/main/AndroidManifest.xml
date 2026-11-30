@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    What core/sync-client adds to every data app that syncs: its courier
+    provider, and the queries that let it see the Sync app's. See
+    docs/architecture/sync-protocol.md, "The courier interface", and
+    docs/security/permissions.md.
+
+    The Sync app removes the provider in its own manifest: it declares its
+    own provider under the same name pattern.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+        The authorities of the Sync app's courier, so that Android lets a
+        data app see the Sync app for poke and state. A query is no
+        permission.
+    -->
+    <queries>
+        <provider android:authorities="app.shkriuss.sync.courier" />
+        <provider android:authorities="app.shkriuss.sync.preview.courier" />
+    </queries>
+
+    <application>
+        <!--
+            The courier provider: the calls of the Sync app
+            (sync-protocol.md, "What a data app answers").
+
+            Lint's ExportedContentProvider asks for a permission or for no
+            export. The protocol decided against both ("No permission of our
+            own"): the provider's own check of the caller is the gate. The
+            owner decided to ignore that check here only. ManifestTest checks
+            the provider's attributes, and that nothing else here is ignored.
+        -->
+        <provider
+            android:name="app.shkriuss.core.sync.CourierProvider"
+            android:authorities="${applicationId}.courier"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+    </application>
+
+</manifest>

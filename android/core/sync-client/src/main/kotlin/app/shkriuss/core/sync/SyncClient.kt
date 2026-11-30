@@ -1,6 +1,7 @@
 package app.shkriuss.core.sync
 
 import androidx.room3.RoomDatabase
+import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.crypto.BlobAnswer
 import app.shkriuss.core.crypto.BlobException
@@ -49,6 +50,26 @@ enum class Refusal {
 
 /** Thrown by [SyncClient] when it refuses a call as a whole. */
 class CourierRefused(val refusal: Refusal) : Exception("Refused: $refusal")
+
+/**
+ * What a data app knows of its sync on this phone, for its own **Sync**
+ * row ([SyncClient.look]): whether sync is on, whether its keys can be used
+ * now, why it stopped sending if it did (a newer record came, or the server
+ * refused its key), whether the server syncs with another recovery key,
+ * whether a comparison of everything runs, and whether it has records to
+ * send. It holds no ID and no content.
+ */
+class SyncLook(
+    val isOn: Boolean,
+    val canSyncNow: Boolean,
+    val stop: SendBlock?,
+    val comparing: Boolean,
+    val hasChanges: Boolean,
+    /** True when the server syncs with another recovery key than this app's: no call of the Sync app named the app's current key. */
+    val otherKey: Boolean = false,
+) {
+    override fun toString(): String = "SyncLook(on $isOn, stop $stop)"
+}
 
 /** What `export` is asked for: ordinary changes or the records of a comparison, and the most it may give. */
 class ExportRequest(val comparison: Boolean, val mostRecords: Int, val mostBytes: Int)
@@ -119,7 +140,7 @@ class SyncClient(
 
     /** Whether sync is on in this app on this phone. */
     suspend fun isOn(): Boolean = oneAtATime.withLock {
-        database.withWriteTransaction { SyncStore(this).state(content.dataVersion).isOn }
+        database.withReadTransaction { SyncStore(this).stored()?.isOn == true }
     }
 
     /**
@@ -131,6 +152,47 @@ class SyncClient(
         database.withWriteTransaction {
             val store = SyncStore(this)
             store.save(store.state(content.dataVersion).copy(isOn = on))
+        }
+    }
+
+    /**
+     * What the app itself shows of sync in its **Sync** row: what it knows
+     * on this phone, without a call of the Sync app. It reads only: unlike
+     * [status], it takes no server ID, epoch or key ID, and starts nothing.
+     * It writes nothing either, so a full disk cannot stop it. Where the
+     * server's key ID leaves the app is known only in a call, so the Sync
+     * app shows that.
+     */
+    suspend fun look(): SyncLook = oneAtATime.withLock {
+        database.withReadTransaction {
+            val store = SyncStore(this)
+            val keys = keyIdsNow()
+            // Before sync was first used there is no row: it is off.
+            val state = store.stored() ?: return@withReadTransaction SyncLook(
+                isOn = false,
+                canSyncNow = keys != null,
+                stop = null,
+                comparing = false,
+                hasChanges = false,
+            )
+            val on = state.isOn
+            SyncLook(
+                isOn = on,
+                canSyncNow = keys != null,
+                // A call of the Sync app came, and the app can use its keys, but no call named its current key: S is
+                // set at the first call that does. So the server syncs with another recovery key than this app's.
+                otherKey = on && keys != null && state.serverId != null && state.syncKeyId == null,
+                stop = when (state.stopped) {
+                    Stop.NONE -> null
+                    Stop.NEWER -> SendBlock.UPDATE_THE_APP
+                    Stop.NEEDS_NEW_KEY -> SendBlock.ENTER_THE_NEW_RECOVERY_KEY
+                },
+                comparing = on && state.comparison != Comparison.NONE,
+                hasChanges = on && (
+                    store.countSend(SendKind.ORDINARY) > 0 || store.countSend(SendKind.COMPARISON) > 0 ||
+                        store.lastChangeNumber() > state.sendMark
+                    ),
+            )
         }
     }
 

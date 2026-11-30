@@ -37,6 +37,8 @@ Water is released ([Apps](apps.md)). On your phone, it stores:
 - your settings: the unit, the three quick amounts, and the reminders;
 - the times of its reminders, for example when the last one showed;
 - the settings of its app lock;
+- whether sync is on, and where it stands: numbers and record IDs, no
+  amount and no time of a drink;
 - its keys. Android's Keystore holds the main keys, in the phone's
   secure hardware where it has some, and they cannot be read out. The
   other keys are stored only locked by those.
@@ -179,7 +181,7 @@ title.
 - The apps put nothing on the clipboard themselves. A text field, such
   as a reminder's title, offers the usual copy and paste: what you copy
   goes to the clipboard.
-- The apps share nothing with other apps, with two exceptions, both
+- The apps share nothing with other apps, with three exceptions, all
   only for apps of the suite signed exactly like themselves. Any other
   app gets nothing.
   - An app of the suite that keeps your recovery key can give another
@@ -194,16 +196,21 @@ title.
     never the app's own keys.
   - An app tells these apps whether it keeps a recovery key, and the
     short name of the key its keys come from.
+  - With sync turned on in it, an app hands its records to the Sync
+    app, each locked with your recovery key, and takes locked records
+    from it. Today only Water can.
 - The apps write no logs of what you enter.
 
 ## Sync, later
 
-The sync server is built. The Sync app is not released, so nothing
-syncs yet.
+The sync server is built. The Sync app is built and not released, so
+nothing syncs yet. Water is the first app that will sync through it,
+only while you turn sync on in Water's Settings.
 This is what is decided:
 
 1. Only the Sync app will use the network. The data apps will hand it
-   their data already locked, and it cannot open it.
+   their data already locked, and it cannot open it. A data app hands
+   it only to the Sync app of shkriuss.app, signed like the app itself.
 2. The server runs in your own Cloudflare account. Nobody else runs a
    server for you.
 3. The server stores only locked data. Without your 24 words, it cannot

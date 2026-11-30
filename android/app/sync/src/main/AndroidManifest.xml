@@ -45,6 +45,20 @@
         android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
         tools:node="remove" />
 
+    <!--
+        core/sync-client lets every data app see the Sync app's courier.
+        Sync calls only the data apps, which it finds by their handover
+        screen, so it sees no Sync app.
+    -->
+    <queries>
+        <provider
+            android:authorities="app.shkriuss.sync.courier"
+            tools:node="remove" />
+        <provider
+            android:authorities="app.shkriuss.sync.preview.courier"
+            tools:node="remove" />
+    </queries>
+
     <application
         android:name=".SyncApp"
         android:allowBackup="false"
@@ -92,6 +106,14 @@
         -->
         <service
             android:name="androidx.room3.MultiInstanceInvalidationService"
+            tools:node="remove" />
+
+        <!--
+            The courier provider of core/sync-client, which every data app
+            has: Sync declares its own above, under the same authority.
+        -->
+        <provider
+            android:name="app.shkriuss.core.sync.CourierProvider"
             tools:node="remove" />
 
         <!-- The eight screens and the status provider of core/security. -->

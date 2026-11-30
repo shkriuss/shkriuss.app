@@ -46,3 +46,7 @@ Not released yet.
   every phone.
 - Sync answers only the apps of shkriuss.app signed with its own
   certificate, and keeps nothing of theirs but where each one stands.
+- After **Join again**, **Join a server** waits until Sync has deleted
+  this phone's old keys, so step 2 opens with the address filled in.
+- Water is the first app that syncs through Sync. Sync carries Water's
+  sealed records; Water says in its Settings where sync stands.

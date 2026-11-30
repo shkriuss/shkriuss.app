@@ -58,13 +58,14 @@ Android Keystore holds.
 
 | What | Where | What it holds | In a backup |
 |---|---|---|---|
-| The database `water.db` | Water's database folder | Three record tables: `intake`, one row per drink (amount in millilitres, day, minute of the day); `goal`, one row per change of the daily goal (amount, the first day it counts for); `settings`, one row (unit, the three quick amounts, reminders on or off, the interval, "From" and "Until"). Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. Numbers, days, minutes, times and random IDs only. No text. | `intake`, `goal` and `settings`: yes, deleted rows too. The change numbers and `change_counter`: no |
+| The database `water.db` | Water's database folder | Three record tables: `intake`, one row per drink (amount in millilitres, day, minute of the day); `goal`, one row per change of the daily goal (amount, the first day it counts for); `settings`, one row (unit, the three quick amounts, reminders on or off, the interval, "From" and "Until"). Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone ([spec.md](../apps/water/spec.md#sync)): whether it is on, the server ID, the epoch and the device ID that the Sync app named, the cursor and the highest number of the server, the IDs of the records to send, just taken, seen in a comparison or found damaged, the batch given out last, and counts of skipped records. Numbers, days, minutes, times and random IDs only. No text. | `intake`, `goal` and `settings`: yes, deleted rows too. The change numbers, `change_counter` and the `sync_` tables: no |
 | The preferences file `app.shkriuss.water` | Water's preferences folder | The bookkeeping of reminders, six times in milliseconds: `last-shown`, `last-later`, `snooze`, `showing`, `named` and `last-alarm` ([spec.md](../apps/water/spec.md#on-this-phone-only)). Times only. No amount and no text. | No |
 | The preferences file `app.shkriuss.core.notify` | Water's preferences folder | For Water's one alarm, `next-drink`: the time it is set for (`registered:next-drink`) and the time it last fired (`fired:next-drink`). And `permission-asked`: whether Android's question for notifications was answered ([notifications.md](../architecture/notifications.md#what-goes-where)). | No |
 | The preferences file `app.shkriuss.core.security` | Water's preferences folder | Three settings of the app lock: `lock-after` (when it locks), `block-screenshots` and `notification-text` ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Whether the app lock is on is not a setting in this file. It is which hardware key wraps the `file-key` keyset. | No |
 | Key files, `shk-keys/` | Water's no-backup folder | The keysets `record`, `backup` and `file-key`, each wrapped by a hardware key. `recovery`, the recovery key, only if the phone keeps it, wrapped by a key that needs the system prompt for every use. `file-key-old` only for a moment after a setup was started over. None of them exists before the recovery key is set up ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
 | Set-aside key files, `shk-keys-set-aside/` | Water's no-backup folder | A copy of a keyset file that could not be read, kept before the file is written again. Still wrapped. | No |
 | Hardware keys | The Android Keystore, in StrongBox where the phone has it | Up to four keys per app, which cannot be read out: the Background key, the Unlocked key, the Lock key (while the app lock is on) and the Recovery guard (while the phone keeps the recovery key) ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
+| The fetch folder, `shk-sync-fetch/` | Water's no-backup folder | Where sync would keep a file's stream while it is fetched. Water has no files, so it stays empty and is not made. | Not applicable |
 | The restore staging folder, `shk-restore/` | Water's no-backup folder | Only while a restore runs: the records of the backup, **not encrypted**, so that nothing changes until the whole file is checked. Deleted when the restore ends, well or badly, and again at every start of Water. It is an ordinary delete ([backup-format.md](../architecture/backup-format.md#staging)). | Not applicable |
 
 Android also keeps some things for Water, outside Water's folders:
@@ -158,7 +159,26 @@ Android also keeps some things for Water, outside Water's folders:
    - Water also takes its own keys from another app that keeps the
      recovery key, the same way, when you tap **Get the keys from** that
      app.
-6. **Nothing else.** Water has no network permission. Android backup and
+6. **Sealed records to the Sync app**, only while **Sync with your
+   server** is on ([spec.md](../apps/water/spec.md#sync)), through
+   Water's courier provider, and only to the Sync app of the suite
+   signed with exactly Water's own current certificate
+   ([permissions.md](permissions.md#apps-that-use-coresync-client)).
+   - What goes: each record of `intake`, `goal` and `settings`, deleted
+     ones too, sealed with Water's record key, which comes from the
+     recovery key. In the clear beside it: its record ID, and the
+     number of records in a batch. Also Water's sync status: its data
+     version, the cursor, the key's short name, whether it has changes
+     to send, and the counts of skipped records. Never a key, the
+     recovery key or a record in the clear.
+   - What comes in: sealed records of the same three types, which
+     Water opens and checks as a restore does.
+   - Water pokes the Sync app after each change while sync is on, and
+     asks it for its `state` each time Water comes to the front. A poke
+     and that question carry nothing but the version of the interface.
+   - The Sync app carries the sealed records to the user's own server
+     ([Sync](#sync-appshkriusssync)).
+7. **Nothing else.** Water has no network permission. Android backup and
    device transfer are off. Water shares nothing else with other apps, puts
    nothing on the clipboard itself and writes no log. Its number fields
    offer the usual copy and paste, so what you copy from them goes to

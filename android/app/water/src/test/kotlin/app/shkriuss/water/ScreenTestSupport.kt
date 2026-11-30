@@ -98,6 +98,8 @@ private const val WAIT_MILLIS = 5_000L
 fun ComposeTestRule.waitForSettings() {
     waitForText(words(app.shkriuss.feature.water.R.string.water_version))
     waitForText(words(app.shkriuss.feature.water.R.string.water_make_backup))
+    // The section Sync shows once it was read, which asks the Sync app.
+    waitForText(words(app.shkriuss.feature.water.R.string.water_sync_switch))
 }
 
 /** The backup file of the tests, as Water suggests its name on [THE_DAY]. */

@@ -25,6 +25,7 @@ import app.shkriuss.core.security.CourierApp
 import app.shkriuss.core.sync.ComparisonState
 import app.shkriuss.core.sync.Courier
 import app.shkriuss.core.sync.Refusal
+import app.shkriuss.core.sync.ResolverCaller
 import app.shkriuss.core.sync.SendBlock
 import app.shkriuss.core.sync.SyncCounts
 import app.shkriuss.core.sync.SyncStatus

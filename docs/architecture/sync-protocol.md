@@ -7,10 +7,10 @@ follows.
 
 - Status: the server is built, in `backend/`
   ([backend.md](../development/backend.md)), and what each data app
-  does, in `android/core/sync-client`. The Sync app is built without its
-  screens. The content provider of each data app is designed, not
-  built, so no data app syncs yet. The points the owner decided are in
-  [Decided by the owner](#decided-by-the-owner).
+  does, in `android/core/sync-client`, with the courier provider that
+  every data app has. The Sync app is built, with its screens. Water
+  syncs; the other data apps do not yet. The points the owner decided
+  are in [Decided by the owner](#decided-by-the-owner).
 - The code is `backend/` (the server), `android/core/sync-client`
   (what each data app does, and the names and layouts both sides of the
   courier interface share), `android/feature/sync` and
@@ -390,8 +390,10 @@ carries them. This completes
 ### No permission of our own
 
 1. Each data app exports one content provider,
-   `<application ID>.courier`. The Sync app exports one too, with the
-   same name pattern. No permission protects them, and the suite
+   `<application ID>.courier`: `CourierProvider` of
+   `android/core/sync-client`, which that module's manifest declares
+   once for every data app that uses it. The Sync app exports one too,
+   with the same name pattern, and removes the module's. No permission protects them, and the suite
    defines none: a permission that several apps define breaks every
    update after a rotation of the signing key, and its name is free
    for any app once the app that owned it is gone
@@ -501,7 +503,7 @@ All calls are `call` on the provider. Version 1 has these.
 | 48 | 1 | `01` if a key ID follows, else `00` and four zeros |
 | 49 | 4 | P, the key ID of the app's current key |
 | 53 | 1 | The comparison of everything: `00` none, `01` fetching, `02` sending |
-| 54 | 1 | `01` if it has ordinary changes to send |
+| 54 | 1 | `01` if it has ordinary changes to send, also while each of them is held back ([Sending](#sending), point 4) |
 | 55 | 1 | `01` if it has records of a comparison to send |
 | 56 | 1 | `01` if it has streams to move |
 | 57 | 1 | `01` if it needs one more fetch before it follows a [new recovery key](#a-new-recovery-key) |
@@ -2197,6 +2199,8 @@ one is wrong, the fix is a change to this page first.
 | The stop after a refusal `02`, a page's bytes, a blob whose header names a newer version, a deleted file's record | The stop ends with another key ID of the server, another server, epoch or device, or a comparison the user asks for ([Sending](#sending)). A page whose blobs pass 524,288 bytes, with more than one record, is dropped ([A page](#a-page)). Such a blob is "damaged" ([What a reader checks](#what-a-reader-checks)). A deleted file's record never waits for its stream ([Sending](#sending)). |
 | A deleted file's record that cannot be sealed, and Known after a page | In an app that does not wipe, a deleted file's record whose hash this phone does not know leaves **To send**, and goes in again once a version of it names the hash ([Sending](#sending), point 4). A page never lowers Known ([Fetching](#fetching), point 2). |
 | How the tables of sync in a data app are written ([data.md](data.md#rules-for-daos), point 5) | As the change counter is: only `SyncStore` of `core/sync-client` writes them, with SQL on the connection of its transaction. No DAO reads or writes them, and `checkDaoRules` stays as it is ([ADR 0044](../adr/0044-sync-tables-in-each-data-app.md)). |
+| `status` byte 54 while every ordinary change is held back | It stays `01`: it counts what is in **To send**, not only what `export` would give now. So the Sync app calls `export` of that app at each run, and gets "nothing to send" while the records wait. Counting only what `export` gives would scan every waiting record at each `status` ([What `status` gives](#what-status-gives)). |
+| Where the courier provider of a data app is declared | Once, in the manifest of `android/core/sync-client`, with lint's one ignore of `ExportedContentProvider`. Every data app that syncs has it, and the Sync app removes it ([No permission of our own](#no-permission-of-our-own)). |
 | A server with no account, which the setup code alone protects | Kept. The setup code is not bound to the recovery key. Someone who has the code and is faster than the user gets an empty server, and the user deploys a new one ([Joining](#joining)). |
 
 ## Attacks considered

@@ -39,6 +39,7 @@ import app.shkriuss.feature.water.RemindersViewModel
 import app.shkriuss.feature.water.SettingsRules
 import app.shkriuss.feature.water.SettingsScreen
 import app.shkriuss.feature.water.SettingsViewModel
+import app.shkriuss.feature.water.SyncViewModel
 import app.shkriuss.feature.water.WaterUnit
 import java.time.LocalTime
 
@@ -49,21 +50,24 @@ import java.time.LocalTime
  *
  * It shows Drinking; Reminders, with the switch "Remind me to drink", the
  * hours and, while reminders are on, the same reminder line as Today under
- * the hours (the owner's decision); Backup and Security
- * ([BackupAndSecuritySections]), whose rows start [firstNeed]; and About,
- * with the version and Licences, which [onLicences] opens.
+ * the hours (the owner's decision); Backup, Sync ([SyncSectionContent])
+ * and Security ([BackupAndSecuritySections]), whose rows start
+ * [firstNeed]; and About, with the version and Licences, which
+ * [onLicences] opens.
  */
 @Composable
 internal fun SettingsContent(
     model: SettingsViewModel,
     reminders: RemindersViewModel,
     backup: BackupViewModel,
+    sync: SyncViewModel,
     firstNeed: RecoveryKeyFirstNeedState,
     versionName: String,
     onLicences: () -> Unit,
 ) {
     val screen by model.state.collectAsState()
     val keys by backup.state.collectAsState()
+    val syncSection by sync.state.collectAsState()
     val format = rememberWaterFormat()
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     val close = { dialog = null }
@@ -123,7 +127,8 @@ internal fun SettingsContent(
         }
         ReminderLineRow(reminders, format, Modifier.padding(top = ShkSpacing.Small))
 
-        BackupAndSecuritySections(keys, firstNeed)
+        // The three sections show together, so that none comes in above a row a finger is on.
+        if (syncSection.loaded) BackupAndSecuritySections(keys, firstNeed) { SyncSectionContent(syncSection, sync, firstNeed, format) }
 
         ShkSectionHeader(stringResource(R.string.water_section_about))
         ShkListItem(headline = stringResource(R.string.water_version), supportingText = versionName)

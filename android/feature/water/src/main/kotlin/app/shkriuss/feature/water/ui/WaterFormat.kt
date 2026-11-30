@@ -16,6 +16,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * Every number, amount, time and date that Water's screens show, and the
@@ -34,6 +35,7 @@ class WaterFormat(
     private val numbers = NumberFormat.getIntegerInstance(locale)
     private val clock = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, if (is24Hour) "Hm" else "hm"), locale)
     private val shortDate = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale)
+    private val shortDateWithYear = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEdMMMy"), locale)
     private val spokenDate = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale)
     private val fullDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)
     private val longDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
@@ -130,6 +132,41 @@ class WaterFormat(
     fun dateTime(at: LocalDateTime): String =
         resources.getString(R.string.water_date_time, longDate.format(at), clock.format(at.toLocalTime()))
 
+    /** The time of day of [at]: "14:05", or "2:05 PM". */
+    fun timeOf(at: LocalDateTime): String = clock.format(at.toLocalTime())
+
+    /**
+     * When Water last synced, from [today]: "today at 14:05", "yesterday
+     * at 09:10", or "on Mon, 16 Nov", with the year only when it is not
+     * this year.
+     */
+    fun syncedWhen(at: LocalDateTime, today: LocalDate): String {
+        val day = at.toLocalDate()
+        return when (day) {
+            today -> resources.getString(R.string.water_sync_today_at, timeOf(at))
+            today.minusDays(1) -> resources.getString(R.string.water_sync_yesterday_at, timeOf(at))
+            else -> resources.getString(R.string.water_sync_on_day, if (day.year == today.year) shortDate.format(day) else shortDateWithYear.format(day))
+        }
+    }
+
+    /**
+     * How far off the phone's clock is, from [offsetMillis] of either sign:
+     * whole minutes, rounded up, below 2 hours; whole hours below 2 days;
+     * then whole days. "7 minutes", "2 hours".
+     */
+    fun clockOff(offsetMillis: Long): String {
+        val off = abs(offsetMillis)
+        val minutes = maxOf(1, (off + MINUTE_MILLIS - 1) / MINUTE_MILLIS)
+        if (minutes < 2 * MINUTES_PER_HOUR) return quantity(R.plurals.water_sync_minutes, minutes)
+        // From 2 hours on, also for what rounds up to 120 minutes.
+        val hours = maxOf(2, off / HOUR_MILLIS)
+        if (hours < 2 * HOURS_PER_DAY) return quantity(R.plurals.water_sync_hours, hours)
+        return quantity(R.plurals.water_sync_days, off / DAY_MILLIS)
+    }
+
+    private fun quantity(plurals: Int, count: Long): String =
+        resources.getQuantityString(plurals, count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), numbers.format(count))
+
     /** How many drinks a backup holds, in the phone's number format, for the plurals of the backup dialogs: "1,250". */
     fun count(count: Long): String = numbers.format(count)
 
@@ -156,6 +193,10 @@ class WaterFormat(
 
     private companion object {
         const val MINUTES_PER_HOUR = 60
+        const val HOURS_PER_DAY = 24
+        const val MINUTE_MILLIS = 60_000L
+        const val HOUR_MILLIS = 60 * MINUTE_MILLIS
+        const val DAY_MILLIS = 24 * HOUR_MILLIS
     }
 }
 

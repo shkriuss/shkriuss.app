@@ -425,7 +425,7 @@ second build must write the same mapping file, or the release stops. See
   - `RoundTripTest` also checks the counts of records that are not
     deleted, per type name: the same when a backup is written and when
     it is checked.
-- `core/sync-client` has 12 test classes with 93 tests. They are the
+- `core/sync-client` has 16 test classes with 109 tests. They are the
   items for `core/sync-client` of "What the tests must cover" in
   [sync-protocol.md](../architecture/sync-protocol.md#what-the-tests-must-cover),
   and the layouts that the Sync app reads from a data app and a data app
@@ -455,6 +455,17 @@ second build must write the same mapping file, or the release stops. See
   - `SyncSqlTest` checks that the SQL of `SyncStore` writes only the
     `sync_` tables
     ([ADR 0044](../adr/0044-sync-tables-in-each-data-app.md)).
+    `SyncTablesTest` holds the SQL that an app's migration runs to add
+    them to what Room writes for them, in the committed schema of Lists.
+  - `CourierAnswersTest` makes every call of a data app as the Sync app
+    makes it, with bundles and pipes, on a device of Lists: what each
+    call reads and gives, a refusal, and every argument that is missing,
+    of another type or outside its limits, which gets no answer.
+    `CourierProviderTest` calls the courier provider as Sync, as other
+    apps and with no caller, and a data app's calls to the Sync app
+    with every answer. `ManifestTest` reads the module's manifest.
+  - `CourierOnAndroidTest` runs on the emulator
+    ([emulator-tests.md](emulator-tests.md#the-tests-of-the-courier-interface)).
 - Catalog has `CatalogScreenTest`. It starts the app's activity and checks
   the title is a heading, which is what TalkBack announces, that every page
   has a button at least 48 dp tall, that each page opens and back returns,
@@ -490,10 +501,11 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 26 test classes with 243 tests
+- `core/security` has 26 test classes with 246 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
-  checks a caller of its courier provider.
+  checks a caller of its courier provider, and how a data app checks
+  the Sync app.
   - `FlowViewModelsTest` runs every flow of the recovery key through its
     ViewModel, with real keys from `SoftwareKeysApp`. Work runs on the
     test's own thread, so each state shows right after each call. The
@@ -542,15 +554,23 @@ second build must write the same mapping file, or the release stops. See
   - `AppLockGateTest` and `AppLockActivitiesTest` wait for the state
     they read
     ([Tests that wait for a background thread](#tests-that-wait-for-a-background-thread)).
-- `feature/water` has 13 test classes with 253 tests: the units, the
+- `feature/water` has 16 test classes with 278 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the
   ViewModels on a database in memory (`WaterRepositoryTest`,
   `WaterBackupContentTest`, `ViewModelsTest`), how numbers are shown
   (`WaterFormatTest`), the reminders (`WaterRemindersTest`,
-  `ReminderBookTest`, `RemindersViewModelTest`), and backup and restore
-  and the licences (`BackupViewModelTest`, `LicencesTest`).
+  `ReminderBookTest`, `RemindersViewModelTest`), backup and restore
+  and the licences (`BackupViewModelTest`, `LicencesTest`), and sync
+  (`WaterSyncContentTest`, `WaterSyncTest`, `SyncViewModelTest`).
+  - `WaterDatabaseTest` migrates a database of version 1 with rows to
+    version 2, and checks the rows, their record fields, their change
+    numbers, the counter and the empty `sync_` tables.
+  - `WaterSyncContentTest` sends a phone's drinks, goal and settings
+    through `core/sync-client` to a second phone with the same recovery
+    key, which takes them as they were. `WaterSyncTest` checks the line
+    under the switch in the spec's order, and the pokes.
   - The tests of the reminders build a real `Notify` on Robolectric's
     Android, as the app class does, with a worker that runs each piece at
     once (`RemindersSetup`), and call the handler and the buttons as
@@ -597,10 +617,13 @@ second build must write the same mapping file, or the release stops. See
   - `WaterManifestTest` names everything Water's merged manifest lets
     another app reach: five permissions and none that it defines;
     Water's screen and the eight of `core/security`; and as the only
-    exported parts Water's screen and the two parts of the handover
-    between apps, the handover screen and the status provider, both
-    with no permission ([ADR 0041](../adr/0041-the-handover-between-apps.md)).
-    It also checks the `<queries>`.
+    exported parts Water's screen, the two parts of the handover
+    between apps, the handover screen and the status provider, and the
+    courier provider of `core/sync-client`, all three with no permission
+    ([ADR 0041](../adr/0041-the-handover-between-apps.md),
+    [sync-protocol.md](../architecture/sync-protocol.md#no-permission-of-our-own)).
+    It also checks the `<queries>`, the Sync app's two courier
+    authorities among them.
   - `WaterRemindersTest`: the reminders from end to end through
     Robolectric's `AlarmManager`, the receivers of the merged manifest
     and the buttons' pending intents. After a restore the alarm moves,
@@ -608,7 +631,8 @@ second build must write the same mapping file, or the release stops. See
   - `WaterRemindersWithTheAppLockTest`: with the app lock on, a reminder
     shows in its hidden form, without buttons. Its app class has the app
     lock on.
-  - `WaterScreensTest`: what the screens do and what TalkBack hears.
+  - `WaterScreensTest`: what the screens do and what TalkBack hears,
+    with the switch of sync, the pokes after each write and **Open Sync**.
   - `WaterBackupScreensTest`: the rows of Backup and Security and what
     each opens, the first-need dialog and "go on after", a backup and a
     restore on the screen through `TestDocuments`, the answers, the
@@ -835,7 +859,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 360 tests. They use real keys
+- `feature/sync` has 16 test classes with 361 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -1622,6 +1646,11 @@ each catches.
      ([sync-protocol.md](../architecture/sync-protocol.md#no-permission-of-our-own)).
      The owner decided this. `SyncManifestTest` checks the provider's
      attributes, and that Sync's manifests ignore nothing else.
+   - `ExportedContentProvider` on `CourierProvider` in
+     `core/sync-client`'s manifest, the courier provider of every data
+     app, for the same reason. The owner decided to declare it once
+     there. `ManifestTest` of the module checks the provider's
+     attributes, and that nothing else in that manifest is ignored.
 3. Compose and Activity ask for Lifecycle 2.9. Its built-in lint checks no
    longer load in this version of lint ("Library lint checks reference
    invalid APIs"). A version constraint lifts Lifecycle to 2.11.0, whose

@@ -752,19 +752,25 @@ class JoinViewModel(
      * **Join again** or **Join another server** on Apps: the server's values
      * go first, then the keys, and step 1 opens. **Join again** keeps the
      * address for step 2. False if Sync could not save.
+     *
+     * Step 1 can show as soon as the server's values are gone, while the
+     * keys are still deleted. Until that ends, the steps are busy and
+     * **Join a server** does nothing: step 1 then opens anew, and would
+     * take back a step 2 that a tap opened meanwhile.
      */
     fun joinAgain(keepAddress: Boolean, onDone: (Boolean) -> Unit = {}) {
         // A second press while the first one goes does nothing: it could cancel a join started after the first.
         if (joiningAgain) return
         joiningAgain = true
         fillIn = if (keepAddress) store.now().address?.let(ServerAddress::shown).orEmpty() else ""
+        screen.update { it.copy(busy = true) }
         viewModelScope.launch {
             val saved = try {
                 withContext(work) { join.cancel() }
             } finally {
                 joiningAgain = false
             }
-            if (saved) restart()
+            if (saved) restart() else screen.update { it.copy(busy = false) }
             onDone(saved)
         }
     }

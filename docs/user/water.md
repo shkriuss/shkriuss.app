@@ -3,7 +3,9 @@
 Water helps you drink enough during the day. You log each drink with one
 tap and see how close you are to your daily goal. It can remind you
 during the hours you choose. Everything stays on your phone, with no
-account and no network.
+account and no network. If you turn on sync, the Sync app carries your
+records, locked with your recovery key, to your own server and your
+other phones.
 
 ## Install it
 
@@ -117,6 +119,9 @@ Tap an item to change it. A change takes effect at once.
 **Backup**: **Make a backup** and **Restore a backup**
 ([Back up and restore](#back-up-and-restore)).
 
+**Sync**: **Sync with your server**, and **Open Sync**
+([Sync](#sync)).
+
 **Security**: **Recovery key** and **App lock**
 ([The recovery key and the app lock](#the-recovery-key-and-the-app-lock)).
 
@@ -221,6 +226,46 @@ In Water's backup: every drink, every goal, and the settings of
 **Drinking** and **Reminders**. Not in it: the app lock and its
 settings, the times of past reminders, and your recovery key.
 
+## Sync
+
+Sync keeps Water the same on your phones, through a sync server of your
+own and the Sync app of shkriuss.app. The Sync app is not released yet.
+
+1. Install the Sync app, open it and join your server.
+2. In Water, open **Settings** and turn on **Sync with your server**.
+   If Water has no recovery key yet, it asks you to create one or to
+   enter your 24 words first. Every phone that syncs needs the same 24
+   words.
+3. Do the same on your other phones.
+
+- Your drinks, goals and settings sync, deleted drinks too. The reminder
+  settings sync, so each phone with reminders on reminds you. **Drank**
+  on one phone does not take away a reminder that shows on another.
+- Water seals each record with your recovery key before the Sync app
+  takes it. The server never sees an amount or the time of a drink. It
+  can see when a record changes, as [Privacy](privacy.md#sync-later)
+  says.
+- Use the same 24 words on every phone. If Water asks for a recovery
+  key when you turn on sync, tap **I already have one** and enter the
+  words your other apps use, or **Get the keys from** an app that keeps
+  them.
+- If the line says "Water has another recovery key than your server, so
+  nothing of Water syncs.", Water has its own words. Water cannot change
+  its words today. To sync it, clear Water's storage and enter your
+  server's 24 words. That deletes Water's drinks on this phone: they
+  come back from the server only if another phone synced them. A
+  backup made before then is locked with Water's old words, so it
+  cannot bring those drinks into a Water that syncs.
+- The line under the switch says where sync stands, such as "Synced
+  today at 14:05.", or what to do, such as "Sync has not joined a
+  server. Open Sync to join one."
+- **Open Sync** shows while the Sync app is installed and signed like
+  Water, and opens it.
+- Turning sync off stops Water on this phone. What is on the server and
+  on your other phones stays.
+- Water itself still has no network permission. The Sync app moves what
+  syncs.
+
 ## The recovery key and the app lock
 
 - **Recovery key** opens the security screen. Create your 24 words
@@ -261,8 +306,10 @@ only the one file you pick. The details are in
 ## Your data
 
 Everything Water stores stays on your phone, in Water's own storage. It
-sends nothing over the network, has no account and tracks nothing. What
-it stores, and what can leave the phone, is in [Privacy](privacy.md).
+sends nothing over the network, has no account and tracks nothing. With
+sync on, it hands its records, sealed, to the Sync app on the same
+phone. What it stores, and what can leave the phone, is in
+[Privacy](privacy.md).
 
 To delete everything: in Android's Settings, open **Apps**, then
 **Water**, **Storage**, and tap **Clear storage**. That also deletes

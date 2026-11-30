@@ -46,6 +46,9 @@ enum class RecoveryKeyNeed {
 
     /** The app lock: the recovery key is the way back in. */
     APP_LOCK,
+
+    /** Turning on sync: every record is sealed with keys from the recovery key, and every phone needs the same words. */
+    SYNC,
 }
 
 /** The forms of the dialog that shows when the recovery key is first needed and the app has none. */
@@ -55,6 +58,9 @@ enum class FirstNeedForm {
 
     /** "Set up your recovery key first", for the app lock: create one, enter one, or not now. */
     SET_UP_FOR_APP_LOCK,
+
+    /** "Set up your recovery key first", for sync: create one, enter one, or not now. */
+    SET_UP_FOR_SYNC,
 
     /** "Enter your recovery key first", for a restore: enter the words, or cancel. A new key cannot open an old backup. */
     ENTER_FOR_RESTORE,
@@ -73,6 +79,7 @@ internal fun firstNeedForm(need: RecoveryKeyNeed, hasDerivedKeys: Boolean, setup
     hasDerivedKeys -> null
     need == RecoveryKeyNeed.BACKUP -> FirstNeedForm.SET_UP_FOR_BACKUP
     need == RecoveryKeyNeed.APP_LOCK -> FirstNeedForm.SET_UP_FOR_APP_LOCK
+    need == RecoveryKeyNeed.SYNC -> FirstNeedForm.SET_UP_FOR_SYNC
     else -> FirstNeedForm.ENTER_FOR_RESTORE
 }
 
@@ -315,13 +322,26 @@ internal fun FirstNeedDialogView(
     // The owner's sentence after the reason, wherever the dialog offers to create a key: the key may be in another app.
     var otherApp: String? = null
     when (form) {
-        FirstNeedForm.SET_UP_FOR_BACKUP, FirstNeedForm.SET_UP_FOR_APP_LOCK -> {
+        FirstNeedForm.SET_UP_FOR_BACKUP, FirstNeedForm.SET_UP_FOR_APP_LOCK, FirstNeedForm.SET_UP_FOR_SYNC -> {
             title = stringResource(R.string.sec_first_need_set_up_title)
             text = stringResource(
-                if (form == FirstNeedForm.SET_UP_FOR_BACKUP) R.string.sec_first_need_backup_text else R.string.sec_first_need_app_lock_text,
+                when (form) {
+                    FirstNeedForm.SET_UP_FOR_BACKUP -> R.string.sec_first_need_backup_text
+                    FirstNeedForm.SET_UP_FOR_APP_LOCK -> R.string.sec_first_need_app_lock_text
+                    else -> R.string.sec_first_need_sync_text
+                },
             )
-            confirm = ShkDialogAction(stringResource(R.string.sec_first_need_create), onCreate, closesDialog = false)
-            other = ShkDialogAction(stringResource(R.string.sec_first_need_have_one), onEnter, closesDialog = false)
+            val create = ShkDialogAction(stringResource(R.string.sec_first_need_create), onCreate, closesDialog = false)
+            val haveOne = ShkDialogAction(stringResource(R.string.sec_first_need_have_one), onEnter, closesDialog = false)
+            // For sync, the words come first: every phone that syncs needs the same, and a new key here would never sync
+            // with a server that uses the words of another phone (the owner's decision).
+            if (form == FirstNeedForm.SET_UP_FOR_SYNC) {
+                confirm = haveOne
+                other = create
+            } else {
+                confirm = create
+                other = haveOne
+            }
             dismiss = ShkDialogAction(stringResource(R.string.sec_first_need_not_now), {})
             otherApp = stringResource(R.string.sec_first_need_other_app)
         }

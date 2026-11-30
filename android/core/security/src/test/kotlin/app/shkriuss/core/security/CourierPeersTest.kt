@@ -1,6 +1,7 @@
 package app.shkriuss.core.security
 
 import android.content.ComponentName
+import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
@@ -8,7 +9,9 @@ import android.content.pm.Signature
 import android.content.pm.SigningInfo
 import app.shkriuss.core.crypto.AppName
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,7 +24,9 @@ import org.robolectric.annotation.Config
  * How the Sync app finds the data apps it carries for, and checks a caller
  * of its own courier provider (docs/architecture/sync-protocol.md, "No
  * permission of our own"): the rule of the handover, ADR 0041, point 9,
- * and the apps that fail only the comparison of certificates.
+ * and the apps that fail only the comparison of certificates. And how a
+ * data app checks the Sync app, as a caller of its courier provider and
+ * before it calls or opens it.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestHostApp::class)
@@ -94,5 +99,46 @@ class CourierPeersTest {
         assertNull("another certificate", courierPeer(context, "app.shkriuss.notes"))
         assertNull("not installed", courierPeer(context, "app.shkriuss.tasks"))
         assertNull("Android named no caller", courierPeer(context, null))
+    }
+
+    @Test
+    fun aDataAppTakesOnlyTheSyncAppOfItsOwnBuildKindSignedWithItsCertificate() {
+        val water = app("app.shkriuss.water", suiteKey)
+        val preview = app("app.shkriuss.water.preview", suiteKey)
+        assertTrue(SuitePeers.isSyncApp(water, app("app.shkriuss.sync", suiteKey)))
+        assertTrue(SuitePeers.isSyncApp(preview, app("app.shkriuss.sync.preview", suiteKey)))
+        listOf(
+            "another certificate" to app("app.shkriuss.sync", otherKey),
+            "two signers" to app("app.shkriuss.sync", suiteKey, otherKey),
+            "a signing history" to app("app.shkriuss.sync", suiteKey, multiple = true),
+            "a preview of Sync" to app("app.shkriuss.sync.preview", suiteKey),
+            "another data app" to app("app.shkriuss.notes", suiteKey),
+            "another package" to app("com.example.sync", suiteKey),
+        ).forEach { (what, other) -> assertFalse(what, SuitePeers.isSyncApp(water, other)) }
+        assertFalse("a real Sync for a preview", SuitePeers.isSyncApp(preview, app("app.shkriuss.sync", suiteKey)))
+        assertEquals("app.shkriuss.sync", SuitePeers.syncPackageFor("app.shkriuss.water"))
+        assertEquals("app.shkriuss.sync.preview", SuitePeers.syncPackageFor("app.shkriuss.water.preview"))
+    }
+
+    @Test
+    fun theSyncAppIsCheckedAsAndroidDescribesItAndOpenedOnlyWhileItPasses() {
+        assertEquals("app.shkriuss.sync", syncAppPackage(context))
+        assertEquals(SyncAppCheck.NOT_INSTALLED, syncAppCheck(context))
+        assertFalse(isSyncApp(context, "app.shkriuss.sync"))
+        assertNull(syncAppLaunchIntent(context))
+
+        install("app.shkriuss.sync", otherKey)
+        val screen = ComponentName("app.shkriuss.sync", "app.shkriuss.sync.SyncActivity")
+        packages.addActivityIfNotPresent(screen)
+        packages.addIntentFilterForActivity(screen, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        assertEquals(SyncAppCheck.SIGNED_OTHERWISE, syncAppCheck(context))
+        assertFalse("another certificate", isSyncApp(context, "app.shkriuss.sync"))
+        assertNull("Android could open it, but it fails the check", syncAppLaunchIntent(context))
+
+        packages.getInternalMutablePackageInfo("app.shkriuss.sync").signingInfo = signing(suiteKey)
+        assertEquals(SyncAppCheck.PASSED, syncAppCheck(context))
+        assertTrue(isSyncApp(context, "app.shkriuss.sync"))
+        assertFalse("Android named no caller", isSyncApp(context, null))
+        assertEquals("app.shkriuss.sync", syncAppLaunchIntent(context)?.component?.packageName)
     }
 }

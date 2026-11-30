@@ -156,6 +156,47 @@
     <string name="water_restore_backup">Restore a backup</string>
 
     <!-- Security, in Settings. Each row shows its state under its name. -->
+    <!-- Settings: the section Sync (docs/apps/water/spec.md, "Sync"). -->
+    <string name="water_section_sync">Sync</string>
+    <string name="water_sync_switch">Sync with your server</string>
+    <string name="water_open_sync">Open Sync</string>
+    <string name="water_sync_install">Install the Sync app to sync Water.</string>
+    <string name="water_sync_update_both">Update both apps, Water and Sync.</string>
+    <string name="water_sync_not_running">Sync is not running. Open Sync once.</string>
+    <string name="water_sync_keys_not_now">Water cannot use its keys now.</string>
+    <string name="water_sync_not_joined">Sync has not joined a server. Open Sync to join one.</string>
+    <string name="water_sync_other_key">Water has another recovery key than your server, so nothing of Water syncs.</string>
+    <string name="water_sync_update_water">Another phone has a newer Water. Update Water.</string>
+    <string name="water_sync_enter_new_key">The server names a newer recovery key. Enter it in Water.</string>
+    <string name="water_sync_update_sync">Update the Sync app.</string>
+    <string name="water_sync_update_server">Update your server.</string>
+    <!-- %1$s is how far off the clock is, such as "7 minutes". -->
+    <string name="water_sync_clock_off">This phone\'s clock is off by %1$s. Set the time in Android\'s settings.</string>
+    <string name="water_sync_fault">Sync has a fault: the server refused a request. Open Sync.</string>
+    <!-- %1$s is 00:00 UTC on the phone's clock, such as 04:00. -->
+    <string name="water_sync_day_limit">The server\'s limit for today is used. Sync goes on at %1$s.</string>
+    <string name="water_sync_full">The server is full. Changes wait on this phone.</string>
+    <string name="water_sync_cannot_reach">Could not reach the server. Sync tries again later.</string>
+    <string name="water_sync_comparing">Comparing everything.</string>
+    <string name="water_sync_has_changes">Has changes to send.</string>
+    <!-- %1$s is when, such as "today at 14:05", "yesterday at 09:10" or "on Mon, 16 Nov". -->
+    <string name="water_sync_synced">Synced %1$s.</string>
+    <string name="water_sync_not_synced">Not synced yet.</string>
+    <string name="water_sync_today_at">today at %1$s</string>
+    <string name="water_sync_yesterday_at">yesterday at %1$s</string>
+    <string name="water_sync_on_day">on %1$s</string>
+    <plurals name="water_sync_minutes">
+        <item quantity="one">%s minute</item>
+        <item quantity="other">%s minutes</item>
+    </plurals>
+    <plurals name="water_sync_hours">
+        <item quantity="one">%s hour</item>
+        <item quantity="other">%s hours</item>
+    </plurals>
+    <plurals name="water_sync_days">
+        <item quantity="one">%s day</item>
+        <item quantity="other">%s days</item>
+    </plurals>
     <string name="water_section_security">Security</string>
     <string name="water_recovery_key">Recovery key</string>
     <string name="water_recovery_key_not_set_up">Not set up</string>

@@ -96,7 +96,8 @@ class BackupViewModel(
      * of the first-need dialog is: so only one screen opens.
      */
     fun goOn(need: RecoveryKeyNeed) {
-        if (goingOn) return
+        // Reminders does not sync yet: nothing of it starts the first-need dialog for sync.
+        if (need == RecoveryKeyNeed.SYNC || goingOn) return
         goingOn = true
         viewModelScope.launch(work) {
             readKeys()
@@ -104,6 +105,7 @@ class BackupViewModel(
                 RecoveryKeyNeed.BACKUP -> BackupOpen.NewDocument(backups.suggestedName())
                 RecoveryKeyNeed.RESTORE -> BackupOpen.Document
                 RecoveryKeyNeed.APP_LOCK -> BackupOpen.AppLock
+                RecoveryKeyNeed.SYNC -> return@launch
             }
             screen.update { it.copy(open = next) }
         }
