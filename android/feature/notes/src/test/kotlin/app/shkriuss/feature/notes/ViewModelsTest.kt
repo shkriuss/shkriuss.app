@@ -486,6 +486,8 @@ class ViewModelsTest {
         eventually { pauses.size == 2 }
         endPause.trySend(Unit)
         eventually { stored(id)?.body == "Pa" }
+        // A save waits for the one that runs: so that one has noted its write before the poke's wait ends.
+        assertTrue(runBlocking { note.saveNow() })
         assertEquals("a poke waits already: no second wait", 1, pokeWaits.size)
         assertEquals("nothing at once", 0, pokes.get())
 
