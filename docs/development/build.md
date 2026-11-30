@@ -649,7 +649,7 @@ second build must write the same mapping file, or the release stops. See
     back as the picker would.
   - `WaterScreenshotTest`: the screenshots of every screen, sheet and
     dialog.
-- `feature/reminders` has 15 test classes with 260 tests: the occurrences
+- `feature/reminders` has 15 test classes with 261 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -675,14 +675,16 @@ second build must write the same mapping file, or the release stops. See
     several versions in one fetch, after each page. A page that rolled
     back, also one whose versions ended at the stored time, and a new
     time made on the phone in the meantime, also one changed back to the
-    time that came, are not followed; a new title made there is. A step that cannot read the database keeps what came
-    for the step after the last page. `RemindersRepositoryTest` checks
-    that the step reads
-    the reminder only once it holds the lock of the entries, so an edit
-    made meanwhile wins. `RemindersAlarmsTest` checks,
-    through the app's real services, that what sync brought takes its
-    notification away and pokes no Sync app, while every write of the
-    app's own does.
+    time that came, are not followed; a new title made there is. A step
+    that cannot read the database keeps what came for the step after the
+    last page, and a step after a page never throws.
+  - `RemindersRepositoryTest` checks that the step reads the reminder
+    only once it holds the lock of the entries, so an edit made
+    meanwhile wins, and that every write that moves entries says so while
+    it still holds that lock.
+  - `RemindersAlarmsTest` checks, through the app's real services, that
+    what sync brought takes its notification away and pokes no Sync
+    app, while every write of the app's own does.
   - `RemindersBackupContentTest` also writes a whole backup through
     `Backups` and restores it on a second app with the same recovery
     key, as Water's does. It checks that a restore hands on the
