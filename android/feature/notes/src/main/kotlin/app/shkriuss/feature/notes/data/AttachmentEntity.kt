@@ -144,12 +144,16 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
     @Query("SELECT COUNT(*) FROM attachment WHERE noteId = :noteId AND deletedAt IS NULL")
     suspend fun shownCountOf(noteId: String): Int
 
-    /** The bytes of all files that are not deleted, for the limit of 1 GB. */
-    @Query("SELECT COALESCE(SUM(size), 0) FROM attachment WHERE deletedAt IS NULL")
+    /**
+     * The bytes of all shown files, for the limit of 1 GB: not deleted, of
+     * a note that is shown. A file whose note sync has not brought yet
+     * shows nowhere, and is not counted.
+     */
+    @Query("SELECT COALESCE(SUM(size), 0) FROM attachment WHERE deletedAt IS NULL AND " + OF_A_SHOWN_NOTE)
     suspend fun shownBytes(): Long
 
-    /** How many files are not deleted, and their bytes, again after each change, for Settings. */
-    @Query("SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes FROM attachment WHERE deletedAt IS NULL")
+    /** How many files are shown, and their bytes, again after each change, for Settings. As [shownBytes] counts them. */
+    @Query("SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes FROM attachment WHERE deletedAt IS NULL AND " + OF_A_SHOWN_NOTE)
     fun observeTotals(): Flow<FileTotals>
 
     /**
@@ -207,6 +211,9 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
  */
 private const val WIPED_NOTE =
     "note.deletedAt IS NOT NULL AND note.title = '' AND note.body = '' AND note.pinned = 0 AND note.fileChanges = 0"
+
+/** The condition on a file whose note is stored and not deleted: a shown file, if it is not deleted itself. */
+private const val OF_A_SHOWN_NOTE = "noteId IN (SELECT id FROM note WHERE deletedAt IS NULL)"
 
 /** A file that goes with its note's time ([AttachmentDao.olderThanTheirWipedNote]). */
 data class FileOfWipedNote(

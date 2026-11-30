@@ -15,6 +15,7 @@ import app.shkriuss.core.sync.StreamFinish
 import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.notes.data.AttachmentEntity
+import app.shkriuss.feature.notes.data.FileTotals
 import app.shkriuss.feature.notes.data.NoteEntity
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -22,6 +23,7 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import kotlin.random.Random
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -335,11 +337,15 @@ class NotesSyncContentTest {
 
         assertEquals(emptyList<String>(), listed(phone).first)
         assertEquals(emptyList<String>(), listed(phone).second)
+        assertEquals("Settings and the limit of 1 GB do not count it", FileTotals(0, 0), phone.repository.totals().first())
+        assertEquals(0L, phone.repository.shownBytes())
 
         phone.takeOne(checkNotNull(tablet.notes.database.notes().find(id)).copy(changeNumber = 0))
         assertEquals(listOf(id, file.record.id), listed(phone).first)
         assertEquals(listOf(file.record.id), listed(phone).second)
         assertEquals(listOf(file.record.id), phone.notes.filesOf(id).map { it.record.id })
+        assertEquals(FileTotals(1, file.size), phone.repository.totals().first())
+        assertEquals(file.size, phone.repository.shownBytes())
     }
 
     @Test

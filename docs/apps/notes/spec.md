@@ -181,7 +181,8 @@ no account and no network, and encrypts every file.
 
 As in Tasks, with one more section, **Files**, above Backup: one line
 that is not a button, "12 files, 120 MB of 1 GB", or "No files". It
-counts the files that are not deleted, as the limit does.
+counts the shown files, as the limit does: a file whose note sync has
+not brought yet is not counted.
 
 ## Formatting
 
@@ -307,7 +308,7 @@ and `core/crypto` are as in Water.
 | Text | 0 to 100,000 characters |
 | Files per note | At most 20 |
 | One file | At most 25 MB: 25,000,000 bytes |
-| All files | At most 1 GB: 1,000,000,000 bytes, of files that are not deleted |
+| All files | At most 1 GB: 1,000,000,000 bytes, of shown files |
 | File name | 1 to 255 characters. A longer one keeps its first 255. |
 | A row of the list | Keeps the first 1,000 characters of its note's text |
 | Pinned | Off for a new note |
@@ -1127,4 +1128,10 @@ Choices this page made without a decision by the owner on that point.
    new recovery key are built
    ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
    question 2), they must leave it, or Notes needs another way. Until
-   then, every file's record would wait.
+   then, every file's record would wait. If the move cannot finish at
+   that moment, Sync does not ask again: the move then goes on at
+   Notes' next start, its return from a screen of `core/security`, or
+   the end of an **Undo**. Asking again needs a failure that passes to
+   be told from one that lasts, such as a damaged key, which keeps the
+   move pending until the user acts; refusing every call of Sync then
+   would stop the notes too. Those screens decide it.
