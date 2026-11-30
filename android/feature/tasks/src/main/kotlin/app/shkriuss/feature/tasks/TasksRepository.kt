@@ -393,10 +393,10 @@ class TasksRepository(
     suspend fun reopen(id: String, now: ClockReading = time.reading()): Task? = withContext(NonCancellable) {
         val after = inTurn {
             val before = tasks.find(id)?.takeIf { !it.record.isDeleted && it.doneAt != null } ?: return@inTurn null
-            writeCounting(now, listOf(before.copy(doneAt = null)))
+            writeEntries(now, listOf(before.copy(doneAt = null)))
             database.withWriteTransaction<TaskEntity?> {
                 if (tasks.find(id)?.changeNumber != before.changeNumber) null else taskWriter.update(id) { it.copy(doneAt = null) }
-            }
+            }?.also { entriesMoved(listOf(id)) }
         } ?: return@withContext null
         onChange(TaskChange(TaskChange.Kind.OPENED_AGAIN, listOf(id)))
         taskOf(after)
@@ -404,7 +404,7 @@ class TasksRepository(
 
     /** Marks the task [id] as deleted. The row stays, with its content. Its entries go. Null if it was deleted or not stored. */
     suspend fun deleteTask(id: String): Undo? = withContext(NonCancellable) {
-        val deleted = taskWriter.markDeleted(id) ?: return@withContext null
+        val deleted = deleteInTurn { listOfNotNull(taskWriter.markDeleted(id)) }.singleOrNull() ?: return@withContext null
         afterDelete(listOf(deleted))
         Undo(listOf(UndoStep.BringBackTask(id, deleted.changeNumber)))
     }
@@ -415,11 +415,12 @@ class TasksRepository(
      * if the list was deleted or not stored.
      */
     suspend fun deleteList(id: String): Undo? = withContext(NonCancellable) {
-        val written = database.withWriteTransaction<Pair<TaskListEntity, List<TaskEntity>>?> {
-            val list = listWriter.markDeleted(id) ?: return@withWriteTransaction null
-            list to tasks.liveIn(id).mapNotNull { taskWriter.markDeleted(it.record.id) }
+        val (list, deleted) = inTurn {
+            database.withWriteTransaction<Pair<TaskListEntity, List<TaskEntity>>?> {
+                val list = listWriter.markDeleted(id) ?: return@withWriteTransaction null
+                list to tasks.liveIn(id).mapNotNull { taskWriter.markDeleted(it.record.id) }
+            }?.also { (_, deleted) -> if (deleted.isNotEmpty()) removeEntries(deleted.map { it.record.id }) }
         } ?: return@withContext null
-        val (list, deleted) = written
         afterDelete(deleted)
         Undo(listOf(UndoStep.BringBackList(list.record.id, list.changeNumber)) + deleted.map { UndoStep.BringBackTask(it.record.id, it.changeNumber) })
     }
@@ -430,7 +431,7 @@ class TasksRepository(
      * of them was.
      */
     suspend fun deleteDone(ids: List<String>): Undo? = withContext(NonCancellable) {
-        val deleted = database.withWriteTransaction<List<TaskEntity>> {
+        val deleted = deleteInTurn {
             ids.distinct().mapNotNull { id ->
                 tasks.find(id)?.takeIf { !it.record.isDeleted && it.doneAt != null }?.let { taskWriter.markDeleted(id) }
             }
@@ -456,13 +457,13 @@ class TasksRepository(
             val coming = taskSteps.mapNotNull { step ->
                 tasks.find(step.id)?.takeIf { it.changeNumber == step.changeNumber }?.let { undone(it, step) }
             }
-            writeCounting(now, coming)
+            writeEntries(now, coming)
             database.withWriteTransaction<Pair<Boolean, List<TaskEntity>>> {
                 val back = undo.steps.filterIsInstance<UndoStep.BringBackList>().count { step ->
                     lists.find(step.id)?.changeNumber == step.changeNumber && listWriter.restore(step.id) != null
                 }
                 (back > 0) to taskSteps.mapNotNull { step -> if (tasks.find(step.id)?.changeNumber == step.changeNumber) undoTask(step) else null }
-            }
+            }.also { (_, written) -> if (written.isNotEmpty()) entriesMoved(written.map { it.record.id }) }
         }
         if (done.isNotEmpty()) onChange(TaskChange(TaskChange.Kind.BROUGHT_BACK, done.map { it.record.id })) else if (listsBack) listsChanged()
         done.map(::taskOf)
@@ -545,10 +546,20 @@ class TasksRepository(
         is UndoStep.BringBackList -> null
     }
 
+    /**
+     * Runs [marking], the transaction of a delete, and removes the entries
+     * of the tasks it deleted, in one turn on [turns], so that no step
+     * after a page of sync comes between the delete and what sync forgets.
+     * **Delete list** does the same with its own transaction.
+     */
+    private suspend fun deleteInTurn(marking: suspend () -> List<TaskEntity>): List<TaskEntity> = inTurn {
+        database.withWriteTransaction<List<TaskEntity>> { marking() }.also { deleted ->
+            if (deleted.isNotEmpty()) removeEntries(deleted.map { it.record.id })
+        }
+    }
+
     private suspend fun afterDelete(deleted: List<TaskEntity>) {
-        val deletedIds = deleted.map { it.record.id }
-        forget(deletedIds)
-        onChange(TaskChange(TaskChange.Kind.DELETED, deletedIds))
+        onChange(TaskChange(TaskChange.Kind.DELETED, deleted.map { it.record.id }))
     }
 
     /**
@@ -583,12 +594,6 @@ class TasksRepository(
 
     /** Runs [block] in [work], in its turn on [turns]: the one lock of the book's work, the alarms and the buttons. */
     private suspend fun <T> inTurn(block: suspend () -> T): T = withContext(work) { turns.withLock { block() } }
-
-    /** The entries of [ids] go: their marks, snoozes and notifications on screen. */
-    private suspend fun forget(ids: List<String>) {
-        if (ids.isEmpty()) return
-        withContext(work) { turns.withLock { removeEntries(ids) } }
-    }
 
     /** How the repository turns rows into what the screens show, and back. */
     internal companion object {

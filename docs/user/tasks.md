@@ -306,8 +306,9 @@ It works as [in Water](water.md#sync).
   Tasks' notifications on that phone in Android's settings.
 - A task that comes from another phone counts from the moment this phone
   gets it. If its reminder time has already passed by then, it does not
-  show on this phone. A new due date, repeat or time from another phone
-  ends a snooze on this phone, as a change you make here does. A new
+  show on this phone. A new due date, repeat, days or time from another
+  phone, and a tick there that moves a repeating task to its next date,
+  end a snooze on this phone, as a change you make here does. A new
   title or list alone changes nothing more.
 - A task can come before its list. It shows in Inbox until the list
   comes, then goes back to its list. If you delete a list on one phone

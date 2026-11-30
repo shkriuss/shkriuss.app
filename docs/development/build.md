@@ -725,7 +725,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 16 test classes with 293 tests: the dates of each
+- `feature/tasks` has 16 test classes with 294 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -770,7 +770,8 @@ second build must write the same mapping file, or the release stops. See
     back, also one whose versions ended at the stored time, and a change
     made on the phone in the meantime, also one changed back to the time
     that came, or a tick and its Undo, are not followed; a new title made
-    there is. A task that comes before its list keeps its list, and a
+    there is. A cleared tick that a version from sync overtakes writes
+    nothing and leaves what sync kept. A task that comes before its list keeps its list, and a
     list deleted elsewhere leaves a task added to it as it is. A step
     that cannot read the database keeps what came for the step after the
     last page, and a step after a page never throws.

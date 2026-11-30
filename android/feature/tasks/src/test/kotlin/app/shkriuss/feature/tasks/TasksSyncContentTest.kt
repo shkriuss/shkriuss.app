@@ -1,5 +1,7 @@
 package app.shkriuss.feature.tasks
 
+import android.content.Context
+import android.content.SharedPreferences
 import android.database.SQLException
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.backup.BackupRecord
@@ -61,7 +63,11 @@ class TasksSyncContentTest {
     /** One phone with Tasks: its database, its entries, its sync, and what its writes told the notifications. */
     private inner class Phone(crypto: ShkCrypto, name: String) {
         val database = memoryDatabase().also { databases += it }
-        val book = emptyBook("tasks-$name")
+
+        /** Runs right after each write of the book's file; a test may set it. */
+        var afterBookWrite: () -> Unit = {}
+        private val file = context.getSharedPreferences("tasks-$name", Context.MODE_PRIVATE).also { check(it.edit().clear().commit()) }
+        val book = TaskBook(HookedPreferences(file) { afterBookWrite() })
         val changes = mutableListOf<TaskChange>()
         var listWrites = 0
         val repository = TasksRepository(
@@ -423,6 +429,27 @@ class TasksSyncContentTest {
     }
 
     @Test
+    fun aClearedTickThatAVersionFromSyncOvertakesLeavesWhatSyncKept() = runBlocking<Unit> {
+        val tablet = phone("tablet")
+        val pills = checkNotNull(tablet.repository.addTask(NewTask("Pills", INBOX, Due(MONDAY, null, 9 * 60))))
+        tablet.repository.tick(pills.id, MONDAY, Repeat.ONCE)
+        val done = tablet.stored(pills)
+        // Another phone opened Pills again with a new time. Its page is written just after the cleared tick here wrote
+        // its entries, and before the cleared tick's own write, which then finds the task changed and writes nothing.
+        tablet.afterBookWrite = {
+            tablet.afterBookWrite = {}
+            runBlocking { tablet.takeOne(done.newer().copy(doneAt = null, remindMinute = 10 * 60)) }
+        }
+        clock.setTo(monday(8, 30))
+        assertNull("the cleared tick wrote nothing", tablet.repository.reopen(pills.id))
+        assertEquals("the version that came is stored", 10 * 60, tablet.stored(pills).remindMinute)
+
+        clock.setTo(monday(9, 5))
+        tablet.content.afterImport()
+        assertEquals("sync still follows what came", countingFrom(tablet, pills, monday(9, 5)), tablet.entryOf(pills))
+    }
+
+    @Test
     fun aStepAfterAPageNeverThrowsForTheCommittedPage() = runBlocking<Unit> {
         val tablet = phone("tablet")
         val pills = checkNotNull(tablet.repository.addTask(NewTask("Pills", INBOX, Due(MONDAY, PILLS, 9 * 60))))
@@ -543,4 +570,14 @@ class TasksSyncContentTest {
         assertNull("a list's name with no text", phone.content.read(1, BackupRecord(TaskListEntity.TABLE, fields, ByteArray(2))))
         assertNull("a time no record holds", phone.content.read(1, BackupRecord(TaskEntity.TABLE, fields.copy(updatedAt = -1), task(1, 540).content)))
     }
+}
+
+/** [inner], with [afterCommit] run right after each commit of an editor. */
+private class HookedPreferences(private val inner: SharedPreferences, private val afterCommit: () -> Unit) : SharedPreferences by inner {
+    override fun edit(): SharedPreferences.Editor = HookedEditor(inner.edit(), afterCommit)
+}
+
+/** [inner], with [afterCommit] run right after [commit]. */
+private class HookedEditor(private val inner: SharedPreferences.Editor, private val afterCommit: () -> Unit) : SharedPreferences.Editor by inner {
+    override fun commit(): Boolean = inner.commit().also { afterCommit() }
 }
