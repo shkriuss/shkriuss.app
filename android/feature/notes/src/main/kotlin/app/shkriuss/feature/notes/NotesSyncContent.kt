@@ -147,14 +147,18 @@ class NotesSyncContent(
 
     /**
      * Only the stream of a file whose note is here and not deleted is
-     * fetched: a file shows nowhere else, so a server that hands out old
-     * files without their notes cannot fill the phone (spec, "Sync", what
-     * syncs, point 5). The note is sent before its file, so a file
-     * usually finds it here.
+     * fetched: a file shows nowhere else (spec, "Sync", what syncs, point
+     * 5). The note is sent before its file, so a file usually finds it
+     * here. And only while the shown files, counted from the oldest up to
+     * this one, stay within Notes' 1 GB (point 6): so a server that hands
+     * out old notes and files cannot fill the phone. A file past that
+     * shows "Not on this phone" until files are removed.
      */
     override suspend fun wantsStream(fileId: String): Boolean {
-        val file = database.attachments().find(fileId) ?: return false
-        return database.notes().find(file.noteId)?.record?.isDeleted == false
+        val files = database.attachments()
+        val file = files.find(fileId) ?: return false
+        if (database.notes().find(file.noteId)?.record?.isDeleted != false) return false
+        return files.shownBytesBefore(file.record.createdAt, file.record.id) + file.size <= NoteLimits.MOST_ALL_FILE_BYTES
     }
 
     /**

@@ -486,7 +486,8 @@ What stops it:
    length that record gives, and keeps it only if its hash fits. So
    the server cannot fill a phone with bytes that never open. A file
    that would show nowhere, such as an old one handed out without its
-   note, is not fetched until its note is there.
+   note, is not fetched until its note is there, and Notes fetches files
+   only within its 1 GB, counted from the oldest.
 6. A device joins only with a statement signed by a key that comes
    from the recovery key, and a one-time code. A device that the
    server adds by itself has no keys.

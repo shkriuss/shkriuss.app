@@ -746,7 +746,12 @@ is off at first. Notes is the first app that syncs files.
    owner decided it (point 23).
 6. Sync can bring more than 5,000 notes, more than 20 files in a note,
    or more than 1 GB of files, as a restore can
-   ([Limits and defaults](#limits-and-defaults)).
+   ([Limits and defaults](#limits-and-defaults)). But the streams of
+   files are fetched only within 1 GB: the shown files, counted from the
+   oldest up to a file, must stay within it. A file past it shows "Not on
+   this phone", with **Remove**, until files are removed; then it comes
+   at Sync's next run. So a server that hands out old notes and files
+   cannot fill the phone. The owner decided it (point 24).
 7. The list, a search, the line of Files in Settings and the files of an
    open note show what came at once: they read the database through
    flows. A file whose stream has not come yet shows "Not on this phone"
@@ -1046,7 +1051,7 @@ For the screens, ten more:
     very many very long notes do not use up its memory
     ([Notes](#notes), point 3).
 
-For sync, eight more:
+For sync, nine more:
 
 16. **A file of a deleted note**: once the note is deleted and wiped,
     each of its files that is not deleted and is older than the note is
@@ -1081,6 +1086,9 @@ For sync, eight more:
 23. **A file whose note is not here** is not fetched until its note is
     here and not deleted, so a server cannot fill a new phone with old
     files that show nowhere ([What syncs](#what-syncs), point 5).
+24. **Files are fetched only within 1 GB**, counted from the oldest
+    shown file, so a server that hands out old notes with their files
+    cannot fill a new phone either ([What syncs](#what-syncs), point 6).
 
 ## Assumptions
 

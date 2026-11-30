@@ -152,6 +152,17 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
     @Query("SELECT COALESCE(SUM(size), 0) FROM attachment WHERE deletedAt IS NULL AND " + OF_A_SHOWN_NOTE)
     suspend fun shownBytes(): Long
 
+    /**
+     * The bytes of the shown files that come before the file made at
+     * [createdAt] with [id], oldest first: sync fetches a file only while
+     * these and its own stay within 1 GB (spec, "Sync", what syncs).
+     */
+    @Query(
+        "SELECT COALESCE(SUM(size), 0) FROM attachment WHERE deletedAt IS NULL AND " + OF_A_SHOWN_NOTE +
+            " AND (createdAt < :createdAt OR (createdAt = :createdAt AND id < :id))",
+    )
+    suspend fun shownBytesBefore(createdAt: Long, id: String): Long
+
     /** How many files are shown, and their bytes, again after each change, for Settings. As [shownBytes] counts them. */
     @Query("SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes FROM attachment WHERE deletedAt IS NULL AND " + OF_A_SHOWN_NOTE)
     fun observeTotals(): Flow<FileTotals>

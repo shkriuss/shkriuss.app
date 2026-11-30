@@ -22,6 +22,7 @@ import java.io.File
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.security.MessageDigest
+import java.util.UUID
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -560,6 +561,27 @@ class NotesSyncContentTest {
         phone.repository.wipe(checkNotNull(phone.repository.deleteNote(id)))
         assertFalse("its note is deleted", content.wantsStream(file.record.id))
         assertFalse("no such file", content.wantsStream("6f0c2b8e-7a5d-4c3e-9b1a-2d4e6f8a0c1e"))
+    }
+
+    @Test
+    fun filesAreFetchedOnlyWithinOneGigabyteCountedFromTheOldestAndOneMoreOnceAnotherGoes() = runBlocking<Unit> {
+        val tablet = syncingPhone()
+        val id = tablet.notes.note("Trip")
+        val template = tablet.notes.add(id, picked("ticket.jpg", 1_000)).single()
+        val phone = syncingPhone()
+        val content = phone.notes.services.syncContent
+        phone.takeOne(checkNotNull(tablet.notes.database.notes().find(id)).copy(changeNumber = 0))
+        // As a server could hand them out: 41 files of 25 MB, one millisecond apart.
+        val files = (0 until 41).map { i ->
+            val time = template.record.createdAt + i
+            template.copy(record = RecordFields(UUID.randomUUID().toString(), time, time, null), size = NoteLimits.MOST_FILE_BYTES, changeNumber = 0)
+        }
+        files.forEach { phone.takeOne(it) }
+
+        assertTrue("the 40th makes 1 GB exactly", content.wantsStream(files[39].record.id))
+        assertFalse("the 41st is past 1 GB: it waits", content.wantsStream(files[40].record.id))
+        checkNotNull(phone.repository.removeFile(files[0].record.id))
+        assertTrue("once an older one is removed, it fits", content.wantsStream(files[40].record.id))
     }
 
     @Test
