@@ -79,9 +79,10 @@ interface SyncContent {
      * record still live. The app's own writes go on beside sync, so the
      * app moves the stream in only if its record is still live when it
      * holds the lock that its own writes of streams take, and else
-     * deletes [fetched].
+     * deletes [fetched]. True if it moved the stream in: sync then counts
+     * the stream as here, and else wants it again once the record is live.
      */
-    suspend fun moveStreamIn(fileId: String, fetched: File)
+    suspend fun moveStreamIn(fileId: String, fetched: File): Boolean
 
     /**
      * Removes this phone's copy of the stream of the file [fileId], whose

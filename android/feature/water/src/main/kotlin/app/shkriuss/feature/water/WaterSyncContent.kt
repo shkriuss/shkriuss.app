@@ -87,8 +87,9 @@ class WaterSyncContent(
     override fun openStream(fileId: String): InputStream = throw IllegalStateException("Water stores no streams")
 
     /** No record of Water names a stream, so none is wanted: it is deleted. */
-    override suspend fun moveStreamIn(fileId: String, fetched: File) {
+    override suspend fun moveStreamIn(fileId: String, fetched: File): Boolean {
         fetched.delete()
+        return false
     }
 
     /** Water stores no streams, so there is none to remove. */

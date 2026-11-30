@@ -294,6 +294,31 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aStreamTheAppDidNotMoveInIsNotWantedAndIsFetchedAgainOnceTheFileIsBack() = runBlocking {
+        val (_, tablet, id) = fileOnTheServer()
+        tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes) }
+
+        // The user removes the file after sync's last check, while the app takes its lock to move the stream in.
+        tablet.content.beforeMove = { fileId ->
+            tablet.content.beforeMove = {}
+            clock.advanceBy(10)
+            tablet.deleteFile(fileId)
+        }
+        assertEquals(StreamFinish.NOT_WANTED, tablet.client.finishStream(tablet.call(), id))
+        assertFalse("not moved in", id in tablet.storedStreams())
+        assertEquals("nothing listed while the file is deleted", emptyList<ListedStream>(), listed(tablet))
+
+        // Undo brings the file back, and sync sends it: its stream is not here, so it is fetched again, from the start.
+        clock.advanceBy(10)
+        tablet.attachments.restore(id)
+        tablet.sendAll(comparison = false)
+        val again = listed(tablet).single()
+        assertEquals(StreamWork.FETCH, again.work)
+        assertEquals(id, again.fileId)
+        assertEquals(0L, again.bytesHere)
+    }
+
+    @Test
     fun theBytesOfAFetchThatStoppedGoWhenTheDeletionOfTheFileComes() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes, 0, 4_000) }

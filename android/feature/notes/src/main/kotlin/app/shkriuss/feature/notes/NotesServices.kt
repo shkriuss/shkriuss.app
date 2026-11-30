@@ -87,6 +87,7 @@ class NotesServices(
         NoteFileStore(File(context.noBackupFilesDir, ATTACHMENTS_FOLDER)),
         background = scope,
         changed = { sync.poke() },
+        streamMovedIn = { reader.streamMovedIn(it) },
     )
 
     /** The one snackbar of Notes. When its Undo ends, the move of the file keys goes on. */

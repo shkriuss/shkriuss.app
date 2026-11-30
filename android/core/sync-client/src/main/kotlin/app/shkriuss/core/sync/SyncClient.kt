@@ -501,7 +501,9 @@ class SyncClient(
                 part.delete()
                 return@withLock StreamFinish.NOT_WANTED
             }
-            content.moveStreamIn(fileId, part)
+            // The app moves it in only if the record is still live under its own lock. Else the bytes are gone, and the
+            // stream is not here: it is fetched again if the record comes back.
+            if (!content.moveStreamIn(fileId, part)) return@withLock StreamFinish.NOT_WANTED
         } else {
             part.delete()
         }

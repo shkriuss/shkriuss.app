@@ -238,7 +238,7 @@ class NoteViewModel(
 
     private suspend fun watchFiles() {
         // Each time the gate opens again, the states are read again: read while locked, every file would seem unusable.
-        combine(repository.filesOf(noteId), checkAgain, gateOpen) { files, _, open -> files.takeIf { open } }
+        combine(repository.filesOf(noteId), checkAgain, gateOpen, reader.streamsMovedIn) { files, _, open, _ -> files.takeIf { open } }
             .filterNotNull()
             .mapLatest { files -> files.map { FileRowState(it, reader.stateOf(it)) } }
             .catch { error ->
@@ -515,7 +515,7 @@ class NoteViewModel(
                 return@launch
             }
             try {
-                val deleted = snackbars.offer { repository.deleteNote(noteId)?.let(NotesMessage::NoteDeleted) }
+                val deleted = snackbars.offer(deleting = noteId) { repository.deleteNote(noteId)?.let(NotesMessage::NoteDeleted) }
                 if (deleted == null) repository.giveUpNewNote(noteId)
                 shown.update { it.copy(closed = true) }
             } catch (_: SQLException) {

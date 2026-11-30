@@ -119,6 +119,8 @@ class NotesRepository(
     private val wait: suspend (Long) -> Unit = { delay(it) },
     /** Called after each write of Notes' own but a save, outside its transaction. */
     private val changed: () -> Unit = {},
+    /** Called with a file's `id` once sync moved in its stream: what showed the file looks at it again. */
+    private val streamMovedIn: (fileId: String) -> Unit = {},
 ) {
     private val notes = database.notes()
     private val attachments = database.attachments()
@@ -353,8 +355,9 @@ class NotesRepository(
      * since, such as a file brought back and removed again, is left to its
      * own Undo, or to the sweep at the next start. With a wiped note go,
      * with its time, the files of it that sync brought while the Undo was
-     * open (spec, "A file of a deleted note"). Then it removes their
-     * streams and checkpoints the write-ahead file. A wipe, a stream or a
+     * open (spec, "A file of a deleted note"). Then it removes the stream
+     * of each of them that is still deleted while it holds [streams]: sync
+     * may have brought one back since the commit. A wipe, a stream or a
      * checkpoint that fails is tried again at the next start.
      */
     suspend fun wipe(undo: Undo) = withContext(NonCancellable) {
@@ -375,7 +378,7 @@ class NotesRepository(
         }
         // The deletions wait on this phone until they are wiped: now they can go.
         if (wroteAny) changed()
-        streams.withLock { wiped.forEach(store::remove) }
+        removeStreamsOfDeleted(wiped)
         checkpointOrRetry()
     }
 
@@ -541,14 +544,15 @@ class NotesRepository(
      * file [fileId], by a rename, if the file is still not deleted while
      * this holds [streams]; else deletes [fetched] (spec, "Sync",
      * streams). [fetched] is flushed to storage before the rename, and the
-     * folder after it. A stream there of another length is replaced.
+     * folder after it. A stream there of another length is replaced. True
+     * if it moved in; then [streamMovedIn] is called.
      */
-    internal suspend fun moveFetchedStreamIn(fileId: String, fetched: File) = withContext(NonCancellable) {
-        streams.withLock {
+    internal suspend fun moveFetchedStreamIn(fileId: String, fetched: File): Boolean = withContext(NonCancellable) {
+        val moved = streams.withLock {
             val live = attachments.find(fileId)?.takeIf { !it.record.isDeleted }
             if (live == null) {
                 fetched.delete()
-                return@withLock
+                return@withLock false
             }
             try {
                 FileOutputStream(fetched, true).use { it.fd.sync() }
@@ -557,7 +561,10 @@ class NotesRepository(
                 fetched.delete()
                 throw failed
             }
+            true
         }
+        if (moved) streamMovedIn(fileId)
+        moved
     }
 
     /**
@@ -567,8 +574,13 @@ class NotesRepository(
      * sweep.
      */
     internal suspend fun removeStreamOfDeleted(fileId: String) = withContext(NonCancellable) {
+        removeStreamsOfDeleted(listOf(fileId))
+    }
+
+    /** Removes the stream of each file of [fileIds] that is deleted, or gone, while this holds [streams]. */
+    private suspend fun removeStreamsOfDeleted(fileIds: List<String>) {
         streams.withLock {
-            if (attachments.find(fileId)?.record?.isDeleted != false) store.remove(fileId)
+            fileIds.forEach { id -> if (attachments.find(id)?.record?.isDeleted != false) store.remove(id) }
         }
     }
 

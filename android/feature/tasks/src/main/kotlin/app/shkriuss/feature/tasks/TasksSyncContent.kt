@@ -171,8 +171,9 @@ class TasksSyncContent(
     override fun openStream(fileId: String): InputStream = throw IllegalStateException("Tasks stores no streams")
 
     /** No record of Tasks names a stream, so none is wanted: it is deleted. */
-    override suspend fun moveStreamIn(fileId: String, fetched: File) {
+    override suspend fun moveStreamIn(fileId: String, fetched: File): Boolean {
         fetched.delete()
+        return false
     }
 
     /** Tasks stores no streams, so there is none to remove. */

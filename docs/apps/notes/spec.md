@@ -416,7 +416,8 @@ phone's time zone and format.
    snackbar goes: its time runs out, another snackbar takes its place,
    Notes leaves the screen, the destination changes, or Notes stops.
    Then Notes wipes the records of that action that are still deleted,
-   in one transaction, and after it removes their streams. One snackbar
+   in one transaction, and after it removes the stream of each file that
+   is still deleted then: sync may have brought one back meanwhile. One snackbar
    does not end it: the one that says a pressed **Undo** could not be
    written ([A write fails](#a-write-fails)). It carries the same
    **Undo**, which ends when that snackbar goes. A message about a file

@@ -23,6 +23,11 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -205,8 +210,15 @@ class NotesSyncContentTest {
         tablet.take(second)
         assertEquals(phone.records(), tablet.records())
         assertEquals("the record is there, its stream not yet", FileState.NOT_ON_PHONE, tablet.notes.stateOf(file))
+        // The note is open on the tablet while its stream comes: the row shows the file once it is here.
+        val screen = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val services = tablet.notes.services
+        val open = NoteViewModel(services.repository, services.adds, services.reader, services.snackbars, id, screen)
+        eventually { open.state.value.files.singleOrNull()?.state == FileState.NOT_ON_PHONE }
 
         assertEquals(StreamFinish.STORED, tablet.fetchStream(file.record.id, phone))
+        eventually { open.state.value.files.singleOrNull()?.state == FileState.READY }
+        screen.cancel()
         assertArrayEquals(picked, tablet.notes.read(file))
         assertEquals(listOf(file.record.id), tablet.notes.filesOf(id).map { it.record.id })
         assertEquals("what sync took is not poked", 0, tablet.pokes.pokes.get())
@@ -473,6 +485,63 @@ class NotesSyncContentTest {
         val deletedAt = checkNotNull(phone.notes.database.notes().find(id)).record.updatedAt
         assertEquals(deletedAt, checkNotNull(phone.notes.database.attachments().find(file.record.id)).record.deletedAt)
         eventually { runBlocking { content.find(id) }?.wiped == true }
+    }
+
+    @Test
+    fun whileTheDeletionOfAnEmptyNoteIsWrittenOnlyItsOwnFileWaitsAndAFileOfAnotherWipedNoteGoesAtOnce() = runBlocking<Unit> {
+        val phone = syncingPhone()
+        val tablet = syncingPhone()
+        val trip = tablet.notes.note("Trip")
+        val plan = tablet.notes.note("Plan")
+        phone.takeOne(checkNotNull(tablet.notes.database.notes().find(trip)).copy(changeNumber = 0))
+        phone.takeOne(checkNotNull(tablet.notes.database.notes().find(plan)).copy(changeNumber = 0))
+        val ofTrip = tablet.notes.add(trip, picked("ticket.jpg", 1_000)).single().copy(changeNumber = 0)
+        val ofPlan = tablet.notes.add(plan, picked("map.jpg", 1_000)).single().copy(changeNumber = 0)
+        phone.notes.clock.advanceBy(60_000)
+        phone.repository.wipe(checkNotNull(phone.repository.deleteNote(trip)))
+        val tripDeletedAt = checkNotNull(phone.notes.database.notes().find(trip)).record.updatedAt
+        // On the phone, Plan is empty: an empty note that is deleted looks wiped.
+        phone.repository.save(plan, "", "")
+        val snackbars = phone.notes.services.snackbars
+
+        checkNotNull(
+            snackbars.offer(deleting = plan) {
+                val deleted = phone.repository.deleteNote(plan)?.let(NotesMessage::NoteDeleted)
+                // Its snackbar does not show yet: sync comes now.
+                phone.takeOne(ofPlan)
+                phone.takeOne(ofTrip)
+                assertNull("Plan's Undo may still bring it back", phone.notes.database.attachments().find(ofPlan.record.id)?.record?.deletedAt)
+                assertEquals(
+                    "Trip's Undo is over: its file goes, though a turn runs",
+                    tripDeletedAt,
+                    phone.notes.database.attachments().find(ofTrip.record.id)?.record?.deletedAt,
+                )
+                deleted
+            },
+        )
+        assertTrue("then its snackbar keeps it", snackbars.undoMayBringBack(plan))
+        assertFalse(snackbars.undoMayBringBack(trip))
+    }
+
+    @Test
+    fun aFileThatSyncBringsBackWhileTheWipeOfItsUndoWaitsForTheStreamsKeepsItsStream() = runBlocking<Unit> {
+        val phone = syncingPhone()
+        val id = phone.notes.note("Trip", "Passport")
+        val file = phone.notes.add(id, picked("ticket.jpg", 2_000)).single()
+        phone.notes.clock.advanceBy(60_000)
+        val removed = checkNotNull(phone.repository.removeFile(file.record.id))
+        // Another phone brought the file back after this removal: its version is the newer.
+        val newer = file.copy(record = file.record.copy(updatedAt = phone.notes.clock.nowMillis + 60_000), changeNumber = 0)
+
+        phone.repository.streams.lock()
+        val wipe = async(Dispatchers.Default) { phone.repository.wipe(removed) }
+        eventually { runBlocking { phone.notes.database.attachments().find(file.record.id) }?.let(NoteRules::isWiped) == true }
+        assertEquals(SyncTake.TAKEN, phone.takeOne(newer))
+        phone.repository.streams.unlock()
+        wipe.await()
+
+        assertNull(checkNotNull(phone.notes.database.attachments().find(file.record.id)).record.deletedAt)
+        assertTrue("the stream of a file that is live again stays", phone.notes.store.has(file.record.id))
     }
 
     @Test
