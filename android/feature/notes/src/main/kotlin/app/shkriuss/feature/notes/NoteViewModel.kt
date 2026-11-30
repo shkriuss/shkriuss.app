@@ -413,9 +413,11 @@ class NoteViewModel(
      */
     private fun pokeLater() {
         synchronized(pokeLock) {
-            if (pokeTimer?.isActive == true) return
+            if (pokeTimer != null) return
             pokeTimer = viewModelScope.launch(work) {
                 pokeWait(POKE_OPEN_NOTE_MILLIS)
+                // The timer is gone before it pokes: a save that notes its write from now on starts the next one.
+                synchronized(pokeLock) { pokeTimer = null }
                 pokeIfWritten()
             }
         }

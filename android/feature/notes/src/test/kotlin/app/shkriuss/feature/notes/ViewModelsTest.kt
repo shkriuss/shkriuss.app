@@ -499,6 +499,40 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aSaveThatEndsWhileThePokeOfTheLastWaitRunsStartsTheNextWait() {
+        val pokes = AtomicInteger()
+        val pokeWaits = CopyOnWriteArrayList<Long>()
+        val endPokeWait = Channel<Unit>(Channel.UNLIMITED)
+        val id = phone.note("Trip", "")
+        lateinit var note: NoteViewModel
+        note = NoteViewModel(
+            repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait,
+            poke = {
+                // A save ends while the wait's poke runs: its write must get a wait of its own.
+                if (pokes.incrementAndGet() == 1) {
+                    note.onBodyChange(TextEdit("Pa", 2))
+                    runBlocking { note.saveNow() }
+                }
+            },
+            pokeWait = { millis ->
+                pokeWaits += millis
+                endPokeWait.receive()
+            },
+        ) { elapsed }
+        note.state.await { !it.loading }
+
+        note.onBodyChange(TextEdit("P", 1))
+        eventually { pauses.size == 1 }
+        endPause.trySend(Unit)
+        eventually { pokeWaits.size == 1 }
+        endPokeWait.trySend(Unit)
+        eventually { pokes.get() == 1 && stored(id)?.body == "Pa" }
+        eventually { pokeWaits.size == 2 }
+        endPokeWait.trySend(Unit)
+        eventually { pokes.get() == 2 }
+    }
+
+    @Test
     fun aSaveWhileTheNoteStaysOpenPokesNothingAndClosingPokesOnce() {
         val pokes = AtomicInteger()
         val id = phone.note("Trip", "")
