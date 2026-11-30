@@ -198,14 +198,14 @@ title.
     short name of the key its keys come from.
   - With sync turned on in it, an app hands its records to the Sync
     app, each locked with your recovery key, and takes locked records
-    from it. Today Water and Reminders can.
+    from it. Today Water, Reminders and Tasks can.
 - The apps write no logs of what you enter.
 
 ## Sync, later
 
 The sync server is built. The Sync app is built and not released, so
-nothing syncs yet. Water and Reminders are the first apps that will sync
-through it, each only while you turn sync on in its Settings.
+nothing syncs yet. Water, Reminders and Tasks are the first apps that
+will sync through it, each only while you turn sync on in its Settings.
 This is what is decided:
 
 1. Only the Sync app will use the network. The data apps will hand it
@@ -220,7 +220,8 @@ This is what is decided:
    - when each device was added;
    - which of the apps you sync;
    - how many items you sync, how large each is, and how often each
-     changes; so for a reminder, how long its title is;
+     changes; so for a reminder or a task, how long its title is, and
+     for a list, how long its name is;
    - which items are files, and how large each file is;
    - most of the time, that an item was deleted;
    - which device sent what;

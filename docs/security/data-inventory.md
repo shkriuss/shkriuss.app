@@ -368,8 +368,8 @@ hold no user data.
 
 On Tasks' screens you add, change and delete lists and tasks. It stores
 them and what this phone remembers of the reminder of each task, shows
-the reminder of a task as a notification, and makes and restores
-backups, as below.
+the reminder of a task as a notification, makes and restores backups,
+and syncs through the Sync app while sync is on, as below.
 
 ### On the phone
 
@@ -378,13 +378,14 @@ Android Keystore holds.
 
 | What | Where | What it holds | In a backup |
 |---|---|---|---|
-| The database `tasks.db` | Tasks' database folder | Two record tables ([spec.md](../apps/tasks/spec.md#data)). `task_list`, one row per list: its name. `task`, one row per task: the random ID of its list, or none for Inbox, its title, its due day, its repeat, its days of the week, the day the repeat counts from, its reminder time and when it was done. Each row also has its random ID, its times and its deletion marker. A deleted list keeps its name and a deleted task its title. The table `change_counter` holds one number. **Text: the names of lists and the titles of tasks.** | `task_list` and `task`: yes, deleted rows too. The change numbers and `change_counter`: no |
+| The database `tasks.db` | Tasks' database folder | Two record tables ([spec.md](../apps/tasks/spec.md#data)). `task_list`, one row per list: its name. `task`, one row per task: the random ID of its list, or none for Inbox, its title, its due day, its repeat, its days of the week, the day the repeat counts from, its reminder time and when it was done. Each row also has its random ID, its times and its deletion marker. A deleted list keeps its name and a deleted task its title. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water ([spec.md](../apps/tasks/spec.md#sync)): numbers, times and random IDs only. **Text: the names of lists and the titles of tasks.** | `task_list` and `task`: yes, deleted rows too. The change numbers, `change_counter` and the `sync_` tables: no |
 | The preferences file `app.shkriuss.tasks` | Tasks' preferences folder | For each task with a reminder, by its random ID: the reminder number its entries were written for (`for.<id>`, made of the due day, the repeat and the reminder time), its mark (`mark.<id>`, a local date and minute), the end of its snooze (`snooze.<id>`) and the time of its notification on screen (`showing.<id>`) ([spec.md](../apps/tasks/spec.md#on-this-phone-only)). IDs, times and numbers only. Never a title or a name. | No |
 | The preferences file `app.shkriuss.core.notify` | Tasks' preferences folder | For each alarm, named by the random ID of its task: the time it is set for (`registered:<id>`) and the time it last fired (`fired:<id>`). And `permission-asked`: whether Android's question for notifications was answered ([notifications.md](../architecture/notifications.md#what-goes-where)). IDs and times only. | No |
 | The preferences file `app.shkriuss.core.security` | Tasks' preferences folder | Three settings of the app lock: `lock-after` (when it locks), `block-screenshots` and `notification-text` ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Whether the app lock is on is not a setting in this file. It is which hardware key wraps the `file-key` keyset. | No |
 | Key files, `shk-keys/` | Tasks' no-backup folder | The keysets `record`, `backup` and `file-key`, each wrapped by a hardware key. `recovery`, the recovery key, only if the phone keeps it, wrapped by a key that needs the system prompt for every use. `file-key-old` only for a moment after a setup was started over. None of them exists before the recovery key is set up ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
 | Set-aside key files, `shk-keys-set-aside/` | Tasks' no-backup folder | A copy of a keyset file that could not be read, kept before the file is written again. Still wrapped. | No |
 | Hardware keys | The Android Keystore, in StrongBox where the phone has it | Up to four keys per app, which cannot be read out: the Background key, the Unlocked key, the Lock key (while the app lock is on) and the Recovery guard (while the phone keeps the recovery key) ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
+| The fetch folder, `shk-sync-fetch/` | Tasks' no-backup folder | Where sync would keep a file's stream while it is fetched. Tasks has no files, so it stays empty and is not made. | Not applicable |
 | The restore staging folder, `shk-restore/` | Tasks' no-backup folder | Only while a restore runs: the records of the backup, **not encrypted**, names and titles too, so that nothing changes until the whole file is checked. Deleted when the restore ends, well or badly, and again at every start of Tasks. It is an ordinary delete ([backup-format.md](../architecture/backup-format.md#staging)). | Not applicable |
 
 - Tasks stores no files: it never asks `core/crypto` for a file key.
@@ -471,6 +472,28 @@ Three more things leave Tasks' storage. They stay inside the phone:
    now, and the short name of the key its keys come from, to such an
    app and to the Sync app. Tasks takes its own keys from a keeper the
    same way.
+6. **Sealed records to the Sync app**, only while **Sync with your
+   server** is on ([spec.md](../apps/tasks/spec.md#sync)), through
+   Tasks' courier provider, as in Water, and only to the Sync app of
+   the suite signed with exactly Tasks' own current certificate
+   ([permissions.md](permissions.md#apps-that-use-coresync-client)).
+   - What goes: each record of `task_list` and `task`, deleted ones too,
+     with their names and titles, sealed with Tasks' record key, which
+     comes from the recovery key. In the clear beside it: its record ID,
+     and the number of records in a batch. Its length is in the clear
+     too: it is the length of its name or title in bytes plus a fixed
+     number of bytes, so it gives away how long each name and title is
+     ([threat-model.md](threat-model.md#the-sync-server), point 1). Also
+     Tasks' sync status, as Water's. Never a key, the recovery key, a
+     record in the clear, or the entries of the preferences file
+     `app.shkriuss.tasks`.
+   - What comes in: sealed records of `task_list` and `task`, which
+     Tasks opens and checks as a restore does.
+   - Tasks pokes the Sync app after each change of a list or a task
+     while sync is on, and asks it for its `state` each time Tasks comes
+     to the front, as Water does.
+   - The Sync app carries the sealed records to the user's own server
+     ([Sync](#sync-appshkriusssync)).
 
 Tasks has no network permission. Android backup and device transfer
 are off. It writes no file outside its storage but the backup you make,
@@ -489,6 +512,10 @@ hold no user data.
 - In Android's Settings, open **Apps**, then **Tasks**, **Storage**,
   and tap **Clear storage**. Everything above goes, the keys too.
   Uninstalling Tasks does the same.
+- With sync on, your lists and tasks, deleted ones too with their names
+  and titles, stay on your server and on your other phones. Delete them
+  there, or close the server from the Sync app
+  ([privacy.md](../user/privacy.md#sync-later), point 6).
 - Backup files stay where you put them. Delete them there.
 - Without the recovery words, nobody can open those backups.
 

@@ -8,8 +8,8 @@ follows.
 - Status: the server is built, in `backend/`
   ([backend.md](../development/backend.md)), and what each data app
   does, in `android/core/sync-client`, with the courier provider that
-  every data app has. The Sync app is built, with its screens. Water
-  and Reminders sync; the other data apps do not yet. The points the owner decided
+  every data app has. The Sync app is built, with its screens. Water,
+  Reminders and Tasks sync; Notes does not yet. The points the owner decided
   are in [Decided by the owner](#decided-by-the-owner).
 - The code is `backend/` (the server), `android/core/sync-client`
   (what each data app does, and the names and layouts both sides of the
@@ -1449,8 +1449,8 @@ and the fetch that follows finds them "the same".
 4. After the last page the app sets its alarms again, as after a
    restore, and lists the streams it wants. It changes no record
    then ([Conflict rules](#conflict-rules), point 10). An app whose
-   state of this phone only follows its records, as Reminders'
-   entries do, may follow each page once it is written, so that
+   state of this phone only follows its records, as the entries of
+   Reminders and Tasks do, may follow each page once it is written, so that
    nothing runs on what the page made old; it changes no record then
    either.
 

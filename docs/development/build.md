@@ -725,7 +725,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 15 test classes with 267 tests: the dates of each
+- `feature/tasks` has 16 test classes with 293 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -740,7 +740,7 @@ second build must write the same mapping file, or the release stops. See
   (`TasksAlarmsTest`, `NotificationsViewModelTest`), on a real `Notify`
   as Reminders' tests build it (`AlarmsSetup`), and backup and restore
   and the licences (`TasksBackupContentTest`, `BackupViewModelTest`,
-  `LicencesTest`). The
+  `LicencesTest`), and sync (`TasksSyncContentTest`). The
   ViewModels run their work at once, as Water's do. A trigger that
   aborts every write to a table stands for a disk that refuses a
   write, and a table that is gone for a database that cannot be read:
@@ -758,6 +758,30 @@ second build must write the same mapping file, or the release stops. See
     notification and its snooze, or its entries when it came back
     done, while one it did not take keeps its snooze.
   - `LicencesTest` is a copy of Reminders'.
+  - `TasksDatabaseTest` migrates a database of version 1 with rows to
+    version 2, as Reminders' does.
+  - `TasksSyncContentTest` sends a phone's lists and tasks through
+    `core/sync-client` to a second phone with the same recovery key,
+    which takes them as they were. It checks what follows on the second
+    phone for each kind of change of the spec's table: a new task, a new
+    time, a tick that moves a repeating task or ends one, a new title or
+    list alone, a delete, a task open again and one that comes back, and
+    several versions in one fetch, after each page. A page that rolled
+    back, also one whose versions ended at the stored time, and a change
+    made on the phone in the meantime, also one changed back to the time
+    that came, or a tick and its Undo, are not followed; a new title made
+    there is. A task that comes before its list keeps its list, and a
+    list deleted elsewhere leaves a task added to it as it is. A step
+    that cannot read the database keeps what came for the step after the
+    last page, and a step after a page never throws.
+  - `TasksRepositoryTest` checks that the step reads the task only once
+    it holds the lock of the entries, so an edit made meanwhile wins,
+    that every write that moves entries says so while it still holds
+    that lock, and that every write of a list pokes.
+  - `TasksAlarmsTest` checks, through the app's real services, that what
+    sync brought takes its notification away and pokes no Sync app, nor
+    do the handler and **Snooze 10 min**, while every write of the
+    app's own does.
 - `app/tasks` has seven test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also
     locks the app over the form, new and to edit, its list dialog and
@@ -769,19 +793,21 @@ second build must write the same mapping file, or the release stops. See
   - `TasksBackupScreensTest`, a copy of Reminders'
     `RemindersBackupScreensTest`: the rows of Backup and Security and
     what each opens, the first-need dialog with the sentence about
-    another app's key, a backup and a restore on the screen, the
-    answers, and the Licences screen, where a notice beside the list
-    opens at its top.
+    another app's key, a backup and a restore on the screen, which pokes
+    the Sync app while sync is on, the answers, and the Licences screen,
+    where a notice beside the list opens at its top.
   - `TasksManifestTest` names everything Tasks' merged manifest lets
     another app reach: five permissions and none that it defines, the
     three receivers of `core/notify`, none exported, Tasks' screen and
     the eight of `core/security`, and as the only exported parts Tasks'
-    screen and the two parts of the handover.
+    screen, the two parts of the handover and the courier provider of
+    `core/sync-client`, with the `<queries>`.
   - `TasksScreensTest`: what the screens do and what TalkBack hears, on
     a phone and on a tablet. A tick is a real touch on the tick box, or
     TalkBack's action on the row. It also checks that the keyboard is
     asked not to learn a title or a list's name, in the windows of the
-    sheet and the dialog.
+    sheet and the dialog. It also checks the switch of sync, the pokes
+    after each write and **Open Sync**.
   - `TasksNotificationsTest` and
     `TasksNotificationsWithTheAppLockTest`: the reminders from end to
     end through Robolectric's `AlarmManager` and the receivers of the

@@ -7,8 +7,8 @@ Pages:
 
 - [Specification](spec.md): every screen, the data and its limits,
   repeats, when a task reminds, what happens when something goes wrong,
-  backup contents, permissions and TalkBack notes, and what is out of
-  scope for version 1.
+  backup contents, sync, permissions and TalkBack notes, and what is
+  out of scope for version 1.
 
 For users:
 
@@ -19,10 +19,11 @@ For users:
 
 Code:
 
-- `android/feature/tasks`: the data and logic, backup and restore, and
-  the screens, in the package `ui`: Today, Lists and an open list,
-  Settings with the rows of the backup, the recovery key and the app
-  lock, the form, the dialogs, and Licences.
+- `android/feature/tasks`: the data and logic, backup and restore,
+  sync, and the screens, in the package `ui`: Today, Lists and an open
+  list, Settings with the rows of the backup, the recovery key and the
+  app lock and the section Sync of `core/sync-client`, the form, the
+  dialogs, and Licences.
 - `android/app/tasks`: the app.
 - What changed: [CHANGELOG.md](../../../android/app/tasks/CHANGELOG.md).
 - How the modules fit together:
