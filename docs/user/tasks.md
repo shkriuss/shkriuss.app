@@ -464,8 +464,9 @@ Other:
 
 20. When the phone's storage is completely full, a save can fail, and a
     save, a tick or a delete can close Tasks. What was saved before
-    stays. A snooze or a change in the app lock's settings can be lost
-    when Tasks stops. Free some room on the phone.
+    stays. **Snooze 10 min** then does nothing, and the notification
+    stays, so you can press it again. A change in the app lock's
+    settings can be lost when Tasks stops. Free some room on the phone.
 21. Never type your real recovery words into a preview build of a pull
     request. Use test words.
 22. No accessibility checks run on an emulator for Tasks. A TalkBack

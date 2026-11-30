@@ -344,7 +344,7 @@ current minute.
 | Saving a list's name, in **New list** or **Rename** | Nothing changes. The dialog stays open with the name, and says under the field: "Could not save the list. Try again." |
 | A tick, a delete, an Undo | Nothing changes. The row stays as it was. A snackbar: "Could not change your tasks. Try again." |
 | The phone-only file, after the database | The database change stays. Entries written for an old reminder number, or for a task that is done, deleted or not stored, count as missing: the mark is the current minute, with no snooze and no `showing`. So an old snooze never fires for a new due day. |
-| A press on **Done** or **Snooze 10 min** | Nothing more changes. The notification stays with its buttons ([notifications.md](../../architecture/notifications.md#buttons-on-a-notification), point 8). |
+| A press on **Done** or **Snooze 10 min** | Nothing more changes: no snooze and no alarm. The notification stays with its buttons, so the press can come again ([notifications.md](../../architecture/notifications.md#buttons-on-a-notification), point 8). |
 | The alarm handler | The notice of `core/notify` takes its place. The next reminder still comes. |
 | Reading the database for a screen | `ShkErrorState`: "Could not open your tasks." |
 | A restore | It rolls back, as in [Water](../water/spec.md#reading-data-version-1). |

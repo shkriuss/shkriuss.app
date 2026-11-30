@@ -7,6 +7,10 @@ specification is
 
 ## Unreleased
 
+- When the phone cannot save a press of **Snooze 10 min**, as on a full
+  disk, the notification now stays with its buttons, so you can press it
+  again. Before, it went away, and the snooze was lost when Tasks
+  stopped.
 - A backup is written to, and read from, only a document of another app,
   as the file picker gives it. An app that poses as the picker cannot
   make Tasks write a backup over its own files, or read one of them.

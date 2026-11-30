@@ -303,6 +303,28 @@ class TasksAlarmsTest {
         assertEquals(TaskEntry(numberOf(bank), mark = monday(14, 5)), setup.entryOf(bank))
     }
 
+    @Test
+    fun aSnoozeWhoseWriteIsRefusedChangesNothingAndCanBePressedAgain() {
+        val bank = saveCallTheBank()
+        setup.fireAt(monday(14))
+        val entry = setup.entryOf(bank)
+        setup.disk.refuse = true
+
+        setup.press(bank, SNOOZE, monday(14, 2))
+
+        assertEquals("nothing changes", entry, setup.entryOf(bank))
+        assertEquals("the notification stays, with its buttons", listOf("Done", "Snooze 10 min"), shownOf(bank).buttons)
+        assertEquals("no alarm from a snooze that was not saved", emptyList<Long>(), setup.waiting())
+
+        setup.disk.refuse = false
+        setup.press(bank, SNOOZE, monday(14, 3))
+
+        assertNull("the press counts when it comes again", setup.shown(bank))
+        assertEquals(listOf(setup.millisOf(monday(14, 13))), setup.waiting())
+        setup.startTheApp()
+        assertEquals("the file holds the snooze", setup.millisOf(monday(14, 13)), setup.entryOf(bank).snoozeMillis)
+    }
+
     // Done.
 
     @Test
