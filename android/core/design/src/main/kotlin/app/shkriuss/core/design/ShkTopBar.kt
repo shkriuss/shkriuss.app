@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -80,20 +81,14 @@ fun ShkTopBar(
             // Without a button beside it, the title moves in to the
             // margin. Beside a button it starts where the button's touch
             // target ends, 12dp from its icon.
-            val mostTitleHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } * TITLE_SHARE
-            ShkText(
-                text = title,
-                style = ShkTextStyle.Headline,
-                modifier = Modifier
+            TopBarTitle(
+                title,
+                Modifier
                     .weight(1f)
                     .padding(
                         start = if (onBack == null) IconReach else 0.dp,
                         end = if (buttonsAtEnd) 0.dp else IconReach,
-                    )
-                    .heightIn(max = mostTitleHeight)
-                    .verticalScroll(rememberScrollState())
-                    .padding(vertical = ShkSpacing.Medium)
-                    .semantics { heading() },
+                    ),
             )
             actions.forEach { action ->
                 ShkIconButton(
@@ -106,6 +101,33 @@ fun ShkTopBar(
             if (menuItems.isNotEmpty()) MoreOptions(menuItems)
         }
     }
+}
+
+/**
+ * The title of a top bar, in the headline style, which TalkBack reads as a
+ * heading. It wraps. Only a title taller than [TITLE_SHARE] of the
+ * window's height scrolls, in a place of that height: a title that fits is
+ * no scrolling container, so a screen has one only where it needs it.
+ */
+@Composable
+private fun TopBarTitle(title: String, modifier: Modifier) {
+    val density = LocalDensity.current
+    val mostHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * TITLE_SHARE
+    // The text's own layout gives its whole height, scrolling or not: so the choice holds once made, until the title,
+    // the window or the font size changes.
+    var tooTall by remember(title) { mutableStateOf(false) }
+    val scrolls = if (tooTall) Modifier.heightIn(max = mostHeight).verticalScroll(rememberScrollState()) else Modifier
+    Text(
+        text = title,
+        modifier = modifier
+            .then(scrolls)
+            .padding(vertical = ShkSpacing.Medium)
+            .semantics { heading() },
+        style = ShkTextStyle.Headline.textStyle,
+        onTextLayout = { layout ->
+            tooTall = with(density) { layout.multiParagraph.height.toDp() } + ShkSpacing.Medium * 2 > mostHeight
+        },
+    )
 }
 
 /**
