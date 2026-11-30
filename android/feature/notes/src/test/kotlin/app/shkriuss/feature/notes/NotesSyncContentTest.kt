@@ -587,6 +587,30 @@ class NotesSyncContentTest {
     }
 
     @Test
+    fun aFetchThatStopsCountsItsFilesWholeSizeSoUnfinishedFetchesCannotPassTheRoom() = runBlocking<Unit> {
+        val tablet = syncingPhone()
+        val id = tablet.notes.note("Trip")
+        val added = tablet.notes.add(id, picked("a.jpg", 1_000), picked("b.jpg", 1_000), picked("c.jpg", 1_000))
+        tablet.sendStreams(*added.map { it.record.id }.toTypedArray())
+        val phone = syncingPhone()
+        phone.take(tablet.batch())
+        val services = phone.notes.services
+        val room = NotesSyncContent(
+            phone.notes.database, phone.repository, phone.notes.clock, TestIdSource(), { false }, {},
+            mostStreamBytes = 2_500, fetchFolder = services.fetchFolder,
+        )
+        val (a, b, c) = added.map { it.record.id }
+
+        // As a server that never hands out the last bytes: two fetches stop part way.
+        for (fileId in listOf(a, b)) {
+            phone.client.streams(phone.call, ByteArrayOutputStream())
+            checkNotNull(phone.client.writeStream(phone.call, fileId, 0)).use { it.write(ByteArray(100)) }
+        }
+        assertFalse("each stopped fetch counts its whole file: no room for a third", room.wantsStream(c))
+        assertTrue("a fetch goes on: it is not counted twice", room.wantsStream(a))
+    }
+
+    @Test
     fun theChangesOfBothTablesComeLowestChangeNumberFirstAndEachRecordSaysWhatItIs() = runBlocking<Unit> {
         val phone = syncingPhone()
         val first = phone.notes.note("Trip")

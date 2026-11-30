@@ -748,7 +748,9 @@ is off at first. Notes is the first app that syncs files.
    or more than 1 GB of files, as a restore can
    ([Limits and defaults](#limits-and-defaults)). But the streams of
    files are fetched only within 1 GB: the shown files whose stream is
-   on this phone, with the one to fetch, must stay within it. A file
+   on this phone, or is being fetched, with the one to fetch, must stay
+   within it. A fetch counts its file's whole size from its first byte,
+   so fetches that a server never lets end cannot pass it either. A file
    past it shows "Not on this phone", with **Remove**, until files are
    removed; then it comes at Sync's next run. The bytes of a fetch that
    stopped go while the file waits. So a server that hands out old notes
@@ -1090,8 +1092,9 @@ For sync, nine more:
     here and not deleted, so a server cannot fill a new phone with old
     files that show nowhere ([What syncs](#what-syncs), point 5).
 24. **Files are fetched only within 1 GB**: the shown files whose stream
-    is on this phone, with the one to fetch. So a server that hands out
-    old notes with their files cannot fill a new phone either
+    is on this phone or being fetched, with the one to fetch. So a server
+    that hands out old notes with their files cannot fill a new phone
+    either
     ([What syncs](#what-syncs), point 6).
 
 ## Assumptions

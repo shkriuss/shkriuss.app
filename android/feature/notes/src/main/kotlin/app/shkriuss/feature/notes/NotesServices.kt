@@ -144,6 +144,9 @@ class NotesServices(
         work,
     )
 
+    /** Where sync writes a fetched stream: in the no-backup files folder, beside the streams, so it moves in by a rename. */
+    internal val fetchFolder: File = File(context.noBackupFilesDir, FETCH_FOLDER)
+
     /**
      * Sync in Notes: its state in the `sync_` tables of [database], its
      * records sealed with the record keys of [crypto], its streams moved in
@@ -160,6 +163,7 @@ class NotesServices(
         // Sync's own work: it pokes nothing.
         sealAgain = { keyMove.run(poke = false) },
         undoMayBringBack = snackbars::undoMayBringBack,
+        fetchFolder = fetchFolder,
     )
 
     /** Sync's side in Notes, which the courier provider answers through. Tests call it as the Sync app would. */
@@ -168,8 +172,7 @@ class NotesServices(
         syncContent,
         SyncKeys.ofSealer(crypto.records),
         clock,
-        // In the no-backup files folder, beside the streams, so a fetched stream moves in by a rename.
-        File(context.noBackupFilesDir, FETCH_FOLDER),
+        fetchFolder,
     )
 
     /** The answers of Notes' courier provider to the Sync app. */
