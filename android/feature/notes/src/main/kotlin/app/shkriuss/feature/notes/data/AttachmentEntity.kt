@@ -82,6 +82,15 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
     @Query("SELECT * FROM attachment WHERE " + RecordSql.CHANGED_SINCE)
     override suspend fun changedSince(afterChangeNumber: Long, limit: Int): List<AttachmentEntity>
 
+    /**
+     * As [changedSince], but only the files whose note is stored, deleted
+     * or not. A backup lists these: a restore refuses a file without its
+     * note, and only sync can bring a file before its note
+     * (docs/apps/notes/spec.md, "Sync", backups).
+     */
+    @Query("SELECT * FROM attachment WHERE noteId IN (SELECT id FROM note) AND " + RecordSql.CHANGED_SINCE)
+    suspend fun changedSinceWithNote(afterChangeNumber: Long, limit: Int): List<AttachmentEntity>
+
     /** For each note with a file that is not deleted, how many it has, again after each change of a file. The list shows the number. */
     @Query("SELECT noteId, COUNT(*) AS count FROM attachment WHERE deletedAt IS NULL GROUP BY noteId")
     fun observeShownCounts(): Flow<List<FileCount>>
@@ -100,8 +109,12 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
     )
     suspend fun shownNamesOf(noteIds: List<String>, afterId: String, limit: Int): List<FileName>
 
-    /** The `id` and the size of every file that is not deleted, in the order of the change numbers. A backup finds the streams by them. */
-    @Query("SELECT id, size FROM attachment WHERE deletedAt IS NULL ORDER BY changeNumber")
+    /**
+     * The `id` and the size of every file that is not deleted and whose
+     * note is stored, in the order of the change numbers. A backup finds
+     * the streams by them, and lists only the records of such files.
+     */
+    @Query("SELECT id, size FROM attachment WHERE deletedAt IS NULL AND noteId IN (SELECT id FROM note) ORDER BY changeNumber")
     suspend fun shownSizes(): List<FileSize>
 
     /** The files of the note [noteId] that are not deleted. The note puts them in its order. */
@@ -135,12 +148,26 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
     @Query("SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes FROM attachment WHERE deletedAt IS NULL")
     fun observeTotals(): Flow<FileTotals>
 
-    /** The `id`s of the files that are not deleted and whose note is: the sweep marks them deleted (spec, "Removing a file, and the wipe", point 3). */
+    /**
+     * Each file that is not deleted, of a note that is deleted and wiped,
+     * and whose `updatedAt` is before the note's, with the note's
+     * `updatedAt`. Each goes with its note's time (spec, "A file of a
+     * deleted note", ADR 0046). A file with the note's time or a later one
+     * is not in it.
+     */
     @Query(
-        "SELECT attachment.id FROM attachment JOIN note ON note.id = attachment.noteId " +
-            "WHERE attachment.deletedAt IS NULL AND note.deletedAt IS NOT NULL",
+        "SELECT attachment.id AS id, note.updatedAt AS noteUpdatedAt FROM attachment JOIN note ON note.id = attachment.noteId " +
+            "WHERE attachment.deletedAt IS NULL AND attachment.updatedAt < note.updatedAt AND " + WIPED_NOTE,
     )
-    suspend fun shownIdsOfDeletedNotes(): List<String>
+    suspend fun olderThanTheirWipedNote(): List<FileOfWipedNote>
+
+    /** What [olderThanTheirWipedNote] gives, for the files of the note [noteId] only. */
+    @Query(
+        "SELECT attachment.id AS id, note.updatedAt AS noteUpdatedAt FROM attachment JOIN note ON note.id = attachment.noteId " +
+            "WHERE attachment.noteId = :noteId AND attachment.deletedAt IS NULL AND attachment.updatedAt < note.updatedAt AND " +
+            WIPED_NOTE,
+    )
+    suspend fun olderThanTheirWipedNote(noteId: String): List<FileOfWipedNote>
 
     /** The `id`s of the deleted files that are not in the wiped form yet (spec, "The wiped form"). */
     @Query(
@@ -165,6 +192,18 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
     @Query("SELECT id, wrappedKey FROM attachment WHERE id > :afterId AND length(wrappedKey) > 0 ORDER BY id LIMIT :limit")
     suspend fun keysAfter(afterId: String, limit: Int): List<KeyOfFile>
 }
+
+/** The condition on the joined `note` of a note that is deleted and in the wiped form (spec, "The wiped form"). */
+private const val WIPED_NOTE =
+    "note.deletedAt IS NOT NULL AND note.title = '' AND note.body = '' AND note.pinned = 0 AND note.fileChanges = 0"
+
+/** A file that goes with its note's time ([AttachmentDao.olderThanTheirWipedNote]). */
+data class FileOfWipedNote(
+    /** The file's `id`. */
+    val id: String,
+    /** The `updatedAt` of its note, deleted and wiped: the file's `updatedAt` and `deletedAt` once it goes. */
+    val noteUpdatedAt: Long,
+)
 
 /** How many files of one note are not deleted. */
 data class FileCount(

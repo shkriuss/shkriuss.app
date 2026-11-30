@@ -8,11 +8,17 @@ import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.FileName
+import app.shkriuss.feature.notes.data.FileOfWipedNote
 import app.shkriuss.feature.notes.data.FileTotals
 import app.shkriuss.feature.notes.data.NoteEntity
 import app.shkriuss.feature.notes.data.NoteMark
 import app.shkriuss.feature.notes.data.NotesDatabase
 import app.shkriuss.feature.notes.data.checkpoint
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -95,6 +101,11 @@ enum class FileAdded {
  * cancelled. A write the database refuses throws its
  * `android.database.SQLException`, and nothing of the action is written
  * (spec, "A write fails").
+ *
+ * After each write of its own but a save, once it is written, it calls
+ * [changed], so that the Sync app is poked. A save is not: the open note
+ * pokes when it closes (spec, "Sync", pokes). What sync takes comes in
+ * past this class, and pokes nothing.
  */
 class NotesRepository(
     private val database: NotesDatabase,
@@ -106,6 +117,8 @@ class NotesRepository(
     private val background: CoroutineScope? = null,
     private val checkpoint: suspend () -> Boolean = { database.checkpoint() },
     private val wait: suspend (Long) -> Unit = { delay(it) },
+    /** Called after each write of Notes' own but a save, outside its transaction. */
+    private val changed: () -> Unit = {},
 ) {
     private val notes = database.notes()
     private val attachments = database.attachments()
@@ -221,29 +234,42 @@ class NotesRepository(
      * Saves the note [id] with [title], as stored, and [body], in one
      * transaction. A save with no change writes nothing. A new note,
      * reserved with [reserveNoteId], is made at its first save with a
-     * title or a text.
+     * title or a text. [seen] gets the change number of the stored
+     * note after it, written or not, so that an open note knows which
+     * versions it has seen (spec, "Sync", an open note). A save pokes
+     * nothing.
      */
-    suspend fun save(id: String, title: String, body: String): Saved = withContext(NonCancellable) {
-        val saved = database.withWriteTransaction<Saved> {
-            val stored = notes.find(id)
-            when {
-                stored == null && !isNewNote(id) -> Saved.GONE
-                stored == null && title.isEmpty() && body.isEmpty() -> Saved.NOTHING
-                stored == null -> {
-                    noteWriter.create(id) { fields, number -> stored(NoteEntity(fields, number, title, body, pinned = false, fileChanges = 0)) }
-                    Saved.WRITTEN
-                }
-                stored.record.isDeleted -> Saved.GONE
-                stored.title == title && stored.body == body -> Saved.NOTHING
-                else -> {
-                    noteWriter.update(id) { stored(it.copy(title = title, body = body)) }
-                    Saved.WRITTEN
+    suspend fun save(id: String, title: String, body: String, seen: (changeNumber: Long) -> Unit = {}): Saved =
+        withContext(NonCancellable) {
+            // Told only once the transaction has committed: a number that a rolled-back write took is given out again.
+            var storedNumber: Long? = null
+            val saved = database.withWriteTransaction<Saved> {
+                val current = notes.find(id)
+                when {
+                    current == null && !isNewNote(id) -> Saved.GONE
+                    current == null && title.isEmpty() && body.isEmpty() -> Saved.NOTHING
+                    current == null -> {
+                        val made = noteWriter.create(id) { fields, number ->
+                            stored(NoteEntity(fields, number, title, body, pinned = false, fileChanges = 0))
+                        }
+                        storedNumber = made.changeNumber
+                        Saved.WRITTEN
+                    }
+                    current.record.isDeleted -> Saved.GONE
+                    current.title == title && current.body == body -> {
+                        storedNumber = current.changeNumber
+                        Saved.NOTHING
+                    }
+                    else -> {
+                        storedNumber = checkNotNull(noteWriter.update(id) { stored(it.copy(title = title, body = body)) }).changeNumber
+                        Saved.WRITTEN
+                    }
                 }
             }
+            if (saved == Saved.WRITTEN) noteWriter.release(id)
+            storedNumber?.let(seen)
+            saved
         }
-        if (saved == Saved.WRITTEN) noteWriter.release(id)
-        saved
-    }
 
     /**
      * **Pin** or **Unpin** on the note [id]: a press carries the state it
@@ -251,7 +277,7 @@ class NotesRepository(
      * True if it wrote the change.
      */
     suspend fun setPinned(id: String, shownPinned: Boolean): Boolean = withContext(NonCancellable) {
-        database.withWriteTransaction<Boolean> {
+        val wrote = database.withWriteTransaction<Boolean> {
             val stored = notes.find(id)
             if (stored == null || stored.record.isDeleted || stored.pinned != shownPinned) {
                 false
@@ -259,6 +285,8 @@ class NotesRepository(
                 noteWriter.update(id) { it.copy(pinned = !shownPinned) } != null
             }
         }
+        if (wrote) changed()
+        wrote
     }
 
     /**
@@ -271,7 +299,7 @@ class NotesRepository(
             val note = noteWriter.markDeleted(id) ?: return@withWriteTransaction null
             val files = attachments.shownOf(id).mapNotNull { fileWriter.markDeleted(it.record.id) }
             Undo(Undo.Action.NOTE_DELETED, UndoStep(id, note.changeNumber), files.map { UndoStep(it.record.id, it.changeNumber) })
-        }
+        }?.also { changed() }
     }
 
     /**
@@ -284,7 +312,7 @@ class NotesRepository(
             val file = fileWriter.markDeleted(id) ?: return@withWriteTransaction null
             val note = raiseFileChanges(file.noteId)
             Undo(Undo.Action.FILE_REMOVED, UndoStep(file.noteId, note?.changeNumber ?: 0L), listOf(UndoStep(id, file.changeNumber)))
-        }
+        }?.also { changed() }
     }
 
     /**
@@ -295,7 +323,7 @@ class NotesRepository(
      * its limit. True if it brought anything back.
      */
     suspend fun undo(undo: Undo): Boolean = withContext(NonCancellable) {
-        database.withWriteTransaction<Boolean> {
+        val brought = database.withWriteTransaction<Boolean> {
             var brought = false
             if (undo.action == Undo.Action.NOTE_DELETED && notes.find(undo.note.id)?.changeNumber == undo.note.changeNumber) {
                 brought = noteWriter.restore(undo.note.id) != null
@@ -309,6 +337,8 @@ class NotesRepository(
             }
             brought
         }
+        if (brought) changed()
+        brought
     }
 
     /**
@@ -316,21 +346,29 @@ class NotesRepository(
      * left them, in one transaction, once its Undo has ended (spec,
      * "Removing a file, and the wipe", point 2). A record that changed
      * since, such as a file brought back and removed again, is left to its
-     * own Undo, or to the sweep at the next start. Then it removes their streams and checkpoints
-     * the write-ahead file. A wipe, a stream or a checkpoint that fails is
-     * tried again at the next start.
+     * own Undo, or to the sweep at the next start. With a wiped note go,
+     * with its time, the files of it that sync brought while the Undo was
+     * open (spec, "A file of a deleted note"). Then it removes their
+     * streams and checkpoints the write-ahead file. A wipe, a stream or a
+     * checkpoint that fails is tried again at the next start.
      */
     suspend fun wipe(undo: Undo) = withContext(NonCancellable) {
+        var wroteAny = false
         val wiped = database.withWriteTransaction<List<String>> {
             // Only what this action deleted and nothing changed since: a file removed again after its Undo belongs to
             // the new action, and its own Undo must still find it. The rest goes at the next start.
-            if (undo.action == Undo.Action.NOTE_DELETED && notes.find(undo.note.id)?.changeNumber == undo.note.changeNumber) {
-                noteWriter.wipe(undo.note.id, NoteRules::wiped)
-            }
-            undo.files.mapNotNull { step ->
+            val noteWiped = undo.action == Undo.Action.NOTE_DELETED &&
+                notes.find(undo.note.id)?.changeNumber == undo.note.changeNumber &&
+                noteWriter.wipe(undo.note.id, NoteRules::wiped) != null
+            val files = undo.files.mapNotNull { step ->
                 if (attachments.find(step.id)?.changeNumber != step.changeNumber) null else fileWriter.wipe(step.id, NoteRules::wiped)?.record?.id
             }
+            val withTheNote = if (noteWiped) deleteWithTheirNote(attachments.olderThanTheirWipedNote(undo.note.id)) else emptyList()
+            if (noteWiped || files.isNotEmpty()) wroteAny = true
+            files + withTheNote
         }
+        // The deletions wait on this phone until they are wiped: now they can go.
+        if (wroteAny) changed()
         streams.withLock { wiped.forEach(store::remove) }
         checkpointOrRetry()
     }
@@ -355,7 +393,10 @@ class NotesRepository(
                 true
             }
         }
-        if (deleted) checkpointOrRetry()
+        if (deleted) {
+            changed()
+            checkpointOrRetry()
+        }
         deleted
     }
 
@@ -387,7 +428,10 @@ class NotesRepository(
             // The new note was given up between the check and its create: the create refuses an ID no longer reserved.
             if (notes.find(noteId) == null && !isNewNote(noteId)) FileAdded.NOTE_DELETED else throw givenUp
         }
-        if (added == FileAdded.ADDED) noteWriter.release(noteId)
+        if (added == FileAdded.ADDED) {
+            noteWriter.release(noteId)
+            changed()
+        }
         added
     }
 
@@ -411,32 +455,103 @@ class NotesRepository(
     /**
      * What Notes does at every start, before a backup lists its records,
      * and after a restore, in this order (spec, "Removing a file, and the
-     * wipe", point 3): it marks deleted each file that is not deleted and
-     * whose note is; wipes every deleted record that is not wiped yet;
-     * removes every stream that no unwiped file names; and checkpoints the
-     * write-ahead file. A stop between any two of these is mended at the
-     * next start.
+     * wipe", point 3): it wipes every deleted record that is not wiped
+     * yet; deletes and wipes, with its note's time, each file of a deleted
+     * and wiped note that is older than the note ("A file of a deleted
+     * note", ADR 0046); removes every stream that no unwiped file names;
+     * and checkpoints the write-ahead file. A stop between any two of
+     * these is mended at the next start. It never writes a record with the
+     * time of now because another one is deleted.
      *
-     * The wipe takes its turn with the making and the press of Undo
-     * ([turns]) and leaves alone the records of the Undo that is open: a
-     * note deleted while the sweep at start runs keeps its Undo. The sweep
-     * leaves alone the part and the stream of an add that is running: its
-     * `id` is reserved. At start no add runs, so every `.part` file goes.
-     * Returns false if a wipe, a stream or the checkpoint could not be
-     * done now.
+     * The writes take their turn with the making and the press of Undo
+     * ([turns]) and leave alone the records of the Undo that is open: a
+     * note deleted while the sweep at start runs keeps its Undo, and its
+     * files stay until it is wiped. The sweep leaves alone the part and
+     * the stream of an add that is running: its `id` is reserved. At start
+     * no add runs, so every `.part` file goes. If it wrote, the Sync app
+     * is poked. Returns false if a wipe, a stream or the checkpoint could
+     * not be done now.
      */
     suspend fun sweep(turns: UndoTurns): Boolean = withContext(NonCancellable) {
-        database.withWriteTransaction {
-            attachments.shownIdsOfDeletedNotes().forEach { fileWriter.markDeleted(it) }
-        }
-        turns.inTurn { openUndo ->
+        val wrote = turns.inTurn { openUndo ->
             database.withWriteTransaction {
-                notes.deletedNotWipedIds().filter { it !in openUndo }.forEach { noteWriter.wipe(it, NoteRules::wiped) }
-                attachments.deletedNotWipedIds().filter { it !in openUndo }.forEach { fileWriter.wipe(it, NoteRules::wiped) }
+                val notesWiped = notes.deletedNotWipedIds().filter { it !in openUndo }.count { noteWriter.wipe(it, NoteRules::wiped) != null }
+                val filesWiped = attachments.deletedNotWipedIds().filter { it !in openUndo }.count { fileWriter.wipe(it, NoteRules::wiped) != null }
+                val withTheirNote = deleteWithTheirNote(attachments.olderThanTheirWipedNote())
+                notesWiped + filesWiped + withTheirNote.size > 0
             }
         }
+        if (wrote) changed()
         val removed = removeUnneededStreams()
         checkpointOrRetry() && removed
+    }
+
+    /**
+     * Deletes and wipes each of [files] with its note's time
+     * (`RecordWriter.deleteAndWipeAt`), inside the caller's transaction.
+     * Returns the `id`s of those it wrote: a file that changed since the
+     * read is left as it is.
+     */
+    private suspend fun deleteWithTheirNote(files: List<FileOfWipedNote>): List<String> =
+        files.mapNotNull { file -> fileWriter.deleteAndWipeAt(file.id, file.noteUpdatedAt, NoteRules::wiped)?.record?.id }
+
+    /**
+     * In the transaction of a page of sync that took the note [noteId] or
+     * one of its files: if the note is deleted and wiped, its files that
+     * are older go with its time (spec, "A file of a deleted note").
+     * Returns the `id`s of those it wrote. Their streams go in
+     * [tidyAfterSync].
+     */
+    internal suspend fun deleteFilesWithTheirNote(noteId: String): List<String> =
+        deleteWithTheirNote(attachments.olderThanTheirWipedNote(noteId))
+
+    /**
+     * After a page of sync that wiped a record here, or deleted files with
+     * their note: the streams that no unwiped file names go, and the
+     * write-ahead file is checkpointed, as after every wipe (spec,
+     * "Removing a file, and the wipe", points 3 and 4). It pokes nothing.
+     * Returns false if a stream or the checkpoint could not be done now:
+     * the next sweep tries again.
+     */
+    internal suspend fun tidyAfterSync(): Boolean = withContext(NonCancellable) {
+        val removed = removeUnneededStreams()
+        checkpointOrRetry() && removed
+    }
+
+    /**
+     * Moves a stream that sync fetched and checked in as the stream of the
+     * file [fileId], by a rename, if the file is still not deleted while
+     * this holds [streams]; else deletes [fetched] (spec, "Sync",
+     * streams). [fetched] is flushed to storage before the rename, and the
+     * folder after it. A stream there of another length is replaced.
+     */
+    internal suspend fun moveFetchedStreamIn(fileId: String, fetched: File) = withContext(NonCancellable) {
+        streams.withLock {
+            val live = attachments.find(fileId)?.takeIf { !it.record.isDeleted }
+            if (live == null) {
+                fetched.delete()
+                return@withLock
+            }
+            try {
+                FileOutputStream(fetched, true).use { it.fd.sync() }
+                store.moveIn(fileId) { target -> Files.move(fetched.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE) }
+            } catch (failed: IOException) {
+                fetched.delete()
+                throw failed
+            }
+        }
+    }
+
+    /**
+     * Removes this phone's stream of the file [fileId], whose deleted
+     * record sync took, if the file is still deleted, or gone, while this
+     * holds [streams]. A stream that could not be removed goes at the next
+     * sweep.
+     */
+    internal suspend fun removeStreamOfDeleted(fileId: String) = withContext(NonCancellable) {
+        streams.withLock {
+            if (attachments.find(fileId)?.record?.isDeleted != false) store.remove(fileId)
+        }
     }
 
     /**

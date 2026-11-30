@@ -164,6 +164,9 @@
     <string name="notes_make_backup">Make a backup</string>
     <string name="notes_restore_backup">Restore a backup</string>
 
+    <!-- The app's name in the words of the section Sync of core/sync-client: "Install the Sync app to sync Notes." -->
+    <string name="notes_sync_app_name">Notes</string>
+
     <!-- Security, in Settings. Each row shows its state under its name. -->
     <string name="notes_section_security">Security</string>
     <string name="notes_recovery_key">Recovery key</string>

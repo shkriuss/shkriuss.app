@@ -12,6 +12,8 @@ import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
+import app.shkriuss.core.sync.SyncSectionContent
+import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.notes.BackupViewModel
 import app.shkriuss.feature.notes.FilesLine
 import app.shkriuss.feature.notes.NoteLimits
@@ -23,15 +25,17 @@ import app.shkriuss.feature.notes.SettingsViewModel
  * under section headers, as in Tasks. **Files** comes first, with one line
  * that is not a button, "12 files, 120 MB of 1 GB" or "No files"; when the
  * files cannot be counted, `ShkErrorState` "Could not open your notes." in
- * its place, so the rest of Settings stays within reach. Then Backup and
- * Security ([BackupAndSecuritySections]), whose rows start [firstNeed],
- * and About, with [versionName], the version name of the installed app,
- * such as `1.0.0`, and Licences, which [onLicences] opens.
+ * its place, so the rest of Settings stays within reach. Then Backup,
+ * Sync ([SyncSectionContent] of `core/sync-client`) and Security
+ * ([BackupAndSecuritySections]), whose rows start [firstNeed], and About,
+ * with [versionName], the version name of the installed app, such as
+ * `1.0.0`, and Licences, which [onLicences] opens.
  */
 @Composable
 internal fun SettingsContent(
     model: SettingsViewModel,
     backup: BackupViewModel,
+    sync: SyncSectionViewModel,
     firstNeed: RecoveryKeyFirstNeedState,
     versionName: String,
     snackbar: ShkSnackbarHostState,
@@ -39,6 +43,7 @@ internal fun SettingsContent(
 ) {
     val files by model.files.collectAsState()
     val keys by backup.state.collectAsState()
+    val syncSection by sync.state.collectAsState()
     val format = rememberNotesFormat()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.notes_settings)) }, scrollable = true, snackbarHostState = snackbar) {
         ShkSectionHeader(stringResource(R.string.notes_section_files))
@@ -61,7 +66,12 @@ internal fun SettingsContent(
                 ShkListItem(headline = words)
             }
         }
-        BackupAndSecuritySections(keys, firstNeed)
+        // The three sections show together, so that none comes in above a row a finger is on.
+        if (syncSection.loaded) {
+            BackupAndSecuritySections(keys, firstNeed) {
+                SyncSectionContent(syncSection, sync, firstNeed, stringResource(R.string.notes_sync_app_name))
+            }
+        }
 
         ShkSectionHeader(stringResource(R.string.notes_section_about))
         ShkListItem(headline = stringResource(R.string.notes_version), supportingText = versionName)

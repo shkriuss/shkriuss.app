@@ -9,12 +9,22 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import app.shkriuss.core.data.ChangeCounter
 import app.shkriuss.core.data.systemSqliteDatabaseBuilder
+import app.shkriuss.core.sync.SyncBatchRow
+import app.shkriuss.core.sync.SyncDamagedRow
+import app.shkriuss.core.sync.SyncSeenRow
+import app.shkriuss.core.sync.SyncSendRow
+import app.shkriuss.core.sync.SyncStateRow
+import app.shkriuss.core.sync.SyncStreamRow
+import app.shkriuss.core.sync.SyncTables
+import app.shkriuss.core.sync.SyncTakenRow
 
 /**
  * Notes' one database, `notes.db`, on the system SQLite
  * (docs/apps/notes/spec.md, "As in Water and Tasks", the database). Two
  * record tables, `note` and `attachment`, and the [ChangeCounter]. Every
- * write goes through a `RecordWriter` (`NotesRepository`).
+ * write goes through a `RecordWriter` (`NotesRepository`). The seven
+ * `sync_` tables of `core/sync-client` hold the state of sync on this
+ * phone; only its `SyncStore` writes them (ADR 0044).
  *
  * Notes wipes the content of deleted records (ADR 0042), so the database
  * is opened with SQLite's `secure_delete` on ([SecureDelete]): the bytes
@@ -27,8 +37,19 @@ import app.shkriuss.core.data.systemSqliteDatabaseBuilder
  * (docs/architecture/data.md, "How to change a schema").
  */
 @Database(
-    entities = [NoteEntity::class, AttachmentEntity::class, ChangeCounter::class],
-    version = 1,
+    entities = [
+        NoteEntity::class,
+        AttachmentEntity::class,
+        ChangeCounter::class,
+        SyncStateRow::class,
+        SyncSendRow::class,
+        SyncTakenRow::class,
+        SyncSeenRow::class,
+        SyncDamagedRow::class,
+        SyncBatchRow::class,
+        SyncStreamRow::class,
+    ],
+    version = 2,
 )
 abstract class NotesDatabase : RoomDatabase() {
     /** The notes. */
@@ -79,8 +100,11 @@ suspend fun NotesDatabase.checkpoint(): Boolean = useWriterConnection { connecti
     }
 }
 
-/** The migrations of [NotesDatabase], one for each version step. Version 1 has none. */
+/** The migrations of [NotesDatabase], one for each version step. */
 object NotesMigrations {
+    /** Version 2 adds the seven `sync_` tables, empty. It changes no record, no change number and not the counter. */
+    val From1To2: Migration = Migration(1, 2) { connection -> SyncTables.createAll(connection) }
+
     /** Every migration, for the database builder and the migration tests. */
-    val All: List<Migration> = emptyList()
+    val All: List<Migration> = listOf(From1To2)
 }

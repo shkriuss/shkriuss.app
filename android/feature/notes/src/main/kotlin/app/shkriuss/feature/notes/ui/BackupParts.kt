@@ -29,6 +29,7 @@ import app.shkriuss.core.security.RecoveryKeyFirstNeed
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.security.SecurityScreens
+import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.notes.BackupOpen
 import app.shkriuss.feature.notes.BackupRefusal
 import app.shkriuss.feature.notes.BackupScreen
@@ -41,9 +42,10 @@ import app.shkriuss.feature.notes.isWorking
 /**
  * The sections "Backup" and "Security" of Settings
  * (docs/apps/water/spec.md, "Settings screen", as
- * docs/apps/notes/spec.md, "As in Water and Tasks", says). Nothing of
- * them shows until the keys were read once, so no row says "Not set up"
- * for a moment in an app that has its recovery key.
+ * docs/apps/notes/spec.md, "As in Water and Tasks", says), with
+ * [between] them, the section "Sync". Nothing of them shows until the
+ * keys were read once, so no row says "Not set up" for a moment in an app
+ * that has its recovery key.
  *
  * - **Make a backup**, **Restore a backup** and **App lock** need the
  *   recovery key. Each starts [firstNeed] with what it is for: with the
@@ -52,7 +54,12 @@ import app.shkriuss.feature.notes.isWorking
  * - **Recovery key** always opens the security screen of `core/security`.
  */
 @Composable
-internal fun ColumnScope.BackupAndSecuritySections(screen: BackupScreen, firstNeed: RecoveryKeyFirstNeedState) {
+internal fun ColumnScope.BackupAndSecuritySections(
+    screen: BackupScreen,
+    firstNeed: RecoveryKeyFirstNeedState,
+    /** What shows between the two: the section "Sync". */
+    between: @Composable ColumnScope.() -> Unit = {},
+) {
     if (!screen.loaded) return
     val context = LocalContext.current
 
@@ -68,6 +75,8 @@ internal fun ColumnScope.BackupAndSecuritySections(screen: BackupScreen, firstNe
     }
     ShkListItem(headline = stringResource(R.string.notes_make_backup), onClick = { firstNeed.start(RecoveryKeyNeed.BACKUP) })
     ShkListItem(headline = stringResource(R.string.notes_restore_backup), onClick = { firstNeed.start(RecoveryKeyNeed.RESTORE) })
+
+    between()
 
     ShkSectionHeader(stringResource(R.string.notes_section_security))
     SettingItem(
@@ -105,8 +114,10 @@ private fun SettingItem(name: String, value: String, onClick: () -> Unit) {
  * (docs/apps/water/spec.md, "Backup and restore screens" and "The recovery
  * key when first needed", and docs/apps/notes/spec.md, "Writing"): the
  * first-need dialog of `core/security`, the two screens of Android's file
- * picker, and the dialogs. `NotesScreens` draws it once, inside the app
- * lock's gate, so it does not depend on the destination that shows.
+ * picker, and the dialogs. The first-need dialog for sync goes on in
+ * [sync] instead, once the file keys were read again, so that their move
+ * goes on. `NotesScreens` draws it once, inside the app lock's gate, so it
+ * does not depend on the destination that shows.
  *
  * While a backup, its check or a restore runs, its dialog shows a
  * progress bar and the percent, or the circle while the total is not
@@ -117,7 +128,7 @@ private fun SettingItem(name: String, value: String, onClick: () -> Unit) {
  * system prompt.
  */
 @Composable
-internal fun BackupFlow(model: BackupViewModel, firstNeed: RecoveryKeyFirstNeedState) {
+internal fun BackupFlow(model: BackupViewModel, sync: SyncSectionViewModel, firstNeed: RecoveryKeyFirstNeedState) {
     val screen by model.state.collectAsState()
     val context = LocalContext.current
     val newDocument = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -128,7 +139,18 @@ internal fun BackupFlow(model: BackupViewModel, firstNeed: RecoveryKeyFirstNeedS
     }
 
     // With the recovery key there, Notes goes on with what the user started, without another tap.
-    RecoveryKeyFirstNeed(firstNeed, onReady = model::goOn)
+    RecoveryKeyFirstNeed(
+        firstNeed,
+        onReady = { need ->
+            if (need == RecoveryKeyNeed.SYNC) {
+                // The keys are read again, which lets the move of the file keys go on, and sync turns on.
+                model.refresh()
+                sync.keysAreThere()
+            } else {
+                model.goOn(need)
+            }
+        },
+    )
     val open = screen.open
     LaunchedEffect(open) {
         when (open) {

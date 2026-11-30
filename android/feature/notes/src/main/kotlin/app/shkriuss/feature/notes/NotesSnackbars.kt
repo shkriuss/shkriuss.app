@@ -412,6 +412,10 @@ class NotesSnackbars(
  * such key is sealed again, holding [fileKeys] so that no add runs, does
  * it call `finishFileKeyMove()`. A key that cannot be sealed again keeps
  * the move pending: Notes never ends it by itself.
+ *
+ * Once a run has sealed one key or more, it calls [moved] once: the
+ * records of files wait for sync while the move is pending, and some may
+ * go now (docs/apps/notes/spec.md, "Sync", pokes).
  */
 class FileKeyMove(
     private val repository: NotesRepository,
@@ -419,12 +423,14 @@ class FileKeyMove(
     private val fileKeys: Mutex,
     private val undoTurns: UndoTurns,
     private val work: CoroutineContext,
+    private val moved: () -> Unit = {},
 ) {
     private val moving = Mutex()
 
     /** Moves what it can. True if no move is pending after it. */
     suspend fun run(): Boolean = withContext(work) {
         moving.withLock {
+            sealedAny = false
             try {
                 move()
             } catch (_: BlobException) {
@@ -437,9 +443,14 @@ class FileKeyMove(
             } catch (_: IOException) {
                 // A keyset file that cannot be read or written now, such as on a full disk: the move stays pending.
                 false
+            } finally {
+                if (sealedAny) moved()
             }
         }
     }
+
+    /** True once this run has sealed a key again. Only read and written while [moving] is held. */
+    private var sealedAny = false
 
     private suspend fun move(): Boolean {
         val setup = crypto.setup
@@ -451,7 +462,9 @@ class FileKeyMove(
         repository.filesToSealAgain(emptySet(), needsNewSeal).forEach { id ->
             try {
                 // Asked again for each record, in the turn of the Undo: an Undo made meanwhile keeps its change numbers.
-                undoTurns.inTurn { openUndo -> if (id !in openUndo) repository.sealAgain(id, needsNewSeal, files::sealAgain) }
+                undoTurns.inTurn { openUndo ->
+                    if (id !in openUndo && repository.sealAgain(id, needsNewSeal, files::sealAgain) != null) sealedAny = true
+                }
             } catch (_: BlobException) {
                 // Damaged, or sealed by a key that is gone: the move stays pending (spec, point 5).
                 allSealed = false

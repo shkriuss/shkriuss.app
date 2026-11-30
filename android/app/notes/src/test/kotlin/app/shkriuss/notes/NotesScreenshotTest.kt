@@ -19,6 +19,10 @@ import androidx.compose.ui.test.performTextReplacement
 import android.content.Intent
 import android.net.Uri
 import app.shkriuss.core.security.R as SecurityR
+import app.shkriuss.core.sync.R as SyncR
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncStop
 import androidx.lifecycle.ViewModelProvider
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
@@ -666,6 +670,52 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         openSettings()
         compose.captureWholeScreen("SettingsSetupNotFinished", config)
     }
+
+    // Sync.
+
+    @Test
+    fun settingsWithSyncOn() {
+        syncOn(SyncAppAnswer.Answered(SyncAppState(true, syncedAt(hoursBefore = 2), SyncStop.NONE, 0, false)))
+        openSettings()
+        compose.waitForText(words(SyncR.string.appsync_synced, "today at 07:30"))
+        compose.captureWholeScreen("SettingsSyncOn", config)
+    }
+
+    /** Notes' own line: Files on mobile data is off in Sync, and the phone's network is metered now. */
+    @Test
+    fun settingsWithSyncOnAndFilesThatWaitForWiFi() {
+        syncOn(SyncAppAnswer.Answered(SyncAppState(true, syncedAt(hoursBefore = 2), SyncStop.NONE, 0, true)))
+        openSettings()
+        compose.waitForText(words(SyncR.string.appsync_files_wait))
+        compose.captureWholeScreen("SettingsSyncFilesWait", config)
+    }
+
+    @Test
+    fun settingsWithSyncOnAndNoSyncApp() {
+        syncOn(SyncAppAnswer.NotInstalled, passes = false)
+        openSettings()
+        compose.waitForText(words(SyncR.string.appsync_install, "Notes"))
+        compose.captureWholeScreen("SettingsSyncNoSyncApp", config)
+    }
+
+    @Test
+    @Config(application = NewNotesApp::class)
+    fun theDialogWhenTheRecoveryKeyIsFirstNeededForSync() {
+        openSettings()
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SecurityR.string.sec_first_need_sync_text))
+        captureWindows("FirstNeedSync")
+    }
+
+    /** Sync is on in Notes, and the Sync app [passes] the check and answers [answer]. */
+    private fun syncOn(answer: SyncAppAnswer, passes: Boolean = true) {
+        testApp.test.syncApp.answer = answer
+        testApp.test.syncApp.passes = passes
+        runBlocking { testApp.test.services.sync.setOn(true) }
+    }
+
+    /** When a run of Sync ended well, [hoursBefore] hours before [THE_TIME], in milliseconds. */
+    private fun syncedAt(hoursBefore: Long): Long = THE_TIME.minusHours(hoursBefore).toInstant(ZoneOffset.UTC).toEpochMilli()
 
     /** With the owner's sentence about a recovery key made in another app. */
     @Test

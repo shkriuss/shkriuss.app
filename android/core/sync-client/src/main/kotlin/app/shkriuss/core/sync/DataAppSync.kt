@@ -70,6 +70,13 @@ sealed interface SyncLine {
     /** "Could not reach the server. Sync tries again later." */
     data object CannotReach : SyncLine
 
+    /**
+     * "Files wait for Wi-Fi.": the Sync app's `state` byte 28 says that the
+     * app's files wait for a network that is not metered. Only an app with
+     * files gets it (docs/apps/notes/spec.md, "Sync", settings).
+     */
+    data object FilesWaitForWiFi : SyncLine
+
     /** "Comparing everything." */
     data object Comparing : SyncLine
 
@@ -207,6 +214,7 @@ class DataAppSync(
         look.stop == SendBlock.UPDATE_THE_APP -> SyncLine.UpdateApp
         look.stop == SendBlock.ENTER_THE_NEW_RECOVERY_KEY -> SyncLine.EnterNewKey
         else -> stopLineOf(state) ?: when {
+            state.filesWaitForUnmetered -> SyncLine.FilesWaitForWiFi
             look.comparing -> SyncLine.Comparing
             look.hasChanges -> SyncLine.HasChanges
             state.goodAt > 0 -> SyncLine.Synced(state.goodAt)

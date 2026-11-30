@@ -31,6 +31,8 @@
     <string name="appsync_day_limit">The server\'s limit for today is used. Sync goes on at %1$s.</string>
     <string name="appsync_full">The server is full. Changes wait on this phone.</string>
     <string name="appsync_cannot_reach">Could not reach the server. Sync tries again later.</string>
+    <!-- Files on mobile data is off in Sync, and the phone's network is metered now. -->
+    <string name="appsync_files_wait">Files wait for Wi-Fi.</string>
     <string name="appsync_comparing">Comparing everything.</string>
     <string name="appsync_has_changes">Has changes to send.</string>
     <!-- %1$s is when, such as "today at 14:05", "yesterday at 09:10" or "on Mon, 16 Nov". -->

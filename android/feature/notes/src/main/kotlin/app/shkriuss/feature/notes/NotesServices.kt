@@ -9,6 +9,12 @@ import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.sync.AndroidSyncApp
+import app.shkriuss.core.sync.CourierAnswers
+import app.shkriuss.core.sync.DataAppSync
+import app.shkriuss.core.sync.SyncApp
+import app.shkriuss.core.sync.SyncClient
+import app.shkriuss.core.sync.SyncKeys
 import app.shkriuss.feature.notes.data.NotesDatabase
 import java.io.File
 import java.time.ZoneId
@@ -26,17 +32,18 @@ import kotlinx.coroutines.sync.Mutex
  * Everything of Notes that lives as long as the app: its database, the
  * folder of streams, the repository on them, the adds of files, the reads
  * of files, the images, the one snackbar, the move of the file keys, the
- * clock of the screens, and backup and restore. The app class builds one,
+ * clock of the screens, backup and restore, and sync. The app class builds one,
  * calls [start] when the app starts, and hands it out through [NotesHost].
  * Nothing here is found by a lookup: the ViewModels get what they need
  * through their constructors.
  *
  * [crypto] is the app's one `ShkCrypto`, made with [APP_NAME]: its file
- * keys seal the key of every file, and its backup keys lock a backup.
- * [gateOpen] is true while the gate of
+ * keys seal the key of every file, its backup keys lock a backup, and its
+ * record keys seal what syncs. [gateOpen] is true while the gate of
  * the app lock is open; with [onScreen] it says when an add may start.
- * [work] runs the reads and writes off the main thread, and [zone] is the
- * phone's time zone for the screens. Tests pass their own.
+ * [work] runs the reads and writes and the calls of the Sync app off the
+ * main thread, and [zone] is the phone's time zone for the screens.
+ * [syncApp] is the Sync app on this phone. Tests pass their own.
  */
 class NotesServices(
     context: Context,
@@ -49,6 +56,7 @@ class NotesServices(
     val gateOpen: Flow<Boolean>,
     work: CoroutineContext = Dispatchers.IO,
     zone: () -> ZoneId = ZoneId::systemDefault,
+    syncApp: SyncApp = AndroidSyncApp(context),
 ) {
     /**
      * The scope of the work that outlives a screen, such as the save when
@@ -66,15 +74,26 @@ class NotesServices(
      */
     private val fileKeys = Mutex()
 
-    /** The notes and the records of their files, and the folder of their streams. */
-    val repository: NotesRepository =
-        NotesRepository(database, clock, ids, NoteFileStore(File(context.noBackupFilesDir, ATTACHMENTS_FOLDER)), background = scope)
+    /**
+     * The notes and the records of their files, and the folder of their
+     * streams. After each write of its own but a save, the Sync app is
+     * poked; an open note pokes when it closes (docs/apps/notes/spec.md,
+     * "Sync", pokes).
+     */
+    val repository: NotesRepository = NotesRepository(
+        database,
+        clock,
+        ids,
+        NoteFileStore(File(context.noBackupFilesDir, ATTACHMENTS_FOLDER)),
+        background = scope,
+        changed = { sync.poke() },
+    )
 
     /** The one snackbar of Notes. When its Undo ends, the move of the file keys goes on. */
     val snackbars: NotesSnackbars = NotesSnackbars(repository, { keyMove.run() }, scope, work, isAdding = { adds.isAddingTo(it) })
 
-    /** The move of the file keys to the recovery key. */
-    val keyMove: FileKeyMove = FileKeyMove(repository, crypto, fileKeys, snackbars, work)
+    /** The move of the file keys to the recovery key. Once it sealed keys again, the records of those files may go: a poke. */
+    val keyMove: FileKeyMove = FileKeyMove(repository, crypto, fileKeys, snackbars, work, moved = { sync.poke() })
 
     /** The adds of files, one at a time, while Notes is on the screen and the gate is open. */
     val adds: FileAdds = FileAdds(
@@ -105,8 +124,9 @@ class NotesServices(
             context.contentResolver,
             crypto.backups,
             APP_NAME,
-            // After a restore, the sweep of every start: files of deleted notes are marked deleted, and wiped.
-            NotesBackupContent(database, repository, clock, ids, afterRestore = ::sweep),
+            // After a restore, the sweep of every start: deleted records are wiped, and the files of deleted and wiped
+            // notes go with their note's time. Then the Sync app is poked: the restored records go.
+            NotesBackupContent(database, repository, clock, ids, afterRestore = ::afterRestore),
             // In the no-backup files folder, next to the keys and the streams, and not in the cache folder, which
             // Android may empty at any time. On the same file system as the streams, so a stream moves in by a rename
             // (docs/architecture/backup-format.md, "Staging").
@@ -124,13 +144,46 @@ class NotesServices(
     )
 
     /**
+     * Sync in Notes: its state in the `sync_` tables of [database], its
+     * records sealed with the record keys of [crypto], its streams moved in
+     * and out under the lock of the repository's streams. Every file's
+     * record waits while the move of the file keys is pending, and a new
+     * recovery key runs that move (docs/apps/notes/spec.md, "Sync").
+     */
+    internal val syncContent = NotesSyncContent(
+        database,
+        repository,
+        clock,
+        ids,
+        fileKeysPending = { crypto.setup.fileKeyMoveIsPending() },
+        sealAgain = { keyMove.run() },
+    )
+
+    /** Sync's side in Notes, which the courier provider answers through. Tests call it as the Sync app would. */
+    internal val syncClient = SyncClient(
+        database,
+        syncContent,
+        SyncKeys.ofSealer(crypto.records),
+        clock,
+        // In the no-backup files folder, beside the streams, so a fetched stream moves in by a rename.
+        File(context.noBackupFilesDir, FETCH_FOLDER),
+    )
+
+    /** The answers of Notes' courier provider to the Sync app. */
+    val courier: CourierAnswers = CourierAnswers(syncClient)
+
+    /** The Sync section of Settings, and the pokes. */
+    val sync: DataAppSync = DataAppSync(syncClient, syncApp, scope, work, clock, zone)
+
+    /**
      * Call once in the app class's `onCreate`. Off the main thread, it
      * empties what a restore left behind when the app stopped in the middle
      * of it (`NotesBackups.start`). It sweeps (`NotesRepository.sweep`):
-     * files of deleted notes are marked deleted, deleted records are wiped,
-     * streams that no record needs and every part go, and the write-ahead
-     * file is checkpointed. Then it goes on with a pending move of the file
-     * keys. What fails is tried again at the next start.
+     * deleted records are wiped, the files of deleted and wiped notes go
+     * with their note's time, streams that no record needs and every part
+     * go, and the write-ahead file is checkpointed. Then it goes on with a
+     * pending move of the file keys. What fails is tried again at the next
+     * start.
      */
     fun start() {
         backups.start(scope)
@@ -138,6 +191,12 @@ class NotesServices(
             sweep()
             keyMove.run()
         }
+    }
+
+    /** After a restore: the sweep, then a poke, so the restored records go. */
+    private suspend fun afterRestore() {
+        sweep()
+        sync.poke()
     }
 
     /** The sweep of every start, also after a restore. What fails is tried again at the next start. */
@@ -171,6 +230,9 @@ class NotesServices(
 
         /** The folder a restore puts a backup aside in, until the whole of it was checked. Only `Backups` uses it. */
         private const val STAGING_FOLDER = "shk-restore"
+
+        /** The folder where sync writes a stream while it is fetched, until it moves in. */
+        const val FETCH_FOLDER: String = "shk-sync-fetch"
     }
 }
 

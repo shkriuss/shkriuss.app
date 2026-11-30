@@ -298,6 +298,9 @@ class NotesBackupScreensTest {
         // As a new phone with the same recovery words: the database starts empty.
         (testApp as UnlockedNotesApp).startOnAPhoneWithNoData()
         assertEquals(emptyList<String>(), storedNotes().map { it.title })
+        // Sync is on: a restore pokes the Sync app, which sends the restored records. Turning it on pokes once.
+        runBlocking { testApp.test.services.sync.setOn(true) }
+        val pokes = testApp.test.syncApp.pokes
         openSettings()
 
         pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT)
@@ -316,6 +319,7 @@ class NotesBackupScreensTest {
         compose.tap(R.string.notes_ok)
         assertEquals(listOf("Shopping", "Trip"), storedNotes().map { it.title }.sorted())
         assertEquals(listOf("plan.pdf", "ticket.png"), storedFiles().map { it.name }.sorted())
+        compose.waitUntil(5_000) { pokes.get() == 2 }
         // Settings and the list show them at once: they read the database through a flow.
         compose.waitForText("2 files", substring = true)
         compose.tap(R.string.notes_notes)

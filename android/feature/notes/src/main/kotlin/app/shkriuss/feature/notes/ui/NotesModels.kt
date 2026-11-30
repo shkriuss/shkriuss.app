@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.notes.BackupViewModel
 import app.shkriuss.feature.notes.NoteImages
 import app.shkriuss.feature.notes.NoteViewModel
@@ -40,6 +41,8 @@ class NotesModels(owner: ViewModelStoreOwner, services: NotesServices) {
                             noteId,
                             services.scope,
                             gateOpen = services.gateOpen,
+                            // An open note pokes the Sync app when it closes, not at each save.
+                            poke = { services.sync.poke() },
                         )
                     },
                     giveUp = repository::giveUpNewNote,
@@ -63,6 +66,7 @@ class NotesModels(owner: ViewModelStoreOwner, services: NotesServices) {
             }
             initializer { SettingsViewModel(services.repository) }
             initializer { BackupViewModel(services.backups) }
+            initializer { SyncSectionViewModel(services.sync) }
         },
     )
 
@@ -78,6 +82,9 @@ class NotesModels(owner: ViewModelStoreOwner, services: NotesServices) {
     /** Backup and restore, and the rows "Recovery key" and "App lock" of Settings. */
     val backup: BackupViewModel = provider[BackupViewModel::class.java]
 
+    /** The section "Sync" of Settings. */
+    val sync: SyncSectionViewModel = provider[SyncSectionViewModel::class.java]
+
     /** The one snackbar of Notes. */
     val snackbars: NotesSnackbars = services.snackbars
 
@@ -92,11 +99,14 @@ class NotesModels(owner: ViewModelStoreOwner, services: NotesServices) {
      * and day now. On the way back from a screen of `core/security` the
      * keys may have changed: Settings reads them again, which lets the move
      * of the file keys go on, and the open note reads the states of its
-     * files again. The activity calls it each time it comes to the front.
+     * files again. The section "Sync" asks the Sync app again: on the way
+     * back from it, the phone may have joined a server. The activity calls
+     * it each time it comes to the front.
      */
     fun check() {
         now.check()
         backup.refresh()
+        sync.refresh()
         open.open.value?.model?.checkFilesAgain()
     }
 

@@ -16,6 +16,7 @@ import java.io.File
 import java.io.OutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -374,6 +375,85 @@ class ViewModelsTest {
         note.onBodyChange(TextEdit("Pas", 3))
         eventually { pauses.size == 3 }
         assertEquals("A new count after the save", 1_000L, pauses.last())
+    }
+
+    /** Writes a version of the note [id] as sync takes one from another phone: [title] and [body], a millisecond later. */
+    private fun fromSync(id: String, title: String, body: String) = runBlocking {
+        val stored = checkNotNull(phone.database.notes().find(id))
+        val came = stored.copy(record = stored.record.copy(updatedAt = stored.record.updatedAt + 1), title = title, body = body)
+        RecordWriter(phone.database, phone.database.notes(), phone.clock, phone.ids).takeFromSync(came) { _, _ -> 1 }
+    }
+
+    @Test
+    fun anOpenNoteShowsAVersionFromSyncAtOnceWhenNothingTypedWaits() {
+        val id = phone.note("Trip", "Passport and tickets")
+        val note = open(id)
+        note.state.await { !it.loading }
+        note.onBodyChange(TextEdit("Passport and tickets", 20))
+
+        fromSync(id, "Trip to Kutaisi", "Passport")
+
+        val shown = note.state.await { it.title == "Trip to Kutaisi" }
+        assertEquals("Passport", shown.body.text)
+        assertEquals("the cursor goes to the end of a shorter text", 8, shown.body.start)
+        assertTrue("nothing to save: it is what is stored", runBlocking { note.saveNow() })
+        assertEquals("Passport", stored(id)?.body)
+    }
+
+    @Test
+    fun anOpenNoteKeepsWhatIsTypedOverAVersionFromSyncAndItsSaveWins() {
+        val id = phone.note("Trip", "Passport")
+        val note = open(id)
+        note.state.await { !it.loading }
+        note.onBodyChange(TextEdit("Passport and tickets", 20))
+        eventually { pauses.size == 1 }
+
+        fromSync(id, "Trip", "Visa")
+        endPause.trySend(Unit)
+
+        eventually { stored(id)?.body == "Passport and tickets" }
+        assertEquals("Passport and tickets", note.state.value.body.text)
+        assertEquals(20, note.state.value.body.start)
+    }
+
+    @Test
+    fun aSaveWhileTheNoteStaysOpenPokesNothingAndClosingPokesOnce() {
+        val pokes = AtomicInteger()
+        val id = phone.note("Trip", "")
+        val note = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, poke = { pokes.incrementAndGet() }) { elapsed }
+        note.state.await { !it.loading }
+
+        note.onBodyChange(TextEdit("P", 1))
+        eventually { pauses.size == 1 }
+        endPause.trySend(Unit)
+        eventually { stored(id)?.body == "P" }
+        note.onBodyChange(TextEdit("Pa", 2))
+        eventually { pauses.size == 2 }
+        endPause.trySend(Unit)
+        eventually { stored(id)?.body == "Pa" }
+        assertEquals("typing pokes nothing", 0, pokes.get())
+
+        note.close()
+        note.state.await { it.closed }
+        assertEquals("once, for both saves", 1, pokes.get())
+    }
+
+    @Test
+    fun aNoteOpenedAndClosedWithNoChangePokesNothingAndLeavingTheScreenPokesForWhatItSaved() {
+        val pokes = AtomicInteger()
+        val id = phone.note("Trip", "Passport")
+        val looked = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, poke = { pokes.incrementAndGet() }) { elapsed }
+        looked.state.await { !it.loading }
+        looked.close()
+        looked.state.await { it.closed }
+        assertEquals(0, pokes.get())
+
+        val typed = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, poke = { pokes.incrementAndGet() }) { elapsed }
+        typed.state.await { !it.loading }
+        typed.onBodyChange(TextEdit("Passport and visa", 17))
+        typed.leftScreen()
+        eventually { pokes.get() == 1 }
+        assertEquals("Passport and visa", stored(id)?.body)
     }
 
     @Test

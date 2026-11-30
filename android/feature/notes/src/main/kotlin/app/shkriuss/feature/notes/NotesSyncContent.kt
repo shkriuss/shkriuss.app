@@ -1,0 +1,191 @@
+package app.shkriuss.feature.notes
+
+import app.shkriuss.core.backup.BackupRecord
+import app.shkriuss.core.crypto.KeyId
+import app.shkriuss.core.data.Clock
+import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.data.SyncTake
+import app.shkriuss.core.data.SyncTaken
+import app.shkriuss.core.data.isDeleted
+import app.shkriuss.core.sync.SyncChange
+import app.shkriuss.core.sync.SyncContent
+import app.shkriuss.core.sync.SyncRecord
+import app.shkriuss.feature.notes.data.AttachmentEntity
+import app.shkriuss.feature.notes.data.NoteEntity
+import app.shkriuss.feature.notes.data.NotesDatabase
+import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
+import java.nio.ByteBuffer
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * Notes' records and streams for sync (docs/apps/notes/spec.md, "Sync"):
+ * every note and every file's record, deleted ones too, as a backup holds
+ * them, in data version 1 ([NotesBackupCodec]), and the stream of every
+ * file that is not deleted, byte for byte as it is stored. Notes wipes
+ * (ADR 0042), so sync sends a deleted record only in its wiped form.
+ *
+ * Every write of a record that came goes through `RecordWriter.takeFromSync`
+ * of its table. When a page takes a note that is deleted and wiped, or a
+ * file of such a note, the files of that note that are older go with the
+ * note's time, in the page's transaction
+ * (`NotesRepository.deleteFilesWithTheirNote`, ADR 0046). After a page
+ * that wiped a record here or deleted files so, [afterPage] lets the
+ * streams that no record needs go and checkpoints the write-ahead file, as
+ * after every wipe.
+ *
+ * A stream moves in, and goes, only under the lock that Notes' own writes
+ * of streams take ([repository]). [fileKeysPending] says while the move
+ * of the file keys is pending: every file's record then waits.
+ * [sealAgain] runs that move, after a new recovery key. Sync makes its
+ * calls one at a time, so [take], [afterPage] and [afterImport] never run
+ * together.
+ */
+class NotesSyncContent(
+    private val database: NotesDatabase,
+    private val repository: NotesRepository,
+    clock: Clock,
+    ids: IdSource,
+    private val fileKeysPending: () -> Boolean,
+    private val sealAgain: suspend () -> Unit,
+) : SyncContent {
+    // takeFromSync keeps the record fields it is given; the clock and the ID source are never used for it.
+    private val notes = RecordWriter(database, database.notes(), clock, ids)
+    private val files = RecordWriter(database, database.attachments(), clock, ids)
+    private val store = repository.store
+
+    /** True once a page wiped a record here, or deleted files with their note, until [afterPage] tidied. */
+    @Volatile
+    private var tidy = false
+
+    override val dataVersion: Int = NotesBackupContent.DATA_VERSION
+
+    override val wipes: Boolean = true
+
+    override suspend fun changesSince(afterChangeNumber: Long, limit: Int): List<SyncChange> {
+        // Each table gives its lowest change numbers; the lowest of the two lists together are the lowest of both.
+        val changed = database.notes().changedSince(afterChangeNumber, limit).map { SyncChange(it.record.id, it.changeNumber) } +
+            database.attachments().changedSince(afterChangeNumber, limit).map { SyncChange(it.record.id, it.changeNumber) }
+        return changed.sortedBy { it.changeNumber }.take(limit)
+    }
+
+    override suspend fun find(id: String): SyncRecord? =
+        database.notes().find(id)?.let(::syncRecordOf) ?: database.attachments().find(id)?.let(::syncRecordOf)
+
+    /**
+     * A record that came, read as a restore reads it: the same types, the
+     * same lengths and the same limits, the wiped form included, and an ID
+     * that is a version 4 UUID, because a file's ID names its stream on the
+     * phone. Notes has one data version, so a record of another one is not
+     * valid.
+     */
+    override fun read(dataVersion: Int, entry: BackupRecord): SyncRecord? {
+        if (dataVersion != NotesBackupContent.DATA_VERSION || !NoteRules.isId(entry.fields.id)) return null
+        return try {
+            when (entry.type) {
+                NoteEntity.TABLE -> syncRecordOf(NotesBackupCodec.decodeNote(entry))
+                else -> syncRecordOf(NotesBackupCodec.decodeFile(entry))
+            }
+        } catch (_: UnreadableBackupException) {
+            null
+        }
+    }
+
+    override suspend fun take(record: SyncRecord, tie: (stored: SyncRecord, came: SyncRecord) -> Int): SyncTaken {
+        if (record.entry.type == NoteEntity.TABLE) {
+            val came = NotesBackupCodec.decodeNote(record.entry)
+            val result = notes.takeFromSync(came) { stored, other -> tie(syncRecordOf(stored), syncRecordOf(other)) }
+            if (result.answer == SyncTake.TAKEN && came.record.isDeleted) {
+                // Its content is gone from this phone too: the write-ahead file still holds it until the checkpoint.
+                tidy = true
+                repository.deleteFilesWithTheirNote(came.record.id)
+            }
+            return result
+        }
+        val came = NotesBackupCodec.decodeFile(record.entry)
+        val result = files.takeFromSync(came) { stored, other -> tie(syncRecordOf(stored), syncRecordOf(other)) }
+        if (result.answer == SyncTake.TAKEN) {
+            // A file that came for a note deleted and wiped here goes with the note's time, if it is older.
+            if (came.record.isDeleted || repository.deleteFilesWithTheirNote(came.noteId).isNotEmpty()) tidy = true
+        }
+        return result
+    }
+
+    /**
+     * True while a file key is sealed by the random key of this phone: the
+     * move of the file keys is pending. If the keys cannot be read now, it
+     * is true too, so that no file's record goes before its key opens
+     * elsewhere.
+     */
+    override fun fileKeysOnlyOnThisPhone(): Boolean = try {
+        fileKeysPending()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        true
+    }
+
+    override fun hasStream(fileId: String, length: Long): Boolean =
+        NoteRules.isId(fileId) && store.stream(fileId).let { it.isFile && it.length() == length }
+
+    override fun openStream(fileId: String): InputStream = FileInputStream(store.stream(fileId))
+
+    override suspend fun moveStreamIn(fileId: String, fetched: File) = repository.moveFetchedStreamIn(fileId, fetched)
+
+    override suspend fun removeStream(fileId: String) = repository.removeStreamOfDeleted(fileId)
+
+    /**
+     * After a page is written: if it wiped a record here, or deleted files
+     * with their note, the streams that no record needs go, and the
+     * write-ahead file is checkpointed. It never throws, as
+     * [SyncContent.afterPage] asks: what it leaves undone, the next page or
+     * the next sweep does.
+     */
+    override suspend fun afterPage() {
+        if (!tidy) return
+        try {
+            tidy = false
+            if (!repository.tidyAfterSync()) tidy = true
+        } catch (cancelled: CancellationException) {
+            tidy = true
+            throw cancelled
+        } catch (_: Exception) {
+            tidy = true
+        }
+    }
+
+    /** After the last page: what [afterPage] left undone. Notes sets no alarm. */
+    override suspend fun afterImport() = afterPage()
+
+    /** Seals the file keys again under the new recovery key: the move of the file keys. */
+    override suspend fun sealFileKeysAgain() = sealAgain()
+
+    private fun syncRecordOf(row: NoteEntity): SyncRecord = SyncRecord(
+        NotesBackupCodec.encode(row),
+        wiped = row.record.isDeleted && NoteRules.isWiped(row),
+        changeNumber = row.changeNumber,
+    )
+
+    private fun syncRecordOf(row: AttachmentEntity): SyncRecord {
+        val wiped = row.record.isDeleted && NoteRules.isWiped(row)
+        return SyncRecord(
+            NotesBackupCodec.encode(row),
+            isFile = true,
+            streamLength = if (wiped) null else StreamLength.of(row.size),
+            wrappedKeyId = keyIdOf(row.wrappedKey),
+            wiped = wiped,
+            changeNumber = row.changeNumber,
+        )
+    }
+
+    private companion object {
+        /** Where the key ID is in a wrapped file key: after its five header bytes and Tink's byte `01`. */
+        const val KEY_ID_OFFSET = 6
+
+        /** The key ID that the wrapped key [key] names in its bytes 6 to 9, or null for a wiped one. */
+        fun keyIdOf(key: ByteArray): KeyId? =
+            if (key.size < KEY_ID_OFFSET + Int.SIZE_BYTES) null else KeyId(ByteBuffer.wrap(key, KEY_ID_OFFSET, Int.SIZE_BYTES).int)
+    }
+}

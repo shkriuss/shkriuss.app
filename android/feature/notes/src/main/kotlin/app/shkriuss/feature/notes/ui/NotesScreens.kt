@@ -81,13 +81,13 @@ fun NotesScreens(models: NotesModels, versionName: String) {
                 NotesDestination.SETTINGS -> if (licences) {
                     LicencesContent(onBack = { licencesOpen = false })
                 } else {
-                    SettingsContent(models.settings, models.backup, firstNeed, versionName, snackbar, onLicences = { licencesOpen = true })
+                    SettingsContent(models.settings, models.backup, models.sync, firstNeed, versionName, snackbar, onLicences = { licencesOpen = true })
                 }
             }
         }
     }
     UnsavedQuestion(models.open)
-    BackupFlow(models.backup, firstNeed)
+    BackupFlow(models.backup, models.sync, firstNeed)
 }
 
 /** The key of the saved state of Licences, beside those of the destinations. */

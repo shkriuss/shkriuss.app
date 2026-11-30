@@ -2,6 +2,7 @@ package app.shkriuss.feature.notes
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.net.Uri
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
@@ -15,6 +16,8 @@ import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.sync.SyncApp
+import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.feature.notes.data.AttachmentEntity
@@ -22,6 +25,7 @@ import app.shkriuss.feature.notes.data.NoteEntity
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.time.ZoneOffset
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
@@ -54,6 +58,7 @@ internal class NotesPhone(
     folder: File,
     val clock: TestClock = TestClock(THE_TIME),
     work: CoroutineContext = Dispatchers.IO,
+    syncApp: SyncApp = NoSyncApp(),
 ) : AutoCloseable {
     /** The folder of the phone's keyset files. */
     val keysFolder = File(folder, "shk-keys")
@@ -70,6 +75,7 @@ internal class NotesPhone(
         gateOpen = flowOf(true),
         work = work,
         zone = { ZoneOffset.UTC },
+        syncApp = syncApp,
     ).also { it.onScreen(true) }
     val repository get() = services.repository
     val store get() = repository.store
@@ -126,6 +132,26 @@ internal class NotesPhone(
     }
 
     override fun close() = database.close()
+}
+
+/**
+ * The Sync app as a test of Notes sees it: not installed, and it counts
+ * the pokes that reach it. Notes pokes only while sync is on in it.
+ */
+internal class NoSyncApp : SyncApp {
+    /** How many pokes reached it. */
+    val pokes = AtomicInteger()
+
+    override fun passes(): Boolean = false
+
+    override fun state(): SyncAppAnswer = SyncAppAnswer.NotInstalled
+
+    override fun poke(): Boolean {
+        pokes.incrementAndGet()
+        return true
+    }
+
+    override fun openIntent(): Intent? = null
 }
 
 /** A picked file of [size] bytes with a pattern that does not repeat at any block size the code uses. */

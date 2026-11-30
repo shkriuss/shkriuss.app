@@ -49,8 +49,8 @@ class DataAppSyncTest {
         return DataAppSync(lists.client, app, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined, clock) to lists
     }
 
-    private fun state(stop: SyncStop = SyncStop.NONE, goodAt: Long = 0, value: Long = 0) =
-        SyncAppAnswer.Answered(SyncAppState(stop != SyncStop.NOT_JOINED, goodAt, stop, value, filesWaitForUnmetered = false))
+    private fun state(stop: SyncStop = SyncStop.NONE, goodAt: Long = 0, value: Long = 0, filesWait: Boolean = false) =
+        SyncAppAnswer.Answered(SyncAppState(stop != SyncStop.NOT_JOINED, goodAt, stop, value, filesWaitForUnmetered = filesWait))
 
     private fun lineOf(sync: DataAppSync, answer: SyncAppAnswer): SyncLine? {
         app.answer = answer
@@ -87,6 +87,19 @@ class DataAppSyncTest {
         lists.client.status(call(lists.keyId))
         assertEquals(SyncLine.Comparing, lineOf(sync, synced))
         assertEquals("a problem of Sync comes first", SyncLine.Full, lineOf(sync, state(SyncStop.FULL)))
+    }
+
+    @Test
+    fun filesThatWaitForWiFiComeAfterAProblemOfSyncAndBeforeAComparison() = runBlocking {
+        val (sync, lists) = sync()
+        sync.setOn(true)
+        val synced = state(goodAt = 1_699_999_000_000, filesWait = true)
+        assertEquals(SyncLine.FilesWaitForWiFi, lineOf(sync, synced))
+        // The first call of the Sync app starts a comparison of everything.
+        lists.client.status(call(lists.keyId))
+        assertEquals(SyncLine.FilesWaitForWiFi, lineOf(sync, synced))
+        assertEquals("a problem of Sync comes first", SyncLine.CannotReach, lineOf(sync, state(SyncStop.CANNOT_REACH, filesWait = true)))
+        assertEquals("not joined comes first", SyncLine.NotJoined, lineOf(sync, state(SyncStop.NOT_JOINED, filesWait = true)))
     }
 
     @Test
