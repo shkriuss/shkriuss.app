@@ -52,7 +52,7 @@ Sync app carries your records, encrypted, to your other phones.
 | Notification buttons | **Drank** (the first quick amount) and **Later** (15 minutes) |
 | Missed reminders | Skipped. Never shown more than a minute late. |
 | First start | Straight to Today. No setup. |
-| Recovery key | Only when first needed: a backup, a restore, the app lock |
+| Recovery key | Only when first needed: a backup, a restore, the app lock, turning on sync |
 | Backup | Data version 1. Three record types. No files. |
 | Sync | Off at first. Every record, through the Sync app, with the recovery key ([Sync](#sync)) |
 | Permissions | Three from `core/notify`, two from `core/security`. Nothing else. |

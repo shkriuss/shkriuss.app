@@ -380,9 +380,10 @@ current minute.
 
 As in [Reminders](../reminders/spec.md#the-recovery-key) and
 [ADR 0035](../../adr/0035-recovery-key-when-first-needed.md): only a
-backup, a restore or the app lock needs it. Tasks is set up on its own,
-or with **I already have one**, or with **Get the keys from** an app
-that keeps the key ([ADR 0041](../../adr/0041-the-handover-between-apps.md)).
+backup, a restore, the app lock or turning on sync needs it. Tasks is
+set up on its own, or with **I already have one**, or with **Get the
+keys from** an app that keeps the key
+([ADR 0041](../../adr/0041-the-handover-between-apps.md)).
 
 ## Backup contents
 
