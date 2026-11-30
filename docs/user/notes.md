@@ -259,7 +259,8 @@ It works as [in Water](water.md#sync).
   its file is here, its row says "Not on this phone".
 - Sync fetches files only while the files on this phone stay within
   Notes' limit of 1 GB. A file past it says "Not on this phone" until
-  you remove other files; then it comes at Sync's next run.
+  you remove other files and their **Undo** has ended; then it comes at
+  Sync's next run.
 - If another phone added a file to a note that you deleted here before
   that phone saw it, the file goes too, once the note is deleted for
   good. If that phone then changed the note, before it saw your

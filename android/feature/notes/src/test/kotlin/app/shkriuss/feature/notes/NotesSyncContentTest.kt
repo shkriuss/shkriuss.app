@@ -581,9 +581,40 @@ class NotesSyncContentTest {
         assertEquals(StreamFinish.STORED, phone.fetchStream(b, tablet))
         assertFalse("the third is past the room: it waits, however its time compares", room.wantsStream(c))
 
-        checkNotNull(phone.repository.removeFile(a))
-        assertTrue("once one is removed, it fits", room.wantsStream(c))
+        val removed = checkNotNull(phone.repository.removeFile(a))
+        assertFalse("a removed file keeps its stream while its Undo is open: it still counts", room.wantsStream(c))
+        phone.repository.wipe(removed)
+        assertTrue("once its Undo ended and its stream went, it fits", room.wantsStream(c))
         assertTrue("the content of the app counts the same way", services.syncContent.wantsStream(c))
+    }
+
+    @Test
+    fun streamsOfLiveFilesOfADeletedNoteStillCountAgainstTheRoom() = runBlocking<Unit> {
+        val tablet = syncingPhone()
+        val trip = tablet.notes.note("Trip")
+        val before = checkNotNull(tablet.notes.database.notes().find(trip))
+        tablet.notes.clock.advanceBy(60_000)
+        val (a, b) = tablet.notes.add(trip, picked("a.jpg", 1_000), picked("b.jpg", 1_000))
+        val plan = tablet.notes.note("Plan")
+        val c = tablet.notes.add(plan, picked("c.jpg", 1_000)).single()
+        val phone = syncingPhone()
+        val room = NotesSyncContent(phone.notes.database, phone.repository, phone.notes.clock, TestIdSource(), { false }, {}, mostStreamBytes = 2_500)
+
+        // As a server could hand them out: an old version of Trip with its later files, whose streams come.
+        phone.takeOne(before.copy(changeNumber = 0))
+        for (file in listOf(a, b)) {
+            phone.takeOne(file.copy(changeNumber = 0))
+            phone.notes.store.folder.mkdirs()
+            tablet.notes.store.stream(file.record.id).copyTo(phone.notes.store.stream(file.record.id))
+        }
+        // Then a deletion of Trip older than its files: they stay live, and show nowhere, and their streams stay.
+        val deletedAt = before.record.updatedAt + 1
+        phone.takeOne(NoteRules.wiped(before).copy(record = before.record.copy(updatedAt = deletedAt, deletedAt = deletedAt), changeNumber = 0))
+        assertNull(phone.notes.database.attachments().find(a.record.id)?.record?.deletedAt)
+        phone.takeOne(checkNotNull(tablet.notes.database.notes().find(plan)).copy(changeNumber = 0))
+        phone.takeOne(c.copy(changeNumber = 0))
+
+        assertFalse("the streams that show nowhere still count: no room for a third", room.wantsStream(c.record.id))
     }
 
     @Test

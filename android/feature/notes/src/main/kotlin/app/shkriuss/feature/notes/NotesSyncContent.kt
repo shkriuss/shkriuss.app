@@ -63,7 +63,7 @@ class NotesSyncContent(
     private val files = RecordWriter(database, database.attachments(), clock, ids)
     private val store = repository.store
 
-    /** The bytes of the shown files whose stream is here or being fetched, as worked out last, and for which state. */
+    /** The bytes of the files whose stream is here or being fetched, as worked out last, and for which state. */
     @Volatile
     private var counted: StreamsHeld? = null
 
@@ -157,8 +157,9 @@ class NotesSyncContent(
      * Only the stream of a file whose note is here and not deleted is
      * fetched: a file shows nowhere else (spec, "Sync", what syncs, point
      * 5). The note is sent before its file, so a file usually finds it
-     * here. And only while the shown files whose stream is here, or is
-     * being fetched, with this one, stay within Notes' 1 GB (point 6): so
+     * here. And only while the files whose stream is here, or is being
+     * fetched, shown or not, with this one, stay within Notes' 1 GB (point
+     * 6): so
      * a server that hands out old notes and files cannot fill the phone,
      * in one run or in many, nor with fetches it never ends. A fetch
      * counts its file's whole size from its first byte. A file past that
@@ -178,22 +179,24 @@ class NotesSyncContent(
     private fun fetchesNow(): Set<String> = fetchFolder?.list()?.toSortedSet().orEmpty()
 
     /**
-     * The bytes of the shown files whose stream is on the phone, or is
-     * being fetched ([fetching]). Sync asks for every stream of a look, so
+     * The bytes of the files whose stream is on the phone, or is being
+     * fetched ([fetching]): every file that is not wiped, also one that
+     * shows nowhere, as a live file of a deleted note, whose stream Notes
+     * keeps. Sync asks for every stream of a look, so
      * it is worked out once for each state of the database, of the folder
      * of streams and of the fetches, not once a file.
      */
     private suspend fun bytesHeld(fetching: Set<String>): Long {
         val state = Triple(database.attachments().lastChangeNumber(), store.changeCount, fetching)
         counted?.takeIf { it.state == state }?.let { return it.bytes }
-        val bytes = database.attachments().shownFileSizes().sumOf {
+        val bytes = database.attachments().keptFileSizes().sumOf {
             if (store.isWhole(it.id, it.size) || it.id in fetching) it.size else 0L
         }
         counted = StreamsHeld(state, bytes)
         return bytes
     }
 
-    /** [bytes] of shown files whose stream is here or being fetched, worked out in [state]: the change number, the store's changes and the fetches. */
+    /** [bytes] of kept files whose stream is here or being fetched, worked out in [state]: the change number, the store's changes and the fetches. */
     private class StreamsHeld(val state: Triple<Long, Long, Set<String>>, val bytes: Long)
 
     /**

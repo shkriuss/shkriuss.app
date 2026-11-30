@@ -153,9 +153,16 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
     @Query("SELECT COALESCE(SUM(size), 0) FROM attachment WHERE deletedAt IS NULL AND " + OF_A_SHOWN_NOTE)
     suspend fun shownBytes(): Long
 
-    /** The `id` and size of every shown file, in no order: sync counts those whose stream is here (spec, "Sync", what syncs). */
-    @Query("SELECT id, size FROM attachment WHERE deletedAt IS NULL AND " + OF_A_SHOWN_NOTE)
-    suspend fun shownFileSizes(): List<FileSize>
+    /**
+     * The `id` and size of every file whose stream Notes keeps: every one
+     * that is not wiped, shown or not. Sync counts those whose stream is
+     * here (spec, "Sync", what syncs).
+     */
+    @Query(
+        "SELECT id, size FROM attachment WHERE deletedAt IS NULL " +
+            "OR name != '' OR mimeType != '' OR size != 0 OR length(wrappedKey) != 0",
+    )
+    suspend fun keptFileSizes(): List<FileSize>
 
     /** The last change number any write of Notes took: it moves with every write. */
     @Query(ChangeCounter.READ_SQL)
