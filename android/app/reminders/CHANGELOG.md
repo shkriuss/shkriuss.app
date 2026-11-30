@@ -7,6 +7,10 @@ year. Its specification is
 
 ## Unreleased
 
+- When the phone cannot save a press of **Done** or **Snooze 10 min**,
+  as on a full disk, the notification now stays with its buttons, so
+  you can press it again. Before, it went away, and the press was lost
+  when Reminders stopped.
 - **Sync**, with the Sync app of shkriuss.app, which is not released
   yet. In Settings, **Sync with your server** sends your reminders,
   sealed with your recovery key, through the Sync app to your own

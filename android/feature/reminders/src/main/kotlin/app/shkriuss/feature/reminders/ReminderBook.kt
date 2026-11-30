@@ -41,12 +41,13 @@ data class ReminderEntry(
  * Every change is written to disk before [update] returns. Any thread may
  * call it.
  *
- * If the disk refuses a write, the book still holds the change, so this
- * run of the app goes on as it should. Keeping the old entry instead would
- * give the reminder the old mark or snooze at once. The next write then
- * writes the whole file again, so that the file catches up with the book.
- * Should the app stop before that, a reminder counts from what the file
- * last held.
+ * If the disk refuses a write of [update], the book still holds the
+ * change, so this run of the app goes on as it should. Keeping the old
+ * entry instead would give the reminder the old mark or snooze at once.
+ * The next write then writes the whole file again, so that the file
+ * catches up with the book. Should the app stop before that, a reminder
+ * counts from what the file last held. A write of [updateIfWritten] that
+ * the disk refuses leaves the book as it was.
  */
 class ReminderBook(private val preferences: SharedPreferences) {
     private val state = MutableStateFlow(read())
@@ -65,32 +66,49 @@ class ReminderBook(private val preferences: SharedPreferences) {
      * write. An entry that becomes empty is removed. Returns false if the
      * disk refused the write. The book holds the change all the same.
      */
-    fun update(ids: Collection<String>, change: (id: String, entry: ReminderEntry) -> ReminderEntry): Boolean = synchronized(this) {
-        val before = state.value
-        val next = before.toMutableMap()
-        ids.forEach { id ->
-            val entry = change(id, before[id] ?: ReminderEntry())
-            if (entry.isEmpty) next.remove(id) else next[id] = entry
-        }
-        if (next == before && !behind) return true
-        val editor = preferences.edit()
-        // After a refused write, the whole file again: every entry, and no line of one that is gone.
-        if (behind) editor.clear()
-        (if (behind) next.keys else ids).forEach { id ->
-            val entry = next[id] ?: ReminderEntry()
-            put(editor, MARK + id, entry.mark?.let(::minutesOf))
-            put(editor, SNOOZE + id, entry.snoozeMillis)
-            put(editor, SHOWING + id, entry.showingMillis)
-        }
-        // Written at once, not later: the next sync and the next alarm read it.
-        val written = editor.commit()
-        behind = !written
-        state.value = next
-        written
-    }
+    fun update(ids: Collection<String>, change: (id: String, entry: ReminderEntry) -> ReminderEntry): Boolean =
+        write(ids, keepRefused = true, change)
 
     /** Writes what [change] makes of the entry of the reminder [id]. Returns false if the disk refused it. */
     fun update(id: String, change: (ReminderEntry) -> ReminderEntry): Boolean = update(listOf(id)) { _, entry -> change(entry) }
+
+    /**
+     * As [update], for the reminder [id], but a change that the disk
+     * refuses is not kept: the book stays as it was, and false is
+     * returned. A press of **Done** or **Snooze 10 min** writes this way,
+     * so that a press whose write fails changes nothing and can come again
+     * (docs/architecture/notifications.md, "Buttons on a notification",
+     * point 8).
+     */
+    fun updateIfWritten(id: String, change: (ReminderEntry) -> ReminderEntry): Boolean =
+        write(listOf(id), keepRefused = false) { _, entry -> change(entry) }
+
+    /** The write of [update] and [updateIfWritten]. With [keepRefused] false, a change that the disk refuses is not kept. */
+    private fun write(ids: Collection<String>, keepRefused: Boolean, change: (id: String, entry: ReminderEntry) -> ReminderEntry): Boolean =
+        synchronized(this) {
+            val before = state.value
+            val next = before.toMutableMap()
+            ids.forEach { id ->
+                val entry = change(id, before[id] ?: ReminderEntry())
+                if (entry.isEmpty) next.remove(id) else next[id] = entry
+            }
+            if (next == before && !behind) return true
+            val editor = preferences.edit()
+            // After a refused write, the whole file again: every entry, and no line of one that is gone.
+            if (behind) editor.clear()
+            (if (behind) next.keys else ids).forEach { id ->
+                val entry = next[id] ?: ReminderEntry()
+                put(editor, MARK + id, entry.mark?.let(::minutesOf))
+                put(editor, SNOOZE + id, entry.snoozeMillis)
+                put(editor, SHOWING + id, entry.showingMillis)
+            }
+            // Written at once, not later: the next sync and the next alarm read it.
+            val written = editor.commit()
+            // Also when the book stays as it was: the next write writes the whole file again, over what a refused one left.
+            behind = !written
+            if (written || keepRefused) state.value = next
+            written
+        }
 
     /** Removes the entries of [ids]: their marks, snoozes and notifications on screen. Returns false if the disk refused it. */
     fun remove(ids: Collection<String>): Boolean = update(ids) { _, _ -> ReminderEntry() }

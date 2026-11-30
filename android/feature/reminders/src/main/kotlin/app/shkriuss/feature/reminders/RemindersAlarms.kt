@@ -195,7 +195,11 @@ class RemindersAlarms(
      * reminder's `showing`. Then, in one write, `showing` goes and the mark
      * moves to at least the notification's time. **Done** also ends a
      * snooze; **Snooze 10 min** sets one until 10 minutes after the press.
-     * The notification goes, and the alarm moves.
+     * The notification goes, and the alarm moves. If the disk refuses
+     * that write, nothing changes: the notification stays with its
+     * buttons, no alarm moves, and the press can come again
+     * (docs/architecture/notifications.md, "Buttons on a notification",
+     * point 8).
      *
      * A press that is not current only removes its notification, and only
      * while no other notification of that reminder shows: one with the
@@ -215,9 +219,9 @@ class RemindersAlarms(
                 val now = time.reading()
                 val mark = laterOf(ReminderRule.markNow(entry.mark, now), minuteOf(press.atMillis, now))
                 val until = if (snooze) now.millis + SNOOZE_MINUTES * MILLIS_PER_MINUTE else null
-                book.update(press.key) { it.copy(mark = mark, snoozeMillis = until, showingMillis = null) }
-                notifications.cancel(press.key)
-                true
+                val written = book.updateIfWritten(press.key) { it.copy(mark = mark, snoozeMillis = until, showingMillis = null) }
+                if (written) notifications.cancel(press.key)
+                written
             }
         }
         if (counted) notify().sync()

@@ -291,6 +291,29 @@ class RemindersAlarmsTest {
     }
 
     @Test
+    fun aPressWhoseWriteIsRefusedChangesNothingAndCanComeAgain() {
+        val pills = savePills()
+        setup.fireAt(monday(9))
+        val entry = setup.entryOf(pills)
+        setup.disk.refuse = true
+
+        setup.press(pills, SNOOZE, monday(9, 2))
+        setup.press(pills, DONE, monday(9, 3))
+
+        assertEquals("nothing changes", entry, setup.entryOf(pills))
+        assertEquals("the notification stays, with its buttons", listOf("Done", "Snooze 10 min"), shownOf(pills).buttons)
+        assertEquals("no alarm from a snooze that was not saved", listOf(setup.millisOf(day(1, 9))), setup.waiting())
+
+        setup.disk.refuse = false
+        setup.press(pills, SNOOZE, monday(9, 4))
+
+        assertNull("the press counts when it comes again", setup.shown(pills))
+        assertEquals(listOf(setup.millisOf(monday(9, 14))), setup.waiting())
+        setup.startTheApp()
+        assertEquals("the file holds the snooze", setup.millisOf(monday(9, 14)), setup.entryOf(pills).snoozeMillis)
+    }
+
+    @Test
     fun aPressOnAnOlderNotificationLeavesTheNewerOneAndChangesNothing() {
         val pills = savePills()
         setup.fireAt(monday(9))

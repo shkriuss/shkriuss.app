@@ -366,7 +366,11 @@ press and removes it. Both follow
 first, none while the app lock hides the text, once and only while
 current, no undo. A press carries the reminder's `id`, the action, the
 notification's time and the value. It is current when its time is
-`showing`.
+`showing`. A press whose write fails, as on a full disk, changes
+nothing: the notification stays with its buttons, so the press can come
+again
+([notifications.md](../../architecture/notifications.md#buttons-on-a-notification),
+point 8).
 
 A press that is current removes `showing` and moves the mark to at
 least its time, as a local minute, in the same write as its change:

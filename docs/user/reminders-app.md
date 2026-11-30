@@ -423,8 +423,10 @@ Limits of backups:
 Other:
 
 17. When the phone's storage is completely full, **Save** can close
-    Reminders, and a snooze or a change in the app lock's settings can
-    be lost when Reminders stops. Free some room on the phone.
+    Reminders. **Done** and **Snooze 10 min** then do nothing, and the
+    notification stays, so you can press them again. A change in the
+    app lock's settings can be lost when Reminders stops. Free some room
+    on the phone.
 18. Never type your real recovery words into a preview build of a pull
     request. Use test words.
 
