@@ -55,6 +55,8 @@ class SyncTaken(val answer: SyncTake, val changeNumber: Long) {
  * - [wipe] and [sealFileKeyAgain] are not edits by the user. They keep
  *   the four [RecordFields] as they are, `updatedAt` too, and give the
  *   record a new change number.
+ * - [deleteAndWipeAt] deletes and wipes a record with the time of the
+ *   record it belongs to, not now (ADR 0046).
  * - [reserveId] hands out the ID of a record before it is created, for a
  *   record whose file must be written first. [create] with that ID stores
  *   it.
@@ -211,6 +213,40 @@ class RecordWriter<T : Record<T>>(
         val changed = wiped(current).withRecord(current.record, current.changeNumber)
         if (changed == current) return@withWriteTransaction null
         write(changed.withRecord(current.record, nextChangeNumber()))
+    }
+
+    /**
+     * Deletes the record with [id] and clears its content, in one write,
+     * with the time [at] of the record it belongs to, never the clock's
+     * (ADR 0046, docs/architecture/data.md, "A deletion with another
+     * record's time"). Notes uses it for a file of a note that is deleted
+     * and wiped, with the note's `updatedAt`.
+     *
+     * It acts only on a record that is not deleted and whose `updatedAt`
+     * is before [at]. It sets `updatedAt` and `deletedAt` to [at], keeps
+     * `id` and `createdAt`, and gives the record a new change number.
+     * [wiped] gets the stored record and returns it with every content
+     * column in its table's wiped form, as for [wipe]. Any change it makes
+     * to the [RecordFields] or the change number is ignored.
+     *
+     * So every device that has both records writes the very same record,
+     * and the write never wins over a version made after [at]: such a
+     * version has a later `updatedAt`, and a version with [at] itself is
+     * left alone, because a deleted one would lose that tie in sync.
+     *
+     * Returns the written record, or null if there is no record with [id],
+     * it is deleted, or its `updatedAt` is [at] or later: then nothing was
+     * written. Throws [IllegalArgumentException] if [at] is not a time a
+     * record can hold ([RecordTimes]).
+     */
+    suspend fun deleteAndWipeAt(id: String, at: Long, wiped: (T) -> T): T? {
+        require(RecordTimes.allows(at)) { "A record's times are from 0 to ${RecordTimes.LAST_MILLIS}" }
+        return database.withWriteTransaction {
+            val current = dao.find(id)
+            if (current == null || current.record.isDeleted || current.record.updatedAt >= at) return@withWriteTransaction null
+            val fields = current.record.copy(updatedAt = at, deletedAt = at)
+            write(wiped(current).withRecord(fields, nextChangeNumber()))
+        }
     }
 
     /**

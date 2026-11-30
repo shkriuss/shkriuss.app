@@ -445,6 +445,82 @@ class RecordWriterTest {
     }
 
     @Test
+    fun deleteAndWipeAtDeletesAndWipesWithTheTimeItIsGivenAndNotTheClock() = runBlocking {
+        val note = createNote("Ticket", pinned = true)
+        val at = note.record.updatedAt + 5_000
+        clock.advanceBy(60_000)
+
+        val written = notes.deleteAndWipeAt(note.record.id, at) { it.copy(title = "", pinned = false) }
+
+        assertEquals(note.record.copy(updatedAt = at, deletedAt = at), written?.record)
+        assertEquals("", written?.title)
+        assertEquals(false, written?.pinned)
+        assertEquals(2L, written?.changeNumber)
+        assertEquals(written, database.notes().find(note.record.id))
+    }
+
+    @Test
+    fun deleteAndWipeAtIgnoresChangesToRecordFieldsAndChangeNumber() = runBlocking {
+        val note = createNote("Ticket")
+        val at = note.record.updatedAt + 1
+
+        val written = notes.deleteAndWipeAt(note.record.id, at) { current ->
+            current.copy(record = current.record.copy(id = "other", createdAt = 7, updatedAt = 9, deletedAt = null), changeNumber = 50, title = "")
+        }
+
+        assertEquals(note.record.copy(updatedAt = at, deletedAt = at), written?.record)
+        assertEquals(2L, written?.changeNumber)
+    }
+
+    @Test
+    fun deleteAndWipeAtWritesNothingForAMissingDeletedOrNotOlderRecord() = runBlocking {
+        val same = createNote("Same time")
+        val gone = createNote("Gone")
+        val deleted = checkNotNull(notes.markDeleted(gone.record.id))
+        val at = same.record.updatedAt
+
+        assertNull(notes.deleteAndWipeAt("missing", at + 1) { it.copy(title = "") })
+        assertNull("Deleted already", notes.deleteAndWipeAt(gone.record.id, deleted.record.updatedAt + 1) { it.copy(title = "") })
+        assertNull("The same time would lose the tie to the record that is not deleted", notes.deleteAndWipeAt(same.record.id, at) { it.copy(title = "") })
+        assertNull("A later version stays", notes.deleteAndWipeAt(same.record.id, at - 1) { it.copy(title = "") })
+
+        assertEquals(same, database.notes().find(same.record.id))
+        assertEquals(deleted, database.notes().find(gone.record.id))
+        assertEquals("The writes that did nothing took no change number", 4L, createNote("Next").changeNumber)
+    }
+
+    @Test
+    fun deleteAndWipeAtRefusesATimeNoRecordCanHold() = runBlocking {
+        val note = createNote("Ticket")
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { notes.deleteAndWipeAt(note.record.id, RecordTimes.LAST_MILLIS + 1) { it.copy(title = "") } }
+        }
+        assertEquals(note, database.notes().find(note.record.id))
+    }
+
+    @Test
+    fun twoDevicesThatDeleteAndWipeAtOneTimeWriteTheSameRecord() = runBlocking {
+        // A second device: its own database and a clock far ahead. The write does not depend on either.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val otherDatabase = inMemoryTestDatabaseBuilder<SampleDatabase>(context).build()
+        try {
+            val other = RecordWriter(otherDatabase, otherDatabase.notes(), TestClock(clock.nowMillis + 86_400_000), TestIdSource())
+            val note = createNote("Ticket", pinned = true)
+            other.takeFromSync(note) { _, _ -> 1 }
+            val at = note.record.updatedAt + 3_000
+
+            val here = checkNotNull(notes.deleteAndWipeAt(note.record.id, at) { it.copy(title = "", pinned = false) })
+            val there = checkNotNull(other.deleteAndWipeAt(note.record.id, at) { it.copy(title = "", pinned = false) })
+
+            assertEquals(here.copy(changeNumber = 0), there.copy(changeNumber = 0))
+            assertNull("Written once, it does nothing again", notes.deleteAndWipeAt(note.record.id, at) { it.copy(title = "") })
+        } finally {
+            otherDatabase.close()
+        }
+    }
+
+    @Test
     fun sealFileKeyAgainKeepsAllFourRecordFieldsAlsoOfADeletedRecord() = runBlocking {
         // The title stands in for the wrapped file key of a table that holds one.
         val shown = createNote("old key")
