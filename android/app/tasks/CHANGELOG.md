@@ -7,6 +7,10 @@ specification is
 
 ## Unreleased
 
+- After **Remove** and a new due date, choosing **Every week** now
+  selects the day of the new date. Before, it kept the days of the old
+  repeat, so the task could be due on another day than the one you
+  picked.
 - On the day the clock jumps forward for summer time, a reminder at
   02:30 comes at 03:30. Between 03:00 and 03:30 the form now takes that
   time, and a task brought back by **Undo**, a restore or sync then

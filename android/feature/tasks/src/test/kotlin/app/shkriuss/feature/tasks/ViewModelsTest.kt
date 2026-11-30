@@ -510,6 +510,24 @@ class ViewModelsTest {
     }
 
     @Test
+    fun everyWeekAfterRemoveAndANewDateSelectsTheDayOfThatDate() {
+        val gym = add("Gym", Due(MONDAY, repeat(Repeat.WEEKLY, MONDAY, DayOfWeek.MONDAY)))
+        val model = form()
+        model.openEdit(gym)
+        model.openForm()
+
+        model.removeDate()
+        model.onDateChange(day(1))
+        model.onRepeatChange(Repeat.WEEKLY)
+
+        assertEquals("Tuesday, the day of the new date", Weekdays.of(DayOfWeek.TUESDAY), model.openForm { it.repeat == Repeat.WEEKLY }.weekdays)
+        model.save()
+        model.state.await { it.form == null }
+        val saved = tasksBecome { it.single().due?.day != MONDAY }.single()
+        assertEquals("first due on that Tuesday", Due(day(1), repeat(Repeat.WEEKLY, day(1), DayOfWeek.TUESDAY)), saved.due)
+    }
+
+    @Test
     fun aRepeatShowsItsFirstThreeDates() {
         val model = form()
         model.openNewDueToday()

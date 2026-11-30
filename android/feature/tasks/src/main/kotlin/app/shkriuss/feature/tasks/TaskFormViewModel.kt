@@ -23,7 +23,7 @@ import kotlinx.coroutines.plus
  * (docs/apps/tasks/spec.md, "The task form"). It keeps what the user
  * typed while the phone is turned. [repeat], [weekdays] and the reminder
  * show only with a due date; [weekdays] stay as they are while another
- * repeat is chosen.
+ * repeat is chosen, and **Remove** clears them with the due date.
  */
 data class TaskForm(
     /** The task being edited, or null for a new one. */
@@ -289,9 +289,13 @@ class TaskFormViewModel(
         open.copy(date = maxOf(minOf(date, TaskLimits.LAST_PICKER_DATE), time.reading().today), timeError = false, dueDateGone = false)
     }
 
-    /** **Remove** beside the due date: no due date, and so no repeat and no reminder. */
+    /**
+     * **Remove** beside the due date: no due date, and so no repeat, no
+     * days and no reminder. Every week chosen after a new date then
+     * selects the day of that date.
+     */
     fun removeDate() = change { open ->
-        open.copy(date = null, repeat = Repeat.ONCE, remindMinute = null, timeError = false, daysError = false)
+        open.copy(date = null, repeat = Repeat.ONCE, weekdays = Weekdays.NONE, remindMinute = null, timeError = false, daysError = false)
     }
 
     /** The user chose [repeat]. Only with a due date. Choosing Every week with no day chosen selects the day of the date. */

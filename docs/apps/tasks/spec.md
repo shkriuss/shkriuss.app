@@ -138,11 +138,12 @@ A bottom sheet at every width. "New task" or "Edit task":
 3. **Due date**: "No due date" and **Add a due date**, or "Mon 16 Nov
    2026" and **Remove**. A tap on the date opens `ShkDatePicker`, from
    today to 31 Dec 2100. An earlier due date stays until it is changed.
-   **Remove** also removes the repeat and the reminder.
+   **Remove** also removes the repeat, its days and the reminder.
 4. With a due date: **Repeat**, the five choices of Reminders, and for
-   Every week the seven day chips. Choosing Every week selects the day
-   of the date. For a repeat, a line: "Dates: Wed 18 Nov, Fri 20 Nov,
-   Mon 23 Nov, …".
+   Every week the seven day chips. Choosing Every week with no day
+   chosen selects the day of the date. The days stay while another
+   repeat is chosen. For a repeat, a line: "Dates: Wed 18 Nov, Fri 20
+   Nov, Mon 23 Nov, …".
 5. With a due date: **Remind me**, a `ShkCheckbox`, and when it is on,
    **Time**, which opens `ShkTimePicker`. It starts at 09:00. When the
    due day is today and 09:00 has passed, it starts at the next full
