@@ -27,6 +27,13 @@ data class TaskChange(
     /** The tasks it happened to. */
     val ids: List<String>,
 ) {
+    /**
+     * True if the change pokes the Sync app: every write of Tasks' own, a
+     * restore too, but not what sync itself took (docs/apps/tasks/spec.md,
+     * "Pokes").
+     */
+    val pokesSync: Boolean get() = kind != Kind.SYNCED
+
     /** The writes of docs/apps/tasks/spec.md, "Reminders of a task", the table of changes. */
     enum class Kind {
         /** A new task. It counts from the minute it was saved. */
@@ -55,6 +62,16 @@ data class TaskChange(
 
         /** Taken from a backup. It counts from the moment of the restore: no snooze, and its notification goes. */
         RESTORED,
+
+        /**
+         * Taken from sync, from another phone: new here, back after a
+         * delete, open again, a new due day, repeat, days or reminder
+         * time, done or deleted. It counts from the moment this phone took
+         * it, with no snooze, or its entries are gone. Its notification
+         * goes either way. Sync itself wrote it, so the Sync app is not
+         * poked.
+         */
+        SYNCED,
     }
 }
 
@@ -147,6 +164,10 @@ data class TaskEdit(
  * and a press of a button take too, and runs in [work], off the main
  * thread.
  *
+ * Every write of a list calls [listsChanged], and every write of a task
+ * calls [onChange], so that the Sync app is poked. What sync takes comes
+ * in past this repository; [afterSync] lets the entries follow it.
+ *
  * Once a write has begun, it runs to its end, from the database through
  * [onChange], also when its caller is cancelled. A write the database
  * refuses throws its `android.database.SQLException`, and nothing of the
@@ -161,6 +182,17 @@ class TasksRepository(
     private val book: TaskBook,
     private val turns: Mutex = Mutex(),
     private val work: CoroutineContext = Dispatchers.IO,
+    /**
+     * Runs while a write of the app's own still holds [turns], right after
+     * it moved the entries of the tasks it names: a new task, a new due
+     * day, repeat, days or reminder time, a tick, **Done**, a cleared
+     * tick, a delete, **Undo** or a restore. Sync forgets there what it
+     * kept of them, before any step after a page can take the lock
+     * (docs/apps/tasks/spec.md, "Every phone reminds", point 4).
+     */
+    private val entriesMoved: (ids: Collection<String>) -> Unit = {},
+    /** Runs after a write of a list that wrote no task: a new list, a new name, or **Undo** that brought back only lists. */
+    private val listsChanged: () -> Unit = {},
     private val onChange: suspend (TaskChange) -> Unit = {},
 ) {
     private val lists = database.lists()
@@ -194,12 +226,19 @@ class TasksRepository(
             } else {
                 listWriter.create { fields, number -> stored(TaskListEntity(fields, number, name)) }
             }
-        }?.let(::taskListOf)
+        }?.let { added ->
+            listsChanged()
+            taskListOf(added)
+        }
     }
 
     /** Gives the list [id] the name [name]. Nothing is written if it had it. Null if there is no such list, or it is deleted. */
     suspend fun renameList(id: String, name: String): TaskList? = withContext(NonCancellable) {
-        listWriter.update(id) { stored(it.copy(name = name)) }?.let(::taskListOf)
+        val before = lists.find(id)
+        listWriter.update(id) { stored(it.copy(name = name)) }?.let { after ->
+            if (after.changeNumber != before?.changeNumber) listsChanged()
+            taskListOf(after)
+        }
     }
 
     /**
@@ -331,7 +370,7 @@ class TasksRepository(
                 Triple(before, after, next)
             }
             if (triple != null) {
-                if (triple.third != null) writeCounting(now, listOf(triple.second)) else book.remove(listOf(id))
+                if (triple.third != null) writeCounting(now, listOf(triple.second)) else removeEntries(listOf(id))
             }
             triple
         } ?: return null
@@ -354,10 +393,10 @@ class TasksRepository(
     suspend fun reopen(id: String, now: ClockReading = time.reading()): Task? = withContext(NonCancellable) {
         val after = inTurn {
             val before = tasks.find(id)?.takeIf { !it.record.isDeleted && it.doneAt != null } ?: return@inTurn null
-            writeCounting(now, listOf(before.copy(doneAt = null)))
+            writeEntries(now, listOf(before.copy(doneAt = null)))
             database.withWriteTransaction<TaskEntity?> {
                 if (tasks.find(id)?.changeNumber != before.changeNumber) null else taskWriter.update(id) { it.copy(doneAt = null) }
-            }
+            }?.also { entriesMoved(listOf(id)) }
         } ?: return@withContext null
         onChange(TaskChange(TaskChange.Kind.OPENED_AGAIN, listOf(id)))
         taskOf(after)
@@ -365,7 +404,7 @@ class TasksRepository(
 
     /** Marks the task [id] as deleted. The row stays, with its content. Its entries go. Null if it was deleted or not stored. */
     suspend fun deleteTask(id: String): Undo? = withContext(NonCancellable) {
-        val deleted = taskWriter.markDeleted(id) ?: return@withContext null
+        val deleted = deleteInTurn { listOfNotNull(taskWriter.markDeleted(id)) }.singleOrNull() ?: return@withContext null
         afterDelete(listOf(deleted))
         Undo(listOf(UndoStep.BringBackTask(id, deleted.changeNumber)))
     }
@@ -376,11 +415,12 @@ class TasksRepository(
      * if the list was deleted or not stored.
      */
     suspend fun deleteList(id: String): Undo? = withContext(NonCancellable) {
-        val written = database.withWriteTransaction<Pair<TaskListEntity, List<TaskEntity>>?> {
-            val list = listWriter.markDeleted(id) ?: return@withWriteTransaction null
-            list to tasks.liveIn(id).mapNotNull { taskWriter.markDeleted(it.record.id) }
+        val (list, deleted) = inTurn {
+            database.withWriteTransaction<Pair<TaskListEntity, List<TaskEntity>>?> {
+                val list = listWriter.markDeleted(id) ?: return@withWriteTransaction null
+                list to tasks.liveIn(id).mapNotNull { taskWriter.markDeleted(it.record.id) }
+            }?.also { (_, deleted) -> if (deleted.isNotEmpty()) removeEntries(deleted.map { it.record.id }) }
         } ?: return@withContext null
-        val (list, deleted) = written
         afterDelete(deleted)
         Undo(listOf(UndoStep.BringBackList(list.record.id, list.changeNumber)) + deleted.map { UndoStep.BringBackTask(it.record.id, it.changeNumber) })
     }
@@ -391,7 +431,7 @@ class TasksRepository(
      * of them was.
      */
     suspend fun deleteDone(ids: List<String>): Undo? = withContext(NonCancellable) {
-        val deleted = database.withWriteTransaction<List<TaskEntity>> {
+        val deleted = deleteInTurn {
             ids.distinct().mapNotNull { id ->
                 tasks.find(id)?.takeIf { !it.record.isDeleted && it.doneAt != null }?.let { taskWriter.markDeleted(id) }
             }
@@ -413,19 +453,19 @@ class TasksRepository(
      */
     suspend fun undo(undo: Undo, now: ClockReading = time.reading()): List<Task> = withContext(NonCancellable) {
         val taskSteps = undo.steps.filter { it !is UndoStep.BringBackList }
-        val done = inTurn {
+        val (listsBack, done) = inTurn {
             val coming = taskSteps.mapNotNull { step ->
                 tasks.find(step.id)?.takeIf { it.changeNumber == step.changeNumber }?.let { undone(it, step) }
             }
-            writeCounting(now, coming)
-            database.withWriteTransaction<List<TaskEntity>> {
-                undo.steps.filterIsInstance<UndoStep.BringBackList>().forEach { step ->
-                    if (lists.find(step.id)?.changeNumber == step.changeNumber) listWriter.restore(step.id)
+            writeEntries(now, coming)
+            database.withWriteTransaction<Pair<Boolean, List<TaskEntity>>> {
+                val back = undo.steps.filterIsInstance<UndoStep.BringBackList>().count { step ->
+                    lists.find(step.id)?.changeNumber == step.changeNumber && listWriter.restore(step.id) != null
                 }
-                taskSteps.mapNotNull { step -> if (tasks.find(step.id)?.changeNumber == step.changeNumber) undoTask(step) else null }
-            }
+                (back > 0) to taskSteps.mapNotNull { step -> if (tasks.find(step.id)?.changeNumber == step.changeNumber) undoTask(step) else null }
+            }.also { (_, written) -> if (written.isNotEmpty()) entriesMoved(written.map { it.record.id }) }
         }
-        if (done.isNotEmpty()) onChange(TaskChange(TaskChange.Kind.BROUGHT_BACK, done.map { it.record.id }))
+        if (done.isNotEmpty()) onChange(TaskChange(TaskChange.Kind.BROUGHT_BACK, done.map { it.record.id })) else if (listsBack) listsChanged()
         done.map(::taskOf)
     }
 
@@ -450,11 +490,39 @@ class TasksRepository(
     }
 
     /**
+     * Runs after each page of a fetch of sync, and after its last page,
+     * with the tasks that the entries must follow, [taken], as sync took
+     * them (docs/apps/tasks/spec.md, "Every phone reminds"). Sync wrote
+     * them past this repository. Each is followed only if it is still
+     * stored as it came ([SyncedTask.isStoredAsItCame]), read while it
+     * holds [turns], so that no write of the app's own, no handler and no
+     * press comes between the check and the entries. One with a reminder
+     * counts from the current minute of [now], for the reminder number it
+     * has: its snooze ends, and its notification goes. One that came done
+     * or deleted, or with no reminder, loses its entries, as a tick or a
+     * delete does. [written] runs once the entries are written. Then the
+     * notifications follow, also when sync took none. Like every write
+     * here, it runs to its end once it has begun; a read of the database
+     * that fails stops it before any entry is written.
+     */
+    suspend fun afterSync(taken: List<SyncedTask>, now: ClockReading = time.reading(), written: () -> Unit = {}) =
+        withContext(NonCancellable) {
+            val rows = taken.distinctBy { it.id }
+            val ids = inTurn {
+                val still = rows.filter { it.isStoredAsItCame(tasks.find(it.id)) }.map { it.row }
+                writeEntries(now, still)
+                written()
+                still.map { it.record.id }
+            }
+            onChange(TaskChange(TaskChange.Kind.SYNCED, ids))
+        }
+
+    /**
      * The list a task the form saves goes in: [listId] while it is
      * [INBOX] or a list that is not deleted, else Inbox. Called inside the
      * write transaction, so no delete of the list comes between the check
-     * and the write. Only a restore, or later sync, can make a task whose
-     * list is gone (docs/apps/tasks/spec.md, "Data", point 2): a save that
+     * and the write. Only a restore, or sync, can make a task whose list
+     * is gone (docs/apps/tasks/spec.md, "Data", point 2): a save that
      * comes just after its list was deleted, from a form opened before,
      * keeps the task, in Inbox.
      */
@@ -478,10 +546,20 @@ class TasksRepository(
         is UndoStep.BringBackList -> null
     }
 
+    /**
+     * Runs [marking], the transaction of a delete, and removes the entries
+     * of the tasks it deleted, in one turn on [turns], so that no step
+     * after a page of sync comes between the delete and what sync forgets.
+     * **Delete list** does the same with its own transaction.
+     */
+    private suspend fun deleteInTurn(marking: suspend () -> List<TaskEntity>): List<TaskEntity> = inTurn {
+        database.withWriteTransaction<List<TaskEntity>> { marking() }.also { deleted ->
+            if (deleted.isNotEmpty()) removeEntries(deleted.map { it.record.id })
+        }
+    }
+
     private suspend fun afterDelete(deleted: List<TaskEntity>) {
-        val deletedIds = deleted.map { it.record.id }
-        forget(deletedIds)
-        onChange(TaskChange(TaskChange.Kind.DELETED, deletedIds))
+        onChange(TaskChange(TaskChange.Kind.DELETED, deleted.map { it.record.id }))
     }
 
     /**
@@ -494,21 +572,28 @@ class TasksRepository(
         inTurn { writeCounting(now, rows) }
     }
 
-    /** [countFrom], for a caller that already has its turn on [turns]. */
+    /** [countFrom], for a write of the app's own that already has its turn on [turns]. Sync forgets what it kept of [rows]. */
     private fun writeCounting(now: ClockReading, rows: List<TaskEntity>) {
+        if (rows.isEmpty()) return
+        writeEntries(now, rows)
+        entriesMoved(rows.map { it.record.id })
+    }
+
+    /** The entries of [rows] count from the current minute of [now], or go for a row with no reminder. The caller has its turn on [turns]. */
+    private fun writeEntries(now: ClockReading, rows: List<TaskEntity>) {
         if (rows.isEmpty()) return
         val numbers = rows.associate { it.record.id to TaskReminders.numberOf(it) }
         book.update(numbers.keys) { id, _ -> numbers[id]?.let { TaskEntry.countingFrom(it, now.currentMinute) } ?: TaskEntry() }
     }
 
+    /** The entries of [ids] go, in a write of the app's own that has its turn on [turns]. Sync forgets what it kept of them. */
+    private fun removeEntries(ids: List<String>) {
+        book.remove(ids)
+        entriesMoved(ids)
+    }
+
     /** Runs [block] in [work], in its turn on [turns]: the one lock of the book's work, the alarms and the buttons. */
     private suspend fun <T> inTurn(block: suspend () -> T): T = withContext(work) { turns.withLock { block() } }
-
-    /** The entries of [ids] go: their marks, snoozes and notifications on screen. */
-    private suspend fun forget(ids: List<String>) {
-        if (ids.isEmpty()) return
-        withContext(work) { turns.withLock { book.remove(ids) } }
-    }
 
     /** How the repository turns rows into what the screens show, and back. */
     internal companion object {
@@ -559,7 +644,7 @@ class TasksRepository(
         }
 
         /** True if [a] and [b] have the same due day, repeat, days, day it counts from and reminder time. */
-        private fun sameWhen(a: TaskEntity, b: TaskEntity): Boolean =
+        fun sameWhen(a: TaskEntity, b: TaskEntity): Boolean =
             a.dueDay == b.dueDay && a.repeat == b.repeat && a.weekdays == b.weekdays && a.repeatFrom == b.repeatFrom && a.remindMinute == b.remindMinute
 
         private fun stored(row: TaskListEntity): TaskListEntity = row.also {

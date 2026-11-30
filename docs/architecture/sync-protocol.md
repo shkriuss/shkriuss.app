@@ -8,8 +8,8 @@ follows.
 - Status: the server is built, in `backend/`
   ([backend.md](../development/backend.md)), and what each data app
   does, in `android/core/sync-client`, with the courier provider that
-  every data app has. The Sync app is built, with its screens. Water
-  and Reminders sync; the other data apps do not yet. The points the owner decided
+  every data app has. The Sync app is built, with its screens. Water,
+  Reminders and Tasks sync; Notes does not yet. The points the owner decided
   are in [Decided by the owner](#decided-by-the-owner).
 - The code is `backend/` (the server), `android/core/sync-client`
   (what each data app does, and the names and layouts both sides of the
@@ -1449,8 +1449,8 @@ and the fetch that follows finds them "the same".
 4. After the last page the app sets its alarms again, as after a
    restore, and lists the streams it wants. It changes no record
    then ([Conflict rules](#conflict-rules), point 10). An app whose
-   state of this phone only follows its records, as Reminders'
-   entries do, may follow each page once it is written, so that
+   state of this phone only follows its records, as the entries of
+   Reminders and Tasks do, may follow each page once it is written, so that
    nothing runs on what the page made old; it changes no record then
    either.
 
@@ -2364,3 +2364,14 @@ Not decided here. Each says what decides it.
     "Consequences"). The Sync app of this version cannot send its
     token.
 12. **Hiding which apps sync.** The app's name is in the clear.
+13. **One ID in two record types of an app.** An app's IDs are random
+    version 4 UUIDs, so a list and a task, or a drink and a goal, never
+    share one. But nothing refuses such a pair: a restore refuses an ID
+    twice only within one type, and sync takes each type on its own. A
+    backup or a sealed record made with the user's own keys could bring
+    one in. The server knows a record only by its ID, so one of the two
+    would never reach it, and another device would miss it. Kept as a
+    known limit of this version by the owner. Refusing a record whose ID
+    another type of the app holds, in a restore and in sync, is a format
+    change with its own decision record. It touches Water and Tasks, the
+    apps with more than one record type that sync.

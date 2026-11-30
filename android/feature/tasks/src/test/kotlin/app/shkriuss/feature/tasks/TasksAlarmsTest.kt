@@ -9,6 +9,8 @@ import app.shkriuss.core.notify.ButtonPress
 import app.shkriuss.core.notify.ChannelImportance
 import app.shkriuss.core.notify.R as NotifyR
 import app.shkriuss.core.notify.ShkNotification
+import androidx.room3.withWriteTransaction
+import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.tasks.data.TaskEntity
 import java.time.LocalDate
@@ -808,5 +810,72 @@ class TasksAlarmsTest {
         assertEquals(TaskEntry(numberOf(bank), mark = monday(14), showingMillis = setup.millisOf(monday(14))), setup.entryOf(bank))
         setup.startTheApp()
         assertEquals("the notice stays at the next start", setup.app.getString(NotifyR.string.notify_reminder_failed), shownOf(bank).text)
+    }
+
+    @Test
+    fun everyWriteOfTasksOwnPokesTheSyncAppButWhatSyncTookAndTheButtonsOfThisPhoneDoNot() {
+        val pokes = setup.syncApp.pokes
+        runBlocking { setup.services.sync.setOn(true) }
+        assertEquals("turning sync on pokes", 1, pokes.get())
+        val pills = savePills()
+        awaitPokes(2)
+        val home = runBlocking { checkNotNull(setup.repository.addList("Home")) }
+        awaitPokes(3)
+        runBlocking { setup.repository.renameList(home.id, "House") }
+        awaitPokes(4)
+
+        // The handler and Snooze 10 min change only this phone's entries.
+        setup.fireAt(monday(9))
+        setup.press(pills, SNOOZE, monday(9, 1))
+        // What sync took: the step after a page, with a task and with none.
+        val stored = runBlocking { checkNotNull(setup.services.database.tasks().find(pills.id)) }
+        runBlocking {
+            setup.repository.afterSync(listOf(SyncedTask(stored.copy(changeNumber = 0))))
+            setup.repository.afterSync(emptyList())
+        }
+        // A write of the app's own after them. Its poke comes last, so once it is in, a poke of the others would be too.
+        runBlocking { setup.repository.deleteTask(pills.id) }
+        awaitPokes(5)
+        assertEquals("what sync took and the buttons poked nothing", 5, pokes.get())
+    }
+
+    /** Waits up to five seconds until the Sync app got [count] pokes: a poke runs off the thread of the write. */
+    private fun awaitPokes(count: Int) {
+        val until = System.nanoTime() + 5_000_000_000L
+        while (setup.syncApp.pokes.get() < count && System.nanoTime() < until) Thread.sleep(10)
+        assertEquals(count, setup.syncApp.pokes.get())
+    }
+
+    @Test
+    fun aTaskThatSyncBringsWithANewTimeDoneOrDeletedLosesItsNotificationAndTheAlarmsFollow() {
+        val pills = savePills()
+        val gym = setup.add("Gym", Due(MONDAY, null, 9 * 60), savedAt = monday(8))
+        val plants = setup.add("Water the plants", Due(MONDAY, null, 9 * 60), savedAt = monday(8))
+        // Android fires one alarm at a time: the three of 09:00.
+        repeat(3) { setup.fireAt(monday(9)) }
+        shownOf(pills)
+        shownOf(gym)
+        shownOf(plants)
+
+        // Another phone gave Pills a new time, ticked Gym and deleted the plants. Sync wrote all three; then the step after the page.
+        setup.setClock(monday(9, 20))
+        val at = setup.millisOf(monday(9, 15))
+        val came = runBlocking { listOf(pills, gym, plants).map { checkNotNull(setup.database.tasks().find(it.id)).copy(changeNumber = 0) } }
+        val newTime = came[0].copy(record = came[0].record.copy(updatedAt = at), remindMinute = 9 * 60 + 30)
+        val done = came[1].copy(record = came[1].record.copy(updatedAt = at), doneAt = at)
+        val deleted = came[2].copy(record = came[2].record.copy(updatedAt = at, deletedAt = at))
+        runBlocking {
+            val writer = RecordWriter(setup.database, setup.database.tasks(), TestClock(), TestIdSource())
+            setup.database.withWriteTransaction { listOf(newTime, done, deleted).forEach { row -> writer.takeFromSync(row) { _, _ -> 0 } } }
+            setup.repository.afterSync(listOf(SyncedTask(newTime), SyncedTask(done), SyncedTask(deleted)))
+        }
+
+        assertNull("a new time takes the notification away", setup.shown(pills))
+        assertNull("a task done elsewhere takes the notification away", setup.shown(gym))
+        assertNull("a delete takes the notification away", setup.shown(plants))
+        assertEquals(TaskEntry.countingFrom(numberOf(pills), monday(9, 20)), setup.entryOf(pills))
+        assertEquals(TaskEntry(), setup.entryOf(gym))
+        assertEquals(TaskEntry(), setup.entryOf(plants))
+        assertTrue("the alarm of the new time waits", setup.millisOf(monday(9, 30)) in setup.waiting())
     }
 }

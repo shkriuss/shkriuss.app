@@ -9,6 +9,8 @@ import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyHost
 import app.shkriuss.core.security.AppLockWatcher
 import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.CourierAnswers
+import app.shkriuss.core.sync.CourierHost
 import app.shkriuss.feature.tasks.TasksAlarms
 import app.shkriuss.feature.tasks.TasksHost
 import app.shkriuss.feature.tasks.TasksServices
@@ -22,9 +24,10 @@ import app.shkriuss.feature.tasks.data.TasksDatabase
  * does", and docs/architecture/notifications.md, "What an app does").
  * [TasksServices] builds the app's `Backups` with the backup keys of
  * [crypto], and [onCreate] starts it (docs/architecture/backup-format.md,
- * "Staging").
+ * "Staging"). The courier provider of `core/sync-client` reaches Tasks'
+ * answers to the Sync app through [courier].
  */
-class TasksApp : Application(), SecurityHost, TasksHost, NotifyHost {
+class TasksApp : Application(), SecurityHost, TasksHost, NotifyHost, CourierHost {
     override val crypto: ShkCrypto by lazy { ShkCrypto.create(this, TasksServices.APP_NAME).also { it.start() } }
 
     override val appLock: AppLockWatcher by lazy {
@@ -43,6 +46,8 @@ class TasksApp : Application(), SecurityHost, TasksHost, NotifyHost {
             crypto = crypto,
         )
     }
+
+    override val courier: CourierAnswers get() = tasks.courier
 
     override val notify: Notify by lazy {
         Notify(

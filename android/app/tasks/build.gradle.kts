@@ -31,6 +31,10 @@ dependencies {
     // each checks the calling app first (ADR 0041,
     // docs/security/permissions.md).
     implementation(project(":core:security"))
+    // Sync: the app class is a CourierHost. The module adds the courier
+    // provider, exported, which answers only the Sync app, and <queries>
+    // for the Sync app's courier (docs/security/permissions.md).
+    implementation(project(":core:sync-client"))
     implementation(libs.activity.compose)
 
     // The check that every screen of the app is behind the app lock

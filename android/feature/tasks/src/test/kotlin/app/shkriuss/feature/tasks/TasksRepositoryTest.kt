@@ -19,9 +19,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -611,6 +614,105 @@ class TasksRepositoryTest {
         assertThrows(SQLException::class.java) { runBlocking { repository.addList("Work") } }
         assertThrows(SQLException::class.java) { runBlocking { repository.renameList(home.id, "House") } }
         assertEquals(listOf(home), lists())
+    }
+
+    /** Writes as sync does, past the repository. */
+    private val syncWriter = RecordWriter(database, database.tasks(), clock, TestIdSource())
+
+    @Test
+    fun everyWriteThatMovesEntriesSaysSoWhileItStillHoldsTheirLock() = runBlocking {
+        val turns = Mutex()
+        val moved = mutableListOf<String>()
+        val own = TasksRepository(
+            database,
+            clock,
+            TestIdSource(),
+            time,
+            book,
+            turns,
+            Dispatchers.Unconfined,
+            entriesMoved = { ids ->
+                assertTrue("said while the lock of the entries is held", turns.isLocked)
+                moved += ids
+            },
+        )
+        val home = checkNotNull(own.addList("Home"))
+        val pills = checkNotNull(own.addTask(NewTask("Pills", INBOX, Due(MONDAY, PILLS, 10 * 60))))
+        val bank = checkNotNull(own.addTask(NewTask("Call the bank", INBOX, Due(MONDAY, null, 11 * 60))))
+        own.changeTask(pills.id, TaskEdit(title = "Vitamins", listId = home.id))
+        own.renameList(home.id, "House")
+        assertEquals("a new title or list, and a list's name, move no entry", listOf(pills.id, bank.id), moved)
+
+        moved.clear()
+        own.changeTask(pills.id, TaskEdit(due = DueEdit(Due(MONDAY, PILLS, 11 * 60), datesChanged = true, reminderChanged = true)))
+        val tick = checkNotNull(own.tick(bank.id, MONDAY, Repeat.ONCE))
+        own.undo(tick.undo)
+        own.tick(bank.id, MONDAY, Repeat.ONCE)
+        own.reopen(bank.id)
+        own.tick(pills.id, MONDAY, Repeat.DAILY)
+        own.deleteTask(bank.id)
+        own.afterRestore(rows(pills.id))
+        assertEquals(listOf(pills.id, bank.id, bank.id, bank.id, bank.id, pills.id, bank.id, pills.id), moved)
+    }
+
+    @Test
+    fun everyWriteOfAListPokesAndEveryChangeButWhatSyncTookToo() = runBlocking {
+        var listWrites = 0
+        val own = TasksRepository(database, clock, TestIdSource(), time, book, work = Dispatchers.Unconfined, listsChanged = { listWrites++ })
+        val home = checkNotNull(own.addList("Home"))
+        own.renameList(home.id, "House")
+        own.renameList(home.id, "House")
+        assertEquals("a new list and a new name; the same name again writes nothing", 2, listWrites)
+        own.undo(checkNotNull(own.deleteList(home.id)))
+        assertEquals("Undo that brought back only a list", 3, listWrites)
+
+        val poking = TaskChange.Kind.entries.filter { TaskChange(it, emptyList()).pokesSync }
+        assertEquals(TaskChange.Kind.entries - TaskChange.Kind.SYNCED, poking)
+    }
+
+    @Test
+    fun aSyncedTaskCountsFromNowOrLosesItsEntries() = runBlocking {
+        val pills = add("Pills", Due(MONDAY, PILLS, 10 * 60))
+        val bank = add("Call the bank", Due(MONDAY, null, 11 * 60))
+        val plants = add("Water the plants", Due(MONDAY, null, 12 * 60))
+        book.update(listOf(pills.id, bank.id, plants.id)) { _, entry -> entry.copy(snoozeMillis = 1L, showingMillis = 2L) }
+        changes.clear()
+        // What sync wrote: Pills as it is, Call the bank done and the plants deleted.
+        val (live, open, kept) = rows(pills.id, bank.id, plants.id).map { it.copy(changeNumber = 0) }
+        val done = open.copy(record = open.record.copy(updatedAt = open.record.updatedAt + 1), doneAt = 5L)
+        val deleted = kept.copy(record = kept.record.copy(updatedAt = kept.record.updatedAt + 1, deletedAt = kept.record.updatedAt + 1))
+        listOf(done, deleted).forEach { syncWriter.takeFromSync(it) { _, _ -> 0 } }
+
+        clock.setTo(monday(12, 0, 30))
+        repository.afterSync(listOf(SyncedTask(live), SyncedTask(done), SyncedTask(deleted)))
+
+        assertEquals("no snooze and nothing on screen, counted from 12:00", TaskEntry.countingFrom(checkNotNull(TaskReminders.numberOf(live)), monday(12)), book.storedOf(pills.id))
+        assertEquals("a done one keeps no entry", TaskEntry(), book.storedOf(bank.id))
+        assertEquals("a deleted one keeps no entry", TaskEntry(), book.storedOf(plants.id))
+        assertEquals(listOf(TaskChange(TaskChange.Kind.SYNCED, listOf(pills.id, bank.id, plants.id))), changes)
+    }
+
+    @Test
+    fun theStepAfterAPageChecksTheTaskOnlyOnceItHoldsTheLockOfTheEntries() = runBlocking {
+        val turns = Mutex()
+        val held = TasksRepository(database, clock, TestIdSource(), time, book, turns, Dispatchers.Unconfined)
+        val pills = add("Pills", Due(MONDAY, PILLS, 10 * 60))
+        val came = rows(pills.id).single().copy(changeNumber = 0)
+
+        // The step after a page waits for the lock, which a handler or a press holds now.
+        turns.lock()
+        val step = launch(Dispatchers.Default) { held.afterSync(listOf(SyncedTask(came))) }
+        Thread.sleep(200)
+        // Meanwhile the user gives Pills a new time here. Its write and its entry do not wait for that lock.
+        clock.setTo(monday(10))
+        repository.changeTask(pills.id, TaskEdit(due = DueEdit(Due(MONDAY, PILLS, 11 * 60), datesChanged = true, reminderChanged = true)))
+        val afterTheEdit = book.storedOf(pills.id)
+        clock.setTo(monday(10, 30))
+        turns.unlock()
+        step.join()
+
+        assertFalse(turns.isLocked)
+        assertEquals("the step saw the new time and left the entry of the edit", afterTheEdit, book.storedOf(pills.id))
     }
 
     private companion object {

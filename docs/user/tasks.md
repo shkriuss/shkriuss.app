@@ -2,7 +2,9 @@
 
 Tasks keeps the things you have to do, in lists, with a due date if you
 want one, a repeat, and a reminder on the due day. Everything stays on
-your phone, with no account and no network.
+your phone, with no account and no network. If you turn on sync, the
+Sync app carries your lists and tasks, locked with your recovery key, to
+your own server and your other phones.
 
 How a task's reminder shows, and what happens to reminders after a
 restart, in Private Space and in another profile, is in
@@ -172,6 +174,9 @@ Tasks has no settings of its own. The snooze is always 10 minutes.
 **Backup**: **Make a backup** and **Restore a backup**
 ([Back up and restore](#back-up-and-restore)).
 
+**Sync**: **Sync with your server**, and **Open Sync**
+([Sync](#sync)).
+
 **Security**: **Recovery key** and **App lock**
 ([The recovery key and the app lock](#the-recovery-key-and-the-app-lock)).
 
@@ -275,6 +280,46 @@ it was done, and the deleted ones, marked as deleted. Not in it: the app
 lock and its settings, what this phone remembers of each reminder, such
 as a snooze, and your recovery key.
 
+## Sync
+
+Sync keeps Tasks the same on your phones, through a sync server of your
+own and the Sync app of shkriuss.app. The Sync app is not released yet.
+It works as [in Water](water.md#sync).
+
+1. Install the Sync app, open it and join your server.
+2. In Tasks, open **Settings** and turn on **Sync with your server**. If
+   Tasks has no recovery key yet, it asks you to create one or to enter
+   your 24 words first. Every phone that syncs needs the same 24 words.
+3. Do the same on your other phones.
+
+- Your lists and tasks sync, deleted ones too, with their names and
+  titles. Tasks locks each one with your recovery key before the Sync
+  app takes it. The server never sees a title, a name or a date. It can
+  see how long each title and name is, and when a task changes, as
+  [Privacy](privacy.md#sync-later) says.
+- A tick is a change of the task, so it syncs: a task you tick on one
+  phone is done on the others too, and its reminder there goes. A
+  repeating task moves to its next date on every phone. If you tick the
+  same task on two phones, the later tick counts.
+- Every phone with Tasks shows each reminder. **Snooze 10 min** on one
+  phone does nothing on the others. To keep one phone quiet, turn off
+  Tasks' notifications on that phone in Android's settings.
+- A task that comes from another phone counts from the moment this phone
+  gets it. If its reminder time has already passed by then, it does not
+  show on this phone. A new due date, repeat, days or time from another
+  phone, and a tick there that moves a repeating task to its next date,
+  end a snooze on this phone, as a change you make here does. A new
+  title or list alone changes nothing more.
+- A task can come before its list. It shows in Inbox until the list
+  comes, then goes back to its list. If you delete a list on one phone
+  while you add a task to it on another, that task stays in Inbox on
+  every phone.
+- The line under the switch, **Open Sync**, turning sync off, and a
+  recovery key that is not your server's work as
+  [in Water](water.md#sync), with "Tasks" for "Water".
+- Tasks itself still has no network permission. The Sync app moves what
+  syncs.
+
 ## The recovery key and the app lock
 
 - **Recovery key** opens the security screen. Create your 24 words
@@ -325,8 +370,9 @@ only the one file you pick. The details are in
 ## Your data
 
 Everything Tasks stores stays on your phone, in Tasks' own storage. It
-sends nothing over the network, has no account and tracks nothing. What
-it stores, file by file, and what can leave the phone, is in the
+sends nothing over the network, has no account and tracks nothing. With
+sync on, it hands your lists and tasks, locked with your recovery key,
+to the Sync app ([Sync](#sync)). What it stores, file by file, and what can leave the phone, is in the
 [data inventory](../security/data-inventory.md#tasks-appshkriusstasks).
 
 A deleted task stays as a marked row, with its title, and a deleted
@@ -335,7 +381,10 @@ after the deletion hold them too, marked as deleted.
 
 To delete everything: in Android's Settings, open **Apps**, then
 **Tasks**, **Storage**, and tap **Clear storage**. That also deletes
-Tasks' keys. A backup then opens only with your 24 words.
+Tasks' keys. A backup then opens only with your 24 words. With sync
+on, your lists and tasks, deleted ones too, stay on your server and on
+your other phones. Delete them there, or close the server from the Sync
+app ([Privacy](privacy.md#sync-later), point 6).
 
 ## Known problems
 
@@ -433,5 +482,5 @@ Not in version 1.0.0:
 - Every N days, an end date, a due time without a reminder, a reminder
   before the due day, several reminders, and other snooze lengths.
 - A history of the dates a repeating task was done.
-- Widgets, tiles, shortcuts, a watch app, and sync.
+- Widgets, tiles, shortcuts and a watch app.
 - Other languages than English.

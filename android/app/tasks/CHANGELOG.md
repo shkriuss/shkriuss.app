@@ -25,6 +25,17 @@ specification is
   you confirm with your fingerprint or screen lock; if not, you enter
   the 24 words of its own key. Sync gets no keys of Tasks and never the
   words.
+- **Sync**, with the Sync app of shkriuss.app, which is not released
+  yet. In Settings, **Sync with your server** sends your lists and
+  tasks, sealed with your recovery key, through the Sync app to your own
+  server, and takes in what your other phones sent. It is off at first.
+  Turning it on asks for the recovery key first if Tasks has none. A
+  line under the switch says where sync stands, such as "Synced today at
+  14:05." or what to do, and **Open Sync** opens the Sync app. A tick
+  syncs, so a task done on one phone is done on the others; **Snooze 10
+  min** counts only on the phone where you tap it. A task from another
+  phone counts from the moment this phone gets it. Tasks still has no
+  network permission: the Sync app carries what syncs.
 
 ## 1.0.0 (2026-11-24)
 

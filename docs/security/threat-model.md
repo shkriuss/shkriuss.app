@@ -17,8 +17,9 @@ does not. It ends with the OWASP MASVS controls and every open question.
   fourth. The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
-  and is not released. Water and Reminders sync, and are the only data
-  apps with the courier provider; their next releases bring it. The handover between
+  and is not released. Water, Reminders and Tasks sync, and are the
+  only data apps with the courier provider; their next releases bring
+  it. The handover between
   apps is built. What each app stores is in the
   [data inventory](data-inventory.md).
 
@@ -239,7 +240,7 @@ What stops it:
    ([crypto-design.md](crypto-design.md#deriving-keys)).
 3. Nothing is exported except each app's launcher screen, the two
    parts of the handover between apps, the courier provider of a data
-   app that syncs (today Water and Reminders) and, in the Sync app, its
+   app that syncs (today Water, Reminders and Tasks) and, in the Sync app, its
    courier provider and its job service. Any app may reach the two parts of the
    handover and the courier providers, but each checks the caller first
    and gives a refused caller nothing (point 8). Sync's job
@@ -315,7 +316,8 @@ What stops it:
    ([ADR 0041](../adr/0041-the-handover-between-apps.md)) and the
    courier interface of sync
    ([ADR 0005](../adr/0005-no-network-permission-in-data-apps.md)),
-   built on both sides, in the Sync app and in Water and Reminders.
+   built on both sides, in the Sync app and in Water, Reminders and
+   Tasks.
    The handover:
    - The suite defines no permission for it. Its screen and its status
      provider are exported to every app
@@ -464,8 +466,8 @@ Each user runs the sync server in their own Cloudflare account (plan
 section 7). Whoever controls that server or that account, Cloudflare
 included, is this attacker
 ([ADR 0009](../adr/0009-sync-protocol-and-server.md)). The server is
-built, in `backend/`. No released app syncs yet: the sync of Water
-and Reminders comes with their next releases and the Sync app.
+built, in `backend/`. No released app syncs yet: the sync of Water,
+Reminders and Tasks comes with their next releases and the Sync app.
 
 What stops it:
 

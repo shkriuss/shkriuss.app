@@ -154,6 +154,8 @@ fun ComposeTestRule.tick(title: String, @StringRes action: Int) {
 fun ComposeTestRule.waitForSettings() {
     waitForText(words(app.shkriuss.feature.tasks.R.string.tasks_version))
     waitForText(words(app.shkriuss.feature.tasks.R.string.tasks_make_backup))
+    // The section Sync shows once it was read, which asks the Sync app.
+    waitForText(words(app.shkriuss.core.sync.R.string.appsync_switch))
 }
 
 /** The backup file of the tests, as Tasks suggests its name on the day of [THE_TIME]. */

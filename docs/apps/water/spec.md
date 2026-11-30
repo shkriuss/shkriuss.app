@@ -1646,3 +1646,8 @@ What is left, with what decides it.
    amounts and without buttons, unless "Show the text in notifications"
    is on. Whether Water marks its reminders local only, or offers a
    setting for it, the owner decides after the release of 1.0.0.
+10. **Two records of different types with one ID.** Kept as a known
+    limit by the owner: a backup or record made with the user's own keys
+    could bring one in, and one of the two would not sync
+    ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
+    question 13).

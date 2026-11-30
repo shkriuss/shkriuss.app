@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
@@ -28,10 +29,16 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ActivityScenario
+import app.shkriuss.core.sync.R as SyncR
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.feature.tasks.Due
+import app.shkriuss.feature.tasks.NewTask
 import app.shkriuss.feature.tasks.R
 import app.shkriuss.feature.tasks.Repeat
 import app.shkriuss.feature.tasks.TaskLimits
@@ -51,6 +58,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import app.shkriuss.core.design.R as DesignR
@@ -701,6 +709,55 @@ class TasksScreensTest {
         scenario.onActivity { versionName = it.packageManager.getPackageInfo(it.packageName, 0).versionName.orEmpty() }
         assertTrue(versionName.isNotEmpty())
         compose.waitFor(hasText(words(R.string.tasks_version)) and hasText(versionName))
+    }
+
+    // Sync.
+
+    @Test
+    fun theSwitchTurnsSyncOnAndThenEachWriteOfTasksPokesTheSyncApp() {
+        val sync = testApp.test.syncApp
+        sync.passes = true
+        sync.answer = SyncAppAnswer.Answered(SyncAppState(true, 0, SyncStop.NONE, 0, filesWaitForUnmetered = false))
+        start()
+        compose.tap(R.string.tasks_settings)
+        compose.waitForSettings()
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SyncR.string.appsync_not_synced))
+        assertTrue(runBlocking { testApp.test.services.sync.now()!!.isOn })
+        assertEquals("turning on pokes", 1, sync.pokes.get())
+
+        val home = seed { checkNotNull(addList("Home")) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 2 }
+        val pills = seed { checkNotNull(addTask(NewTask("Pills", home.id, Due(TODAY, null, 18 * 60)))) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 3 }
+        seed { tick(pills.id, TODAY, Repeat.ONCE) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 4 }
+        seed { deleteList(home.id) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 5 }
+
+        // The switch turns it off again. That a write then pokes nothing is checked without timing in DataAppSyncTest of core/sync-client.
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitUntil(5_000) { runBlocking { testApp.test.services.sync.now(withLine = false)?.isOn == false } }
+    }
+
+    @Test
+    fun openSyncShowsOnlyWhileTheSyncAppPasses() {
+        start()
+        compose.tap(R.string.tasks_settings)
+        compose.waitForSettings()
+        compose.onAllNodes(hasText(words(SyncR.string.appsync_open_sync))).assertCountEquals(0)
+
+        testApp.test.syncApp.passes = true
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.tap(SyncR.string.appsync_open_sync)
+        // The Sync app is checked again off the main thread before it opens.
+        compose.waitUntil(5_000) {
+            var opened: android.content.Intent? = null
+            scenario.onActivity { opened = shadowOf(it).peekNextStartedActivity() }
+            opened != null
+        }
+        scenario.onActivity { assertEquals("open.sync", shadowOf(it).nextStartedActivity.action) }
     }
 
     /**

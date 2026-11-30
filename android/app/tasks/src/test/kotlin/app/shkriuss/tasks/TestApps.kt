@@ -6,6 +6,8 @@ import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyHost
 import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.SyncApp
+import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.testing.AppLockOnForTests
 import app.shkriuss.core.testing.LockedAppForTests
 import app.shkriuss.core.testing.NewAppForTests
@@ -21,6 +23,7 @@ import app.shkriuss.feature.tasks.data.TasksDatabase
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The name of the app in keys, as `TasksApp` has it. */
 private val TASKS: AppName = TasksServices.APP_NAME
@@ -48,6 +51,8 @@ class TestTasks(
     val database: TasksDatabase = inMemoryTestDatabaseBuilder<TasksDatabase>(app).build(),
     val ids: TestIdSource = TestIdSource(),
     open: Intent = openTasks(app),
+    /** The Sync app on the phone of the test. Not installed, unless the test says otherwise. */
+    val syncApp: FakeSyncApp = FakeSyncApp(),
 ) {
     /** What the app class hands to the screens. */
     val services: TasksServices = TasksServices(
@@ -60,6 +65,7 @@ class TestTasks(
         // The keys of the test's app class, as `TasksApp` passes its own.
         crypto = (app as SecurityHost).crypto,
         zone = { ZoneOffset.UTC },
+        syncApp = syncApp,
     )
 
     /** The app's one `Notify`. The text of notifications is hidden while the app lock of the test's app class says so. */
@@ -81,6 +87,26 @@ class TestTasks(
         services.start()
         notify.start()
     }
+}
+
+/** A Sync app that a test controls: whether it passes the check, what it answers to `state`, and the pokes it got. */
+class FakeSyncApp(
+    @Volatile var passes: Boolean = false,
+    @Volatile var answer: SyncAppAnswer = SyncAppAnswer.NotInstalled,
+) : SyncApp {
+    /** How many pokes it got. */
+    val pokes = AtomicInteger()
+
+    override fun passes(): Boolean = passes
+
+    override fun state(): SyncAppAnswer = answer
+
+    override fun poke(): Boolean {
+        pokes.incrementAndGet()
+        return passes
+    }
+
+    override fun openIntent(): Intent? = if (passes) Intent("open.sync") else null
 }
 
 /** The app class of every test of the screens. It is a `NotifyHost`, as `TasksApp` is, so the receivers of core/notify find it. */
@@ -157,6 +183,6 @@ class NotifyingTasksApp : UnlockedAppForTests(TASKS), TasksTestApp {
     fun restart(open: Intent = openTasks(this)) {
         val before = test
         started = null
-        started = TestTasks(this, before.clock, before.database, before.ids, open)
+        started = TestTasks(this, before.clock, before.database, before.ids, open, before.syncApp)
     }
 }
