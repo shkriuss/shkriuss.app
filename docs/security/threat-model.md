@@ -498,8 +498,10 @@ What does not:
    [below](#what-the-sync-server-and-the-network-can-still-learn).
 2. Holding records back, and showing a device an older state. Both
    look like another device that is offline. A new device that is
-   shown an older state can also see a record that was deleted since.
-   Nothing proves that the server showed everything.
+   shown an older state can also see a record that was deleted since,
+   and stores every such old record, with no cap: only what the user's
+   own devices sealed, so the user's own history bounds it. Nothing
+   proves that the server showed everything.
 3. Deleting everything, and refusing to work. The apps are
    local-first, so each device keeps its own copy. Backups are
    separate files.
