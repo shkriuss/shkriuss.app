@@ -101,6 +101,13 @@
   on every device; if the edit comes first, the file stays. Every device
   ends the same either way, and nothing is sent back and forth. The
   option rejected above, "Hidden, never written", has no such case.
+- A sync server that changes the order of records can use that race
+  when it happens, to make such a file go. It cannot cause the race,
+  and it reaches no other record. The owner kept the limit with this
+  in view; the protocol's
+  [Attacks considered](../architecture/sync-protocol.md#attacks-considered)
+  and the [threat model](../security/threat-model.md#a-compromised-or-curious-sync-server)
+  say so.
 - No byte, call or limit of the protocol changes. No version of Notes
   synced before this rule, so no version number changes.
 - `core/data` gets the write and its tests.

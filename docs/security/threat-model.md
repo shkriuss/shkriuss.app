@@ -29,7 +29,7 @@ does not. It ends with the OWASP MASVS controls and every open question.
 | [A lost or stolen phone](#a-lost-or-stolen-phone) | Android's file-based encryption, keys in the phone's hardware, the optional app lock | All of it rests on the screen lock. Notification text on the lock screen while the app lock is off. |
 | [Other apps on the phone](#other-apps-on-the-phone) | The app sandbox, nothing exported but the launcher, the two parts of the handover and the courier providers, which check the caller first, and Sync's job service, which only Android can bind, keys per app, other apps' windows hidden over the security screens | A malicious keyboard or accessibility service (out of scope) |
 | [A network attacker](#a-network-attacker) | Data apps have no network permission. Everything synced is sealed. | Traffic analysis (out of scope). Someone with a false certificate for the sync server sees what the server sees. |
-| [A compromised or curious sync server](#a-compromised-or-curious-sync-server) | It holds only ciphertext. A changed blob does not open. | Sizes, counts, timing, the key ID and which apps sync. It can hold records back, or show an older state. |
+| [A compromised or curious sync server](#a-compromised-or-curious-sync-server) | It holds only ciphertext. A changed blob does not open. | Sizes, counts, timing, the key ID and which apps sync. It can hold records back, or show an older state. In one rare race in Notes, a change of order makes a file go. |
 | [Malicious dependencies or CI actions](#malicious-dependencies-or-ci-actions) | Dependency verification, pinned GitHub actions, secrets in one step, reproducible builds, Dependabot alerts for the libraries that ship | Trust on first use. A harmful release signed by its real publisher. Known vulnerabilities in the build tools and test libraries. |
 | [Takeover of GitHub, Cloudflare or the domain](#takeover-of-github-cloudflare-or-the-domain) | The owner's approval, a second factor on the owner's accounts, narrow tokens, the registrar lock and DNSSEC, the fingerprint in more than one place | A takeover of the owner's GitHub account can sign a release with the suite key. |
 | [Unsafe changes by an AI agent](#unsafe-changes-by-an-ai-agent) | Write access only, the owner's review, owner-only build checks | For most code, the owner's review is the only gate. |
@@ -477,7 +477,8 @@ What stops it:
    another kind does not open
    ([crypto-design.md](crypto-design.md#associated-data)).
 3. Conflicts are resolved on the devices, not on the server. The end
-   does not depend on the order in which records arrive.
+   does not depend on the order in which records arrive, but for one
+   case in Notes (below).
 4. An older version that is handed out again loses on a device that
    has a newer one. Deletion markers are never purged, so a deleted
    record does not come back on a device that holds its marker.
@@ -500,6 +501,14 @@ What does not:
    local-first, so each device keeps its own copy. Backups are
    separate files.
 4. Keeping what it was asked to delete.
+5. Changing the order of records, in one rare case in Notes. A file is
+   added on one phone while another phone deletes its note, and the
+   first phone then edits the note before it sees the deletion. If the
+   server hands out the file before that edit, the file goes on every
+   phone with its note's time; if the edit comes first, it stays. The
+   server can use this race when it happens, but cannot cause it, and
+   it touches only such a file. The owner kept it as a known limit
+   ([ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
 
 The design is [sync-protocol.md](../architecture/sync-protocol.md). Its server is built; the apps' side is not yet. It lists every
 attack that was considered, and marks the ones that do not fail

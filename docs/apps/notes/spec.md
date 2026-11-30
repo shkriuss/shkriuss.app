@@ -791,7 +791,10 @@ one of its files is not deleted here.
    has not seen the deletion, edits the note, so the note comes back
    everywhere. If the file reaches B before A's edit, B deletes the file
    with the note's time, and the file goes on every phone. If the edit
-   comes first, the file stays. Both phones always end the same.
+   comes first, the file stays. Both phones always end the same. A sync
+   server that changes the order of records can use this race when it
+   happens, but cannot cause it; the owner kept the limit with that in
+   view.
 
 ### An open note
 
