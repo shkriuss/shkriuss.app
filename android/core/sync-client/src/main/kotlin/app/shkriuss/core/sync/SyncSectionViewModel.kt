@@ -28,6 +28,12 @@ data class SyncSection(
     val today: LocalDate? = null,
     /** The time that the line names, on the phone's clock when it was read: when the app last synced, or when a wait ends. */
     val lineTime: LocalDateTime? = null,
+    /**
+     * True when the first read of this phone's own state failed, as when
+     * the database cannot be read: the section counts as read, so the
+     * sections beside it show, but Sync shows nothing until a read works.
+     */
+    val unreadable: Boolean = false,
 )
 
 /**
@@ -93,11 +99,17 @@ class SyncSectionViewModel(
 
     private suspend fun read() {
         val startedAt = changes
-        val here = sync.now(withLine = false) ?: return
+        val here = sync.now(withLine = false)
+        if (here == null) {
+            // Backup and Security show beside Sync only once it is read: they must not wait for a database that fails. A
+            // read that fails later keeps what the section showed.
+            if (changes == startedAt) screen.update { shown -> if (shown.loaded) shown else shown.copy(loaded = true, unreadable = true) }
+            return
+        }
         if (changes != startedAt) return
         screen.update { shown ->
             // The line stays until the Sync app answers, unless sync is off now.
-            shown.copy(loaded = true, isOn = here.isOn, line = if (here.isOn) shown.line else null, canOpenSync = here.canOpenSync)
+            shown.copy(loaded = true, unreadable = false, isOn = here.isOn, line = if (here.isOn) shown.line else null, canOpenSync = here.canOpenSync)
         }
         if (!here.isOn) return
         val now = sync.now() ?: return

@@ -169,6 +169,21 @@ class SyncSectionViewModelTest {
         assertNull(read.line)
     }
 
+    @Test
+    fun aFirstReadThatFailsLetsTheSectionsBesideItShowAndALaterOneShowsSync() {
+        val (model, _) = model()
+        // The state of sync cannot be read at all, as in a damaged database.
+        runBlocking { database.useWriterConnection { it.executeSQL("ALTER TABLE sync_state RENAME TO sync_state_away") } }
+        model.refresh()
+        val failed = model.state.await { it.loaded }
+        assertTrue("read, so Backup and Security show", failed.unreadable)
+
+        runBlocking { database.useWriterConnection { it.executeSQL("ALTER TABLE sync_state_away RENAME TO sync_state") } }
+        model.refresh()
+        val read = model.state.await { it.loaded && !it.unreadable }
+        assertFalse(read.isOn)
+    }
+
     /** True once [done] is, within 5 seconds. */
     private fun waitUntil(done: () -> Boolean): Boolean {
         repeat(50) {

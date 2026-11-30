@@ -30,7 +30,7 @@ import app.shkriuss.core.security.RecoveryKeyNeed
  */
 @Composable
 fun ColumnScope.SyncSectionContent(section: SyncSection, model: SyncSectionViewModel, firstNeed: RecoveryKeyFirstNeedState, appName: String) {
-    if (!section.loaded) return
+    if (!section.loaded || section.unreadable) return
     val context = LocalContext.current
     val format = rememberSyncLineFormat()
     ShkSectionHeader(stringResource(R.string.appsync_section))
