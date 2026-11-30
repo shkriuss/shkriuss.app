@@ -701,3 +701,8 @@ Choices this page made without a decision by the owner on that point.
 5. **Many missed reminders at once.** Android caps how many
    notifications one app shows, as
    [Reminders' open item 5](../reminders/spec.md#open) says.
+6. **A list and a task with one ID.** Kept as a known limit by the
+   owner: a backup or record made with the user's own keys could bring
+   one in, and one of the two would not sync
+   ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
+   question 13).
