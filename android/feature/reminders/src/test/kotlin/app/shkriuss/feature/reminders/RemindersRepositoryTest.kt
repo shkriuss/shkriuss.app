@@ -268,6 +268,12 @@ class RemindersRepositoryTest {
     }
 
     @Test
+    fun everyWriteOfTheAppsOwnButANewTitleMovesTheEntries() {
+        val moving = ReminderChange.Kind.entries.filter { ReminderChange(it, emptyList()).movesEntries }
+        assertEquals(ReminderChange.Kind.entries - ReminderChange.Kind.NEW_TITLE - ReminderChange.Kind.SYNCED, moving)
+    }
+
+    @Test
     fun everyChangeButWhatSyncTookPokesTheSyncApp() {
         val poking = ReminderChange.Kind.entries.filter { ReminderChange(it, emptyList()).pokesSync }
         assertEquals(ReminderChange.Kind.entries - ReminderChange.Kind.SYNCED, poking)

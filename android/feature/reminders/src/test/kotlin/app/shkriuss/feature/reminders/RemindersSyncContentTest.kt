@@ -67,7 +67,11 @@ class RemindersSyncContentTest {
             RemindersTime(clock) { UTC },
             book,
             work = Dispatchers.Unconfined,
-            onChange = { changes += it },
+            // As RemindersServices does: a write of the app's own that moved the entries forgets what sync kept.
+            onChange = {
+                changes += it
+                if (it.movesEntries) content.forget(it.ids)
+            },
         )
 
         /** What the step after a fetch gives on; a test may make it fail. */
@@ -346,6 +350,26 @@ class RemindersSyncContentTest {
         clock.setTo(monday(9, 5))
         tablet.content.afterImport()
         assertEquals("the step after the last page follows what came", ReminderEntry(mark = monday(9, 5)), tablet.book.entryOf(pills.id))
+    }
+
+    @Test
+    fun anEditHereThatEndsAtTheTimeThatCameStillStopsTheStep() = runBlocking<Unit> {
+        val tablet = phone("tablet")
+        val pills = checkNotNull(tablet.repository.add("Pills", pills()))
+        val stored = checkNotNull(tablet.database.reminders().find(pills.id)).copy(changeNumber = 0)
+        val came = stored.copy(record = stored.record.copy(updatedAt = stored.record.updatedAt + 1), minuteOfDay = 10 * 60)
+        tablet.takeOne(came)
+
+        // Before the step, the user moves Pills to 11:00 here, then back to 10:00, and snoozes it: the entry is the user's now.
+        clock.setTo(monday(9, 0, 20))
+        tablet.repository.change(pills.id, "Pills", schedule(Repeat.DAILY, MONDAY.minusDays(1), 11))
+        tablet.repository.change(pills.id, "Pills", schedule(Repeat.DAILY, MONDAY.minusDays(1), 10))
+        tablet.book.update(pills.id) { it.copy(snoozeMillis = 11L) }
+        val ownEntry = tablet.book.entryOf(pills.id)
+        clock.setTo(monday(9, 5))
+        tablet.content.afterImport()
+
+        assertEquals("the step leaves the entry that the edits made", ownEntry, tablet.book.entryOf(pills.id))
     }
 
     @Test

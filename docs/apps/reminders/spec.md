@@ -542,9 +542,11 @@ reminder from another phone counts from the moment this phone takes it:
 4. The step follows only a reminder that is stored as the version that
    came, or a newer one, with the date, time, repeat and delete it came
    with. A page that rolled back left an older version. A new date, time
-   or repeat, a delete or **Undo** made on this phone in the meantime
-   already moved its entries. A new title made here moves none, so it
-   does not stop the step.
+   or repeat, a delete, **Undo** or a restore made on this phone in the
+   meantime already moved its entries, so the step leaves that reminder
+   alone, also when a later edit brings back the date and time that
+   came. A new title made here moves none, so it does not stop the
+   step.
 
 ### Settings
 

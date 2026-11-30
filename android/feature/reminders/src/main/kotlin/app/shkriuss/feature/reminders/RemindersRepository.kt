@@ -33,6 +33,15 @@ data class ReminderChange(
      */
     val pokesSync: Boolean get() = kind != Kind.SYNCED
 
+    /**
+     * True if a write of the app's own moved the entries of [ids]: a new
+     * reminder, a new date, time or repeat, a delete, **Undo** or a
+     * restore. Then what sync kept of them must not be followed any more
+     * (docs/apps/reminders/spec.md, "Every phone reminds", point 4), even
+     * where a later edit brings back the date and time that came.
+     */
+    val movesEntries: Boolean get() = kind != Kind.SYNCED && kind != Kind.NEW_TITLE
+
     /** The writes of docs/apps/reminders/spec.md, "The rule", the table of changes. */
     enum class Kind {
         /** A new reminder. It counts from the minute it was saved. */

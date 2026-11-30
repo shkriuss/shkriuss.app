@@ -83,6 +83,8 @@ class RemindersServices(
      */
     val repository: RemindersRepository =
         RemindersRepository(database, clock, ids, time, book, turns, work) { change ->
+            // A write of its own moved the entries: what sync kept of these reminders is followed no more.
+            if (change.movesEntries) syncContent.forget(change.ids)
             alarms.afterChange(change)
             if (change.pokesSync) sync.poke()
         }
@@ -117,9 +119,11 @@ class RemindersServices(
      * fetch the entries and the notifications follow what came
      * (docs/apps/reminders/spec.md, "Every phone reminds").
      */
+    private val syncContent = RemindersSyncContent(database, clock, ids) { taken, written -> repository.afterSync(taken, written = written) }
+
     private val syncClient = SyncClient(
         database,
-        RemindersSyncContent(database, clock, ids) { taken, written -> repository.afterSync(taken, written = written) },
+        syncContent,
         SyncKeys.ofSealer(crypto.records),
         clock,
         // Reminders fetches no streams, so nothing is ever written here. In the no-backup files folder, as sync's state.

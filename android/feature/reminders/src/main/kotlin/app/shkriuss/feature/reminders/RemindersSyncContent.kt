@@ -135,6 +135,17 @@ class RemindersSyncContent(
         }
     }
 
+    /**
+     * Forgets what was kept for [ids]: a write of the app's own moved
+     * their entries since ([ReminderChange.movesEntries]), so the step
+     * after a page must not follow them, even where the stored version
+     * looks as it came again, as after a new time and the old one back,
+     * or a delete and **Undo**.
+     */
+    fun forget(ids: Collection<String>) {
+        synchronized(taken) { ids.forEach { taken.remove(it) } }
+    }
+
     /** Reminders' records have no wrapped file key. */
     override fun fileKeysOnlyOnThisPhone(): Boolean = false
 
