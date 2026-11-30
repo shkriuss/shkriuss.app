@@ -262,9 +262,9 @@ It works as [in Water](water.md#sync).
   deletion, the note comes back. Whether that file comes back with it
   depends on which of the two reached your phone first; all your phones
   end the same either way.
-- When Sync waits for Wi-Fi to move files, the line under the switch
-  says "Files wait for Wi-Fi.". Turn on **Files on mobile data** in the
-  Sync app to move them now.
+- When Notes has files to move and Sync waits for Wi-Fi, the line under
+  the switch says "Files wait for Wi-Fi.". Turn on **Files on mobile
+  data** in the Sync app to move them now.
 - The line under the switch, **Open Sync**, turning sync off, and a
   recovery key that is not your server's work as
   [in Water](water.md#sync), with "Notes" for "Water".

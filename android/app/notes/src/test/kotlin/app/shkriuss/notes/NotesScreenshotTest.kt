@@ -19,10 +19,15 @@ import androidx.compose.ui.test.performTextReplacement
 import android.content.Intent
 import android.net.Uri
 import app.shkriuss.core.security.R as SecurityR
+import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.CourierCall
+import app.shkriuss.core.sync.ExportRequest
 import app.shkriuss.core.sync.R as SyncR
+import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
@@ -681,11 +686,38 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("SettingsSyncOn", config)
     }
 
-    /** Notes' own line: Files on mobile data is off in Sync, and the phone's network is metered now. */
+    /**
+     * Notes' own line: Files on mobile data is off in Sync, the phone's
+     * network is metered now, and Notes' last answer to the Sync app had a
+     * file whose stream waits to be sent. The test plays the Sync app's
+     * calls of a run.
+     */
     @Test
     fun settingsWithSyncOnAndFilesThatWaitForWiFi() {
+        val trip = seedNotes()
         syncOn(SyncAppAnswer.Answered(SyncAppState(true, syncedAt(hoursBefore = 2), SyncStop.NONE, 0, true)))
-        openSettings()
+        val client = testApp.test.services.syncClient
+        val call = CourierCall(
+            1,
+            SyncId(ByteArray(16) { 1 }),
+            SyncId(ByteArray(16) { 2 }),
+            SyncId(ByteArray(16) { 3 }),
+            (testApp as SecurityHost).crypto.records.keyIds().current,
+        )
+        // The first call starts a comparison of everything; a file added then is an ordinary change.
+        runBlocking { client.status(call) }
+        start()
+        compose.addFiles(trip, BytesPick("plan.pdf", "application/pdf", ByteArray(PDF_BYTES)))
+        runBlocking {
+            // The export lists the file's stream to send, and the file's record waits for it.
+            client.export(call, ExportRequest(comparison = false, mostRecords = 100, mostBytes = 524_288))
+            check(client.status(call).hasStreamsToMove)
+        }
+        // Notes reads the line each time it comes to the front, as on the way back from the Sync app.
+        checkNotNull(scenario).moveToState(Lifecycle.State.CREATED)
+        checkNotNull(scenario).moveToState(Lifecycle.State.RESUMED)
+        compose.tap(R.string.notes_settings)
+        compose.waitForSettings()
         compose.waitForText(words(SyncR.string.appsync_files_wait))
         compose.captureWholeScreen("SettingsSyncFilesWait", config)
     }

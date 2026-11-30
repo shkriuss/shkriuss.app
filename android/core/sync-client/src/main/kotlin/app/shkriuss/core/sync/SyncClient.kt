@@ -67,6 +67,12 @@ class SyncLook(
     val hasChanges: Boolean,
     /** True when the server syncs with another recovery key than this app's: no call of the Sync app named the app's current key. */
     val otherKey: Boolean = false,
+    /**
+     * Whether the app's last answer to the Sync app, `status` or `streams`,
+     * had a stream to send or fetch. Null before the first such call since
+     * the app started: it is kept in memory only.
+     */
+    val streamsToMove: Boolean? = null,
 ) {
     override fun toString(): String = "SyncLook(on $isOn, stop $stop)"
 }
@@ -138,6 +144,14 @@ class SyncClient(
 ) {
     private val oneAtATime = Mutex()
 
+    /**
+     * What the app last told the Sync app, in `status` or `streams`:
+     * whether it has a stream to send or fetch. Kept in memory only, for the
+     * line of the app's Sync section ([SyncLook.streamsToMove]).
+     */
+    @Volatile
+    private var streamsToMove: Boolean? = null
+
     /** Whether sync is on in this app on this phone. */
     suspend fun isOn(): Boolean = oneAtATime.withLock {
         database.withReadTransaction { SyncStore(this).stored()?.isOn == true }
@@ -192,6 +206,7 @@ class SyncClient(
                     store.countSend(SendKind.ORDINARY) > 0 || store.countSend(SendKind.COMPARISON) > 0 ||
                         store.lastChangeNumber() > state.sendMark
                     ),
+                streamsToMove = if (on) streamsToMove else false,
             )
         }
     }
@@ -220,7 +235,7 @@ class SyncClient(
                 },
                 hasOrdinaryChanges = on && (store.countSend(SendKind.ORDINARY) > 0 || store.lastChangeNumber() > state.sendMark),
                 hasComparisonRecords = on && store.countSend(SendKind.COMPARISON) > 0,
-                hasStreamsToMove = on && store.hasStreamWork(),
+                hasStreamsToMove = (on && store.hasStreamWork()).also { streamsToMove = it },
                 wantsFetch = on && begun.keyState == KeyState.FOLLOW,
                 sendBlock = sendBlock(state, begun.keyState),
                 counts = SyncCounts(
@@ -403,6 +418,7 @@ class SyncClient(
         val writer = StreamListWriter(into)
         if (!on) return@withLock
         var afterId = ""
+        var any = false
         while (true) {
             val page = database.withWriteTransaction {
                 val store = SyncStore(this)
@@ -411,9 +427,13 @@ class SyncClient(
             if (page.isEmpty()) break
             page.forEach { (stream, work) ->
                 afterId = stream.fileId
-                listed(stream, work)?.let(writer::write)
+                listed(stream, work)?.let {
+                    writer.write(it)
+                    any = true
+                }
             }
         }
+        streamsToMove = any
     }
 
     /** `readStream`: the stored stream of [fileId], or null if the app does not want it sent. */

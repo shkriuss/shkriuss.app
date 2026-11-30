@@ -71,9 +71,11 @@ sealed interface SyncLine {
     data object CannotReach : SyncLine
 
     /**
-     * "Files wait for Wi-Fi.": the Sync app's `state` byte 28 says that the
-     * app's files wait for a network that is not metered. Only an app with
-     * files gets it (docs/apps/notes/spec.md, "Sync", settings).
+     * "Files wait for Wi-Fi.": the Sync app's `state` byte 28 says that
+     * files wait for a network that is not metered. The Sync app sends that
+     * byte to every app, so only an app that has files shows it, and only
+     * while its last answer to the Sync app had a stream to move
+     * (docs/apps/notes/spec.md, "Sync", settings).
      */
     data object FilesWaitForWiFi : SyncLine
 
@@ -120,7 +122,8 @@ interface SyncApp {
  * is not poked: it comes in past the app's repository.
  *
  * [clock] and [zone] give the phone's clock and time zone, in which the
- * line's times show.
+ * line's times show. [hasFiles] is true for an app that stores files, as
+ * Notes does: only its line can say that files wait for Wi-Fi.
  */
 class DataAppSync(
     private val client: SyncClient,
@@ -129,6 +132,7 @@ class DataAppSync(
     private val work: CoroutineContext,
     private val clock: Clock,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val hasFiles: Boolean = false,
 ) {
     /**
      * What the Sync section shows now. It asks the package manager and,
@@ -214,7 +218,7 @@ class DataAppSync(
         look.stop == SendBlock.UPDATE_THE_APP -> SyncLine.UpdateApp
         look.stop == SendBlock.ENTER_THE_NEW_RECOVERY_KEY -> SyncLine.EnterNewKey
         else -> stopLineOf(state) ?: when {
-            state.filesWaitForUnmetered -> SyncLine.FilesWaitForWiFi
+            hasFiles && state.filesWaitForUnmetered && look.streamsToMove == true -> SyncLine.FilesWaitForWiFi
             look.comparing -> SyncLine.Comparing
             look.hasChanges -> SyncLine.HasChanges
             state.goodAt > 0 -> SyncLine.Synced(state.goodAt)

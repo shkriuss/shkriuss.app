@@ -44,9 +44,9 @@ class DataAppSyncTest {
     }
 
     /** The app with keys from a recovery key, or with none when [keys] is false. */
-    private fun sync(keys: Boolean = true): Pair<DataAppSync, SectionApp> {
+    private fun sync(keys: Boolean = true, hasFiles: Boolean = false): Pair<DataAppSync, SectionApp> {
         val lists = SectionApp(temporary.newFolder(), clock, keys).also { apps += it }
-        return DataAppSync(lists.client, app, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined, clock) to lists
+        return DataAppSync(lists.client, app, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined, clock, hasFiles = hasFiles) to lists
     }
 
     private fun state(stop: SyncStop = SyncStop.NONE, goodAt: Long = 0, value: Long = 0, filesWait: Boolean = false) =
@@ -91,15 +91,35 @@ class DataAppSyncTest {
 
     @Test
     fun filesThatWaitForWiFiComeAfterAProblemOfSyncAndBeforeAComparison() = runBlocking {
-        val (sync, lists) = sync()
+        val (sync, lists) = sync(hasFiles = true)
         sync.setOn(true)
         val synced = state(goodAt = 1_699_999_000_000, filesWait = true)
-        assertEquals(SyncLine.FilesWaitForWiFi, lineOf(sync, synced))
-        // The first call of the Sync app starts a comparison of everything.
+        assertEquals("before any answer to the Sync app, nothing is known of the streams", SyncLine.NotSynced, lineOf(sync, state(filesWait = true)))
+        // The first call of the Sync app starts a comparison of everything. A file added then is an ordinary change, whose
+        // stream an export lists to send.
         lists.client.status(call(lists.keyId))
+        lists.addFile(ByteArray(100))
+        lists.client.export(call(lists.keyId), ExportRequest(comparison = false, mostRecords = 100, mostBytes = 524_288))
+        assertTrue(lists.client.status(call(lists.keyId)).hasStreamsToMove)
         assertEquals(SyncLine.FilesWaitForWiFi, lineOf(sync, synced))
         assertEquals("a problem of Sync comes first", SyncLine.CannotReach, lineOf(sync, state(SyncStop.CANNOT_REACH, filesWait = true)))
         assertEquals("not joined comes first", SyncLine.NotJoined, lineOf(sync, state(SyncStop.NOT_JOINED, filesWait = true)))
+    }
+
+    @Test
+    fun anAppWithFilesButNoStreamToMoveSaysWhenItSynced() = runBlocking {
+        val (sync, lists) = sync(hasFiles = true)
+        sync.setOn(true)
+        // The first call starts a comparison of everything, and the app has no stream to move.
+        assertFalse(lists.client.status(call(lists.keyId)).hasStreamsToMove)
+        assertEquals(SyncLine.Comparing, lineOf(sync, state(goodAt = 1_699_999_000_000, filesWait = true)))
+    }
+
+    @Test
+    fun anAppWithoutFilesNeverSaysThatFilesWaitThoughSyncSendsTheByteToEveryApp() = runBlocking {
+        val (sync, _) = sync()
+        sync.setOn(true)
+        assertEquals(SyncLine.Synced(1_699_999_000_000), lineOf(sync, state(goodAt = 1_699_999_000_000, filesWait = true)))
     }
 
     @Test
@@ -178,7 +198,7 @@ class DataAppSyncTest {
     fun theLinesTimesAreOnThePhonesClockAndZone() {
         val zone = java.time.ZoneId.of("Asia/Tbilisi")
         val lists = SectionApp(temporary.newFolder(), clock).also { apps += it }
-        val sync = DataAppSync(lists.client, app, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined, clock) { zone }
+        val sync = DataAppSync(lists.client, app, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined, clock, zone = { zone })
         // 1_700_000_000_000 is 2023-11-14 22:13:20 UTC, and already the 15th in Tbilisi.
         assertEquals(java.time.LocalDate.of(2023, 11, 15), sync.today())
         assertEquals(java.time.LocalDateTime.of(2023, 11, 15, 2, 13, 20), sync.local(1_700_000_000_000))

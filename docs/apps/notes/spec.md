@@ -811,10 +811,17 @@ name in its words: "Install the Sync app to sync Notes."
 
 The line also says "Files wait for Wi-Fi." when the Sync app's
 [`state`](../../architecture/sync-protocol.md#what-state-gives) byte 28
-is `01`: **Files on mobile data** is off in Sync, and the phone's
-network is metered now. It comes after the lines of what stops sync, and
-before "Comparing everything." The line is the same in every app; only
-an app with files gets that answer.
+is `01`, **Files on mobile data** being off in Sync and the phone's
+network metered now, and Notes' last answer to the Sync app had a file
+to send or fetch. It comes after the lines of what stops sync, and
+before "Comparing everything." The owner decided it (point 21):
+
+1. The Sync app sends that byte to every app, whether or not it has a
+   file to move. So the shared section shows it only in an app that has
+   files: Water, Reminders and Tasks never show it.
+2. Notes keeps its last answer, to `status` or `streams`, in memory
+   only. Right after Notes starts, until Sync's next run, it does not
+   know it, and the line shows as if no file waited.
 
 ### Pokes
 
@@ -930,7 +937,7 @@ As in Water and Tasks, and:
 | Module | Change |
 |---|---|
 | `core/data` | Four `RecordWriter` functions, with tests and [data.md](../../architecture/data.md): `wipe`, for a deleted record only, which keeps the record fields ([ADR 0042](../../adr/0042-wiping-the-content-of-deleted-records.md)); sealing a file key again, which changes only the wrapped key and keeps `updatedAt`, also for a deleted record ([crypto-design.md](../../security/crypto-design.md#the-file-key-keyset-without-a-recovery-key), point 6); an ID reserved from the writer's own `IdSource` before a create, for a record whose stream must be written first, where a create takes only an ID that this writer reserved and that is not stored; and `deleteAndWipeAt`, which deletes and wipes a record that is not deleted with the time of another record, for a file of a deleted note ([ADR 0046](../../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)). |
-| `core/sync-client` | The line of the section Sync says "Files wait for Wi-Fi." when the Sync app's `state` byte 28 is `01` ([Settings](#settings-1)). |
+| `core/sync-client` | The line of the section Sync says "Files wait for Wi-Fi." when the Sync app's `state` byte 28 is `01`, only in an app that has files (`DataAppSync`'s `hasFiles`), and only while its last answer to the Sync app had a stream to move (`SyncLook.streamsToMove`) ([Settings](#settings-1)). |
 | `core/backup` | Progress: bytes done and the total, when known, while it writes, checks and restores. The file format does not change. |
 | `core/design` | `ShkTextEditor`: a text area with no frame for long text, with a hint, styles for ranges of its text given by the app, taps on a range, an accessibility action from the app, and `keyboardLearns`. `ShkProgressDialog` gets an optional fraction, shown as a `ShkProgressBar` and a percent. `ShkListItem` gets an optional small image at its start, not tinted. `ShkCard` gets an optional `selected` state, as `ShkListItem` has. `ShkText` gets an optional `maxLines`, which ends the text with "…", for a preview, and optional `bold` ranges, for a match of a search. Each with a sample in Catalog, tests and screenshots; their defaults change nothing that exists. |
 | `core/security` | The app lock screen leaves out "Show the text in notifications" in an app that shows no notifications. |
@@ -1016,7 +1023,7 @@ For the screens, ten more:
     very many very long notes do not use up its memory
     ([Notes](#notes), point 3).
 
-For sync, five more:
+For sync, six more:
 
 16. **A file of a deleted note**: once the note is deleted and wiped,
     each of its files that is not deleted and is older than the note is
@@ -1037,6 +1044,9 @@ For sync, five more:
 20. **The order of arrival** may decide whether a file of a deleted note
     goes, in one rare case. It is kept as a known limit of "the note's
     time" ([A file of a deleted note](#a-file-of-a-deleted-note), point 6).
+21. **"Files wait for Wi-Fi."** shows only while Notes has a file to move,
+    by its last answer to the Sync app, and not whenever the phone is on
+    mobile data ([Settings](#settings-1)).
 
 ## Assumptions
 

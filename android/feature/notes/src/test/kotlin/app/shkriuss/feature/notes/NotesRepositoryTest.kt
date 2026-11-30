@@ -354,6 +354,28 @@ class NotesRepositoryTest {
         assertEquals("the delete, then the wipe, which lets the deletion go", 6, pokes)
         assertTrue(poking.sweep(NoUndo))
         assertEquals("a sweep that wrote nothing", 6, pokes)
+
+        val trip = poking.reserveNoteId().also { poking.save(it, "Trip", "") }
+        val ticket = poking.reserveFileId()
+        assertEquals(FileAdded.ADDED, poking.addFile(trip, ticket, "ticket.jpg", "image/jpeg", 2_400, key))
+        poking.wipe(checkNotNull(poking.removeFile(ticket)))
+        assertEquals("the add, Remove and its wipe", 9, pokes)
+        val empty = poking.reserveNoteId().also { poking.save(it, "Gone", "") }
+        poking.save(empty, "", "")
+        assertTrue(poking.deleteIfEmpty(empty))
+        assertEquals("an empty note deleted when it closes", 10, pokes)
+
+        // A file of a note deleted and wiped, older than the deletion, as sync can bring it: the sweep deletes it with
+        // the note's time, and pokes.
+        val photo = poking.reserveFileId()
+        assertEquals(FileAdded.ADDED, poking.addFile(trip, photo, "photo.jpg", "image/jpeg", 2_400, key))
+        phone.clock.advanceBy(1_000)
+        RecordWriter(phone.database, phone.database.notes(), phone.clock, phone.ids).markDeleted(trip)
+        RecordWriter(phone.database, phone.database.notes(), phone.clock, phone.ids).wipe(trip, NoteRules::wiped)
+        val before = pokes
+        assertTrue(poking.sweep(NoUndo))
+        assertNotNull(storedFile(photo)?.record?.deletedAt)
+        assertEquals("a sweep that wrote", before + 1, pokes)
     }
 
     @Test

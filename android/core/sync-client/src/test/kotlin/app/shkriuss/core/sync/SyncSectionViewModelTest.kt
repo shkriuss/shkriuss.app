@@ -48,7 +48,7 @@ class SyncSectionViewModelTest {
     fun close() = lists.close()
 
     private fun model(syncWork: CoroutineContext = Dispatchers.Unconfined): Pair<SyncSectionViewModel, SyncClient> {
-        val sync = DataAppSync(lists.client, app, CoroutineScope(Dispatchers.Unconfined), syncWork, clock) { ZoneOffset.UTC }
+        val sync = DataAppSync(lists.client, app, CoroutineScope(Dispatchers.Unconfined), syncWork, clock, zone = { ZoneOffset.UTC })
         return SyncSectionViewModel(sync, Dispatchers.Unconfined) to lists.client
     }
 

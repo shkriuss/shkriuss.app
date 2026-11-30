@@ -162,7 +162,7 @@ class NotesServices(
     )
 
     /** Sync's side in Notes, which the courier provider answers through. Tests call it as the Sync app would. */
-    internal val syncClient = SyncClient(
+    val syncClient: SyncClient = SyncClient(
         database,
         syncContent,
         SyncKeys.ofSealer(crypto.records),
@@ -174,8 +174,8 @@ class NotesServices(
     /** The answers of Notes' courier provider to the Sync app. */
     val courier: CourierAnswers = CourierAnswers(syncClient)
 
-    /** The Sync section of Settings, and the pokes. */
-    val sync: DataAppSync = DataAppSync(syncClient, syncApp, scope, work, clock, zone)
+    /** The Sync section of Settings, and the pokes. Notes stores files, so its line can say that they wait for Wi-Fi. */
+    val sync: DataAppSync = DataAppSync(syncClient, syncApp, scope, work, clock, zone, hasFiles = true)
 
     /**
      * Call once in the app class's `onCreate`. Off the main thread, it
