@@ -135,6 +135,31 @@ class NotesRepositoryTest {
     }
 
     @Test
+    fun aFileThatIsAddedOrComesBackTakesItsNotesTimeThoughTheClockMovesBetweenTheTwoWrites() = runBlocking {
+        // Forward between two reads, as a real clock goes; then back, as when the phone's time is set back.
+        for (step in listOf(2L, -60_000L)) {
+            val id = phone.note("Trip", "Passport")
+            phone.clock.stepEachRead = step
+            val ticket = file(id)
+            assertNoteNotOlder(id, ticket, "an added file, step $step")
+            assertTrue(repository.undo(checkNotNull(repository.deleteNote(id))))
+            assertNoteNotOlder(id, ticket, "the Undo of Delete note, step $step")
+            assertTrue(repository.undo(checkNotNull(repository.removeFile(ticket))))
+            assertNoteNotOlder(id, ticket, "the Undo of Remove, step $step")
+            phone.clock.stepEachRead = 0
+        }
+    }
+
+    private fun assertNoteNotOlder(noteId: String, fileId: String, what: String) {
+        val note = checkNotNull(stored(noteId))
+        val file = checkNotNull(storedFile(fileId))
+        assertNull(note.record.deletedAt)
+        assertNull(file.record.deletedAt)
+        assertEquals("$what: the file takes its note's time", note.record.updatedAt, file.record.updatedAt)
+        assertTrue("$what: the note is written first, so it goes first", note.changeNumber < file.changeNumber)
+    }
+
+    @Test
     fun undoActsOnlyOnRecordsThatDidNotChangeSince() = runBlocking {
         val id = phone.note()
         val ticket = file(id)

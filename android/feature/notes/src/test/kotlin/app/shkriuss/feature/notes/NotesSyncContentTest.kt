@@ -281,6 +281,49 @@ class NotesSyncContentTest {
     }
 
     @Test
+    fun aFileTakesItsNotesTimeSoADeletionElsewhereEndsTheSameOnBothPhonesInEitherOrder() = runBlocking<Unit> {
+        for (deletionLater in listOf(false, true)) {
+            for (deletionFirst in listOf(false, true)) {
+                val phone = syncingPhone()
+                val id = phone.notes.note("Trip", "Passport")
+                val tablet = syncingPhone()
+                tablet.take(phone.batch())
+
+                // The tablet's clock moves between its reads, as a real clock does: the file still takes its note's time.
+                tablet.notes.clock.advanceBy(60_000)
+                tablet.notes.clock.stepEachRead = 2
+                val added = tablet.notes.add(id, picked("ticket.jpg", 2_000)).single()
+                tablet.notes.clock.stepEachRead = 0
+                val noteThere = checkNotNull(tablet.notes.database.notes().find(id))
+                assertEquals("the file takes its note's time", noteThere.record.updatedAt, added.record.updatedAt)
+                assertTrue("the note goes first", noteThere.changeNumber < added.changeNumber)
+
+                // The phone, which has not seen the file, deletes the note just before that time, or just after it.
+                phone.notes.clock.nowMillis = added.record.updatedAt + if (deletionLater) 1 else -1
+                phone.repository.wipe(checkNotNull(phone.repository.deleteNote(id)))
+
+                tablet.sendStreams(added.record.id)
+                if (deletionFirst) tablet.take(phone.batch())
+                phone.take(tablet.batch())
+                if (!phone.nothingToSend()) tablet.take(phone.batch())
+                val what = "deletion later $deletionLater, deletion first $deletionFirst"
+                assertEquals(what, phone.records(), tablet.records())
+                for (notes in listOf(phone.notes, tablet.notes)) {
+                    val note = checkNotNull(notes.database.notes().find(id))
+                    val file = checkNotNull(notes.database.attachments().find(added.record.id))
+                    if (deletionLater) {
+                        assertNotNull("$what: the later deletion wins", note.record.deletedAt)
+                        assertEquals("$what: the file goes with the note's time", note.record.updatedAt, file.record.deletedAt)
+                    } else {
+                        assertNull("$what: the later addition brings the note back", note.record.deletedAt)
+                        assertEquals("$what: and its file shows", listOf(added.record.id), notes.filesOf(id).map { it.record.id })
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     fun aFileWithTheNotesTimeOrALaterOneIsLeftAsItIs() = runBlocking<Unit> {
         val phone = syncingPhone()
         val tablet = syncingPhone()

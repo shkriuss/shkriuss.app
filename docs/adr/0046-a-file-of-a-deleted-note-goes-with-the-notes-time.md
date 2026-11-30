@@ -29,8 +29,15 @@
   every phone and on the server, and its chunks on the server, for good.
   That goes against the wipe that the owner decided for Notes.
 - Adding a file, removing it and bringing it back each raise the note's
-  `fileChanges` in the same transaction. So the note's `updatedAt` is
-  never before that of any of its files, on the device that wrote them.
+  `fileChanges` in the same transaction. Notes writes the note first,
+  and the file that is added or comes back takes the note's very
+  `updatedAt` (`at`, [data.md](../architecture/data.md#writing-records),
+  point 8). **Undo** of **Delete note** brings back the note first, later
+  than each of its files' last time, then the files with its time. So,
+  on the device that wrote them, a note's `updatedAt` is never before
+  that of a file of it that is not deleted, even if the clock moved
+  between the two writes, and the note goes to other devices before its
+  file, with a lower change number.
 - Every write of `RecordWriter` that moves `updatedAt` takes the time of
   now, or one millisecond after the record's last one
   ([data.md](../architecture/data.md#writing-records), point 8).

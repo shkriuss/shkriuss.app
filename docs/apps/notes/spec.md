@@ -247,11 +247,16 @@ these, and nothing else:
 Index on `updatedAt`, for the order of the list.
 
 Each add, remove or **Undo** of a file raises `fileChanges` by one, in
-the transaction that writes the file. So the note's `updatedAt` always
-moves with its files, and a restore that compares a note's times also
-sees its files' changes: a deletion of the note made elsewhere before a
-file was added is older, and does not win. After 2,147,483,647 it goes
-back to 0, so each change still writes the note.
+the transaction that writes the file. When **Undo** brings back a
+deleted note with its files, the note's own restore is that write. A
+file that is added or comes back is written after its note and takes
+the note's very `updatedAt`
+([A file of a deleted note](#a-file-of-a-deleted-note), point 2). So
+the note's `updatedAt` always moves with its files, and a restore that
+compares a note's times also sees its files' changes: a deletion of the
+note made elsewhere before a file was added is older, and does not win.
+After 2,147,483,647 it goes back to 0, so each change still writes the
+note.
 
 ### Table `attachment`
 
@@ -758,9 +763,10 @@ one of its files is not deleted here.
    [ADR 0046](../../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
 2. Every phone that has both records writes the very same record. So
    the write never wins over a version made after the deletion: adding a
-   file, or bringing one back, writes its note in the same transaction,
-   later than the deletion, and that version of the note brings the note
-   back.
+   file, or bringing one back, writes its note first in the same
+   transaction, and the file takes the note's very time. So the note
+   goes to other phones before its file, and that version of the note
+   is later than the deletion and brings the note back.
 3. A file whose `updatedAt` is the note's or later stays as it is, and
    shows nowhere until a later version of its note comes.
 4. Notes does it in [the sweep](#removing-a-file-and-the-wipe), when the

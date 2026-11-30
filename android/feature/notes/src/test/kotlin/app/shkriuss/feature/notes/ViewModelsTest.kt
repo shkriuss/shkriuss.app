@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
+import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.notes.data.AttachmentEntity
@@ -283,9 +284,14 @@ class ViewModelsTest {
         repeat(260) { addRecord("film$it.mp4") }
         addRecord("rent-later.pdf")
         repeat(258) { addRecord("photo$it.jpg") }
-        // The last record has the highest id, so it is read on the second page. But it is the oldest file of the note.
-        phone.clock.advanceBy(-5_000)
-        addRecord("rent-first.pdf")
+        // The last record has the highest id, so it is read on the second page. But it is the oldest file of the note, as a
+        // restore can bring it: an add gives a file its note's time, which only moves forward.
+        runBlocking {
+            val earlier = phone.clock.nowMillis - 5_000
+            val key = NoteLimits.WRAPPED_KEY_START + ByteArray(NoteLimits.WRAPPED_KEY_LENGTH.first - NoteLimits.WRAPPED_KEY_START.size)
+            val oldest = AttachmentEntity(RecordFields(repository.reserveFileId(), earlier, earlier, null), 0, id, "rent-first.pdf", "application/pdf", 1_000, key)
+            RecordWriter(phone.database, phone.database.attachments(), phone.clock, TestIdSource()).takeFromBackup(oldest)
+        }
         val list = list()
         list.shown { it.others.singleOrNull()?.fileCount == 520 }
 

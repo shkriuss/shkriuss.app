@@ -318,24 +318,29 @@ class NotesRepository(
     /**
      * **Undo**. It acts only on the records of [undo] whose change number
      * is still the one the action gave them, in one transaction. A file
-     * comes back only while its note is shown. Bringing back a removed file
-     * always raises its note's `fileChanges`. Undo may bring a count past
-     * its limit. True if it brought anything back.
+     * comes back only while its note is shown, or comes back with it.
+     * A file that comes back while its note stays raises the note's
+     * `fileChanges`. The note is written first, later than each file's
+     * last time, and the files take its time: the note is never the older
+     * (spec, "A file of a deleted note", point 2). Undo may bring a count
+     * past its limit. True if it brought anything back.
      */
     suspend fun undo(undo: Undo): Boolean = withContext(NonCancellable) {
         val brought = database.withWriteTransaction<Boolean> {
-            var brought = false
-            if (undo.action == Undo.Action.NOTE_DELETED && notes.find(undo.note.id)?.changeNumber == undo.note.changeNumber) {
-                brought = noteWriter.restore(undo.note.id) != null
+            val stored = notes.find(undo.note.id)
+            val noteComesBack = undo.action == Undo.Action.NOTE_DELETED && stored?.changeNumber == undo.note.changeNumber &&
+                stored.record.isDeleted
+            val noteShown = noteComesBack || stored?.record?.isDeleted == false
+            val files = if (!noteShown) {
+                emptyList()
+            } else {
+                undo.files.mapNotNull { step -> attachments.find(step.id)?.takeIf { it.changeNumber == step.changeNumber && it.record.isDeleted } }
             }
-            val noteShown = notes.find(undo.note.id)?.record?.isDeleted == false
-            undo.files.forEach { step ->
-                if (noteShown && attachments.find(step.id)?.changeNumber == step.changeNumber && fileWriter.restore(step.id) != null) {
-                    brought = true
-                    if (undo.action == Undo.Action.FILE_REMOVED) raiseFileChanges(undo.note.id)
-                }
-            }
-            brought
+            if (!noteComesBack && files.isEmpty()) return@withWriteTransaction false
+            val after = files.maxOfOrNull { it.record.updatedAt + 1 } ?: RecordWriter.NO_TIME
+            val note = if (noteComesBack) noteWriter.restore(undo.note.id, notBefore = after) else raiseFileChanges(undo.note.id, notBefore = after)
+            files.forEach { fileWriter.restore(it.record.id, at = checkNotNull(note).record.updatedAt) }
+            true
         }
         if (brought) changed()
         brought
@@ -439,18 +444,25 @@ class NotesRepository(
         added
     }
 
+    /**
+     * Stores the note's record, then the file's, in one transaction. The
+     * file takes the note's time: the note is never the older of the two,
+     * so a deletion of the note from another phone can never fall between
+     * them, and it goes first to other phones (spec, "A file of a deleted
+     * note", point 2).
+     */
     private suspend fun writeFile(noteId: String, fileId: String, name: String, mimeType: String, size: Long, wrappedKey: ByteArray): FileAdded =
         database.withWriteTransaction {
-            val note = notes.find(noteId)
-            when {
-                note == null && !isNewNote(noteId) -> return@withWriteTransaction FileAdded.NOTE_DELETED
-                note == null -> noteWriter.create(noteId) { fields, number ->
+            val stored = notes.find(noteId)
+            val note = when {
+                stored == null && !isNewNote(noteId) -> return@withWriteTransaction FileAdded.NOTE_DELETED
+                stored == null -> noteWriter.create(noteId) { fields, number ->
                     NoteEntity(fields, number, title = "", body = "", pinned = false, fileChanges = 1)
                 }
-                note.record.isDeleted -> return@withWriteTransaction FileAdded.NOTE_DELETED
-                else -> raiseFileChanges(noteId)
+                stored.record.isDeleted -> return@withWriteTransaction FileAdded.NOTE_DELETED
+                else -> checkNotNull(raiseFileChanges(noteId))
             }
-            fileWriter.create(fileId) { fields, number ->
+            fileWriter.create(fileId, at = note.record.updatedAt) { fields, number ->
                 stored(AttachmentEntity(fields, number, noteId, name, mimeType, size, wrappedKey))
             }
             FileAdded.ADDED
@@ -631,8 +643,9 @@ class NotesRepository(
         }
 
     /** Raises the `fileChanges` of the note [id], if it is shown. Inside the caller's transaction. */
-    private suspend fun raiseFileChanges(id: String): NoteEntity? =
-        noteWriter.update(id) { it.copy(fileChanges = NoteRules.nextFileChanges(it.fileChanges)) }
+    /** Raises the `fileChanges` of the note [id], with a time not before [notBefore]: after that of the files it writes with. */
+    private suspend fun raiseFileChanges(id: String, notBefore: Long = RecordWriter.NO_TIME): NoteEntity? =
+        noteWriter.update(id, notBefore) { it.copy(fileChanges = NoteRules.nextFileChanges(it.fileChanges)) }
 
     private companion object {
         /** The pauses before each new try of a checkpoint that could not finish. */
