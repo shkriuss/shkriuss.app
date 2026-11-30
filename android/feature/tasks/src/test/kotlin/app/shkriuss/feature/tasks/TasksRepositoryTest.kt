@@ -653,6 +653,15 @@ class TasksRepositoryTest {
         own.deleteTask(bank.id)
         own.afterRestore(rows(pills.id))
         assertEquals(listOf(pills.id, bank.id, bank.id, bank.id, bank.id, pills.id, bank.id, pills.id), moved)
+
+        val milk = checkNotNull(own.addTask(NewTask("Milk", INBOX, Due(MONDAY, null, 9 * 60))))
+        own.tick(milk.id, MONDAY, Repeat.ONCE)
+        moved.clear()
+        own.deleteDone(listOf(milk.id))
+        assertEquals("Delete done tasks", listOf(milk.id), moved)
+        moved.clear()
+        own.deleteList(home.id)
+        assertEquals("a deleted list takes the entries of its tasks with it", listOf(pills.id), moved)
     }
 
     @Test

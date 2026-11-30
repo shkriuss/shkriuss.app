@@ -646,13 +646,17 @@ For the screens, six more:
 11. The line on Today for a channel turned off names the channel, "Task
     reminders", not the app ([Today](#today), point 2).
 
-For sync, one more:
+For sync, two more:
 
 12. A task that comes from another phone new, back after a delete, open
     again, or with a new due day, repeat, days or reminder time, counts
     from the moment this phone takes it, as after a restore. A time that
     passed before then does not show on this phone
     ([Every phone reminds](#every-phone-reminds)).
+13. **Done** on the notification stays a tick: it changes the task, so
+    it reaches every phone, and the notification goes there too. It is
+    the exception to the protocol's row "Which settings stay on one
+    device" ([Every phone reminds](#every-phone-reminds)).
 
 ## Assumptions
 

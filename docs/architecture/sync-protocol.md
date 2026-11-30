@@ -2206,7 +2206,7 @@ one is wrong, the fix is a change to this page first.
 | Whether the recovery words alone can add a device (point 12) | No. A new device needs the words and a one-time code: from a device that is in, or saved in the Cloudflare dashboard ([Joining](#joining)). |
 | When deletion markers may be purged | Never in this version ([Deletion markers](#deletion-markers)). |
 | The QR code | Words only, still. Nothing draws or scans a QR code. The server's address and the code are typed. |
-| Which settings stay on one device ([ADR 0036](../adr/0036-app-settings-as-records.md), point 5) | None. Every record syncs, Water's settings record too. Every device that has the app reminds. Marks, snoozes and Done on a notification stay on one device. To silence one device, the user turns off that app's notifications there. |
+| Which settings stay on one device ([ADR 0036](../adr/0036-app-settings-as-records.md), point 5) | None. Every record syncs, Water's settings record too. Every device that has the app reminds. Marks, snoozes and Done on a notification stay on one device. In Tasks, Done on a notification ticks the task, a change of its record, so it reaches every device, and the notification goes there too ([Tasks' spec](../apps/tasks/spec.md#every-phone-reminds)). To silence one device, the user turns off that app's notifications there. |
 | How the list of devices names a device | A name that the server stores sealed. The Sync app holds one key for it, made from the recovery key, which opens nothing else ([The name key](#the-name-key)). |
 | A deletion and an edit with the same `updatedAt` | The edit wins, on every device ([Conflict rules](#conflict-rules)). |
 | A file of a note that another device deleted | Once the note is deleted and wiped, each of its files that is not deleted and is older than the note is deleted and wiped with the note's `updatedAt`, not the time of now. Every device writes the same record ([Conflict rules](#conflict-rules), point 10, [ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)). |
@@ -2351,7 +2351,8 @@ Not decided here. Each says what decides it.
 
    That a reminder comes on every device, and that Done on one does
    not clear the notification on another, is known and accepted for
-   this version.
+   this version. In Tasks, Done ticks the task, so the notification
+   goes on every device once it takes the task.
 5. **A proof that nothing is held back.** This version has none.
 6. **Purging deletion markers**, in a later version
    ([Deletion markers](#deletion-markers), point 5).
