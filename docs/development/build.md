@@ -649,7 +649,7 @@ second build must write the same mapping file, or the release stops. See
     back as the picker would.
   - `WaterScreenshotTest`: the screenshots of every screen, sheet and
     dialog.
-- `feature/reminders` has 15 test classes with 257 tests: the occurrences
+- `feature/reminders` has 15 test classes with 258 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -675,7 +675,9 @@ second build must write the same mapping file, or the release stops. See
     several versions in one fetch, after each page. A page that rolled
     back, also one whose versions ended at the stored time, and a new
     time made on the phone in the meantime are not followed; a new title
-    made there is. `RemindersRepositoryTest` checks that the step reads
+    made there is. A step that cannot read the database keeps what came
+    for the step after the last page. `RemindersRepositoryTest` checks
+    that the step reads
     the reminder only once it holds the lock of the entries, so an edit
     made meanwhile wins. `RemindersAlarmsTest` checks,
     through the app's real services, that what sync brought takes its

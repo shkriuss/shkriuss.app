@@ -272,7 +272,9 @@ yet. It works as [in Water](water.md#sync).
 
 - Your reminders sync, deleted ones too, with their titles. Reminders
   locks each one with your recovery key before the Sync app takes it.
-  The server never sees a title or a time.
+  The server never sees a title or a time. It can see how long each
+  title is, and when a reminder changes, as
+  [Privacy](privacy.md#sync-later) says.
 - Every phone with Reminders shows each reminder. **Done** or **Snooze
   10 min** on one phone does nothing on the others: the reminder still
   shows there. To keep one phone quiet, turn off Reminders'
@@ -349,7 +351,10 @@ too, marked as deleted.
 
 To delete everything: in Android's Settings, open **Apps**, then
 **Reminders**, **Storage**, and tap **Clear storage**. That also deletes
-Reminders' keys. A backup then opens only with your 24 words.
+Reminders' keys. A backup then opens only with your 24 words. With sync
+on, your reminders, deleted ones too, stay on your server and on your
+other phones. Delete them there, or close the server from the Sync app
+([Privacy](privacy.md#sync-later), point 6).
 
 ## Known problems
 

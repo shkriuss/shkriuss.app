@@ -21,8 +21,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * The line under the switch "Sync with your server", the first that
- * applies (docs/apps/water/spec.md, "The line"). Its words name the app,
- * here Water.
+ * applies (docs/apps/water/spec.md, "The line"). Its words name the app
+ * the section is in, such as Water, as the words of each case below do.
  */
 sealed interface SyncLine {
     /** "Install the Sync app to sync Water." */

@@ -202,6 +202,10 @@ private storage. This page did not check them in the code:
 - In Android's Settings, open **Apps**, then **Water**, **Storage**, and
   tap **Clear storage**. Everything above goes, the keys too. Uninstalling
   Water does the same.
+- With sync on, your drinks, goals and settings, deleted drinks too,
+  stay on your server and on your other phones. Delete them there, or
+  close the server from the Sync app
+  ([privacy.md](../user/privacy.md#sync-later), point 6).
 - Backup files stay where you put them. Delete them there.
 - Without the recovery words, nobody can open those backups.
 
@@ -322,7 +326,10 @@ phone:
    - What goes: each record of `reminder`, deleted ones too, with their
      titles, sealed with Reminders' record key, which comes from the
      recovery key. In the clear beside it: its record ID, and the
-     number of records in a batch. Also Reminders' sync status, as
+     number of records in a batch. Its length is in the clear too: it is
+     its title's length in bytes plus a fixed number of bytes, so it
+     gives away how long each title is
+     ([threat-model.md](threat-model.md#the-sync-server), point 1). Also Reminders' sync status, as
      Water's. Never a key, the recovery key, a record in the clear, or
      the entries of the preferences file `app.shkriuss.reminders`.
    - What comes in: sealed records of `reminder`, which Reminders opens
@@ -350,6 +357,10 @@ hold no user data.
 - In Android's Settings, open **Apps**, then **Reminders**, **Storage**,
   and tap **Clear storage**. Everything above goes, the keys too.
   Uninstalling Reminders does the same.
+- With sync on, your reminders, deleted ones too with their titles, stay
+  on your server and on your other phones. Delete them there, or close
+  the server from the Sync app
+  ([privacy.md](../user/privacy.md#sync-later), point 6).
 - Backup files stay where you put them. Delete them there.
 - Without the recovery words, nobody can open those backups.
 

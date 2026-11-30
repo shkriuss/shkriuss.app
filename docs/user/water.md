@@ -313,7 +313,10 @@ phone. What it stores, and what can leave the phone, is in
 
 To delete everything: in Android's Settings, open **Apps**, then
 **Water**, **Storage**, and tap **Clear storage**. That also deletes
-Water's keys. A backup then opens only with your 24 words.
+Water's keys. A backup then opens only with your 24 words. With sync
+on, your drinks, goals and settings stay on your server and on your
+other phones. Delete them there, or close the server from the Sync app
+([Privacy](privacy.md#sync-later), point 6).
 
 ## Known problems
 

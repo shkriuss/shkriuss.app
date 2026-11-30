@@ -1,5 +1,6 @@
 package app.shkriuss.feature.reminders
 
+import android.database.SQLException
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.crypto.ShkCrypto
@@ -326,6 +327,25 @@ class RemindersSyncContentTest {
         tablet.content.afterImport()
 
         assertEquals("nothing of the page was written, so the entry stays", own, tablet.book.entryOf(pills.id))
+    }
+
+    @Test
+    fun aStepAfterAPageThatCannotReadTheDatabaseKeepsWhatCameForTheStepAfterTheLastPage() = runBlocking<Unit> {
+        val tablet = phone("tablet")
+        val pills = checkNotNull(tablet.repository.add("Pills", pills()))
+        tablet.book.update(pills.id) { ReminderEntry(mark = monday(8), snoozeMillis = 11L) }
+        val stored = checkNotNull(tablet.database.reminders().find(pills.id)).copy(changeNumber = 0)
+        tablet.takeOne(stored.copy(record = stored.record.copy(updatedAt = stored.record.updatedAt + 1), minuteOfDay = 10 * 60))
+
+        // The database refuses the read of the step after the page: the step does nothing, and fails nothing.
+        tablet.afterFetch = { _, _ -> throw SQLException("cannot read") }
+        tablet.content.afterPage()
+        assertEquals(ReminderEntry(mark = monday(8), snoozeMillis = 11L), tablet.book.entryOf(pills.id))
+
+        tablet.afterFetch = { taken, written -> tablet.repository.afterSync(taken, written = written) }
+        clock.setTo(monday(9, 5))
+        tablet.content.afterImport()
+        assertEquals("the step after the last page follows what came", ReminderEntry(mark = monday(9, 5)), tablet.book.entryOf(pills.id))
     }
 
     @Test

@@ -220,7 +220,7 @@ This is what is decided:
    - when each device was added;
    - which of the apps you sync;
    - how many items you sync, how large each is, and how often each
-     changes;
+     changes; so for a reminder, how long its title is;
    - which items are files, and how large each file is;
    - most of the time, that an item was deleted;
    - which device sent what;

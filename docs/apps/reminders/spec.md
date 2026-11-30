@@ -492,7 +492,10 @@ says. Sync is off at first.
    point 3).
 2. A sealed record holds the reminder as a backup holds it, in data
    version 1 ([Backup contents](#backup-contents)). A record that breaks
-   a limit of a backup is skipped as "not valid".
+   a limit of a backup is skipped as "not valid". Its length gives away
+   the length of the title in bytes: the rest is fixed, and nothing pads
+   it ([threat-model.md](../../security/threat-model.md#the-sync-server),
+   point 1).
 3. Two versions of one reminder follow the protocol's
    [conflict rules](../../architecture/sync-protocol.md#conflict-rules):
    the later edit wins as a whole, title and time together.
