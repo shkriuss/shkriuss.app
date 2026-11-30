@@ -425,7 +425,7 @@ second build must write the same mapping file, or the release stops. See
   - `RoundTripTest` also checks the counts of records that are not
     deleted, per type name: the same when a backup is written and when
     it is checked.
-- `core/sync-client` has 19 test classes with 129 tests. They are the
+- `core/sync-client` has 19 test classes with 130 tests. They are the
   items for `core/sync-client` of "What the tests must cover" in
   [sync-protocol.md](../architecture/sync-protocol.md#what-the-tests-must-cover),
   the layouts that the Sync app reads from a data app and a data app
@@ -452,8 +452,9 @@ second build must write the same mapping file, or the release stops. See
     answers that break them.
   - `SendRulesTest`, `ComparisonTest`, `SkipsTest`, `StreamsTest` and
     `NewRecoveryKeyTest` take the rules one by one. `CallsTest` checks
-    the calls that are refused, and a stop inside a call's transaction,
-    made with an SQLite trigger.
+    the calls that are refused, a stop inside a call's transaction,
+    made with an SQLite trigger, and the app's steps after each page and
+    after the last.
   - `SyncSqlTest` checks that the SQL of `SyncStore` writes only the
     `sync_` tables
     ([ADR 0044](../adr/0044-sync-tables-in-each-data-app.md)).
@@ -648,7 +649,7 @@ second build must write the same mapping file, or the release stops. See
     back as the picker would.
   - `WaterScreenshotTest`: the screenshots of every screen, sheet and
     dialog.
-- `feature/reminders` has 15 test classes with 249 tests: the occurrences
+- `feature/reminders` has 15 test classes with 254 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -671,8 +672,11 @@ second build must write the same mapping file, or the release stops. See
     which takes them as they were. It checks what follows on the second
     phone for each kind of change of the spec's table: a new reminder, a
     new time, a new title alone, a delete and one that comes back, and
-    several versions in one fetch. A page that rolled back and a change
-    made on the phone in the meantime are not followed.
+    several versions in one fetch, after each page. A page that rolled
+    back and a new time made on the phone in the meantime are not
+    followed; a new title made there is. `RemindersAlarmsTest` checks
+    that what sync brought takes its notification away, and
+    `RemindersRepositoryTest` that it pokes no Sync app.
   - `RemindersBackupContentTest` also writes a whole backup through
     `Backups` and restores it on a second app with the same recovery
     key, as Water's does. It checks that a restore hands on the

@@ -263,6 +263,37 @@ class RemindersRepositoryTest {
     }
 
     @Test
+    fun everyChangeButWhatSyncTookPokesTheSyncApp() {
+        val poking = ReminderChange.Kind.entries.filter { ReminderChange(it, emptyList()).pokesSync }
+        assertEquals(ReminderChange.Kind.entries - ReminderChange.Kind.SYNCED, poking)
+    }
+
+    @Test
+    fun aSyncedReminderCountsFromNowOrLosesItsEntriesAndATitleAloneLeavesThemAsTheyWere() = runBlocking {
+        val pills = add()
+        val gym = add("Gym", gym())
+        val bank = add("Call the bank", CALL_THE_BANK)
+        val own = ReminderEntry(mark = monday(9), snoozeMillis = 1L, showingMillis = 2L)
+        book.update(listOf(pills.id, gym.id, bank.id)) { _, _ -> own }
+        changes.clear()
+        val (newTime, newTitle, deleted) = rows(pills.id, gym.id, bank.id)
+
+        clock.setTo(monday(12, 0, 30))
+        repository.afterSync(
+            listOf(
+                SyncedReminder(newTime, countsFromNow = true),
+                SyncedReminder(newTitle, countsFromNow = false),
+                SyncedReminder(deleted.copy(record = deleted.record.copy(deletedAt = 1L)), countsFromNow = false),
+            ),
+        )
+
+        assertEquals("no snooze and nothing on screen, counted from 12:00", ReminderEntry(mark = monday(12)), book.entryOf(pills.id))
+        assertEquals("a new title alone changes nothing", own, book.entryOf(gym.id))
+        assertEquals("a deleted one keeps no entry", ReminderEntry(), book.entryOf(bank.id))
+        assertEquals(listOf(ReminderChange(ReminderChange.Kind.SYNCED, listOf(pills.id, bank.id))), changes)
+    }
+
+    @Test
     fun everyWriteIsAChangeAndDeletedRemindersAreAmongTheChanges() = runBlocking {
         val pills = add()
         repository.change(pills.id, "Vitamins", pills())

@@ -271,7 +271,7 @@ When the alarm for time T reaches the handler:
 | A swipe or a tap | The notification goes. Nothing more. |
 | An occurrence comes due during a snooze | It shows. The snooze ends. |
 | A delete | Its notification, snooze and entries go. **Undo** counts from now. |
-| Sync brings a reminder that is new here, back after a delete, or with a new date, time or repeat | After the last page of the fetch, it counts from that moment: no snooze, and its notification goes ([Sync](#sync)). |
+| Sync brings a reminder that is new here, back after a delete, or with a new date, time or repeat | Once its page is written, it counts from that moment: no snooze, and its notification goes ([Sync](#sync)). |
 | Sync brings a new title only | Nothing more. |
 | Sync brings a delete | As a delete. |
 
@@ -513,9 +513,9 @@ never sync. So **Done** or **Snooze 10 min** on one phone does nothing
 on another, where the reminder still shows. To silence one phone, the
 user turns off Reminders' notifications there.
 
-After the last page of a fetch, the entries follow what came, as
-[after a restore](#backup-contents). The owner decided that a reminder
-from another phone counts from the moment this phone takes it:
+Once a page of a fetch is written, the entries follow what it brought,
+as [after a restore](#backup-contents). The owner decided that a
+reminder from another phone counts from the moment this phone takes it:
 
 | What came for a reminder | What follows on this phone |
 |---|---|
@@ -525,18 +525,21 @@ from another phone counts from the moment this phone takes it:
 | It is deleted | As a delete here: its notification, snooze and entries go. |
 | The same as stored, or a version that loses | Nothing. |
 
-1. "Now" is the moment the step after the last page starts. The entries
-   are written, and the notifications go, with the one lock of the
-   handler and the presses. Then `notify.sync()` follows, also when
-   nothing changed ([How Reminders uses core/notify](#how-reminders-uses-corenotify)).
+1. "Now" is the moment the step after the page starts. The entries are
+   written, and the notifications go, with the one lock of the handler
+   and the presses. Then `notify.sync()` follows. After the last page of
+   a fetch it follows again, also when nothing changed
+   ([How Reminders uses core/notify](#how-reminders-uses-corenotify)).
 2. Of several versions of one reminder in one fetch, it counts from now
    if any of them was new here, came back, or had a new date, time or
    repeat.
 3. So a time that passed before this phone took the reminder does not
    show on this phone ([Examples](#examples)).
-4. The step follows only a reminder that is still stored as it came. If
-   the user changed it on this phone in the meantime, that change
-   already moved its entries.
+4. The step follows only a reminder whose date, time, repeat and delete
+   are still stored as they came. A new date, time or repeat, a delete
+   or **Undo** made on this phone in the meantime already moved its
+   entries. A new title made here moves none, so it does not stop the
+   step.
 
 ### Settings
 
@@ -565,14 +568,14 @@ As [Water's](../water/spec.md#the-courier-provider), with the authority
 
 As in [Water](../water/spec.md#if-something-goes-wrong), and:
 
-1. **Reminders stopped between a page and the step after the last
-   page.** The page is written. The step runs at the Sync app's next
-   call, but it no longer knows what came. A reminder that came new
-   counts from when Reminders next sees it
+1. **Reminders stopped between a page and the step after it.** The page
+   is written, but the step no longer knows what came. A reminder that
+   came new counts from when Reminders next sees it
    ([The mark](#the-mark), point 2). One that came with a new date,
    time or repeat keeps its old mark: a time of the new repeat between
    that mark and now shows once, late. One that came deleted loses its
-   notification at the next start, by the review.
+   notification at the next start, by the review; its entries stay in
+   the file, unused.
 2. **A page that fails** rolls back, and the entries stay as they were.
    The Sync app sends the page again.
 3. **A restore while sync is on.** As in Water, and the entries follow
@@ -647,10 +650,9 @@ For the title, one more:
 
 For sync, two more:
 
-14. [Sync](#sync) is written into this page together with the code.
-    Settings gets Water's section **Sync**, between Backup and Security,
-    moved into `core/sync-client` so that every app that syncs shares
-    it.
+14. Settings gets Water's section **Sync**, between Backup and
+    Security, moved into `core/sync-client` so that every app that syncs
+    shares it ([Sync](#sync)).
 15. A reminder that comes from another phone new, or with a new date,
     time or repeat, counts from the moment this phone takes it, as
     after a restore. A time that passed before then does not show on
@@ -684,10 +686,11 @@ Choices this page made without a decision by the owner on that point.
     as after **Undo**.
 16. Of several versions of one reminder in one fetch, it counts from
     then if any of them would.
-17. The step after the last page follows only a reminder still stored
-    as it came. Reminders keeps what came in memory until that step,
-    so a stop before it loses that, as
-    [If something goes wrong](#if-something-goes-wrong), point 1, says.
+17. The step after a page follows only a reminder whose date, time,
+    repeat and delete are still stored as they came. Reminders keeps
+    what came in memory until that step, so a stop before it loses
+    that, as [If something goes wrong](#if-something-goes-wrong),
+    point 1, says.
 18. **Done**, **Snooze 10 min** and the handler poke nothing.
 
 ## Open

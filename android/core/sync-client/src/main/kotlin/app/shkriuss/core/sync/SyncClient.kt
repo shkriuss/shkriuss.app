@@ -343,6 +343,8 @@ class SyncClient(
             store.save(state)
             ImportResult.Taken(taken, state.cursor)
         }
+        // The page is written: the app's state of this phone follows it now, not only after the last page.
+        if (result is ImportResult.Taken) content.afterPage()
         finishPending()
         result
     }

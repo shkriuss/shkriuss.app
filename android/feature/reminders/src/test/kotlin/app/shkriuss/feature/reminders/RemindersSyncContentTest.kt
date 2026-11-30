@@ -82,9 +82,9 @@ class RemindersSyncContentTest {
             "${it.record} ${it.title} ${it.day} ${it.minuteOfDay} ${it.repeat} ${it.weekdays}"
         }.sorted()
 
-        /** Takes [batch] of another phone as the next page from the server. */
-        suspend fun take(batch: ByteArray): ImportResult {
-            val (page, through) = pageOf(batch, cursor)
+        /** Takes [batch] of another phone as the next page from the server, with [more] pages after it or not. */
+        suspend fun take(batch: ByteArray, more: Boolean = false): ImportResult {
+            val (page, through) = pageOf(batch, cursor, more)
             return client.import(call, page).also { if (it is ImportResult.Taken) cursor = through }
         }
 
@@ -115,13 +115,17 @@ class RemindersSyncContentTest {
         return (batch as ExportResult.Batch).bytes
     }
 
-    /** The page the server gives for [batch] after [since]: the batch's records numbered on from it, and its Through. */
-    private fun pageOf(batch: ByteArray, since: Long): Pair<ByteArray, Long> {
+    /**
+     * The page the server gives for [batch] after [since]: the batch's
+     * records numbered on from it, and its Through. [more] says that more
+     * pages wait.
+     */
+    private fun pageOf(batch: ByteArray, since: Long, more: Boolean = false): Pair<ByteArray, Long> {
         val records = ByteBuffer.wrap(batch, 50, 4).int
         val through = since + records
         val out = ByteArrayOutputStream()
         val head = ByteBuffer.allocate(1 + 16 + 8 + 8 + 1 + 4)
-        head.put(0).put(epoch.toBytes()).putLong(since).putLong(through).put(0).putInt(records)
+        head.put(0).put(epoch.toBytes()).putLong(since).putLong(through).put(if (more) 1 else 0).putInt(records)
         out.write(head.array())
         var at = 54
         for (number in 1..records) {
@@ -154,10 +158,11 @@ class RemindersSyncContentTest {
         assertEquals(ReminderEntry(mark = monday(8, 10)), tablet.book.entryOf(bank.id))
         assertEquals("a reminder that came deleted gets no entry", ReminderEntry(), tablet.book.entryOf(gym.id))
         assertEquals(
-            "sync's own change, not one that pokes",
-            listOf(ReminderChange(ReminderChange.Kind.SYNCED, listOf(pills.id, bank.id))),
+            "sync's own change, not one that pokes: after the page, and once more after the last page with nothing left",
+            listOf(ReminderChange(ReminderChange.Kind.SYNCED, listOf(pills.id, bank.id)), ReminderChange(ReminderChange.Kind.SYNCED, emptyList())),
             tablet.changes,
         )
+        assertFalse(tablet.changes.any { it.pokesSync })
     }
 
     @Test
@@ -185,7 +190,45 @@ class RemindersSyncContentTest {
         assertEquals("a new time counts from 08:40, as an edit there", ReminderEntry(mark = monday(8, 40)), tablet.book.entryOf(pills.id))
         assertEquals("a new title alone leaves the entry as it was", own, tablet.book.entryOf(gym.id))
         assertEquals("a delete takes the entry", ReminderEntry(), tablet.book.entryOf(bank.id))
-        assertEquals(listOf(ReminderChange(ReminderChange.Kind.SYNCED, listOf(pills.id, bank.id))), tablet.changes)
+        assertEquals(
+            listOf(ReminderChange(ReminderChange.Kind.SYNCED, listOf(pills.id, bank.id)), ReminderChange(ReminderChange.Kind.SYNCED, emptyList())),
+            tablet.changes,
+        )
+    }
+
+    @Test
+    fun theEntriesFollowEachPageNotOnlyTheLast() = runBlocking<Unit> {
+        val phone = syncingPhone("phone")
+        val pills = checkNotNull(phone.repository.add("Pills", pills()))
+        val tablet = phone("tablet")
+        tablet.client.setOn(true)
+        tablet.take(batchOf(phone))
+        tablet.book.update(pills.id) { ReminderEntry(mark = monday(8), snoozeMillis = 11L) }
+
+        clock.setTo(monday(8, 30))
+        phone.repository.change(pills.id, "Pills", schedule(Repeat.DAILY, MONDAY, 10))
+        clock.setTo(monday(8, 40))
+        // The page with the new time, and more pages after it: the entry follows now, not after the last page.
+        tablet.take(batchOf(phone), more = true)
+
+        assertEquals(ReminderEntry(mark = monday(8, 40)), tablet.book.entryOf(pills.id))
+    }
+
+    @Test
+    fun aNewTitleMadeHereDuringTheFetchStillLetsTheEntriesFollowTheNewTime() = runBlocking<Unit> {
+        val tablet = phone("tablet")
+        val gym = checkNotNull(tablet.repository.add("Gym", gym()))
+        val stored = checkNotNull(tablet.database.reminders().find(gym.id)).copy(changeNumber = 0)
+        tablet.book.update(gym.id) { ReminderEntry(mark = monday(8), snoozeMillis = 11L, showingMillis = 12L) }
+
+        // A new time came from another phone; before the entries follow, a form that was open here saves a new title.
+        tablet.takeOne(stored.copy(record = stored.record.copy(updatedAt = stored.record.updatedAt + 1), weekdays = stored.weekdays or 2))
+        clock.setTo(monday(9, 0, 20))
+        tablet.repository.changeTitle(gym.id, "Gym with Ana")
+        clock.setTo(monday(9, 5))
+        tablet.content.afterImport()
+
+        assertEquals("the new time counts from now, title or not", ReminderEntry(mark = monday(9, 5)), tablet.book.entryOf(gym.id))
     }
 
     @Test
@@ -259,21 +302,21 @@ class RemindersSyncContentTest {
     }
 
     @Test
-    fun aStepAfterTheFetchThatFailsIsDoneAgainWithEverything() = runBlocking<Unit> {
+    fun aStepWhoseNotificationsFailIsNotDoneAgainOverALaterSnooze() = runBlocking<Unit> {
         val tablet = phone("tablet")
         val pills = checkNotNull(tablet.repository.add("Pills", pills()))
         val stored = checkNotNull(tablet.database.reminders().find(pills.id)).copy(changeNumber = 0)
         tablet.takeOne(stored.copy(record = stored.record.copy(updatedAt = stored.record.updatedAt + 1), minuteOfDay = 10 * 60))
-        tablet.afterFetch = { error("stopped") }
-        assertThrows(IllegalStateException::class.java) { runBlocking { tablet.content.afterImport() } }
-
-        tablet.afterFetch = tablet.repository::afterSync
+        // The entries are written, then what lets the notifications follow fails.
+        tablet.afterFetch = { tablet.repository.afterSync(it); error("stopped") }
         clock.setTo(monday(9, 5))
-        tablet.content.afterImport()
+        assertThrows(IllegalStateException::class.java) { runBlocking { tablet.content.afterImport() } }
         assertEquals(ReminderEntry(mark = monday(9, 5)), tablet.book.entryOf(pills.id))
 
-        // Once done, it is not done again.
+        // A snooze is set in between. The next step after a fetch does not count the reminder from now again.
+        tablet.afterFetch = tablet.repository::afterSync
         tablet.book.update(pills.id) { it.copy(snoozeMillis = 11L) }
+        clock.setTo(monday(9, 30))
         tablet.content.afterImport()
         assertEquals(ReminderEntry(mark = monday(9, 5), snoozeMillis = 11L), tablet.book.entryOf(pills.id))
     }

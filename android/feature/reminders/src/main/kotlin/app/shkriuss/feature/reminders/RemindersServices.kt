@@ -84,7 +84,7 @@ class RemindersServices(
     val repository: RemindersRepository =
         RemindersRepository(database, clock, ids, time, book, turns, work) { change ->
             alarms.afterChange(change)
-            if (change.kind != ReminderChange.Kind.SYNCED) sync.poke()
+            if (change.pokesSync) sync.poke()
         }
 
     /** The notifications: the app's `AlarmSource`, `AlarmHandler` and `ButtonHandler`. */
@@ -113,8 +113,8 @@ class RemindersServices(
 
     /**
      * Sync in Reminders: its state in the `sync_` tables of [database], its
-     * records sealed with the record keys of [crypto]. After the last page
-     * of a fetch the entries and the notifications follow what came
+     * records sealed with the record keys of [crypto]. After each page of a
+     * fetch the entries and the notifications follow what came
      * (docs/apps/reminders/spec.md, "Every phone reminds").
      */
     private val syncClient = SyncClient(

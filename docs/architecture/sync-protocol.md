@@ -1448,7 +1448,11 @@ and the fetch that follows finds them "the same".
 3. It goes on while a page says that more wait.
 4. After the last page the app sets its alarms again, as after a
    restore, and lists the streams it wants. It changes no record
-   then ([Conflict rules](#conflict-rules), point 10).
+   then ([Conflict rules](#conflict-rules), point 10). An app whose
+   state of this phone only follows its records, as Reminders'
+   entries do, may follow each page once it is written, so that
+   nothing runs on what the page made old; it changes no record then
+   either.
 
 ### Comparing everything
 

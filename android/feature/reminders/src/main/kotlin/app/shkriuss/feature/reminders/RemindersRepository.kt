@@ -26,6 +26,13 @@ data class ReminderChange(
     /** The reminders it happened to. */
     val ids: List<String>,
 ) {
+    /**
+     * True if the change pokes the Sync app: every write of Reminders' own,
+     * a restore too, but not what sync itself took
+     * (docs/apps/reminders/spec.md, "Pokes").
+     */
+    val pokesSync: Boolean get() = kind != Kind.SYNCED
+
     /** The writes of docs/apps/reminders/spec.md, "The rule", the table of changes. */
     enum class Kind {
         /** A new reminder. It counts from the minute it was saved. */
@@ -289,8 +296,9 @@ class RemindersRepository(
     }
 
     /**
-     * Runs after the last page of a fetch of sync, with the reminders that
-     * the entries must follow, [taken], as sync took them
+     * Runs after each page of a fetch of sync, and after its last page,
+     * with the reminders that the entries must follow, [taken], as sync
+     * took them
      * (docs/apps/reminders/spec.md, "Every phone reminds"). Sync wrote them
      * past this repository. One that counts from now gets the current
      * minute of [now] as its mark: its snooze ends, and its notification

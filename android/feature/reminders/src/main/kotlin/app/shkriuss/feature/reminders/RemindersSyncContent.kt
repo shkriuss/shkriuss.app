@@ -1,5 +1,6 @@
 package app.shkriuss.feature.reminders
 
+import android.database.SQLException
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
@@ -41,10 +42,13 @@ class SyncedReminder(val row: ReminderEntity, val countsFromNow: Boolean) {
  * The mark, the snooze and `showing` stay on this phone, so [take] keeps,
  * in memory, each reminder that the entries must follow: new here, back
  * after a delete, a new date, time or repeat, or deleted. A new title
- * alone is not kept. After the last page of a fetch, [afterImport] gives
- * [afterFetch] those that are still stored as they came: a page that
- * rolled back, or a change made on this phone since, leaves a reminder
- * out. Sync makes its calls one at a time, so [take] and [afterImport]
+ * alone is not kept. Once a page is written, [afterPage] gives
+ * [afterFetch] those whose date, time, repeat and delete are still stored
+ * as they came: a page that rolled back, or a new time, a delete or Undo
+ * made on this phone since, leaves a reminder out; a new title made here
+ * does not. After the last page, [afterImport] does the same with what
+ * is left, and lets the notifications follow also when nothing is. Sync
+ * makes its calls one at a time, so [take], [afterPage] and [afterImport]
  * never run together.
  */
 class RemindersSyncContent(
@@ -126,16 +130,49 @@ class RemindersSyncContent(
     override suspend fun removeStream(fileId: String) = Unit
 
     /**
-     * After the last page of a fetch: the entries and the notifications
-     * follow what came, as after a restore. Only a reminder still stored
-     * as it came is given on. If [afterFetch] fails, everything stays
-     * kept, and sync calls this again.
+     * After a page is written: the entries and the notifications follow
+     * what it brought, so that no alarm runs on a new time with an old
+     * mark until the last page. If the database cannot be read now, what
+     * was kept stays kept, for the next page or [afterImport].
      */
-    override suspend fun afterImport() {
+    override suspend fun afterPage() {
+        if (synchronized(taken) { taken.isEmpty() }) return
+        try {
+            follow()
+        } catch (_: SQLException) {
+            // Kept: the next page or the step after the last page follows it.
+        }
+    }
+
+    /**
+     * After the last page of a fetch: the entries and the notifications
+     * follow what came and is left, as after a restore, and the alarms are
+     * set again also when nothing is left. If the database cannot be read
+     * now, what was kept stays kept, and sync calls this again.
+     */
+    override suspend fun afterImport() = follow()
+
+    /**
+     * Gives [afterFetch] what was kept and is still stored as it came, and
+     * forgets all that was kept, before [afterFetch] runs: once the
+     * entries are written, a failure of what follows must not write them
+     * again later, over a snooze set in between.
+     */
+    private suspend fun follow() {
         val noted = synchronized(taken) { taken.values.toList() }
-        val still = noted.filter { database.reminders().find(it.id)?.copy(changeNumber = 0) == it.row }
-        afterFetch(still)
+        val still = noted.filter { stillAsItCame(it) }
         synchronized(taken) { noted.forEach { if (taken[it.id] === it) taken.remove(it.id) } }
+        afterFetch(still)
+    }
+
+    /**
+     * True if [noted] is stored with the date, time, repeat and delete it
+     * came with. Its title may differ: a new title made on this phone in
+     * the meantime moves no entries, so the entries must still follow.
+     */
+    private suspend fun stillAsItCame(noted: SyncedReminder): Boolean {
+        val row = database.reminders().find(noted.id) ?: return false
+        return row.record.isDeleted == noted.row.record.isDeleted && sameTime(row, noted.row)
     }
 
     /** Reminders has no file keys to seal again. */
