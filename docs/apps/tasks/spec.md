@@ -33,6 +33,7 @@ on your phone, with no account and no network.
 | Notification buttons | **Done** and **Snooze 10 min** |
 | Missed reminders | Shown late, once |
 | Backup | Data version 1. Two record types. No files. |
+| Sync | Off at first. Every list and task, through the Sync app. Every phone reminds ([Sync](#sync)). |
 | Permissions | The five of Water. No network. |
 
 ## As in Water and Reminders
@@ -41,12 +42,13 @@ on your phone, with no account and no network.
 |---|---|
 | [Navigation](../water/spec.md#navigation) | The activity is `TasksActivity`. The destinations are **Today** (the start), **Lists** and **Settings**. Back from an open list goes to Lists. |
 | [Asking for notifications](../reminders/spec.md#as-in-water) | As Reminders, after a save that sets a reminder. The text: "Tasks reminds you of a task with a notification. Android asks next whether Tasks may show notifications." The task is saved either way. |
-| [Settings screen](../water/spec.md#settings-screen) | Only Backup, Security and About, as in Reminders. Tasks has no settings of its own. |
+| [Settings screen](../water/spec.md#settings-screen) | Only Backup, Sync, Security and About, as in Reminders. Tasks has no settings of its own. |
 | [Backup and restore screens](../water/spec.md#backup-and-restore-screens) | "Water" becomes "Tasks", "drinks" becomes "tasks": "It holds 42 tasks." The file: `tasks-2026-11-16.shkbackup`. |
 | [Licences](../water/spec.md#licences), [Every screen](../water/spec.md#every-screen) | Nothing. Tasks keeps its own list and texts, as [Reminders' decision 12](../reminders/spec.md#decided-by-the-owner) says. |
-| [The database](../water/spec.md#the-database) | `tasks.db`, version 1, the tables [`task_list`](#table-task_list), [`task`](#table-task) and `change_counter`. |
+| [The database](../water/spec.md#the-database) | `tasks.db`, version 2, the tables [`task_list`](#table-task_list), [`task`](#table-task), `change_counter` and the seven `sync_` tables. Version 2 adds the `sync_` tables: the step from version 1 creates them empty and changes no record. |
+| [On this phone only](../water/spec.md#on-this-phone-only) | Its first row is [Tasks' own file](#on-this-phone-only). The `sync_` tables are in `tasks.db`. |
 | [Files](../water/spec.md#files) | Nothing: no files. The pending file key move is finished at once, with the same warning. |
-| [Permissions](../water/spec.md#permissions) | The same five and the same manifest rules. Exported: `TasksActivity`, and the handover screen and status provider of `core/security`, authority `app.shkriuss.tasks.keeper` ([ADR 0041](../../adr/0041-the-handover-between-apps.md)). |
+| [Permissions](../water/spec.md#permissions) | The same five and the same manifest rules. Exported: `TasksActivity`, and the handover screen and status provider of `core/security`, authority `app.shkriuss.tasks.keeper` ([ADR 0041](../../adr/0041-the-handover-between-apps.md)). Also the courier provider of `core/sync-client`, authority `app.shkriuss.tasks.courier`, which answers only the Sync app ([The courier provider](#the-courier-provider)). `<queries>` names the Sync app's two courier authorities. |
 | [Limits of Android](../../architecture/notifications.md#limits-of-android) | As for Reminders: a missed reminder shows late, once. |
 
 ## Words used on this page
@@ -197,7 +199,8 @@ Rules:
 2. A task whose `listId` names a list that is deleted or not stored
    shows in Inbox, and its form shows Inbox. Its `listId` stays as it
    is, so the task goes back if the list comes back. Only a restore, or
-   later sync, can make such a task: deleting a list deletes its tasks.
+   [sync](#what-syncs), can make such a task: deleting a list deletes
+   its tasks.
 3. Deleted records keep their content, as every record does.
 
 ### On this phone only
@@ -438,6 +441,140 @@ at 14:05 in Tbilisi:
 4. A task with a 20-byte title takes 39 + 4 + 60 = 103 bytes in the
    body. 5,000 tasks take about 515 KB.
 
+## Sync
+
+Tasks syncs through the Sync app, as
+[Water does](../water/spec.md#sync). Each part of Water's section holds
+for Tasks, with "Tasks" for "Water", except what this section says. Sync
+is off at first.
+
+### What syncs
+
+1. Every list and every task, deleted ones too. A deleted list keeps
+   its name and a deleted task its title: Tasks does not wipe
+   ([Deletion markers](../../architecture/sync-protocol.md#deletion-markers),
+   point 3).
+2. A sealed record holds the list or the task as a backup holds it, in
+   data version 1 ([Backup contents](#backup-contents)). A record that
+   breaks a limit of a backup is skipped as "not valid". Its length
+   gives away the length of the name or the title in bytes: the rest is
+   fixed, and nothing pads it
+   ([threat-model.md](../../security/threat-model.md#the-sync-server),
+   point 1).
+3. Two versions of one record follow the protocol's
+   [conflict rules](../../architecture/sync-protocol.md#conflict-rules):
+   the later edit wins as a whole. A tick, **Done** on the notification
+   and a cleared tick change the task, so they go to every phone. Done
+   on two phones on different days keeps the later write.
+4. A task names its list, and records may arrive in any order. A task
+   whose list has not come yet, or is deleted, shows in Inbox
+   ([Table `task`](#table-task), point 2), and goes back to its list
+   when the list comes. Tasks never changes a task because its list is
+   deleted
+   ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
+   point 10). So a list deleted on one phone while a task is added to it
+   on another leaves that task in Inbox on every phone. The tasks that
+   **Delete list** deleted come as deleted tasks, each a record of its
+   own.
+5. Tasks stores no files. It never holds a record back: every change
+   goes in the next batch.
+6. Sync can bring more than 100 lists or 5,000 tasks, as a restore can
+   ([The task form](#the-task-form), rule 4).
+7. Today, Lists and the open list show what came at once: they read the
+   database through flows. A form whose task came deleted closes
+   ([The task form](#the-task-form), rule 7). A save of a form that was
+   open while a new version came writes only what changed in the form,
+   so the other parts stay as they came.
+
+### Every phone reminds
+
+The protocol decided it
+([Decided by the owner](../../architecture/sync-protocol.md#decided-by-the-owner)):
+every phone that has Tasks reminds. The mark, the snooze and `showing`
+are entries of [this phone only](#on-this-phone-only), and never sync.
+So **Snooze 10 min** on one phone does nothing on another, where the
+reminder still shows. **Done** is different from Reminders': it changes
+the task, so once another phone takes the task, done or moved to its
+next date, its notification there goes too. To silence one phone, the
+user turns off Tasks' notifications there.
+
+Once a page of a fetch is written, the entries follow what it brought,
+as [after a restore](#backup-contents). The owner decided that a task
+from another phone counts from the moment this phone takes it:
+
+| What came for a task | What follows on this phone |
+|---|---|
+| It is new here, comes back after a delete, or is open again after Done | It counts from now: its mark is the current minute, with no snooze. |
+| A new due day, repeat, days or reminder time, also a repeating task that **Done** moved to its next date | As an edit here: the mark is now, the snooze ends, and its notification goes. |
+| It is done, or deleted | As a tick or a delete here: its notification, snooze and entries go. |
+| A new title or list only | Nothing more. A notification on screen keeps the old title. |
+| The same as stored, or a version that loses | Nothing. |
+
+A list has no entries, so nothing follows a list.
+
+1. "Now" is the moment the step after the page starts. The check of
+   point 4 and the entries are done in one turn of the one lock of the
+   handler, the presses and the app's own writes, and then the
+   notifications go. Then `notify.sync()` follows. After the last page
+   of a fetch it follows again, also when nothing changed.
+2. Of several versions of one task in one fetch, the entries follow the
+   last one if any of them would be followed.
+3. So a reminder time that passed before this phone took the task does
+   not show on this phone.
+4. The step follows only a task that is stored as the version that
+   came, or a newer one, with the due day, repeat, days, reminder time,
+   done and delete it came with. A page that rolled back left an older
+   version. A write made on this phone in the meantime that moves the
+   entries already moved them: a save with a new due day, repeat, days
+   or time, a tick, **Done**, a cleared tick, a delete, **Undo** or a
+   restore. So the step leaves that task alone, also when a later edit
+   brings back what came. A new title or list made here moves none, so
+   it does not stop the step.
+
+### Settings
+
+Settings gets the section **Sync** of `core/sync-client`, between
+Backup and Security, as in
+[Reminders](../reminders/spec.md#settings), with the app's name in its
+words: "Install the Sync app to sync Tasks."
+
+### Pokes
+
+As in [Water](../water/spec.md#pokes): while sync is on, Tasks pokes the
+Sync app after each write of its own that changed a list or a task: a
+save of the form, a tick, a cleared tick, **Done** on the notification,
+a delete of a task, of a list or of the done tasks, **New list**,
+**Rename**, **Undo**, and a restore. Also when sync is turned on.
+**Snooze 10 min** and the handler change only this phone's entries, so
+they poke nothing.
+
+### The courier provider
+
+As [Water's](../water/spec.md#the-courier-provider), with the authority
+`app.shkriuss.tasks.courier`.
+
+### If something goes wrong
+
+As in [Water](../water/spec.md#if-something-goes-wrong), and:
+
+1. **Tasks stopped between a page and the step after it.** The page is
+   written, but the step no longer knows what came. The entries count
+   only for the reminder number they were written for
+   ([On this phone only](#on-this-phone-only)), so most of it follows
+   when Tasks next sets its alarms, at the latest at its next start. A
+   task that came new, open again, or with a new due day, repeat or
+   time gets the current minute of that moment as its mark, with no
+   snooze. One that came done or deleted loses its entries. The review
+   removes the notifications that no longer fit. Only a task that came
+   with new days, or a new day its repeat counts from, with the same
+   due day, repeat and time, keeps its whole entry until its next
+   change: its mark, a snooze set on this phone, and its notification
+   on screen.
+2. **A page that fails** rolls back, and the entries stay as they were.
+   The Sync app sends the page again.
+3. **A restore while sync is on.** As in Water, and the entries follow
+   the restore ([Backup contents](#backup-contents), point 3).
+
 ## TalkBack
 
 As in Water and Reminders, and:
@@ -472,7 +609,7 @@ review sees each button's value, and an alarm in the past fires late.
 - Reminders before the first unlock after a restart
   ([ADR 0010](../../adr/0010-exact-alarms-and-reminder-storage.md),
   point 5).
-- Widgets, tiles, shortcuts, Wear OS, sync, Georgian, and "restore as it
+- Widgets, tiles, shortcuts, Wear OS, Georgian, and "restore as it
   was".
 
 ## Decided by the owner
@@ -509,6 +646,14 @@ For the screens, six more:
 11. The line on Today for a channel turned off names the channel, "Task
     reminders", not the app ([Today](#today), point 2).
 
+For sync, one more:
+
+12. A task that comes from another phone new, back after a delete, open
+    again, or with a new due day, repeat, days or reminder time, counts
+    from the moment this phone takes it, as after a restore. A time that
+    passed before then does not show on this phone
+    ([Every phone reminds](#every-phone-reminds)).
+
 ## Assumptions
 
 Choices this page made without a decision by the owner on that point.
@@ -530,13 +675,23 @@ Choices this page made without a decision by the owner on that point.
 10. The optional tick box of `ShkListItem`.
 11. The words of every screen, dialog and notification.
 12. A fixed binary content. The type names are the table names.
+13. A task that sync brings back after a delete, or open again, counts
+    from then, as after **Undo**.
+14. Of several versions of one task in one fetch, the entries follow the
+    last one if any of them would be followed.
+15. The step after a page follows only a task stored as the version that
+    came, or a newer one, whose due day, repeat, days, reminder time,
+    done and delete are still as they came. Tasks keeps what came in
+    memory until that step, so a stop before it loses that, as
+    [If something goes wrong](#if-something-goes-wrong), point 1, says.
+16. **Snooze 10 min** and the handler poke nothing. **Done** on the
+    notification pokes: it changes the task.
 
 ## Open
 
-1. **Sync.** Marks, snoozes and `showing` stay on one phone, so every
-   device would remind. A list deleted on one phone while a task is
-   added to it on another leaves that task in Inbox. Done on two phones
-   on different days keeps the later write. The sync design decides.
+1. **Sync.** Decided: every phone that has Tasks reminds, and marks,
+   snoozes and `showing` stay on one phone
+   ([Every phone reminds](#every-phone-reminds)).
 2. **Titles of deleted tasks and names of deleted lists** stay in the
    database and backups as deletion markers until a purge exists
    ([data.md](../../architecture/data.md#rules-for-daos), rule 4).
