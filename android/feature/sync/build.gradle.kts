@@ -9,17 +9,18 @@ android {
 }
 
 dependencies {
-    // core/design comes first, as in the build files of the apps: with
-    // core/sync-client first, Gradle reads the metadata of an old Compose
-    // UI (1.0.1, asked for by Activity Compose, which core/sync-client
-    // brings through core/security) before the Compose BOM settles the
-    // version, and dependency verification refuses it. The versions
-    // resolved are the same either way.
     // The screens: the Shk* components, and BackHandler from Activity
     // Compose, which the app has already. No navigation library: Sync has
     // three destinations and the join steps before them (ADR 0003,
     // point 2).
-    implementation(project(":core:design"))
+    // It comes first, and as api, so that Gradle meets it before
+    // core/sync-client, which is api too, as in the build files of the
+    // apps. With core/sync-client first, Gradle reads the metadata of an
+    // old Compose UI (1.0.1, asked for by Activity Compose) before the
+    // Compose BOM settles the version, and dependency verification
+    // refuses it for the unit tests' class path. The versions resolved are
+    // the same either way, and the Sync app has core/design already.
+    api(project(":core:design"))
     // The names and layouts of the courier interface, which every data app
     // shares (Courier, StatusLayout, StreamListLayout, ExportedBatch,
     // SyncAppState), and the server's pages and answers to a batch, read
