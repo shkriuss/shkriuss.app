@@ -4,6 +4,7 @@ import android.database.SQLException
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.feature.notes.data.AttachmentEntity
@@ -339,7 +340,8 @@ class NotesRepository(
                 undo.files.mapNotNull { step -> attachments.find(step.id)?.takeIf { it.changeNumber == step.changeNumber && it.record.isDeleted } }
             }
             if (!noteComesBack && files.isEmpty()) return@withWriteTransaction false
-            val after = files.maxOfOrNull { it.record.updatedAt + 1 } ?: RecordWriter.NO_TIME
+            // A file can hold the last time a record can: then the note takes that time too.
+            val after = files.maxOfOrNull { minOf(it.record.updatedAt + 1, RecordTimes.LAST_MILLIS) } ?: RecordWriter.NO_TIME
             val note = if (noteComesBack) noteWriter.restore(undo.note.id, notBefore = after) else raiseFileChanges(undo.note.id, notBefore = after)
             files.forEach { fileWriter.restore(it.record.id, at = checkNotNull(note).record.updatedAt) }
             true

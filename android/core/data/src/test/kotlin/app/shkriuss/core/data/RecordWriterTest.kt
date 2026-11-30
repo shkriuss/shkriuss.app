@@ -225,6 +225,18 @@ class RecordWriterTest {
     }
 
     @Test
+    fun aRecordAtTheLastTimeIsRestoredAtThatTime() = runBlocking {
+        val note = createNote("Milk")
+        clock.nowMillis = RecordTimes.LAST_MILLIS
+        checkNotNull(notes.markDeleted(note.record.id))
+
+        val restored = notes.restore(note.record.id, at = RecordTimes.LAST_MILLIS)
+
+        assertEquals(RecordTimes.LAST_MILLIS, restored?.record?.updatedAt)
+        assertNull(restored?.record?.deletedAt)
+    }
+
+    @Test
     fun aTimeOutsideTheTimesARecordCanHoldIsRefusedAndWritesNothing() = runBlocking {
         val note = createNote("Milk")
         val reserved = notes.reserveId()

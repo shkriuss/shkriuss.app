@@ -202,7 +202,8 @@ class RecordWriter<T : Record<T>>(
      * Its new `updatedAt` is not before [notBefore]; or it is [at], if
      * that is given: the time of another record written in the same
      * transaction, never the clock's. [at] must be later than the
-     * record's last `updatedAt`, so that it still moves forward.
+     * record's last `updatedAt`, so that it still moves forward, unless it
+     * is the last time a record can hold, which a record keeps.
      *
      * Returns the restored record, or null if there is no record with [id]
      * or it is not deleted. Throws [IllegalArgumentException] if a time is
@@ -215,7 +216,9 @@ class RecordWriter<T : Record<T>>(
         require(notBefore == NO_TIME || at == NO_TIME) { "Either a time not to be before, or the time to write" }
         val current = dao.find(id)
         if (current == null || !current.record.isDeleted) return@withWriteTransaction null
-        require(at == NO_TIME || at > current.record.updatedAt) { "The time to write must be later than the record's last" }
+        require(at == NO_TIME || at > current.record.updatedAt || at == RecordTimes.LAST_MILLIS) {
+            "The time to write must be later than the record's last"
+        }
         val updatedAt = if (at == NO_TIME) nextUpdatedAt(current.record, notBefore) else at
         val fields = current.record.copy(updatedAt = updatedAt, deletedAt = null)
         write(current.withRecord(fields, nextChangeNumber()))

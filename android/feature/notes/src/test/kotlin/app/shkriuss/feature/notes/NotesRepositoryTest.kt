@@ -5,6 +5,7 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
@@ -148,6 +149,22 @@ class NotesRepositoryTest {
             assertNoteNotOlder(id, ticket, "the Undo of Remove, step $step")
             phone.clock.stepEachRead = 0
         }
+    }
+
+    @Test
+    fun undoBringsBackANoteWhoseFileHoldsTheLastTimeARecordCan() = runBlocking {
+        val id = phone.note("Trip", "Passport")
+        // A restore or sync can bring a file with the last time a record can hold.
+        val last = RecordTimes.LAST_MILLIS
+        val ticket = AttachmentEntity(RecordFields(repository.reserveFileId(), last, last, null), 0, id, "ticket.jpg", "image/jpeg", 10, key)
+        RecordWriter(phone.database, phone.database.attachments(), phone.clock, phone.ids).takeFromBackup(ticket)
+
+        assertTrue(repository.undo(checkNotNull(repository.deleteNote(id))))
+
+        assertNull(stored(id)?.record?.deletedAt)
+        assertEquals(last, storedFile(ticket.record.id)?.record?.updatedAt)
+        assertNull(storedFile(ticket.record.id)?.record?.deletedAt)
+        assertEquals(last, stored(id)?.record?.updatedAt)
     }
 
     private fun assertNoteNotOlder(noteId: String, fileId: String, what: String) {
