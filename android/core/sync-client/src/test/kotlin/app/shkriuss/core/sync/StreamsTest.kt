@@ -201,6 +201,22 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aStreamTheAppDoesNotWantYetIsNotFetchedUntilItDoes() = runBlocking {
+        val (_, tablet, id) = fileOnTheServer()
+        // As a file whose note has not come: the app shows it nowhere.
+        tablet.content.wantsStreams = { false }
+
+        assertEquals("nothing to fetch", emptyList<ListedStream>(), listed(tablet))
+        assertNull("no write of its bytes", tablet.client.writeStream(tablet.call(), id, 0))
+        assertFalse("no file waits", tablet.status().hasStreamsToMove)
+
+        tablet.content.wantsStreams = { true }
+        assertEquals(StreamWork.FETCH, listed(tablet).single().work)
+        tablet.moveStreams()
+        assertEquals(TestDevice.sha256(bytes), tablet.storedStreams()[id])
+    }
+
+    @Test
     fun chunksOnlyToDeleteAreWorkButNoFileToMove() = runBlocking {
         val (phone, _, id) = fileOnTheServer()
         clock.advanceBy(10)

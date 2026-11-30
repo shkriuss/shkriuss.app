@@ -1674,8 +1674,10 @@ cursor still moves past it.
 ### Fetching a file
 
 1. After a page, the app wants the stream of each file record that is
-   not deleted and whose stream is not on the phone. `streams` lists
-   them, each with its length, its hash and how many bytes are here.
+   not deleted, whose stream is not on the phone, and that the app
+   shows now (`wantsStream`): Notes waits for the file's note, so a
+   file that would show nowhere is not fetched. `streams` lists them,
+   each with its length, its hash and how many bytes are here.
 2. The Sync app fetches the missing chunks and writes them through
    `writeStream`, in order. A fetch that stops goes on where the
    bytes end.
@@ -2263,7 +2265,7 @@ The server, or whoever took over the Cloudflare account:
 | Adds a device of its own. | That device has no keys. It reads nothing, and seals nothing that a device takes. |
 | Lets a removed device stay. | Together they have what the removed device had. A new recovery key limits it to that. |
 | Keeps what it was asked to delete: old versions, chunks, everything. | **Does not fail.** It keeps ciphertext. With the words, it opens what it kept. |
-| Fills a phone's storage. | A device fetches only streams that a sealed record names, up to the named length, and keeps a stream only if its hash fits. A wrong stream is deleted and fetched again at most once a day. Pages and records have limits. |
+| Fills a phone's storage. | A device fetches only streams that a sealed record names, up to the named length, and keeps a stream only if its hash fits. A wrong stream is deleted and fetched again at most once a day. A file that the app shows nowhere, such as an old one handed out without its note, is not fetched. Pages and records have limits. |
 | Says "closed", "removed" or "your clock is wrong" when it is not so. | Sync stops and says why. No data on the phone changes. After "removed" the device has to join again. |
 | Names a recovery key that no device has. | Every app says that the server names a recovery key this phone does not know, and sends nothing. No data changes. The words are only ever typed into a data app's own screen. |
 | Hides from one device that a new recovery key was made. | **Does not fully fail.** That device goes on sealing with the old key until the user enters the new words there. A device with the new key shows which devices still wait. |

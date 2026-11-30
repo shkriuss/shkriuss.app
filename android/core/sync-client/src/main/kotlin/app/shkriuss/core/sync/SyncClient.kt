@@ -1059,7 +1059,8 @@ class SyncClient(
         if (here != stream.here || stream.recordDeleted) putStream(stream.copy(here = here, recordDeleted = false))
         if (here) return if (stream.onServer) null else StreamWork.SEND
         val wrongToday = stream.wrongAt != null && clock.nowMillis() - stream.wrongAt < DAY_MILLIS
-        return if (stream.hash != null && !wrongToday) StreamWork.FETCH else null
+        // A file that the app shows nowhere yet, such as one whose note has not come, waits: it is asked again at each look.
+        return if (stream.hash != null && !wrongToday && content.wantsStream(stream.fileId)) StreamWork.FETCH else null
     }
 
     /** Whether some stream has work now, and whether some has a file to send or fetch, not only chunks to delete. */

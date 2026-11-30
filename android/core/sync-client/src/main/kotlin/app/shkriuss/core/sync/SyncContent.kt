@@ -94,6 +94,17 @@ interface SyncContent {
     suspend fun removeStream(fileId: String)
 
     /**
+     * Whether the app wants the stream of the live file [fileId] fetched
+     * now. An app whose files belong to other records says no while that
+     * record is not here, or is deleted: a file that would show nowhere
+     * is not fetched, so a server that hands out old files without their
+     * records cannot fill the phone. Sync asks again at each look, so the
+     * stream is fetched once the record comes. Called inside sync's
+     * transaction.
+     */
+    suspend fun wantsStream(fileId: String): Boolean = true
+
+    /**
      * Called after each page that sync took, once its transaction is
      * written, outside it, and before [afterImport] for the last page. An
      * app whose state of this phone only follows its records, as the

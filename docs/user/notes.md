@@ -255,8 +255,8 @@ It works as [in Water](water.md#sync).
   change was saved if the note is still open then. So a note you leave
   open goes to your other phones within about 15 minutes.
 - A file can come before its note, or come later than its record. Until
-  its note is here, it shows nowhere. Until its file is here, its row
-  says "Not on this phone".
+  its note is here, it shows nowhere, and Sync does not fetch it. Until
+  its file is here, its row says "Not on this phone".
 - If another phone added a file to a note that you deleted here before
   that phone saw it, the file goes too, once the note is deleted for
   good. If that phone then changed the note, before it saw your

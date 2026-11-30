@@ -545,6 +545,24 @@ class NotesSyncContentTest {
     }
 
     @Test
+    fun aFilesStreamIsWantedOnlyWhileItsNoteIsHereAndNotDeleted() = runBlocking<Unit> {
+        val tablet = syncingPhone()
+        val id = tablet.notes.note("Trip")
+        val file = tablet.notes.add(id, picked("ticket.jpg", 1_000)).single().copy(changeNumber = 0)
+        val phone = syncingPhone()
+        val content = phone.notes.services.syncContent
+
+        phone.takeOne(file)
+        assertFalse("its note has not come: it shows nowhere, so it is not fetched", content.wantsStream(file.record.id))
+        phone.takeOne(checkNotNull(tablet.notes.database.notes().find(id)).copy(changeNumber = 0))
+        assertTrue(content.wantsStream(file.record.id))
+        phone.notes.clock.advanceBy(60_000)
+        phone.repository.wipe(checkNotNull(phone.repository.deleteNote(id)))
+        assertFalse("its note is deleted", content.wantsStream(file.record.id))
+        assertFalse("no such file", content.wantsStream("6f0c2b8e-7a5d-4c3e-9b1a-2d4e6f8a0c1e"))
+    }
+
+    @Test
     fun theChangesOfBothTablesComeLowestChangeNumberFirstAndEachRecordSaysWhatItIs() = runBlocking<Unit> {
         val phone = syncingPhone()
         val first = phone.notes.note("Trip")

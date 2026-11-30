@@ -737,9 +737,13 @@ is off at first. Notes is the first app that syncs files.
    the later edit wins as a whole. Two phones that edit one note at the
    same time keep one of the two texts. **Pin** is part of the note, so
    it goes to every phone.
-5. Records may arrive in any order. A file whose note has not come yet
-   shows nowhere. Its stream is fetched as any other, and the file shows
-   once its note comes.
+5. Records may arrive in any order. A file whose note has not come yet,
+   or whose note is deleted, shows nowhere, and its stream is not
+   fetched: so a server that hands out old files without their notes
+   cannot fill the phone with files that no screen shows. The stream is
+   fetched once the note is here and not deleted, and the file shows
+   then. A note is sent before its file, so this is rarely a wait. The
+   owner decided it (point 23).
 6. Sync can bring more than 5,000 notes, more than 20 files in a note,
    or more than 1 GB of files, as a restore can
    ([Limits and defaults](#limits-and-defaults)).
@@ -1042,7 +1046,7 @@ For the screens, ten more:
     very many very long notes do not use up its memory
     ([Notes](#notes), point 3).
 
-For sync, seven more:
+For sync, eight more:
 
 16. **A file of a deleted note**: once the note is deleted and wiped,
     each of its files that is not deleted and is older than the note is
@@ -1074,6 +1078,9 @@ For sync, seven more:
     not counted as wrong, and it is not fetched again from the start the
     next day ([If something goes wrong](#if-something-goes-wrong),
     point 3).
+23. **A file whose note is not here** is not fetched until its note is
+    here and not deleted, so a server cannot fill a new phone with old
+    files that show nowhere ([What syncs](#what-syncs), point 5).
 
 ## Assumptions
 
@@ -1107,8 +1114,8 @@ Choices this page made without a decision by the owner on that point.
 12. The wiped form keeps a file's `noteId`, a random ID and no content.
 13. A fixed binary content. The type names are the table names.
 14. The words of every screen, dialog and snackbar.
-15. A file whose note has not come is fetched as any other, and shows
-    nowhere until its note comes.
+15. A file whose note has not come shows nowhere until its note comes.
+    Its stream waits for the note too (decided by the owner, point 23).
 16. A file whose stream has not come keeps the row "Not on this phone"
     with **Remove**, which removes it on every phone.
 17. "Files wait for Wi-Fi." comes after the lines of what stops sync and

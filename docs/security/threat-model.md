@@ -484,7 +484,9 @@ What stops it:
    record does not come back on a device that holds its marker.
 5. A device fetches only a file that a sealed record names, up to the
    length that record gives, and keeps it only if its hash fits. So
-   the server cannot fill a phone with bytes that never open.
+   the server cannot fill a phone with bytes that never open. A file
+   that would show nowhere, such as an old one handed out without its
+   note, is not fetched until its note is there.
 6. A device joins only with a statement signed by a key that comes
    from the recovery key, and a one-time code. A device that the
    server adds by itself has no keys.

@@ -146,6 +146,18 @@ class NotesSyncContent(
     override suspend fun removeStream(fileId: String) = repository.removeStreamOfDeleted(fileId)
 
     /**
+     * Only the stream of a file whose note is here and not deleted is
+     * fetched: a file shows nowhere else, so a server that hands out old
+     * files without their notes cannot fill the phone (spec, "Sync", what
+     * syncs, point 5). The note is sent before its file, so a file
+     * usually finds it here.
+     */
+    override suspend fun wantsStream(fileId: String): Boolean {
+        val file = database.attachments().find(fileId) ?: return false
+        return database.notes().find(file.noteId)?.record?.isDeleted == false
+    }
+
+    /**
      * After a page is written: if it wiped a record here, or deleted files
      * with their note, the streams that no record needs go, and the
      * write-ahead file is checkpointed. It never throws, as
