@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every word of the section Sync in the Settings of a data app
+    (docs/apps/water/spec.md, "Sync"), the same in every app that syncs.
+    Where %1$s is the app's name, the app gives it, such as "Water".
+-->
+<resources>
+    <string name="appsync_section">Sync</string>
+    <string name="appsync_switch">Sync with your server</string>
+    <string name="appsync_open_sync">Open Sync</string>
+    <!-- %1$s is the app's name. -->
+    <string name="appsync_install">Install the Sync app to sync %1$s.</string>
+    <!-- %1$s is the app's name. -->
+    <string name="appsync_update_both">Update both apps, %1$s and Sync.</string>
+    <string name="appsync_not_running">Sync is not running. Open Sync once.</string>
+    <!-- %1$s is the app's name. -->
+    <string name="appsync_keys_not_now">%1$s cannot use its keys now.</string>
+    <string name="appsync_not_joined">Sync has not joined a server. Open Sync to join one.</string>
+    <!-- %1$s is the app's name, twice. -->
+    <string name="appsync_other_key">%1$s has another recovery key than your server, so nothing of %1$s syncs.</string>
+    <!-- %1$s is the app's name, twice. -->
+    <string name="appsync_update_app">Another phone has a newer %1$s. Update %1$s.</string>
+    <!-- %1$s is the app's name. -->
+    <string name="appsync_enter_new_key">The server names a newer recovery key. Enter it in %1$s.</string>
+    <string name="appsync_update_sync">Update the Sync app.</string>
+    <string name="appsync_update_server">Update your server.</string>
+    <!-- %1$s is how far off the clock is, such as "7 minutes". -->
+    <string name="appsync_clock_off">This phone\'s clock is off by %1$s. Set the time in Android\'s settings.</string>
+    <string name="appsync_fault">Sync has a fault: the server refused a request. Open Sync.</string>
+    <!-- %1$s is 00:00 UTC on the phone's clock, such as 04:00. -->
+    <string name="appsync_day_limit">The server\'s limit for today is used. Sync goes on at %1$s.</string>
+    <string name="appsync_full">The server is full. Changes wait on this phone.</string>
+    <string name="appsync_cannot_reach">Could not reach the server. Sync tries again later.</string>
+    <string name="appsync_comparing">Comparing everything.</string>
+    <string name="appsync_has_changes">Has changes to send.</string>
+    <!-- %1$s is when, such as "today at 14:05", "yesterday at 09:10" or "on Mon, 16 Nov". -->
+    <string name="appsync_synced">Synced %1$s.</string>
+    <string name="appsync_not_synced">Not synced yet.</string>
+    <string name="appsync_today_at">today at %1$s</string>
+    <string name="appsync_yesterday_at">yesterday at %1$s</string>
+    <string name="appsync_on_day">on %1$s</string>
+    <plurals name="appsync_minutes">
+        <item quantity="one">%s minute</item>
+        <item quantity="other">%s minutes</item>
+    </plurals>
+    <plurals name="appsync_hours">
+        <item quantity="one">%s hour</item>
+        <item quantity="other">%s hours</item>
+    </plurals>
+    <plurals name="appsync_days">
+        <item quantity="one">%s day</item>
+        <item quantity="other">%s days</item>
+    </plurals>
+</resources>

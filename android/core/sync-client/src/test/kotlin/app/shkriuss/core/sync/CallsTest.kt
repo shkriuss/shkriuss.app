@@ -152,6 +152,23 @@ class CallsTest : SyncTest() {
     }
 
     @Test
+    fun afterEachPageThatWasTakenTheAppFollowsIt() = runBlocking {
+        val tablet = device("tablet")
+        val phone = device("phone")
+        repeat(3) { tablet.addItem("Item $it") }
+        tablet.runUntilQuiet()
+        val before = phone.content.afterPages
+
+        assertEquals("three pages", 3, phone.fetchAll(most = 1))
+        assertEquals("once for each page", before + 3, phone.content.afterPages)
+
+        // A page that does not check is dropped: nothing was written, so there is nothing to follow.
+        val page = server.fetch(LISTS.value, phone.deviceId, 0, 0, phone.epoch, 1)
+        assertEquals(ImportResult.Dropped, phone.client.import(phone.call(), page))
+        assertEquals(before + 3, phone.content.afterPages)
+    }
+
+    @Test
     fun aStopBeforeTheAlarmsAreSetAgainIsFinishedByTheNextCall() = runBlocking {
         val tablet = device("tablet")
         val phone = device("phone")

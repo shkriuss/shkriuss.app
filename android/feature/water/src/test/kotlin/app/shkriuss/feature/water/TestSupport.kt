@@ -1,11 +1,9 @@
 package app.shkriuss.feature.water
 
 import android.content.Context
-import android.content.Intent
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.platform.app.InstrumentationRegistry
-import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
 import app.shkriuss.feature.water.data.WaterDatabase
@@ -15,7 +13,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
@@ -141,46 +138,4 @@ internal fun WaterDatabase.refuseReadsOf(table: String) = runBlocking {
 /** Waits up to five seconds for a state that [condition] accepts, and returns it. */
 internal fun <T> StateFlow<T>.await(condition: (T) -> Boolean): T = runBlocking {
     withTimeout(5_000) { first(condition) }
-}
-
-/** A Sync app that a test controls: whether it passes the check, what it answers to `state`, and the pokes it got. */
-internal class FakeSyncApp(
-    var passes: Boolean = false,
-    var answer: SyncAppAnswer = SyncAppAnswer.NotInstalled,
-) : SyncApp {
-    /** How many pokes it got. */
-    val pokes = AtomicInteger()
-
-    /** What **Open Sync** gets while it passes. */
-    val opens: Intent = Intent("open.sync")
-
-    /** Runs before each check of the Sync app, so that a test can hold a read there. */
-    @Volatile
-    var beforePasses: () -> Unit = {}
-
-    /** Runs before each question for `state`, so that a test can hold the Sync app's answer. */
-    @Volatile
-    var beforeState: () -> Unit = {}
-
-    /** Runs before each poke, so that a test can hold a write there. */
-    @Volatile
-    var beforePoke: () -> Unit = {}
-
-    override fun passes(): Boolean {
-        beforePasses()
-        return passes
-    }
-
-    override fun state(): SyncAppAnswer {
-        beforeState()
-        return answer
-    }
-
-    override fun poke(): Boolean {
-        beforePoke()
-        pokes.incrementAndGet()
-        return passes
-    }
-
-    override fun openIntent(): Intent? = if (passes) opens else null
 }

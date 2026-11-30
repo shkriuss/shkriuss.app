@@ -26,6 +26,13 @@ data class ReminderChange(
     /** The reminders it happened to. */
     val ids: List<String>,
 ) {
+    /**
+     * True if the change pokes the Sync app: every write of Reminders' own,
+     * a restore too, but not what sync itself took
+     * (docs/apps/reminders/spec.md, "Pokes").
+     */
+    val pokesSync: Boolean get() = kind != Kind.SYNCED
+
     /** The writes of docs/apps/reminders/spec.md, "The rule", the table of changes. */
     enum class Kind {
         /** A new reminder. It counts from the minute it was saved. */
@@ -45,6 +52,15 @@ data class ReminderChange(
 
         /** Taken from a backup. It counts from the moment of the restore: no snooze, and its notification goes. */
         RESTORED,
+
+        /**
+         * Taken from sync, from another phone: new here, back after a
+         * delete, a new date, time or repeat, or deleted. It counts from
+         * the moment this phone took it, with no snooze, or it is gone. Its
+         * notification goes either way. Sync itself wrote it, so the Sync
+         * app is not poked.
+         */
+        SYNCED,
     }
 }
 
@@ -82,6 +98,15 @@ class RemindersRepository(
     private val book: ReminderBook,
     private val turns: Mutex = Mutex(),
     private val work: CoroutineContext = Dispatchers.IO,
+    /**
+     * Runs while a write of the app's own still holds [turns], right after
+     * it moved the entries of the reminders it names: a new reminder, a
+     * new date, time or repeat, a delete, **Undo**, **Delete all** or a
+     * restore. Sync forgets there what it kept of them, before any step
+     * after a page can take the lock (docs/apps/reminders/spec.md, "Every
+     * phone reminds", point 4).
+     */
+    private val entriesMoved: (ids: Collection<String>) -> Unit = {},
     private val onChange: suspend (ReminderChange) -> Unit = {},
 ) {
     private val reminders = database.reminders()
@@ -197,7 +222,12 @@ class RemindersRepository(
         val deleted = database.withWriteTransaction { ids.distinct().mapNotNull { writer.markDeleted(it) } }
         if (deleted.isEmpty()) return emptyList()
         val deletedIds = deleted.map { it.record.id }
-        withContext(work) { turns.withLock { book.remove(deletedIds) } }
+        withContext(work) {
+            turns.withLock {
+                book.remove(deletedIds)
+                entriesMoved(deletedIds)
+            }
+        }
         onChange(ReminderChange(ReminderChange.Kind.DELETED, deletedIds))
         return deleted.map(::reminderOf)
     }
@@ -225,6 +255,7 @@ class RemindersRepository(
                         .mapNotNull { writer.markDeleted(it.record.id) }
                 }
                 book.remove(marked.map { it.record.id })
+                entriesMoved(marked.map { it.record.id })
                 marked
             }
         }
@@ -273,15 +304,53 @@ class RemindersRepository(
             withContext(work) {
                 turns.withLock {
                     book.update(ids) { id, _ -> if (id in live) ReminderEntry(mark = now.currentMinute) else ReminderEntry() }
+                    entriesMoved(ids)
                 }
             }
         }
         onChange(ReminderChange(ReminderChange.Kind.RESTORED, ids))
     }
 
+    /**
+     * Runs after each page of a fetch of sync, and after its last page,
+     * with the reminders that the entries must follow, [taken], as sync
+     * took them (docs/apps/reminders/spec.md, "Every phone reminds"). Sync
+     * wrote them past this repository. Each is followed only if it is
+     * still stored as it came ([SyncedReminder.isStoredAsItCame]), read
+     * while it holds [turns], so that no write of the app's own, no
+     * handler and no press comes between the check and the entries. One
+     * that counts from now gets the current minute of [now] as its mark:
+     * its snooze ends, and its notification goes. One that came deleted
+     * loses its entries, as a delete does. [written] runs once the entries
+     * are written. Then the notifications follow, also when sync took none.
+     * Like every write here, it runs to its end once it has begun; a read
+     * of the database that fails stops it before any entry is written.
+     */
+    suspend fun afterSync(taken: List<SyncedReminder>, now: ClockReading = time.reading(), written: () -> Unit = {}) =
+        withContext(NonCancellable) { afterSyncWhole(taken.distinctBy { it.id }, now, written) }
+
+    private suspend fun afterSyncWhole(taken: List<SyncedReminder>, now: ClockReading, written: () -> Unit) {
+        val ids = withContext(work) {
+            turns.withLock {
+                val still = taken.filter { it.isStoredAsItCame(reminders.find(it.id)) }
+                val counting = still.filter { !it.row.record.isDeleted && it.countsFromNow }.mapTo(HashSet()) { it.id }
+                val ids = still.filter { it.id in counting || it.row.record.isDeleted }.map { it.id }
+                if (ids.isNotEmpty()) {
+                    book.update(ids) { id, _ -> if (id in counting) ReminderEntry(mark = now.currentMinute) else ReminderEntry() }
+                }
+                written()
+                ids
+            }
+        }
+        onChange(ReminderChange(ReminderChange.Kind.SYNCED, ids))
+    }
+
     /** The reminders [ids] count from the current minute of [now]: that is their mark, with no snooze and nothing on screen. */
     private suspend fun countFrom(now: ClockReading, ids: List<String>) = withContext(work) {
-        turns.withLock { book.update(ids) { _, _ -> ReminderEntry(mark = now.currentMinute) } }
+        turns.withLock {
+            book.update(ids) { _, _ -> ReminderEntry(mark = now.currentMinute) }
+            entriesMoved(ids)
+        }
     }
 
     private fun requireStored(title: String?, schedule: Schedule) {

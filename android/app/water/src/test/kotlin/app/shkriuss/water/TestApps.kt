@@ -6,6 +6,7 @@ import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyHost
 import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.SyncApp
 import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.testing.AppLockOnForTests
 import app.shkriuss.core.testing.LockedAppForTests
@@ -15,7 +16,6 @@ import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.UnlockedAppForTests
 import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
-import app.shkriuss.feature.water.SyncApp
 import app.shkriuss.feature.water.WaterHost
 import app.shkriuss.feature.water.WaterReminders
 import app.shkriuss.feature.water.WaterServices

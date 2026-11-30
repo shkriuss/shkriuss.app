@@ -12,22 +12,37 @@ import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
+import app.shkriuss.core.sync.SyncSectionContent
+import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.reminders.BackupViewModel
 import app.shkriuss.feature.reminders.R
 
 /**
  * Settings (docs/apps/reminders/spec.md, "As in Water", Settings screen):
  * one column of items under section headers. Reminders has no settings of
- * its own: the snooze is fixed. It shows only Backup and Security
+ * its own: the snooze is fixed. It shows only Backup, Sync
+ * ([SyncSectionContent] of `core/sync-client`) and Security
  * ([BackupAndSecuritySections]), whose rows start [firstNeed], and About,
  * with [versionName], the version name of the installed app, such as
  * `1.0.0`, and Licences, which [onLicences] opens.
  */
 @Composable
-internal fun SettingsContent(backup: BackupViewModel, firstNeed: RecoveryKeyFirstNeedState, versionName: String, onLicences: () -> Unit) {
+internal fun SettingsContent(
+    backup: BackupViewModel,
+    sync: SyncSectionViewModel,
+    firstNeed: RecoveryKeyFirstNeedState,
+    versionName: String,
+    onLicences: () -> Unit,
+) {
     val keys by backup.state.collectAsState()
+    val syncSection by sync.state.collectAsState()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.reminders_settings)) }, scrollable = true) {
-        BackupAndSecuritySections(keys, firstNeed)
+        // The three sections show together, so that none comes in above a row a finger is on.
+        if (syncSection.loaded) {
+            BackupAndSecuritySections(keys, firstNeed) {
+                SyncSectionContent(syncSection, sync, firstNeed, stringResource(R.string.reminders_sync_app_name))
+            }
+        }
 
         ShkSectionHeader(stringResource(R.string.reminders_section_about))
         ShkListItem(headline = stringResource(R.string.reminders_version), supportingText = versionName)

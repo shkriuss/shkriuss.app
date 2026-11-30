@@ -4,12 +4,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.water.BackupViewModel
 import app.shkriuss.feature.water.DayViewModel
 import app.shkriuss.feature.water.HistoryViewModel
 import app.shkriuss.feature.water.RemindersViewModel
 import app.shkriuss.feature.water.SettingsViewModel
-import app.shkriuss.feature.water.SyncViewModel
 import app.shkriuss.feature.water.WaterServices
 
 /**
@@ -30,7 +30,7 @@ class WaterModels(owner: ViewModelStoreOwner, services: WaterServices) {
             initializer { SettingsViewModel(services.repository, date) }
             initializer { RemindersViewModel(services.repository, services.reminders, date) }
             initializer { BackupViewModel(services.backups) }
-            initializer { SyncViewModel(services.sync, services.time) }
+            initializer { SyncSectionViewModel(services.sync) }
         },
     )
 
@@ -61,7 +61,7 @@ class WaterModels(owner: ViewModelStoreOwner, services: WaterServices) {
     val backup: BackupViewModel = provider[BackupViewModel::class.java]
 
     /** The section "Sync" of Settings. */
-    val sync: SyncViewModel = provider[SyncViewModel::class.java]
+    val sync: SyncSectionViewModel = provider[SyncSectionViewModel::class.java]
 
     /**
      * Today's date is read again, so every screen moves to the new day if

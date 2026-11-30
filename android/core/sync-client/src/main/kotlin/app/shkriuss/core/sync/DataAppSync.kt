@@ -1,18 +1,16 @@
-package app.shkriuss.feature.water
+package app.shkriuss.core.sync
 
 import android.content.Context
 import android.content.Intent
 import android.database.SQLException
+import app.shkriuss.core.data.Clock
 import app.shkriuss.core.security.SyncAppCheck
 import app.shkriuss.core.security.syncAppCheck
 import app.shkriuss.core.security.syncAppLaunchIntent
-import app.shkriuss.core.sync.SendBlock
-import app.shkriuss.core.sync.SyncAppAnswer
-import app.shkriuss.core.sync.SyncAppCalls
-import app.shkriuss.core.sync.SyncAppState
-import app.shkriuss.core.sync.SyncClient
-import app.shkriuss.core.sync.SyncLook
-import app.shkriuss.core.sync.SyncStop
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -21,7 +19,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The line under the switch "Sync with your server", the first that applies (docs/apps/water/spec.md, "The line"). */
+/**
+ * The line under the switch "Sync with your server", the first that
+ * applies (docs/apps/water/spec.md, "The line"). Its words name the app
+ * the section is in, such as Water, as the words of each case below do.
+ */
 sealed interface SyncLine {
     /** "Install the Sync app to sync Water." */
     data object InstallSync : SyncLine
@@ -42,7 +44,7 @@ sealed interface SyncLine {
     data object OtherKey : SyncLine
 
     /** "Another phone has a newer Water. Update Water." */
-    data object UpdateWater : SyncLine
+    data object UpdateApp : SyncLine
 
     /** "The server names a newer recovery key. Enter it in Water." */
     data object EnterNewKey : SyncLine
@@ -74,7 +76,7 @@ sealed interface SyncLine {
     /** "Has changes to send." */
     data object HasChanges : SyncLine
 
-    /** "Synced today at 14:05.": when a run last ended well for Water. */
+    /** "Synced today at 14:05.": when a run last ended well for the app. */
     data class Synced(val atMillis: Long) : SyncLine
 
     /** "Not synced yet." */
@@ -84,9 +86,9 @@ sealed interface SyncLine {
 /** What the Sync section shows: whether sync is on, its line while it is, and whether **Open Sync** shows. */
 data class SyncNow(val isOn: Boolean, val line: SyncLine?, val canOpenSync: Boolean)
 
-/** What Water asks of the Sync app. Android's part; tests pass their own. */
+/** What a data app asks of the Sync app. Android's part; tests pass their own. */
 interface SyncApp {
-    /** True if the Sync app of Water's build kind is installed and passes the check of the suite. */
+    /** True if the Sync app of the data app's build kind is installed and passes the check of the suite. */
     fun passes(): Boolean
 
     /** What it says to `state`. */
@@ -100,25 +102,32 @@ interface SyncApp {
 }
 
 /**
- * Sync in Water (docs/apps/water/spec.md, "Sync"): the switch, the line
- * under it, and the pokes. The calls of the Sync app go to the courier
- * provider, which answers through the same [client].
+ * Sync in a data app (docs/apps/water/spec.md, "Sync", which every app
+ * that syncs follows): the switch, the line under it, and the pokes. The
+ * calls of the Sync app go to the courier provider, which answers through
+ * the same [client]. Every app that syncs has one, and its Settings shows
+ * it with [SyncSectionContent].
  *
- * [poke] runs after each write of Water's own that changed something, off
- * the main thread, and nothing waits for it. What sync itself writes is
- * not poked: it comes in past the repository.
+ * [poke] runs after each write of the app's own that changed something,
+ * off the main thread, and nothing waits for it. What sync itself writes
+ * is not poked: it comes in past the app's repository.
+ *
+ * [clock] and [zone] give the phone's clock and time zone, in which the
+ * line's times show.
  */
-class WaterSync(
+class DataAppSync(
     private val client: SyncClient,
     private val app: SyncApp,
     private val scope: CoroutineScope,
     private val work: CoroutineContext,
+    private val clock: Clock,
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) {
     /**
      * What the Sync section shows now. It asks the package manager and,
      * with [withLine], the Sync app, so it runs on [work]. Without
      * [withLine] it reads only what is on this phone, quickly, and gives
-     * no line. Null if Water's database cannot be read now: the section
+     * no line. Null if the app's database cannot be read now: the section
      * keeps what it showed.
      */
     suspend fun now(withLine: Boolean = true): SyncNow? = withContext(work) {
@@ -136,7 +145,7 @@ class WaterSync(
     private val writes = Any()
 
     /**
-     * [setOn] in Water's own [scope], once the writes that this started
+     * [setOn] in the app's own [scope], once the writes that this started
      * before have ended: so taps are written in the order they were made,
      * and a tap is written even when the screen is left at once (spec, "On
      * and off", point 7).
@@ -178,6 +187,12 @@ class WaterSync(
     /** The intent that opens the Sync app, checked again now, or null: then nothing opens. */
     suspend fun openSyncIntent(): Intent? = withContext(work) { app.openIntent() }
 
+    /** Today, on the phone's clock: for "today" and "yesterday" in the line. */
+    fun today(): LocalDate = local(clock.nowMillis()).toLocalDate()
+
+    /** The moment [millis], in milliseconds since 1970, on the phone's clock. */
+    fun local(millis: Long): LocalDateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), zone())
+
     private fun lineOf(look: SyncLook, answer: SyncAppAnswer): SyncLine = when (answer) {
         SyncAppAnswer.NotInstalled -> SyncLine.InstallSync
         SyncAppAnswer.UpdateBoth -> SyncLine.UpdateBoth
@@ -189,7 +204,7 @@ class WaterSync(
         !look.canSyncNow -> SyncLine.KeysNotNow
         !state.joined -> SyncLine.NotJoined
         look.otherKey -> SyncLine.OtherKey
-        look.stop == SendBlock.UPDATE_THE_APP -> SyncLine.UpdateWater
+        look.stop == SendBlock.UPDATE_THE_APP -> SyncLine.UpdateApp
         look.stop == SendBlock.ENTER_THE_NEW_RECOVERY_KEY -> SyncLine.EnterNewKey
         else -> stopLineOf(state) ?: when {
             look.comparing -> SyncLine.Comparing

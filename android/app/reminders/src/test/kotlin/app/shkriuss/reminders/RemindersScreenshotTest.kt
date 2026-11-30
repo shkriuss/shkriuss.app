@@ -15,6 +15,9 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.feature.reminders.R
 import app.shkriuss.feature.reminders.RemindersAlarms
@@ -25,7 +28,9 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -36,6 +41,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.security.R as SecurityR
+import app.shkriuss.core.sync.R as SyncR
 
 /**
  * Screenshots of every screen, sheet and dialog of Reminders
@@ -289,6 +295,33 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("SettingsSetupNotFinished", config)
     }
 
+    // Sync.
+
+    @Test
+    fun settingsWithSyncOn() {
+        syncOn(SyncAppAnswer.Answered(SyncAppState(true, THE_TIME.minusHours(2).toInstant(ZoneOffset.UTC).toEpochMilli(), SyncStop.NONE, 0, false)))
+        openSettings()
+        compose.waitForText(words(SyncR.string.appsync_synced, "today at 07:30"))
+        compose.captureWholeScreen("SettingsSyncOn", config)
+    }
+
+    @Test
+    fun settingsWithSyncOnAndNoSyncApp() {
+        syncOn(SyncAppAnswer.NotInstalled, passes = false)
+        openSettings()
+        compose.waitForText(words(SyncR.string.appsync_install, "Reminders"))
+        compose.captureWholeScreen("SettingsSyncNoSyncApp", config)
+    }
+
+    @Test
+    @Config(application = NewRemindersApp::class)
+    fun theDialogWhenTheRecoveryKeyIsFirstNeededForSync() {
+        openSettings()
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SecurityR.string.sec_first_need_sync_text))
+        captureWindows("FirstNeedSync")
+    }
+
     /** With the owner's sentence about a recovery key made in another app. */
     @Test
     @Config(application = NewRemindersApp::class)
@@ -398,6 +431,13 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         use24HourClock()
         scenario = ActivityScenario.launch(RemindersActivity::class.java)
         compose.waitForText(ready)
+    }
+
+    /** Sync is on in Reminders, and the Sync app [passes] the check and answers [answer]. */
+    private fun syncOn(answer: SyncAppAnswer, passes: Boolean = true) {
+        testApp.test.syncApp.answer = answer
+        testApp.test.syncApp.passes = passes
+        runBlocking { testApp.test.services.sync.setOn(true) }
     }
 
     /** The reminders of the spec's examples, and three more, so that every kind of row shows. */

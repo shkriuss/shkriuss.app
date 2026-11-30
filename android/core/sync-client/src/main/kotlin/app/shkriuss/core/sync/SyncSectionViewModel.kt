@@ -1,4 +1,4 @@
-package app.shkriuss.feature.water
+package app.shkriuss.core.sync
 
 import android.content.Intent
 import androidx.lifecycle.ViewModel
@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What the section "Sync" of Settings shows (docs/apps/water/spec.md, "Settings screen" and "Sync"). */
+/** What the section "Sync" of a data app's Settings shows (docs/apps/water/spec.md, "Settings screen" and "Sync"). */
 data class SyncSection(
     /** False until the first read of this phone's own state is in. The section shows nothing until then. */
     val loaded: Boolean = false,
@@ -26,18 +26,19 @@ data class SyncSection(
     val canOpenSync: Boolean = false,
     /** The phone's date when the line was read, for "today" and "yesterday". */
     val today: LocalDate? = null,
-    /** The time that the line names, on the phone's clock when it was read: when Water last synced, or when a wait ends. */
+    /** The time that the line names, on the phone's clock when it was read: when the app last synced, or when a wait ends. */
     val lineTime: LocalDateTime? = null,
 )
 
 /**
- * The ViewModel of the section "Sync" of Settings. The screen calls
+ * The ViewModel of the section "Sync" of a data app's Settings, the same
+ * in every app that syncs. The screen calls
  * [refresh] each time it comes to the front, which is also the way back
  * from the Sync app. Turning sync on goes through the first-need dialog of
  * `core/security`, which calls [keysAreThere] once the app has its keys
  * from a recovery key, at once when it has them already.
  *
- * Each change of the switch is written in Water's own scope, once the one
+ * Each change of the switch is written in the app's own scope, once the one
  * before it has ended, and the section is read again after it, so the last
  * tap is the value stored and shown. Leaving the screen does not stop a
  * write. A read that a tap overtakes changes nothing: the switch keeps the
@@ -46,9 +47,8 @@ data class SyncSection(
  * A read has two steps: what is on this phone, at once, and then the line,
  * which waits for the Sync app's answer.
  */
-class SyncViewModel(
-    private val sync: WaterSync,
-    private val time: WaterTime,
+class SyncSectionViewModel(
+    private val sync: DataAppSync,
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
     private val screen = MutableStateFlow(SyncSection())
@@ -103,11 +103,11 @@ class SyncViewModel(
         val now = sync.now() ?: return
         if (changes != startedAt) return
         val lineTime = when (val line = now.line) {
-            is SyncLine.Synced -> time.local(line.atMillis)
-            is SyncLine.DayLimit -> time.local(line.untilMillis)
+            is SyncLine.Synced -> sync.local(line.atMillis)
+            is SyncLine.DayLimit -> sync.local(line.untilMillis)
             else -> null
         }
-        screen.value = SyncSection(true, now.isOn, now.line, now.canOpenSync, time.today(), lineTime)
+        screen.value = SyncSection(true, now.isOn, now.line, now.canOpenSync, sync.today(), lineTime)
     }
 
     private fun inOrder(step: suspend () -> Unit) {

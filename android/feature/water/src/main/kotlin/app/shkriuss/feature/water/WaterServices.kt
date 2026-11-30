@@ -9,7 +9,10 @@ import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.notify.Notify
+import app.shkriuss.core.sync.AndroidSyncApp
 import app.shkriuss.core.sync.CourierAnswers
+import app.shkriuss.core.sync.DataAppSync
+import app.shkriuss.core.sync.SyncApp
 import app.shkriuss.core.sync.SyncClient
 import app.shkriuss.core.sync.SyncKeys
 import app.shkriuss.feature.water.data.WaterDatabase
@@ -107,7 +110,7 @@ class WaterServices(
     val courier: CourierAnswers = CourierAnswers(syncClient)
 
     /** The Sync section of Settings, and the pokes. */
-    val sync: WaterSync = WaterSync(syncClient, syncApp, scope, work)
+    val sync: DataAppSync = DataAppSync(syncClient, syncApp, scope, work, clock, zone)
 
     /**
      * Call once in the app class's `onCreate`. It calls `Backups.start()`,

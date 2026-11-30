@@ -2,7 +2,9 @@
 
 Reminders shows a notification with your title at the time you set:
 once, or again every day, week, month or year. Everything stays on your
-phone, with no account and no network.
+phone, with no account and no network. If you turn on sync, the Sync app
+carries your reminders, locked with your recovery key, to your own server
+and your other phones.
 
 What happens to reminders of every app after a restart, in Private
 Space and in another profile is in
@@ -26,7 +28,8 @@ Reminders needs Android 15 or newer.
 2. Tap **Add a reminder** to make your first one.
 
 Reminders asks for your recovery key only when something needs it: a
-backup, a restore or the app lock ([Your recovery key](recovery-key.md)).
+backup, a restore, the app lock or sync
+([Your recovery key](recovery-key.md)).
 
 Reminders has three places, in a bar along the bottom of the screen:
 **Upcoming**, **Past** and **Settings**. On a tablet, or a phone on its
@@ -125,6 +128,9 @@ Reminders has no settings of its own. The snooze is always 10 minutes.
 
 **Backup**: **Make a backup** and **Restore a backup**
 ([Back up and restore](#back-up-and-restore)).
+
+**Sync**: **Sync with your server**, and **Open Sync**
+([Sync](#sync)).
 
 **Security**: **Recovery key** and **App lock**
 ([The recovery key and the app lock](#the-recovery-key-and-the-app-lock)).
@@ -251,6 +257,41 @@ and days of the week, and the deleted ones, marked as deleted. Not in
 it: the app lock and its settings, what this phone remembers of each
 reminder, such as a snooze, and your recovery key.
 
+## Sync
+
+Sync keeps Reminders the same on your phones, through a sync server of
+your own and the Sync app of shkriuss.app. The Sync app is not released
+yet. It works as [in Water](water.md#sync).
+
+1. Install the Sync app, open it and join your server.
+2. In Reminders, open **Settings** and turn on **Sync with your
+   server**. If Reminders has no recovery key yet, it asks you to create
+   one or to enter your 24 words first. Every phone that syncs needs the
+   same 24 words.
+3. Do the same on your other phones.
+
+- Your reminders sync, deleted ones too, with their titles. Reminders
+  locks each one with your recovery key before the Sync app takes it.
+  The server never sees a title or a time. It can see how long each
+  title is, and when a reminder changes, as
+  [Privacy](privacy.md#sync-later) says.
+- Every phone with Reminders shows each reminder. **Done** or **Snooze
+  10 min** on one phone does nothing on the others: the reminder still
+  shows there. To keep one phone quiet, turn off Reminders'
+  notifications on that phone in Android's settings.
+- A reminder that comes from another phone counts from the moment this
+  phone gets it. If its time has already passed by then, it does not
+  show on this phone. A reminder you set on your tablet for two
+  minutes from now may come to your phone too late to show there.
+- A new date, time or repeat from another phone ends a snooze on this
+  phone, as a change you make here does. A new title alone changes
+  nothing more.
+- The line under the switch, **Open Sync**, turning sync off, and a
+  recovery key that is not your server's work as
+  [in Water](water.md#sync), with "Reminders" for "Water".
+- Reminders itself still has no network permission. The Sync app moves
+  what syncs.
+
 ## The recovery key and the app lock
 
 - **Recovery key** opens the security screen. Create your 24 words
@@ -299,7 +340,8 @@ reaches only the one file you pick. The details are in
 
 Everything Reminders stores stays on your phone, in Reminders' own
 storage. It sends nothing over the network, has no account and tracks
-nothing. What it stores, file by file, and what can leave the phone, is
+nothing. With sync on, it hands your reminders, locked with your
+recovery key, to the Sync app ([Sync](#sync)). What it stores, file by file, and what can leave the phone, is
 in the
 [data inventory](../security/data-inventory.md#reminders-appshkriussreminders).
 
@@ -309,7 +351,10 @@ too, marked as deleted.
 
 To delete everything: in Android's Settings, open **Apps**, then
 **Reminders**, **Storage**, and tap **Clear storage**. That also deletes
-Reminders' keys. A backup then opens only with your 24 words.
+Reminders' keys. A backup then opens only with your 24 words. With sync
+on, your reminders, deleted ones too, stay on your server and on your
+other phones. Delete them there, or close the server from the Sync app
+([Privacy](privacy.md#sync-later), point 6).
 
 ## Known problems
 

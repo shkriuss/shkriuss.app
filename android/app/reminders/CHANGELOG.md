@@ -7,6 +7,17 @@ year. Its specification is
 
 ## Unreleased
 
+- **Sync**, with the Sync app of shkriuss.app, which is not released
+  yet. In Settings, **Sync with your server** sends your reminders,
+  sealed with your recovery key, through the Sync app to your own
+  server, and takes in what your other phones sent. It is off at first.
+  Turning it on asks for the recovery key first if Reminders has none.
+  A line under the switch says where sync stands, such as "Synced today
+  at 14:05." or what to do, and **Open Sync** opens the Sync app. Every
+  phone shows each reminder; **Done** and **Snooze 10 min** count only
+  on the phone where you tap them. A reminder from another phone counts
+  from the moment this phone gets it. Reminders still has no network
+  permission: the Sync app carries what syncs.
 - A backup is written to, and read from, only a document of another app,
   as the file picker gives it. An app that poses as the picker cannot
   make Reminders write a backup over its own files, or read one of them.

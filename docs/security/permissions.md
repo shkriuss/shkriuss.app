@@ -204,6 +204,10 @@ Other components that libraries add, none of them a permission:
 - The status provider of `core/security`, authority
   `app.shkriuss.reminders.keeper`, exported with no permission, as in
   Water.
+- The courier provider of `core/sync-client`, authority
+  `app.shkriuss.reminders.courier`, exported with no permission, as in
+  Water. It answers only the Sync app
+  ([Apps that use `core/sync-client`](#apps-that-use-coresync-client)).
 - `androidx.room3.MultiInstanceInvalidationService`: added by Room, not
   exported. Reminders does not use multi-instance invalidation.
 - `androidx.startup.InitializationProvider`: not exported. The emoji
@@ -213,12 +217,13 @@ Other components that libraries add, none of them a permission:
 - The app lock's screen-off receiver, registered while the app runs,
   not exported ([A receiver registered at runtime](#a-receiver-registered-at-runtime)).
   Reminders starts its `AppLockWatcher`.
-- `<queries>` for the action `app.shkriuss.action.HANDOVER`, as in
-  Water.
+- `<queries>` for the action `app.shkriuss.action.HANDOVER`, and for the
+  authorities `app.shkriuss.sync.courier` and
+  `app.shkriuss.sync.preview.courier`, as in Water.
 - `RemindersManifestTest` fails unless `RemindersActivity`, the
-  handover screen and the status provider are the only exported parts
-  of Reminders' merged manifest, and unless the two parts of the
-  handover have no permission.
+  handover screen, the status provider and the courier provider are the
+  only exported parts of Reminders' merged manifest, and unless the
+  three parts of the suite have no permission.
 - A tap on a reminder starts `RemindersActivity` with the reminder's
   random ID as the intent's identifier, and its form opens behind the
   app lock. Another app can start the screen with an identifier too.

@@ -1,19 +1,9 @@
-package app.shkriuss.feature.water
+package app.shkriuss.core.sync
 
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import app.shkriuss.core.crypto.KeyId
-import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
-import app.shkriuss.core.sync.CourierCall
-import app.shkriuss.core.sync.SyncAppAnswer
-import app.shkriuss.core.sync.SyncAppState
-import app.shkriuss.core.sync.SyncClient
-import app.shkriuss.core.sync.SyncId
-import app.shkriuss.core.sync.SyncKeys
-import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestClock
-import app.shkriuss.core.testing.TestIdSource
-import app.shkriuss.feature.water.data.WaterDatabase
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,25 +20,22 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Sync in Water's Settings (docs/apps/water/spec.md, "On and off", "The
- * line" and "Pokes"): the line is the first that applies, in the spec's
- * order; turning sync on pokes the Sync app; a poke goes only while sync
- * is on.
+ * Sync in a data app's Settings (docs/apps/water/spec.md, "On and off",
+ * "The line" and "Pokes"): the line is the first that applies, in the
+ * spec's order; turning sync on pokes the Sync app; a poke goes only while
+ * sync is on.
  */
 @RunWith(RobolectricTestRunner::class)
-class WaterSyncTest {
+class DataAppSyncTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
     private val clock = TestClock(1_700_000_000_000)
-    private val database: WaterDatabase = memoryDatabase()
     private val app = FakeSyncApp()
+    private val apps = mutableListOf<SectionApp>()
 
     @After
-    fun close() = database.close()
-
-    /** The current key ID of the Water that [sync] made last, as the server names it when both use the same recovery key. */
-    private var waterKey = KeyId(0)
+    fun close() = apps.forEach(SectionApp::close)
 
     /** A call of the Sync app that names [serverKey] as the server's current key. */
     private fun call(serverKey: KeyId): CourierCall {
@@ -56,21 +43,16 @@ class WaterSyncTest {
         return CourierCall(1, SyncId(random.nextBytes(16)), SyncId(random.nextBytes(16)), SyncId(random.nextBytes(16)), serverKey)
     }
 
-    /** Water with keys from a recovery key, or with none when [keys] is false. */
-    private fun sync(keys: Boolean = true): Pair<WaterSync, SyncClient> {
-        val crypto = SoftwareKeysApp(temporary.newFolder(), WaterServices.APP_NAME).crypto
-        if (keys) {
-            crypto.setup.storeDerivedKeys(SoftwareKeysApp(temporary.newFolder(), WaterServices.APP_NAME).crypto.setup.createRecoveryKey())
-            waterKey = crypto.records.keyIds().current
-        }
-        val client = SyncClient(database, WaterSyncContent(database, clock, TestIdSource()) {}, SyncKeys.ofSealer(crypto.records), clock, temporary.newFolder())
-        return WaterSync(client, app, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined) to client
+    /** The app with keys from a recovery key, or with none when [keys] is false. */
+    private fun sync(keys: Boolean = true): Pair<DataAppSync, SectionApp> {
+        val lists = SectionApp(temporary.newFolder(), clock, keys).also { apps += it }
+        return DataAppSync(lists.client, app, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined, clock) to lists
     }
 
     private fun state(stop: SyncStop = SyncStop.NONE, goodAt: Long = 0, value: Long = 0) =
         SyncAppAnswer.Answered(SyncAppState(stop != SyncStop.NOT_JOINED, goodAt, stop, value, filesWaitForUnmetered = false))
 
-    private fun lineOf(sync: WaterSync, answer: SyncAppAnswer): SyncLine? {
+    private fun lineOf(sync: DataAppSync, answer: SyncAppAnswer): SyncLine? {
         app.answer = answer
         return runBlocking { sync.now() }?.line
     }
@@ -98,55 +80,55 @@ class WaterSyncTest {
 
     @Test
     fun aChangeToSendAndAComparisonComeBeforeTheLastSync() = runBlocking {
-        val (sync, client) = sync()
+        val (sync, lists) = sync()
         sync.setOn(true)
         val synced = state(goodAt = 1_699_999_000_000)
         // The first call of the Sync app starts a comparison of everything.
-        client.status(call(waterKey))
+        lists.client.status(call(lists.keyId))
         assertEquals(SyncLine.Comparing, lineOf(sync, synced))
         assertEquals("a problem of Sync comes first", SyncLine.Full, lineOf(sync, state(SyncStop.FULL)))
     }
 
     @Test
-    fun aDrinkNotSentYetHasChangesToSend() = runBlocking {
-        val (sync, _) = sync()
+    fun aRecordNotSentYetHasChangesToSend() = runBlocking {
+        val (sync, lists) = sync()
         sync.setOn(true)
-        WaterRepository(database, clock, TestIdSource()).addDrink(THE_DAY, 600, 250)
+        lists.items.create { fields, number -> ItemEntity(fields, number, "Milk", pinned = false) }
         assertEquals(SyncLine.HasChanges, lineOf(sync, state(goodAt = 1_699_999_000_000)))
     }
 
     @Test
-    fun waterThatStoppedSendingSaysWhyBeforeAnyProblemOfSync() = runBlocking {
-        val (sync, _) = sync()
+    fun anAppThatStoppedSendingSaysWhyBeforeAnyProblemOfSync() = runBlocking {
+        val (sync, lists) = sync()
         sync.setOn(true)
-        // What the import of a newer record, or the server's refusal of Water's key, stores in Water's sync state.
-        database.useWriterConnection { it.executeSQL("UPDATE sync_state SET stopped = 1") }
-        assertEquals(SyncLine.UpdateWater, lineOf(sync, state(SyncStop.FULL)))
-        database.useWriterConnection { it.executeSQL("UPDATE sync_state SET stopped = 2") }
+        // What the import of a newer record, or the server's refusal of the app's key, stores in its sync state.
+        lists.database.useWriterConnection { it.executeSQL("UPDATE sync_state SET stopped = 1") }
+        assertEquals(SyncLine.UpdateApp, lineOf(sync, state(SyncStop.FULL)))
+        lists.database.useWriterConnection { it.executeSQL("UPDATE sync_state SET stopped = 2") }
         assertEquals(SyncLine.EnterNewKey, lineOf(sync, state(SyncStop.FULL)))
         assertEquals("not joined comes first", SyncLine.NotJoined, lineOf(sync, state(SyncStop.NOT_JOINED)))
     }
 
     @Test
     fun aServerOnAnotherRecoveryKeyIsNamedAndNotTakenForASync() = runBlocking {
-        val (sync, client) = sync()
+        val (sync, lists) = sync()
         sync.setOn(true)
         val synced = state(goodAt = 1_699_999_000_000)
         assertEquals("before any call of the Sync app, nothing is known of the server's key", SyncLine.NotSynced, lineOf(sync, state()))
 
-        // Water made its own recovery key, and the server syncs with the words of another phone: no call names Water's key.
-        client.status(call(KeyId(waterKey.value + 1)))
+        // The app made its own recovery key, and the server syncs with the words of another phone: no call names the app's key.
+        lists.client.status(call(KeyId(lists.keyId.value + 1)))
         assertEquals(SyncLine.OtherKey, lineOf(sync, synced))
         assertEquals("it comes before a problem of Sync", SyncLine.OtherKey, lineOf(sync, state(SyncStop.FULL)))
         assertEquals("not joined comes first", SyncLine.NotJoined, lineOf(sync, state(SyncStop.NOT_JOINED)))
 
-        // A call that names Water's key: Water syncs with it from now on.
-        client.status(call(waterKey))
+        // A call that names the app's key: the app syncs with it from now on.
+        lists.client.status(call(lists.keyId))
         assertEquals(SyncLine.Comparing, lineOf(sync, synced))
     }
 
     @Test
-    fun waterWithoutKeysItCanUseSaysSoOnceSyncAnswers() = runBlocking {
+    fun anAppWithoutKeysItCanUseSaysSoOnceSyncAnswers() = runBlocking {
         val (sync, _) = sync(keys = false)
         sync.setOn(true)
         assertEquals(SyncLine.SyncNotRunning, lineOf(sync, SyncAppAnswer.NoAnswer))
@@ -155,16 +137,16 @@ class WaterSyncTest {
 
     @Test
     fun turningSyncOnPokesAndAPokeGoesOnlyWhileSyncIsOn() = runBlocking {
-        val (sync, client) = sync()
+        val (sync, lists) = sync()
         sync.poke().join()
         assertEquals("off: no poke", 0, app.pokes.get())
         sync.setOn(true)
-        assertTrue(client.isOn())
+        assertTrue(lists.client.isOn())
         assertEquals("turned on: one poke", 1, app.pokes.get())
         sync.poke().join()
         assertEquals(2, app.pokes.get())
         sync.setOn(false)
-        assertFalse(client.isOn())
+        assertFalse(lists.client.isOn())
         sync.poke().join()
         assertEquals("off again: no poke, and turning off pokes nothing", 2, app.pokes.get())
     }
@@ -177,5 +159,15 @@ class WaterSyncTest {
         app.passes = true
         assertTrue(sync.now()!!.canOpenSync)
         assertEquals(app.opens, sync.openSyncIntent())
+    }
+
+    @Test
+    fun theLinesTimesAreOnThePhonesClockAndZone() {
+        val zone = java.time.ZoneId.of("Asia/Tbilisi")
+        val lists = SectionApp(temporary.newFolder(), clock).also { apps += it }
+        val sync = DataAppSync(lists.client, app, CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined, clock) { zone }
+        // 1_700_000_000_000 is 2023-11-14 22:13:20 UTC, and already the 15th in Tbilisi.
+        assertEquals(java.time.LocalDate.of(2023, 11, 15), sync.today())
+        assertEquals(java.time.LocalDateTime.of(2023, 11, 15, 2, 13, 20), sync.local(1_700_000_000_000))
     }
 }

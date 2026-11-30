@@ -2,6 +2,7 @@ package app.shkriuss.feature.reminders
 
 import android.content.ComponentName
 import android.content.Intent
+import androidx.room3.withWriteTransaction
 import app.shkriuss.core.notify.Alarm
 import app.shkriuss.core.notify.AlarmId
 import app.shkriuss.core.notify.ButtonPress
@@ -9,6 +10,7 @@ import app.shkriuss.core.notify.ChannelImportance
 import app.shkriuss.core.notify.R as NotifyR
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.notify.ShkNotification
+import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
@@ -637,6 +639,63 @@ class RemindersAlarmsTest {
         assertNull(setup.shown(pills))
         assertEquals(ReminderEntry(mark = monday(9, 20)), setup.entryOf(pills))
         assertEquals(listOf(setup.millisOf(monday(9, 30))), setup.waiting())
+    }
+
+    @Test
+    fun everyWriteOfRemindersOwnPokesTheSyncAppButWhatSyncTookDoesNot() {
+        val pokes = setup.syncApp.pokes
+        runBlocking { setup.services.sync.setOn(true) }
+        assertEquals("turning sync on pokes", 1, pokes.get())
+        val pills = savePills()
+        awaitPokes(2)
+
+        // What sync took: the step after a page, with a reminder and with none.
+        val stored = runBlocking { checkNotNull(setup.services.database.reminders().find(pills.id)) }
+        runBlocking {
+            setup.repository.afterSync(listOf(SyncedReminder(stored.copy(changeNumber = 0), countsFromNow = true)))
+            setup.repository.afterSync(emptyList())
+        }
+        // A write of the app's own after it. Its poke comes last, so once it is in, a poke of the steps would be too.
+        runBlocking { setup.repository.delete(listOf(pills.id)) }
+        awaitPokes(3)
+        assertEquals("what sync took poked nothing", 3, pokes.get())
+    }
+
+    /** Waits up to five seconds until the Sync app got [count] pokes: a poke runs off the thread of the write. */
+    private fun awaitPokes(count: Int) {
+        val until = System.nanoTime() + 5_000_000_000L
+        while (setup.syncApp.pokes.get() < count && System.nanoTime() < until) Thread.sleep(10)
+        assertEquals(count, setup.syncApp.pokes.get())
+    }
+
+    @Test
+    fun aReminderThatSyncBringsWithANewTimeOrDeletedLosesItsNotificationAndTheAlarmsFollow() {
+        val pills = savePills()
+        val gym = setup.add("Gym", schedule(Repeat.DAILY, MONDAY.minusDays(1), 9), savedAt = day(-1, 9, 30))
+        // Android fires one alarm at a time: the two of 09:00.
+        setup.fireAt(monday(9))
+        setup.fireAt(monday(9))
+        shownOf(pills)
+        shownOf(gym)
+
+        // Another phone gave Pills a new time and deleted Gym. Sync wrote both; then the step after the page.
+        setup.setClock(monday(9, 20))
+        val stored = runBlocking { checkNotNull(setup.services.database.reminders().find(pills.id)) }
+        val newTime = stored.copy(record = stored.record.copy(updatedAt = setup.millisOf(monday(9, 15))), minuteOfDay = 9 * 60 + 30, changeNumber = 0)
+        val deleted = runBlocking { checkNotNull(setup.services.database.reminders().find(gym.id)) }.let {
+            it.copy(record = it.record.copy(updatedAt = setup.millisOf(monday(9, 15)), deletedAt = setup.millisOf(monday(9, 15))), changeNumber = 0)
+        }
+        runBlocking {
+            val database = setup.services.database
+            val writer = RecordWriter(database, database.reminders(), TestClock(), TestIdSource())
+            database.withWriteTransaction { listOf(newTime, deleted).forEach { row -> writer.takeFromSync(row) { _, _ -> 0 } } }
+            setup.repository.afterSync(listOf(SyncedReminder(newTime, countsFromNow = true), SyncedReminder(deleted, countsFromNow = false)))
+        }
+
+        assertNull("a new time takes the notification away", setup.shown(pills))
+        assertNull("a delete takes the notification away", setup.shown(gym))
+        assertEquals(ReminderEntry(mark = monday(9, 20)), setup.entryOf(pills))
+        assertEquals(ReminderEntry(), setup.entryOf(gym))
     }
 
     @Test

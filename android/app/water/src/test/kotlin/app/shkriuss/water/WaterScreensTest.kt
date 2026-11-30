@@ -23,12 +23,13 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
+import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
-import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.feature.water.R
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
@@ -85,16 +86,16 @@ class WaterScreensTest {
         start()
         compose.tap(R.string.water_settings)
         compose.waitForSettings()
-        compose.tap(R.string.water_sync_switch)
-        compose.waitForText(words(R.string.water_sync_not_synced))
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SyncR.string.appsync_not_synced))
         assertTrue(runBlocking { testApp.test.services.sync.now()!!.isOn })
         assertEquals("turning on pokes", 1, sync.pokes.get())
 
         seed { addDrink(THE_DAY, 9 * 60, 250) }
         compose.waitUntil(5_000) { sync.pokes.get() == 2 }
 
-        // The switch turns it off again. That a write then pokes nothing is checked without timing in WaterSyncTest.
-        compose.tap(R.string.water_sync_switch)
+        // The switch turns it off again. That a write then pokes nothing is checked without timing in DataAppSyncTest of core/sync-client.
+        compose.tap(SyncR.string.appsync_switch)
         compose.waitUntil(5_000) { runBlocking { testApp.test.services.sync.now(withLine = false)?.isOn == false } }
     }
 
@@ -103,12 +104,12 @@ class WaterScreensTest {
         start()
         compose.tap(R.string.water_settings)
         compose.waitForSettings()
-        compose.onAllNodes(hasText(words(R.string.water_open_sync))).assertCountEquals(0)
+        compose.onAllNodes(hasText(words(SyncR.string.appsync_open_sync))).assertCountEquals(0)
 
         testApp.test.syncApp.passes = true
         scenario.moveToState(Lifecycle.State.CREATED)
         scenario.moveToState(Lifecycle.State.RESUMED)
-        compose.tap(R.string.water_open_sync)
+        compose.tap(SyncR.string.appsync_open_sync)
         // The Sync app is checked again off the main thread before it opens.
         compose.waitUntil(5_000) {
             var opened: Intent? = null

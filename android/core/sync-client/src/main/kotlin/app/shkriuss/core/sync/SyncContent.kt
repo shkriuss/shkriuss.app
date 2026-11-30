@@ -93,6 +93,17 @@ interface SyncContent {
     suspend fun removeStream(fileId: String)
 
     /**
+     * Called after each page that sync took, once its transaction is
+     * written, outside it, and before [afterImport] for the last page. An
+     * app whose state of this phone only follows its records, as the
+     * entries of Reminders do, follows the records of the page here, so
+     * that nothing runs on what the page made old. It changes no record,
+     * and must not throw: what it leaves undone, [afterImport] does. Most
+     * apps have nothing to do here.
+     */
+    suspend fun afterPage() = Unit
+
+    /**
      * Called after the last page of a fetch, outside its transaction. The
      * app sets its alarms again, as after a restore. It changes no record.
      */

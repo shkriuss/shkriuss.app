@@ -130,6 +130,9 @@ class ListsContent(
     /** How many times sync called [afterImport]. */
     var afterImports = 0
 
+    /** How many times sync called [afterPage]. */
+    var afterPages = 0
+
     /** True to make the next [sealFileKeysAgain] stop before it writes, as when the app is stopped there. */
     var stopNextSeal = false
 
@@ -197,6 +200,10 @@ class ListsContent(
             throw IllegalStateException("The app stopped here")
         }
         if (database.attachments().find(fileId)?.record?.deletedAt != null) streamFile(fileId).delete()
+    }
+
+    override suspend fun afterPage() {
+        afterPages++
     }
 
     override suspend fun afterImport() {
