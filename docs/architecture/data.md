@@ -148,7 +148,8 @@ the table's DAO, a `Clock` and an `IdSource` through its constructor.
 8. `updatedAt` always moves forward, even when the clock was set back. A
    write sets it to now, or to one millisecond after the record's last
    `updatedAt` if that is later. It stops at the last time a record can
-   hold ([Record fields](#record-fields)), and it never moves back.
+   hold ([Record fields](#record-fields)), and it never moves back. One
+   write takes another record's time instead of now: see point 12.
 9. `takeFromBackup(record)` takes one record of a backup, and
    `takeFromSync(record, tie)` one record that came through sync. They
    are the writes that keep the record fields they are given, because
@@ -160,6 +161,9 @@ the table's DAO, a `Clock` and an `IdSource` through its constructor.
 11. `reserveId()` hands out the ID of a record before it is created, for
     a record whose file must be written first. See
     [A reserved ID](#a-reserved-id).
+12. `deleteAndWipeAt(id, at) { current -> wiped }` deletes and wipes a
+    record with the time of another record. See
+    [A deletion with another record's time](#a-deletion-with-another-records-time).
 
 ### Records from a backup
 
@@ -234,6 +238,25 @@ ignored.
 2. Each app that wipes says, in its specification, what the wiped form
    of each table is, and which of its tables hold wrapped file keys.
    Notes is the first ([its spec](../apps/notes/spec.md#the-wiped-form)).
+
+### A deletion with another record's time
+
+`deleteAndWipeAt(id, at) { current -> wiped }` is for a record that
+belongs to another one, such as a file of Notes and its note
+([ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
+
+1. It acts only on a record that is not deleted and whose `updatedAt`
+   is before `at`. Else it writes nothing and returns null.
+2. In one write it sets `updatedAt` and `deletedAt` to `at`, and the
+   function returns the record with every content column in its
+   table's wiped form, as for `wipe`. `id` and `createdAt` stay. The
+   record gets a new change number.
+3. `at` is the `updatedAt` of the record this one belongs to, never the
+   clock. So every device that has both records writes the very same
+   record, and the write never wins over a version made after `at`
+   ([sync-protocol.md](sync-protocol.md#conflict-rules), point 10).
+4. A wrong `at` is refused with `IllegalArgumentException`: one that is
+   not a time a record can hold.
 
 ### A reserved ID
 

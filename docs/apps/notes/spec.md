@@ -41,6 +41,7 @@ no account and no network, and encrypts every file.
 | Deleting | With **Undo**. Then the text and the files are wiped. |
 | Reminders | None |
 | Backup | Data version 1. Two record types and the files. A progress bar, and the screen stays on. |
+| Sync | Off at first. Every note and file, through the Sync app. A file of a deleted note goes with the note's time ([Sync](#sync)). |
 | Permissions | The two of `core/security`. No notifications, no network, no storage. |
 
 ## As in Water and Tasks
@@ -48,10 +49,10 @@ no account and no network, and encrypts every file.
 | Part | What differs in Notes |
 |---|---|
 | [Navigation](../water/spec.md#navigation) | The activity is `NotesActivity`. Two destinations: **Notes** (the start) and **Settings**. Back from an open note goes to Notes; from the image view, to its note. |
-| [Settings screen](../water/spec.md#settings-screen) | Backup, Security and About, as in Tasks, and the section [Files](#settings). |
+| [Settings screen](../water/spec.md#settings-screen) | Backup, Sync, Security and About, as in Tasks, and the section [Files](#settings). |
 | [Backup and restore screens](../water/spec.md#backup-and-restore-screens) | "Water" becomes "Notes": "It holds 42 notes and 12 files." The file: `notes-2026-11-24.shkbackup`. A progress bar in place of the circle ([Writing](#writing)). |
 | [Licences](../water/spec.md#licences), [Every screen](../water/spec.md#every-screen) | Nothing. Notes keeps its own list and texts, as Tasks does. |
-| [The database](../water/spec.md#the-database) | `notes.db`, version 1, the tables [`note`](#table-note), [`attachment`](#table-attachment) and `change_counter`. |
+| [The database](../water/spec.md#the-database) | `notes.db`, version 2, the tables [`note`](#table-note), [`attachment`](#table-attachment), `change_counter` and the seven `sync_` tables. Version 2 adds the `sync_` tables: the step from version 1 creates them empty and changes no record. |
 | [Files](../water/spec.md#files) | Replaced by [Files](#files). Notes stores files, so it never finishes a pending file key move at once. |
 | [Asking for notifications](../water/spec.md#asking-for-notifications) | Nothing: Notes shows no notifications. |
 | [Permissions](../water/spec.md#permissions) | See [Permissions](#permissions). |
@@ -145,7 +146,9 @@ no account and no network, and encrypts every file.
 8. **Delete note** closes the note, with the snackbar "Note deleted" and
    **Undo**. Its files go with it. **Pin** and **Unpin** move the note
    between the sections at once.
-9. If a restore deletes the note while it is open, it closes.
+9. If a restore or sync deletes the note while it is open, it closes. A
+   new version that sync brings shows as
+   [An open note](#an-open-note) says.
 
 ### Saving
 
@@ -285,6 +288,8 @@ A deleted record keeps its content only until it is
 | What | Where |
 |---|---|
 | The stream of each file, named by the file's `id`, and `<id>.part` while one is written | The folder `attachments/` in Notes' no-backup files folder |
+| A stream while the Sync app fetches it | The folder `shk-sync-fetch/` in Notes' no-backup files folder ([Streams](#streams)) |
+| The state of sync on this phone | The seven `sync_` tables in `notes.db` ([ADR 0044](../../adr/0044-sync-tables-in-each-data-app.md)) |
 
 Notes has no preferences file of its own. The files of `core/security`
 and `core/crypto` are as in Water.
@@ -411,10 +416,12 @@ phone's time zone and format.
    when the **Undo** is over and no snackbar shows. If several wait,
    only the last shows.
 3. At every start, before a backup lists its records, and after a
-   restore, Notes, in this order: marks deleted each file that is not
-   deleted and whose note is; wipes every deleted record that is not
-   wiped yet; and removes every stream that no unwiped file names. So a
-   stop between any two of these steps is mended at the next start. At
+   restore, Notes sweeps, in this order: it wipes every deleted record
+   that is not wiped yet; deletes and wipes, with its note's time, each
+   file of a deleted and wiped note that is older than the note
+   ([A file of a deleted note](#a-file-of-a-deleted-note)); and removes
+   every stream that no unwiped file names. So a stop between any two
+   of these steps is mended at the next start. At
    start it also deletes every `.part` file. No stream is removed while
    a backup is written. The sweep before a backup and after a restore
    leaves alone the part and the stream of an add that is running: its
@@ -541,7 +548,7 @@ second before a save.
 ## The recovery key
 
 As in [Tasks](../tasks/spec.md#the-recovery-key): only a backup, a
-restore or the app lock needs it. Files do not: they use the random key
+restore, the app lock or sync needs it. Files do not: they use the random key
 until then, and [the file key move](#before-the-recovery-key-the-file-key-move)
 follows the setup, also after a handover or a start over.
 
@@ -621,6 +628,8 @@ The same two records, wiped: `00 00000000 0000 00000000`, and
    no backup was made: the unfinished file has no End and is never taken
    for a backup. This is Notes' answer to question 3 of the format: no
    service, and no permission for one.
+6. A file whose note is not on this phone, which only sync can bring, is
+   left out, its record and its stream ([Backups](#backups)).
 
 ### Reading data version 1
 
@@ -650,8 +659,7 @@ for each segment.
    ([backup-format.md](../../architecture/backup-format.md#the-restore-rule),
    point 5). A stream on the phone that is not 45 + `size` + 16 for each
    segment long counts as no stream: the staged one replaces it.
-2. Then Notes marks deleted each file that is not deleted and whose note
-   is, and wipes, as at every start
+2. Then Notes sweeps, as at every start
    ([Removing a file, and the wipe](#removing-a-file-and-the-wipe),
    point 3). A stop before that is mended at the next start.
 3. The open screens show the restored notes at once.
@@ -676,6 +684,185 @@ for each MiB. 1 GB of files makes a backup of about 1 GB.
 
 None. Notes uses no alarm and shows no notification.
 
+## Sync
+
+Notes syncs through the Sync app, as
+[Water does](../water/spec.md#sync). Each part of Water's section holds
+for Notes, with "Notes" for "Water", except what this section says. Sync
+is off at first. Notes is the first app that syncs files.
+
+### What syncs
+
+1. Every note and every file's record, deleted ones too, and the stream
+   of every file that is not deleted. A deleted note or file goes only in
+   its [wiped form](#the-wiped-form): it waits on this phone while its
+   **Undo** is open, and goes once it is wiped
+   ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
+   point 9). So the text, the names and the keys of deleted notes and
+   files never reach the server.
+2. A sealed record holds the note or the file's record as a backup
+   holds it, in data version 1 ([Backup contents](#backup-contents)). A
+   file's record also holds the length and the SHA-256 of its stream
+   ([The sealed record](../../architecture/sync-protocol.md#the-sealed-record)).
+   A record that breaks a limit of a backup is skipped as "not valid".
+   A note at its limits, 200 and 100,000 characters of 4 bytes each,
+   makes a sealed record of about 401,000 bytes, inside the protocol's
+   524,288. Its length gives away the length of the title and the text
+   in bytes: the rest is fixed, and nothing pads it
+   ([threat-model.md](../../security/threat-model.md#the-sync-server),
+   point 1).
+3. Each stream goes to the server once, byte for byte as it is stored,
+   and every other phone keeps the same bytes
+   ([Files](../../architecture/sync-protocol.md#files)). The file's key
+   travels only in its record, wrapped. A file's record waits on this
+   phone until its stream is on the server, and while
+   [the file key move](#before-the-recovery-key-the-file-key-move) is
+   pending: a key sealed by the random key of this phone opens on no
+   other phone.
+4. Two versions of one record follow the protocol's
+   [conflict rules](../../architecture/sync-protocol.md#conflict-rules):
+   the later edit wins as a whole. Two phones that edit one note at the
+   same time keep one of the two texts. **Pin** is part of the note, so
+   it goes to every phone.
+5. Records may arrive in any order. A file whose note has not come yet
+   shows nowhere. Its stream is fetched as any other, and the file shows
+   once its note comes.
+6. Sync can bring more than 5,000 notes, more than 20 files in a note,
+   or more than 1 GB of files, as a restore can
+   ([Limits and defaults](#limits-and-defaults)).
+7. The list, a search, the line of Files in Settings and the files of an
+   open note show what came at once: they read the database through
+   flows. A file whose stream has not come yet shows "Not on this phone"
+   ([Files that cannot be opened](#files-that-cannot-be-opened)). Its
+   **Remove** removes it on every phone, as any **Remove** does. Once its
+   stream is here, its row shows the file.
+
+### A file of a deleted note
+
+The owner decided it ([Decided by the owner](#decided-by-the-owner),
+point 16). Another phone can add a file to a note that this phone
+deletes before it sees the file. So a file that is not deleted can come
+for a note that is deleted here, and a deletion of a note can come while
+one of its files is not deleted here.
+
+1. Once a note is deleted and [wiped](#the-wiped-form), each of its files
+   that is not deleted, and whose `updatedAt` is before the note's, is
+   deleted and wiped in one write. The write gives the file the note's
+   `updatedAt` as its `updatedAt` and its `deletedAt`, not the time of
+   now (`RecordWriter.deleteAndWipeAt`,
+   [ADR 0046](../../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
+2. Every phone that has both records writes the very same record. So
+   the write never wins over a version made after the deletion: adding a
+   file, or bringing one back, writes its note in the same transaction,
+   later than the deletion, and that version of the note brings the note
+   back.
+3. A file whose `updatedAt` is the note's or later stays as it is, and
+   shows nowhere until a later version of its note comes.
+4. Notes does it in [the sweep](#removing-a-file-and-the-wipe), when the
+   **Undo** of a deleted note ends, and in the transaction of each page
+   of sync that takes the note or the file. Then the file's stream goes
+   from this phone, and the write-ahead file is checkpointed, as after
+   every wipe. The Sync app asks the server to delete the file's chunks
+   ([Removing a file](../../architecture/sync-protocol.md#removing-a-file)).
+5. Notes never writes a record with the time of now because another one
+   is deleted or missing
+   ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
+   point 10).
+
+### An open note
+
+The owner decided it ([Decided by the owner](#decided-by-the-owner),
+point 17).
+
+1. When a new version of the open note comes, and nothing typed waits to
+   be saved, the note shows its title and text at once. The cursor keeps
+   its place in the text, or goes to the end of a shorter one.
+2. When something typed waits to be saved, the screen keeps it. Its save
+   then writes the whole title and text over what came: the later edit
+   wins, as it always does.
+3. Notes compares change numbers, so a version that this phone already
+   wrote or showed changes nothing, and a late read never brings back an
+   older text.
+4. When the note comes deleted, it closes, as after a restore
+   ([A note](#a-note), point 9). What was typed and not saved is lost:
+   at most the last 10 seconds.
+
+### Settings
+
+Settings gets the section **Sync** of `core/sync-client`, between Backup
+and Security, as in [Tasks](../tasks/spec.md#settings), with the app's
+name in its words: "Install the Sync app to sync Notes."
+
+The line also says "Files wait for Wi-Fi." when the Sync app's
+[`state`](../../architecture/sync-protocol.md#what-state-gives) byte 28
+is `01`: **Files on mobile data** is off in Sync, and the phone's
+network is metered now. It comes after the lines of what stops sync, and
+before "Comparing everything." The line is the same in every app; only
+an app with files gets that answer.
+
+### Pokes
+
+The owner decided it ([Decided by the owner](#decided-by-the-owner),
+point 18). While sync is on, Notes pokes the Sync app:
+
+1. When a note closes, and when Notes leaves the screen or locks, if a
+   save of that note wrote a change since it opened or since the last
+   such poke. A save while the note stays open pokes nothing: typing
+   would make Sync run again and again, each time with the whole note.
+   A note left open still goes at Sync's run every 15 minutes.
+2. After every other write of its own: **Delete note**, **Remove**, an
+   added file, **Undo**, **Pin**, the wipe when an **Undo** ends, a
+   restore, a sweep that wrote, and the file key move, which lets the
+   records of files go. Also when sync is turned on.
+3. What sync itself writes is not poked.
+
+### The courier provider
+
+As [Water's](../water/spec.md#the-courier-provider), with the authority
+`app.shkriuss.notes.courier`.
+
+### Streams
+
+1. A stream that the Sync app fetched and checked moves into
+   `attachments/` by a rename, as after a restore, under the lock that
+   the sweep and a backup take. It moves in only if its file is still
+   not deleted then. Else it is deleted.
+2. When a file's record comes deleted, its stream goes from this phone,
+   if the file is still deleted then.
+3. A stream that the Sync app fetches is written, as it comes, into the
+   folder `shk-sync-fetch/`, in Notes' no-backup files folder, beside
+   `attachments/`, so it moves in by a rename. A fetch that stopped
+   leaves its bytes there until it goes on, or until the file is
+   deleted.
+4. Every stream is still checked segment by segment when it is read, as
+   [Files that cannot be opened](#files-that-cannot-be-opened) says.
+
+### Backups
+
+1. A file whose note is not on this phone, which only sync can bring, is
+   left out of a backup, its record and its stream: a restore refuses a
+   file without its note
+   ([Reading data version 1](#reading-data-version-1)). Sync brings it
+   again.
+2. A restore while sync is on: as in Water. Then
+   [the sweep](#removing-a-file-and-the-wipe) deletes, with the note's
+   time, the files of notes that are deleted and wiped.
+
+### If something goes wrong
+
+As in [Water](../water/spec.md#if-something-goes-wrong), and:
+
+1. **Notes stopped between a page and the step after it.** The
+   deletions of files with their note's time are in the page's
+   transaction. The streams that they free, and the checkpoint, wait
+   for the sweep of the next start.
+2. **A file key move that cannot finish** keeps every file's record on
+   this phone, as it keeps a backup
+   ([The file key move](#before-the-recovery-key-the-file-key-move),
+   point 5). The line says "Has changes to send."
+3. **The phone is full while a stream is fetched.** The Sync app's write
+   fails, and it goes on where the bytes end at a later run.
+
 ## Permissions
 
 | Permission | From | Why |
@@ -691,10 +878,13 @@ None. Notes uses no alarm and shows no notification.
    backup and device transfer off.
 3. Exported: `NotesActivity`, and the handover screen and status provider
    of `core/security`, authority `app.shkriuss.notes.keeper`
-   ([ADR 0041](../../adr/0041-the-handover-between-apps.md)). No content
-   provider of Notes' own, and no intent filter but the launcher's. One
-   receiver: the screen-off receiver of the app lock, registered at
-   runtime.
+   ([ADR 0041](../../adr/0041-the-handover-between-apps.md)). Also the
+   courier provider of `core/sync-client`, authority
+   `app.shkriuss.notes.courier`, which answers only the Sync app
+   ([The courier provider](#the-courier-provider)). `<queries>` names the
+   Sync app's two courier authorities. No content provider of Notes'
+   own, and no intent filter but the launcher's. One receiver: the
+   screen-off receiver of the app lock, registered at runtime.
 
 ## TalkBack
 
@@ -723,7 +913,8 @@ As in Water and Tasks, and:
 
 | Module | Change |
 |---|---|
-| `core/data` | Three `RecordWriter` functions, with tests and [data.md](../../architecture/data.md): `wipe`, for a deleted record only, which keeps the record fields ([ADR 0042](../../adr/0042-wiping-the-content-of-deleted-records.md)); sealing a file key again, which changes only the wrapped key and keeps `updatedAt`, also for a deleted record ([crypto-design.md](../../security/crypto-design.md#the-file-key-keyset-without-a-recovery-key), point 6); and an ID reserved from the writer's own `IdSource` before a create, for a record whose stream must be written first. A create takes only an ID that this writer reserved and that is not stored. |
+| `core/data` | Four `RecordWriter` functions, with tests and [data.md](../../architecture/data.md): `wipe`, for a deleted record only, which keeps the record fields ([ADR 0042](../../adr/0042-wiping-the-content-of-deleted-records.md)); sealing a file key again, which changes only the wrapped key and keeps `updatedAt`, also for a deleted record ([crypto-design.md](../../security/crypto-design.md#the-file-key-keyset-without-a-recovery-key), point 6); an ID reserved from the writer's own `IdSource` before a create, for a record whose stream must be written first, where a create takes only an ID that this writer reserved and that is not stored; and `deleteAndWipeAt`, which deletes and wipes a record that is not deleted with the time of another record, for a file of a deleted note ([ADR 0046](../../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)). |
+| `core/sync-client` | The line of the section Sync says "Files wait for Wi-Fi." when the Sync app's `state` byte 28 is `01` ([Settings](#settings-1)). |
 | `core/backup` | Progress: bytes done and the total, when known, while it writes, checks and restores. The file format does not change. |
 | `core/design` | `ShkTextEditor`: a text area with no frame for long text, with a hint, styles for ranges of its text given by the app, taps on a range, an accessibility action from the app, and `keyboardLearns`. `ShkProgressDialog` gets an optional fraction, shown as a `ShkProgressBar` and a percent. `ShkListItem` gets an optional small image at its start, not tinted. `ShkCard` gets an optional `selected` state, as `ShkListItem` has. `ShkText` gets an optional `maxLines`, which ends the text with "…", for a preview, and optional `bold` ranges, for a match of a search. Each with a sample in Catalog, tests and screenshots; their defaults change nothing that exists. |
 | `core/security` | The app lock screen leaves out "Show the text in notifications" in an app that shows no notifications. |
@@ -739,7 +930,7 @@ As in Water and Tasks, and:
   other apps, export of notes as text files, printing.
 - Taking a photo in Notes, sound, drawing, renaming a file.
 - A trash, a lock for one note, reminders, stored thumbnails.
-- Widgets, tiles, shortcuts, Wear OS, sync, Georgian, and "restore as it
+- Widgets, tiles, shortcuts, Wear OS, Georgian, and "restore as it
   was".
 
 ## Decided by the owner
@@ -809,6 +1000,21 @@ For the screens, ten more:
     very many very long notes do not use up its memory
     ([Notes](#notes), point 3).
 
+For sync, three more:
+
+16. **A file of a deleted note**: once the note is deleted and wiped,
+    each of its files that is not deleted and is older than the note is
+    deleted and wiped with the note's own time, not the time of now.
+    Every phone writes the same record, so it never wins over a file
+    added later elsewhere ([A file of a deleted note](#a-file-of-a-deleted-note),
+    [ADR 0046](../../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
+17. **An open note** shows a version that comes from another phone at
+    once, unless something typed waits to be saved: then the screen
+    keeps it, and its save wins ([An open note](#an-open-note)).
+18. **Pokes**: a save while a note stays open pokes nothing. Closing the
+    note, leaving Notes, and every other change poke the Sync app
+    ([Pokes](#pokes)).
+
 ## Assumptions
 
 Choices this page made without a decision by the owner on that point.
@@ -839,21 +1045,32 @@ Choices this page made without a decision by the owner on that point.
     A removed file counts no more towards 1 GB, also while its **Undo**
     is open.
 12. The wiped form keeps a file's `noteId`, a random ID and no content.
-    After a restore, a file that is not deleted, of a note that is, is
-    marked deleted and wiped.
 13. A fixed binary content. The type names are the table names.
 14. The words of every screen, dialog and snackbar.
+15. A file whose note has not come is fetched as any other, and shows
+    nowhere until its note comes.
+16. A file whose stream has not come keeps the row "Not on this phone"
+    with **Remove**, which removes it on every phone.
+17. "Files wait for Wi-Fi." comes after the lines of what stops sync and
+    before "Comparing everything.". "Has changes to send." counts
+    records only: the files that move show in the Sync app.
+18. An open note that shows a new version keeps the cursor at its place
+    in the text, or at the end of a shorter one. TalkBack says nothing
+    of it.
+19. A file whose note is not on this phone is left out of a backup.
+20. The saves of an open note poke once, when it closes or Notes leaves
+    the screen, and only if one of them wrote. A note opened and closed
+    with no change pokes nothing.
+21. The wipe when the **Undo** of a deleted note ends also deletes, with
+    the note's time, the files of that note that sync brought while the
+    **Undo** was open.
 
 ## Open
 
-1. **Sync.** A note is one record, so the last writer wins for the whole
-   text: an edit made on another phone at the same time is lost. A wiped
-   and an unwiped deletion marker with the same `updatedAt` must end
-   wiped on every device. A file that sync has listed and not fetched
-   shows "Not on this phone". A text can make a sealed record of about
-   400 KB, which the server's limits must take
-   ([crypto-design.md](../../security/crypto-design.md#open-questions),
-   question 8). The sync design decides.
+1. **Sync.** Decided ([Sync](#sync)): the later edit of a note wins as a
+   whole, a deleted record goes only in its wiped form, a file whose
+   stream has not come shows "Not on this phone", and a note at its
+   limits fits a sealed record.
 2. **Backups made before a wipe** still hold the deleted text and files.
    The user guide says so.
 3. **A backup that Android stops** because Notes was left in the
@@ -877,3 +1094,8 @@ Choices this page made without a decision by the owner on that point.
    Only a wrong length is seen without reading the whole stream, and
    repairing a key would need a `RecordWriter` write that `core/data`
    does not have.
+8. **A note and a file with one ID.** Kept as a known limit by the
+   owner, as in Tasks: a backup or record made with the user's own keys
+   could bring one in, and one of the two would not sync
+   ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
+   question 13).

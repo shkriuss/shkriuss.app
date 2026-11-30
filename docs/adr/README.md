@@ -135,3 +135,4 @@ How a record may be edited or replaced is in point 7 of
 | 0043 | [The sync server's tools, tests and deploy](0043-backend-tools-tests-and-deploy.md) | Accepted |
 | 0044 | [Sync's own tables in each data app](0044-sync-tables-in-each-data-app.md) | Accepted |
 | 0045 | [The Sync app runs through JobScheduler](0045-sync-runs-through-jobscheduler.md) | Accepted |
+| 0046 | [A file of a deleted note goes with the note's time](0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md) | Accepted |

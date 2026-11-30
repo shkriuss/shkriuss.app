@@ -9,7 +9,7 @@ follows.
   ([backend.md](../development/backend.md)), and what each data app
   does, in `android/core/sync-client`, with the courier provider that
   every data app has. The Sync app is built, with its screens. Water,
-  Reminders and Tasks sync; Notes does not yet. The points the owner decided
+  Reminders, Tasks and Notes sync. The points the owner decided
   are in [Decided by the owner](#decided-by-the-owner).
 - The code is `backend/` (the server), `android/core/sync-client`
   (what each data app does, and the names and layouts both sides of the
@@ -1552,13 +1552,23 @@ Rules that keep every device ending the same:
    first device, and **Undo** would bring back an empty record. Today
    only Notes wipes.
 10. An app writes to a record only for the user's own action on that
-    record, or to wipe it, or to seal its file key again. It never
-    deletes or changes a record because another record is deleted or
-    missing. Such a write would carry the time of now, win on every
-    device, and could destroy a record that another device just
-    added. Notes' sweep marks the files of a deleted note as deleted.
-    That has to change before Notes syncs
-    ([Open questions](#open-questions), question 4).
+    record, to wipe it, to seal its file key again, or to delete it with
+    the time of the record it belongs to, as below. It never deletes or
+    changes a record with the time of now because another record is
+    deleted or missing. Such a write would carry the time of now, win
+    on every device, and could destroy a record that another device
+    just added. The one write with another record's time is
+    `deleteAndWipeAt` of `RecordWriter`
+    ([ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)):
+    Notes deletes and wipes a file of a note that is deleted and
+    wiped, with the note's `updatedAt`, only when the file is not
+    deleted and its `updatedAt` is before the note's. Every device that
+    has both records writes the very same record. A file added or
+    brought back after the deletion wrote its note later, so that
+    version of the note wins and the note comes back. A file with the
+    note's time is left alone: deleted, it would lose the tie of step
+    2.1, and devices would send it back and forth
+    ([Notes' spec](../apps/notes/spec.md#a-file-of-a-deleted-note)).
 11. Records may arrive in any order, and one may never arrive. A
     record can name another record that is not here, for example a
     file whose note has not come yet. Each app says in its
@@ -2199,6 +2209,7 @@ one is wrong, the fix is a change to this page first.
 | Which settings stay on one device ([ADR 0036](../adr/0036-app-settings-as-records.md), point 5) | None. Every record syncs, Water's settings record too. Every device that has the app reminds. Marks, snoozes and Done on a notification stay on one device. To silence one device, the user turns off that app's notifications there. |
 | How the list of devices names a device | A name that the server stores sealed. The Sync app holds one key for it, made from the recovery key, which opens nothing else ([The name key](#the-name-key)). |
 | A deletion and an edit with the same `updatedAt` | The edit wins, on every device ([Conflict rules](#conflict-rules)). |
+| A file of a note that another device deleted | Once the note is deleted and wiped, each of its files that is not deleted and is older than the note is deleted and wiped with the note's `updatedAt`, not the time of now. Every device writes the same record ([Conflict rules](#conflict-rules), point 10, [ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)). |
 | A hostile server that shows a new device a record that was deleted since | Kept as a known limit of this version. Nothing proves to a new device that it was shown everything ([Attacks considered](#attacks-considered), [Open questions](#open-questions), question 5). |
 | The stop after a refusal `02`, a page's bytes, a blob whose header names a newer version, a deleted file's record | The stop ends with another key ID of the server, another server, epoch or device, or a comparison the user asks for ([Sending](#sending)). A page whose blobs pass 524,288 bytes, with more than one record, is dropped ([A page](#a-page)). Such a blob is "damaged" ([What a reader checks](#what-a-reader-checks)). A deleted file's record never waits for its stream ([Sending](#sending)). |
 | A deleted file's record that cannot be sealed, and Known after a page | In an app that does not wipe, a deleted file's record whose hash this phone does not know leaves **To send**, and goes in again once a version of it names the hash ([Sending](#sending), point 4). A page never lowers Known ([Fetching](#fetching), point 2). |
@@ -2334,11 +2345,9 @@ Not decided here. Each says what decides it.
 3. **For the owner:** one measurement of CPU time on a deployed
    Worker on the free plan, which takes a Cloudflare account.
 4. **Each app's own sync points**, in its specification before it
-   syncs:
-   - what it shows for a record whose parent is missing;
-   - for Notes, a sweep that no longer marks the files of a deleted
-     note as deleted ([Conflict rules](#conflict-rules), point 10),
-     and what then happens to a file whose note stays deleted.
+   syncs: what it shows for a record whose parent is missing, and what
+   follows for a record whose parent is deleted. Water, Reminders,
+   Tasks and Notes say it in their Sync sections.
 
    That a reminder comes on every device, and that Done on one does
    not clear the notification on another, is known and accepted for
@@ -2373,5 +2382,5 @@ Not decided here. Each says what decides it.
     would never reach it, and another device would miss it. Kept as a
     known limit of this version by the owner. Refusing a record whose ID
     another type of the app holds, in a restore and in sync, is a format
-    change with its own decision record. It touches Water and Tasks, the
-    apps with more than one record type that sync.
+    change with its own decision record. It touches Water, Tasks and
+    Notes, the apps with more than one record type that sync.
