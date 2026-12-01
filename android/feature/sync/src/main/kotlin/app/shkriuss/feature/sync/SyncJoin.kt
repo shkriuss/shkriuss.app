@@ -12,6 +12,7 @@ import app.shkriuss.core.crypto.SignedJoin
 import app.shkriuss.core.crypto.SyncKeys
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.sync.SyncId
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
@@ -358,6 +359,12 @@ class SyncJoin(
         } catch (_: BlobException) {
             return EnrolStep.NotSaved
         } catch (_: CouldNotSaveException) {
+            return EnrolStep.NotSaved
+        } catch (_: IOException) {
+            // The name key's file could not be written, as on a full phone: "Sync could not save. Try again."
+            return EnrolStep.NotSaved
+        } catch (_: CannotMakeHardwareKeyException) {
+            // Android could make no Background key for the name key now: the same, and the next try makes one.
             return EnrolStep.NotSaved
         }
         // A name key stored for a join that ended meanwhile goes at the next start, or with the next join's own.

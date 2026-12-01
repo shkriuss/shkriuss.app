@@ -996,9 +996,10 @@ send.
 | 1 | How many apps follow |
 | ... | For each app: A (1 byte), the app's name (A bytes), its head (8 bytes), and the highest number the server told this device for it (8 bytes) |
 
-1. The Sync app remembers the head it last saw for each app, so that
-   it need not wake a data app whose head did not move and that has
-   nothing to do
+1. The Sync app remembers each app's cursor and Known from the app's
+   last `status` in a run that served it. So it need not wake a data
+   app whose head is still that cursor, whose server told this device
+   no less than that Known, and that has nothing to do
    ([When the Sync app runs](#when-the-sync-app-runs), point 2).
 2. It also compares, for each app, the number the server says it told
    this device with the app's Known. If the server's number is lower,
@@ -1861,9 +1862,10 @@ What that means:
    run, not at once. A Sync app that the user force-stopped does not
    run at all until the user opens it.
 7. The Sync app keeps only state of this phone: its device key, the
-   name key, the server's ID and address, the heads and the account
-   revision it saw, the IDs of the devices it saw as removed, and how
-   far each transfer got. Android's own backup is off, as in every
+   name key, the server's ID and address, each app's cursor and Known
+   from the last run that served it, the account revision it saw, the
+   IDs of the devices it saw as removed, and how far each transfer
+   got. Android's own backup is off, as in every
    app.
 
 The Sync app's screens, its settings, which networks it uses for

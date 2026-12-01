@@ -91,6 +91,8 @@ class SyncAndroidPartsTest {
     @Before
     fun signThisAppWithTheSuiteKey() {
         packages.getInternalMutablePackageInfo(app.packageName).signingInfo = signing(suiteCertificate)
+        // Water passes the check of the suite, which runs before every courier call.
+        install("app.shkriuss.water", suiteCertificate)
     }
 
     @Test
@@ -177,6 +179,22 @@ class SyncAndroidPartsTest {
         assertArrayEquals(syncId(2).toBytes(), extras.getByteArray(Courier.EPOCH))
         assertArrayEquals(syncId(3).toBytes(), extras.getByteArray(Courier.DEVICE_ID))
         assertEquals(0x0a0b0c0d, extras.getInt(Courier.KEY_ID))
+    }
+
+    @Test
+    fun aCourierCallGoesOnlyToAnAppThatPassesTheCheckAtThatCall() {
+        var calls = 0
+        val couriers = AndroidCouriers(app) { _, _, _ ->
+            calls++
+            Bundle().apply { putByteArray(Courier.BYTES, status().toBytes()) }
+        }
+        assertTrue(couriers.status(water, context) is CourierAnswer.Done)
+
+        // An app signed otherwise takes Water's place while the run goes: no call reaches it, also through the copy a run uses.
+        install("app.shkriuss.water", otherCertificate)
+        assertEquals(CourierAnswer.NoAnswer, couriers.status(water, context))
+        assertEquals(CourierAnswer.NoAnswer, couriers.checkingBeforeRead {}.status(water, context))
+        assertEquals(1, calls)
     }
 
     @Test

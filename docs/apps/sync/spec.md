@@ -225,7 +225,7 @@ use it." Only its **Done** takes the address out.
    "Compare everything in Water?", "Water checks each of its records
    against the server and sends what the server lacks. This can take a
    day or more.", with **Compare** and **Cancel**. **Compare** calls
-   `compare`, then asks for a run.
+   `compare`, then asks for a run that serves that app.
 7. With no data app: `ShkEmptyState`, "Install an app of shkriuss.app
    and turn on Sync in its settings."
 
@@ -274,8 +274,11 @@ data app's `streams` say at the next run.
 6. **Leave the server** asks "Leave the server?", "This phone stops
    syncing. Its apps keep everything. To sync again, it joins as a new
    device.", with **Leave** and **Cancel**. **Leave** waits for a
-   **Remove** confirmed before it, then sends `devices/remove` with this
-   phone's ID, then forgets the server. If
+   **Remove** confirmed before it, then reads the list of devices, which
+   sends again each removal that did not reach the server, then sends
+   `devices/remove` with this phone's ID, then forgets the server. A
+   removal that still fails keeps the join, and Apps shows the problem,
+   so that a lost phone does not stay in the account. If
    the server cannot be reached: "Could not reach the server. Leave
    anyway? The server keeps this phone in its list until another device
    removes it.", with **Leave anyway** and **Cancel**.
@@ -409,7 +412,7 @@ fixes what a run does, in which order. Here is the rest.
 | `deleteSetupCode` | The addresses of the servers whose Workers hold a setup code this phone showed, each until its **Done** | 0 to 8 addresses, each as `address` and each once. One is added when a setup code first shows for it. Neither a value of the join nor of the server: a cancel, the one-day rule, another server, Leave and Join again leave them. With 8 waiting, step 5 makes no code: "Delete the setup codes that Sync lists first." |
 | `removed` | IDs of devices seen as removed | 0 to 10,000 IDs, each once, never this phone's. None is ever dropped. |
 | `filesOnMobile` | The setting | True or false. False at first. |
-| `head.<app>`, `good.<app>` | The head `heads` last named, and when a run last ended well | `<app>` an app name. 0 to 9,223,372,036,854,775,807. A time. |
+| `head.<app>`, `known.<app>`, `good.<app>` | The app's cursor and Known when a run last served it, and when a run last ended well | `<app>` an app name. 0 to 9,223,372,036,854,775,807. A time. |
 | `on.<app>`, `work.<app>`, `poked.<app>` | Its last `status`: sync on, work to do. A poke waits. | True or false |
 | `infoAt`, `statusAt`, `devicesAt` | When each was last read | Times |
 | `failedRuns`, `retryAt` | Failed runs in a row; the end of the 4-hour wait | 0 to 3. At most 4 hours after it was written. |
@@ -494,10 +497,10 @@ so after a stop Sync does the step again.
 | `enrol` gives `00` | `stage` 3, `epoch`, `keyId`, `setupCode` gone; the periodic work | As `stage` 2 above. At `stage` 3, the next start asks for the periodic work again. |
 | Rename | `devices/name`; `name`, `revision` | The next list takes the name from the server. |
 | Remove a device | The ID into `removed`, before the request; `devices/remove`; `revision` | The ID is kept either way. If the request did not reach the server, the next read of the list finds the device in and removes it again. |
-| Leave | `devices/remove` of this phone; `stage` 0 and the server's values gone; then the keys | Before `stage` 0, the next request gets `03`. After it, the next start deletes the keys that no state names. |
+| Leave | The list of devices, with its writes; `devices/remove` of this phone; `stage` 0 and the server's values gone; then the keys | Before `stage` 0, the next request gets `03`. After it, the next start deletes the keys that no state names. |
 | Close | `closing`; `account/delete`; `stage` 4, `stop` 3; the dialog of a close; `closing` gone at **OK** | At `stage` 3 with `closing` set, the next start sends `account/delete` again, also when that start, or **Try again**, ends a version stop. Its `00`, or a `06` to it or to the next request, ends the close, and the dialog shows until **OK**. |
-| A run, for one app | `poked` cleared; the protocol's steps; `head`, `good`, `on`, `work` of the app; at the end of a run that worked, `syncedAt` | The next run serves it again. |
-| The list of devices | `devices/remove` for each removed ID that is in again; `removed`, `revision`, `devicesAt`, `putBack` | The next read does it again. |
+| A run, for one app | `poked` cleared; the protocol's steps; `head`, `known`, `good`, `on`, `work` of the app; at the end of a run that worked, `syncedAt` | The next run serves it again. |
+| The list of devices | `putBack`, and `devicesAt` gone, when a removed ID is in again; `devices/remove` for each; `removed`, `revision`, `devicesAt` | The next read does it again. The put-back line stays, also when the answer to a removal was lost. |
 
 ### A write fails
 

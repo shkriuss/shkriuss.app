@@ -48,7 +48,7 @@ class SecurityActivity : ComponentActivity(), WordsScreen {
             onRetry = model::refresh,
             onAppLock = { startActivity(SecurityScreens.appLockIntent(this)) },
             onGetKeys = { startActivity(SecurityScreens.getKeysIntent(this, it.packageName)) },
-            onOpenKeeper = { keeper -> suite.launchIntent(keeper.packageName)?.let(::startActivity) },
+            onOpenKeeper = { keeper -> keeperLaunchIntent(suite, keeper.packageName)?.let(::startActivity) },
         )
         setContent {
             ShkTheme {

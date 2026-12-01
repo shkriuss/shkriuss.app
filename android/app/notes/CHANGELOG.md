@@ -7,6 +7,10 @@ again with search. Its specification is
 
 ## Unreleased
 
+- On the security screen, **Open** for the app that keeps the recovery
+  key checks that app again when you tap it. If an app signed otherwise
+  has taken its place since the screen showed it, nothing opens: such an
+  app could ask for your words.
 - When another app asks Notes for its keys and Android's key store
   cannot answer for a moment, Notes now says "Try again in a moment".
   Before, it said that it does not keep the recovery key, and sent you

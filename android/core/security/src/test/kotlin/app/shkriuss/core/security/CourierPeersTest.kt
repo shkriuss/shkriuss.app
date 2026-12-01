@@ -10,6 +10,7 @@ import android.content.pm.SigningInfo
 import app.shkriuss.core.crypto.AppName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -118,6 +119,21 @@ class CourierPeersTest {
         assertFalse("a real Sync for a preview", SuitePeers.isSyncApp(preview, app("app.shkriuss.sync", suiteKey)))
         assertEquals("app.shkriuss.sync", SuitePeers.syncPackageFor("app.shkriuss.water"))
         assertEquals("app.shkriuss.sync.preview", SuitePeers.syncPackageFor("app.shkriuss.water.preview"))
+    }
+
+    @Test
+    fun aKeeperIsOpenedOnlyWhileItPassesTheCheckAtTheTap() {
+        install("app.shkriuss.water", suiteKey)
+        val screen = ComponentName("app.shkriuss.water", "app.shkriuss.water.WaterActivity")
+        packages.addActivityIfNotPresent(screen)
+        packages.addIntentFilterForActivity(screen, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
+        val suite = AndroidSuiteApps(context)
+        assertEquals("app.shkriuss.water", keeperLaunchIntent(suite, "app.shkriuss.water")?.component?.packageName)
+
+        // Since the screen listed Water, an app signed otherwise took its place. Android could open it; Open does not.
+        packages.getInternalMutablePackageInfo("app.shkriuss.water").signingInfo = signing(otherKey)
+        assertNotNull(suite.launchIntent("app.shkriuss.water"))
+        assertNull(keeperLaunchIntent(suite, "app.shkriuss.water"))
     }
 
     @Test

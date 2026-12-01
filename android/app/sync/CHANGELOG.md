@@ -38,14 +38,17 @@ Not released yet.
     00:00 UTC after the server's limit for the day, every 4 hours after
     three runs that could not reach the server, and a full server;
   - the list of devices, a new name for this phone, removing a device,
-    a code to add a device, leaving the server and closing it. A close
+    a code to add a device, leaving the server and closing it. Leaving
+    first sends again a removal of another device that did not reach
+    the server, so that a lost phone does not stay in. A close
     that got no answer goes again, to the same server, each time Sync
     starts, until the server answers.
 - Sync talks only to the server you type: over HTTPS, with the
   authorities built into Android, no redirect, and one `User-Agent` for
   every phone.
-- Sync answers only the apps of shkriuss.app signed with its own
-  certificate, and keeps nothing of theirs but where each one stands.
+- Sync answers and calls only the apps of shkriuss.app signed with its
+  own certificate, checked again before every call, and keeps nothing
+  of theirs but where each one stands.
 - After **Join again**, **Join a server** waits until Sync has deleted
   this phone's old keys, so step 2 opens with the address filled in.
 - Water is the first app that syncs through Sync. Sync carries Water's

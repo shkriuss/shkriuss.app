@@ -399,6 +399,31 @@ class AppsViewModelTest {
     }
 
     @Test
+    fun theRunThatCompareAsksForServesTheAppAlsoWhenNothingElseChanged() {
+        sync.joined()
+        // The day's first run served every app, and nothing changed since.
+        runBlocking { sync.services.run.run(asked = false) }
+        val model = model()
+        model.refresh()
+        sync.idle()
+        model.compare(water.app)
+        sync.idle()
+        water.calls.clear()
+        runBlocking { sync.services.run.run(asked = true) }
+        assertTrue("the run serves Water", water.calls.contains("status"))
+    }
+
+    @Test
+    fun aCompareWhoseMarkCannotBeSavedStillStartsAndAsksForARun() {
+        sync.joined()
+        // A full disk: Sync's preferences take no write.
+        sync.preferences.failWrites = true
+        assertEquals(CompareResult.STARTED, sync.services.compare(water.app))
+        assertTrue(water.calls.contains("compare"))
+        assertEquals(listOf(true), sync.scheduler.soon)
+    }
+
+    @Test
     fun compareTwiceCallsTheAppOnce() {
         sync.joined()
         // The call waits until the test lets it go, as for a slow app.

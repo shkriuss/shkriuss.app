@@ -79,12 +79,14 @@ data class Limits(val records: Int, val bytes: Int, val fileItems: Int) {
 }
 
 /**
- * What Sync last learned of one data app: `head.<app>`, `good.<app>`,
- * `on.<app>`, `work.<app>` and `poked.<app>`.
+ * What Sync last learned of one data app: `head.<app>`, `known.<app>`,
+ * `good.<app>`, `on.<app>`, `work.<app>` and `poked.<app>`.
  */
 data class AppSync(
-    /** The head that `heads` last named for the app. */
+    /** The app's cursor when a run last served it, from its last `status`: a run serves the app when the server's head is not this. */
     val head: Long = 0,
+    /** The app's Known when a run last served it: a run serves the app when the server told this device less. */
+    val known: Long = 0,
     /** When a run last ended well for the app, or null for never. */
     val goodAt: Long? = null,
     /** Its last `status` said that sync is on in it. */
@@ -100,6 +102,7 @@ data class AppSync(
 ) {
     init {
         require(head >= 0) { "A head is not below 0" }
+        require(known >= 0) { "Known is not below 0" }
         require(goodAt == null || isTime(goodAt)) { "Not a time" }
     }
 }
