@@ -196,10 +196,15 @@ class SyncServices(
      * for a poke. False if Android refused the run; null when nothing was
      * asked for.
      */
-    private fun runSoonWhileJoined(madeIn: SyncState? = null, asked: Boolean = true): Boolean? {
+    private fun runSoonWhileJoined(madeIn: SyncState? = null, asked: Boolean = true, workFor: String? = null): Boolean? {
         var taken: Boolean? = null
         store.update {
-            if (it.stage == Stage.JOINED && (madeIn == null || it.isSameDeviceAs(madeIn))) taken = scheduler.runSoon(asked)
+            if (it.stage == Stage.JOINED && (madeIn == null || it.isSameDeviceAs(madeIn))) {
+                taken = scheduler.runSoon(asked)
+                // The app [workFor] is marked with work in the same write: the run then serves it, also when nothing
+                // else changed since the last one.
+                if (workFor != null) return@update it.withApp(workFor) { app -> app.copy(work = true) }
+            }
             it
         }
         return taken
@@ -225,7 +230,7 @@ class SyncServices(
 
     /**
      * **Compare** in the dialog of [app] on Apps: `compare`, then a run
-     * soon.
+     * soon that serves [app], whatever else it finds.
      */
     fun compare(app: CourierApp): CompareResult {
         val askedIn = store.now()
@@ -233,7 +238,7 @@ class SyncServices(
         if (!stillPasses(app)) return CompareResult.NOT_TAKEN
         if (couriers.compare(app, context) !is CourierAnswer.Done) return CompareResult.NOT_TAKEN
         // The run is for the join the app compares in: after a Leave and a new join meanwhile, nothing is asked for.
-        return when (runSoonWhileJoined(askedIn)) {
+        return when (runSoonWhileJoined(askedIn, workFor = app.name.value)) {
             true -> CompareResult.STARTED
             false -> CompareResult.RUN_REFUSED
             null -> CompareResult.NOT_TAKEN

@@ -83,7 +83,7 @@ data class Limits(val records: Int, val bytes: Int, val fileItems: Int) {
  * `on.<app>`, `work.<app>` and `poked.<app>`.
  */
 data class AppSync(
-    /** The head that `heads` last named for the app. */
+    /** The app's cursor when a run last served it, from its last `status`: a run serves the app when the server's head is not this. */
     val head: Long = 0,
     /** When a run last ended well for the app, or null for never. */
     val goodAt: Long? = null,

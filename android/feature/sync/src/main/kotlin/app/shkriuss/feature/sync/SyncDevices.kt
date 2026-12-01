@@ -36,6 +36,9 @@ internal class DeviceList(private val store: SyncStateStore, private val server:
         val state = store.now()
         val thisPhone = state.deviceId?.hex
         val inAgain = devices.filter { !it.removed && it.id.hex in state.removed }
+        // The put-back is kept before the removals that answer it: if the answer to one is lost, the next list finds the
+        // device removed, and nothing else would show that the server was put back.
+        if (inAgain.isNotEmpty()) store.update { if (it.isJoinedWith(session) && !it.putBack) it.copy(putBack = true) else it }
         var latest = revision ?: state.revision
         inAgain.forEach {
             beforeRequest()
@@ -202,15 +205,16 @@ class SyncDevices(
     fun deviceCode(madeIn: SyncState): DeviceAnswer<DeviceCode> = withSession(madeIn) { session -> SyncRun.valueOf(server.enrolCode(session)) }
 
     /**
-     * **Leave the server**: `devices/remove` of this phone, then the
-     * server's values go, then the keys. With [anyway], after "Could not
-     * reach the server", the request is not made. Another problem keeps
-     * the join, unless the server no longer holds this phone: Apps shows
-     * it, and **Join again** forgets the server. A Leave waits for a
-     * close whose request is on its way: that request could still close
-     * the server after the Leave. Only in [madeIn], the join it was pressed
-     * in: after a new join meanwhile, nothing is sent and nothing is
-     * forgotten.
+     * **Leave the server**: the list of devices, which sends again each
+     * **Remove** that did not reach the server, then `devices/remove` of
+     * this phone, then the server's values go, then the keys. With
+     * [anyway], after "Could not reach the server", no request is made.
+     * Another problem keeps the join, unless the server no longer holds
+     * this phone: Apps shows it, and **Join again** forgets the server. A
+     * Leave waits for a close whose request is on its way: that request
+     * could still close the server after the Leave. Only in [madeIn], the
+     * join it was pressed in: after a new join meanwhile, nothing is sent
+     * and nothing is forgotten.
      */
     fun leave(anyway: Boolean, madeIn: SyncState): DeviceAnswer<Unit> = synchronized(joinLock) { leaveLocked(anyway, madeIn) }
 
@@ -219,6 +223,15 @@ class SyncDevices(
         // The same server and device key, whatever the stage: a close that ended while this Leave waited still lets it leave.
         if (!before.isSameServerAndKeyAs(madeIn)) return DeviceAnswer.Problem
         if (!anyway) {
+            // A Remove that did not reach the server is only in `removed`, which a Leave forgets: the list sends it again
+            // first, so that a lost phone does not stay in the account. If it cannot, the join stays.
+            when (withSession(madeIn) { session -> DeviceList(store, server, clock).read(session, revision = null) }) {
+                is DeviceAnswer.Done -> Unit
+                DeviceAnswer.Unreachable -> return DeviceAnswer.Unreachable
+                DeviceAnswer.NotSaved -> return DeviceAnswer.NotSaved
+                // A server that no longer holds this phone takes no removal from it: Leave only forgets.
+                DeviceAnswer.Problem -> if (!serverLetGo(store.now())) return DeviceAnswer.Problem
+            }
             val removed = withSession(madeIn) { session -> SyncRun.valueOf(server.removeDevice(session, session.key.deviceId.toSyncId())) }
             if (removed is DeviceAnswer.Unreachable || removed is DeviceAnswer.NotSaved) return removed
             // Any other problem left this phone in the server's list: the join stays, and Apps shows the problem.

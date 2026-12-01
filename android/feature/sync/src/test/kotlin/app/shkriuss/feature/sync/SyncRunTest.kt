@@ -108,6 +108,28 @@ class SyncRunTest {
     }
 
     @Test
+    fun aServerPutBackToTheHeadBeforeThisPhoneSentIsNoticedAtTheNextRun() {
+        joined()
+        run()
+        water.toSend += id(1) to blob(server.keyId, 1)
+        store.update { state -> state.withApp("water") { it.copy(poked = true) } }
+        run()
+        assertEquals(1L, server.heads["water"])
+
+        // Nothing changed since: a quiet run does not serve Water again.
+        water.calls.clear()
+        run()
+        assertEquals(emptyList<String>(), water.calls)
+
+        // The server is put back to where it was before Water sent: its head, and what it told this phone, are 0 again.
+        server.heads["water"] = 0
+        server.told["water"] = 0
+        server.records["water"]?.clear()
+        run()
+        assertTrue("Water is served, and its fetch tells the server that it knows more", water.calls.contains("status"))
+    }
+
+    @Test
     fun aRecordThatChangedOnTheServerIsFetchedBeforeTheNextBatch() {
         joined()
         run()

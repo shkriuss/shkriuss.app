@@ -7,6 +7,10 @@ get reminders during the hours you choose. Its specification is
 
 ## Unreleased
 
+- On the security screen, **Open** for the app that keeps the recovery
+  key checks that app again when you tap it. If an app signed otherwise
+  has taken its place since the screen showed it, nothing opens: such an
+  app could ask for your words.
 - **Sync**, with the Sync app of shkriuss.app, which is not released
   yet. In Settings, **Sync with your server** sends your drinks, goals
   and settings, sealed with your recovery key, through the Sync app to

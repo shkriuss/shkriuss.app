@@ -49,6 +49,17 @@ class SoftwareKeysApp(folder: File, appName: AppName) {
         }
 
     /**
+     * True for a Keystore that can make no new key now, as when Android
+     * refuses one: making a hardware key throws
+     * [app.shkriuss.core.crypto.CannotMakeHardwareKeyException].
+     */
+    var cannotMakeKeys: Boolean
+        get() = hardware.cannotMake
+        set(value) {
+            hardware.cannotMake = value
+        }
+
+    /**
      * False for a phone with no screen lock: the recovery key cannot be
      * kept, and there is no app lock. Setting it to false also deletes the
      * keys that need the prompt, as Android does when the screen lock is

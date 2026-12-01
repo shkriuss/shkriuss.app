@@ -259,6 +259,11 @@ class SyncRun(
          */
         private fun isAppName(app: CourierApp): Boolean = SyncState.APP_NAME.matches(app.name.value)
 
+        /**
+         * Whether [app] needs this run: a poke, work its last `status`
+         * named, or a server's head that is not the app's cursor when a run
+         * last served it, or that told this device less than that cursor.
+         */
         private fun needs(app: String, heads: Heads): Boolean {
             val known = store.now().app(app)
             val head = heads.of(app)
@@ -361,7 +366,10 @@ class SyncRun(
             val after = statusOf(app, context) ?: return
             // The last status too: the app is not recorded as served.
             if (ofAnotherEpoch(after, context)) return
-            write { state -> state.withApp(name) { it.copy(head = head.head) } }
+            // The app's cursor now, not the head `heads` named before this run sent: the next run serves the app when the
+            // server's head is not this cursor, also after a put-back to that head (sync-protocol.md, "When the Sync app
+            // runs", point 2).
+            write { state -> state.withApp(name) { it.copy(head = after.cursor) } }
             record(name, after, goodNow = true)
         }
 
