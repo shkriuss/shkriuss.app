@@ -248,7 +248,7 @@ class SyncClient(
             val begun = store.begin(call)
             val state = begun.state
             val on = state.isOn
-            val streamWork = if (on) store.streamWork() else StreamWorkFound.NONE
+            val streamWork = if (on) store.streamWork(sends = begun.canSend) else StreamWorkFound.NONE
             // The line of the app's Sync section counts only files to send or fetch: deletions go on any network.
             streamsToMove = streamWork.moves
             SyncStatus(
@@ -442,13 +442,14 @@ class SyncClient(
      * `streams`: writes the streams the app wants sent, fetched and
      * deleted into [into], in the layout of "What `streams` gives". The
      * hash of a stream to send is computed when it is first needed, and
-     * kept.
+     * kept. A stream goes up only while the app sends records: not while
+     * the server names a key the app does not hold, for example.
      */
     suspend fun streams(call: CourierCall, into: OutputStream) = oneAtATime.withLock {
         finishPending()
-        val on = database.withWriteTransaction { SyncStore(this).begin(call).state.isOn }
+        val begun = database.withWriteTransaction { SyncStore(this).begin(call) }
         val writer = StreamListWriter(into)
-        if (!on) return@withLock
+        if (!begun.state.isOn) return@withLock
         var afterId = ""
         var moves = false
         while (true) {
@@ -459,20 +460,22 @@ class SyncClient(
             if (page.isEmpty()) break
             page.forEach { (stream, work) ->
                 afterId = stream.fileId
-                listed(stream, work)?.let {
+                // While the app sends no record, it sends no stream either. Fetches and deletions go on.
+                val listedWork = if (work == StreamWork.SEND && !begun.canSend) null else work
+                listed(stream, listedWork)?.let {
                     writer.write(it)
-                    if (work != StreamWork.DELETE) moves = true
+                    if (listedWork != StreamWork.DELETE) moves = true
                 }
             }
         }
         streamsToMove = moves
     }
 
-    /** `readStream`: the stored stream of [fileId], or null if the app does not want it sent. */
+    /** `readStream`: the stored stream of [fileId], or null if the app does not want it sent now. */
     suspend fun readStream(call: CourierCall, fileId: String): InputStream? = oneAtATime.withLock {
         val wanted = database.withWriteTransaction {
             val store = SyncStore(this)
-            if (!store.begin(call).state.isOn) return@withWriteTransaction false
+            if (!store.begin(call).canSend) return@withWriteTransaction false
             store.stream(fileId)?.let { store.workFor(it) } == StreamWork.SEND
         }
         if (wanted) content.openStream(fileId) else null
@@ -520,11 +523,12 @@ class SyncClient(
      * it fits. Null, for no answer, if this app could not write every
      * byte it was given, as when the phone is full: the bytes that are
      * here stay, and the Sync app goes on where they end at a later run.
+     * With sync off it is refused, and the bytes stay too.
      */
     suspend fun finishStream(call: CourierCall, fileId: String): StreamFinish? = oneAtATime.withLock {
         val stream = database.withWriteTransaction<StreamState?> {
             val store = SyncStore(this)
-            if (!store.begin(call).state.isOn) return@withWriteTransaction null
+            if (!store.begin(call).state.isOn) throw CourierRefused(Refusal.OFF)
             store.stream(fileId)?.takeIf { store.workFor(it) == StreamWork.FETCH }
         }
         val part = partFile(fileId)
@@ -935,7 +939,16 @@ class SyncClient(
                 tookFile(record, stream)
             }
             SyncTake.SAME -> {
-                unsend(came.id)
+                // This phone's own deletion of a file, stored by the server, whose answer did not come back (`exported`):
+                // the page names the number it was stored under, so the chunks are deleted as after the answer.
+                val ownDeletion = record.isFile && record.isDeleted && isQueued(came.id)
+                // Conflict rules, point 8, also when the two are the same once read: the stored copy goes out sealed in
+                // this app's own version.
+                if (tieWithOlder) sendOrdinary(came.id, taken.changeNumber) else unsend(came.id)
+                if (ownDeletion) {
+                    val known = stream(came.id) ?: StreamState.of(came.id, 0, here = false)
+                    putStream(known.copy(toDelete = true, deletedNumber = came.number))
+                }
                 if (fetching) addSeen(came.id)
                 // A file this phone had before sync was on, for example from a backup, gets its stream listed: it may
                 // be missing here, or on the server.
@@ -1090,8 +1103,12 @@ class SyncClient(
         return StreamWork.FETCH
     }
 
-    /** Whether some stream has work now, and whether some has a file to send or fetch, not only chunks to delete. */
-    private suspend fun SyncStore.streamWork(): StreamWorkFound {
+    /**
+     * Whether some stream has work now, and whether some has a file to send
+     * or fetch, not only chunks to delete. A stream to send counts only
+     * while the app [sends] records.
+     */
+    private suspend fun SyncStore.streamWork(sends: Boolean): StreamWorkFound {
         var afterId = ""
         var any = false
         while (true) {
@@ -1102,7 +1119,8 @@ class SyncClient(
                 when (workFor(stream)) {
                     null -> Unit
                     StreamWork.DELETE -> any = true
-                    StreamWork.SEND, StreamWork.FETCH -> return StreamWorkFound(any = true, moves = true)
+                    StreamWork.SEND -> if (sends) return StreamWorkFound(any = true, moves = true)
+                    StreamWork.FETCH -> return StreamWorkFound(any = true, moves = true)
                 }
             }
         }

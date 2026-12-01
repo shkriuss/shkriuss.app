@@ -149,6 +149,21 @@ class SkipsTest : SyncTest() {
     }
 
     @Test
+    fun theSameRecordOfALowerDataVersionGoesOutSealedInTheAppsOwnVersion() = runBlocking {
+        val older = device("older", dataVersion = 1)
+        val newer = device("newer", dataVersion = 2)
+        val milk = older.addItem("Milk")
+        older.runUntilQuiet()
+        newer.runUntilQuiet()
+
+        // A comparison of everything meets the server's copy, sealed in data version 1, which is the same record once read.
+        newer.client.compare(newer.call())
+        newer.runUntilQuiet()
+        val plaintext = newer.keys.open(milk.record.id, server.copyOf(LISTS.value, milk.record.id)!!.blob)
+        assertEquals("sealed in data version 2", 2, ByteReader(plaintext, 1).i32())
+    }
+
+    @Test
     fun aNewerRecordStopsSendingUntilTheAppIsUpdatedAndIsThenFetchedAgain() = runBlocking {
         val newer = device("newer", dataVersion = 2)
         val older = device("older", dataVersion = 1)
@@ -273,6 +288,9 @@ class SkipsTest : SyncTest() {
             "a wrong epoch" to good.copyOf().also { SyncId(ByteArray(16) { 9 }).toBytes().copyInto(it, 1) },
             "a wrong start" to good.copyOf().also { ByteWriter().i64(1).toByteArray().copyInto(it, 17) },
             "a page that is cut" to good.copyOf(good.size - 1),
+            // A page whose end lies past its last record would move the cursor past records it does not hold.
+            "a Through past its last record" to good.copyOf().also { ByteWriter().i64(server.head(LISTS.value) + 5).toByteArray().copyInto(it, 1 + 16 + 8) },
+            "an empty page that moves on" to ByteWriter().u8(0).bytes(phone.epoch.toBytes()).i64(0).i64(5).u8(0).i32(0).toByteArray(),
             "a record too large" to ByteWriter().u8(0).bytes(phone.epoch.toBytes()).i64(0).i64(1).u8(0).i32(1)
                 .bytes(RecordIds.toBytes(id)).i64(1).i32(SyncFormat.LARGEST_SEALED + 1).bytes(ByteArray(SyncFormat.LARGEST_SEALED + 1)).toByteArray(),
         )
