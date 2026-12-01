@@ -36,6 +36,8 @@
 /android/build-logic/src/test/kotlin/app/shkriuss/buildlogic/WebViewAndCodeLoadingRulesTest.kt      @shkriuss
 /android/build-logic/src/test/kotlin/app/shkriuss/buildlogic/PermissionAllowListTest.kt             @shkriuss
 /android/build-logic/src/test/kotlin/app/shkriuss/buildlogic/SecurityScreensRuleTest.kt             @shkriuss
+/android/build-logic/src/test/kotlin/app/shkriuss/buildlogic/UpgradeKeySetRuleTest.kt               @shkriuss
+/android/build-logic/src/test/kotlin/app/shkriuss/buildlogic/EmojiLoaderRuleTest.kt                 @shkriuss
 /android/build-logic/src/test/kotlin/app/shkriuss/buildlogic/BinaryResourceWriter.kt                @shkriuss
 /android/build-logic/src/test/kotlin/app/shkriuss/buildlogic/DexWriter.kt                           @shkriuss
 /android/build-logic/src/test/kotlin/app/shkriuss/buildlogic/DaoRulesSqlTest.kt                     @shkriuss
