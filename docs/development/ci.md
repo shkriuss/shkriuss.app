@@ -103,6 +103,10 @@ It runs no project code. It checks that:
 
 1. `android/gradle/wrapper/gradle-wrapper.jar` is the only `.jar` file in
    the repository, so a second wrapper cannot hide under another name.
+   No folder is named like a `.jar` file, and no compiled `.class` file
+   is in the repository. Java loads classes from a folder named
+   `gradle-launcher-9.6.1.jar` as it does from the jar, so a Gradle could
+   otherwise run from such a folder with no second `.jar` file.
 2. `gradle-wrapper.properties` reads the same here as in the wrapper. The
    wrapper reads it with Java's `Properties`, which skips spaces before a
    key, takes `:` or a space for `=`, reads escapes such as `\u0055`,
@@ -119,12 +123,19 @@ It runs no project code. It checks that:
    `PROJECT` and a committed `.ok` marker, the wrapper would run a Gradle
    from the repository, with no download and no checksum. The step first
    checks itself on samples that must fail.
-3. `distributionUrl` is a `-bin.zip` release on `services.gradle.org`.
-4. That release is in Gradle's list of releases
+3. `android/gradle.properties` does not set `systemProp.gradle.user.home`.
+   The wrapper reads the `systemProp.` lines of that file before it picks
+   its home folder, and the file is not owner-only. So that line would
+   move `GRADLE_USER_HOME`, and with it the folder of point 2, into the
+   repository. A short Java program reads the file with Java's
+   `Properties`, as the wrapper does, so a key written with an escape is
+   found too. It first checks itself on samples that must fail.
+4. `distributionUrl` is a `-bin.zip` release on `services.gradle.org`.
+5. That release is in Gradle's list of releases
    (`https://services.gradle.org/versions/all`), final and not broken.
-5. `distributionUrl` and `distributionSha256Sum` are the address and the
+6. `distributionUrl` and `distributionSha256Sum` are the address and the
    checksum that list gives for that release.
-6. The SHA-256 of the wrapper jar is the one that list gives for that
+7. The SHA-256 of the wrapper jar is the one that list gives for that
    release's wrapper.
 
 Gradle's own `wrapper-validation` action does a similar check, but it is not
@@ -282,9 +293,11 @@ over two lines, is found too. Each part first checks itself on samples
 that must fail.
 
 It does not cover the build itself. A build file or a convention plugin
-can turn verification off with `disableDependencyVerification()`, and
-`android/gradlew` could pass `--dependency-verification=off` to Gradle.
-Neither is owner-only (Open).
+can turn verification off with `disableDependencyVerification()`.
+`android/gradlew` could pass `--dependency-verification=off` to Gradle,
+and it also chooses which Gradle runs: it could pass another home
+folder (`-g`, `-Dgradle.user.home`) or start another program. Neither
+is owner-only (Open).
 
 The job takes about ten minutes.
 

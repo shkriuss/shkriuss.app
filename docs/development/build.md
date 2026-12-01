@@ -1944,8 +1944,12 @@ runs one (owner's decision).
   `gradle-wrapper.properties` must have a plain form that Java's
   `Properties` reads the same way as the check, with each key once. Only
   the keys the wrapper task writes are allowed, and Gradle must stay in
-  Gradle's own home folder (`GRADLE_USER_HOME`, `wrapper/dists`). The
-  jar must be the one of the
+  Gradle's own home folder (`GRADLE_USER_HOME`, `wrapper/dists`), which
+  `android/gradle.properties` may not move with
+  `systemProp.gradle.user.home`. No folder may be named like a `.jar`
+  file, and no `.class` file may be committed. `android/gradlew` can
+  still choose another Gradle; that is Open
+  ([ci.md](ci.md#verification-settings)). The jar must be the one of the
   version named in `distributionUrl`. The wrapper task writes the jar of
   the Gradle that runs it, so after changing the version, run the wrapper
   task a second time.

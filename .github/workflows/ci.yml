@@ -49,6 +49,24 @@ jobs:
             for found in "${jars[@]}"; do printf 'Found: %q\n' "$found"; done
             exit 1
           fi
+          #    Nor may a folder be named like a jar, or a compiled class be
+          #    in the repository. Java loads classes from a folder named
+          #    gradle-launcher-9.6.1.jar as it does from the jar, so a Gradle
+          #    could run from such a folder with no second .jar file.
+          code_paths() { grep -zaiE '(^|/)[^/]+[.]jar/|[.]class$' || true; }
+          mapfile -d '' found < <(printf '%s\0' 'home/lib/gradle-launcher-9.6.1.jar/org/gradle/launcher/GradleMain.class' \
+            'a/B.JAR/c.txt' 'x/Main.class' | code_paths)
+          mapfile -d '' plain < <(printf '%s\0' "$jar" 'docs/jar.md' 'a/jars/b.txt' 'a/classes.txt' | code_paths)
+          if [ "${#found[@]}" -ne 3 ] || [ "${#plain[@]}" -ne 0 ]; then
+            echo "::error::The self-test of this step fails: it does not find exactly the three sample paths of compiled code."
+            exit 1
+          fi
+          mapfile -d '' found < <(git ls-files -z | code_paths)
+          if [ "${#found[@]}" -ne 0 ]; then
+            echo "::error::No folder in the repository may be named like a .jar file, and no compiled .class file may be in it."
+            for path in "${found[@]}"; do printf 'Found: %q\n' "$path"; done
+            exit 1
+          fi
 
           # 2. The wrapper reads the file with Java's Properties.load. That
           #    skips spaces before a key, takes ':' or a space for '=',
@@ -143,7 +161,61 @@ jobs:
             exit 1
           fi
 
-          # 3. Read the download address and its checksum. Each must appear
+          # 3. Before it picks its Gradle home, the wrapper reads the
+          #    systemProp. lines of android/gradle.properties, which is not
+          #    owner-only. systemProp.gradle.user.home there would move
+          #    GRADLE_USER_HOME, and with it the folder of step 2, into the
+          #    repository. Java's own Properties reads the file, as the
+          #    wrapper does, so a key written with an escape is found too.
+          if [ -z "${JAVA_HOME_21_X64:-}" ]; then
+            echo "::error::This runner has no JDK 21."
+            exit 1
+          fi
+          home_check="$RUNNER_TEMP/wrapper-home"
+          mkdir -p "$home_check"
+          cat > "$home_check/WrapperHome.java" <<'JAVA'
+          import java.io.InputStream;
+          import java.nio.file.Files;
+          import java.nio.file.Path;
+          import java.util.Properties;
+
+          /** Exits with 1 if the gradle.properties file named first sets systemProp.gradle.user.home. */
+          public class WrapperHome {
+              public static void main(String[] arguments) throws Exception {
+                  Properties properties = new Properties();
+                  try (InputStream input = Files.newInputStream(Path.of(arguments[0]))) {
+                      properties.load(input);
+                  }
+                  if (properties.getProperty("systemProp.gradle.user.home") != null) {
+                      System.exit(1);
+                  }
+              }
+          }
+          JAVA
+          keeps_home() { "$JAVA_HOME_21_X64/bin/java" "$home_check/WrapperHome.java" "$1"; }
+          gradle_properties=android/gradle.properties
+          # The samples are one line each, so they do not depend on the real file.
+          home_sample() { printf '%s\n' "$2" > "$home_check/$1"; }
+          home_sample plain 'systemProp.gradle.user.home=tools/home'
+          home_sample escaped 'systemProp.gradle.user\u002ehome=tools/home'
+          home_sample indented '   systemProp.gradle.user.home : tools/home'
+          home_sample other 'systemProp.example.setting=1'
+          for name in plain escaped indented; do
+            if keeps_home "$home_check/$name"; then
+              echo "::error::The self-test of this step fails: the sample \"$name\" passes."
+              exit 1
+            fi
+          done
+          if grep -qF 'systemProp.gradle.user.home' "$home_check/escaped" || ! keeps_home "$home_check/other"; then
+            echo "::error::The self-test of this step is wrong: the sample \"escaped\" has no escape, or the sample \"other\" fails."
+            exit 1
+          fi
+          if ! keeps_home "$gradle_properties"; then
+            echo "::error file=$gradle_properties::This file sets systemProp.gradle.user.home. The wrapper would then keep, and run, Gradle in another folder than the one step 2 checks."
+            exit 1
+          fi
+
+          # 4. Read the download address and its checksum. Each must appear
           #    exactly once and have the expected form.
           read_property() {
             local values
@@ -170,7 +242,7 @@ jobs:
             exit 1
           fi
 
-          # 4. Gradle's list of releases holds the official checksums of
+          # 5. Gradle's list of releases holds the official checksums of
           #    every release and its wrapper jar.
           list="$RUNNER_TEMP/gradle-versions.json"
           curl -fsSL --retry 3 --max-time 120 -o "$list" https://services.gradle.org/versions/all
@@ -183,7 +255,7 @@ jobs:
             exit 1
           fi
 
-          # 5. Compare all three.
+          # 6. Compare all three.
           if [ "$url" != "${official[0]}" ]; then
             echo "::error file=$props::distributionUrl is not Gradle's address for $version."
             exit 1
