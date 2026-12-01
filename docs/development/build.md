@@ -290,7 +290,9 @@ second build must write the same mapping file, or the release stops. See
 - Tests run on the JVM with JUnit 4 and Robolectric.
 - They run for the `debug` build type only. `release` and `preview` compile
   the same Kotlin code, and R8 does not run for unit tests, so running them
-  again would test nothing new.
+  again would test nothing new. The merged manifest is the exception: the
+  manifest tests read it for every variant
+  ([Shared test helpers](#shared-test-helpers)).
 - `core/design` has, among others, `ShkColorsContrastTest`,
   `ShkThemeMaterialTest`, `ShkComponentsTest`, `ShkIconSizeTest`,
   `ShkTextFieldTest`, `ShkSliderTest`, `ShkProgressBarTest`,
@@ -1299,7 +1301,10 @@ The app lock check is three parts:
 The same plugin also gives an app's unit tests the merged manifest of
 every variant, debug, preview and release, each in a system property
 `shkriuss.mergedManifest.<variant>`. `MergedManifest.byVariant()` reads
-them. Each app's `ManifestTest` runs every test once for each variant.
+them. The `ManifestTest` of Water, Reminders, Tasks, Notes and Sync runs
+every test once for each variant. A manifest test reads
+`MergedManifest.byVariant()`, never the debug manifest alone, and the
+name of the debug manifest's property is private to `MergedManifest`.
 The unit tests run for debug only, so otherwise a manifest of the release
 or preview build type could change what ships, such as which parts
 another app can reach, and no test would fail.

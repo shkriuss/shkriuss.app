@@ -15,8 +15,12 @@ import org.w3c.dom.Element
  * screens of the test libraries, which never reach the APK.
  */
 object MergedManifest {
-    /** Set by `MergedManifestArgument` in build-logic. */
-    const val PROPERTY: String = "shkriuss.mergedManifest"
+    /**
+     * Set by `MergedManifestArgument` in build-logic. It names the debug
+     * manifest only, so it stays private: a test of the manifest reads
+     * every variant through [byVariant].
+     */
+    private const val PROPERTY: String = "shkriuss.mergedManifest"
 
     /** Set by `MergedManifestsArgument` in build-logic: one property per variant, such as `shkriuss.mergedManifest.release`. */
     const val VARIANT_PREFIX: String = "shkriuss.mergedManifest."

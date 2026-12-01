@@ -28,7 +28,9 @@ import org.gradle.process.CommandLineArgumentProvider
  *
  * - Tests run for the debug build type only. The release and preview build
  *   types compile the same Kotlin code, and R8 does not run for unit tests,
- *   so running the tests again for them would test nothing new.
+ *   so running the tests again for them would test nothing new. The
+ *   merged manifest is the exception: the manifest tests read it for every
+ *   variant (below).
  * - Robolectric runs offline. Gradle downloads its Android image like any
  *   other dependency, so dependency verification checks the file.
  *   Robolectric's own downloader would skip that check.
