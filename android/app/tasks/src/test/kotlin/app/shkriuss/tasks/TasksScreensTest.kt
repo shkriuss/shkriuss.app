@@ -1,6 +1,7 @@
 package app.shkriuss.tasks
 
 import android.text.InputType
+import android.text.format.DateFormat
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -48,6 +49,9 @@ import app.shkriuss.feature.tasks.Weekdays
 import app.shkriuss.feature.tasks.data.TaskEntity
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -296,10 +300,14 @@ class TasksScreensTest {
         compose.waitForText(words(R.string.tasks_new_task))
         field(R.string.tasks_due_date, words(R.string.tasks_no_due_date)).assertExists()
         compose.tap(R.string.tasks_add_due_date)
-        compose.tap("November 20, 2026", substring = true)
+        // With no date chosen, Material opens on the month of the real today, not of the tests' clock. Its 20th is never
+        // before the tests' today, so it can be chosen.
+        val day = YearMonth.now().atDay(20)
+        compose.tap(day.format(DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.US)), substring = true)
         compose.tap(DesignR.string.shk_ok)
 
-        compose.waitFor(hasContentDescription("${words(R.string.tasks_due_date)}, Fri, Nov 20, 2026"))
+        val shown = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(Locale.US, "EEEdMMMy"), Locale.US).format(day)
+        compose.waitFor(hasContentDescription("${words(R.string.tasks_due_date)}, $shown"))
         radio(R.string.tasks_once).assertIsSelected()
     }
 
