@@ -112,8 +112,11 @@ Deploy the server:
 
 Its summary names the version of the Worker, and that the live server
 answers `info` as this version does. The repository and its runs are
-public, so no log, summary or deployment of it names the server's
-address or whether the server has an account. The address is in the
+public, so no log, summary or deployment of this workflow names the
+server's address or whether the server has an account. That does not
+keep the address private. Both Workers are in one Cloudflare account,
+so the server has the site's subdomain, and the site's deployments name
+the site's address ([site.md](site.md)). The address is in the
 Cloudflare dashboard ([The Worker](#1-the-worker)).
 
 ## Set up Cloudflare

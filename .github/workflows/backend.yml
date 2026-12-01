@@ -266,20 +266,35 @@ jobs:
           echo "The Worker $worker exists."
 
           # 2. Upload the compared Worker as a new version, and deploy it.
-          #    Its workers.dev address is left out of what Wrangler prints.
-          set -o pipefail
-          "$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy index.js --no-bundle --config wrangler.jsonc 2>&1 \
-            | sed -E 's#https?://[A-Za-z0-9.-]+\.workers\.dev[^[:space:]]*#(the workers.dev address)#g'
+          #    What Wrangler prints waits in a private file until its
+          #    report has been read and the address masked.
+          log="$RUNNER_TEMP/wrangler-log"
+          trap 'rm -f "$auth" "$answer" "$log"' EXIT
+          deployed=true
+          (umask 077 && "$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy index.js --no-bundle --config wrangler.jsonc > "$log" 2>&1) \
+            || deployed=false
 
           # 3. What Wrangler reports: the same Worker, a new version, and
           #    its workers.dev address, which only the next step reads.
+          #    The host is masked first, so that the log shows *** also
+          #    where Wrangler or a later message names it without https://.
+          #    Then what Wrangler printed is shown, without any workers.dev
+          #    address, also in a deploy that failed and reported none.
           mapfile -t deployment < <(jq -rs --arg name "$worker" '
             [.[] | select(.type == "deploy" and .worker_name == $name)] | last
             | if . == null then empty else
                 (.worker_tag // ""), (.version_id // ""),
                 ([.targets[]? | strings | select(endswith(".workers.dev"))] | first // "")
               end
-          ' "$WRANGLER_OUTPUT_FILE_PATH")
+          ' "$WRANGLER_OUTPUT_FILE_PATH" 2> /dev/null)
+          if [ "${#deployment[@]}" -eq 3 ] && [[ "${deployment[2]}" =~ ^https://[a-z0-9.-]+\.workers\.dev$ ]]; then
+            echo "::add-mask::${deployment[2]#https://}"
+          fi
+          sed -E 's#(https?://)?[A-Za-z0-9.-]+\.workers\.dev[^[:space:]]*#(the workers.dev address)#g' "$log"
+          if [ "$deployed" != true ]; then
+            echo "::error::Wrangler could not deploy the Worker $worker. Its message is above."
+            exit 1
+          fi
           if [ "${#deployment[@]}" -ne 3 ] || [ "${deployment[0]}" != "$tag" ]; then
             echo "::error::Wrangler did not report a deploy to the existing Worker $worker."
             exit 1
@@ -292,8 +307,6 @@ jobs:
             echo "::error::Wrangler did not report the workers.dev address of $worker."
             exit 1
           fi
-          # The host is masked, so that also a message that names it without https:// shows ***.
-          echo "::add-mask::${deployment[2]#https://}"
           (umask 077 && printf '%s\n' "${deployment[2]}" > "$RUNNER_TEMP/server-address")
           echo "version=${deployment[1]}" >> "$GITHUB_OUTPUT"
           echo "Deployed version ${deployment[1]} of $worker."
