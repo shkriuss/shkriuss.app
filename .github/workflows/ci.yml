@@ -453,7 +453,7 @@ jobs:
           python3 -I -B "$checks/settings.py"
 
           # 2. No gradle.properties file turns verification lenient or off.
-          #    Java reads a key written as org.gradle.dependency.verification,
+          #    Java reads a key written as org.gradle.dependency\u002everification,
           #    or split over two lines, so no plain text search would do.
           cat > "$checks/VerificationMode.java" <<'JAVA'
           import java.io.IOException;
@@ -486,10 +486,18 @@ jobs:
           mkdir -p "$samples"
           printf '%s\n' 'org.gradle.dependency.verification=lenient' > "$samples/lenient"
           printf '%s\n' '   org.gradle.dependency.verification : off' > "$samples/indented"
-          printf '%s\n' 'org.gradle.dependency.verification=lenient' > "$samples/escaped"
+          printf '%s\n' 'org.gradle.dependency\u002everification=lenient' > "$samples/escaped"
           printf '%s\n' 'org.gradle.dependency.\' '    verification=lenient' > "$samples/continued"
           printf '%s\n' 'systemProp.org.gradle.dependency.verification=lenient' > "$samples/system-property"
           printf '%s\n' 'org.gradle.jvmargs=-Xmx1g -Dorg.gradle.dependency.verification=off' > "$samples/jvm-argument"
+          # The escaped and the split key must not hold the plain spelling,
+          # or they would test nothing that the sample "lenient" does not.
+          for name in escaped continued; do
+            if grep -qF 'org.gradle.dependency.verification' "$samples/$name"; then
+              echo "::error::The self-test of this step is wrong: the sample \"$name\" holds the key as plain text."
+              exit 1
+            fi
+          done
           for name in lenient indented escaped continued system-property jvm-argument; do
             if mode_is_strict "$samples/$name"; then
               echo "::error::The self-test of this step fails: the sample \"$name\" passes."
