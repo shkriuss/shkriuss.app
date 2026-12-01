@@ -619,6 +619,12 @@ What does not:
    pinned to a commit get no alerts. An alert comes only for an advisory
    that GitHub has reviewed. Updates come from a monthly prompt (R5 in
    [PROMPTS.md](../development/PROMPTS.md)).
+8. Build code that is not owner-only can still turn verification off or
+   choose which Gradle runs. A build file or a convention plugin can call
+   `disableDependencyVerification()`, and `android/gradlew` can pass
+   `--dependency-verification=off` or another home folder to Gradle. Only
+   a review of the pull request catches that. Open
+   ([ci.md](../development/ci.md#verification-settings)).
 
 ### Takeover of GitHub, Cloudflare or the domain
 
@@ -1885,6 +1891,10 @@ Other:
     ([ADR 0037](../adr/0037-signing-key-rotation.md)).
 25. What users do about their recovery key, if a harmful update ran on
     their phone ([ADR 0038](../adr/0038-a-stolen-signing-key.md)).
+26. Build code that is not owner-only, a build file, a convention plugin
+    or `android/gradlew`, can turn dependency verification off or choose
+    which Gradle runs
+    ([ci.md](../development/ci.md#verification-settings)).
 
 ### Found while writing this page
 

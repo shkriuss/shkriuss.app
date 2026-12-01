@@ -1757,6 +1757,10 @@ each catches.
    Key servers are turned off (`<key-servers enabled="false"/>`), so a
    normal build never contacts a key server.
 5. A file that fails, or is not listed, stops the build.
+6. CI fails if `verification-metadata.xml` stops checking metadata or
+   signatures, turns key servers on, or if a `gradle.properties` file
+   makes verification lenient or turns it off
+   ([ci.md](ci.md#verification-settings)).
 
 The decision is recorded in
 [ADR 0020](../adr/0020-dependency-verification.md).
@@ -1936,7 +1940,16 @@ runs one (owner's decision).
   `.sha256` files now live. The version list on `services.gradle.org` works.
 - CI checks the jar, `distributionUrl` and `distributionSha256Sum` against
   that version list on every pull request
-  ([ci.md](ci.md#job-gradle-wrapper)). The jar must be the one of the
+  ([ci.md](ci.md#job-gradle-wrapper)). Each line of
+  `gradle-wrapper.properties` must have a plain form that Java's
+  `Properties` reads the same way as the check, with each key once. Only
+  the keys the wrapper task writes are allowed, and Gradle must stay in
+  Gradle's own home folder (`GRADLE_USER_HOME`, `wrapper/dists`), which
+  `android/gradle.properties` may not move with
+  `systemProp.gradle.user.home`. No folder may be named like a `.jar`
+  file, and no `.class` file may be committed. `android/gradlew` can
+  still choose another Gradle; that is Open
+  ([ci.md](ci.md#verification-settings)). The jar must be the one of the
   version named in `distributionUrl`. The wrapper task writes the jar of
   the Gradle that runs it, so after changing the version, run the wrapper
   task a second time.
