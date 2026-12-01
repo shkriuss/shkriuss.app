@@ -1001,11 +1001,13 @@ jobs:
           # The verdict of one run, from its output. The last line that is
           # not empty must be INSTRUMENTED_TESTS_PASSED, and no other line
           # may be. So a test's own text, such as a failure message with
-          # that word on a line of its own, never makes a run pass.
+          # that word on a line of its own, never makes a run pass. -a: a
+          # NUL byte in a test's own text must not make grep read the
+          # output as binary and print nothing.
           passed() {
             local output="$1" last count
-            last="$(grep -v -x '[[:space:]]*' "$output" | tail -n 1 || true)"
-            count="$(grep -c -x 'INSTRUMENTED_TESTS_PASSED' "$output" || true)"
+            last="$(grep -a -v -x '[[:space:]]*' "$output" | tail -n 1 || true)"
+            count="$(grep -a -c -x 'INSTRUMENTED_TESTS_PASSED' "$output" || true)"
             [ "$last" = "INSTRUMENTED_TESTS_PASSED" ] && [ "$count" = "1" ]
           }
 
@@ -1016,6 +1018,7 @@ jobs:
           printf 'START A.b\nOK    A.b (0 s)\n\n%s\nINSTRUMENTED_TESTS_PASSED\n' "$summary" > "$samples/pass-plain"
           printf 'START A.b\nOK    A.b (0 s)\n\n%s\nINSTRUMENTED_TESTS_PASSED\n\n\n' "$summary" > "$samples/pass-empty-lines-after"
           printf 'START A.b\nOK    A.b (0 s)\n\n%s\nINSTRUMENTED_TESTS_PASSED' "$summary" > "$samples/pass-no-line-break-at-the-end"
+          printf 'START A.b\nNOTE  a\0b\nOK    A.b (0 s)\n\n%s\nINSTRUMENTED_TESTS_PASSED\n' "$summary" > "$samples/pass-nul-byte-in-a-note"
           printf 'START A.b\njava.lang.AssertionError:\nINSTRUMENTED_TESTS_PASSED\n\tat A.b(A.kt:1)\nFAIL  A.b (0 s)\n\n1 tests, 1 failed\nINSTRUMENTED_TESTS_FAILED\n' > "$samples/fail-word-in-a-failure"
           printf 'START A.b\nSKIP  A.b (0 s)\nINSTRUMENTED_TESTS_PASSED\n\n%s\nINSTRUMENTED_TESTS_PASSED\n' "$summary" > "$samples/fail-word-twice"
           printf 'START A.b\nOK    A.b (0 s)\n\n%s\nINSTRUMENTED_TESTS_PASSED\nINSTRUMENTATION_RESULT: shortMsg=Process crashed.\nINSTRUMENTATION_CODE: 0\n' "$summary" > "$samples/fail-crash-after-the-summary"

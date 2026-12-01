@@ -350,8 +350,8 @@ Each job waits for "Gradle wrapper". Then:
    the runner's last line counts. The job fails unless the last line
    that is not empty is `INSTRUMENTED_TESTS_PASSED` and no other line
    is. Before it installs anything, it tests that rule on samples of
-   output: three that must pass, and six that must fail, among them the
-   word inside a failure message. It also fails if an installed test APK
+   output: four that must pass, one of them with a NUL byte, and six that
+   must fail, among them the word inside a failure message. It also fails if an installed test APK
    does not use the project's runner.
 10. If anything failed, it prints the crashes from Android's log and the
     warnings from the emulator's own log, to read in the browser. It

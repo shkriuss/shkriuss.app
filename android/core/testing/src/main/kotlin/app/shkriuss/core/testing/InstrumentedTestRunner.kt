@@ -28,6 +28,8 @@ import org.junit.runner.notification.RunListener
  *    without being skipped, and none failed ([verdictOf]). The CI job
  *    reads only the last line. `am instrument` itself ends without an
  *    error also when a test fails or the process crashes.
+ * 4. A class skipped as a whole, by `assume…` in `@BeforeClass` or a
+ *    `@ClassRule`, gets one `SKIP` line of its own.
  *
  * Tests reach the device through [TestDevice].
  */
@@ -42,22 +44,24 @@ class InstrumentedTestRunner : Instrumentation() {
         // Android has finished starting the test APK when its main thread is idle.
         waitForIdleSync()
         TestDevice.attach(this, ::report)
+        val reporter = Reporter(::report)
         val result = try {
             val suite = Class.forName(context.packageName.removeSuffix(TEST_PACKAGE_ENDING) + SUITE_ENDING)
-            JUnitCore().apply { addListener(Reporter(::report)) }.run(suite)
+            JUnitCore().apply { addListener(reporter) }.run(suite)
         } catch (failed: Throwable) {
             report("The tests could not start.\n${stackTraceOf(failed)}")
             null
         }
-        finish(Activity.RESULT_OK, Bundle().apply { putString(REPORT_KEY_STREAMRESULT, summaryOf(result)) })
+        val summary = summaryOf(result, reporter.testsThatPassed)
+        finish(Activity.RESULT_OK, Bundle().apply { putString(REPORT_KEY_STREAMRESULT, summary) })
     }
 
-    private fun summaryOf(result: Result?): String {
+    private fun summaryOf(result: Result?, testsThatPassed: Int): String {
         if (result == null) return FAILED
         val counts = "${result.runCount} tests, ${result.failureCount} failed, " +
             "${result.assumptionFailureCount} skipped by their own condition, ${result.ignoreCount} ignored"
         Log.i(LOG_TAG, counts)
-        return "\n$counts\n${verdictOf(result)}"
+        return "\n$counts\n${verdictOf(result, testsThatPassed)}"
     }
 
     /** One piece of text for the output of `am instrument -w`, and for the system log. */
@@ -66,10 +70,14 @@ class InstrumentedTestRunner : Instrumentation() {
         sendStatus(0, Bundle().apply { putString(REPORT_KEY_STREAMRESULT, text + "\n") })
     }
 
-    /** Turns JUnit's events into one line per test. */
-    private class Reporter(private val report: (String) -> Unit) : RunListener() {
+    /** Turns JUnit's events into one line per test, and counts the tests that passed. */
+    internal class Reporter(private val report: (String) -> Unit) : RunListener() {
         private var outcome = OK
         private var startedAt = 0L
+
+        /** The tests that ran to their end with no failure and no skip. */
+        var testsThatPassed = 0
+            private set
 
         override fun testStarted(description: Description) {
             outcome = OK
@@ -85,9 +93,15 @@ class InstrumentedTestRunner : Instrumentation() {
         override fun testAssumptionFailure(failure: Failure) {
             outcome = "SKIP "
             report("      ${failure.message}")
+            // A skip in @BeforeClass or a @ClassRule skips the whole class.
+            // JUnit then sends no start and no end for its tests.
+            if (failure.description.methodName == null) {
+                report("SKIP  ${failure.description.className.substringAfterLast('.')} (every test of the class)")
+            }
         }
 
         override fun testFinished(description: Description) {
+            if (outcome == OK) testsThatPassed++
             val seconds = (System.nanoTime() - startedAt) / NANOS_PER_SECOND
             report("$outcome ${nameOf(description)} ($seconds s)")
         }
@@ -120,17 +134,16 @@ class InstrumentedTestRunner : Instrumentation() {
         private const val SUITE_ENDING = ".InstrumentedTests"
 
         /**
-         * The last line of the output: [PASSED] if at least one test ran
-         * to its end without being skipped and none failed, [FAILED]
-         * otherwise, also when the tests could not start ([result] null).
-         * JUnit counts a test that `assume…` skipped as run, so a module
-         * whose every test is skipped would otherwise pass.
+         * The last line of the output: [PASSED] if at least one test
+         * passed ([testsThatPassed], counted by [Reporter]) and none
+         * failed, [FAILED] otherwise, also when the tests could not start
+         * ([result] null). JUnit counts a test that `assume…` skipped as
+         * run, so its own counts cannot tell: a module whose every test is
+         * skipped would pass, and a class skipped in `@BeforeClass` is
+         * counted as a skip but not as run.
          */
-        internal fun verdictOf(result: Result?): String {
-            if (result == null) return FAILED
-            val ranToTheEnd = result.runCount - result.assumptionFailureCount
-            return if (ranToTheEnd > 0 && result.wasSuccessful()) PASSED else FAILED
-        }
+        internal fun verdictOf(result: Result?, testsThatPassed: Int): String =
+            if (result != null && testsThatPassed > 0 && result.wasSuccessful()) PASSED else FAILED
 
         private fun stackTraceOf(failed: Throwable): String =
             StringWriter().also { failed.printStackTrace(PrintWriter(it)) }.toString().trimEnd()

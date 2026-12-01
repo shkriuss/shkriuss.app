@@ -71,11 +71,13 @@ OK    HardwareKeysTest.aChangedBlobIsRefused (0 s)
 - `FAIL`: the test failed. Its stack trace stands above the line.
 - `SKIP`: the test cannot run here, for example a test of the clock
   when Android takes none of the commands that set it. The line above
-  says why.
+  says why. A class skipped as a whole, in `@BeforeClass`, has one line
+  `SKIP  <Class> (every test of the class)`.
 - `NOTE`: something the test wrote down.
 
 The last line is `INSTRUMENTED_TESTS_PASSED` if at least one test ran to
-its end without `SKIP`, and none failed. It is `INSTRUMENTED_TESTS_FAILED`
+its end without `SKIP`, and none failed. A skipped class does not count
+against the tests that passed. It is `INSTRUMENTED_TESTS_FAILED`
 otherwise, also when every test was skipped. The job reads only the last
 line that is not empty. It passes only when that line is
 `INSTRUMENTED_TESTS_PASSED` and no other line is, so a test's own text
