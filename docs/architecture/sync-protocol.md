@@ -1862,9 +1862,10 @@ What that means:
    run, not at once. A Sync app that the user force-stopped does not
    run at all until the user opens it.
 7. The Sync app keeps only state of this phone: its device key, the
-   name key, the server's ID and address, the heads and the account
-   revision it saw, the IDs of the devices it saw as removed, and how
-   far each transfer got. Android's own backup is off, as in every
+   name key, the server's ID and address, each app's cursor and Known
+   from the last run that served it, the account revision it saw, the
+   IDs of the devices it saw as removed, and how far each transfer
+   got. Android's own backup is off, as in every
    app.
 
 The Sync app's screens, its settings, which networks it uses for
