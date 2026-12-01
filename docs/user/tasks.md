@@ -210,7 +210,10 @@ happens, are in
 [Reminders and notifications](reminders.md#what-tasks-does).
 
 Times are the phone's local time. A due date stays the same date in
-another time zone, and a 09:00 reminder comes at 09:00 there.
+another time zone, and a 09:00 reminder comes at 09:00 there. When the
+clock jumps forward for summer time, a time that does not exist that day
+comes later by the jump: 02:30 comes at 03:30. Until 03:30 it is still
+to come, so you can still set it at 03:10.
 
 Who else can see a reminder:
 
@@ -310,6 +313,15 @@ It works as [in Water](water.md#sync).
   phone, and a tick there that moves a repeating task to its next date,
   end a snooze on this phone, as a change you make here does. A new
   title or list alone changes nothing more.
+- If another phone removes the due date of a task while you change only
+  its reminder time here, **Save** does not bring the due date back. The
+  form shows "No due date" and says "This task has no due date now. Add
+  one to set a reminder." Add a due date, turn on **Remind me**, choose
+  the time again, and tap **Save**. Or tap **Cancel**.
+- If another phone moves the due date of a task while you change only
+  its reminder time here, the time counts on the new due date. If it
+  has passed there, **Save** says "That time has passed." and the form
+  shows the new due date. Choose a later time, or another date.
 - A task can come before its list. It shows in Inbox until the list
   comes, then goes back to its list. If you delete a list on one phone
   while you add a task to it on another, that task stays in Inbox on
@@ -464,8 +476,9 @@ Other:
 
 20. When the phone's storage is completely full, a save can fail, and a
     save, a tick or a delete can close Tasks. What was saved before
-    stays. A snooze or a change in the app lock's settings can be lost
-    when Tasks stops. Free some room on the phone.
+    stays. **Snooze 10 min** then does nothing, and the notification
+    stays, so you can press it again. A change in the app lock's
+    settings can be lost when Tasks stops. Free some room on the phone.
 21. Never type your real recovery words into a preview build of a pull
     request. Use test words.
 22. No accessibility checks run on an emulator for Tasks. A TalkBack

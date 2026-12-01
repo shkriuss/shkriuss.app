@@ -862,8 +862,11 @@ an icon button.
   size, by the rule for an icon next to text. The error icon grows the
   same way. The loading circle keeps its size: it is not next to text in
   a line, and it shows only that something is happening.
-- A top bar's title wraps between its buttons, and the bar grows taller.
-  The buttons stay centred on the title and keep their size.
+- A top bar's title wraps between its buttons, and the bar grows taller,
+  up to two fifths of the window's height. A longer title, such as a
+  file's name of 255 letters, scrolls in that place, so the screen keeps
+  the rest of the window. TalkBack reads it whole. The buttons stay
+  centred on the title and keep their size.
 - A destination's label wraps under its icon, centred. Its icon grows
   like 24 sp text, to 36 dp at font scale 2.0, and its pill grows with
   it. Destinations in the bar stay side by side and as tall as the
@@ -1280,6 +1283,9 @@ tablet held sideways.
    title starts where Back's touch target ends.
 3. A long title in a space 300 dp wide wraps between the buttons, is not
    cut, and makes the bar taller. The buttons stay centred on it.
+4. In a window of 320 by 480 dp, a title of 255 wide letters takes at
+   most two fifths of the window's height and can scroll, and Back stays
+   on the screen.
 
 `ShkNavigationScaffoldTest` checks the navigation at font scale 1.0 and
 2.0, in a space the size of the screenshot phone:

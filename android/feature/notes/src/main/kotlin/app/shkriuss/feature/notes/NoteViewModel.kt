@@ -4,6 +4,8 @@ import android.database.SQLException
 import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +88,16 @@ data class NoteState(
  * app lock is open: the states of the files are read only then, and read
  * again each time it opens, because the file keys cannot be used while
  * Notes is locked.
+ *
+ * Sync can write a new version of the note while it is open. With
+ * nothing typed waiting to be saved, the note shows it at once; with
+ * something typed, the screen keeps it, and its save wins. Only a version
+ * newer than every one this note wrote or showed counts, by its change
+ * number (docs/apps/notes/spec.md, "Sync", an open note). A save while
+ * the note stays open pokes nothing at once: [poke] tells the Sync app
+ * once it closes, or Notes leaves the screen, and 15 minutes after the
+ * first save that wrote since the last poke, if the note is still open
+ * then (spec, "Sync", pokes).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NoteViewModel(
@@ -99,6 +111,9 @@ class NoteViewModel(
     private val work: CoroutineContext = Dispatchers.IO,
     private val wait: suspend (Long) -> Unit = { delay(it) },
     private val gateOpen: Flow<Boolean> = flowOf(true),
+    private val poke: () -> Unit = {},
+    /** Waits the 15 minutes between a save that wrote and the poke of a note that stays open. Tests end it by hand. */
+    private val pokeWait: suspend (Long) -> Unit = { delay(it) },
     private val elapsed: () -> Long = SystemClock::elapsedRealtime,
 ) : ViewModel() {
     private val shown = MutableStateFlow(NoteState())
@@ -129,6 +144,27 @@ class NoteViewModel(
     @Volatile
     private var wasStored = false
 
+    /** The highest change number of the note that this screen read, showed or wrote. An older version never shows. */
+    private val known = AtomicLong(0)
+
+    /** True once a save wrote since the last poke. */
+    private val wroteSincePoke = AtomicBoolean(false)
+
+    /** The poke that waits while the note stays open, after a save that wrote, under [pokeLock]. */
+    private var pokeTimer: Job? = null
+    private val pokeLock = Any()
+
+    /** Held by each change typed and by [follow], so that nothing typed comes between its look and its change. */
+    private val edits = Any()
+
+    /**
+     * The newest version that came while something typed waited to be
+     * saved, under [edits]. Once the save is done, it shows if it is newer
+     * than what the save wrote: so a version that came between the save's
+     * write and the end of its count is not lost.
+     */
+    private var deferred: Note? = null
+
     @Volatile
     private var closing = false
 
@@ -153,6 +189,7 @@ class NoteViewModel(
             return
         }
         wasStored = stored != null
+        stored?.let { saw(it.changeNumber) }
         shown.update {
             it.copy(
                 loading = false,
@@ -169,6 +206,7 @@ class NoteViewModel(
         }.collect { note ->
             if (note != null) {
                 wasStored = true
+                follow(note)
                 shown.update { it.copy(pinned = note.pinned, stored = true) }
             } else if (wasStored && !closing) {
                 cancelTimer()
@@ -177,9 +215,37 @@ class NoteViewModel(
         }
     }
 
+    /** The note's version [changeNumber] was read, shown or written here. */
+    private fun saw(changeNumber: Long) {
+        known.accumulateAndGet(changeNumber) { a, b -> maxOf(a, b) }
+    }
+
+    /**
+     * A version of the note that the database gives: if it is newer than
+     * every one this screen read, showed or wrote, and nothing typed waits
+     * to be saved, the note shows its title and text. The cursor keeps its
+     * place, or goes to the end of a shorter text. While something typed
+     * waits, the version is kept for the end of the save ([afterSave]).
+     */
+    internal fun follow(note: Note) {
+        synchronized(edits) {
+            if (note.changeNumber <= known.get() || closing) return
+            // Something typed waits, or a save writes it: its save wins, unless this version is newer than what it writes.
+            if (changes != savedThrough) {
+                if (note.changeNumber > (deferred?.changeNumber ?: 0)) deferred = note
+                return
+            }
+            saw(note.changeNumber)
+            val now = shown.value
+            if (note.title == NoteText.savedTitle(now.title) && note.body == now.body.text) return
+            val cursor = now.body.start.coerceAtMost(note.body.length)
+            shown.update { it.copy(title = note.title, body = TextEdit(note.body, cursor), problem = null) }
+        }
+    }
+
     private suspend fun watchFiles() {
         // Each time the gate opens again, the states are read again: read while locked, every file would seem unusable.
-        combine(repository.filesOf(noteId), checkAgain, gateOpen) { files, _, open -> files.takeIf { open } }
+        combine(repository.filesOf(noteId), checkAgain, gateOpen, reader.streamsMovedIn) { files, _, open, _ -> files.takeIf { open } }
             .filterNotNull()
             .mapLatest { files -> files.map { FileRowState(it, reader.stateOf(it)) } }
             .catch { error ->
@@ -200,15 +266,17 @@ class NoteViewModel(
      * note began to close: its last save has taken in what it shows.
      */
     fun onTitleChange(typed: String) {
-        if (closing) return
-        val kept = NoteText.title(typed)
-        if (NoteText.length(kept) > NoteLimits.MOST_TITLE) {
-            shown.update { it.copy(problem = FieldProblem.TITLE_TOO_LONG) }
-            return
+        synchronized(edits) {
+            if (closing) return
+            val kept = NoteText.title(typed)
+            if (NoteText.length(kept) > NoteLimits.MOST_TITLE) {
+                shown.update { it.copy(problem = FieldProblem.TITLE_TOO_LONG) }
+                return
+            }
+            if (kept == shown.value.title) return
+            shown.update { it.copy(title = kept, problem = null) }
+            changed()
         }
-        if (kept == shown.value.title) return
-        shown.update { it.copy(title = kept, problem = null) }
-        changed()
     }
 
     /**
@@ -251,15 +319,17 @@ class NoteViewModel(
     }
 
     private fun apply(edit: TextEdit) {
-        // The note began to close, and its last save has taken in what it shows: a later change would be lost.
-        if (closing) return
-        if (NoteText.length(edit.text) > NoteLimits.MOST_BODY) {
-            shown.update { it.copy(problem = FieldProblem.TEXT_TOO_LONG) }
-            return
+        synchronized(edits) {
+            // The note began to close, and its last save has taken in what it shows: a later change would be lost.
+            if (closing) return
+            if (NoteText.length(edit.text) > NoteLimits.MOST_BODY) {
+                shown.update { it.copy(problem = FieldProblem.TEXT_TOO_LONG) }
+                return
+            }
+            val textChanged = edit.text != shown.value.body.text
+            shown.update { it.copy(body = edit, problem = if (textChanged) null else it.problem) }
+            if (textChanged) changed()
         }
-        val textChanged = edit.text != shown.value.body.text
-        shown.update { it.copy(body = edit, problem = if (textChanged) null else it.problem) }
-        if (textChanged) changed()
     }
 
     /** A change to save: one second after the last change, and at least 10 seconds after the first one since the last save. */
@@ -293,30 +363,72 @@ class NoteViewModel(
         if (counted == savedThrough) return@withLock true
         val now = shown.value
         val saved = try {
-            repository.save(noteId, NoteText.savedTitle(now.title), now.body.text)
+            repository.save(noteId, NoteText.savedTitle(now.title), now.body.text, ::saw)
         } catch (_: SQLException) {
             shown.update { it.copy(saveFailed = true) }
             return@withLock false
         }
-        if (saved == Saved.WRITTEN) wasStored = true
+        if (saved == Saved.WRITTEN) {
+            wasStored = true
+            wroteSincePoke.set(true)
+            pokeLater()
+        }
         savedThrough = counted
         if (changes == counted) firstUnsaved = null
+        afterSave()
         shown.update { it.copy(saveFailed = false) }
         if (saved == Saved.GONE && !closing) shown.update { it.copy(closed = true) }
         true
     }
 
-    /** Notes leaves the screen or locks: what is typed is saved, also if the screen goes meanwhile. */
+    /** A version that came while the save ran shows now, if it is newer than what the save wrote and nothing else waits. */
+    private fun afterSave() {
+        synchronized(edits) {
+            val waiting = deferred ?: return
+            deferred = null
+            follow(waiting)
+        }
+    }
+
+    /** Notes leaves the screen or locks: what is typed is saved, also if the screen goes meanwhile. Then the Sync app is poked, if a save wrote. */
     fun leftScreen() {
         cancelTimer()
-        lasting.launch(work) { saveNow() }
+        lasting.launch(work) {
+            saveNow()
+            pokeIfWritten()
+        }
+    }
+
+    /** Pokes the Sync app once for the saves that wrote since the last poke. */
+    private fun pokeIfWritten() {
+        if (wroteSincePoke.getAndSet(false)) poke()
+    }
+
+    /**
+     * After a save that wrote: unless a poke waits already, the Sync app
+     * is poked 15 minutes later for what the saves wrote by then, if the
+     * note did not close or leave the screen first. So a note left open
+     * goes to other phones at most 15 minutes after an edit, and typing
+     * pokes at most once every 15 minutes.
+     */
+    private fun pokeLater() {
+        synchronized(pokeLock) {
+            if (pokeTimer != null) return
+            pokeTimer = viewModelScope.launch(work) {
+                pokeWait(POKE_OPEN_NOTE_MILLIS)
+                // The timer is gone before it pokes: a save that notes its write from now on starts the next one.
+                synchronized(pokeLock) { pokeTimer = null }
+                pokeIfWritten()
+            }
+        }
     }
 
     /**
      * Back, another note, or the destination changes: the note closes
      * after its save. If the save fails, the question "This note is not
      * saved" asks first. A note that is empty then, with no file and no
-     * file being added to it, is deleted and wiped, with no snackbar.
+     * file being added to it, and to which no file was ever added, is
+     * deleted and wiped, with no snackbar.
      */
     fun close() {
         if (closing || shown.value.closed) return
@@ -350,6 +462,7 @@ class NoteViewModel(
         cancelTimer()
         lasting.launch(work) {
             saveAll()
+            pokeIfWritten()
             if (repository.isNewNote(noteId)) adds.giveUpNewNoteAfterAdds(noteId)
         }
     }
@@ -395,6 +508,7 @@ class NoteViewModel(
         } catch (_: SQLException) {
             // The empty note stays. It shows as "Empty note" in the list.
         }
+        pokeIfWritten()
         shown.update { it.copy(closed = true) }
     }
 
@@ -428,7 +542,7 @@ class NoteViewModel(
                 return@launch
             }
             try {
-                val deleted = snackbars.offer { repository.deleteNote(noteId)?.let(NotesMessage::NoteDeleted) }
+                val deleted = snackbars.offer(deleting = noteId) { repository.deleteNote(noteId)?.let(NotesMessage::NoteDeleted) }
                 if (deleted == null) repository.giveUpNewNote(noteId)
                 shown.update { it.copy(closed = true) }
             } catch (_: SQLException) {
@@ -522,5 +636,8 @@ class NoteViewModel(
 
         /** And at the latest this long after the first change since the last save. */
         const val MOST_UNSAVED_MILLIS = 10_000L
+
+        /** A note that stays open pokes the Sync app this long after a save that wrote: 15 minutes, as Sync's own runs. */
+        const val POKE_OPEN_NOTE_MILLIS = 900_000L
     }
 }

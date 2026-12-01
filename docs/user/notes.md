@@ -63,7 +63,9 @@ every 10 seconds while you type, and when the note closes.
 
 - A new note opens with the keyboard in the text. It is stored only
   once it has a title, a text or a file. A note you leave empty is
-  deleted when it closes.
+  deleted when it closes, unless a file was ever added to it, here or
+  on another phone: then it stays as "Empty note", because its files
+  may still be on their way.
 - A title has at most 200 characters, and a text 100,000. Past that,
   the field keeps what it had and says so under it.
 - The menu in the top bar has **Pin** or **Unpin**, and **Delete note**.
@@ -125,7 +127,7 @@ A file that cannot be opened says why in its row:
 
 | The row says | What it means | What you can do |
 |---|---|---|
-| Not on this phone | The file is not here, for example after a restore that could not bring it | Restore the backup again, or **Remove** it |
+| Not on this phone | The file is not here, for example after a restore that could not bring it, or while sync has not brought it yet | Restore the backup again, or wait for sync. **Remove** removes it, on every phone that syncs |
 | Notes cannot open its files now. Open Recovery key in Settings. | The app lock was reset, or a key file is damaged | Open **Recovery key** in Settings |
 | This file can no longer be opened | Its key was given up, or it needs another recovery key | **Remove** it |
 | This file is damaged | Its stored copy is cut or changed | **Remove** it, and add it again from the original |
@@ -154,6 +156,8 @@ such as "12 files, 120 MB of 1 GB".
 
 **Backup**: **Make a backup** and **Restore a backup**
 ([Back up and restore](#back-up-and-restore)).
+
+**Sync**: **Sync with your server**, and **Open Sync** ([Sync](#sync)).
 
 **Security**: **Recovery key** and **App lock**
 ([The recovery key and the app lock](#the-recovery-key-and-the-app-lock)).
@@ -220,6 +224,63 @@ with its name, type, size and key, and the encrypted copy of each file,
 and the deleted ones, marked as deleted, with no content. Not in it: the
 app lock and its settings, and your recovery key.
 
+## Sync
+
+Sync keeps Notes the same on your phones, through a sync server of your
+own and the Sync app of shkriuss.app. The Sync app is not released yet.
+It works as [in Water](water.md#sync).
+
+1. Install the Sync app, open it and join your server.
+2. In Notes, open **Settings** and turn on **Sync with your server**. If
+   Notes has no recovery key yet, it asks you to create one or to enter
+   your 24 words first. Every phone that syncs needs the same 24 words.
+3. Do the same on your other phones.
+
+- Your notes and their files sync. Notes locks each note with your
+  recovery key before the Sync app takes it, and each file stays
+  encrypted with its own key, as it is stored. The server never sees a
+  title, a text, a file or a file's name. It can see how long each title
+  and text is, how large each file is, and when something changes, as
+  [Privacy](privacy.md#sync-later) says.
+- A deleted note or file goes to your other phones only once its
+  **Undo** has ended, already cleared. So the deletion holds none of its
+  text, names or files. It replaces the version on the server, and the
+  server deletes the file's bytes. A note or file that synced before you
+  deleted it was on the server, locked. A server that does not delete
+  what it is asked to can keep that version.
+- If you change one note on two phones at the same time, the later
+  change counts, for the whole note. The other one is lost.
+- A note that is open on this phone shows a change from another phone
+  at once, unless you have typed something that is not saved yet: then
+  what you typed stays, and it is saved over the other change.
+- While you type in a note, Notes does not ask Sync to run at once. It
+  does when you close the note or leave Notes, and 15 minutes after a
+  change was saved if the note is still open then. So a note you leave
+  open goes to your other phones within about 15 minutes.
+- A file can come before its note, or come later than its record. Until
+  its note is here, it shows nowhere, and Sync does not fetch it. Until
+  its file is here, its row says "Not on this phone".
+- Sync fetches files only while the files on this phone stay within
+  Notes' limit of 1 GB. A file past it says "Not on this phone" until
+  you remove other files and their **Undo** has ended; then it comes at
+  Sync's next run.
+- If another phone added a file to a note that you deleted here before
+  that phone saw it, the file goes too, once the note is deleted for
+  good. If that phone then changed the note, before it saw your
+  deletion, the note comes back. Whether that file comes back with it
+  depends on which of the two reached your phone first; all your phones
+  end the same either way.
+- If your phone is full while a file comes, the file waits. Sync goes
+  on where it stopped at a later run, once there is room.
+- When Notes has files to move and Sync waits for Wi-Fi, the line under
+  the switch says "Files wait for Wi-Fi.". Turn on **Files on mobile
+  data** in the Sync app to move them now.
+- The line under the switch, **Open Sync**, turning sync off, and a
+  recovery key that is not your server's work as
+  [in Water](water.md#sync), with "Notes" for "Water".
+- Notes itself still has no network permission. The Sync app moves what
+  syncs.
+
 ## The recovery key and the app lock
 
 - **Recovery key** opens the security screen. Create your 24 words
@@ -272,8 +333,9 @@ pick. The details are in
 
 ## Your data
 
-Everything Notes stores stays on your phone, in Notes' own storage. It
-sends nothing over the network, has no account and tracks nothing. What
+Everything Notes stores stays on your phone, in Notes' own storage,
+unless you turn on [sync](#sync). It sends nothing over the network
+itself, has no account and tracks nothing. What
 it stores, file by file, and what can leave the phone, is in the
 [data inventory](../security/data-inventory.md#notes-appshkriussnotes).
 

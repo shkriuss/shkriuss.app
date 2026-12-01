@@ -102,6 +102,22 @@ class TaskBookTest {
         assertEquals(mapOf("a" to TaskEntry(3L, monday(10)), "b" to TaskEntry(4L, showingMillis = 3L)), TaskBook(disk).entries.value)
         assertEquals(setOf("for.a", "mark.a", "for.b", "showing.b"), disk.all.keys)
     }
+
+    @Test
+    fun aWriteOfAPressThatTheDiskRefusesLeavesTheBookAsItWas() {
+        val disk = RefusingPreferences()
+        val book = TaskBook(disk)
+        assertTrue(book.update(listOf("a")) { _, _ -> TaskEntry(1L, monday(9), showingMillis = 2L) })
+        val snooze = { _: String, stored: TaskEntry -> stored.copy(snoozeMillis = 3L, showingMillis = null) }
+
+        disk.refuse = true
+        assertFalse(book.updateIfWritten(listOf("a"), snooze))
+        assertEquals(TaskEntry(1L, monday(9), showingMillis = 2L), book.storedOf("a"))
+
+        disk.refuse = false
+        assertTrue(book.updateIfWritten(listOf("a"), snooze))
+        assertEquals(TaskEntry(1L, monday(9), 3L), TaskBook(disk).storedOf("a"))
+    }
 }
 
 /**

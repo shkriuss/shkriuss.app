@@ -19,6 +19,15 @@ import androidx.compose.ui.test.performTextReplacement
 import android.content.Intent
 import android.net.Uri
 import app.shkriuss.core.security.R as SecurityR
+import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.CourierCall
+import app.shkriuss.core.sync.ExportRequest
+import app.shkriuss.core.sync.R as SyncR
+import app.shkriuss.core.sync.SyncId
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncStop
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
@@ -545,6 +554,13 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("ImageView", config)
     }
 
+    /** An image whose name has 255 letters: the name takes at most two fifths of the window and scrolls there; the image keeps the rest. */
+    @Test
+    fun theImageViewOfAnImageWithTheLongestName() {
+        openTheImageView(LONGEST_NAME)
+        compose.captureWholeScreen("ImageViewLongName", config)
+    }
+
     /** The image view after a double tap, at 2.5×: the image stays in its pane, under the top bar. */
     @Test
     fun theImageViewZoomedIn() {
@@ -578,14 +594,14 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     /** Opens the image view of an image added to Trip, and gives the image. */
-    private fun openTheImageView(): SemanticsNodeInteraction {
+    private fun openTheImageView(name: String = "ticket.png"): SemanticsNodeInteraction {
         val trip = seedNotes()
         start()
-        compose.addFiles(trip, BytesPick("ticket.png", "image/png", pngBytes(IMAGE_WIDTH, IMAGE_HEIGHT)))
+        compose.addFiles(trip, BytesPick(name, "image/png", pngBytes(IMAGE_WIDTH, IMAGE_HEIGHT)))
         openNote("Trip")
-        compose.waitFor(hasContentDescription("ticket.png, image", substring = true))
-        compose.tap(rowMatcher("ticket.png"))
-        val image = hasContentDescription("ticket.png") and !hasContentDescription(",", substring = true)
+        compose.waitFor(hasContentDescription("$name, image", substring = true))
+        compose.tap(rowMatcher(name))
+        val image = hasContentDescription(name) and !hasContentDescription(",", substring = true)
         compose.waitFor(image)
         return compose.onNode(image)
     }
@@ -666,6 +682,79 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         openSettings()
         compose.captureWholeScreen("SettingsSetupNotFinished", config)
     }
+
+    // Sync.
+
+    @Test
+    fun settingsWithSyncOn() {
+        syncOn(SyncAppAnswer.Answered(SyncAppState(true, syncedAt(hoursBefore = 2), SyncStop.NONE, 0, false)))
+        openSettings()
+        compose.waitForText(words(SyncR.string.appsync_synced, "today at 07:30"))
+        compose.captureWholeScreen("SettingsSyncOn", config)
+    }
+
+    /**
+     * Notes' own line: Files on mobile data is off in Sync, the phone's
+     * network is metered now, and Notes' last answer to the Sync app had a
+     * file whose stream waits to be sent. The test plays the Sync app's
+     * calls of a run.
+     */
+    @Test
+    fun settingsWithSyncOnAndFilesThatWaitForWiFi() {
+        val trip = seedNotes()
+        syncOn(SyncAppAnswer.Answered(SyncAppState(true, syncedAt(hoursBefore = 2), SyncStop.NONE, 0, true)))
+        val client = testApp.test.services.syncClient
+        val call = CourierCall(
+            1,
+            SyncId(ByteArray(16) { 1 }),
+            SyncId(ByteArray(16) { 2 }),
+            SyncId(ByteArray(16) { 3 }),
+            (testApp as SecurityHost).crypto.records.keyIds().current,
+        )
+        // The first call starts a comparison of everything; a file added then is an ordinary change.
+        runBlocking { client.status(call) }
+        start()
+        compose.addFiles(trip, BytesPick("plan.pdf", "application/pdf", ByteArray(PDF_BYTES)))
+        runBlocking {
+            // The export lists the file's stream to send, and the file's record waits for it.
+            client.export(call, ExportRequest(comparison = false, mostRecords = 100, mostBytes = 524_288))
+            check(client.status(call).hasStreamsToMove)
+        }
+        // Notes reads the line each time it comes to the front, as on the way back from the Sync app.
+        checkNotNull(scenario).moveToState(Lifecycle.State.CREATED)
+        checkNotNull(scenario).moveToState(Lifecycle.State.RESUMED)
+        compose.tap(R.string.notes_settings)
+        compose.waitForSettings()
+        compose.waitForText(words(SyncR.string.appsync_files_wait))
+        compose.captureWholeScreen("SettingsSyncFilesWait", config)
+    }
+
+    @Test
+    fun settingsWithSyncOnAndNoSyncApp() {
+        syncOn(SyncAppAnswer.NotInstalled, passes = false)
+        openSettings()
+        compose.waitForText(words(SyncR.string.appsync_install, "Notes"))
+        compose.captureWholeScreen("SettingsSyncNoSyncApp", config)
+    }
+
+    @Test
+    @Config(application = NewNotesApp::class)
+    fun theDialogWhenTheRecoveryKeyIsFirstNeededForSync() {
+        openSettings()
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SecurityR.string.sec_first_need_sync_text))
+        captureWindows("FirstNeedSync")
+    }
+
+    /** Sync is on in Notes, and the Sync app [passes] the check and answers [answer]. */
+    private fun syncOn(answer: SyncAppAnswer, passes: Boolean = true) {
+        testApp.test.syncApp.answer = answer
+        testApp.test.syncApp.passes = passes
+        runBlocking { testApp.test.services.sync.setOn(true) }
+    }
+
+    /** When a run of Sync ended well, [hoursBefore] hours before [THE_TIME], in milliseconds. */
+    private fun syncedAt(hoursBefore: Long): Long = THE_TIME.minusHours(hoursBefore).toInstant(ZoneOffset.UTC).toEpochMilli()
 
     /** With the owner's sentence about a recovery key made in another app. */
     @Test
@@ -1041,6 +1130,9 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         private const val TOO_LONG_TEXT = 100_001
         private const val CUT_STREAM = 100
         private const val IMAGE_WIDTH = 600
+
+        /** The longest name Notes allows, 255 letters, of wide ones. */
+        private val LONGEST_NAME = "W".repeat(251) + ".png"
         private const val IMAGE_HEIGHT = 400
 
         @JvmStatic

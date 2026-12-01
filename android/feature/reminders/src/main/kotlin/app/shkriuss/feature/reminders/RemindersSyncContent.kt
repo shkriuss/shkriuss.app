@@ -156,8 +156,9 @@ class RemindersSyncContent(
     override fun openStream(fileId: String): InputStream = throw IllegalStateException("Reminders stores no streams")
 
     /** No record of Reminders names a stream, so none is wanted: it is deleted. */
-    override suspend fun moveStreamIn(fileId: String, fetched: File) {
+    override suspend fun moveStreamIn(fileId: String, fetched: File): Boolean {
         fetched.delete()
+        return false
     }
 
     /** Reminders stores no streams, so there is none to remove. */

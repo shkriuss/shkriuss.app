@@ -291,6 +291,29 @@ class RemindersAlarmsTest {
     }
 
     @Test
+    fun aPressWhoseWriteIsRefusedChangesNothingAndCanComeAgain() {
+        val pills = savePills()
+        setup.fireAt(monday(9))
+        val entry = setup.entryOf(pills)
+        setup.disk.refuse = true
+
+        setup.press(pills, SNOOZE, monday(9, 2))
+        setup.press(pills, DONE, monday(9, 3))
+
+        assertEquals("nothing changes", entry, setup.entryOf(pills))
+        assertEquals("the notification stays, with its buttons", listOf("Done", "Snooze 10 min"), shownOf(pills).buttons)
+        assertEquals("no alarm from a snooze that was not saved", listOf(setup.millisOf(day(1, 9))), setup.waiting())
+
+        setup.disk.refuse = false
+        setup.press(pills, SNOOZE, monday(9, 4))
+
+        assertNull("the press counts when it comes again", setup.shown(pills))
+        assertEquals(listOf(setup.millisOf(monday(9, 14))), setup.waiting())
+        setup.startTheApp()
+        assertEquals("the file holds the snooze", setup.millisOf(monday(9, 14)), setup.entryOf(pills).snoozeMillis)
+    }
+
+    @Test
     fun aPressOnAnOlderNotificationLeavesTheNewerOneAndChangesNothing() {
         val pills = savePills()
         setup.fireAt(monday(9))
@@ -593,6 +616,22 @@ class RemindersAlarmsTest {
 
         assertEquals("Every day", shownOf(early).text)
         assertEquals(listOf(millisAt(spring.plusDays(1).atTime(2, 30), BERLIN)), setup.waiting())
+    }
+
+    @Test
+    fun aReminderBroughtBackAt0310OnTheDayTheClocksGoForwardShowsAt0330() {
+        setup.zone = BERLIN
+        val spring = LocalDate.of(2027, 3, 28)
+        val early = setup.add("Early", schedule(Repeat.ONCE, spring, 2, 30), savedAt = spring.minusDays(1).atTime(12, 0))
+        runBlocking { setup.repository.delete(listOf(early.id)) }
+
+        // Undo at 03:10, after the jump from 02:00 to 03:00: it counts from 03:10, and 02:30 is the moment 03:30.
+        setup.setClock(spring.atTime(3, 10))
+        runBlocking { setup.repository.bringBack(listOf(early.id)) }
+
+        assertEquals(listOf(millisAt(spring.atTime(3, 30), BERLIN)), setup.waiting())
+        setup.fireAt(spring.atTime(3, 30))
+        assertNotNull(setup.shown(early))
     }
 
     @Test

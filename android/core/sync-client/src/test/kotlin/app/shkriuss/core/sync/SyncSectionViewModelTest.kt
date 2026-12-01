@@ -48,7 +48,7 @@ class SyncSectionViewModelTest {
     fun close() = lists.close()
 
     private fun model(syncWork: CoroutineContext = Dispatchers.Unconfined): Pair<SyncSectionViewModel, SyncClient> {
-        val sync = DataAppSync(lists.client, app, CoroutineScope(Dispatchers.Unconfined), syncWork, clock) { ZoneOffset.UTC }
+        val sync = DataAppSync(lists.client, app, CoroutineScope(Dispatchers.Unconfined), syncWork, clock, zone = { ZoneOffset.UTC })
         return SyncSectionViewModel(sync, Dispatchers.Unconfined) to lists.client
     }
 
@@ -167,6 +167,21 @@ class SyncSectionViewModelTest {
         val read = model.state.await { it.loaded }
         assertFalse(read.isOn)
         assertNull(read.line)
+    }
+
+    @Test
+    fun aFirstReadThatFailsLetsTheSectionsBesideItShowAndALaterOneShowsSync() {
+        val (model, _) = model()
+        // The state of sync cannot be read at all, as in a damaged database.
+        runBlocking { database.useWriterConnection { it.executeSQL("ALTER TABLE sync_state RENAME TO sync_state_away") } }
+        model.refresh()
+        val failed = model.state.await { it.loaded }
+        assertTrue("read, so Backup and Security show", failed.unreadable)
+
+        runBlocking { database.useWriterConnection { it.executeSQL("ALTER TABLE sync_state_away RENAME TO sync_state") } }
+        model.refresh()
+        val read = model.state.await { it.loaded && !it.unreadable }
+        assertFalse(read.isOn)
     }
 
     /** True once [done] is, within 5 seconds. */

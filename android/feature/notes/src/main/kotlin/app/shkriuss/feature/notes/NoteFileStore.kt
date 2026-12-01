@@ -8,6 +8,7 @@ import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * The folder `attachments/` in Notes' no-backup files folder: the stream
@@ -20,6 +21,11 @@ class NoteFileStore(
     /** The folder. It is made when the first file is written. */
     val folder: File,
 ) {
+    private val changes = AtomicLong()
+
+    /** Counts the streams written, moved in and removed while Notes runs: what was worked out from the folder is out of date once it moves. */
+    val changeCount: Long get() = changes.get()
+
     /** The stream of the file [id]. It may not exist. */
     fun stream(id: String): File = File(folder, id)
 
@@ -57,6 +63,7 @@ class NoteFileStore(
         fun finish() {
             file.use { it.fd.sync() }
             Files.move(part(id).toPath(), stream(id).toPath(), StandardCopyOption.ATOMIC_MOVE)
+            changes.incrementAndGet()
             flushFolder()
         }
 
@@ -78,14 +85,19 @@ class NoteFileStore(
      */
     fun moveIn(id: String, move: (File) -> Unit) {
         folder.mkdirs()
-        move(stream(id))
+        try {
+            move(stream(id))
+        } finally {
+            changes.incrementAndGet()
+        }
         flushFolder()
     }
 
     /** Removes the stream of the file [id], if it is there. False if it is there and could not be removed: the next start tries again. */
     fun remove(id: String): Boolean {
         val stream = stream(id)
-        return !stream.exists() || stream.delete()
+        if (!stream.exists()) return true
+        return stream.delete().also { changes.incrementAndGet() }
     }
 
     /**
@@ -96,7 +108,7 @@ class NoteFileStore(
      */
     fun removeAllBut(listed: List<File>, keep: Set<String>): Boolean = listed.fold(true) { removed, file ->
         val id = file.name.removeSuffix(PART)
-        if (id in keep) removed else file.delete() && removed
+        if (id in keep) removed else file.delete().also { changes.incrementAndGet() } && removed
     }
 
     /** What the folder holds now. A sweep lists it before it reads which files to keep, so a stream written after the list is not in it. */

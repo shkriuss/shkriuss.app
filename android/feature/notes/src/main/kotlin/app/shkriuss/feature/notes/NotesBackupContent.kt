@@ -12,7 +12,6 @@ import app.shkriuss.core.data.BackupTake
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.Record
-import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.data.timesAreWithinLimits
@@ -40,7 +39,9 @@ import kotlinx.coroutines.sync.withLock
  * records are read and given to the backup a page at a time
  * ([NoteLimits.NOTES_AT_A_TIME], [NoteLimits.FILES_AT_A_TIME]), in the
  * order of their change numbers, because every text or every file record
- * at once is more than the app's memory holds. The
+ * at once is more than the app's memory holds. A file whose note is not on
+ * this phone, which only sync can bring, is left out with its stream: a
+ * restore refuses a file without its note. The
  * streams of the files of that read that are not deleted and are whole on
  * the phone follow, and the rest are counted as left out. No stream is
  * removed while it runs: it holds `NotesRepository.streams`. The wipe of
@@ -52,9 +53,9 @@ import kotlinx.coroutines.sync.withLock
  * `RecordWriter.takeFromBackup`, and stops with [UnreadableBackupException]
  * at the first thing this version cannot read. Then the transaction rolls
  * back and nothing changes. After it, the streams move in, and
- * [afterRestore] runs the sweep of every start: files of deleted notes are
- * marked deleted, deleted records are wiped, and streams that no record
- * needs go (spec, "After a restore").
+ * [afterRestore] runs the sweep of every start: deleted records are wiped,
+ * the files of deleted and wiped notes go with their note's time, and
+ * streams that no record needs go (spec, "After a restore").
  */
 class NotesBackupContent(
     private val database: NotesDatabase,
@@ -76,8 +77,9 @@ class NotesBackupContent(
         val shown = database.withReadTransaction {
             val unwiped = database.notes().deletedNotWipedIds().isNotEmpty() || database.attachments().deletedNotWipedIds().isNotEmpty()
             if (unwiped) throw NotWipedException()
-            eachRecord(database.notes(), NoteLimits.NOTES_AT_A_TIME) { into.record(NotesBackupCodec.encode(it)) }
-            eachRecord(database.attachments(), NoteLimits.FILES_AT_A_TIME) { into.record(NotesBackupCodec.encode(it)) }
+            eachRecord(database.notes()::changedSince, NoteLimits.NOTES_AT_A_TIME) { into.record(NotesBackupCodec.encode(it)) }
+            // A file whose note is not on this phone, which only sync brings, stays out: a restore refuses it.
+            eachRecord(database.attachments()::changedSinceWithNote, NoteLimits.FILES_AT_A_TIME) { into.record(NotesBackupCodec.encode(it)) }
             database.attachments().shownSizes()
         }
         val whole = shown.filter { store.isWhole(it.id, it.size) }
@@ -90,14 +92,19 @@ class NotesBackupContent(
     }
 
     /**
-     * Gives every record that [dao] reads to [action], deleted ones too,
-     * in the order of their change numbers. A page of [pageSize] records
-     * is given before the next is read, so only a few are in memory.
+     * Gives every record that [changedSince] reads to [action], deleted
+     * ones too, in the order of their change numbers. A page of [pageSize]
+     * records is given before the next is read, so only a few are in
+     * memory.
      */
-    private suspend fun <T : Record<T>> eachRecord(dao: RecordDao<T>, pageSize: Int, action: suspend (T) -> Unit) {
+    private suspend fun <T : Record<T>> eachRecord(
+        changedSince: suspend (afterChangeNumber: Long, limit: Int) -> List<T>,
+        pageSize: Int,
+        action: suspend (T) -> Unit,
+    ) {
         var after = BEFORE_FIRST_CHANGE
         do {
-            val page = dao.changedSince(after, pageSize)
+            val page = changedSince(after, pageSize)
             page.forEach { action(it) }
             page.lastOrNull()?.let { after = it.changeNumber }
         } while (page.size == pageSize)

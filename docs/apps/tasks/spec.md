@@ -138,11 +138,12 @@ A bottom sheet at every width. "New task" or "Edit task":
 3. **Due date**: "No due date" and **Add a due date**, or "Mon 16 Nov
    2026" and **Remove**. A tap on the date opens `ShkDatePicker`, from
    today to 31 Dec 2100. An earlier due date stays until it is changed.
-   **Remove** also removes the repeat and the reminder.
+   **Remove** also removes the repeat, its days and the reminder.
 4. With a due date: **Repeat**, the five choices of Reminders, and for
-   Every week the seven day chips. Choosing Every week selects the day
-   of the date. For a repeat, a line: "Dates: Wed 18 Nov, Fri 20 Nov,
-   Mon 23 Nov, …".
+   Every week the seven day chips. Choosing Every week with no day
+   chosen selects the day of the date. The days stay while another
+   repeat is chosen. For a repeat, a line: "Dates: Wed 18 Nov, Fri 20
+   Nov, Mon 23 Nov, …".
 5. With a due date: **Remind me**, a `ShkCheckbox`, and when it is on,
    **Time**, which opens `ShkTimePicker`. It starts at 09:00. When the
    due day is today and 09:00 has passed, it starts at the next full
@@ -158,10 +159,12 @@ Rules:
    most 200 characters."
 2. For Every week, at least one day: "Choose at least one day."
 3. A reminder moment that is not later than the current minute is
-   refused, by the time picker and at Save: "That time has passed." It
-   is checked only when the due date, the repeat, the days, the time
-   or **Remind me** changed. A change of the title or the list alone keeps a
-   reminder that passed.
+   refused, by the time picker and at Save: "That time has passed." The
+   moment decides, not the time on the clock: on the day the clock jumps
+   from 02:00 to 03:00, 02:30 is the moment 03:30, so at 03:10 it is
+   still to come, and the form takes it. It is checked only when the
+   due date, the repeat, the days, the time or **Remind me** changed. A
+   change of the title or the list alone keeps a reminder that passed.
 4. At most 5,000 tasks that are not deleted: "Tasks keeps 5,000 tasks.
    Delete some to add more." A list name has 1 to 60 code points, as a
    title: "Enter a name." or "A name has at most 60 characters." At most
@@ -173,6 +176,19 @@ Rules:
    **Undo**.
 7. If the task is deleted elsewhere while its form is open, the form
    closes.
+8. A save writes only what changed in the form, so it never brings back
+   a due date or a repeat that was removed elsewhere while the form was
+   open, as by sync. If only the reminder time or **Remind me** changed,
+   to a reminder, and the task has no due date now, Save writes nothing,
+   also not the title or the list. The form then shows the due date as
+   it is now, "No due date", keeps the title and the list as typed, and
+   says under the due date: "This task has no due date now. Add one to
+   set a reminder." A new due date takes the words away, and the next
+   Save writes it. If only the reminder time or **Remind me** changed,
+   the time counts on the due date as it is now. If it has passed there
+   (rule 3), Save writes nothing. The form then shows the due date, the
+   repeat and the days as they are now, keeps the title, the list and
+   the time as typed, and says "That time has passed."
 
 ## Data
 
@@ -245,7 +261,11 @@ Nov. "Gym": every Mon, Wed and Fri.
    reminder time. Its moment is found as
    [Reminders' moment](../reminders/spec.md#occurrences): a time that
    does not exist moves later by the jump; a time that happens twice is
-   the first.
+   the first. The moment decides, as there: a reminder is pending while
+   its moment is later than the moment of the mark. So a task that
+   counts from 03:10 on the day the clock jumps from 02:00 to 03:00,
+   after a save, sync, a restore or **Undo**, reminds at 02:30, which is
+   03:30.
 2. The reminder follows Reminders' rules for a **one-time reminder**,
    with the moment as its one occurrence:
    [the mark](../reminders/spec.md#the-mark),
@@ -344,7 +364,7 @@ current minute.
 | Saving a list's name, in **New list** or **Rename** | Nothing changes. The dialog stays open with the name, and says under the field: "Could not save the list. Try again." |
 | A tick, a delete, an Undo | Nothing changes. The row stays as it was. A snackbar: "Could not change your tasks. Try again." |
 | The phone-only file, after the database | The database change stays. Entries written for an old reminder number, or for a task that is done, deleted or not stored, count as missing: the mark is the current minute, with no snooze and no `showing`. So an old snooze never fires for a new due day. |
-| A press on **Done** or **Snooze 10 min** | Nothing more changes. The notification stays with its buttons ([notifications.md](../../architecture/notifications.md#buttons-on-a-notification), point 8). |
+| A press on **Done** or **Snooze 10 min** | Nothing more changes: no snooze and no alarm. The notification stays with its buttons, so the press can come again ([notifications.md](../../architecture/notifications.md#buttons-on-a-notification), point 8). |
 | The alarm handler | The notice of `core/notify` takes its place. The next reminder still comes. |
 | Reading the database for a screen | `ShkErrorState`: "Could not open your tasks." |
 | A restore | It rolls back, as in [Water](../water/spec.md#reading-data-version-1). |
@@ -369,7 +389,7 @@ current minute.
 | Change | What follows |
 |---|---|
 | The phone moves to another time zone | Due days stay the same dates. Today is the date in the new zone, so a task can become overdue, or not yet. A 09:00 reminder comes at 09:00 there. One that showed can show again further west, as in [Reminders](../reminders/spec.md#examples). |
-| Summer time starts or ends | As in Reminders: 02:30 becomes 03:30 on the day it does not exist; on the day it happens twice, the first. |
+| Summer time starts or ends | As in Reminders: 02:30 becomes 03:30 on the day it does not exist; on the day it happens twice, the first. At 03:10 on the first day, 02:30 is still to come: the form takes it, and it rings at 03:30. |
 | The clock is set forward past a reminder | It shows at once, late: "Missed: 09:00". |
 | The clock is set back | The mark is never later than now, so a reminder can show again. `updatedAt` still moves forward. A new `doneAt` can be earlier than an older one, and the order of Done can be wrong. |
 | Midnight, or a change of time, date or zone, while a screen is open | The screens take the new date: a task due today moves to Overdue. |
@@ -380,9 +400,10 @@ current minute.
 
 As in [Reminders](../reminders/spec.md#the-recovery-key) and
 [ADR 0035](../../adr/0035-recovery-key-when-first-needed.md): only a
-backup, a restore or the app lock needs it. Tasks is set up on its own,
-or with **I already have one**, or with **Get the keys from** an app
-that keeps the key ([ADR 0041](../../adr/0041-the-handover-between-apps.md)).
+backup, a restore, the app lock or turning on sync needs it. Tasks is
+set up on its own, or with **I already have one**, or with **Get the
+keys from** an app that keeps the key
+([ADR 0041](../../adr/0041-the-handover-between-apps.md)).
 
 ## Backup contents
 
@@ -484,7 +505,9 @@ is off at first.
    database through flows. A form whose task came deleted closes
    ([The task form](#the-task-form), rule 7). A save of a form that was
    open while a new version came writes only what changed in the form,
-   so the other parts stay as they came.
+   so the other parts stay as they came. A reminder time alone never
+   brings back a due date that the new version removed
+   ([The task form](#the-task-form), rule 8).
 
 ### Every phone reminds
 
@@ -646,13 +669,17 @@ For the screens, six more:
 11. The line on Today for a channel turned off names the channel, "Task
     reminders", not the app ([Today](#today), point 2).
 
-For sync, one more:
+For sync, two more:
 
 12. A task that comes from another phone new, back after a delete, open
     again, or with a new due day, repeat, days or reminder time, counts
     from the moment this phone takes it, as after a restore. A time that
     passed before then does not show on this phone
     ([Every phone reminds](#every-phone-reminds)).
+13. **Done** on the notification stays a tick: it changes the task, so
+    it reaches every phone, and the notification goes there too. It is
+    the exception to the protocol's row "Which settings stay on one
+    device" ([Every phone reminds](#every-phone-reminds)).
 
 ## Assumptions
 
@@ -686,6 +713,9 @@ Choices this page made without a decision by the owner on that point.
     [If something goes wrong](#if-something-goes-wrong), point 1, says.
 16. **Snooze 10 min** and the handler poke nothing. **Done** on the
     notification pokes: it changes the task.
+17. A reminder time saved on a task whose due date sync removed while
+    the form was open is not written. The form asks for a due date
+    instead ([The task form](#the-task-form), rule 8).
 
 ## Open
 

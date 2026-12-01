@@ -55,6 +55,10 @@ interface NoteDao : RecordDao<NoteEntity> {
     @Query("SELECT * FROM note WHERE " + RecordSql.CHANGED_SINCE)
     override suspend fun changedSince(afterChangeNumber: Long, limit: Int): List<NoteEntity>
 
+    /** As [changedSince], but only the `id` and the change number of each: sync lists many at once, and a text is long. */
+    @Query("SELECT id, changeNumber FROM note WHERE " + RecordSql.CHANGED_SINCE)
+    suspend fun changedMarksSince(afterChangeNumber: Long, limit: Int): List<NoteMark>
+
     /**
      * The `id` and the change number of every note that is not deleted,
      * again after each change of a note. The list sees in them which notes

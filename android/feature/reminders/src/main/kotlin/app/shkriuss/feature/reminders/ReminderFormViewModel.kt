@@ -152,20 +152,14 @@ object FormRules {
 
     /**
      * True if a one-time reminder at [date] and [minuteOfDay] is not later
-     * than the current minute: "That time has passed." Both the local
-     * time and its moment must be later than now:
-     *
-     * - The moment, for the hour that happens twice: in its second pass,
-     *   02:45 is the first 02:45, which has passed, as for an occurrence
-     *   (spec, "Occurrences").
-     * - The local time, for the hour that does not exist: after the jump,
-     *   02:30 moves to 03:30, a moment still to come, but it is not later
-     *   than the mark, so it would never show.
+     * than the current minute: "That time has passed." The moment decides,
+     * as for an occurrence (spec, "Occurrences"): in the second pass of the
+     * hour that happens twice, 02:45 is the first 02:45, which has passed;
+     * on the day the clock jumps from 02:00 to 03:00, 02:30 is the moment
+     * 03:30, so at 03:10 it is still to come.
      */
-    fun hasPassed(date: LocalDate, minuteOfDay: Int, now: ClockReading): Boolean {
-        val time = date.atStartOfDay().plusMinutes(minuteOfDay.toLong())
-        return time <= now.currentMinute || now.millisOf(time) <= now.millis
-    }
+    fun hasPassed(date: LocalDate, minuteOfDay: Int, now: ClockReading): Boolean =
+        now.millisOf(date.atStartOfDay().plusMinutes(minuteOfDay.toLong())) <= now.millis
 
     /**
      * The line "Next: ...": when the reminder would show, as the phone's
@@ -173,8 +167,9 @@ object FormRules {
      * says 03:30, as the row of Upcoming does. While the date, time and
      * repeat are those stored, it is the alarm the rule gives now, with
      * [entry], this phone's entry: a snooze shows. Otherwise it is the
-     * first occurrence of what the form gives, saved now. Null with no
-     * day of the week, or when nothing would show.
+     * first occurrence of what the form gives whose moment is later than
+     * the current minute, as for a reminder saved now. Null with no day of
+     * the week, or when nothing would show.
      */
     fun nextOf(form: ReminderForm, now: ClockReading, entry: ReminderEntry? = null): LocalDateTime? {
         if (form.repeat == Repeat.WEEKLY && form.weekdays == Weekdays.NONE) return null
@@ -182,7 +177,7 @@ object FormRules {
         val atMillis = if (stored != null && !newTime(stored.schedule, form)) {
             ReminderLists.alarmOf(stored, entry, now)?.atMillis
         } else {
-            Occurrences.firstAfter(scheduleOf(form, now.today), now.currentMinute)?.let(now::millisOf)
+            ReminderRule.firstAfter(scheduleOf(form, now.today), now.currentMinute, now)?.let(now::millisOf)
         }
         return atMillis?.let { now.local(it).truncatedTo(ChronoUnit.MINUTES) }
     }

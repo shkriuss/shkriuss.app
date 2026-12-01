@@ -42,6 +42,9 @@ import app.shkriuss.feature.reminders.Schedule
 import app.shkriuss.feature.reminders.Weekdays
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -327,10 +330,13 @@ class RemindersScreensTest {
         compose.waitForText("Next: Fri, Nov 20, 10:00")
     }
 
-    /** Opens the date picker of the open form, checks that it shows this month with OK off, cancels it, and checks the form still shows [stored]. */
+    /**
+     * Opens the date picker of the open form, checks that it shows this month with OK off, cancels it, and checks the form
+     * still shows [stored]. With no date chosen, Material opens on the month of the real today, not of the tests' clock.
+     */
     private fun pickerOnThisMonthWithNoDateChosen(stored: String) {
         compose.tap(R.string.reminders_date)
-        compose.waitForText("November 2026", substring = true)
+        compose.waitForText(YearMonth.now().format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)), substring = true)
         compose.onNode(hasText(words(DesignR.string.shk_ok)) and hasClickAction()).assertIsNotEnabled()
         compose.tap(hasText(words(DesignR.string.shk_cancel)) and hasAnyAncestor(isDialog()))
         compose.onNode(hasText(words(R.string.reminders_date)) and hasText(stored)).assertExists()

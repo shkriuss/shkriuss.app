@@ -7,6 +7,8 @@ import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.security.AppGate
 import app.shkriuss.core.security.AppLockWatcher
 import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.CourierAnswers
+import app.shkriuss.core.sync.CourierHost
 import app.shkriuss.feature.notes.NotesHost
 import app.shkriuss.feature.notes.NotesServices
 import app.shkriuss.feature.notes.data.NotesDatabase
@@ -19,9 +21,10 @@ import kotlinx.coroutines.flow.map
  * (docs/architecture/security-screens.md, "What an app does"). When it
  * starts, Notes sweeps: it wipes what is still deleted and removes the
  * streams that no file needs (docs/apps/notes/spec.md, "Removing a file,
- * and the wipe").
+ * and the wipe"). The courier provider of `core/sync-client` reaches
+ * Notes' answers to the Sync app through [courier].
  */
-class NotesApp : Application(), SecurityHost, NotesHost {
+class NotesApp : Application(), SecurityHost, NotesHost, CourierHost {
     override val crypto: ShkCrypto by lazy { ShkCrypto.create(this, NotesServices.APP_NAME).also { it.start() } }
 
     // Notes shows no notifications: there is no text the app lock must hide, and its screen offers no choice about it.
@@ -37,6 +40,8 @@ class NotesApp : Application(), SecurityHost, NotesHost {
             gateOpen = appLock.gate.map { it == AppGate.OPEN },
         )
     }
+
+    override val courier: CourierAnswers get() = notes.courier
 
     override fun onCreate() {
         super.onCreate()

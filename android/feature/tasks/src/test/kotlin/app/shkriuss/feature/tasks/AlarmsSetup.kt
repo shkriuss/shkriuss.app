@@ -2,7 +2,10 @@ package app.shkriuss.feature.tasks
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.SharedPreferences
 import android.provider.Settings
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.notify.Notify
@@ -57,6 +60,15 @@ internal class AlarmsSetup(var zone: ZoneId = TBILISI) {
     /** Android's alarms and notifications of the app. */
     val device = NotifyTestDevice(app)
 
+    /** The phone-only file of the app's services. A test can make the disk refuse its writes. */
+    val disk = RefusingFile(app.getSharedPreferences(TaskBook.FILE, Context.MODE_PRIVATE))
+
+    /** The app, as the services see it: its phone-only file is [disk]. */
+    private val context = object : ContextWrapper(app) {
+        override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+            if (name == TaskBook.FILE) disk else super.getSharedPreferences(name, mode)
+    }
+
     var services: TasksServices = newServices()
         private set
 
@@ -92,7 +104,7 @@ internal class AlarmsSetup(var zone: ZoneId = TBILISI) {
 
     private fun newServices() =
         TasksServices(
-            app,
+            context,
             database,
             clock,
             ids,
@@ -167,4 +179,38 @@ internal class CountingSyncApp : SyncApp {
     }
 
     override fun openIntent(): Intent? = null
+}
+
+/**
+ * A preferences file whose writes the test can make fail, as when the
+ * disk is full. While [refuse] is true, a commit changes nothing and
+ * returns false. Everything else is the real [file]'s.
+ */
+internal class RefusingFile(private val file: SharedPreferences) : SharedPreferences by file {
+    /** While true, every commit fails and changes nothing. */
+    var refuse = false
+
+    override fun edit(): SharedPreferences.Editor = Editor(file.edit())
+
+    /** The real editor of [file], whose commit fails while [refuse] is true. */
+    private inner class Editor(private val editor: SharedPreferences.Editor) : SharedPreferences.Editor by editor {
+        override fun putLong(key: String, value: Long): SharedPreferences.Editor {
+            editor.putLong(key, value)
+            return this
+        }
+
+        override fun remove(key: String): SharedPreferences.Editor {
+            editor.remove(key)
+            return this
+        }
+
+        override fun clear(): SharedPreferences.Editor {
+            editor.clear()
+            return this
+        }
+
+        override fun commit(): Boolean = !refuse && editor.commit()
+
+        override fun apply() = error("The phone-only file is written with commit")
+    }
 }

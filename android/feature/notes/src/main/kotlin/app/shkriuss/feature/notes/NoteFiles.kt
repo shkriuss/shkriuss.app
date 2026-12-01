@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -150,8 +151,27 @@ class FileReader(
 ) {
     private val copying = Mutex()
 
-    /** The files whose stream a read found damaged while Notes runs. A stream never changes, so it stays damaged. */
+    /**
+     * The files whose stream a read found damaged while Notes runs. A
+     * stream changes only when sync moves in a new one ([streamMovedIn]):
+     * until then it stays damaged.
+     */
     private val foundDamaged: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+
+    private val movedIn = MutableStateFlow(0L)
+
+    /**
+     * Counts the streams that sync moved in while Notes runs. An open note
+     * reads the states of its files again after each, so a file that said
+     * "Not on this phone" shows once its stream is here.
+     */
+    val streamsMovedIn: StateFlow<Long> = movedIn.asStateFlow()
+
+    /** Sync moved in a new stream of the file [fileId]: what a read found in the one before no longer counts. */
+    fun streamMovedIn(fileId: String) {
+        foundDamaged -= fileId
+        movedIn.update { it + 1 }
+    }
 
     /**
      * The state of [file], from its stream on the phone and from what

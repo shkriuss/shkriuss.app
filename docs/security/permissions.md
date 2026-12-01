@@ -353,6 +353,10 @@ Other components that libraries add, none of them a permission:
 - The status provider of `core/security`, authority
   `app.shkriuss.notes.keeper`, exported with no permission, as in
   Water.
+- The courier provider of `core/sync-client`, authority
+  `app.shkriuss.notes.courier`, exported with no permission, as in
+  Water. It answers only the Sync app
+  ([Apps that use `core/sync-client`](#apps-that-use-coresync-client)).
 - `androidx.room3.MultiInstanceInvalidationService`: added by Room, not
   exported. Notes does not use multi-instance invalidation.
 - `androidx.startup.InitializationProvider`: not exported. The emoji
@@ -363,12 +367,14 @@ Other components that libraries add, none of them a permission:
 - The app lock's screen-off receiver, registered while the app runs,
   not exported ([A receiver registered at runtime](#a-receiver-registered-at-runtime)).
   Notes starts its `AppLockWatcher`.
-- `<queries>` for the action `app.shkriuss.action.HANDOVER`, as in
-  Water.
-- `NotesManifestTest` fails unless `NotesActivity`, the handover screen
-  and the status provider are the only exported parts of Notes' merged
-  manifest, and unless the two parts of the handover have no
-  permission. `NotesActivity` has no intent filter but the launcher's.
+- `<queries>` for the action `app.shkriuss.action.HANDOVER`, and for the
+  authorities `app.shkriuss.sync.courier` and
+  `app.shkriuss.sync.preview.courier`, as in Water.
+- `NotesManifestTest` fails unless `NotesActivity`, the handover screen,
+  the status provider and the courier provider are the only exported
+  parts of Notes' merged manifest, and unless the three parts of the
+  suite have no permission. `NotesActivity` has no intent filter but
+  the launcher's.
 
 Notes stores its data in its own database and its files in its own
 folder, and backs them up only into the backup file of the suite, so

@@ -52,7 +52,7 @@ Sync app carries your records, encrypted, to your other phones.
 | Notification buttons | **Drank** (the first quick amount) and **Later** (15 minutes) |
 | Missed reminders | Skipped. Never shown more than a minute late. |
 | First start | Straight to Today. No setup. |
-| Recovery key | Only when first needed: a backup, a restore, the app lock |
+| Recovery key | Only when first needed: a backup, a restore, the app lock, turning on sync |
 | Backup | Data version 1. Three record types. No files. |
 | Sync | Off at first. Every record, through the Sync app, with the recovery key ([Sync](#sync)) |
 | Permissions | Three from `core/notify`, two from `core/security`. Nothing else. |
@@ -1283,7 +1283,10 @@ back from the Sync app, and after a tap on the switch: Sync's [`state`](../../ar
 a call on the phone, and what Water's own `sync_` tables hold. That read
 changes nothing: it is not the `status` call of the Sync app. The
 section shows once Water has read its own tables, together with Backup
-and Security, so that no row moves under a finger. The line shows once
+and Security, so that no row moves under a finger. If that first read
+fails, as when the database cannot be read, Backup and Security show
+without Sync, so that the recovery key and a restore stay within reach;
+Sync shows once a later read works. The line shows once
 the Sync app has answered. A read that a tap on the switch overtakes
 changes nothing: the switch keeps the tapped value. The line is the
 first that applies:
@@ -1591,7 +1594,8 @@ each one.
 20. The line is read each time Water comes to the front, not only on
     Settings.
 21. The section Sync shows once Water has read its own tables, together
-    with Backup and Security. The line shows once the Sync app answered.
+    with Backup and Security; if that read fails, Backup and Security show
+    without it. The line shows once the Sync app answered.
 22. The clock's offset is said in whole minutes below 2 hours, in hours
     below 2 days, then in days, as Sync says it.
 23. A first-need flow for sync that ends after the user left Settings

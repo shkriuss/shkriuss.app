@@ -7,6 +7,15 @@ year. Its specification is
 
 ## Unreleased
 
+- On the day the clock jumps forward for summer time, a reminder at
+  02:30 comes at 03:30. Between 03:00 and 03:30 the form now takes that
+  time, the line "Next" says 03:30, and a reminder brought back by
+  **Undo**, a restore or sync then still shows at 03:30. Before, the
+  form said "That time has passed.", and the reminder did not come.
+- When the phone cannot save a press of **Done** or **Snooze 10 min**,
+  as on a full disk, the notification now stays with its buttons, so
+  you can press it again. Before, it went away, and the press was lost
+  when Reminders stopped.
 - **Sync**, with the Sync app of shkriuss.app, which is not released
   yet. In Settings, **Sync with your server** sends your reminders,
   sealed with your recovery key, through the Sync app to your own

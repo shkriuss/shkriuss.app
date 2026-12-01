@@ -13,9 +13,11 @@ import org.w3c.dom.Element
  * "Notes"): the two permissions of core/security and no other, and none
  * that it defines; no receiver; Notes' one screen and the eight screens of
  * core/security; and nothing that another app can reach but Notes' own
- * screen and the two parts of the handover between apps (ADR 0041).
- * Those two have no permission: each checks its caller itself. The
- * receiver of the profile installer is removed, as in Water.
+ * screen, the two parts of the handover between apps (ADR 0041) and the
+ * courier provider of core/sync-client (docs/architecture/sync-protocol.md,
+ * "No permission of our own"). Those three have no permission: each
+ * checks its caller itself. The receiver of the profile installer is
+ * removed, as in Water.
  *
  * The APK rules check fails an APK with any permission that is not on
  * Notes' allow list too. This test also checks which parts are exported,
@@ -72,29 +74,35 @@ class NotesManifestTest {
     }
 
     @Test
-    fun theScreenAndTheTwoPartsOfTheHandoverAreTheOnlyExportedParts() {
+    fun theScreenTheTwoPartsOfTheHandoverAndTheCourierProviderAreTheOnlyExportedParts() {
         val exported = listOf("activity", "activity-alias", "service", "receiver", "provider").flatMap(::elements)
             .filter { it.android("exported") == "true" }
         assertEquals(
-            setOf(NotesActivity::class.java.name, HANDOVER_SCREEN, STATUS_PROVIDER),
+            setOf(NotesActivity::class.java.name, HANDOVER_SCREEN, STATUS_PROVIDER, COURIER_PROVIDER),
             exported.map { it.android("name") }.toSet(),
         )
-        assertEquals(3, exported.size)
+        assertEquals(4, exported.size)
         exported.filter { it.android("name") != NotesActivity::class.java.name }.forEach { part ->
             assertEquals("${part.android("name")}: its own check is the gate", "", part.android("permission"))
         }
-        val provider = elements("provider").single { it.android("name") == STATUS_PROVIDER }
-        listOf("readPermission", "writePermission", "grantUriPermissions").forEach { assertEquals(it, "", provider.android(it)) }
-        assertEquals("app.shkriuss.notes.keeper", provider.android("authorities"))
+        mapOf(STATUS_PROVIDER to "app.shkriuss.notes.keeper", COURIER_PROVIDER to "app.shkriuss.notes.courier").forEach { (name, authority) ->
+            val provider = elements("provider").single { it.android("name") == name }
+            listOf("readPermission", "writePermission", "grantUriPermissions").forEach { assertEquals("$name $it", "", provider.android(it)) }
+            assertEquals(authority, provider.android("authorities"))
+        }
     }
 
     @Test
-    fun notesSeesOnlyTheAppsWithAHandoverScreen() {
+    fun notesSeesTheAppsWithAHandoverScreenAndTheSyncAppsCourier() {
         val actions = elements("queries").flatMap { queries ->
             queries.getElementsByTagName("action").let { nodes -> List(nodes.length) { (nodes.item(it) as Element).android("name") } }
         }
         assertEquals(listOf("app.shkriuss.action.HANDOVER"), actions)
         assertEquals(0, elements("queries").sumOf { it.getElementsByTagName("package").length })
+        val providers = elements("queries").flatMap { queries ->
+            queries.getElementsByTagName("provider").let { nodes -> List(nodes.length) { (nodes.item(it) as Element).android("authorities") } }
+        }
+        assertEquals(listOf("app.shkriuss.sync.courier", "app.shkriuss.sync.preview.courier"), providers.sorted())
     }
 
     @Test
@@ -109,6 +117,8 @@ class NotesManifestTest {
         const val HANDOVER_SCREEN = "app.shkriuss.core.security.HandoverActivity"
 
         const val STATUS_PROVIDER = "app.shkriuss.core.security.KeeperStatusProvider"
+
+        const val COURIER_PROVIDER = "app.shkriuss.core.sync.CourierProvider"
 
         /** The eight screens of core/security, written out here, so that a ninth fails this test first. */
         val SECURITY_SCREENS = listOf(

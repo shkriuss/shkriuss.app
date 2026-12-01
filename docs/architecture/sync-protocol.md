@@ -9,7 +9,7 @@ follows.
   ([backend.md](../development/backend.md)), and what each data app
   does, in `android/core/sync-client`, with the courier provider that
   every data app has. The Sync app is built, with its screens. Water,
-  Reminders and Tasks sync; Notes does not yet. The points the owner decided
+  Reminders, Tasks and Notes sync. The points the owner decided
   are in [Decided by the owner](#decided-by-the-owner).
 - The code is `backend/` (the server), `android/core/sync-client`
   (what each data app does, and the names and layouts both sides of the
@@ -1552,13 +1552,29 @@ Rules that keep every device ending the same:
    first device, and **Undo** would bring back an empty record. Today
    only Notes wipes.
 10. An app writes to a record only for the user's own action on that
-    record, or to wipe it, or to seal its file key again. It never
-    deletes or changes a record because another record is deleted or
-    missing. Such a write would carry the time of now, win on every
-    device, and could destroy a record that another device just
-    added. Notes' sweep marks the files of a deleted note as deleted.
-    That has to change before Notes syncs
-    ([Open questions](#open-questions), question 4).
+    record, to wipe it, to seal its file key again, or to delete it with
+    the time of the record it belongs to, as below. It never deletes or
+    changes a record with the time of now because another record is
+    deleted or missing. Such a write would carry the time of now, win
+    on every device, and could destroy a record that another device
+    just added. The one write with another record's time is
+    `deleteAndWipeAt` of `RecordWriter`
+    ([ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)):
+    Notes deletes and wipes a file of a note that is deleted and
+    wiped, with the note's `updatedAt`, only when the file is not
+    deleted and its `updatedAt` is before the note's. Every device that
+    has both records writes the very same record. A file added or
+    brought back after the deletion wrote its note later, so that
+    version of the note wins and the note comes back. A file with the
+    note's time is left alone: deleted, it would lose the tie of step
+    2.1, and devices would send it back and forth
+    ([Notes' spec](../apps/notes/spec.md#a-file-of-a-deleted-note)).
+    Kept as a known limit by the owner, against point 6: when the note
+    comes back through an edit made elsewhere before that device saw the
+    deletion, whether an older file of it stays depends on whether the
+    file or the edit arrived first. Every device ends the same. A server
+    that changes the order can use this race, not cause it
+    ([Attacks considered](#attacks-considered)).
 11. Records may arrive in any order, and one may never arrive. A
     record can name another record that is not here, for example a
     file whose note has not come yet. Each app says in its
@@ -1658,15 +1674,28 @@ cursor still moves past it.
 ### Fetching a file
 
 1. After a page, the app wants the stream of each file record that is
-   not deleted and whose stream is not on the phone. `streams` lists
-   them, each with its length, its hash and how many bytes are here.
+   not deleted, whose stream is not on the phone, and that the app
+   wants now (`wantsStream`): Notes waits for the file's note, so a
+   file that would show nowhere is not fetched, and keeps its files on
+   the phone within its 1 GB. The bytes of a fetch that stopped go while
+   the app does not want the stream. `streams` lists them,
+   each with its length, its hash and how many bytes are here. An app
+   with files also deletes, at its start, the bytes of a fetch whose
+   file is deleted, so that they go while sync is off too.
 2. The Sync app fetches the missing chunks and writes them through
    `writeStream`, in order. A fetch that stops goes on where the
    bytes end.
 3. `finishStream`: the data app checks the length and the SHA-256 of
    the whole stream. If both fit, it moves the stream in, as after a
    restore. If not, it deletes the bytes, counts it, and wants the
-   stream again, at most once a day.
+   stream again, at most once a day. If the data app could not write
+   every byte it was given, as when the phone is full and the last bytes
+   fit in the pipe, it gives no answer and keeps the bytes that are
+   there: the Sync app goes on where they end at a later run. If the
+   record is no longer live once the data app holds its own lock to move
+   the stream in, or its bytes went because the app stopped wanting it,
+   the answer is "not wanted": the stream is fetched again once it is
+   wanted.
 4. The Sync app fetches only what a data app lists, never more bytes
    than the listed length, and keeps nothing that a data app did not
    take. So a server cannot fill a phone with bytes that no record
@@ -2196,9 +2225,10 @@ one is wrong, the fix is a change to this page first.
 | Whether the recovery words alone can add a device (point 12) | No. A new device needs the words and a one-time code: from a device that is in, or saved in the Cloudflare dashboard ([Joining](#joining)). |
 | When deletion markers may be purged | Never in this version ([Deletion markers](#deletion-markers)). |
 | The QR code | Words only, still. Nothing draws or scans a QR code. The server's address and the code are typed. |
-| Which settings stay on one device ([ADR 0036](../adr/0036-app-settings-as-records.md), point 5) | None. Every record syncs, Water's settings record too. Every device that has the app reminds. Marks, snoozes and Done on a notification stay on one device. To silence one device, the user turns off that app's notifications there. |
+| Which settings stay on one device ([ADR 0036](../adr/0036-app-settings-as-records.md), point 5) | None. Every record syncs, Water's settings record too. Every device that has the app reminds. Marks, snoozes and Done on a notification stay on one device. In Tasks, Done on a notification ticks the task, a change of its record, so it reaches every device, and the notification goes there too ([Tasks' spec](../apps/tasks/spec.md#every-phone-reminds)). To silence one device, the user turns off that app's notifications there. |
 | How the list of devices names a device | A name that the server stores sealed. The Sync app holds one key for it, made from the recovery key, which opens nothing else ([The name key](#the-name-key)). |
 | A deletion and an edit with the same `updatedAt` | The edit wins, on every device ([Conflict rules](#conflict-rules)). |
+| A file of a note that another device deleted | Once the note is deleted and wiped, each of its files that is not deleted and is older than the note is deleted and wiped with the note's `updatedAt`, not the time of now. Every device writes the same record ([Conflict rules](#conflict-rules), point 10, [ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)). |
 | A hostile server that shows a new device a record that was deleted since | Kept as a known limit of this version. Nothing proves to a new device that it was shown everything ([Attacks considered](#attacks-considered), [Open questions](#open-questions), question 5). |
 | The stop after a refusal `02`, a page's bytes, a blob whose header names a newer version, a deleted file's record | The stop ends with another key ID of the server, another server, epoch or device, or a comparison the user asks for ([Sending](#sending)). A page whose blobs pass 524,288 bytes, with more than one record, is dropped ([A page](#a-page)). Such a blob is "damaged" ([What a reader checks](#what-a-reader-checks)). A deleted file's record never waits for its stream ([Sending](#sending)). |
 | A deleted file's record that cannot be sealed, and Known after a page | In an app that does not wipe, a deleted file's record whose hash this phone does not know leaves **To send**, and goes in again once a version of it names the hash ([Sending](#sending), point 4). A page never lowers Known ([Fetching](#fetching), point 2). |
@@ -2231,16 +2261,16 @@ The server, or whoever took over the Cloudflare account:
 | Hands out other bytes for a file, or a part of them. | The length and the hash are inside the file's sealed record. The file ID is bound to the stream. |
 | Hands out an older version of a record. | On a device that has a newer one, it loses by `updatedAt`. |
 | Hands out a record that was deleted since. | On a device that holds the marker, the marker is newer. Markers are never purged. |
-| Changes the order, or sends a record many times. | The end does not depend on the order. The same record twice writes nothing. |
+| Changes the order, or sends a record many times. | **Does not fully fail.** The end does not depend on the order, but for one case in Notes: a file added on one device while another deletes its note, after which the first device edits the note before it sees the deletion. Handed out before that edit, the file goes on every device with its note's time; after it, the file stays (rule 10). The server can use that race when it happens, not cause it, and it touches only such a file. The same record twice writes nothing. |
 | Holds records back, or shows a device an older state. | **Does not fail.** It cannot be told from "the other device is offline". Nothing on a device is lost. When the server shows everything again, the devices end the same. |
-| Shows a new device an older state, with a record that was deleted since. | **Does not fully fail.** A new device has no marker. If the user edits that record there, the edit is newer than the marker and wins everywhere. |
+| Shows a new device an older state, with a record that was deleted since. | **Does not fully fail.** A new device has no marker. If the user edits that record there, the edit is newer than the marker and wins everywhere. The device also stores every such old record it is shown, in every app, with no cap: only records the user's own devices sealed, so the user's own history bounds it. Files are bounded further: Notes fetches only within its 1 GB. |
 | Tells each device another story. | Each device's end depends only on the records it took. While the stories differ, records are held back, as above. |
 | Lies about numbers, heads or epochs. | A device checks the numbers of a page against its cursor. A cursor that a lie pushed above every head is found at the next run, and ends in a comparison of everything. Beyond that a device fetches too much or too little: holding back, or work. |
 | Says "stored" and stores nothing, or stores what it should refuse. | Holding back. No rule of a device rests on the server's checks. |
 | Adds a device of its own. | That device has no keys. It reads nothing, and seals nothing that a device takes. |
 | Lets a removed device stay. | Together they have what the removed device had. A new recovery key limits it to that. |
 | Keeps what it was asked to delete: old versions, chunks, everything. | **Does not fail.** It keeps ciphertext. With the words, it opens what it kept. |
-| Fills a phone's storage. | A device fetches only streams that a sealed record names, up to the named length, and keeps a stream only if its hash fits. A wrong stream is deleted and fetched again at most once a day. Pages and records have limits. |
+| Fills a phone's storage. | A device fetches only streams that a sealed record names, up to the named length, and keeps a stream only if its hash fits. A wrong stream is deleted and fetched again at most once a day. A file that the app shows nowhere, such as an old one handed out without its note, is not fetched, and Notes fetches files only within its 1 GB. Pages and records have limits. |
 | Says "closed", "removed" or "your clock is wrong" when it is not so. | Sync stops and says why. No data on the phone changes. After "removed" the device has to join again. |
 | Names a recovery key that no device has. | Every app says that the server names a recovery key this phone does not know, and sends nothing. No data changes. The words are only ever typed into a data app's own screen. |
 | Hides from one device that a new recovery key was made. | **Does not fully fail.** That device goes on sealing with the old key until the user enters the new words there. A device with the new key shows which devices still wait. |
@@ -2334,15 +2364,14 @@ Not decided here. Each says what decides it.
 3. **For the owner:** one measurement of CPU time on a deployed
    Worker on the free plan, which takes a Cloudflare account.
 4. **Each app's own sync points**, in its specification before it
-   syncs:
-   - what it shows for a record whose parent is missing;
-   - for Notes, a sweep that no longer marks the files of a deleted
-     note as deleted ([Conflict rules](#conflict-rules), point 10),
-     and what then happens to a file whose note stays deleted.
+   syncs: what it shows for a record whose parent is missing, and what
+   follows for a record whose parent is deleted. Water, Reminders,
+   Tasks and Notes say it in their Sync sections.
 
    That a reminder comes on every device, and that Done on one does
    not clear the notification on another, is known and accepted for
-   this version.
+   this version. In Tasks, Done ticks the task, so the notification
+   goes on every device once it takes the task.
 5. **A proof that nothing is held back.** This version has none.
 6. **Purging deletion markers**, in a later version
    ([Deletion markers](#deletion-markers), point 5).
@@ -2373,5 +2402,5 @@ Not decided here. Each says what decides it.
     would never reach it, and another device would miss it. Kept as a
     known limit of this version by the owner. Refusing a record whose ID
     another type of the app holds, in a restore and in sync, is a format
-    change with its own decision record. It touches Water and Tasks, the
-    apps with more than one record type that sync.
+    change with its own decision record. It touches Water, Tasks and
+    Notes, the apps with more than one record type that sync.

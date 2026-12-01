@@ -123,6 +123,7 @@ private fun FormFields(form: TaskForm, screen: FormScreen, model: TaskFormViewMo
         onClick = { open = FormPart.LIST },
     )
     DueDate(form, format, onPick = { open = FormPart.DATE }, onRemove = model::removeDate)
+    if (form.dueDateGone) ErrorLine(stringResource(R.string.tasks_due_date_gone))
 
     if (form.date != null) {
         ShkSectionHeader(stringResource(R.string.tasks_repeat))

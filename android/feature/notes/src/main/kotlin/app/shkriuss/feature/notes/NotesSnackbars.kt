@@ -130,6 +130,10 @@ class NotesSnackbars(
     /** The Undos that ended and whose wipe is not done yet. */
     private val ending = mutableListOf<Undo>()
 
+    /** The note that the write of an [offer] may delete now, before its Undo shows: sync reads it beside the turns. */
+    @Volatile
+    private var offering: String? = null
+
     /** Notes that closed and may have been kept only for a removed file or an add still to come ([closedKept]). */
     private val kept = mutableSetOf<String>()
 
@@ -152,29 +156,47 @@ class NotesSnackbars(
 
     /**
      * Runs [write], an action with **Undo** such as **Delete note**, and
-     * shows the snackbar it gives, in one turn. Null when it wrote
-     * nothing. A refusal of the database goes to the caller. If Notes left
-     * the screen, or the destination changed, while [write] ran, its
-     * snackbar would show after the leave: its Undo ends at once instead.
+     * shows the snackbar it gives, in one turn. [deleting] is the note
+     * that [write] may delete: until its snackbar shows, an Undo may bring
+     * it back ([undoMayBringBack]). Null when it wrote nothing. A refusal
+     * of the database goes to the caller. If Notes left the screen, or the
+     * destination changed, while [write] ran, its snackbar would show
+     * after the leave: its Undo ends at once instead.
      */
-    suspend fun offer(write: suspend () -> NotesMessage?): NotesMessage? = turns.withLock {
-        val leavesBefore = synchronized(leaveLock) { leaves }
-        val message = write() ?: return@withLock null
-        synchronized(leaveLock) {
-            val undo = message.offeredUndo
-            if (leaves == leavesBefore || undo == null) {
-                show(message)
-            } else {
-                startEnding(undo)
-                ended(undo)
+    suspend fun offer(deleting: String? = null, write: suspend () -> NotesMessage?): NotesMessage? = turns.withLock {
+        offering = deleting
+        try {
+            val leavesBefore = synchronized(leaveLock) { leaves }
+            val message = write() ?: return@withLock null
+            synchronized(leaveLock) {
+                val undo = message.offeredUndo
+                if (leaves == leavesBefore || undo == null) {
+                    show(message)
+                } else {
+                    startEnding(undo)
+                    ended(undo)
+                }
             }
+            message
+        } finally {
+            // Its Undo shows, or is ending, by now: the open Undo's records take over.
+            offering = null
         }
-        message
     }
 
     override suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T = turns.withLock {
         action(openUndoIds)
     }
+
+    /**
+     * True if an Undo may still bring back the record [id]: it is a record
+     * of the Undo that is open, or of one whose wipe is not done, or the
+     * note whose deletion an [offer] writes now, before its Undo shows. A
+     * look without a turn, for sync, which runs beside the turns and must
+     * not wait for them. Any other record goes at once, even while a turn
+     * runs.
+     */
+    fun undoMayBringBack(id: String): Boolean = id == offering || id in openUndoIds
 
     /** Shows [message], which follows a press, in place of the snackbar that shows now, whose Undo then ends. */
     fun show(message: NotesMessage) {
@@ -412,6 +434,11 @@ class NotesSnackbars(
  * such key is sealed again, holding [fileKeys] so that no add runs, does
  * it call `finishFileKeyMove()`. A key that cannot be sealed again keeps
  * the move pending: Notes never ends it by itself.
+ *
+ * Once a run has finished the move, it calls [moved] once: the records
+ * of files wait for sync while the move is pending, and they may go now
+ * (docs/apps/notes/spec.md, "Sync", pokes). A run that sync asks for,
+ * after a new recovery key, pokes nothing ([run]).
  */
 class FileKeyMove(
     private val repository: NotesRepository,
@@ -419,12 +446,14 @@ class FileKeyMove(
     private val fileKeys: Mutex,
     private val undoTurns: UndoTurns,
     private val work: CoroutineContext,
+    private val moved: () -> Unit = {},
 ) {
     private val moving = Mutex()
 
-    /** Moves what it can. True if no move is pending after it. */
-    suspend fun run(): Boolean = withContext(work) {
+    /** Moves what it can. True if no move is pending after it. With [poke], the end of the move tells the Sync app. */
+    suspend fun run(poke: Boolean = true): Boolean = withContext(work) {
         moving.withLock {
+            finished = false
             try {
                 move()
             } catch (_: BlobException) {
@@ -437,9 +466,14 @@ class FileKeyMove(
             } catch (_: IOException) {
                 // A keyset file that cannot be read or written now, such as on a full disk: the move stays pending.
                 false
+            } finally {
+                if (finished && poke) moved()
             }
         }
     }
+
+    /** True once this run has finished the move. Only read and written while [moving] is held. */
+    private var finished = false
 
     private suspend fun move(): Boolean {
         val setup = crypto.setup
@@ -466,6 +500,7 @@ class FileKeyMove(
                 // Water finishes the move at once, because it stores no files. Notes finishes it only here, once no
                 // record holds a key that the old keyset sealed: after this call such a key can never be opened again.
                 setup.finishFileKeyMove()
+                finished = true
                 true
             }
         }

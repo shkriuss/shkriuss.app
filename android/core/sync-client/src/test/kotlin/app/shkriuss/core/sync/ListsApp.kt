@@ -142,6 +142,14 @@ class ListsContent(
     /** True to make the next [removeStream] stop before it removes anything, as when the app is stopped there. */
     var stopNextRemove = false
 
+    /** Runs at the start of each [moveStreamIn], under no lock: a test makes the app's own writes there. */
+    var beforeMove: suspend (fileId: String) -> Unit = {}
+
+    /** Whether the app wants a live file's stream fetched now ([wantsStream]). A test turns it off. */
+    var wantsStreams: (fileId: String) -> Boolean = { true }
+
+    override suspend fun wantsStream(fileId: String): Boolean = wantsStreams(fileId)
+
     /**
      * Called with the ID at the first [find] after sync took that record:
      * the moment after the import's transaction, when the app's own writes
@@ -185,13 +193,15 @@ class ListsContent(
 
     override fun openStream(fileId: String): InputStream = FileInputStream(streamFile(fileId))
 
-    override suspend fun moveStreamIn(fileId: String, fetched: File) {
+    override suspend fun moveStreamIn(fileId: String, fetched: File): Boolean {
+        beforeMove(fileId)
         if (database.attachments().find(fileId)?.record?.deletedAt != null) {
             fetched.delete()
-            return
+            return false
         }
         streams.mkdirs()
         check(fetched.renameTo(streamFile(fileId))) { "The stream did not move in" }
+        return true
     }
 
     override suspend fun removeStream(fileId: String) {

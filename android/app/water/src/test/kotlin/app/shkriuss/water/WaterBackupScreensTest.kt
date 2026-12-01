@@ -202,13 +202,16 @@ class WaterBackupScreensTest {
 
     @Test
     fun aRestoreChecksTheFileAsksAndThenTakesIt() {
+        // Sync is on: a restore pokes the Sync app, which sends the restored records. Turning it on pokes once, and so does
+        // each write while it is on. It is on before the writes: the poke of a write checks it off the main thread, so a
+        // write just before it is turned on may poke or not.
+        runBlocking { testApp.test.services.sync.setOn(true) }
         seed {
             addDrink(THE_DAY, 9 * 60, 250)
             addDrink(THE_DAY, 11 * 60, 500)
         }
-        // Sync is on: a restore pokes the Sync app, which sends the restored records. Turning it on pokes once.
-        runBlocking { testApp.test.services.sync.setOn(true) }
         val pokes = testApp.test.syncApp.pokes
+        compose.waitUntil(5_000) { pokes.get() == 3 }
         writeABackup()
         openSettings()
 
@@ -230,7 +233,7 @@ class WaterBackupScreensTest {
         compose.tap(R.string.water_ok)
         assertNotShown(words(R.string.water_restored_title))
         assertEquals(listOf(500, 250), drinks().map { it.amountMl })
-        compose.waitUntil(5_000) { pokes.get() == 2 }
+        compose.waitUntil(5_000) { pokes.get() == 4 }
     }
 
     @Test

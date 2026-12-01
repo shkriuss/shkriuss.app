@@ -237,6 +237,9 @@ class TasksAlarms(
      * - **Snooze 10 min** that is current, in one write: `showing` goes,
      *   the mark moves to at least the notification's time, and a snooze
      *   until 10 minutes after the press is set. The notification goes.
+     *   If the disk refuses that write, nothing changes: the notification
+     *   stays with its buttons, no alarm moves, and the press can come
+     *   again (spec, "A write fails").
      *
      * A press that is not current only removes its notification, and only
      * while no other notification of that task counts: one with the same
@@ -258,9 +261,11 @@ class TasksAlarms(
                 val now = time.reading()
                 val mark = laterOf(TaskReminders.markNow(entry.mark, now), minuteOf(press.atMillis, now))
                 val until = now.millis + SNOOZE_MINUTES * MILLIS_PER_MINUTE
-                write(press.key, number) { it.copy(mark = mark, snoozeMillis = until, showingMillis = null) }
-                notifications.cancel(press.key)
-                true
+                val written = book.updateIfWritten(listOf(press.key)) { _, stored ->
+                    TaskBook.countingEntry(stored, number).copy(number = number, mark = mark, snoozeMillis = until, showingMillis = null)
+                }
+                if (written) notifications.cancel(press.key)
+                written
             }
         }
         if (counted) notify().sync()

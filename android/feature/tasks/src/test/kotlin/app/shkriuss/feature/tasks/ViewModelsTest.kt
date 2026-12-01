@@ -1,5 +1,7 @@
 package app.shkriuss.feature.tasks
 
+import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.tasks.data.TaskEntity
 import app.shkriuss.feature.tasks.data.TaskListEntity
@@ -90,6 +92,13 @@ class ViewModelsTest {
 
     private fun TaskFormViewModel.openForm(condition: (TaskForm) -> Boolean = { true }): TaskForm =
         state.await { screen -> screen.form?.let(condition) == true }.form!!
+
+    /** Sync brings another phone's version of the task [id]: what [change] makes of it, edited a minute after the stored one. */
+    private fun syncBrings(id: String, change: (TaskEntity) -> TaskEntity) = runBlocking {
+        val stored = checkNotNull(database.tasks().find(id))
+        val came = change(stored).copy(changeNumber = 0, record = stored.record.copy(updatedAt = stored.record.updatedAt + 60_000))
+        RecordWriter(database, database.tasks(), TestClock(), TestIdSource()).takeFromSync(came) { _, _ -> 0 }
+    }
 
     // Today.
 
@@ -501,6 +510,24 @@ class ViewModelsTest {
     }
 
     @Test
+    fun everyWeekAfterRemoveAndANewDateSelectsTheDayOfThatDate() {
+        val gym = add("Gym", Due(MONDAY, repeat(Repeat.WEEKLY, MONDAY, DayOfWeek.MONDAY)))
+        val model = form()
+        model.openEdit(gym)
+        model.openForm()
+
+        model.removeDate()
+        model.onDateChange(day(1))
+        model.onRepeatChange(Repeat.WEEKLY)
+
+        assertEquals("Tuesday, the day of the new date", Weekdays.of(DayOfWeek.TUESDAY), model.openForm { it.repeat == Repeat.WEEKLY }.weekdays)
+        model.save()
+        model.state.await { it.form == null }
+        val saved = tasksBecome { it.single().due?.day != MONDAY }.single()
+        assertEquals("first due on that Tuesday", Due(day(1), repeat(Repeat.WEEKLY, day(1), DayOfWeek.TUESDAY)), saved.due)
+    }
+
+    @Test
     fun aRepeatShowsItsFirstThreeDates() {
         val model = form()
         model.openNewDueToday()
@@ -616,6 +643,74 @@ class ViewModelsTest {
         model.save()
 
         assertTrue(model.openForm { it.limitError }.limitError)
+    }
+
+    @Test
+    fun aNewReminderTimeOnATaskWhoseDueDateSyncRemovedKeepsTheFormOpenAndAsksForADate() {
+        val pills = add("Pills", Due(day(1), repeat(Repeat.DAILY, day(1)), 9 * 60))
+        val model = form()
+        model.openEdit(pills)
+        model.onTitleChange("Vitamins")
+        model.onTimeChange(LocalTime.of(10, 0))
+        model.openForm { it.remindMinute == 10 * 60 }
+        // Meanwhile another phone removed the due date, and with it the repeat and the reminder.
+        syncBrings(pills.id) { it.copy(dueDay = null, repeat = Repeat.ONCE.code, weekdays = Weekdays.NONE, repeatFrom = null, remindMinute = null) }
+
+        model.save()
+
+        val open = model.openForm { it.dueDateGone }
+        assertNull("the form shows no due date, as stored now", open.date)
+        assertEquals(Repeat.ONCE, open.repeat)
+        assertEquals(Weekdays.NONE, open.weekdays)
+        assertFalse(open.remind)
+        assertEquals("what was typed stays", "Vitamins", open.title)
+        val stored = checkNotNull(find(pills.id))
+        assertNull("nothing is written: no due date comes back", stored.due)
+        assertEquals("Pills", stored.title)
+        assertEquals(emptyList<Task>(), saved)
+
+        // A new due date and a reminder: the next Save writes them, and the words go.
+        model.onDateChange(day(2))
+        assertFalse(model.openForm { it.date == day(2) }.dueDateGone)
+        model.onRemindChange(true)
+        model.save()
+
+        model.state.await { it.form == null }
+        val after = tasksBecome { it.single().title == "Vitamins" }.single()
+        assertEquals(Due(day(2), null, 9 * 60), after.due)
+    }
+
+    @Test
+    fun aReminderTimeThatPassedOnTheDueDateSyncMovedKeepsTheFormOpenWithThatDate() {
+        val pills = add("Pills", Due(day(1), null, 10 * 60))
+        val model = form()
+        model.openEdit(pills)
+        model.onTitleChange("Vitamins")
+        // 09:00 tomorrow is still to come, so the form takes it.
+        model.onTimeChange(LocalTime.of(9, 0))
+        model.openForm { it.remindMinute == 9 * 60 }
+        // Meanwhile another phone moved the task to today, where 09:00 has passed at 09:30.
+        syncBrings(pills.id) { it.copy(dueDay = MONDAY.toEpochDay().toInt()) }
+
+        model.save()
+
+        val open = model.openForm { it.timeError }
+        assertEquals("the form shows the due date as stored now", MONDAY, open.date)
+        assertEquals(Due(MONDAY, null, 10 * 60), open.stored?.due)
+        assertEquals("the time stays as typed", 9 * 60, open.remindMinute)
+        assertEquals("Vitamins", open.title)
+        val stored = checkNotNull(find(pills.id))
+        assertEquals("nothing is written", Due(MONDAY, null, 10 * 60), stored.due)
+        assertEquals("Pills", stored.title)
+        assertEquals(emptyList<Task>(), saved)
+
+        // A time still to come today: the next Save writes it, on today.
+        model.onTimeChange(LocalTime.of(11, 0))
+        model.save()
+
+        model.state.await { it.form == null }
+        val after = tasksBecome { it.single().title == "Vitamins" }.single()
+        assertEquals(Due(MONDAY, null, 11 * 60), after.due)
     }
 
     @Test

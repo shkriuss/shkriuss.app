@@ -55,6 +55,8 @@ class SyncTaken(val answer: SyncTake, val changeNumber: Long) {
  * - [wipe] and [sealFileKeyAgain] are not edits by the user. They keep
  *   the four [RecordFields] as they are, `updatedAt` too, and give the
  *   record a new change number.
+ * - [deleteAndWipeAt] deletes and wipes a record with the time of the
+ *   record it belongs to, not now (ADR 0046).
  * - [reserveId] hands out the ID of a record before it is created, for a
  *   record whose file must be written first. [create] with that ID stores
  *   it.
@@ -64,6 +66,13 @@ class SyncTaken(val answer: SyncTake, val changeNumber: Long) {
  * last `updatedAt` if that is later. It never passes the last time a
  * record can hold ([RecordTimes]): a record that holds that time keeps
  * it. The change number does not depend on the clock at all.
+ *
+ * Two records written in one transaction can be tied in time: [update]
+ * and [restore] take a time that `updatedAt` must not be before,
+ * `notBefore`, and `create` with a reserved ID and [restore] take the
+ * exact time to write, `at`, the time of the other record. Notes writes a
+ * note first, then its file with the note's time, so that the note is
+ * never the older of the two (ADR 0046).
  *
  * Each write is one write transaction: it reads the stored record, takes a
  * change number and writes the record back, so two changes to the same
@@ -84,7 +93,7 @@ class RecordWriter<T : Record<T>>(
      * ignored.
      */
     suspend fun create(build: (fields: RecordFields, changeNumber: Long) -> T): T = database.withWriteTransaction {
-        insertNew(ids.newId(), build)
+        insertNew(ids.newId(), build, NO_TIME)
     }
 
     /**
@@ -93,18 +102,27 @@ class RecordWriter<T : Record<T>>(
      * record whose file must be written before the record, under the
      * record's ID.
      *
+     * Its `createdAt` and `updatedAt` are now, or [at] if it is given:
+     * the time of another record written in the same transaction, never
+     * the clock's.
+     *
      * Throws [IllegalArgumentException] if this writer did not reserve
-     * [reservedId], or [release] gave it up, and [IllegalStateException]
-     * if a record with that ID is stored already. The reservation stays
-     * until [release]: the record is seen by other reads only once the
-     * transaction around this call commits.
+     * [reservedId], or [release] gave it up, or [at] is outside the times
+     * a record can hold, and [IllegalStateException] if a record with
+     * that ID is stored already. The reservation stays until [release]:
+     * the record is seen by other reads only once the transaction around
+     * this call commits.
      */
-    suspend fun create(reservedId: String, build: (fields: RecordFields, changeNumber: Long) -> T): T =
-        database.withWriteTransaction {
-            require(isReserved(reservedId)) { "Only an ID that this writer reserved" }
-            check(dao.find(reservedId) == null) { "A record with the reserved ID is stored already" }
-            insertNew(reservedId, build)
-        }
+    suspend fun create(
+        reservedId: String,
+        at: Long = NO_TIME,
+        build: (fields: RecordFields, changeNumber: Long) -> T,
+    ): T = database.withWriteTransaction {
+        require(isReserved(reservedId)) { "Only an ID that this writer reserved" }
+        requireTime(at)
+        check(dao.find(reservedId) == null) { "A record with the reserved ID is stored already" }
+        insertNew(reservedId, build, at)
+    }
 
     /**
      * Hands out the ID of a record that is not created yet, from this
@@ -134,8 +152,8 @@ class RecordWriter<T : Record<T>>(
 
     private fun isReserved(id: String): Boolean = synchronized(reserved) { id in reserved }
 
-    private suspend fun PooledConnection.insertNew(id: String, build: (fields: RecordFields, changeNumber: Long) -> T): T {
-        val now = clock.nowMillis()
+    private suspend fun PooledConnection.insertNew(id: String, build: (fields: RecordFields, changeNumber: Long) -> T, at: Long): T {
+        val now = if (at == NO_TIME) clock.nowMillis() else at
         val fields = RecordFields(id = id, createdAt = now, updatedAt = now, deletedAt = null)
         val changeNumber = nextChangeNumber()
         val record = build(fields, changeNumber).withRecord(fields, changeNumber)
@@ -147,16 +165,19 @@ class RecordWriter<T : Record<T>>(
      * Changes the record with [id]. [change] gets the stored record and
      * returns the changed one. Any change it makes to the [RecordFields] or
      * the change number is ignored. Nothing is written if nothing changed.
+     * The new `updatedAt` is not before [notBefore].
      *
      * Returns the stored record, or null if there is no record with [id] or
-     * it is deleted.
+     * it is deleted. Throws [IllegalArgumentException] if [notBefore] is
+     * outside the times a record can hold.
      */
-    suspend fun update(id: String, change: (T) -> T): T? = database.withWriteTransaction {
+    suspend fun update(id: String, notBefore: Long = NO_TIME, change: (T) -> T): T? = database.withWriteTransaction {
+        requireTime(notBefore)
         val current = dao.find(id)
         if (current == null || current.record.isDeleted) return@withWriteTransaction null
         val changed = change(current).withRecord(current.record, current.changeNumber)
         if (changed == current) return@withWriteTransaction current
-        val fields = current.record.copy(updatedAt = nextUpdatedAt(current.record))
+        val fields = current.record.copy(updatedAt = nextUpdatedAt(current.record, notBefore))
         write(changed.withRecord(fields, nextChangeNumber()))
     }
 
@@ -178,13 +199,28 @@ class RecordWriter<T : Record<T>>(
      * Brings back the deleted record with [id], for example to undo a
      * deletion.
      *
+     * Its new `updatedAt` is not before [notBefore]; or it is [at], if
+     * that is given: the time of another record written in the same
+     * transaction, never the clock's. [at] must be later than the
+     * record's last `updatedAt`, so that it still moves forward, unless it
+     * is the last time a record can hold, which a record keeps.
+     *
      * Returns the restored record, or null if there is no record with [id]
-     * or it is not deleted.
+     * or it is not deleted. Throws [IllegalArgumentException] if a time is
+     * outside the times a record can hold, if both are given, or if [at]
+     * is not later than the record's last `updatedAt`.
      */
-    suspend fun restore(id: String): T? = database.withWriteTransaction {
+    suspend fun restore(id: String, notBefore: Long = NO_TIME, at: Long = NO_TIME): T? = database.withWriteTransaction {
+        requireTime(notBefore)
+        requireTime(at)
+        require(notBefore == NO_TIME || at == NO_TIME) { "Either a time not to be before, or the time to write" }
         val current = dao.find(id)
         if (current == null || !current.record.isDeleted) return@withWriteTransaction null
-        val fields = current.record.copy(updatedAt = nextUpdatedAt(current.record), deletedAt = null)
+        require(at == NO_TIME || at > current.record.updatedAt || at == RecordTimes.LAST_MILLIS) {
+            "The time to write must be later than the record's last"
+        }
+        val updatedAt = if (at == NO_TIME) nextUpdatedAt(current.record, notBefore) else at
+        val fields = current.record.copy(updatedAt = updatedAt, deletedAt = null)
         write(current.withRecord(fields, nextChangeNumber()))
     }
 
@@ -211,6 +247,40 @@ class RecordWriter<T : Record<T>>(
         val changed = wiped(current).withRecord(current.record, current.changeNumber)
         if (changed == current) return@withWriteTransaction null
         write(changed.withRecord(current.record, nextChangeNumber()))
+    }
+
+    /**
+     * Deletes the record with [id] and clears its content, in one write,
+     * with the time [at] of the record it belongs to, never the clock's
+     * (ADR 0046, docs/architecture/data.md, "A deletion with another
+     * record's time"). Notes uses it for a file of a note that is deleted
+     * and wiped, with the note's `updatedAt`.
+     *
+     * It acts only on a record that is not deleted and whose `updatedAt`
+     * is before [at]. It sets `updatedAt` and `deletedAt` to [at], keeps
+     * `id` and `createdAt`, and gives the record a new change number.
+     * [wiped] gets the stored record and returns it with every content
+     * column in its table's wiped form, as for [wipe]. Any change it makes
+     * to the [RecordFields] or the change number is ignored.
+     *
+     * So every device that has both records writes the very same record,
+     * and the write never wins over a version made after [at]: such a
+     * version has a later `updatedAt`, and a version with [at] itself is
+     * left alone, because a deleted one would lose that tie in sync.
+     *
+     * Returns the written record, or null if there is no record with [id],
+     * it is deleted, or its `updatedAt` is [at] or later: then nothing was
+     * written. Throws [IllegalArgumentException] if [at] is not a time a
+     * record can hold ([RecordTimes]).
+     */
+    suspend fun deleteAndWipeAt(id: String, at: Long, wiped: (T) -> T): T? {
+        require(RecordTimes.allows(at)) { "A record's times are from 0 to ${RecordTimes.LAST_MILLIS}" }
+        return database.withWriteTransaction {
+            val current = dao.find(id)
+            if (current == null || current.record.isDeleted || current.record.updatedAt >= at) return@withWriteTransaction null
+            val fields = current.record.copy(updatedAt = at, deletedAt = at)
+            write(wiped(current).withRecord(fields, nextChangeNumber()))
+        }
     }
 
     /**
@@ -337,14 +407,25 @@ class RecordWriter<T : Record<T>>(
 
     /**
      * The `updatedAt` of the next write to a record: now, or one
-     * millisecond after its last `updatedAt` if that is later. It never
-     * moves back, and it stops at the last time a record can hold, so
-     * the sum cannot pass the end of a 64-bit number.
+     * millisecond after its last `updatedAt`, or [notBefore], whichever is
+     * latest. It never moves back, and it stops at the last time a record
+     * can hold, so the sum cannot pass the end of a 64-bit number.
      */
-    private fun nextUpdatedAt(fields: RecordFields): Long {
+    private fun nextUpdatedAt(fields: RecordFields, notBefore: Long = NO_TIME): Long {
         val last = fields.updatedAt
         if (last >= RecordTimes.LAST_MILLIS) return last
-        return maxOf(clock.nowMillis(), last + 1).coerceAtMost(RecordTimes.LAST_MILLIS)
+        return maxOf(clock.nowMillis(), last + 1, notBefore).coerceAtMost(RecordTimes.LAST_MILLIS)
+    }
+
+    /** [time] is [NO_TIME], or a time a record can hold. */
+    private fun requireTime(time: Long) {
+        require(time == NO_TIME || RecordTimes.allows(time)) { "A time outside the times a record can hold" }
+    }
+
+    /** The `notBefore` or `at` of a write that has none. */
+    companion object {
+        /** No time given: the write takes now, or one millisecond after the record's last time. */
+        const val NO_TIME: Long = Long.MIN_VALUE
     }
 
     /** Raises [ChangeCounter] by one and returns the new number. Call it inside the write transaction. */

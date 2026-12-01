@@ -18,6 +18,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.RandomAccessFile
+import java.util.Collections
+import java.util.UUID
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -67,6 +69,12 @@ class SyncLook(
     val hasChanges: Boolean,
     /** True when the server syncs with another recovery key than this app's: no call of the Sync app named the app's current key. */
     val otherKey: Boolean = false,
+    /**
+     * Whether the app's last answer to the Sync app, `status` or `streams`,
+     * had a stream to send or fetch. Null before the first such call since
+     * the app started: it is kept in memory only.
+     */
+    val streamsToMove: Boolean? = null,
 ) {
     override fun toString(): String = "SyncLook(on $isOn, stop $stop)"
 }
@@ -135,8 +143,25 @@ class SyncClient(
     private val keys: SyncKeys,
     private val clock: Clock,
     private val fetchFolder: File,
+    /** Opens the file that a fetched stream is written into, to add to it. Tests pass one that fails, as a full phone does. */
+    private val openPart: (File) -> OutputStream = { FileOutputStream(it, true) },
 ) {
     private val oneAtATime = Mutex()
+
+    /**
+     * The files whose fetched bytes could not all be written since their
+     * last `writeStream`, as when the phone is full. Kept in memory only:
+     * if the app stops, the Sync app's own write fails too.
+     */
+    private val failedWrites: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+
+    /**
+     * What the app last told the Sync app, in `status` or `streams`:
+     * whether it has a stream to send or fetch. Kept in memory only, for the
+     * line of the app's Sync section ([SyncLook.streamsToMove]).
+     */
+    @Volatile
+    private var streamsToMove: Boolean? = null
 
     /** Whether sync is on in this app on this phone. */
     suspend fun isOn(): Boolean = oneAtATime.withLock {
@@ -152,6 +177,24 @@ class SyncClient(
         database.withWriteTransaction {
             val store = SyncStore(this)
             store.save(store.state(content.dataVersion).copy(isOn = on))
+        }
+    }
+
+    /**
+     * Deletes the bytes of each fetch that stopped part way whose file is
+     * deleted on this phone, or not here at all. The calls of the Sync app
+     * do this too, but only while sync is on. So an app with files calls
+     * this at its start: then the bytes of a file deleted while sync was
+     * off, or with no Sync app, do not stay. The bytes of a file that is
+     * not deleted stay, so that its fetch goes on where they end.
+     */
+    suspend fun dropFetchesOfDeleted() = oneAtATime.withLock {
+        val parts = fetchFolder.listFiles() ?: return@withLock
+        parts.forEach { part ->
+            // Each part is named by its file's ID (partFile). Nothing else writes here, so a name that is no ID goes too.
+            val id = runCatching { UUID.fromString(part.name).toString() }.getOrNull()?.takeIf { it == part.name }
+            val record = id?.let { database.withReadTransaction { content.find(it) } }
+            if (record == null || record.isDeleted || record.streamLength == null) part.delete()
         }
     }
 
@@ -192,6 +235,7 @@ class SyncClient(
                     store.countSend(SendKind.ORDINARY) > 0 || store.countSend(SendKind.COMPARISON) > 0 ||
                         store.lastChangeNumber() > state.sendMark
                     ),
+                streamsToMove = if (on) streamsToMove else false,
             )
         }
     }
@@ -204,6 +248,9 @@ class SyncClient(
             val begun = store.begin(call)
             val state = begun.state
             val on = state.isOn
+            val streamWork = if (on) store.streamWork() else StreamWorkFound.NONE
+            // The line of the app's Sync section counts only files to send or fetch: deletions go on any network.
+            streamsToMove = streamWork.moves
             SyncStatus(
                 courierVersion = SyncFormat.COURIER_VERSION,
                 dataVersion = content.dataVersion,
@@ -220,7 +267,7 @@ class SyncClient(
                 },
                 hasOrdinaryChanges = on && (store.countSend(SendKind.ORDINARY) > 0 || store.lastChangeNumber() > state.sendMark),
                 hasComparisonRecords = on && store.countSend(SendKind.COMPARISON) > 0,
-                hasStreamsToMove = on && store.hasStreamWork(),
+                hasStreamsToMove = streamWork.any,
                 wantsFetch = on && begun.keyState == KeyState.FOLLOW,
                 sendBlock = sendBlock(state, begun.keyState),
                 counts = SyncCounts(
@@ -403,6 +450,7 @@ class SyncClient(
         val writer = StreamListWriter(into)
         if (!on) return@withLock
         var afterId = ""
+        var moves = false
         while (true) {
             val page = database.withWriteTransaction {
                 val store = SyncStore(this)
@@ -411,9 +459,13 @@ class SyncClient(
             if (page.isEmpty()) break
             page.forEach { (stream, work) ->
                 afterId = stream.fileId
-                listed(stream, work)?.let(writer::write)
+                listed(stream, work)?.let {
+                    writer.write(it)
+                    if (work != StreamWork.DELETE) moves = true
+                }
             }
         }
+        streamsToMove = moves
     }
 
     /** `readStream`: the stored stream of [fileId], or null if the app does not want it sent. */
@@ -458,11 +510,18 @@ class SyncClient(
         if (bytesHere < 0 || bytesHere > stream.length || bytesHere > (if (part.exists()) part.length() else 0L)) return@withLock null
         fetchFolder.mkdirs()
         RandomAccessFile(part, "rw").use { it.setLength(bytesHere) }
-        BoundedOutputStream(FileOutputStream(part, true), stream.length - bytesHere)
+        failedWrites -= fileId
+        // A write into the file that fails is noted; one past the record's length is refused before it, and is not.
+        BoundedOutputStream(FailureNoting(openPart(part)) { failedWrites += fileId }, stream.length - bytesHere)
     }
 
-    /** `finishStream`: checks the fetched stream [fileId] and moves it in if it fits. */
-    suspend fun finishStream(call: CourierCall, fileId: String): StreamFinish = oneAtATime.withLock {
+    /**
+     * `finishStream`: checks the fetched stream [fileId] and moves it in if
+     * it fits. Null, for no answer, if this app could not write every
+     * byte it was given, as when the phone is full: the bytes that are
+     * here stay, and the Sync app goes on where they end at a later run.
+     */
+    suspend fun finishStream(call: CourierCall, fileId: String): StreamFinish? = oneAtATime.withLock {
         val stream = database.withWriteTransaction<StreamState?> {
             val store = SyncStore(this)
             if (!store.begin(call).state.isOn) return@withWriteTransaction null
@@ -470,10 +529,14 @@ class SyncClient(
         }
         val part = partFile(fileId)
         if (stream == null) {
+            failedWrites -= fileId
             part.delete()
             return@withLock StreamFinish.NOT_WANTED
         }
-        val fits = part.isFile && part.length() == stream.length && FileInputStream(part).use(::sha256) == stream.hash
+        if (failedWrites.remove(fileId)) return@withLock null
+        // Its bytes went meanwhile, because the app stopped wanting it: nothing is checked, and nothing counts as wrong.
+        if (!part.isFile) return@withLock StreamFinish.NOT_WANTED
+        val fits = part.length() == stream.length && FileInputStream(part).use(::sha256) == stream.hash
         if (fits) {
             // The app's own writes go on beside sync: the record may have been deleted since the check above.
             val stillWanted = database.withWriteTransaction { content.find(fileId)?.let { !it.isDeleted && it.streamLength != null } == true }
@@ -481,7 +544,9 @@ class SyncClient(
                 part.delete()
                 return@withLock StreamFinish.NOT_WANTED
             }
-            content.moveStreamIn(fileId, part)
+            // The app moves it in only if the record is still live under its own lock. Else the bytes are gone, and the
+            // stream is not here: it is fetched again if the record comes back.
+            if (!content.moveStreamIn(fileId, part)) return@withLock StreamFinish.NOT_WANTED
         } else {
             part.delete()
         }
@@ -999,29 +1064,46 @@ class SyncClient(
         val record = content.find(stream.fileId)
         if (record == null) {
             removeStream(stream.fileId)
+            // A fetch that stopped part way leaves its bytes in the folder of fetches: nothing wants them now.
+            partFile(stream.fileId).delete()
             return null
         }
         val length = record.streamLength
         if (record.isDeleted || length == null) {
             if (!stream.recordDeleted && !stream.toRemove) putStream(stream.copy(recordDeleted = true))
+            // Deleted on this phone, as by the app's own write: the bytes of a fetch that stopped part way go. A version that
+            // brings the file back fetches it again from the start.
+            partFile(stream.fileId).delete()
             return null
         }
         val here = !stream.doesNotFit && content.hasStream(stream.fileId, length)
         if (here != stream.here || stream.recordDeleted) putStream(stream.copy(here = here, recordDeleted = false))
         if (here) return if (stream.onServer) null else StreamWork.SEND
         val wrongToday = stream.wrongAt != null && clock.nowMillis() - stream.wrongAt < DAY_MILLIS
-        return if (stream.hash != null && !wrongToday) StreamWork.FETCH else null
+        if (stream.hash == null || wrongToday) return null
+        // A file that the app does not want now, such as one whose note has not come, or one past the app's room for files,
+        // waits: it is asked again at each look. Bytes of a fetch of it that stopped part way go, so none pile up meanwhile.
+        if (!content.wantsStream(stream.fileId)) {
+            partFile(stream.fileId).delete()
+            return null
+        }
+        return StreamWork.FETCH
     }
 
-    /** True if some stream has work now. */
-    private suspend fun SyncStore.hasStreamWork(): Boolean {
+    /** Whether some stream has work now, and whether some has a file to send or fetch, not only chunks to delete. */
+    private suspend fun SyncStore.streamWork(): StreamWorkFound {
         var afterId = ""
+        var any = false
         while (true) {
             val page = streamPage(afterId, STREAM_PAGE)
-            if (page.isEmpty()) return false
+            if (page.isEmpty()) return StreamWorkFound(any, moves = false)
             page.forEach { stream ->
                 afterId = stream.fileId
-                if (workFor(stream) != null) return true
+                when (workFor(stream)) {
+                    null -> Unit
+                    StreamWork.DELETE -> any = true
+                    StreamWork.SEND, StreamWork.FETCH -> return StreamWorkFound(any = true, moves = true)
+                }
             }
         }
     }
@@ -1066,6 +1148,33 @@ class SyncClient(
 
         /** The SHA-256 of everything [input] holds, in hex. */
         fun sha256(input: InputStream): String = Hex.of(StreamHash.of(input))
+    }
+}
+
+/** Calls [failed] when a write into [out], its flush or its close fails, and throws on. */
+private class FailureNoting(private val out: OutputStream, private val failed: () -> Unit) : OutputStream() {
+    override fun write(byte: Int) = noting { out.write(byte) }
+
+    override fun write(buffer: ByteArray, offset: Int, count: Int) = noting { out.write(buffer, offset, count) }
+
+    override fun flush() = noting { out.flush() }
+
+    override fun close() = noting { out.close() }
+
+    private inline fun noting(write: () -> Unit) {
+        try {
+            write()
+        } catch (failure: IOException) {
+            failed()
+            throw failure
+        }
+    }
+}
+
+/** What [SyncClient]'s look at the streams found: some work, and some file to send or fetch. */
+private class StreamWorkFound(val any: Boolean, val moves: Boolean) {
+    companion object {
+        val NONE = StreamWorkFound(any = false, moves = false)
     }
 }
 

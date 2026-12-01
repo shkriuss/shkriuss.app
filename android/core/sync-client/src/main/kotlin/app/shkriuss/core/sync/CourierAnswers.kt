@@ -174,7 +174,9 @@ class CourierAnswers(
         // write that does not end gets no answer, so the stream is not checked while bytes still come.
         if (writing[fileId]?.end() == false) return null
         writing.remove(fileId)
-        return Bundle().apply { putString(Courier.RESULT, client.finishStream(call, fileId).name) }
+        // No answer when this app could not write every byte: the Sync app goes on where they end at a later run.
+        val finish = client.finishStream(call, fileId) ?: return null
+        return Bundle().apply { putString(Courier.RESULT, finish.name) }
     }
 
     /**

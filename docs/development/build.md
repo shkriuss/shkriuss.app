@@ -425,7 +425,7 @@ second build must write the same mapping file, or the release stops. See
   - `RoundTripTest` also checks the counts of records that are not
     deleted, per type name: the same when a backup is written and when
     it is checked.
-- `core/sync-client` has 19 test classes with 130 tests. They are the
+- `core/sync-client` has 19 test classes with 141 tests. They are the
   items for `core/sync-client` of "What the tests must cover" in
   [sync-protocol.md](../architecture/sync-protocol.md#what-the-tests-must-cover),
   the layouts that the Sync app reads from a data app and a data app
@@ -649,7 +649,7 @@ second build must write the same mapping file, or the release stops. See
     back as the picker would.
   - `WaterScreenshotTest`: the screenshots of every screen, sheet and
     dialog.
-- `feature/reminders` has 15 test classes with 261 tests: the occurrences
+- `feature/reminders` has 15 test classes with 265 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -725,7 +725,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 16 test classes with 294 tests: the dates of each
+- `feature/tasks` has 16 test classes with 303 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -818,16 +818,18 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 15 test classes with 257 tests: the limits of every
+- `feature/notes` has 16 test classes with 292 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
   search, the order of the list, what a row shows and the 1,000
   characters it keeps
-  (`NoteSearchTest`), as plain code; the schema, `secure_delete` on the
+  (`NoteSearchTest`), as plain code; the schema, the step from version
+  1 to 2, `secure_delete` on the
   connection that writes and the checkpoint that cuts the write-ahead
   file to zero, on a database in a file (`NotesDatabaseTest`); the
-  repository, with Undo, the wipe and the sweep at start
+  repository, with Undo, the wipe, the sweep at start, which deletes a
+  file of a deleted note only with the note's time, and the pokes
   (`NotesRepositoryTest`); the adds of files, reading them back, the
   state of each row, **Save a copy**, the limit of 1 GB and the move of
   the file keys to the recovery key, with software keys on the real
@@ -837,14 +839,16 @@ second build must write the same mapping file, or the release stops. See
   (`ViewModelsTest`), with an Undo that the database refuses, a
   message about an add that waits for an Undo to be over, and a list of
   more notes than are read at a time, which reads a note again only
-  when it changed, and which
+  when it changed, an open note that shows a version from sync unless
+  something typed waits, and its one poke when it closes, and which
   note is open, also after Android
   stopped Notes (`OpenNoteViewModelTest`);
   the clock of the screens (`NotesNowTest`); how far the image view
   lets an image be dragged (`PanLimitsTest`); how the screens write
   times, dates, sizes and percents, and what TalkBack reads for them
-  (`NotesFormatTest`); and backup and restore and the licences
-  (`NotesBackupContentTest`, `BackupViewModelTest`, `LicencesTest`).
+  (`NotesFormatTest`); backup and restore and the licences
+  (`NotesBackupContentTest`, `BackupViewModelTest`, `LicencesTest`);
+  and sync (`NotesSyncContentTest`).
   The work runs off the test's thread, and
   each test waits for the state it expects. The pauses before a search
   and a save are the test's own, and so is the clock of the save times.
@@ -878,6 +882,19 @@ second build must write the same mapping file, or the release stops. See
     what stops one before it is written, the question, a restore, a
     restore that the database refuses, and the answers.
   - `LicencesTest` is a copy of Tasks'.
+  - `NotesSyncContentTest` sends a phone's notes and files through
+    `core/sync-client` to another phone, on the real `NotesServices`: a
+    batch of one phone becomes the page of the other, and the test moves
+    a stream as the Sync app would. It checks that a file's record waits
+    for its stream on the server and while the move of the file keys is
+    pending, that a deleted note goes only once wiped, that a file added
+    elsewhere to a note deleted here goes with the note's time on both
+    phones, while one added after the deletion brings the note back,
+    that a file with the note's time stays, that a file that came while
+    the Undo of its note was open goes when the Undo ends, also for an
+    empty note, whose deletion waits for the end of its Undo, that a file
+    whose note has not come is left out of a backup, where a fetched
+    stream may move in, and what a restore would refuse.
 - `app/notes` has five test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also
     locks the app over the menu of a note, the menu of a file, the menu
@@ -887,7 +904,8 @@ second build must write the same mapping file, or the release stops. See
     notice.
   - `NotesBackupScreensTest`, a copy of Tasks' `TasksBackupScreensTest`:
     the rows of Backup and Security and what each opens, the first-need
-    dialog, a backup and a restore on the screen, the files a backup
+    dialog, a backup and a restore on the screen, with sync on the
+    restore's poke, the files a backup
     left out, the progress bar of a restore and the screen kept on,
     and the Licences screen, where a notice beside the list opens at its
     top. A restore is held at its end by holding the lock of the
@@ -895,7 +913,8 @@ second build must write the same mapping file, or the release stops. See
   - `NotesManifestTest` names everything Notes' merged manifest lets
     another app reach: two permissions and none that it defines, no
     receiver, Notes' screen and the eight of `core/security`, and as the
-    only exported parts Notes' screen and the two parts of the handover.
+    only exported parts Notes' screen, the two parts of the handover and
+    the courier provider, with the queries for the Sync app's courier.
   - `NotesScreensTest`: what the screens do and what TalkBack hears, on
     a phone and on a tablet: a new note, saving and a refused save,
     search, Pin, Delete note and Undo, also after the phone is turned,

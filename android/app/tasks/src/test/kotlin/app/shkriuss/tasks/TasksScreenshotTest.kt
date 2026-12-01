@@ -287,6 +287,30 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     /**
+     * "Call the bank", due today, with **Remind me** turned on and saved
+     * after sync removed its due date: the form shows no due date, and the
+     * words under it ask for one.
+     */
+    @Test
+    fun theFormWhenItsDueDateWasRemovedWhileItWasOpen() {
+        seedTasks()
+        start(ready = "Pills")
+        compose.tap(rowMatcher("Call the bank"))
+        compose.waitForText(words(R.string.tasks_edit_task))
+        compose.tap(R.string.tasks_remind_me)
+        compose.waitFor(hasContentDescription("${words(R.string.tasks_time)}, 10:00"))
+        // Sync takes another phone's version, with no due date.
+        runBlocking {
+            testApp.test.database.useWriterConnection {
+                it.executeSQL("UPDATE ${TaskEntity.TABLE} SET dueDay = NULL WHERE title = 'Call the bank'")
+            }
+        }
+        compose.tap(R.string.tasks_save)
+        compose.waitForText(words(R.string.tasks_due_date_gone))
+        compose.captureWholeWindows("FormDueDateGone", config, FORM)
+    }
+
+    /**
      * Save with a title of 201 characters, and a reminder at 10:00 that
      * passed while the form was open: "A title has at most 200
      * characters." under the title, and "That time has passed." under

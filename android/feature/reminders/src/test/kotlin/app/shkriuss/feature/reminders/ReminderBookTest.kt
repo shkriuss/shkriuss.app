@@ -82,6 +82,22 @@ class ReminderBookTest {
     }
 
     @Test
+    fun aWriteOfAPressThatTheDiskRefusesLeavesTheBookAsItWas() {
+        val disk = RefusingPreferences()
+        val book = ReminderBook(disk)
+        assertTrue(book.update("a") { ReminderEntry(mark = monday(9), showingMillis = 2L) })
+        val snooze = { entry: ReminderEntry -> entry.copy(snoozeMillis = 3L, showingMillis = null) }
+
+        disk.refuse = true
+        assertFalse(book.updateIfWritten("a", snooze))
+        assertEquals(ReminderEntry(mark = monday(9), showingMillis = 2L), book.entryOf("a"))
+
+        disk.refuse = false
+        assertTrue(book.updateIfWritten("a", snooze))
+        assertEquals(ReminderEntry(mark = monday(9), snoozeMillis = 3L), ReminderBook(disk).entryOf("a"))
+    }
+
+    @Test
     fun aLineThatIsNotATimeIsLeftOut() {
         check(file.edit().putString("mark.a", "09:00").putLong("snooze.b", 7L).putLong("other", 1L).putLong("mark.c", Long.MAX_VALUE).commit())
 

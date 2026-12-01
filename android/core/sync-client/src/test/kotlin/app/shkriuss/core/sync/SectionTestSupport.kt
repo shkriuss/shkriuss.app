@@ -28,9 +28,10 @@ class SectionApp(root: File, clock: Clock, keys: Boolean = true) {
     }
     val items = RecordWriter(database, database.items(), TestClock(), TestIdSource())
     private val attachments = RecordWriter(database, database.attachments(), TestClock(), TestIdSource())
+    private val content = ListsContent(database, items, attachments, File(root, "streams")) { crypto.records.keyIds().current }
     val client = SyncClient(
         database,
-        ListsContent(database, items, attachments, File(root, "streams")) { crypto.records.keyIds().current },
+        content,
         SyncKeys.ofSealer(crypto.records),
         clock,
         File(root, "fetch"),
@@ -38,6 +39,14 @@ class SectionApp(root: File, clock: Clock, keys: Boolean = true) {
 
     /** The current key ID of the app's `record` keyset. Only with keys. */
     val keyId get() = crypto.records.keyIds().current
+
+    /** Adds a file with [bytes] as its stream, sealed by the current key: a stream the server does not have yet. */
+    suspend fun addFile(bytes: ByteArray) {
+        val id = attachments.reserveId()
+        content.streamFile(id).apply { parentFile?.mkdirs() }.writeBytes(bytes)
+        attachments.create(id) { fields, number -> AttachmentEntity(fields, number, "photo.jpg", bytes.size.toLong(), keyId.value, "key") }
+        attachments.release(id)
+    }
 
     fun close() = database.close()
 }

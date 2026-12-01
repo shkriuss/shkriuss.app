@@ -23,7 +23,7 @@ import kotlinx.coroutines.plus
  * (docs/apps/tasks/spec.md, "The task form"). It keeps what the user
  * typed while the phone is turned. [repeat], [weekdays] and the reminder
  * show only with a due date; [weekdays] stay as they are while another
- * repeat is chosen.
+ * repeat is chosen, and **Remove** clears them with the due date.
  */
 data class TaskForm(
     /** The task being edited, or null for a new one. */
@@ -48,6 +48,14 @@ data class TaskForm(
     val daysError: Boolean = false,
     /** After a Save of a new task while 5,000 are kept: "Tasks keeps 5,000 tasks. Delete some to add more." */
     val limitError: Boolean = false,
+    /**
+     * After a Save of a reminder time on a task whose due date sync removed
+     * while the form was open: "This task has no due date now. Add one to
+     * set a reminder.", under the due date. Nothing was written. The form
+     * then shows the due date as it is stored now: none. The words go with
+     * a new due date, or at the next Save.
+     */
+    val dueDateGone: Boolean = false,
     /**
      * After a Save that the database refused: "Could not save the task. Try
      * again.", in the form, above its buttons. The form is a sheet over the
@@ -119,16 +127,14 @@ object FormRules {
 
     /**
      * True if the reminder moment on [day] at [minuteOfDay] is not later
-     * than the current minute: "That time has passed." Both the local time
-     * and its moment must be later than now, as in Reminders: in the second
-     * pass of the hour that happens twice, 02:45 is the first 02:45, which
-     * has passed; and after the jump, 02:30 moves to 03:30, a moment still
-     * to come, but the local time is not later than the mark of now.
+     * than the current minute: "That time has passed." The moment decides,
+     * as in Reminders: in the second pass of the hour that happens twice,
+     * 02:45 is the first 02:45, which has passed; on the day the clock
+     * jumps from 02:00 to 03:00, 02:30 is the moment 03:30, so at 03:10 it
+     * is still to come.
      */
-    fun hasPassed(day: LocalDate, minuteOfDay: Int, now: ClockReading): Boolean {
-        val time = day.atStartOfDay().plusMinutes(minuteOfDay.toLong())
-        return time <= now.currentMinute || now.millisOf(time) <= now.millis
-    }
+    fun hasPassed(day: LocalDate, minuteOfDay: Int, now: ClockReading): Boolean =
+        now.millisOf(day.atStartOfDay().plusMinutes(minuteOfDay.toLong())) <= now.millis
 
     /**
      * What the form gives, as Save would store it ("Repeats", point 2). A
@@ -280,12 +286,16 @@ class TaskFormViewModel(
      */
     fun onDateChange(date: LocalDate) = change { open ->
         // From today to 31 Dec 2100, as the picker offers; today wins should the clock be past 2100.
-        open.copy(date = maxOf(minOf(date, TaskLimits.LAST_PICKER_DATE), time.reading().today), timeError = false)
+        open.copy(date = maxOf(minOf(date, TaskLimits.LAST_PICKER_DATE), time.reading().today), timeError = false, dueDateGone = false)
     }
 
-    /** **Remove** beside the due date: no due date, and so no repeat and no reminder. */
+    /**
+     * **Remove** beside the due date: no due date, and so no repeat, no
+     * days and no reminder. Every week chosen after a new date then
+     * selects the day of that date.
+     */
     fun removeDate() = change { open ->
-        open.copy(date = null, repeat = Repeat.ONCE, remindMinute = null, timeError = false, daysError = false)
+        open.copy(date = null, repeat = Repeat.ONCE, weekdays = Weekdays.NONE, remindMinute = null, timeError = false, daysError = false)
     }
 
     /** The user chose [repeat]. Only with a due date. Choosing Every week with no day chosen selects the day of the date. */
@@ -354,6 +364,7 @@ class TaskFormViewModel(
             // Checked only when the due date, the repeat, the days, the time or Remind me changed (rule 3).
             timeError = (datesChanged || reminderChanged) && due?.remindMinute?.let { FormRules.hasPassed(due.day, it, now) } == true,
             limitError = false,
+            dueDateGone = false,
             saveFailed = false,
         )
         if (checked.titleError != null || checked.daysError || checked.timeError) {
@@ -378,6 +389,14 @@ class TaskFormViewModel(
                 // Nothing changed. Only the form that was saved stays open, with what was typed, and says so.
                 form.compareAndSet(writing, checked.copy(saveFailed = true))
                 return@launch
+            } catch (_: NoDueDateException) {
+                // Nothing changed. The task has no due date now: the form shows none, keeps the title and the list, and asks for one.
+                form.compareAndSet(writing, withoutDueDate(checked))
+                return@launch
+            } catch (passed: ReminderPassedException) {
+                // Nothing changed. Sync moved the due date, and there the time has passed: the form shows the date as stored now.
+                form.compareAndSet(writing, withStoredDue(checked, passed.due))
+                return@launch
             }
             // Only the form that was saved closes, or says it was refused. A form opened, or one closed, while it wrote stays as it is.
             if (saved == null && stored == null) {
@@ -390,6 +409,36 @@ class TaskFormViewModel(
             onSaved(saved)
         }
     }
+
+    /**
+     * [open] after a Save found that its task has no due date now: the due
+     * date as stored now, none, so with no repeat, days or reminder, and
+     * the words that ask for a date. The title and the list stay as typed.
+     * A new due date then counts as a change, and the next Save writes it.
+     */
+    private fun withoutDueDate(open: TaskForm): TaskForm = open.copy(
+        date = null,
+        repeat = Repeat.ONCE,
+        weekdays = Weekdays.NONE,
+        remindMinute = null,
+        stored = open.stored?.copy(due = null),
+        dueDateGone = true,
+    )
+
+    /**
+     * [open] after a Save found that its reminder time has passed on the
+     * due date stored now, which sync moved: that due date, repeat and
+     * days, and the words "That time has passed." under the time. The
+     * title, the list and the time stay as typed, so a later time, or a
+     * new date, can be saved.
+     */
+    private fun withStoredDue(open: TaskForm, due: Due): TaskForm = open.copy(
+        date = due.day,
+        repeat = due.repeatKind,
+        weekdays = due.repeat?.weekdays ?: Weekdays.NONE,
+        stored = open.stored?.copy(due = due),
+        timeError = true,
+    )
 
     /** Cancel: the form closes and nothing is written. While Save writes it does nothing: the form closes when the write ends. */
     fun cancel() {

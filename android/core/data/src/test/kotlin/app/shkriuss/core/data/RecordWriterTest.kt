@@ -168,6 +168,94 @@ class RecordWriterTest {
     }
 
     @Test
+    fun aWriteGivenATimeItMustNotBeBeforeTakesThatTimeWhenItIsLater() = runBlocking {
+        val note = createNote("Milk")
+        val tag = tags.create { fields, number -> SampleTag(fields, number, name = "Shop") }
+        val later = clock.nowMillis + 5_000
+        notes.markDeleted(note.record.id)
+
+        val updated = tags.update(tag.record.id, notBefore = later) { it.copy(name = "Market") }
+        val restored = notes.restore(note.record.id, notBefore = later)
+
+        assertEquals(later, updated?.record?.updatedAt)
+        assertEquals(later, restored?.record?.updatedAt)
+    }
+
+    @Test
+    fun aTimeItMustNotBeBeforeThatIsEarlierChangesNothing() = runBlocking {
+        val note = createNote("Milk")
+        clock.advanceBy(2_000)
+
+        val updated = notes.update(note.record.id, notBefore = note.record.updatedAt - 1) { it.copy(title = "Oat milk") }
+        clock.advanceBy(-60_000)
+        val again = notes.update(note.record.id, notBefore = 0) { it.copy(title = "Milk") }
+
+        assertEquals(clock.nowMillis + 60_000, updated?.record?.updatedAt)
+        assertEquals("It still moves forward when the clock is set back", clock.nowMillis + 60_001, again?.record?.updatedAt)
+    }
+
+    @Test
+    fun aCreateOrARestoreGivenTheTimeOfAnotherRecordWritesExactlyThatTime() = runBlocking {
+        val note = createNote("Milk")
+        notes.markDeleted(note.record.id)
+        val other = clock.nowMillis + 7_000
+        val earlier = clock.nowMillis - 7_000
+        val reserved = notes.reserveId()
+        val alsoReserved = notes.reserveId()
+
+        val restored = notes.restore(note.record.id, at = other)
+        val created = notes.create(reserved, at = other) { fields, number -> SampleNote(fields, number, title = "File", pinned = false) }
+        val older = notes.create(alsoReserved, at = earlier) { fields, number -> SampleNote(fields, number, title = "Old", pinned = false) }
+
+        assertEquals(RecordFields(note.record.id, note.record.createdAt, other, null), restored?.record)
+        assertEquals(RecordFields(reserved, other, other, null), created.record)
+        assertEquals("not the clock's: earlier is kept too", RecordFields(alsoReserved, earlier, earlier, null), older.record)
+    }
+
+    @Test
+    fun aRestoreAtATimeThatIsNotLaterThanTheRecordsLastIsRefused() = runBlocking {
+        val note = createNote("Milk")
+        val deleted = checkNotNull(notes.markDeleted(note.record.id))
+
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { notes.restore(note.record.id, at = deleted.record.updatedAt) } }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { notes.restore(note.record.id, notBefore = deleted.record.updatedAt, at = deleted.record.updatedAt + 1) }
+        }
+        assertEquals(listOf(deleted), database.notes().all())
+    }
+
+    @Test
+    fun aRecordAtTheLastTimeIsRestoredAtThatTime() = runBlocking {
+        val note = createNote("Milk")
+        clock.nowMillis = RecordTimes.LAST_MILLIS
+        checkNotNull(notes.markDeleted(note.record.id))
+
+        val restored = notes.restore(note.record.id, at = RecordTimes.LAST_MILLIS)
+
+        assertEquals(RecordTimes.LAST_MILLIS, restored?.record?.updatedAt)
+        assertNull(restored?.record?.deletedAt)
+    }
+
+    @Test
+    fun aTimeOutsideTheTimesARecordCanHoldIsRefusedAndWritesNothing() = runBlocking {
+        val note = createNote("Milk")
+        val reserved = notes.reserveId()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { notes.update(note.record.id, notBefore = -1) { it.copy(title = "Oat milk") } }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { notes.restore(note.record.id, notBefore = RecordTimes.LAST_MILLIS + 1) }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { notes.create(reserved, at = -1) { fields, number -> SampleNote(fields, number, title = "File", pinned = false) } }
+        }
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { notes.restore(note.record.id, at = -1) } }
+
+        assertEquals(listOf(note), database.notes().all())
+    }
+
+    @Test
     fun aMissingRecordGivesNull() = runBlocking {
         assertNull(notes.update("missing") { it.copy(title = "Milk") })
         assertNull(notes.markDeleted("missing"))
@@ -442,6 +530,82 @@ class RecordWriterTest {
         val later = note.copy(record = note.record.copy(updatedAt = deleted.record.updatedAt + 1), title = "Edited elsewhere")
         assertEquals("A later edit made elsewhere wins", BackupTake.TAKEN, notes.takeFromBackup(later))
         assertEquals("Edited elsewhere", database.notes().find(note.record.id)?.title)
+    }
+
+    @Test
+    fun deleteAndWipeAtDeletesAndWipesWithTheTimeItIsGivenAndNotTheClock() = runBlocking {
+        val note = createNote("Ticket", pinned = true)
+        val at = note.record.updatedAt + 5_000
+        clock.advanceBy(60_000)
+
+        val written = notes.deleteAndWipeAt(note.record.id, at) { it.copy(title = "", pinned = false) }
+
+        assertEquals(note.record.copy(updatedAt = at, deletedAt = at), written?.record)
+        assertEquals("", written?.title)
+        assertEquals(false, written?.pinned)
+        assertEquals(2L, written?.changeNumber)
+        assertEquals(written, database.notes().find(note.record.id))
+    }
+
+    @Test
+    fun deleteAndWipeAtIgnoresChangesToRecordFieldsAndChangeNumber() = runBlocking {
+        val note = createNote("Ticket")
+        val at = note.record.updatedAt + 1
+
+        val written = notes.deleteAndWipeAt(note.record.id, at) { current ->
+            current.copy(record = current.record.copy(id = "other", createdAt = 7, updatedAt = 9, deletedAt = null), changeNumber = 50, title = "")
+        }
+
+        assertEquals(note.record.copy(updatedAt = at, deletedAt = at), written?.record)
+        assertEquals(2L, written?.changeNumber)
+    }
+
+    @Test
+    fun deleteAndWipeAtWritesNothingForAMissingDeletedOrNotOlderRecord() = runBlocking {
+        val same = createNote("Same time")
+        val gone = createNote("Gone")
+        val deleted = checkNotNull(notes.markDeleted(gone.record.id))
+        val at = same.record.updatedAt
+
+        assertNull(notes.deleteAndWipeAt("missing", at + 1) { it.copy(title = "") })
+        assertNull("Deleted already", notes.deleteAndWipeAt(gone.record.id, deleted.record.updatedAt + 1) { it.copy(title = "") })
+        assertNull("The same time would lose the tie to the record that is not deleted", notes.deleteAndWipeAt(same.record.id, at) { it.copy(title = "") })
+        assertNull("A later version stays", notes.deleteAndWipeAt(same.record.id, at - 1) { it.copy(title = "") })
+
+        assertEquals(same, database.notes().find(same.record.id))
+        assertEquals(deleted, database.notes().find(gone.record.id))
+        assertEquals("The writes that did nothing took no change number", 4L, createNote("Next").changeNumber)
+    }
+
+    @Test
+    fun deleteAndWipeAtRefusesATimeNoRecordCanHold() = runBlocking {
+        val note = createNote("Ticket")
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { notes.deleteAndWipeAt(note.record.id, RecordTimes.LAST_MILLIS + 1) { it.copy(title = "") } }
+        }
+        assertEquals(note, database.notes().find(note.record.id))
+    }
+
+    @Test
+    fun twoDevicesThatDeleteAndWipeAtOneTimeWriteTheSameRecord() = runBlocking {
+        // A second device: its own database and a clock far ahead. The write does not depend on either.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val otherDatabase = inMemoryTestDatabaseBuilder<SampleDatabase>(context).build()
+        try {
+            val other = RecordWriter(otherDatabase, otherDatabase.notes(), TestClock(clock.nowMillis + 86_400_000), TestIdSource())
+            val note = createNote("Ticket", pinned = true)
+            other.takeFromSync(note) { _, _ -> 1 }
+            val at = note.record.updatedAt + 3_000
+
+            val here = checkNotNull(notes.deleteAndWipeAt(note.record.id, at) { it.copy(title = "", pinned = false) })
+            val there = checkNotNull(other.deleteAndWipeAt(note.record.id, at) { it.copy(title = "", pinned = false) })
+
+            assertEquals(here.copy(changeNumber = 0), there.copy(changeNumber = 0))
+            assertNull("Written once, it does nothing again", notes.deleteAndWipeAt(note.record.id, at) { it.copy(title = "") })
+        } finally {
+            otherDatabase.close()
+        }
     }
 
     @Test

@@ -1,7 +1,11 @@
 package app.shkriuss.feature.notes
 
 import android.database.SQLException
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
+import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
@@ -132,6 +136,47 @@ class NotesRepositoryTest {
     }
 
     @Test
+    fun aFileThatIsAddedOrComesBackTakesItsNotesTimeThoughTheClockMovesBetweenTheTwoWrites() = runBlocking {
+        // Forward between two reads, as a real clock goes; then back, as when the phone's time is set back.
+        for (step in listOf(2L, -60_000L)) {
+            val id = phone.note("Trip", "Passport")
+            phone.clock.stepEachRead = step
+            val ticket = file(id)
+            assertNoteNotOlder(id, ticket, "an added file, step $step")
+            assertTrue(repository.undo(checkNotNull(repository.deleteNote(id))))
+            assertNoteNotOlder(id, ticket, "the Undo of Delete note, step $step")
+            assertTrue(repository.undo(checkNotNull(repository.removeFile(ticket))))
+            assertNoteNotOlder(id, ticket, "the Undo of Remove, step $step")
+            phone.clock.stepEachRead = 0
+        }
+    }
+
+    @Test
+    fun undoBringsBackANoteWhoseFileHoldsTheLastTimeARecordCan() = runBlocking {
+        val id = phone.note("Trip", "Passport")
+        // A restore or sync can bring a file with the last time a record can hold.
+        val last = RecordTimes.LAST_MILLIS
+        val ticket = AttachmentEntity(RecordFields(repository.reserveFileId(), last, last, null), 0, id, "ticket.jpg", "image/jpeg", 10, key)
+        RecordWriter(phone.database, phone.database.attachments(), phone.clock, phone.ids).takeFromBackup(ticket)
+
+        assertTrue(repository.undo(checkNotNull(repository.deleteNote(id))))
+
+        assertNull(stored(id)?.record?.deletedAt)
+        assertEquals(last, storedFile(ticket.record.id)?.record?.updatedAt)
+        assertNull(storedFile(ticket.record.id)?.record?.deletedAt)
+        assertEquals(last, stored(id)?.record?.updatedAt)
+    }
+
+    private fun assertNoteNotOlder(noteId: String, fileId: String, what: String) {
+        val note = checkNotNull(stored(noteId))
+        val file = checkNotNull(storedFile(fileId))
+        assertNull(note.record.deletedAt)
+        assertNull(file.record.deletedAt)
+        assertEquals("$what: the file takes its note's time", note.record.updatedAt, file.record.updatedAt)
+        assertTrue("$what: the note is written first, so it goes first", note.changeNumber < file.changeNumber)
+    }
+
+    @Test
     fun undoActsOnlyOnRecordsThatDidNotChangeSince() = runBlocking {
         val id = phone.note()
         val ticket = file(id)
@@ -234,7 +279,7 @@ class NotesRepositoryTest {
     }
 
     @Test
-    fun aNoteWhoseRemovedFileIsNotWipedYetIsNotEmpty() = runBlocking {
+    fun aNoteThatEverHadAFileIsNotEmpty() = runBlocking {
         val id = phone.note("Trip").also { repository.save(it, "", "") }
         val ticket = file(id)
         val undo = checkNotNull(repository.removeFile(ticket))
@@ -244,7 +289,21 @@ class NotesRepositoryTest {
         assertNull(storedFile(ticket)?.record?.deletedAt)
 
         repository.wipe(checkNotNull(repository.removeFile(ticket)))
-        assertTrue("Once the file is wiped, the note is empty", repository.deleteIfEmpty(id))
+        assertFalse("A file was added to it: its files may still be on their way through sync", repository.deleteIfEmpty(id))
+        assertNull(stored(id)?.record?.deletedAt)
+    }
+
+    @Test
+    fun anEmptyNoteFromAnotherPhoneWhoseFileHasNotComeIsNotDeletedOnClose() = runBlocking {
+        // As sync takes it: a note made on another phone with only a photo, whose photo's record waits there.
+        val id = "44444444-4444-4444-8444-000000000001"
+        RecordWriter(phone.database, phone.database.notes(), phone.clock, phone.ids).takeFromSync(
+            NoteEntity(RecordFields(id, THE_TIME, THE_TIME, null), 0, title = "", body = "", pinned = false, fileChanges = 1),
+        ) { _, _ -> 1 }
+
+        assertFalse(repository.deleteIfEmpty(id))
+        assertNull(stored(id)?.record?.deletedAt)
+        assertTrue("one that never had a file is", repository.deleteIfEmpty(phone.note("Trip").also { repository.save(it, "", "") }))
     }
 
     @Test
@@ -274,7 +333,7 @@ class NotesRepositoryTest {
     }
 
     @Test
-    fun theSweepMarksDeletedTheFilesOfDeletedNotesWipesAndRemovesTheStreamsNoFileNeeds() = runBlocking {
+    fun theSweepWipesDeletesTheFilesOfWipedNotesWithTheirTimeAndRemovesTheStreamsNoFileNeeds() = runBlocking {
         val shown = phone.note("Kept", "Kept")
         val kept = file(shown)
         val gone = phone.note("Gone", "Secret")
@@ -287,8 +346,10 @@ class NotesRepositoryTest {
 
         assertTrue(repository.sweep(NoUndo))
 
-        assertTrue(NoteRules.isWiped(checkNotNull(stored(gone))))
-        assertNotNull(storedFile(ofGone)?.record?.deletedAt)
+        val note = checkNotNull(stored(gone))
+        assertTrue(NoteRules.isWiped(note))
+        assertEquals("the note's time, not now", note.record.updatedAt, storedFile(ofGone)?.record?.deletedAt)
+        assertEquals(note.record.updatedAt, storedFile(ofGone)?.record?.updatedAt)
         assertTrue(NoteRules.isWiped(checkNotNull(storedFile(ofGone))))
         assertFalse(phone.store.has(ofGone))
         assertFalse(stray.exists())
@@ -296,6 +357,67 @@ class NotesRepositoryTest {
         assertTrue(phone.store.has(kept))
         assertEquals("Kept", stored(shown)?.body)
         assertTrue("A second sweep finds nothing to do", repository.sweep(NoUndo))
+    }
+
+    @Test
+    fun theSweepLeavesAFileWithItsDeletedNotesTimeOrALaterOneAsItIs() = runBlocking {
+        val gone = phone.note("Gone", "Secret")
+        val ticket = file(gone)
+        phone.clock.advanceBy(1_000)
+        RecordWriter(phone.database, phone.database.notes(), phone.clock, phone.ids).markDeleted(gone)
+        val deletedAt = checkNotNull(stored(gone)).record.updatedAt
+        // As sync can bring it: a file of the note with the very time of the deletion.
+        phone.database.useWriterConnection { it.executeSQL("UPDATE attachment SET updatedAt = $deletedAt WHERE id = '$ticket'") }
+        phone.clock.advanceBy(60_000)
+
+        assertTrue(repository.sweep(NoUndo))
+
+        assertTrue(NoteRules.isWiped(checkNotNull(stored(gone))))
+        assertNull("deleted with that time, it would lose the tie in sync", storedFile(ticket)?.record?.deletedAt)
+        assertTrue(phone.store.has(ticket))
+    }
+
+    @Test
+    fun everyWriteButASavePokesOnceItIsWritten() = runBlocking {
+        var pokes = 0
+        val poking = NotesRepository(phone.database, phone.clock, phone.ids, phone.store, changed = { pokes++ })
+        val id = poking.reserveNoteId()
+        assertEquals(Saved.WRITTEN, poking.save(id, "Trip", "Passport"))
+        assertEquals("a save pokes nothing: the open note pokes when it closes", 0, pokes)
+
+        assertTrue(poking.setPinned(id, shownPinned = false))
+        assertFalse(poking.setPinned(id, shownPinned = false))
+        assertEquals("only a write that wrote", 1, pokes)
+        assertEquals(FileAdded.ADDED, poking.addFile(id, poking.reserveFileId(), "ticket.jpg", "image/jpeg", 2_400, key))
+        assertEquals(2, pokes)
+        poking.undo(checkNotNull(poking.deleteNote(id)))
+        assertEquals("the delete and its Undo", 4, pokes)
+        poking.wipe(checkNotNull(poking.deleteNote(id)))
+        assertEquals("the delete, then the wipe, which lets the deletion go", 6, pokes)
+        assertTrue(poking.sweep(NoUndo))
+        assertEquals("a sweep that wrote nothing", 6, pokes)
+
+        val trip = poking.reserveNoteId().also { poking.save(it, "Trip", "") }
+        val ticket = poking.reserveFileId()
+        assertEquals(FileAdded.ADDED, poking.addFile(trip, ticket, "ticket.jpg", "image/jpeg", 2_400, key))
+        poking.wipe(checkNotNull(poking.removeFile(ticket)))
+        assertEquals("the add, Remove and its wipe", 9, pokes)
+        val empty = poking.reserveNoteId().also { poking.save(it, "Gone", "") }
+        poking.save(empty, "", "")
+        assertTrue(poking.deleteIfEmpty(empty))
+        assertEquals("an empty note deleted when it closes", 10, pokes)
+
+        // A file of a note deleted and wiped, older than the deletion, as sync can bring it: the sweep deletes it with
+        // the note's time, and pokes.
+        val photo = poking.reserveFileId()
+        assertEquals(FileAdded.ADDED, poking.addFile(trip, photo, "photo.jpg", "image/jpeg", 2_400, key))
+        phone.clock.advanceBy(1_000)
+        RecordWriter(phone.database, phone.database.notes(), phone.clock, phone.ids).markDeleted(trip)
+        RecordWriter(phone.database, phone.database.notes(), phone.clock, phone.ids).wipe(trip, NoteRules::wiped)
+        val before = pokes
+        assertTrue(poking.sweep(NoUndo))
+        assertNotNull(storedFile(photo)?.record?.deletedAt)
+        assertEquals("a sweep that wrote", before + 1, pokes)
     }
 
     @Test

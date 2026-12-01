@@ -30,7 +30,7 @@ import app.shkriuss.core.security.RecoveryKeyNeed
  */
 @Composable
 fun ColumnScope.SyncSectionContent(section: SyncSection, model: SyncSectionViewModel, firstNeed: RecoveryKeyFirstNeedState, appName: String) {
-    if (!section.loaded) return
+    if (!section.loaded || section.unreadable) return
     val context = LocalContext.current
     val format = rememberSyncLineFormat()
     ShkSectionHeader(stringResource(R.string.appsync_section))
@@ -70,6 +70,7 @@ private fun syncLineText(line: SyncLine, section: SyncSection, format: SyncLineF
     is SyncLine.DayLimit -> stringResource(R.string.appsync_day_limit, section.lineTime?.let(format::timeOf).orEmpty())
     SyncLine.Full -> stringResource(R.string.appsync_full)
     SyncLine.CannotReach -> stringResource(R.string.appsync_cannot_reach)
+    SyncLine.FilesWaitForWiFi -> stringResource(R.string.appsync_files_wait)
     SyncLine.Comparing -> stringResource(R.string.appsync_comparing)
     SyncLine.HasChanges -> stringResource(R.string.appsync_has_changes)
     is SyncLine.Synced -> {

@@ -283,6 +283,8 @@ fun ComposeTestRule.theOpenedScreenCloses(scenario: ActivityScenario<NotesActivi
 fun ComposeTestRule.waitForSettings() {
     waitForText(words(app.shkriuss.feature.notes.R.string.notes_version))
     waitForText(words(app.shkriuss.feature.notes.R.string.notes_make_backup))
+    // The section Sync shows once it was read, which asks the Sync app.
+    waitForText(words(app.shkriuss.core.sync.R.string.appsync_switch))
 }
 
 /** The backup file of the tests, as Notes suggests its name on the day of [THE_TIME]. */

@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
+import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.notes.data.AttachmentEntity
@@ -16,6 +17,7 @@ import java.io.File
 import java.io.OutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -281,9 +284,14 @@ class ViewModelsTest {
         repeat(260) { addRecord("film$it.mp4") }
         addRecord("rent-later.pdf")
         repeat(258) { addRecord("photo$it.jpg") }
-        // The last record has the highest id, so it is read on the second page. But it is the oldest file of the note.
-        phone.clock.advanceBy(-5_000)
-        addRecord("rent-first.pdf")
+        // The last record has the highest id, so it is read on the second page. But it is the oldest file of the note, as a
+        // restore can bring it: an add gives a file its note's time, which only moves forward.
+        runBlocking {
+            val earlier = phone.clock.nowMillis - 5_000
+            val key = NoteLimits.WRAPPED_KEY_START + ByteArray(NoteLimits.WRAPPED_KEY_LENGTH.first - NoteLimits.WRAPPED_KEY_START.size)
+            val oldest = AttachmentEntity(RecordFields(repository.reserveFileId(), earlier, earlier, null), 0, id, "rent-first.pdf", "application/pdf", 1_000, key)
+            RecordWriter(phone.database, phone.database.attachments(), phone.clock, TestIdSource()).takeFromBackup(oldest)
+        }
         val list = list()
         list.shown { it.others.singleOrNull()?.fileCount == 520 }
 
@@ -374,6 +382,194 @@ class ViewModelsTest {
         note.onBodyChange(TextEdit("Pas", 3))
         eventually { pauses.size == 3 }
         assertEquals("A new count after the save", 1_000L, pauses.last())
+    }
+
+    /** Writes a version of the note [id] as sync takes one from another phone: [title] and [body], a millisecond later. */
+    private fun fromSync(id: String, title: String, body: String) = runBlocking {
+        val stored = checkNotNull(phone.database.notes().find(id))
+        val came = stored.copy(record = stored.record.copy(updatedAt = stored.record.updatedAt + 1), title = title, body = body)
+        RecordWriter(phone.database, phone.database.notes(), phone.clock, phone.ids).takeFromSync(came) { _, _ -> 1 }
+    }
+
+    @Test
+    fun anOpenNoteShowsAVersionFromSyncAtOnceWhenNothingTypedWaits() {
+        val id = phone.note("Trip", "Passport and tickets")
+        val note = open(id)
+        note.state.await { !it.loading }
+        note.onBodyChange(TextEdit("Passport and tickets", 20))
+
+        fromSync(id, "Trip to Kutaisi", "Passport")
+
+        val shown = note.state.await { it.title == "Trip to Kutaisi" }
+        assertEquals("Passport", shown.body.text)
+        assertEquals("the cursor goes to the end of a shorter text", 8, shown.body.start)
+        assertTrue("nothing to save: it is what is stored", runBlocking { note.saveNow() })
+        assertEquals("Passport", stored(id)?.body)
+    }
+
+    @Test
+    fun anOpenNoteKeepsWhatIsTypedOverAVersionFromSyncAndItsSaveWins() {
+        val id = phone.note("Trip", "Passport")
+        val note = open(id)
+        note.state.await { !it.loading }
+        note.onBodyChange(TextEdit("Passport and tickets", 20))
+        eventually { pauses.size == 1 }
+
+        fromSync(id, "Trip", "Visa")
+        assertNull(
+            "the screen keeps what is typed",
+            runBlocking { withTimeoutOrNull(500) { note.state.first { it.body.text == "Visa" } } },
+        )
+        endPause.trySend(Unit)
+
+        eventually { stored(id)?.body == "Passport and tickets" }
+        assertEquals("Passport and tickets", note.state.value.body.text)
+        assertEquals(20, note.state.value.body.start)
+    }
+
+    @Test
+    fun aVersionOlderThanOneThisNoteWroteOrShowedNeverShows() {
+        val id = phone.note("Trip", "Passport")
+        val note = open(id)
+        note.state.await { !it.loading }
+        val first = checkNotNull(runBlocking { repository.findNote(id) })
+        note.onBodyChange(TextEdit("Passport and visa", 17))
+        eventually { pauses.size == 1 }
+        endPause.trySend(Unit)
+        eventually { stored(id)?.body == "Passport and visa" }
+
+        // A late read of the version the note opened with.
+        note.follow(first.copy(body = "Passport"))
+
+        assertEquals("Passport and visa", note.state.value.body.text)
+    }
+
+    @Test
+    fun aVersionThatCameWhileSomethingTypedWaitedShowsAfterTheSaveIfItIsNewer() {
+        val id = phone.note("Trip", "Passport")
+        val note = open(id)
+        note.state.await { !it.loading }
+        note.onBodyChange(TextEdit("Passport and visa", 17))
+        eventually { pauses.size == 1 }
+        val stored = checkNotNull(runBlocking { repository.findNote(id) })
+
+        // Newer than what the save will write: as a version that sync wrote between the save's write and the end of its count.
+        note.follow(stored.copy(body = "Visa", changeNumber = stored.changeNumber + 100))
+        assertEquals("while something typed waits, the screen keeps it", "Passport and visa", note.state.value.body.text)
+        endPause.trySend(Unit)
+
+        note.state.await { it.body.text == "Visa" }
+    }
+
+    @Test
+    fun aNoteThatStaysOpenPokesFifteenMinutesAfterASaveThatWroteAndAtMostOnceInThem() {
+        val pokes = AtomicInteger()
+        val pokeWaits = CopyOnWriteArrayList<Long>()
+        val endPokeWait = Channel<Unit>(Channel.UNLIMITED)
+        val id = phone.note("Trip", "")
+        val note = NoteViewModel(
+            repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait,
+            poke = { pokes.incrementAndGet() },
+            pokeWait = { millis ->
+                pokeWaits += millis
+                endPokeWait.receive()
+            },
+        ) { elapsed }
+        note.state.await { !it.loading }
+
+        note.onBodyChange(TextEdit("P", 1))
+        eventually { pauses.size == 1 }
+        endPause.trySend(Unit)
+        eventually { pokeWaits.size == 1 }
+        assertEquals("15 minutes", listOf(900_000L), pokeWaits)
+        note.onBodyChange(TextEdit("Pa", 2))
+        eventually { pauses.size == 2 }
+        endPause.trySend(Unit)
+        eventually { stored(id)?.body == "Pa" }
+        // A save waits for the one that runs: so that one has noted its write before the poke's wait ends.
+        assertTrue(runBlocking { note.saveNow() })
+        assertEquals("a poke waits already: no second wait", 1, pokeWaits.size)
+        assertEquals("nothing at once", 0, pokes.get())
+
+        endPokeWait.trySend(Unit)
+        eventually { pokes.get() == 1 }
+        note.close()
+        note.state.await { it.closed }
+        assertEquals("nothing written since that poke: closing pokes nothing more", 1, pokes.get())
+    }
+
+    @Test
+    fun aSaveThatEndsWhileThePokeOfTheLastWaitRunsStartsTheNextWait() {
+        val pokes = AtomicInteger()
+        val pokeWaits = CopyOnWriteArrayList<Long>()
+        val endPokeWait = Channel<Unit>(Channel.UNLIMITED)
+        val id = phone.note("Trip", "")
+        lateinit var note: NoteViewModel
+        note = NoteViewModel(
+            repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait,
+            poke = {
+                // A save ends while the wait's poke runs: its write must get a wait of its own.
+                if (pokes.incrementAndGet() == 1) {
+                    note.onBodyChange(TextEdit("Pa", 2))
+                    runBlocking { note.saveNow() }
+                }
+            },
+            pokeWait = { millis ->
+                pokeWaits += millis
+                endPokeWait.receive()
+            },
+        ) { elapsed }
+        note.state.await { !it.loading }
+
+        note.onBodyChange(TextEdit("P", 1))
+        eventually { pauses.size == 1 }
+        endPause.trySend(Unit)
+        eventually { pokeWaits.size == 1 }
+        endPokeWait.trySend(Unit)
+        eventually { pokes.get() == 1 && stored(id)?.body == "Pa" }
+        eventually { pokeWaits.size == 2 }
+        endPokeWait.trySend(Unit)
+        eventually { pokes.get() == 2 }
+    }
+
+    @Test
+    fun aSaveWhileTheNoteStaysOpenPokesNothingAndClosingPokesOnce() {
+        val pokes = AtomicInteger()
+        val id = phone.note("Trip", "")
+        val note = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, poke = { pokes.incrementAndGet() }) { elapsed }
+        note.state.await { !it.loading }
+
+        note.onBodyChange(TextEdit("P", 1))
+        eventually { pauses.size == 1 }
+        endPause.trySend(Unit)
+        eventually { stored(id)?.body == "P" }
+        note.onBodyChange(TextEdit("Pa", 2))
+        eventually { pauses.size == 2 }
+        endPause.trySend(Unit)
+        eventually { stored(id)?.body == "Pa" }
+        assertEquals("typing pokes nothing", 0, pokes.get())
+
+        note.close()
+        note.state.await { it.closed }
+        assertEquals("once, for both saves", 1, pokes.get())
+    }
+
+    @Test
+    fun aNoteOpenedAndClosedWithNoChangePokesNothingAndLeavingTheScreenPokesForWhatItSaved() {
+        val pokes = AtomicInteger()
+        val id = phone.note("Trip", "Passport")
+        val looked = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, poke = { pokes.incrementAndGet() }) { elapsed }
+        looked.state.await { !it.loading }
+        looked.close()
+        looked.state.await { it.closed }
+        assertEquals(0, pokes.get())
+
+        val typed = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, poke = { pokes.incrementAndGet() }) { elapsed }
+        typed.state.await { !it.loading }
+        typed.onBodyChange(TextEdit("Passport and visa", 17))
+        typed.leftScreen()
+        eventually { pokes.get() == 1 }
+        assertEquals("Passport and visa", stored(id)?.body)
     }
 
     @Test
@@ -961,7 +1157,7 @@ class ViewModelsTest {
     }
 
     @Test
-    fun anEmptyNoteKeptForTheUndoOfItsFileIsDeletedWhenThatUndoEnds() {
+    fun anEmptyNoteThatHadAFileStaysWhenTheUndoOfItsFileEnds() {
         val id = phone.note("Photo", "")
         val note = open(id)
         note.state.await { !it.loading }
@@ -976,7 +1172,9 @@ class ViewModelsTest {
 
         snackbars.gone(removed)
 
-        eventually { stored(id)?.let(NoteRules::isWiped) == true }
+        eventually { runBlocking { phone.database.attachments().find(file.id) }?.let(NoteRules::isWiped) == true }
+        // A file was added to it once: its files could still be on their way from another phone, so it stays as "Empty note".
+        assertNull(stored(id)?.record?.deletedAt)
     }
 
     @Test

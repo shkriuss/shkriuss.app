@@ -341,23 +341,36 @@ class NotesBackupContentTest {
     }
 
     @Test
-    fun afterARestoreTheFilesOfADeletedNoteAreDeletedAndWiped() {
+    fun afterARestoreAFileOlderThanItsDeletedNoteGoesWithTheNotesTimeAndOneAsNewAsTheDeletionStays() {
         val phone = phone().also { it.giveKeys() }
-        // A note that another copy of Notes deleted after this phone's file of it: the file is newer, the note is deleted.
+        // Another copy of Notes deleted the note after the ticket was added; the map has the very time of the deletion.
         val stream = ByteArray(StreamLength.of(2_400).toInt())
+        val deletedAt = THE_TIME + 2
         writeBackup(
             phone.keys,
-            HandMadeContent(listOf(noteRecord(TRIP, deletedAt = THE_TIME), fileRecord(TICKET, TRIP, size = 2_400)), listOf(TICKET to stream)),
+            HandMadeContent(
+                listOf(
+                    BackupRecord("note", fieldsOf(TRIP, later = 2, deletedAt = deletedAt), noteContent()),
+                    fileRecord(TICKET, TRIP, size = 2_400),
+                    BackupRecord("attachment", RecordFields(MAP, THE_TIME, deletedAt, null), fileContent(size = 2_400, noteId = TRIP)),
+                ),
+                listOf(TICKET to stream, MAP to stream),
+            ),
             clock,
             document,
         )
 
         assertEquals(BackupStep.Restored, restore(phone))
 
-        val file = phone.files().single()
-        assertTrue(file.record.isDeleted)
-        assertTrue(NoteRules.isWiped(file))
+        val files = phone.files().associateBy { it.record.id }
+        val ticket = files.getValue(TICKET)
+        assertEquals("the note's time, not the clock's", RecordFields(TICKET, THE_TIME, deletedAt, deletedAt), ticket.record)
+        assertTrue(NoteRules.isWiped(ticket))
         assertFalse(phone.store.has(TICKET))
+        val map = files.getValue(MAP)
+        assertFalse("written with the note's time, it would lose the tie in sync: it stays as it came", map.record.isDeleted)
+        assertTrue(phone.store.has(MAP))
+        assertTrue("its note is deleted, so it shows nowhere", NoteRules.isWiped(checkNotNull(phone.notes().single())))
     }
 
     @Test
@@ -462,6 +475,12 @@ class NotesBackupContentTest {
         // And in the middle of an add: a part, and a stream with no record.
         val part = phone.store.part("00000000-0000-4000-8000-0000000000fe").apply { writeBytes(ByteArray(3)) }
         val stray = phone.store.stream("00000000-0000-4000-8000-0000000000ff").apply { writeBytes(ByteArray(3)) }
+        // Sync, off now, left the bytes of two fetches that stopped: of the file of the deleted note, and of one that stays.
+        val fetchOfGone = File(phone.services.fetchFolder, ofGone.record.id).apply {
+            parentFile?.mkdirs()
+            writeBytes(ByteArray(3))
+        }
+        val fetchOfKept = File(phone.services.fetchFolder, kept.record.id).apply { writeBytes(ByteArray(3)) }
         // The recovery key came before the stop: the keys of the files have not moved yet.
         phone.giveKeys()
         assertTrue(phone.keys.crypto.setup.fileKeyMoveIsPending())
@@ -475,6 +494,8 @@ class NotesBackupContentTest {
         assertFalse("The stream of a wiped file is removed", phone.store.has(ofGone.record.id))
         assertFalse("Every part goes at start", part.exists())
         assertFalse("And every stream no record needs", stray.exists())
+        assertFalse("The bytes of a fetch of a file that is deleted go, also with sync off", fetchOfGone.exists())
+        assertTrue("Those of a file that stays wait for its fetch to go on", fetchOfKept.exists())
         val moved = phone.files().single { it.record.id == kept.record.id }
         assertTrue("The key of the file that stays is sealed by the key of the recovery key", phone.keys.crypto.files.isSealedByCurrentKey(moved.wrappedKey))
         assertEquals("Its record times are as they were", kept.record, moved.record)
@@ -494,6 +515,7 @@ class NotesBackupContentTest {
     private companion object {
         const val TRIP = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
         const val TICKET = "0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff"
+        const val MAP = "0f1e2d3c-4b5a-4978-8695-a4b3c2d1e100"
 
         /** A wrapped file key of 173 bytes, as `core/crypto` makes them. */
         val KEY: ByteArray = byteArrayOf(0x53, 0x48, 0x4B, 0x01, 0x04) + ByteArray(168) { (it + 1).toByte() }

@@ -126,6 +126,28 @@ class ReminderRuleTest {
     }
 
     @Test
+    fun withAMarkOf0310OnTheDayTheClocksGoForward0230IsStillToCome() {
+        // Berlin, Sun 28 Mar 2027: 02:30 is the moment 03:30. A reminder counts from 03:10, as one saved, or brought
+        // by sync, a restore or Undo then.
+        val sunday = LocalDate.of(2027, 3, 28)
+        val once = schedule(Repeat.ONCE, sunday, 2, 30)
+        val daily = schedule(Repeat.DAILY, sunday.minusDays(7), 2, 30)
+        val jump = ReminderAlarm.Next(sunday.atTime(2, 30), millisAt(sunday.atTime(3, 30), BERLIN))
+        assertEquals(jump, alarm(once, mark = sunday.atTime(3, 10), now = sunday.atTime(3, 10), zone = BERLIN))
+        assertEquals(jump, alarm(daily, mark = sunday.atTime(3, 10), now = sunday.atTime(3, 10), zone = BERLIN))
+        assertEquals(
+            ReminderAlarm.Due(sunday.atTime(2, 30), millisAt(sunday.atTime(3, 30), BERLIN)),
+            alarm(once, mark = sunday.atTime(3, 10), now = sunday.atTime(3, 31), zone = BERLIN),
+        )
+        // Once it showed, the handler's mark is 03:30: the one-time reminder is past, the daily one is next at 02:30.
+        assertNull(alarm(once, mark = sunday.atTime(3, 30), now = sunday.atTime(3, 31), zone = BERLIN))
+        assertEquals(
+            next(sunday.plusDays(1).atTime(2, 30), BERLIN),
+            alarm(daily, mark = sunday.atTime(3, 30), now = sunday.atTime(3, 31), zone = BERLIN),
+        )
+    }
+
+    @Test
     fun aTimeThatHappensTwiceShowsOnceAtTheFirst() {
         // Berlin, Sun 31 Oct 2027, every day at 02:30.
         val sunday = LocalDate.of(2027, 10, 31)

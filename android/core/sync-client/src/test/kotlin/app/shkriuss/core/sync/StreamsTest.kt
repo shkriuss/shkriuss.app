@@ -68,6 +68,27 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aFetchThatTheAppCouldNotWriteGetsNoAnswerAndGoesOnWhereItsBytesEnd() = runBlocking {
+        val (_, tablet, id) = fileOnTheServer()
+
+        // The disk fills after 4,000 bytes. The Sync app's write may not see it: here it gives every byte, as into a pipe.
+        tablet.roomForFetches = 4_000
+        runCatching { tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes) } }
+        assertNull("no answer", tablet.client.finishStream(tablet.call(), id))
+        assertEquals("the bytes that were written stay", 4_000L, tablet.fetchFolder.resolve(id).length())
+        assertEquals("not counted as wrong", 0L, tablet.status().counts.wrongStreams)
+        val wanted = listed(tablet).single()
+        assertEquals(StreamWork.FETCH, wanted.work)
+        assertEquals("it goes on where the bytes end", 4_000L, wanted.bytesHere)
+
+        // Room again, at a later run.
+        tablet.roomForFetches = Long.MAX_VALUE
+        tablet.client.writeStream(tablet.call(), id, 4_000)!!.use { it.write(bytes, 4_000, bytes.size - 4_000) }
+        assertEquals(StreamFinish.STORED, tablet.client.finishStream(tablet.call(), id))
+        assertEquals(TestDevice.sha256(bytes), tablet.storedStreams()[id])
+    }
+
+    @Test
     fun statusSaysThatAStreamWaitsToBeFetchedAlsoAfterAFetchStoppedOrDidNotFit() = runBlocking {
         val (_, tablet, id) = fileOnTheServer()
         assertTrue(tablet.status().hasStreamsToMove)
@@ -177,6 +198,51 @@ class StreamsTest : SyncTest() {
         assertEquals(TestServer.Mark.DELETED, server.copyOf(LISTS.value, id)?.mark)
         tablet.runUntilQuiet()
         assertFalse(id in tablet.storedStreams())
+    }
+
+    @Test
+    fun aStreamTheAppDoesNotWantYetIsNotFetchedUntilItDoes() = runBlocking {
+        val (_, tablet, id) = fileOnTheServer()
+        // As a file whose note has not come: the app shows it nowhere.
+        tablet.content.wantsStreams = { false }
+
+        assertEquals("nothing to fetch", emptyList<ListedStream>(), listed(tablet))
+        assertNull("no write of its bytes", tablet.client.writeStream(tablet.call(), id, 0))
+        assertFalse("no file waits", tablet.status().hasStreamsToMove)
+
+        tablet.content.wantsStreams = { true }
+        assertEquals(StreamWork.FETCH, listed(tablet).single().work)
+        tablet.moveStreams()
+        assertEquals(TestDevice.sha256(bytes), tablet.storedStreams()[id])
+    }
+
+    @Test
+    fun theBytesOfAFetchThatStoppedGoWhenTheAppNoLongerWantsTheStream() = runBlocking {
+        val (_, tablet, id) = fileOnTheServer()
+        tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes, 0, 4_000) }
+        assertTrue(tablet.fetchFolder.resolve(id).exists())
+
+        // As a file that is past the app's room for files now.
+        tablet.content.wantsStreams = { false }
+        assertEquals(emptyList<ListedStream>(), listed(tablet))
+        assertFalse("its bytes go: none pile up while it waits", tablet.fetchFolder.resolve(id).exists())
+
+        tablet.content.wantsStreams = { true }
+        assertEquals("fetched again from the start", 0L, listed(tablet).single().bytesHere)
+    }
+
+    @Test
+    fun chunksOnlyToDeleteAreWorkButNoFileToMove() = runBlocking {
+        val (phone, _, id) = fileOnTheServer()
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.wipeFile(id)
+        phone.sendAll(comparison = false)
+
+        assertTrue("the chunks are to delete", phone.status().hasStreamsToMove)
+        assertEquals("but no file waits to be sent or fetched", false, phone.client.look().streamsToMove)
+        assertEquals(StreamWork.DELETE, listed(phone).single().work)
+        assertEquals("the same after the list", false, phone.client.look().streamsToMove)
     }
 
     @Test
@@ -294,6 +360,31 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aStreamTheAppDidNotMoveInIsNotWantedAndIsFetchedAgainOnceTheFileIsBack() = runBlocking {
+        val (_, tablet, id) = fileOnTheServer()
+        tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes) }
+
+        // The user removes the file after sync's last check, while the app takes its lock to move the stream in.
+        tablet.content.beforeMove = { fileId ->
+            tablet.content.beforeMove = {}
+            clock.advanceBy(10)
+            tablet.deleteFile(fileId)
+        }
+        assertEquals(StreamFinish.NOT_WANTED, tablet.client.finishStream(tablet.call(), id))
+        assertFalse("not moved in", id in tablet.storedStreams())
+        assertEquals("nothing listed while the file is deleted", emptyList<ListedStream>(), listed(tablet))
+
+        // Undo brings the file back, and sync sends it: its stream is not here, so it is fetched again, from the start.
+        clock.advanceBy(10)
+        tablet.attachments.restore(id)
+        tablet.sendAll(comparison = false)
+        val again = listed(tablet).single()
+        assertEquals(StreamWork.FETCH, again.work)
+        assertEquals(id, again.fileId)
+        assertEquals(0L, again.bytesHere)
+    }
+
+    @Test
     fun theBytesOfAFetchThatStoppedGoWhenTheDeletionOfTheFileComes() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes, 0, 4_000) }
@@ -304,6 +395,39 @@ class StreamsTest : SyncTest() {
 
         tablet.fetchAll()
         assertFalse(tablet.fetchFolder.resolve(id).exists())
+    }
+
+    @Test
+    fun theBytesOfAFetchThatStoppedGoWhenThisPhoneDeletesTheFileItself() = runBlocking {
+        val (_, tablet, id) = fileOnTheServer()
+        tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes, 0, 4_000) }
+        assertTrue(tablet.fetchFolder.resolve(id).exists())
+
+        // A write of the app's own, not a record that sync took.
+        tablet.deleteFile(id)
+
+        assertEquals(emptyList<ListedStream>(), listed(tablet))
+        assertFalse("nothing wants them now", tablet.fetchFolder.resolve(id).exists())
+    }
+
+    @Test
+    fun withSyncOffTheBytesOfAFetchThatStoppedGoWhenTheAppStartsOnceItsFileIsDeleted() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        val other = phone.addFile("map.pdf", bytes)
+        phone.runUntilQuiet()
+        tablet.fetchAll()
+        tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes, 0, 4_000) }
+        tablet.client.writeStream(tablet.call(), other.record.id, 0)!!.use { it.write(bytes, 0, 4_000) }
+        val stray = tablet.fetchFolder.resolve("not-an-id").apply { writeBytes(ByteArray(3)) }
+        tablet.client.setOn(false)
+        tablet.deleteFile(id)
+
+        // No call of the Sync app comes while sync is off.
+        tablet.client.dropFetchesOfDeleted()
+
+        assertFalse("its file is deleted", tablet.fetchFolder.resolve(id).exists())
+        assertFalse("nothing names it", stray.exists())
+        assertEquals("the fetch of a file that stays goes on later", 4_000L, tablet.fetchFolder.resolve(other.record.id).length())
     }
 
     @Test
