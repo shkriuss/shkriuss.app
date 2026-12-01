@@ -50,6 +50,9 @@ class WaterManifestTest(private val variant: String) {
     fun everyVariantIsChecked() {
         assertEquals(listOf("debug", "preview", "release"), MergedManifest.byVariant().keys.toList())
         assertEquals("app.shkriuss.water" + if (variant == "preview") ".preview" else "", applicationId)
+        // Debug and release have the same application ID. Only debug is debuggable, so this tells release from
+        // debug: the [release] tests fail if they were given the debug manifest.
+        assertEquals("debuggable", if (variant == "debug") "true" else "", elements("application").single().android("debuggable"))
     }
 
     @Test
