@@ -273,6 +273,9 @@ class SkipsTest : SyncTest() {
             "a wrong epoch" to good.copyOf().also { SyncId(ByteArray(16) { 9 }).toBytes().copyInto(it, 1) },
             "a wrong start" to good.copyOf().also { ByteWriter().i64(1).toByteArray().copyInto(it, 17) },
             "a page that is cut" to good.copyOf(good.size - 1),
+            // A page whose end lies past its last record would move the cursor past records it does not hold.
+            "a Through past its last record" to good.copyOf().also { ByteWriter().i64(server.head(LISTS.value) + 5).toByteArray().copyInto(it, 1 + 16 + 8) },
+            "an empty page that moves on" to ByteWriter().u8(0).bytes(phone.epoch.toBytes()).i64(0).i64(5).u8(0).i32(0).toByteArray(),
             "a record too large" to ByteWriter().u8(0).bytes(phone.epoch.toBytes()).i64(0).i64(1).u8(0).i32(1)
                 .bytes(RecordIds.toBytes(id)).i64(1).i32(SyncFormat.LARGEST_SEALED + 1).bytes(ByteArray(SyncFormat.LARGEST_SEALED + 1)).toByteArray(),
         )

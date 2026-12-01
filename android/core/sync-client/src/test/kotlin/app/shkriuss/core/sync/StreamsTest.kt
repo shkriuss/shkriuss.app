@@ -1,5 +1,6 @@
 package app.shkriuss.core.sync
 
+import app.shkriuss.core.crypto.KeyId
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
@@ -198,6 +199,60 @@ class StreamsTest : SyncTest() {
         assertEquals(TestServer.Mark.DELETED, server.copyOf(LISTS.value, id)?.mark)
         tablet.runUntilQuiet()
         assertFalse(id in tablet.storedStreams())
+    }
+
+    @Test
+    fun theChunksOfADeletedFileGoAlsoWhenTheAnswerToItsBatchWasLost() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.moveStreams()
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.wipeFile(id)
+
+        // The Sync app sends the batch, and the answer does not come back.
+        val batch = phone.client.export(phone.call(), ExportRequest(false, 100, server.mostBytes)) as ExportResult.Batch
+        server.send(LISTS.value, phone.deviceId, batch.bytes.copyOfRange(17, batch.bytes.size))
+        assertFalse("the chunks are still there", server.streams.isEmpty())
+
+        // The next run fetches first, and finds its own deletion there.
+        phone.runUntilQuiet()
+        assertTrue("the chunks are deleted", server.streams.isEmpty())
+        assertEquals(TestServer.Mark.DELETED, server.copyOf(LISTS.value, id)?.mark)
+    }
+
+    @Test
+    fun noStreamGoesUpWhileTheAppSendsNoRecord() = runBlocking {
+        val phone = device("phone")
+        val file = phone.addFile("photo.jpg", bytes)
+        // The record waits for its stream: the stream is listed to send.
+        phone.sendAll(comparison = false)
+        assertEquals(StreamWork.SEND, listed(phone).single().work)
+
+        // The server names a key this phone does not hold: the app sends no record, and no stream either.
+        val ownKey = server.keyId
+        server.keyId = KeyId(0x0a0b0c0d)
+        val status = phone.status()
+        assertEquals(SendBlock.ENTER_THE_NEW_RECOVERY_KEY, status.sendBlock)
+        assertFalse("no stream to move", status.hasStreamsToMove)
+        assertEquals(emptyList<ListedStream>(), listed(phone))
+        assertNull(phone.client.readStream(phone.call(), file.record.id))
+
+        // Once the server names the app's key again, the stream goes, and then its record.
+        server.keyId = ownKey
+        phone.runUntilQuiet()
+        assertTrue(server.has(file.record.id, TestDevice.sha256(bytes)))
+        assertTrue(file.record.id in server.ids(LISTS.value))
+    }
+
+    @Test
+    fun withSyncOffAFetchIsNotFinishedAndItsBytesStay() = runBlocking {
+        val (_, tablet, id) = fileOnTheServer()
+        tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes, 0, 4_000) }
+        tablet.client.setOn(false)
+
+        val refused = assertThrows(CourierRefused::class.java) { runBlocking { tablet.client.finishStream(tablet.call(), id) } }
+        assertEquals(Refusal.OFF, refused.refusal)
+        assertEquals(4_000L, tablet.fetchFolder.resolve(id).length())
     }
 
     @Test

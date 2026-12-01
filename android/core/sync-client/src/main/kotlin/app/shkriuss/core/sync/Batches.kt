@@ -50,8 +50,12 @@ class SendAnswer internal constructor(val epoch: SyncId, val headBefore: Long, v
          * Reads the answer to a batch of [count] records. Returns null for
          * any other answer, and for one that breaks the layout or does not
          * hold together: a result this code does not know, another count,
-         * a head that goes back, or numbers that are not above the head
-         * before, not up to the head after, or not in order.
+         * a head that goes back, numbers that are not above the head
+         * before, not up to the head after, or not in order, or a head
+         * after that is not the number of the last record stored, or the
+         * head before when none was ("Send", point 3). The data app reads
+         * it as the Sync app does: a head after past what was stored would
+         * move its cursor past records it never got.
          */
         fun read(bytes: ByteArray, count: Int): SendAnswer? = try {
             val reader = ByteReader(bytes)
@@ -73,7 +77,7 @@ class SendAnswer internal constructor(val epoch: SyncId, val headBefore: Long, v
                     SendOutcome(result, number)
                 }
                 reader.end()
-                if (before < 0 || after < before) throw LayoutException()
+                if (before < 0 || after < before || after != last) throw LayoutException()
                 SendAnswer(epoch, before, after, outcomes)
             }
         } catch (_: LayoutException) {
@@ -97,8 +101,14 @@ class Page internal constructor(val epoch: SyncId, val since: Long, val through:
          * Reads a page. Returns null for one that breaks its layout or the
          * rules a page keeps by itself: Through is below Since, the numbers
          * do not go up, a number is not above Since or is above Through, a
-         * blob is not 50 to 524,288 bytes, or the blobs pass the byte limit
-         * of a page while there are more than one.
+         * blob is not 50 to 524,288 bytes, the blobs pass the byte limit
+         * of a page while there are more than one, or Through is not the
+         * number of its last record, or Since when it holds none. A cut
+         * page ends at its last record ("Fetch", point 2), and an uncut one
+         * at the head, which is the number of the last record stored
+         * ("Send", point 3). A page that moves past records it does not
+         * hold would make the app skip them, so the data app checks this as
+         * the Sync app does, as if a hostile server had sent the page.
          */
         fun read(bytes: ByteArray): Page? = try {
             val reader = ByteReader(bytes)
@@ -128,6 +138,7 @@ class Page internal constructor(val epoch: SyncId, val since: Long, val through:
                 PageRecord(id, number, reader.bytes(length.toInt()))
             }
             reader.end()
+            if (through != last) throw LayoutException()
             Page(epoch, since, through, more, records)
         } catch (_: LayoutException) {
             null

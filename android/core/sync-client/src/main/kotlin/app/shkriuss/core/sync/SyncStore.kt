@@ -137,6 +137,7 @@ internal object SyncSql {
         "INSERT INTO $SEND (recordId, kind, position) VALUES (?, 1, ?) " +
             "ON CONFLICT (recordId) DO UPDATE SET kind = 1, position = excluded.position"
     const val SEND_COMPARISON = "INSERT INTO $SEND (recordId, kind, position) VALUES (?, 2, ?) ON CONFLICT (recordId) DO NOTHING"
+    const val READ_SEND = "SELECT 1 FROM $SEND WHERE recordId = ?"
     const val UNSEND = "DELETE FROM $SEND WHERE recordId = ?"
     const val UNSEND_KIND = "DELETE FROM $SEND WHERE kind = ?"
     const val COUNT_SEND = "SELECT count(*) FROM $SEND WHERE kind = ?"
@@ -271,6 +272,9 @@ internal class SyncStore(private val connection: PooledConnection) {
         it.bindText(1, id)
         it.bindLong(2, position)
     }
+
+    /** Whether [id] is in **To send**, of either kind. */
+    suspend fun isQueued(id: String): Boolean = exists(SyncSql.READ_SEND, id)
 
     suspend fun unsend(id: String) = run(SyncSql.UNSEND) { it.bindText(1, id) }
 
