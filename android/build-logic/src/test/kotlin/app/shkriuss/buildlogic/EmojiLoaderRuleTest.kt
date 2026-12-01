@@ -57,6 +57,15 @@ class EmojiLoaderRuleTest {
     }
 
     @Test
+    fun theTaskRunsTheRule() {
+        // Through the list of rules the task runs on every merged manifest, not the rule alone.
+        val document = manifest("""<meta-data android:name="$loader" android:value="androidx.startup" />""")
+        val found = CheckApkRulesTask.manifestRuleProblems(document, "notes")
+        assertEquals(1, found.size)
+        assertTrue(found.single(), found.single().startsWith("$loader in the manifest"))
+    }
+
+    @Test
     fun theLoaderWithANamespacePrefixFailsToo() {
         // aapt2 keeps an element's name apart from its namespace, and Android reads only the name.
         val found = problems("""<x:meta-data xmlns:x="urn:example" android:name="$loader" android:value="androidx.startup" />""")

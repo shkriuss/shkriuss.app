@@ -240,12 +240,20 @@ abstract class CheckApkRulesTask : DefaultTask() {
             setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
             setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
         }
-        val document = factory.newDocumentBuilder().parse(manifest)
-        return permissionProblems(document, appName.get()) + securityScreenProblems(document) +
-            upgradeKeyProblems(document) + emojiLoaderProblems(document)
+        return manifestRuleProblems(factory.newDocumentBuilder().parse(manifest), appName.get())
     }
 
     internal companion object {
+        /**
+         * Every rule that reads the merged manifest [document] of the app
+         * [app], as the task runs them: rules 2 to 4 (permissions), 3 (the
+         * emoji loader), 10 (the security screens) and 11 (key sets). The
+         * tests call this too, so a rule that is left out here fails a test.
+         */
+        fun manifestRuleProblems(document: Document, app: String): List<String> =
+            permissionProblems(document, app) + securityScreenProblems(document) +
+                upgradeKeyProblems(document) + emojiLoaderProblems(document)
+
         /** How a dex file starts the name of every class of Google Play services. */
         const val PLAY_SERVICES_DESCRIPTOR = "Lcom/google/android/gms/"
 

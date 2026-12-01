@@ -83,6 +83,14 @@ class UpgradeKeySetRuleTest {
     }
 
     @Test
+    fun theTaskRunsTheRule() {
+        // Through the list of rules the task runs on every merged manifest, not the rule alone.
+        val found = CheckApkRulesTask.manifestRuleProblems(manifest(keySets), "notes")
+        assertEquals(CheckApkRulesTask.upgradeKeyProblems(manifest(keySets)), found)
+        assertEquals(4, found.size)
+    }
+
+    @Test
     fun anElementInAnotherNamespaceFailsToo() {
         // aapt2 keeps an element's name apart from its namespace, and Android reads the name.
         val found = problems("""<x:upgrade-key-set xmlns:x="urn:example" android:name="old" />""")

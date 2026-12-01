@@ -852,7 +852,9 @@ What stops it:
    under "What does not" says what they miss
    ([build.md](../development/build.md)):
    - The APK rules check and the graphics-path check: hard rules 1, 2,
-     3 and 4, and Android's own backup and device transfer off.
+     3 and 4, Android's own backup and device transfer off, the
+     permissions of the security screens on every Android version and
+     phone, and no key sets that would let another key sign an update.
    - The logging check: hard rule 10.
    - The schema and DAO checks: the record rules.
    - The suite check: that every instrumented test runs.

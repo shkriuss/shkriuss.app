@@ -186,6 +186,15 @@ class SecurityScreensRuleTest {
     }
 
     @Test
+    fun theTaskRunsTheRule() {
+        // Through the list of rules the task runs on every merged manifest, not the rule alone. Both
+        // permissions are on Notes' allow list, so the only problem is the capped request.
+        val capped = requests(prompt) + Request("uses-permission", hiding, mapOf("maxSdkVersion" to "35"))
+        val found = CheckApkRulesTask.manifestRuleProblems(manifest(capped, screens), "notes")
+        assertOneProblem("requests $hiding only with android:maxSdkVersion", found)
+    }
+
+    @Test
     fun aCapAtAnyAndroidVersionFails() {
         // Android 15 is the minimum and 17 the newest today. A later Android would not grant the permission.
         listOf("35", "36", "37").forEach { sdk ->
