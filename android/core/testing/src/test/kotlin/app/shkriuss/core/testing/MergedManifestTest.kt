@@ -54,6 +54,32 @@ class MergedManifestTest {
     }
 
     @Test
+    fun everyVariantIsReadByItsName() {
+        val names = listOf("release", "debug", "preview")
+        try {
+            names.forEach { System.setProperty(MergedManifest.VARIANT_PREFIX + it, "/build/$it/AndroidManifest.xml") }
+            assertEquals(
+                mapOf(
+                    "debug" to File("/build/debug/AndroidManifest.xml"),
+                    "preview" to File("/build/preview/AndroidManifest.xml"),
+                    "release" to File("/build/release/AndroidManifest.xml"),
+                ),
+                MergedManifest.byVariant(),
+            )
+            assertEquals(listOf("debug", "preview", "release"), MergedManifest.byVariant().keys.toList())
+        } finally {
+            names.forEach { System.clearProperty(MergedManifest.VARIANT_PREFIX + it) }
+        }
+    }
+
+    @Test
+    fun withoutTheVariantPropertiesTheTestsFailAndSayWhy() {
+        // The unit tests of a library module are not given the merged manifests of an app.
+        val failure = assertThrows(AssertionError::class.java) { MergedManifest.byVariant() }
+        assertEquals(true, failure.message.orEmpty().contains("No system property starts with shkriuss.mergedManifest."))
+    }
+
+    @Test
     fun withoutThePropertyOfTheBuildTheCheckFailsAndSaysWhy() {
         // The unit tests of a library module are not given a merged manifest of an app.
         val failure = assertThrows(AssertionError::class.java) { MergedManifest.activities() }

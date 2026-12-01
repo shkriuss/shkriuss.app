@@ -6,6 +6,8 @@ import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import org.w3c.dom.Element
 
 /**
@@ -19,18 +21,35 @@ import org.w3c.dom.Element
  * The APK rules check fails an APK with any permission that is not on
  * Sync's allow list too. This test also checks which parts are exported,
  * so a library that adds another fails here first.
+ *
+ * Each test runs on the merged manifest of every variant, debug, preview
+ * and release. The unit tests run for debug only, and a manifest of the
+ * release or preview build type could change what ships.
  */
-class SyncManifestTest {
+@RunWith(Parameterized::class)
+class SyncManifestTest(private val variant: String) {
     private val manifest: Element = DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = true
         setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
         setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-    }.newDocumentBuilder().parse(File(System.getProperty(MergedManifest.PROPERTY)!!)).documentElement
+    }.newDocumentBuilder().parse(MergedManifest.byVariant().getValue(variant)).documentElement
 
     private fun elements(tag: String): List<Element> =
         manifest.getElementsByTagName(tag).let { nodes -> List(nodes.length) { nodes.item(it) as Element } }
 
     private fun Element.android(name: String): String = getAttributeNS(ANDROID, name)
+
+    /** The variant's application ID: `app.shkriuss.sync`, with `.preview` for the preview. */
+    private val applicationId: String get() = manifest.getAttribute("package")
+
+    @Test
+    fun everyVariantIsChecked() {
+        assertEquals(listOf("debug", "preview", "release"), MergedManifest.byVariant().keys.toList())
+        assertEquals("app.shkriuss.sync" + if (variant == "preview") ".preview" else "", applicationId)
+        // Debug and release have the same application ID. Only debug is debuggable, so this tells release from
+        // debug: the [release] tests fail if they were given the debug manifest.
+        assertEquals("debuggable", if (variant == "debug") "true" else "", elements("application").single().android("debuggable"))
+    }
 
     @Test
     fun syncHoldsTheNetworkAndTheTwoThatJobSchedulerNeedsAndNoOther() {
@@ -63,7 +82,7 @@ class SyncManifestTest {
         assertEquals(3, exported.size)
 
         val provider = elements("provider").single { it.android("name") == COURIER_PROVIDER }
-        assertEquals("app.shkriuss.sync.courier", provider.android("authorities"))
+        assertEquals("$applicationId.courier", provider.android("authorities"))
         listOf("permission", "readPermission", "writePermission", "grantUriPermissions").forEach {
             assertEquals("$it: its own check is the gate", "", provider.android(it))
         }
@@ -122,7 +141,12 @@ class SyncManifestTest {
         )
     }
 
-    private companion object {
+    companion object {
+        /** The variants whose merged manifests the build gives the tests: debug, preview and release. */
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun variants(): List<String> = MergedManifest.byVariant().keys.toList()
+
         const val ANDROID = "http://schemas.android.com/apk/res/android"
         const val TOOLS = "http://schemas.android.com/tools"
         const val COURIER_PROVIDER = "app.shkriuss.feature.sync.SyncCourierProvider"

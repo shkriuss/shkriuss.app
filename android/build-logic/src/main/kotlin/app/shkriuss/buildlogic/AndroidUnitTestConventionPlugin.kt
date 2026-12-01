@@ -9,8 +9,11 @@ import org.gradle.api.Project
 import org.gradle.api.file.FileCollection
 import org.gradle.api.file.RegularFile
 import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.testing.Test
@@ -26,7 +29,9 @@ import org.gradle.process.CommandLineArgumentProvider
  *
  * - Tests run for the debug build type only. The release and preview build
  *   types compile the same Kotlin code, and R8 does not run for unit tests,
- *   so running the tests again for them would test nothing new.
+ *   so running the tests again for them would test nothing new. The
+ *   merged manifest is the exception: the manifest tests read it for every
+ *   variant (below).
  * - Robolectric runs offline. Gradle downloads its Android image like any
  *   other dependency, so dependency verification checks the file.
  *   Robolectric's own downloader would skip that check.
@@ -35,6 +40,10 @@ import org.gradle.process.CommandLineArgumentProvider
  *   [MergedManifestArgument.PROPERTY]. The check that every screen is
  *   behind the app lock reads its activities there
  *   (docs/development/build.md, "Shared test helpers").
+ * - They also get the merged manifest of every variant, debug, preview and
+ *   release, one system property each ([MergedManifestsArgument]). The
+ *   tests run for debug only, so an app's manifest test reads these to
+ *   check the manifests that ship as well.
  */
 class AndroidUnitTestConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
@@ -85,16 +94,24 @@ class AndroidUnitTestConventionPlugin : Plugin<Project> {
 
     /**
      * Each unit test task of an app learns where the merged manifest of the
-     * variant it tests is. Robolectric's package manager is no substitute:
-     * it also lists the screens of the test libraries.
+     * variant it tests is, and where the merged manifest of every variant
+     * is. Robolectric's package manager is no substitute: it also lists the
+     * screens of the test libraries.
+     *
+     * Why every variant: the unit tests run for debug only, but a release
+     * or preview manifest can differ, for example through a manifest of its
+     * own build type. The manifest tests read all three.
      */
     private fun Project.giveAppTestsTheMergedManifest() {
         pluginManager.withPlugin("com.android.application") {
+            val everyVariant = objects.mapProperty(String::class.java, RegularFile::class.java)
             extensions.configure<ApplicationAndroidComponentsExtension> {
                 onVariants(selector().all()) { variant ->
                     val manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+                    everyVariant.put(variant.name, manifest)
                     variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.configureTestTask { task ->
                         task.jvmArgumentProviders.add(MergedManifestArgument(manifest))
+                        task.jvmArgumentProviders.add(MergedManifestsArgument(everyVariant))
                     }
                 }
             }
@@ -159,3 +176,44 @@ internal class MergedManifestArgument(
         const val PROPERTY = "shkriuss.mergedManifest"
     }
 }
+
+/**
+ * Gives an app's unit tests the merged manifest of every variant, each in
+ * the system property [PREFIX] followed by the variant's name, such as
+ * `shkriuss.mergedManifest.release`. `MergedManifest.byVariant()` of
+ * core/testing reads them.
+ */
+internal class MergedManifestsArgument(
+    @get:Internal
+    val everyVariant: Provider<Map<String, RegularFile>>,
+) : CommandLineArgumentProvider {
+    /**
+     * Each variant's name with its own manifest, one input each, sorted by
+     * name. So the tests run again when a variant is added or renamed, and
+     * when one variant's manifest takes on another's content. A single
+     * file collection of the three would miss that: it sees three files
+     * named `AndroidManifest.xml`, and the same contents in any order.
+     */
+    @get:Nested
+    val variants: List<VariantManifest>
+        get() = everyVariant.get().keys.sorted().map { name ->
+            VariantManifest(name, everyVariant.map { it.getValue(name) })
+        }
+
+    override fun asArguments(): Iterable<String> =
+        everyVariant.get().map { (name, manifest) -> "-D$PREFIX$name=${manifest.asFile.absolutePath}" }
+
+    companion object {
+        /** How the name of each system property starts. */
+        const val PREFIX = "shkriuss.mergedManifest."
+    }
+}
+
+/** One variant's name and its merged manifest, as inputs of a unit-test task. */
+internal class VariantManifest(
+    @get:Input
+    val name: String,
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    val manifest: Provider<RegularFile>,
+)
