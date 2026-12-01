@@ -1309,6 +1309,12 @@ The unit tests run for debug only, so otherwise a manifest of the release
 or preview build type could change what ships, such as which parts
 another app can reach, and no test would fail.
 
+Each variant's name and its manifest are an input pair of the test
+task. So the tests run again when one variant's manifest takes on
+another's content, for example when the release and preview build types
+trade their application ID suffix. `MergedManifestsArgumentTest` in
+`build-logic` shows the pairs.
+
 Why the helper lives in `core/testing`:
 
 - It must never reach an app. `core/testing` is already kept out of

@@ -13,6 +13,7 @@ import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.Nested
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.testing.Test
@@ -104,14 +105,13 @@ class AndroidUnitTestConventionPlugin : Plugin<Project> {
     private fun Project.giveAppTestsTheMergedManifest() {
         pluginManager.withPlugin("com.android.application") {
             val everyVariant = objects.mapProperty(String::class.java, RegularFile::class.java)
-            val everyVariantFiles = files(everyVariant.map { it.values })
             extensions.configure<ApplicationAndroidComponentsExtension> {
                 onVariants(selector().all()) { variant ->
                     val manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
                     everyVariant.put(variant.name, manifest)
                     variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.configureTestTask { task ->
                         task.jvmArgumentProviders.add(MergedManifestArgument(manifest))
-                        task.jvmArgumentProviders.add(MergedManifestsArgument(everyVariant, everyVariantFiles))
+                        task.jvmArgumentProviders.add(MergedManifestsArgument(everyVariant))
                     }
                 }
             }
@@ -186,13 +186,19 @@ internal class MergedManifestArgument(
 internal class MergedManifestsArgument(
     @get:Internal
     val everyVariant: Provider<Map<String, RegularFile>>,
-    @get:InputFiles
-    @get:PathSensitive(PathSensitivity.RELATIVE)
-    val files: FileCollection,
 ) : CommandLineArgumentProvider {
-    /** The variants' names, so that a new or renamed variant runs the tests again. */
-    @get:Input
-    val names: Provider<List<String>> get() = everyVariant.map { it.keys.sorted() }
+    /**
+     * Each variant's name with its own manifest, one input each, sorted by
+     * name. So the tests run again when a variant is added or renamed, and
+     * when one variant's manifest takes on another's content. A single
+     * file collection of the three would miss that: it sees three files
+     * named `AndroidManifest.xml`, and the same contents in any order.
+     */
+    @get:Nested
+    val variants: List<VariantManifest>
+        get() = everyVariant.get().keys.sorted().map { name ->
+            VariantManifest(name, everyVariant.map { it.getValue(name) })
+        }
 
     override fun asArguments(): Iterable<String> =
         everyVariant.get().map { (name, manifest) -> "-D$PREFIX$name=${manifest.asFile.absolutePath}" }
@@ -202,3 +208,12 @@ internal class MergedManifestsArgument(
         const val PREFIX = "shkriuss.mergedManifest."
     }
 }
+
+/** One variant's name and its merged manifest, as inputs of a unit-test task. */
+internal class VariantManifest(
+    @get:Input
+    val name: String,
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    val manifest: Provider<RegularFile>,
+)
