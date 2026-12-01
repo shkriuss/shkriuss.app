@@ -1942,7 +1942,9 @@ runs one (owner's decision).
   that version list on every pull request
   ([ci.md](ci.md#job-gradle-wrapper)). Each line of
   `gradle-wrapper.properties` must have a plain form that Java's
-  `Properties` reads the same way as the check, with each key once. The
+  `Properties` reads the same way as the check, with each key once. Only
+  the keys the wrapper task writes are allowed, and Gradle must stay in
+  Gradle's own home folder (`GRADLE_USER_HOME`, `wrapper/dists`). The
   jar must be the one of the
   version named in `distributionUrl`. The wrapper task writes the jar of
   the Gradle that runs it, so after changing the version, run the wrapper

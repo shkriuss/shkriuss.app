@@ -111,8 +111,14 @@ It runs no project code. It checks that:
    starts with `#` at the left edge, or `key=value`: a key of letters and
    digits, then a value with no space and no `\` except in `\:`. Only
    printable ASCII, and each key once. Otherwise an indented second
-   `distributionUrl` could name another download. The step first checks
-   itself on samples that must fail.
+   `distributionUrl` could name another download. Only the keys that
+   Gradle's wrapper task writes are allowed. The four that say where the
+   wrapper keeps Gradle must be as it writes them:
+   `distributionBase=GRADLE_USER_HOME`, `distributionPath=wrapper/dists`,
+   `zipStoreBase=GRADLE_USER_HOME` and `zipStorePath=wrapper/dists`. With
+   `PROJECT` and a committed `.ok` marker, the wrapper would run a Gradle
+   from the repository, with no download and no checksum. The step first
+   checks itself on samples that must fail.
 3. `distributionUrl` is a `-bin.zip` release on `services.gradle.org`.
 4. That release is in Gradle's list of releases
    (`https://services.gradle.org/versions/all`), final and not broken.
@@ -255,19 +261,30 @@ when:
    so Gradle checks each POM and module file;
    `<verify-signatures>true</verify-signatures>`, so it checks
    signatures; and `<key-servers enabled="false"/>`, so it asks no key
-   server for a key;
+   server for a key. Each `verify-` element must hold `true` as one piece
+   of text, with no comment, CDATA, character reference or processing
+   instruction in it, and no prefix on any of the three names. Gradle
+   reads each piece of text on its own and keeps the last, and it skips a
+   name with a prefix;
 2. a `gradle.properties` file anywhere in the repository names
    `org.gradle.dependency.verification`, in a key or a value, with any
    value but `strict`. With `lenient`, a file that fails would only
    warn; with `off`, nothing is checked. `android/gradle.properties` is
    not owner-only, so this check is what stops such a line.
 
-It runs no project code. Python's standard library reads the XML file.
-A short Java program, run from its source with the JDK of the job, reads
-each `gradle.properties` file with Java's `Properties`, as Gradle does.
-So a key written with an escape, such as
-`org.gradle.dependency\u002everification`, or split over two lines, is
-found too. Each part first checks itself on samples that must fail.
+It runs no project code. Two short Java programs, run from their source
+with the JDK of the job, read the files as Gradle does. One reads the
+XML file with the JDK's SAX parser, set as Gradle's own reader sets it:
+no namespaces, each element by its name as written. The other reads each
+`gradle.properties` file with Java's `Properties`. So a key written with
+an escape, such as `org.gradle.dependency\u002everification`, or split
+over two lines, is found too. Each part first checks itself on samples
+that must fail.
+
+It does not cover the build itself. A build file or a convention plugin
+can turn verification off with `disableDependencyVerification()`, and
+`android/gradlew` could pass `--dependency-verification=off` to Gradle.
+Neither is owner-only (Open).
 
 The job takes about ten minutes.
 
