@@ -35,7 +35,8 @@ import org.w3c.dom.Element
  * - ADR 0033, point 5: an app whose merged manifest declares a screen of
  *   `core/security` requests both `USE_BIOMETRIC` and
  *   `HIDE_OVERLAY_WINDOWS`, on every Android version and phone, with
- *   none of [NOT_ALWAYS_REQUESTED] ([securityScreenProblems]). Without the second
+ *   none of [NOT_ALWAYS_REQUESTED] and [NOT_ALWAYS_REQUESTED_CHILDREN]
+ *   ([securityScreenProblems]). Without the second
  *   one a screen still starts, but hides no other app's window.
  * - No key sets for updates: the merged manifest has no `<key-sets>`,
  *   `<key-set>`, `<public-key>` or `<upgrade-key-set>`
@@ -708,6 +709,13 @@ abstract class CheckApkRulesTask : DefaultTask() {
          */
         val NOT_ALWAYS_REQUESTED = listOf("maxSdkVersion", "minSdkVersion", "requiredFeature", "requiredNotFeature")
 
+        /**
+         * The child elements of `<uses-permission>` with which Android requests
+         * the permission only on phones that have, or lack, a feature, as the
+         * SDK's `attrs_manifest.xml` says.
+         */
+        val NOT_ALWAYS_REQUESTED_CHILDREN = listOf("required-feature", "required-not-feature")
+
         /** What a screen of `core/security` needs: the system prompt (ADR 0031) and hiding other apps' windows (ADR 0033). */
         val SECURITY_SCREEN_PERMISSIONS = listOf(
             "android.permission.USE_BIOMETRIC",
@@ -719,14 +727,15 @@ abstract class CheckApkRulesTask : DefaultTask() {
          * declares a screen of `core/security`, an `<activity>` whose name
          * starts with [SECURITY_SCREEN_PREFIX], requests both
          * [SECURITY_SCREEN_PERMISSIONS] with `<uses-permission>`, with none
-         * of [NOT_ALWAYS_REQUESTED]. One problem for each permission that is
+         * of [NOT_ALWAYS_REQUESTED] and none of [NOT_ALWAYS_REQUESTED_CHILDREN]
+         * ([limitOf]). One problem for each permission that is
          * missing, or requested only on some phones. An app with no such
          * screen needs neither: Catalog removes the screens and the
          * permissions.
          *
          * Why: without `HIDE_OVERLAY_WINDOWS` a screen still starts and only
          * stops hiding other apps' windows, so nothing else would notice. A
-         * request with one of [NOT_ALWAYS_REQUESTED] is, on some Android
+         * request with one of them is, on some Android
          * versions or phones, as if the manifest did not request the
          * permission at all, so it fails the same way there. The owner asked
          * for this rule in step 2.5, and for those requests not to count.
@@ -734,22 +743,29 @@ abstract class CheckApkRulesTask : DefaultTask() {
         fun securityScreenProblems(document: Document): List<String> {
             val screens = namesOf(document, "activity").filter { it.startsWith(SECURITY_SCREEN_PREFIX) }
             if (screens.isEmpty()) return emptyList()
-            val (limited, always) = elementsOf(document, "uses-permission")
-                .partition { request -> NOT_ALWAYS_REQUESTED.any { request.hasAttributeNS(ANDROID_NAMESPACE, it) } }
-            val requested = always.map { it.getAttributeNS(ANDROID_NAMESPACE, "name") }
-            val limits = limited.associate { request ->
-                request.getAttributeNS(ANDROID_NAMESPACE, "name") to
-                    NOT_ALWAYS_REQUESTED.first { request.hasAttributeNS(ANDROID_NAMESPACE, it) }
-            }
+            val requests = elementsOf(document, "uses-permission").map { it.getAttributeNS(ANDROID_NAMESPACE, "name") to limitOf(it) }
+            val requested = requests.filter { (_, limit) -> limit == null }.map { (name, _) -> name }
+            val limits = requests.mapNotNull { (name, limit) -> limit?.let { name to it } }.toMap()
             val named = screens.first() + if (screens.size > 1) " and ${screens.size - 1} more" else ""
             return SECURITY_SCREEN_PERMISSIONS.filter { it !in requested }.map { permission ->
-                val found = limits[permission]?.let { attribute ->
-                    "requests $permission only with android:$attribute, so some Android versions or phones do not grant it"
+                val found = limits[permission]?.let { limit ->
+                    "requests $permission only with $limit, so some Android versions or phones do not grant it"
                 } ?: "no <uses-permission> $permission"
                 "<activity> $named of core/security in the manifest, but $found " +
                     "(ADR 0033: an app with a screen of core/security requests USE_BIOMETRIC and HIDE_OVERLAY_WINDOWS)"
             }
         }
+
+        /**
+         * What makes Android request the permission of [request] only on
+         * some versions or phones: the first of [NOT_ALWAYS_REQUESTED] it
+         * has, as `android:name`, or the first of
+         * [NOT_ALWAYS_REQUESTED_CHILDREN] it holds, in any namespace, as
+         * `<name>`. Null for a request on every version and phone.
+         */
+        private fun limitOf(request: Element): String? =
+            NOT_ALWAYS_REQUESTED.firstOrNull { request.hasAttributeNS(ANDROID_NAMESPACE, it) }?.let { "android:$it" }
+                ?: NOT_ALWAYS_REQUESTED_CHILDREN.firstOrNull { request.getElementsByTagNameNS("*", it).length > 0 }?.let { "<$it>" }
 
         /** The elements of a manifest that name the keys Android accepts for an app's later updates, as aapt2 knows them. */
         val UPGRADE_KEY_ELEMENTS = listOf("key-sets", "key-set", "public-key", "upgrade-key-set")

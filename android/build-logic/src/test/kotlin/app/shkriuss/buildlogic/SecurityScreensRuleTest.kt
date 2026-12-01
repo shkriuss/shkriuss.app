@@ -39,14 +39,15 @@ class SecurityScreensRuleTest {
     private val hiding = "android.permission.HIDE_OVERLAY_WINDOWS"
 
     /**
-     * One permission element of a manifest: its tag, its name, more attributes of the Android namespace, and a
-     * namespace prefix for the tag, if any.
+     * One permission element of a manifest: its tag, its name, more attributes of the Android namespace, a
+     * namespace prefix for the tag, if any, and child elements, as XML.
      */
     private data class Request(
         val tag: String,
         val name: String,
         val attributes: Map<String, String> = emptyMap(),
         val prefixed: Boolean = false,
+        val children: List<String> = emptyList(),
     )
 
     /** An element [tag], in another namespace if [prefixed]. Android reads its name without the namespace. */
@@ -54,9 +55,10 @@ class SecurityScreensRuleTest {
 
     /** A merged manifest with one element per entry of [permissions], the screens [activities] and [prefixedActivities]. */
     private fun manifest(permissions: List<Request>, activities: List<String>, prefixedActivities: List<String> = emptyList()): Document {
-        val requested = permissions.joinToString("\n") { (tag, name, attributes, prefixed) ->
+        val requested = permissions.joinToString("\n") { (tag, name, attributes, prefixed, children) ->
             val more = attributes.entries.joinToString("") { (key, value) -> """ android:$key="$value"""" }
-            """    ${startTag(tag, prefixed)} android:name="$name"$more />"""
+            val start = """    ${startTag(tag, prefixed)} android:name="$name"$more"""
+            if (children.isEmpty()) "$start />" else "$start>${children.joinToString("")}</${if (prefixed) "x:" else ""}$tag>"
         }
         val declared = activities.map { it to false }.plus(prefixedActivities.map { it to true })
             .joinToString("\n") { (name, prefixed) -> """        ${startTag("activity", prefixed)} android:name="$name" android:exported="false" />""" }
@@ -164,6 +166,21 @@ class SecurityScreensRuleTest {
             listOf(prompt to hiding, hiding to prompt).forEach { (limited, other) ->
                 val found = problems(requests(other) + Request("uses-permission", limited, mapOf(attribute to value)), screens)
                 assertOneProblem("requests $limited only with android:$attribute", found)
+            }
+        }
+    }
+
+    @Test
+    fun aPermissionWithAFeatureConditionInsideDoesNotCount() {
+        // Each child as written, and one in another namespace: Android reads the child's name without it.
+        listOf(
+            "<required-feature>" to """<required-feature android:name="android.hardware.nonexistent" />""",
+            "<required-not-feature>" to """<required-not-feature android:name="android.hardware.touchscreen" />""",
+            "<required-feature>" to """<x:required-feature xmlns:x="urn:example" android:name="android.hardware.nonexistent" />""",
+        ).forEach { (element, child) ->
+            listOf(prompt to hiding, hiding to prompt).forEach { (limited, other) ->
+                val found = problems(requests(other) + Request("uses-permission", limited, children = listOf(child)), screens)
+                assertOneProblem("requests $limited only with $element", found)
             }
         }
     }
