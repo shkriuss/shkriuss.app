@@ -582,9 +582,14 @@ if all of this holds:
 3. the numbers of its records go up, and each is above Since and not
    above Through;
 4. its blobs are together at most 524,288 bytes, the largest byte limit
-   that `info` may name, or it holds one record alone.
+   that `info` may name, or it holds one record alone;
+5. Through is the number of its last record, or Since when it holds
+   none. A cut page ends at its last record, and an uncut one at the
+   head, which is the number of the last record stored. A page that
+   moved past records it does not hold would make the app skip them.
 
-Any other page is dropped, and nothing is written.
+Any other page is dropped, and nothing is written. The Sync app checks
+the same before it hands a page on.
 
 ### What the Sync app answers
 
@@ -1397,7 +1402,10 @@ the records it stands for can never be apart
 The batch's records, its cursor and Known come from that one
 transaction.
 
-`exported` then, in one transaction, for the batch its token names:
+`exported` takes an answer only if its head after is the number of the
+last record it stored, or the head before when it stored none, as the
+Sync app checks too. Any other answer is ignored. `exported` then, in
+one transaction, for the batch its token names:
 
 1. takes each stored record out of **To send**, and keeps the number
    of a file's deleted record. After a result `04` the file's stream
@@ -1649,7 +1657,10 @@ cursor still moves past it.
 
 1. `streams` lists the streams the app wants sent: the streams of
    file records that are not deleted, that are on the phone, and that
-   the server is not known to have.
+   the server is not known to have. It lists them only while the app
+   sends records: while P, S and C are the same and nothing stopped it
+   ([A new recovery key](#a-new-recovery-key)). Fetching and deleting
+   go on.
 2. For those the Sync app asks the server which chunks it has
    ([`files/have`](#fileshave-filesfetch-filesdelete)). It reads each
    stream through `readStream`, cuts it, and sends the chunks the
@@ -1713,7 +1724,10 @@ cursor still moves past it.
 1. A device asks the server to delete a file's chunks only when its
    own batch stored the file's deleted record there, wiped where the
    app wipes. The app then lists the file in `streams` as "to
-   delete", with the number that record got. The Sync app calls
+   delete", with the number that record got. If the answer to that
+   batch was lost, the record is still in **To send** when a page
+   brings the same record back: the app then takes the number from
+   the page. The Sync app calls
    `files/delete`. After the answer `00` or `01` for a file it calls
    `streamDeleted`. After `02`, or with no answer, it asks again at
    a later run. Taking a version of the file's record that is not

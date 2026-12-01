@@ -75,6 +75,24 @@ class SendRulesTest : SyncTest() {
     }
 
     @Test
+    fun anAnswerWhoseHeadAfterIsNotTheLastStoredNumberIsIgnored() = runBlocking {
+        val phone = device("phone")
+        phone.addItem("Milk")
+        val batch = phone.client.export(phone.call(), ExportRequest(false, 100, server.mostBytes)) as ExportResult.Batch
+        val answer = server.send(LISTS.value, phone.deviceId, batch.bytes.copyOfRange(17, batch.bytes.size))
+        val before = phone.status()
+
+        // A head after five past the record the batch stored would move the cursor past records the app never got.
+        val head = ByteReader(answer, 1 + 16 + 8).i64()
+        val past = answer.copyOf().also { ByteWriter().i64(head + 5).toByteArray().copyInto(it, 1 + 16 + 8) }
+        assertEquals(ExportedResult.IGNORED, phone.client.exported(phone.call(), batch.token, past))
+        val after = phone.status()
+        assertEquals(before.cursor, after.cursor)
+        assertEquals(before.known, after.known)
+        assertTrue("still to send", after.hasOrdinaryChanges)
+    }
+
+    @Test
     fun theCursorMovesToTheHeadAfterABatchOnlyIfNothingElseLayBetween() = runBlocking {
         val phone = device("phone")
         val tablet = device("tablet")

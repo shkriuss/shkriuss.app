@@ -317,12 +317,9 @@ internal object ServerLayouts {
     /** The page of a fetch: the whole answer, which [Page.read] reads from its byte `00` on. */
     fun page(bytes: ByteArray): ServerAnswer<FetchedPage> {
         if (bytes.isNotEmpty() && bytes[0].toInt() == DONE) {
-            // Every page ends at its last record. A cut page's Through is that record's number ("Fetch", point 2). An
-            // uncut page holds every record above Since, and its Through is the head, which is always the number of
-            // the last record stored ("Send", point 3). So it is that of its last record too, or Since when it holds
-            // none. A page that moves past records it does not hold would make the app skip them.
-            return Page.read(bytes)?.takeIf { it.through == (it.records.lastOrNull()?.number ?: it.since) }
-                ?.let { ServerAnswer.Done(FetchedPage(bytes, it)) } ?: ServerAnswer.Broken
+            // The data app's own reader: it also checks that the page ends at its last record, so that no page moves past
+            // records it does not hold.
+            return Page.read(bytes)?.let { ServerAnswer.Done(FetchedPage(bytes, it)) } ?: ServerAnswer.Broken
         }
         return answer(bytes) { null }
     }
@@ -330,10 +327,8 @@ internal object ServerLayouts {
     /** The answer to a batch of [count] records: the whole answer, which [SendAnswer.read] reads from its byte `00` on. */
     fun sent(bytes: ByteArray, count: Int): ServerAnswer<SentBatch> {
         if (bytes.isNotEmpty() && bytes[0].toInt() == DONE) {
-            // The head after is the number of the last record stored, or the head before when none was ("Send", point 3).
-            return SendAnswer.read(bytes, count)
-                ?.takeIf { answer -> answer.headAfter == (answer.outcomes.lastOrNull { it.result.hasNumber }?.number ?: answer.headBefore) }
-                ?.let { ServerAnswer.Done(SentBatch(bytes, it)) } ?: ServerAnswer.Broken
+            // The data app's own reader: it also checks that the head after is the number of the last record stored.
+            return SendAnswer.read(bytes, count)?.let { ServerAnswer.Done(SentBatch(bytes, it)) } ?: ServerAnswer.Broken
         }
         return answer(bytes) { null }
     }
