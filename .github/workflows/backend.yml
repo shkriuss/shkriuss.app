@@ -88,7 +88,6 @@ jobs:
     # use it (docs/development/backend.md#set-up-cloudflare).
     environment:
       name: cloudflare
-      url: ${{ steps.deploy.outputs.url }}
     # Deploys wait for each other and are never cancelled half-way.
     concurrency:
       group: backend-deploy
@@ -214,6 +213,9 @@ jobs:
       # - Wrangler uploads the Worker that was compared above, unchanged,
       #   with the configuration of the step before: no routes, no custom
       #   domains.
+      # - The server's address never goes into the log, the summary or the
+      #   deployment: the repository is public. Wrangler's output hides it,
+      #   it is masked, and the next step reads it from a private file.
       - name: Deploy to the Cloudflare Worker
         id: deploy
         if: steps.settings.outputs.ready == 'true'
@@ -226,6 +228,25 @@ jobs:
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
         run: |
           set -u
+          # Takes every workers.dev address out of what it reads, with or
+          # without https://, so that no line of the log names the server.
+          hide_addresses() {
+            sed -E 's#(https?://)?[A-Za-z0-9.-]+\.workers\.dev[^[:space:]]*#(the workers.dev address)#g'
+          }
+
+          # The self-test of hide_addresses. Each sample must come out as
+          # the text after it, or the step stops before it reaches Cloudflare.
+          expect_hidden() {
+            if [ "$(printf '%s\n' "$1" | hide_addresses)" != "$2" ]; then
+              echo "::error::The self-test of this step fails: the sample \"$1\" does not come out as \"$2\"."
+              exit 1
+            fi
+          }
+          expect_hidden "  https://sync.example.workers.dev" "  (the workers.dev address)"
+          expect_hidden "http://sync.example.workers.dev/v1/info (1 sec)" "(the workers.dev address) (1 sec)"
+          expect_hidden "sync.example.workers.dev did not answer" "(the workers.dev address) did not answer"
+          expect_hidden "Your workers.dev subdomain" "Your workers.dev subdomain"
+
           # The Worker's name, from wrangler.jsonc. Exactly one such line.
           mapfile -t names < <(sed -n 's/^  "name": "\([a-z0-9-]*\)",$/\1/p' wrangler.jsonc)
           if [ "${#names[@]}" -ne 1 ] || ! [[ "${names[0]}" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
@@ -264,17 +285,35 @@ jobs:
           echo "The Worker $worker exists."
 
           # 2. Upload the compared Worker as a new version, and deploy it.
-          "$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy index.js --no-bundle --config wrangler.jsonc
+          #    What Wrangler prints waits in a private file until its
+          #    report has been read and the address masked.
+          log="$RUNNER_TEMP/wrangler-log"
+          trap 'rm -f "$auth" "$answer" "$log"' EXIT
+          deployed=true
+          (umask 077 && "$RUNNER_TEMP/tools/node_modules/.bin/wrangler" deploy index.js --no-bundle --config wrangler.jsonc > "$log" 2>&1) \
+            || deployed=false
 
           # 3. What Wrangler reports: the same Worker, a new version, and
-          #    its workers.dev address.
+          #    its workers.dev address, which only the next step reads.
+          #    The host is masked first, so that the log shows *** also
+          #    where Wrangler or a later message names it without https://.
+          #    Then what Wrangler printed is shown, without any workers.dev
+          #    address, also in a deploy that failed and reported none.
           mapfile -t deployment < <(jq -rs --arg name "$worker" '
             [.[] | select(.type == "deploy" and .worker_name == $name)] | last
             | if . == null then empty else
                 (.worker_tag // ""), (.version_id // ""),
                 ([.targets[]? | strings | select(endswith(".workers.dev"))] | first // "")
               end
-          ' "$WRANGLER_OUTPUT_FILE_PATH")
+          ' "$WRANGLER_OUTPUT_FILE_PATH" 2> /dev/null)
+          if [ "${#deployment[@]}" -eq 3 ] && [[ "${deployment[2]}" =~ ^https://[a-z0-9.-]+\.workers\.dev$ ]]; then
+            echo "::add-mask::${deployment[2]#https://}"
+          fi
+          hide_addresses < "$log"
+          if [ "$deployed" != true ]; then
+            echo "::error::Wrangler could not deploy the Worker $worker. Its message is above."
+            exit 1
+          fi
           if [ "${#deployment[@]}" -ne 3 ] || [ "${deployment[0]}" != "$tag" ]; then
             echo "::error::Wrangler did not report a deploy to the existing Worker $worker."
             exit 1
@@ -287,49 +326,46 @@ jobs:
             echo "::error::Wrangler did not report the workers.dev address of $worker."
             exit 1
           fi
-          {
-            echo "url=${deployment[2]}"
-            echo "version=${deployment[1]}"
-          } >> "$GITHUB_OUTPUT"
-          echo "Deployed version ${deployment[1]} of $worker to ${deployment[2]}."
+          (umask 077 && printf '%s\n' "${deployment[2]}" > "$RUNNER_TEMP/server-address")
+          echo "version=${deployment[1]}" >> "$GITHUB_OUTPUT"
+          echo "Deployed version ${deployment[1]} of $worker."
 
       # No secrets. Asks the live server for info until it answers as this
       # version of the server does: HTTP 200, the answer byte 00, versions
-      # 1 to 1, and 40 bytes in all.
+      # 1 to 1, a known state, and 40 bytes in all. It names neither the
+      # server's address nor its state.
       - name: Check the live server
         if: steps.settings.outputs.ready == 'true'
         env:
-          SERVER_URL: ${{ steps.deploy.outputs.url }}
           VERSION: ${{ steps.deploy.outputs.version }}
         run: |
           set -u
+          server="$(cat "$RUNNER_TEMP/server-address")"
+          echo "::add-mask::${server#https://}"
           body="$RUNNER_TEMP/info"
           # workers.dev turns away clients that send a default library
           # User-Agent, so this check names itself.
           agent="shkriuss-backend-check/1 (+$GITHUB_SERVER_URL/$GITHUB_REPOSITORY)"
           for attempt in $(seq 1 12); do
-            status="$(curl -sS --max-time 30 -A "$agent" -o "$body" -w '%{http_code}' "$SERVER_URL/v1/info" || true)"
+            status="$(curl -sS --max-time 30 -A "$agent" -o "$body" -w '%{http_code}' "$server/v1/info" || true)"
             start="$(head -c 3 "$body" 2> /dev/null | od -An -tx1 | tr -d ' \n')"
             if [ "$status" = 200 ] && [ "$start" = 000101 ] && [ "$(wc -c < "$body")" = 40 ]; then
               state="$(od -An -tu1 -j 27 -N 1 "$body" | tr -d ' ')"
               case "$state" in
-                0) said="no account yet" ;;
-                1) said="in use" ;;
-                2) said="closed" ;;
+                0 | 1 | 2) ;;
                 *) echo "::error::The live server named an unknown state."; exit 1 ;;
               esac
               {
                 echo "### Deployed the sync server"
                 echo
-                echo "- Address: $SERVER_URL"
                 echo "- Version of the Worker: $VERSION"
-                echo "- The server answers info: $said."
+                echo "- The live server answers info as this version does."
               } >> "$GITHUB_STEP_SUMMARY"
-              echo "The live server answers info: $said."
+              echo "The live server answers info as this version does."
               exit 0
             fi
             echo "Attempt $attempt: HTTP $status. Trying again in 10 seconds."
             sleep 10
           done
-          echo "::error::$SERVER_URL/v1/info did not answer as the sync server within two minutes."
+          echo "::error::The live server did not answer info as the sync server within two minutes."
           exit 1

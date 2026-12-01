@@ -83,6 +83,29 @@ test("without a SETUP_CODE no setup code is right", () =>
     { setupCode: null },
   ));
 
+test("a saved setup code that was cut short takes no code, not even its own few characters", () =>
+  withServer(
+    async (server) => {
+      const { id } = await server.info();
+      const answer = await join(server, id, newAccount(), await newDevice(), { code: ascii("ABCDE") });
+      assert.deepEqual([...answer.bytes], [WRONG_CODE]);
+      assert.equal((await server.info()).state, 0x00, "the server stays empty");
+    },
+    { setupCode: "ABCDE" },
+  ));
+
+test("a saved setup code with a letter outside the code alphabet takes no code", () =>
+  withServer(
+    async (server) => {
+      const { id } = await server.info();
+      const saved = "ABCDEFGHIJKLMNPQRSTUVWXYZ2";
+      assert.equal(saved.length, 26);
+      const answer = await join(server, id, newAccount(), await newDevice(), { code: ascii(saved) });
+      assert.deepEqual([...answer.bytes], [WRONG_CODE]);
+    },
+    { setupCode: "ABCDEFGHIJKLMNPQRSTUVWXYZ2" },
+  ));
+
 test("the saved setup code may have spaces around it", () =>
   withServer(
     async (server) => {

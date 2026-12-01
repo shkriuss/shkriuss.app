@@ -13,6 +13,7 @@ import {
   DEVICE_CODE_TRIES,
   SEALED_NAME_MAX,
   SEALED_NAME_MIN,
+  SETUP_CODE_LENGTH,
   STATEMENT_LIFE_MS,
 } from "../limits";
 import { TOO_LONG, readQuery } from "../request";
@@ -150,6 +151,11 @@ export async function enrol(call: EnrolCall): Promise<Uint8Array> {
   return new Writer().u8(DONE).bytes(server.epoch).finish();
 }
 
+/** Whether [text] is a whole setup code: 26 characters of the code alphabet. */
+function isSetupCode(text: string): boolean {
+  return text.length === SETUP_CODE_LENGTH && [...text].every((letter) => CODE_ALPHABET.includes(letter));
+}
+
 /**
  * Checks the code, and gives the writes that use it up. A wrong device
  * code costs one of its tries. A server with no account takes only a
@@ -163,7 +169,9 @@ async function checkCode(context: Context, server: ServerRow, body: EnrolBody) {
     const [used] = await run(db, [
       db.prepare("SELECT 1 AS used FROM used_setup_code WHERE hash = unhex(?1)").bind(codeHash.toHex()),
     ]);
-    const matches = saved.length > 0 && sameBytes(codeHash, await sha256(ascii(saved)));
+    // Only a whole setup code counts: a saved secret that was cut short, or holds other letters, takes no code, so a
+    // few characters can never claim an empty server. A sent code that matches it is then whole too.
+    const matches = isSetupCode(saved) && sameBytes(codeHash, await sha256(ascii(saved)));
     if (!matches || used?.results[0] !== undefined) throw new Refusal(WRONG_CODE);
     return [
       guard(db, "NOT EXISTS (SELECT 1 FROM used_setup_code WHERE hash = unhex(?1))", codeHash.toHex()),
