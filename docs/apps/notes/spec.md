@@ -887,7 +887,8 @@ As [Water's](../water/spec.md#the-courier-provider), with the authority
    folder `shk-sync-fetch/`, in Notes' no-backup files folder, beside
    `attachments/`, so it moves in by a rename. A fetch that stopped
    leaves its bytes there until it goes on, or until the file is
-   deleted.
+   deleted: then they go at the next call of the Sync app, or at the
+   next start of Notes, also while sync is off.
 4. Every stream is still checked segment by segment when it is read, as
    [Files that cannot be opened](#files-that-cannot-be-opened) says.
 

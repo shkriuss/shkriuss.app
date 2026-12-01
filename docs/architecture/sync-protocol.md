@@ -1679,7 +1679,9 @@ cursor still moves past it.
    file that would show nowhere is not fetched, and keeps its files on
    the phone within its 1 GB. The bytes of a fetch that stopped go while
    the app does not want the stream. `streams` lists them,
-   each with its length, its hash and how many bytes are here.
+   each with its length, its hash and how many bytes are here. An app
+   with files also deletes, at its start, the bytes of a fetch whose
+   file is deleted, so that they go while sync is off too.
 2. The Sync app fetches the missing chunks and writes them through
    `writeStream`, in order. A fetch that stops goes on where the
    bytes end.

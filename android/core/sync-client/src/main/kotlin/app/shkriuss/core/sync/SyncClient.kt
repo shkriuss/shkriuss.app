@@ -19,6 +19,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.util.Collections
+import java.util.UUID
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -176,6 +177,24 @@ class SyncClient(
         database.withWriteTransaction {
             val store = SyncStore(this)
             store.save(store.state(content.dataVersion).copy(isOn = on))
+        }
+    }
+
+    /**
+     * Deletes the bytes of each fetch that stopped part way whose file is
+     * deleted on this phone, or not here at all. The calls of the Sync app
+     * do this too, but only while sync is on. So an app with files calls
+     * this at its start: then the bytes of a file deleted while sync was
+     * off, or with no Sync app, do not stay. The bytes of a file that is
+     * not deleted stay, so that its fetch goes on where they end.
+     */
+    suspend fun dropFetchesOfDeleted() = oneAtATime.withLock {
+        val parts = fetchFolder.listFiles() ?: return@withLock
+        parts.forEach { part ->
+            // Each part is named by its file's ID (partFile). Nothing else writes here, so a name that is no ID goes too.
+            val id = runCatching { UUID.fromString(part.name).toString() }.getOrNull()?.takeIf { it == part.name }
+            val record = id?.let { database.withReadTransaction { content.find(it) } }
+            if (record == null || record.isDeleted || record.streamLength == null) part.delete()
         }
     }
 

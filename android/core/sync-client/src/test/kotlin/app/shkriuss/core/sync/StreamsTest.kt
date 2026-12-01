@@ -411,6 +411,26 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun withSyncOffTheBytesOfAFetchThatStoppedGoWhenTheAppStartsOnceItsFileIsDeleted() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        val other = phone.addFile("map.pdf", bytes)
+        phone.runUntilQuiet()
+        tablet.fetchAll()
+        tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes, 0, 4_000) }
+        tablet.client.writeStream(tablet.call(), other.record.id, 0)!!.use { it.write(bytes, 0, 4_000) }
+        val stray = tablet.fetchFolder.resolve("not-an-id").apply { writeBytes(ByteArray(3)) }
+        tablet.client.setOn(false)
+        tablet.deleteFile(id)
+
+        // No call of the Sync app comes while sync is off.
+        tablet.client.dropFetchesOfDeleted()
+
+        assertFalse("its file is deleted", tablet.fetchFolder.resolve(id).exists())
+        assertFalse("nothing names it", stray.exists())
+        assertEquals("the fetch of a file that stays goes on later", 4_000L, tablet.fetchFolder.resolve(other.record.id).length())
+    }
+
+    @Test
     fun aNewDeviceIdOnTheSameServerKeepsTheDeletionOfChunksThatWasDue() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         tablet.moveStreams()

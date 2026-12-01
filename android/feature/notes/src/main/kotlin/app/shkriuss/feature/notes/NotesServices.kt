@@ -187,9 +187,9 @@ class NotesServices(
      * of it (`NotesBackups.start`). It sweeps (`NotesRepository.sweep`):
      * deleted records are wiped, the files of deleted and wiped notes go
      * with their note's time, streams that no record needs and every part
-     * go, and the write-ahead file is checkpointed. Then it goes on with a
-     * pending move of the file keys. What fails is tried again at the next
-     * start.
+     * go, and the write-ahead file is checkpointed. The bytes of a fetch of
+     * a deleted file go too. Then it goes on with a pending move of the
+     * file keys. What fails is tried again at the next start.
      */
     fun start() {
         backups.start(scope)
@@ -205,10 +205,16 @@ class NotesServices(
         sync.poke()
     }
 
-    /** The sweep of every start, also after a restore. What fails is tried again at the next start. */
+    /**
+     * The sweep of every start, also after a restore. Then the bytes of a
+     * fetch of a file that is deleted go, also while sync is off (spec,
+     * "Sync", streams, point 3). What fails is tried again at the next
+     * start.
+     */
     private suspend fun sweep() {
         try {
             repository.sweep(snackbars)
+            syncClient.dropFetchesOfDeleted()
         } catch (_: SQLException) {
             // Tried again at the next start (docs/apps/notes/spec.md, "A write fails").
         }

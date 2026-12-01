@@ -475,6 +475,12 @@ class NotesBackupContentTest {
         // And in the middle of an add: a part, and a stream with no record.
         val part = phone.store.part("00000000-0000-4000-8000-0000000000fe").apply { writeBytes(ByteArray(3)) }
         val stray = phone.store.stream("00000000-0000-4000-8000-0000000000ff").apply { writeBytes(ByteArray(3)) }
+        // Sync, off now, left the bytes of two fetches that stopped: of the file of the deleted note, and of one that stays.
+        val fetchOfGone = File(phone.services.fetchFolder, ofGone.record.id).apply {
+            parentFile?.mkdirs()
+            writeBytes(ByteArray(3))
+        }
+        val fetchOfKept = File(phone.services.fetchFolder, kept.record.id).apply { writeBytes(ByteArray(3)) }
         // The recovery key came before the stop: the keys of the files have not moved yet.
         phone.giveKeys()
         assertTrue(phone.keys.crypto.setup.fileKeyMoveIsPending())
@@ -488,6 +494,8 @@ class NotesBackupContentTest {
         assertFalse("The stream of a wiped file is removed", phone.store.has(ofGone.record.id))
         assertFalse("Every part goes at start", part.exists())
         assertFalse("And every stream no record needs", stray.exists())
+        assertFalse("The bytes of a fetch of a file that is deleted go, also with sync off", fetchOfGone.exists())
+        assertTrue("Those of a file that stays wait for its fetch to go on", fetchOfKept.exists())
         val moved = phone.files().single { it.record.id == kept.record.id }
         assertTrue("The key of the file that stays is sealed by the key of the recovery key", phone.keys.crypto.files.isSealedByCurrentKey(moved.wrappedKey))
         assertEquals("Its record times are as they were", kept.record, moved.record)
