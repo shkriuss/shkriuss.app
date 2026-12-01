@@ -9,8 +9,10 @@ import org.gradle.api.Project
 import org.gradle.api.file.FileCollection
 import org.gradle.api.file.RegularFile
 import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.testing.Test
@@ -35,6 +37,10 @@ import org.gradle.process.CommandLineArgumentProvider
  *   [MergedManifestArgument.PROPERTY]. The check that every screen is
  *   behind the app lock reads its activities there
  *   (docs/development/build.md, "Shared test helpers").
+ * - They also get the merged manifest of every variant, debug, preview and
+ *   release, one system property each ([MergedManifestsArgument]). The
+ *   tests run for debug only, so an app's manifest test reads these to
+ *   check the manifests that ship as well.
  */
 class AndroidUnitTestConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
@@ -85,16 +91,25 @@ class AndroidUnitTestConventionPlugin : Plugin<Project> {
 
     /**
      * Each unit test task of an app learns where the merged manifest of the
-     * variant it tests is. Robolectric's package manager is no substitute:
-     * it also lists the screens of the test libraries.
+     * variant it tests is, and where the merged manifest of every variant
+     * is. Robolectric's package manager is no substitute: it also lists the
+     * screens of the test libraries.
+     *
+     * Why every variant: the unit tests run for debug only, but a release
+     * or preview manifest can differ, for example through a manifest of its
+     * own build type. The manifest tests read all three.
      */
     private fun Project.giveAppTestsTheMergedManifest() {
         pluginManager.withPlugin("com.android.application") {
+            val everyVariant = objects.mapProperty(String::class.java, RegularFile::class.java)
+            val everyVariantFiles = files(everyVariant.map { it.values })
             extensions.configure<ApplicationAndroidComponentsExtension> {
                 onVariants(selector().all()) { variant ->
                     val manifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
+                    everyVariant.put(variant.name, manifest)
                     variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.configureTestTask { task ->
                         task.jvmArgumentProviders.add(MergedManifestArgument(manifest))
+                        task.jvmArgumentProviders.add(MergedManifestsArgument(everyVariant, everyVariantFiles))
                     }
                 }
             }
@@ -157,5 +172,31 @@ internal class MergedManifestArgument(
     companion object {
         /** The name of the system property. `AppLockCheck` of core/testing reads it. */
         const val PROPERTY = "shkriuss.mergedManifest"
+    }
+}
+
+/**
+ * Gives an app's unit tests the merged manifest of every variant, each in
+ * the system property [PREFIX] followed by the variant's name, such as
+ * `shkriuss.mergedManifest.release`. `MergedManifest.byVariant()` of
+ * core/testing reads them.
+ */
+internal class MergedManifestsArgument(
+    @get:Internal
+    val everyVariant: Provider<Map<String, RegularFile>>,
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    val files: FileCollection,
+) : CommandLineArgumentProvider {
+    /** The variants' names, so that a new or renamed variant runs the tests again. */
+    @get:Input
+    val names: Provider<List<String>> get() = everyVariant.map { it.keys.sorted() }
+
+    override fun asArguments(): Iterable<String> =
+        everyVariant.get().map { (name, manifest) -> "-D$PREFIX$name=${manifest.asFile.absolutePath}" }
+
+    companion object {
+        /** How the name of each system property starts. */
+        const val PREFIX = "shkriuss.mergedManifest."
     }
 }

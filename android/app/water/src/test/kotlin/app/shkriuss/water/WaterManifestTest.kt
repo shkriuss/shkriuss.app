@@ -1,12 +1,13 @@
 package app.shkriuss.water
 
 import app.shkriuss.core.testing.MergedManifest
-import java.io.File
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
 import org.w3c.dom.Element
 
 /**
@@ -24,18 +25,32 @@ import org.w3c.dom.Element
  * The APK rules check fails an APK with any permission that is not on
  * Water's allow list too. This test also checks which parts are exported,
  * so a library that adds another fails here first.
+ *
+ * Each test runs on the merged manifest of every variant, debug, preview
+ * and release. The unit tests run for debug only, and a manifest of the
+ * release or preview build type could change what ships.
  */
-class WaterManifestTest {
+@RunWith(Parameterized::class)
+class WaterManifestTest(private val variant: String) {
     private val manifest: Element = DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = true
         setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
         setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-    }.newDocumentBuilder().parse(File(System.getProperty(MergedManifest.PROPERTY)!!)).documentElement
+    }.newDocumentBuilder().parse(MergedManifest.byVariant().getValue(variant)).documentElement
 
     private fun elements(tag: String): List<Element> =
         manifest.getElementsByTagName(tag).let { nodes -> List(nodes.length) { nodes.item(it) as Element } }
 
     private fun Element.android(name: String): String = getAttributeNS(ANDROID, name)
+
+    /** The variant's application ID: `app.shkriuss.water`, with `.preview` for the preview. */
+    private val applicationId: String get() = manifest.getAttribute("package")
+
+    @Test
+    fun everyVariantIsChecked() {
+        assertEquals(listOf("debug", "preview", "release"), MergedManifest.byVariant().keys.toList())
+        assertEquals("app.shkriuss.water" + if (variant == "preview") ".preview" else "", applicationId)
+    }
 
     @Test
     fun waterHoldsTheThreePermissionsOfCoreNotifyTheTwoOfCoreSecurityAndNoOther() {
@@ -96,7 +111,7 @@ class WaterManifestTest {
         exported.filter { it.android("name") != WaterActivity::class.java.name }.forEach { part ->
             assertEquals("${part.android("name")}: its own check is the gate", "", part.android("permission"))
         }
-        mapOf(STATUS_PROVIDER to "app.shkriuss.water.keeper", COURIER_PROVIDER to "app.shkriuss.water.courier").forEach { (name, authority) ->
+        mapOf(STATUS_PROVIDER to "$applicationId.keeper", COURIER_PROVIDER to "$applicationId.courier").forEach { (name, authority) ->
             val provider = elements("provider").single { it.android("name") == name }
             listOf("readPermission", "writePermission", "grantUriPermissions").forEach { assertEquals("$name $it", "", provider.android(it)) }
             assertEquals(authority, provider.android("authorities"))
@@ -122,7 +137,12 @@ class WaterManifestTest {
         assertFalse(receivers.toString(), "androidx.profileinstaller.ProfileInstallReceiver" in receivers)
     }
 
-    private companion object {
+    companion object {
+        /** The variants whose merged manifests the build gives the tests: debug, preview and release. */
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun variants(): List<String> = MergedManifest.byVariant().keys.toList()
+
         const val ANDROID = "http://schemas.android.com/apk/res/android"
 
         const val HANDOVER_SCREEN = "app.shkriuss.core.security.HandoverActivity"

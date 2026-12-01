@@ -183,7 +183,7 @@ too.
 | `shkriuss.android.application` | Apps: SDK levels, build types, lint, warnings as errors, reproducible-build settings, the APK rules check and the graphics-path check. `check` also runs the [tests of the build checks](#tests-of-the-build-checks). |
 | `shkriuss.android.library` | Libraries: SDK levels, lint, warnings as errors. |
 | `shkriuss.android.compose` | Compose compiler, Compose BOM, Compose test library. |
-| `shkriuss.android.unit-test` | JUnit 4 and Robolectric, offline. In an app, it tells the tests where the app's merged manifest is ([Shared test helpers](#shared-test-helpers)). |
+| `shkriuss.android.unit-test` | JUnit 4 and Robolectric, offline. In an app, it tells the tests where the app's merged manifest is, and the merged manifest of every variant ([Shared test helpers](#shared-test-helpers)). |
 | `shkriuss.android.screenshot-test` | Roborazzi. Applies the unit-test plugin too. |
 | `shkriuss.android.instrumented-test` | Tests on an emulator, in `src/androidTest/`: the project's own test runner, JUnit 4 and `core/testing`. Tests in `src/sharedTest/` run on the JVM and on the emulator ([emulator-tests.md](emulator-tests.md), [ADR 0028](../adr/0028-instrumented-tests-own-runner-and-shell-steps.md)). The [instrumented test suite check](#instrumented-test-suite-check). |
 | `shkriuss.android.test-fixtures` | Test helpers that the tests of other modules may use, in `src/testFixtures/` ([Test fixtures](#test-fixtures), [ADR 0029](../adr/0029-test-fixtures-for-the-keystore-stand-in.md)). |
@@ -319,7 +319,8 @@ second build must write the same mapping file, or the release stops. See
   on the system SQLite driver under Robolectric
   ([architecture/data.md](../architecture/data.md#tests)).
   `core/testing` also has `MergedManifestTest`, for how the app lock
-  check reads a merged manifest
+  check reads a merged manifest, and how the manifest tests find the
+  merged manifest of every variant
   ([Shared test helpers](#shared-test-helpers)).
 - `core/crypto` has 27 test classes with 260 tests. They are the items 1
   to 8 and 10 to 13 of "What the tests must cover" in
@@ -1294,6 +1295,14 @@ The app lock check is three parts:
    `shkriuss.mergedManifest`. Robolectric's own package manager would
    not do: it also lists the screens of the test libraries, such as
    those of `androidx.test`.
+
+The same plugin also gives an app's unit tests the merged manifest of
+every variant, debug, preview and release, each in a system property
+`shkriuss.mergedManifest.<variant>`. `MergedManifest.byVariant()` reads
+them. Each app's `ManifestTest` runs every test once for each variant.
+The unit tests run for debug only, so otherwise a manifest of the release
+or preview build type could change what ships, such as which parts
+another app can reach, and no test would fail.
 
 Why the helper lives in `core/testing`:
 
