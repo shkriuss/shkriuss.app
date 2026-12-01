@@ -2064,6 +2064,16 @@ point 5).
 5. An app with no such screen needs neither permission. Catalog's
    manifest removes the eight screens and both permissions, and passes.
 
+Why: without `HIDE_OVERLAY_WINDOWS` a screen still starts, but hides no
+other app's window. Without `USE_BIOMETRIC` the system prompt cannot
+open. An app's manifest can remove a permission that a library brings,
+and nothing else would notice.
+
+What it catches: if Water's manifest removes one of the two
+permissions, `:app:water:checkDebugApkRules` fails and names the
+permission and ADR 0033. Its tests are in
+[Tests of the build checks](#tests-of-the-build-checks).
+
 ### The key sets rule
 
 The owner asked for rule 11.
@@ -2081,16 +2091,6 @@ The owner asked for rule 11.
    any namespace. One problem is reported for each kind.
 4. The preview workflow refuses the same elements in a preview APK
    ([ci.md](ci.md#pr-preview)).
-
-Why: without `HIDE_OVERLAY_WINDOWS` a screen still starts, but hides no
-other app's window. Without `USE_BIOMETRIC` the system prompt cannot
-open. An app's manifest can remove a permission that a library brings,
-and nothing else would notice.
-
-What it catches: if Water's manifest removes one of the two
-permissions, `:app:water:checkDebugApkRules` fails and names the
-permission and ADR 0033. Its tests are in
-[Tests of the build checks](#tests-of-the-build-checks).
 
 ### The Play services class rule
 
