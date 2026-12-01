@@ -116,8 +116,11 @@ public, so no log, summary or deployment of this workflow names the
 server's address or whether the server has an account. That does not
 keep the address private. Both Workers are in one Cloudflare account,
 so the server has the site's subdomain, and the site's deployments name
-the site's address ([site.md](site.md)). The address is in the
-Cloudflare dashboard ([The Worker](#1-the-worker)).
+the site's address ([site.md](site.md)). Nor is the state private:
+anyone who has the address can ask the server for `info`, which says
+whether it has an account
+([`info`](../architecture/sync-protocol.md#info)). The address is in
+the Cloudflare dashboard ([The Worker](#1-the-worker)).
 
 ## Set up Cloudflare
 
@@ -253,6 +256,7 @@ Tap the failed step to see the message.
 | The cloudflare environment needs the variable CLOUDFLARE_ACCOUNT_ID ... | It is the site's. Check it ([site.md](site.md#4-the-environment), step 5). |
 | The Worker shkriuss-sync does not exist. ... | Create it ([The Worker](#1-the-worker)). The name must be exactly `shkriuss-sync`. |
 | The token cannot reach the Worker shkriuss-sync. ... | The token is wrong: expired, for another account, a user token, or without Editor on `shkriuss-sync`. Make a new one ([The token](#4-the-token)) and replace the secret. |
+| Wrangler could not deploy the Worker shkriuss-sync. Its message is above. | Read Wrangler's message just above it. If it names D1, R2, a binding, "Authentication error" or code 10000, see the next row. Otherwise run the workflow again. If it happens again, ask Claude, with the message. |
 | A Wrangler error that names D1, R2, a binding, "Authentication error" or code 10000 | Cloudflare may want more than Editor on the Worker to deploy it with its database and bucket. Ask Claude, with the message. Do not widen the token on a guess. |
 | The Worker built here is not the one the job Check the server tested. | Nothing was deployed. Run the workflow again. If it happens again, ask Claude. |
 | The live server did not answer info as the sync server within two minutes. | The new version may need longer. Run the workflow again. If it happens again, ask Claude. |
