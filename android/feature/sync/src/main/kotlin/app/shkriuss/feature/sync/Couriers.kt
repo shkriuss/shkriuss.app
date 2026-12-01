@@ -7,6 +7,7 @@ import app.shkriuss.core.crypto.KeyId
 import app.shkriuss.core.security.CourierApp
 import app.shkriuss.core.security.CourierApps
 import app.shkriuss.core.security.courierApps
+import app.shkriuss.core.security.courierPeer
 import app.shkriuss.core.sync.Courier
 import app.shkriuss.core.sync.CourierCaller
 import app.shkriuss.core.sync.ExportedBatch
@@ -100,13 +101,18 @@ interface Couriers {
 /**
  * [Couriers] as Android gives them: the data apps from `core/security`'s
  * check, and each call as `ContentResolver.call` with the names of
- * [Courier]. Batches, pages and lists pass through pipes. Every answer is
- * checked against its layout: one that breaks it is no answer.
+ * [Courier]. The check runs again before every call, so that an app put in
+ * a data app's place while a run goes gets none (sync-protocol.md, "No
+ * permission of our own", point 4). Batches, pages and lists pass through
+ * pipes. Every answer is checked against its layout: one that breaks it
+ * is no answer.
  */
 class AndroidCouriers(
     private val context: Context,
     private val beforeRead: () -> Unit = {},
     private val mostCallMillis: Long = MOST_CALL_MILLIS,
+    /** Whether the app with this package name passes the check of `core/security` now. */
+    private val passesNow: (String) -> Boolean = { courierPeer(context, it) != null },
     private val caller: CourierCaller = ResolverCaller(context),
 ) : Couriers {
     /** The apps whose call Sync gave up on and that has not come back yet. Every copy of these couriers shares it. */
@@ -118,7 +124,7 @@ class AndroidCouriers(
     override fun find(): CourierApps = courierApps(context)
 
     override fun checkingBeforeRead(check: () -> Unit): Couriers =
-        AndroidCouriers(context, check, mostCallMillis, caller).also {
+        AndroidCouriers(context, check, mostCallMillis, passesNow, caller).also {
             it.hanging = hanging
             it.pipes = pipes
         }
@@ -283,6 +289,8 @@ class AndroidCouriers(
      */
     private fun answerWithin(packageName: String, method: String, extras: Bundle): Bundle? {
         if (packageName in hanging) return null
+        // An app that fails the check now, as one put in the data app's place since the run listed it, gets no call.
+        if (!passesNow(packageName)) return null
         val answer = CompletableFuture<Bundle?>()
         thread(name = "sync-courier-call", isDaemon = true) {
             val result = try {

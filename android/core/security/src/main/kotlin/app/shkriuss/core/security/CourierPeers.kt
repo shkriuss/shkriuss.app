@@ -84,6 +84,16 @@ fun isSyncApp(context: Context, callingPackage: String?): Boolean =
 fun syncAppCheck(context: Context): SyncAppCheck = AndroidSuiteApps(context).syncAppCheck()
 
 /**
+ * The intent that opens the keeper [packageName]'s launcher screen, or null
+ * if it does not pass the check of the suite now (ADR 0041, points 9 and
+ * 11). The recovery-key screen listed it at its last look, so it checks
+ * again at the tap: an app that took a keeper's place since could ask for
+ * the recovery words.
+ */
+internal fun keeperLaunchIntent(suite: SuiteApps, packageName: String): Intent? =
+    if (suite.peerName(packageName) != null) suite.launchIntent(packageName) else null
+
+/**
  * The intent that opens the Sync app's launcher screen, or null if it does
  * not pass [syncAppCheck] now. A data app checks again at the tap, so it
  * opens no other app that took Sync's place: such an app could ask for the

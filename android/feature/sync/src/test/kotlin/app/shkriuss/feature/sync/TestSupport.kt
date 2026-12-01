@@ -612,7 +612,9 @@ internal class FakeCouriers(vararg apps: FakeDataApp) : Couriers {
 
 /** The Sync app's keys, and a data app with a recovery key that signs joins, both on the stand-in for the Keystore. */
 internal class TestKeys(folder: File) {
-    val sync = SoftwareKeysApp(File(folder, "sync"), AppName.of("sync"))
+    /** The folder of the Sync app's keyset files. */
+    val syncFolder = File(folder, "sync")
+    val sync = SoftwareKeysApp(syncFolder, AppName.of("sync"))
     val water = SoftwareKeysApp(File(folder, "water"), AppName.of("water"))
     val recoveryKey: RecoveryKey = water.crypto.setup.createRecoveryKey().also { water.crypto.setup.storeDerivedKeys(it) }
 

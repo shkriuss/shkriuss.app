@@ -81,6 +81,51 @@ class SyncDevicesTest {
     }
 
     @Test
+    fun aPutBackThatTheListFindsStaysAlsoWhenTheAnswerToItsRemovalIsLost() {
+        joined()
+        val back = FakeDevice(syncId(0x66), ByteArray(65) { 3 }, removed = false, addedAt = 2, sealedName = ByteArray(60))
+        server.devices += back
+        store.update { it.copy(removed = setOf(back.id.hex)) }
+        // The server takes the removal again, and its answer does not come back.
+        server.onRequest = { path ->
+            if (path == "/v1/devices/remove") {
+                server.onRequest = {}
+                back.removed = true
+                server.revision++
+                server.answerNext(path, HttpResult.NoAnswer)
+            }
+        }
+        assertEquals(DeviceAnswer.Unreachable, devices.list(UNREADABLE))
+        assertTrue("the put-back is kept", store.now().putBack)
+
+        // The next list finds the device removed, and nothing else would show that the server was put back.
+        assertTrue(devices.list(UNREADABLE) is DeviceAnswer.Done)
+        assertTrue(store.now().putBack)
+    }
+
+    @Test
+    fun aListThatDevicesShowedBeforeAPutBackDoesNotClearItsLine() {
+        joined()
+        // Devices shows a list it read before the server was put back.
+        val shown = (devices.list(UNREADABLE) as DeviceAnswer.Done).value.readAt
+        val back = FakeDevice(syncId(0x66), ByteArray(65) { 3 }, removed = false, addedAt = 2, sealedName = ByteArray(60))
+        server.devices += back
+        store.update { it.copy(removed = setOf(back.id.hex)) }
+        // The next list finds the put-back. While its removal is on the way, Devices says its list was shown; the answer is lost.
+        server.onRequest = { path ->
+            if (path == "/v1/devices/remove") {
+                server.onRequest = {}
+                devices.putBackSeen(shown)
+                back.removed = true
+                server.revision++
+                server.answerNext(path, HttpResult.NoAnswer)
+            }
+        }
+        assertEquals(DeviceAnswer.Unreachable, devices.list(UNREADABLE))
+        assertTrue("a list read before the put-back does not clear its line", store.now().putBack)
+    }
+
+    @Test
     fun aListThatFindsOneRemovedDeviceTooManyAfterARemoveMeanwhileIsAFault() {
         joined()
         // Sync keeps one ID fewer than it can. One of them is in again on the server, and one more device is removed there.
@@ -164,6 +209,38 @@ class SyncDevicesTest {
         server.refuseNext("/v1/devices/remove", 0x03)
         assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = false, madeIn = store.now()))
         assertEquals(Stage.NOT_JOINED, store.now().stage)
+    }
+
+    @Test
+    fun leaveSendsAgainARemoveThatDidNotReachTheServerBeforeItLeaves() {
+        val state = joined()
+        val lost = FakeDevice(syncId(8), ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))
+        server.devices += lost
+        server.unreachable = true
+        assertEquals(DeviceAnswer.Unreachable, devices.remove(syncId(8), store.now()))
+        server.unreachable = false
+
+        assertEquals(DeviceAnswer.Done(Unit), devices.leave(anyway = false, madeIn = store.now()))
+        assertTrue("the lost phone is out of the account", lost.removed)
+        assertTrue(server.devices.single { it.id == state.deviceId }.removed)
+        assertEquals(Stage.NOT_JOINED, store.now().stage)
+    }
+
+    @Test
+    fun aLeaveWhoseRemovalOfAnotherDeviceFailsAgainKeepsTheJoinAndTheRemoval() {
+        val state = joined()
+        val lost = FakeDevice(syncId(8), ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))
+        server.devices += lost
+        server.unreachable = true
+        assertEquals(DeviceAnswer.Unreachable, devices.remove(syncId(8), store.now()))
+        server.unreachable = false
+
+        // The list goes, and the removal it sends again gets no answer.
+        server.answerNext("/v1/devices/remove", HttpResult.NoAnswer)
+        assertEquals(DeviceAnswer.Unreachable, devices.leave(anyway = false, madeIn = store.now()))
+        assertEquals(Stage.JOINED, store.now().stage)
+        assertTrue("the removal is still kept", syncId(8).hex in store.now().removed)
+        assertFalse("this phone did not leave", server.devices.single { it.id == state.deviceId }.removed)
     }
 
     @Test

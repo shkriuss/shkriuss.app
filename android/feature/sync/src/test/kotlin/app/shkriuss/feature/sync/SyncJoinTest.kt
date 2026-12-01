@@ -172,6 +172,33 @@ class SyncJoinTest {
     }
 
     @Test
+    fun aNameKeyThatCannotBeWrittenIsNotSavedAndNothingIsSent() {
+        join.enterAddress("sync.example.workers.dev")
+        join.chooseCode(CodeKind.DEVICE_CODE)
+        val request = requestFor()
+        val signed = keys.sign(request, clock.nowMillis)
+        // The phone is full, as far as the name key's file goes: no file can be written where it belongs.
+        keys.syncFolder.deleteRecursively()
+        keys.syncFolder.writeText("")
+        assertEquals(EnrolStep.NotSaved, join.takeSignedJoin(signed, request, "ABCD2345"))
+        assertEquals(Stage.JOINING, store.now().stage)
+        assertFalse("no enrol was sent", server.paths().contains("/v1/enrol"))
+    }
+
+    @Test
+    fun aNameKeyWithNoBackgroundKeyIsNotSavedAndTheNextTryJoins() {
+        join.enterAddress("sync.example.workers.dev")
+        join.chooseCode(CodeKind.DEVICE_CODE)
+        val request = requestFor()
+        // Android makes no Background key for the name key now.
+        keys.sync.cannotMakeKeys = true
+        assertEquals(EnrolStep.NotSaved, join.takeSignedJoin(keys.sign(request, clock.nowMillis), request, "ABCD2345"))
+        assertEquals(Stage.JOINING, store.now().stage)
+        keys.sync.cannotMakeKeys = false
+        assertEquals(EnrolStep.Joined(showedSetupCode = false), join.takeSignedJoin(keys.sign(request, clock.nowMillis), request, "ABCD2345"))
+    }
+
+    @Test
     fun aJoinWithASetupCodeShowsTheStepToDeleteIt() {
         join.enterAddress("sync.example.workers.dev")
         val code = (join.setupCode() as SetupCodeStep.Code).code

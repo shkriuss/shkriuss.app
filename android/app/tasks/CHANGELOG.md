@@ -7,6 +7,10 @@ specification is
 
 ## Unreleased
 
+- On the security screen, **Open** for the app that keeps the recovery
+  key checks that app again when you tap it. If an app signed otherwise
+  has taken its place since the screen showed it, nothing opens: such an
+  app could ask for your words.
 - After **Remove** and a new due date, choosing **Every week** now
   selects the day of the new date. Before, it kept the days of the old
   repeat, so the task could be due on another day than the one you

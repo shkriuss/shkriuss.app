@@ -7,6 +7,10 @@ year. Its specification is
 
 ## Unreleased
 
+- On the security screen, **Open** for the app that keeps the recovery
+  key checks that app again when you tap it. If an app signed otherwise
+  has taken its place since the screen showed it, nothing opens: such an
+  app could ask for your words.
 - On the day the clock jumps forward for summer time, a reminder at
   02:30 comes at 03:30. Between 03:00 and 03:30 the form now takes that
   time, the line "Next" says 03:30, and a reminder brought back by
