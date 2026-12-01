@@ -104,6 +104,28 @@ class SyncDevicesTest {
     }
 
     @Test
+    fun aListThatDevicesShowedBeforeAPutBackDoesNotClearItsLine() {
+        joined()
+        // Devices shows a list it read before the server was put back.
+        val shown = (devices.list(UNREADABLE) as DeviceAnswer.Done).value.readAt
+        val back = FakeDevice(syncId(0x66), ByteArray(65) { 3 }, removed = false, addedAt = 2, sealedName = ByteArray(60))
+        server.devices += back
+        store.update { it.copy(removed = setOf(back.id.hex)) }
+        // The next list finds the put-back. While its removal is on the way, Devices says its list was shown; the answer is lost.
+        server.onRequest = { path ->
+            if (path == "/v1/devices/remove") {
+                server.onRequest = {}
+                devices.putBackSeen(shown)
+                back.removed = true
+                server.revision++
+                server.answerNext(path, HttpResult.NoAnswer)
+            }
+        }
+        assertEquals(DeviceAnswer.Unreachable, devices.list(UNREADABLE))
+        assertTrue("a list read before the put-back does not clear its line", store.now().putBack)
+    }
+
+    @Test
     fun aListThatFindsOneRemovedDeviceTooManyAfterARemoveMeanwhileIsAFault() {
         joined()
         // Sync keeps one ID fewer than it can. One of them is in again on the server, and one more device is removed there.

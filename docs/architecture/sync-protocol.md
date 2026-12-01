@@ -996,9 +996,10 @@ send.
 | 1 | How many apps follow |
 | ... | For each app: A (1 byte), the app's name (A bytes), its head (8 bytes), and the highest number the server told this device for it (8 bytes) |
 
-1. The Sync app remembers the head it last saw for each app, so that
-   it need not wake a data app whose head did not move and that has
-   nothing to do
+1. The Sync app remembers each app's cursor and Known from the app's
+   last `status` in a run that served it. So it need not wake a data
+   app whose head is still that cursor, whose server told this device
+   no less than that Known, and that has nothing to do
    ([When the Sync app runs](#when-the-sync-app-runs), point 2).
 2. It also compares, for each app, the number the server says it told
    this device with the app's Known. If the server's number is lower,

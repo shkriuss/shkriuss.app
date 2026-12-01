@@ -500,7 +500,7 @@ so after a stop Sync does the step again.
 | Leave | The list of devices, with its writes; `devices/remove` of this phone; `stage` 0 and the server's values gone; then the keys | Before `stage` 0, the next request gets `03`. After it, the next start deletes the keys that no state names. |
 | Close | `closing`; `account/delete`; `stage` 4, `stop` 3; the dialog of a close; `closing` gone at **OK** | At `stage` 3 with `closing` set, the next start sends `account/delete` again, also when that start, or **Try again**, ends a version stop. Its `00`, or a `06` to it or to the next request, ends the close, and the dialog shows until **OK**. |
 | A run, for one app | `poked` cleared; the protocol's steps; `head`, `known`, `good`, `on`, `work` of the app; at the end of a run that worked, `syncedAt` | The next run serves it again. |
-| The list of devices | `putBack`, when a removed ID is in again; `devices/remove` for each; `removed`, `revision`, `devicesAt` | The next read does it again. The put-back line stays, also when the answer to a removal was lost. |
+| The list of devices | `putBack`, and `devicesAt` gone, when a removed ID is in again; `devices/remove` for each; `removed`, `revision`, `devicesAt` | The next read does it again. The put-back line stays, also when the answer to a removal was lost. |
 
 ### A write fails
 

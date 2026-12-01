@@ -37,8 +37,9 @@ internal class DeviceList(private val store: SyncStateStore, private val server:
         val thisPhone = state.deviceId?.hex
         val inAgain = devices.filter { !it.removed && it.id.hex in state.removed }
         // The put-back is kept before the removals that answer it: if the answer to one is lost, the next list finds the
-        // device removed, and nothing else would show that the server was put back.
-        if (inAgain.isNotEmpty()) store.update { if (it.isJoinedWith(session) && !it.putBack) it.copy(putBack = true) else it }
+        // device removed, and nothing else would show that the server was put back. As when `heads` finds one, a list
+        // read before it no longer counts (putBackSeen); the write below sets `devicesAt` again.
+        if (inAgain.isNotEmpty()) store.update { if (it.isJoinedWith(session)) it.copy(putBack = true, devicesAt = null) else it }
         var latest = revision ?: state.revision
         inAgain.forEach {
             beforeRequest()
