@@ -318,6 +318,16 @@ It works as [in Water](water.md#sync).
   form shows "No due date" and says "This task has no due date now. Add
   one to set a reminder." Add a due date, turn on **Remind me**, choose
   the time again, and tap **Save**. Or tap **Cancel**.
+- If another phone removes the due date of a task while you change its
+  repeat here, **Save** does not bring the due date back either. The
+  form shows "No due date" and says "This task has no due date now. Add
+  one to repeat it." Add a due date, choose the repeat again, and tap
+  **Save**. Or tap **Cancel**.
+- If you change only the due date of a task here while another phone
+  changes its repeat, **Save** keeps that repeat and counts it from
+  your new date. A repeat that another phone removed does not come
+  back. If you change only the repeat or the days, they count from the
+  due date as it is now.
 - If another phone moves the due date of a task while you change only
   its reminder time here, the time counts on the new due date. If it
   has passed there, **Save** says "That time has passed." and the form

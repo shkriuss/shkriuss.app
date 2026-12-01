@@ -80,12 +80,22 @@ internal class RowActions(
         scope.launch(work) { changing { repository.reopen(row.task.id, now) } }
     }
 
-    /** **Undo** in the snackbar that offers it. The snackbar goes. */
-    fun undo() {
-        val undo = snackbar.value?.offeredUndo ?: return
-        snackbar.value = null
+    /**
+     * **Undo** in [pressed], the snackbar that showed it: its own records
+     * come back (docs/apps/tasks/spec.md, "A press twice or late"). It
+     * goes, unless a newer snackbar has taken its place meanwhile: that
+     * one stays.
+     */
+    fun undo(pressed: TasksSnackbar) {
+        val undo = pressed.offeredUndo ?: return
+        snackbar.compareAndSet(pressed, null)
         val now = time.reading()
         scope.launch(work) { changing { repository.undo(undo, now) } }
+    }
+
+    /** [gone], the snackbar that showed, went away without Undo. A newer snackbar that took its place meanwhile stays. */
+    fun dismissed(gone: TasksSnackbar) {
+        snackbar.compareAndSet(gone, null)
     }
 
     /** Runs [write]. If the database refuses it, nothing changed, and the snackbar says so. */

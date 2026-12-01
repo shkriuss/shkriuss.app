@@ -297,7 +297,7 @@ class TasksAlarmsTest {
         setup.press(bank, SNOOZE, monday(14, 2))
 
         setup.setClock(monday(14, 5))
-        runBlocking { setup.repository.changeTask(bank.id, TaskEdit(due = DueEdit(Due(day(1), null, 9 * 60), true, true))) }
+        runBlocking { setup.repository.changeTask(bank.id, TaskEdit(due = dueEditOf(Due(day(1), null, 9 * 60), true, true))) }
 
         assertEquals("only the new day's reminder waits", listOf(setup.millisOf(day(1, 9))), setup.waiting())
         assertEquals(TaskEntry(numberOf(bank), mark = monday(14, 5)), setup.entryOf(bank))
@@ -373,7 +373,7 @@ class TasksAlarmsTest {
         setup.fireAt(monday(14))
         val done = setup.device.keepButton(bank.id, DONE)
 
-        runBlocking { setup.repository.changeTask(bank.id, TaskEdit(due = DueEdit(Due(MONDAY), false, true))) }
+        runBlocking { setup.repository.changeTask(bank.id, TaskEdit(due = dueEditOf(Due(MONDAY), false, true))) }
         done()
 
         assertTrue("the task stays open", setup.find(bank)?.isOpen == true)
@@ -387,7 +387,7 @@ class TasksAlarmsTest {
         val done = setup.device.keepButton(bank.id, DONE)
 
         setup.setClock(monday(14, 3))
-        runBlocking { setup.repository.changeTask(bank.id, TaskEdit(due = DueEdit(Due(MONDAY, null, 15 * 60), false, true))) }
+        runBlocking { setup.repository.changeTask(bank.id, TaskEdit(due = dueEditOf(Due(MONDAY, null, 15 * 60), false, true))) }
         done()
 
         assertTrue(setup.find(bank)?.isOpen == true)
@@ -680,7 +680,7 @@ class TasksAlarmsTest {
         setup.fireAt(monday(9))
 
         setup.setClock(monday(9, 20))
-        runBlocking { setup.repository.changeTask(pills.id, TaskEdit(due = DueEdit(Due(MONDAY, PILLS, 9 * 60 + 30), false, true))) }
+        runBlocking { setup.repository.changeTask(pills.id, TaskEdit(due = dueEditOf(Due(MONDAY, PILLS, 9 * 60 + 30), false, true))) }
 
         assertNull(setup.shown(pills))
         assertEquals(TaskEntry(numberOf(pills), mark = monday(9, 20)), setup.entryOf(pills))
@@ -705,7 +705,7 @@ class TasksAlarmsTest {
         setup.fireAt(monday(14))
         setup.press(bank, SNOOZE, monday(14, 2))
 
-        runBlocking { setup.repository.changeTask(bank.id, TaskEdit(due = DueEdit(Due(MONDAY), false, true))) }
+        runBlocking { setup.repository.changeTask(bank.id, TaskEdit(due = dueEditOf(Due(MONDAY), false, true))) }
 
         assertEquals(emptyList<Long>(), setup.waiting())
         assertEquals(TaskEntry(), setup.entryOf(bank))

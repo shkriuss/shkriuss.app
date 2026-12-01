@@ -49,13 +49,14 @@ data class TaskForm(
     /** After a Save of a new task while 5,000 are kept: "Tasks keeps 5,000 tasks. Delete some to add more." */
     val limitError: Boolean = false,
     /**
-     * After a Save of a reminder time on a task whose due date sync removed
-     * while the form was open: "This task has no due date now. Add one to
-     * set a reminder.", under the due date. Nothing was written. The form
-     * then shows the due date as it is stored now: none. The words go with
-     * a new due date, or at the next Save.
+     * After a Save of a repeat or a reminder time on a task whose due date
+     * sync removed while the form was open: "This task has no due date
+     * now. Add one to repeat it." or "... Add one to set a reminder.",
+     * under the due date. Nothing was written. The form then shows the due
+     * date as it is stored now: none. The words go with a new due date, or
+     * at the next Save.
      */
-    val dueDateGone: Boolean = false,
+    val dueDateGone: DueDateNeededFor? = null,
     /**
      * After a Save that the database refused: "Could not save the task. Try
      * again.", in the form, above its buttons. The form is a sheet over the
@@ -83,6 +84,15 @@ data class TaskForm(
     private companion object {
         const val MINUTES_PER_HOUR = 60
     }
+}
+
+/** What a due date was asked for, after a Save found that the task has no due date now ([TaskForm.dueDateGone]). */
+enum class DueDateNeededFor {
+    /** The repeat changed in the form: "This task has no due date now. Add one to repeat it." */
+    REPEAT,
+
+    /** The reminder time or **Remind me** changed in the form: "This task has no due date now. Add one to set a reminder." */
+    REMINDER,
 }
 
 /** What the form shows. */
@@ -156,13 +166,29 @@ object FormRules {
         return Due(day, repeat, form.remindMinute)
     }
 
-    /** True if the due date, the repeat or the days in the form are not those stored. Always true for a new task. */
-    fun datesChanged(form: TaskForm): Boolean {
+    /**
+     * True if the due date, the repeat or the days in the form are not
+     * those stored. Always true for a new task. Each counts on its own at
+     * Save (rule 8): [dateChanged], [repeatChanged], [daysChanged].
+     */
+    fun datesChanged(form: TaskForm): Boolean = dateChanged(form) || repeatChanged(form) || daysChanged(form)
+
+    /** True if the due date in the form is not the one stored, also when it was removed. Always true for a new task. */
+    fun dateChanged(form: TaskForm): Boolean {
         val stored = form.stored ?: return true
-        val due = stored.due
-        return due?.day != form.date ||
-            (due?.repeatKind ?: Repeat.ONCE) != form.repeat ||
-            (form.repeat == Repeat.WEEKLY && due?.repeat?.weekdays != form.weekdays)
+        return stored.due?.day != form.date
+    }
+
+    /** True if the repeat in the form is not the one stored. Always true for a new task. */
+    fun repeatChanged(form: TaskForm): Boolean {
+        val stored = form.stored ?: return true
+        return (stored.due?.repeatKind ?: Repeat.ONCE) != form.repeat
+    }
+
+    /** True if the form has Every week with other days than those stored. Always true for a new task. */
+    fun daysChanged(form: TaskForm): Boolean {
+        val stored = form.stored ?: return true
+        return form.repeat == Repeat.WEEKLY && stored.due?.repeat?.weekdays != form.weekdays
     }
 
     /** True if **Remind me** or the time in the form are not those stored. For a new task: true if it has a reminder. */
@@ -286,7 +312,7 @@ class TaskFormViewModel(
      */
     fun onDateChange(date: LocalDate) = change { open ->
         // From today to 31 Dec 2100, as the picker offers; today wins should the clock be past 2100.
-        open.copy(date = maxOf(minOf(date, TaskLimits.LAST_PICKER_DATE), time.reading().today), timeError = false, dueDateGone = false)
+        open.copy(date = maxOf(minOf(date, TaskLimits.LAST_PICKER_DATE), time.reading().today), timeError = false, dueDateGone = null)
     }
 
     /**
@@ -364,7 +390,7 @@ class TaskFormViewModel(
             // Checked only when the due date, the repeat, the days, the time or Remind me changed (rule 3).
             timeError = (datesChanged || reminderChanged) && due?.remindMinute?.let { FormRules.hasPassed(due.day, it, now) } == true,
             limitError = false,
-            dueDateGone = false,
+            dueDateGone = null,
             saveFailed = false,
         )
         if (checked.titleError != null || checked.daysError || checked.timeError) {
@@ -378,10 +404,17 @@ class TaskFormViewModel(
                 if (stored == null) {
                     repository.addTask(NewTask(title, open.listId, due), now)
                 } else {
+                    val dueEdit = DueEdit(
+                        due = due,
+                        dateChanged = FormRules.dateChanged(open),
+                        repeatChanged = FormRules.repeatChanged(open),
+                        daysChanged = FormRules.daysChanged(open),
+                        reminderChanged = reminderChanged,
+                    )
                     val edit = TaskEdit(
                         title = title.takeIf { titleChanged },
                         listId = open.listId.takeIf { listChanged },
-                        due = DueEdit(due, datesChanged, reminderChanged).takeIf { datesChanged || reminderChanged },
+                        due = dueEdit.takeIf { datesChanged || reminderChanged },
                     )
                     repository.changeTask(stored.id, edit, now)
                 }
@@ -389,13 +422,13 @@ class TaskFormViewModel(
                 // Nothing changed. Only the form that was saved stays open, with what was typed, and says so.
                 form.compareAndSet(writing, checked.copy(saveFailed = true))
                 return@launch
-            } catch (_: NoDueDateException) {
+            } catch (gone: NoDueDateException) {
                 // Nothing changed. The task has no due date now: the form shows none, keeps the title and the list, and asks for one.
-                form.compareAndSet(writing, withoutDueDate(checked))
+                form.compareAndSet(writing, withoutDueDate(checked, if (gone.forRepeat) DueDateNeededFor.REPEAT else DueDateNeededFor.REMINDER))
                 return@launch
             } catch (passed: ReminderPassedException) {
-                // Nothing changed. Sync moved the due date, and there the time has passed: the form shows the date as stored now.
-                form.compareAndSet(writing, withStoredDue(checked, passed.due))
+                // Nothing changed. Sync changed the due date, and there the time has passed: the form shows what Save would write.
+                form.compareAndSet(writing, withStoredDue(checked, passed.due, passed.stored))
                 return@launch
             }
             // Only the form that was saved closes, or says it was refused. A form opened, or one closed, while it wrote stays as it is.
@@ -413,30 +446,35 @@ class TaskFormViewModel(
     /**
      * [open] after a Save found that its task has no due date now: the due
      * date as stored now, none, so with no repeat, days or reminder, and
-     * the words that ask for a date. The title and the list stay as typed.
-     * A new due date then counts as a change, and the next Save writes it.
+     * the words that ask for a date [neededFor] a repeat or a reminder.
+     * The title and the list stay as typed. A new due date then counts as
+     * a change, and the next Save writes it.
      */
-    private fun withoutDueDate(open: TaskForm): TaskForm = open.copy(
+    private fun withoutDueDate(open: TaskForm, neededFor: DueDateNeededFor): TaskForm = open.copy(
         date = null,
         repeat = Repeat.ONCE,
         weekdays = Weekdays.NONE,
         remindMinute = null,
         stored = open.stored?.copy(due = null),
-        dueDateGone = true,
+        dueDateGone = neededFor,
     )
 
     /**
      * [open] after a Save found that its reminder time has passed on the
-     * due date stored now, which sync moved: that due date, repeat and
-     * days, and the words "That time has passed." under the time. The
-     * title, the list and the time stay as typed, so a later time, or a
-     * new date, can be saved.
+     * due date the Save gives, which sync changed: what the Save would
+     * have written, [due], and the words "That time has passed." under
+     * the time. That is the form's own date, repeat, days and time, with
+     * the parts it did not change as they are stored now. The title and
+     * the list stay as typed, so a later time, or a new date, can be
+     * saved. The task as the form knows it becomes the one stored now,
+     * [stored], so the next Save counts its changes from there.
      */
-    private fun withStoredDue(open: TaskForm, due: Due): TaskForm = open.copy(
+    private fun withStoredDue(open: TaskForm, due: Due, stored: Due?): TaskForm = open.copy(
         date = due.day,
         repeat = due.repeatKind,
         weekdays = due.repeat?.weekdays ?: Weekdays.NONE,
-        stored = open.stored?.copy(due = due),
+        remindMinute = due.remindMinute,
+        stored = open.stored?.copy(due = stored),
         timeError = true,
     )
 
@@ -470,13 +508,11 @@ class TaskFormViewModel(
         }
     }
 
-    /** **Undo** in the snackbar "Task deleted": the task comes back. */
-    fun undo() = rows.undo()
+    /** **Undo** in [pressed], the snackbar "Task deleted" that showed it: the task comes back. */
+    fun undo(pressed: TasksSnackbar) = rows.undo(pressed)
 
-    /** The snackbar went away without Undo. */
-    fun snackbarDismissed() {
-        snackbar.value = null
-    }
+    /** [gone], the snackbar that showed, went away without Undo. */
+    fun snackbarDismissed(gone: TasksSnackbar) = rows.dismissed(gone)
 
     /** The task [id] is deleted. A form open on it closes and writes nothing. One that is saving ends by its write. */
     private fun closeIfDeleted(id: String) {

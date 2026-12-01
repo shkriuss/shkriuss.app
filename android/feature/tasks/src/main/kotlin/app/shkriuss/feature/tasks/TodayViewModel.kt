@@ -76,11 +76,9 @@ class TodayViewModel(
     /** A tick on [row]. */
     fun tick(row: TaskRow) = rows.tick(row)
 
-    /** **Undo** in the snackbar. */
-    fun undo() = rows.undo()
+    /** **Undo** in [pressed], the snackbar that showed it. */
+    fun undo(pressed: TasksSnackbar) = rows.undo(pressed)
 
-    /** The snackbar went away without Undo. */
-    fun snackbarDismissed() {
-        snackbar.value = null
-    }
+    /** [gone], the snackbar that showed, went away without Undo. */
+    fun snackbarDismissed(gone: TasksSnackbar) = rows.dismissed(gone)
 }

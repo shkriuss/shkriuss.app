@@ -218,11 +218,9 @@ class ListViewModel(
         }
     }
 
-    /** **Undo** in the snackbar. After Undo of Delete list, the list is back on Lists. */
-    fun undo() = rows.undo()
+    /** **Undo** in [pressed], the snackbar that showed it. After Undo of Delete list, the list is back on Lists. */
+    fun undo(pressed: TasksSnackbar) = rows.undo(pressed)
 
-    /** The snackbar went away without Undo. */
-    fun snackbarDismissed() {
-        snackbar.value = null
-    }
+    /** [gone], the snackbar that showed, went away without Undo. */
+    fun snackbarDismissed(gone: TasksSnackbar) = rows.dismissed(gone)
 }

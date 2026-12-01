@@ -161,9 +161,48 @@ class ViewModelsTest {
 
         val done = model.state.await { it.snackbar != null && it.dueToday.isEmpty() }
         assertTrue(done.snackbar is TasksSnackbar.Done)
-        model.undo()
+        model.undo(checkNotNull(done.snackbar))
         model.state.await { it.snackbar == null && it.dueToday.size == 1 }
         assertNull(find(bank.id)!!.doneAt)
+    }
+
+    @Test
+    fun anUndoPressedOnAnOlderSnackbarUndoesItsOwnTaskAndKeepsTheNewerSnackbar() {
+        val bank = add("Call the bank", Due(MONDAY))
+        val bins = add("Bins", Due(MONDAY))
+        val model = today()
+        val rows = model.state.await { it.dueToday.size == 2 }.dueToday
+        model.tick(rows.single { it.task.id == bank.id })
+        val older = checkNotNull(model.state.await { it.snackbar != null }.snackbar)
+
+        // A second tick shows its snackbar in the moment Undo is pressed on the first.
+        model.tick(rows.single { it.task.id == bins.id })
+        val newer = checkNotNull(model.state.await { it.snackbar != null && it.snackbar != older }.snackbar)
+        model.undo(older)
+
+        val screen = model.state.await { it.dueToday.map { row -> row.task.id } == listOf(bank.id) }
+        assertEquals("the newer snackbar stays", newer, screen.snackbar)
+        assertNull(find(bank.id)!!.doneAt)
+        assertTrue("the task of the newer snackbar stays done", find(bins.id)!!.doneAt != null)
+    }
+
+    @Test
+    fun anOlderSnackbarThatGoesDoesNotTakeANewerOneWithIt() {
+        val bank = add("Call the bank", Due(MONDAY))
+        val bins = add("Bins", Due(MONDAY))
+        val model = today()
+        val rows = model.state.await { it.dueToday.size == 2 }.dueToday
+        model.tick(rows.single { it.task.id == bank.id })
+        val older = checkNotNull(model.state.await { it.snackbar != null }.snackbar)
+        model.tick(rows.single { it.task.id == bins.id })
+        val newer = checkNotNull(model.state.await { it.snackbar != null && it.snackbar != older }.snackbar)
+
+        model.snackbarDismissed(older)
+
+        assertEquals(newer, model.state.value.snackbar)
+        // Once the newer one goes, no snackbar shows.
+        model.snackbarDismissed(newer)
+        model.state.await { it.snackbar == null }
     }
 
     @Test
@@ -398,7 +437,7 @@ class ViewModelsTest {
         assertTrue(closed.snackbar is TasksSnackbar.ListDeleted)
         assertEquals(emptyList<Task>(), tasksBecome { it.isEmpty() })
 
-        model.undo()
+        model.undo(checkNotNull(closed.snackbar))
         assertEquals(2, tasksBecome { it.size == 2 }.size)
         assertNull("the list stays closed", model.state.value.listId)
     }
@@ -425,7 +464,7 @@ class ViewModelsTest {
         val snackbar = model.state.await { it.snackbar != null }.snackbar as TasksSnackbar.DoneTasksDeleted
         assertEquals(2, snackbar.count)
         assertEquals(1, tasksBecome { it.size == 1 }.size)
-        model.undo()
+        model.undo(snackbar)
         assertEquals(3, tasksBecome { it.size == 3 }.size)
     }
 
@@ -658,7 +697,7 @@ class ViewModelsTest {
 
         model.save()
 
-        val open = model.openForm { it.dueDateGone }
+        val open = model.openForm { it.dueDateGone == DueDateNeededFor.REMINDER }
         assertNull("the form shows no due date, as stored now", open.date)
         assertEquals(Repeat.ONCE, open.repeat)
         assertEquals(Weekdays.NONE, open.weekdays)
@@ -671,7 +710,7 @@ class ViewModelsTest {
 
         // A new due date and a reminder: the next Save writes them, and the words go.
         model.onDateChange(day(2))
-        assertFalse(model.openForm { it.date == day(2) }.dueDateGone)
+        assertNull(model.openForm { it.date == day(2) }.dueDateGone)
         model.onRemindChange(true)
         model.save()
 
@@ -711,6 +750,86 @@ class ViewModelsTest {
         model.state.await { it.form == null }
         val after = tasksBecome { it.single().title == "Vitamins" }.single()
         assertEquals(Due(MONDAY, null, 11 * 60), after.due)
+    }
+
+    @Test
+    fun aNewDateAloneKeepsTheRepeatThatSyncBroughtWhileTheFormWasOpen() {
+        val gym = add("Gym", Due(MONDAY))
+        val model = form()
+        model.openEdit(gym)
+        model.onDateChange(day(1))
+        model.openForm { it.date == day(1) }
+        // Meanwhile another phone made it every Mon, Wed and Fri.
+        syncBrings(gym.id) { it.copy(repeat = Repeat.WEEKLY.code, weekdays = GYM.weekdays, repeatFrom = MONDAY.toEpochDay().toInt()) }
+
+        model.save()
+
+        model.state.await { it.form == null }
+        val after = tasksBecome { it.single().due?.repeat?.from == day(1) }.single()
+        assertEquals("the repeat that came, counted from the new date", Due(day(2), repeat(Repeat.WEEKLY, day(1), DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)), after.due)
+    }
+
+    @Test
+    fun aNewRepeatOnATaskWhoseDueDateSyncRemovedKeepsTheFormOpenAndAsksForADateToRepeatIt() {
+        val bank = add("Call the bank", Due(MONDAY))
+        val model = form()
+        model.openEdit(bank)
+        model.onTitleChange("Call mum")
+        model.onRepeatChange(Repeat.DAILY)
+        model.openForm { it.repeat == Repeat.DAILY }
+        // Meanwhile another phone removed the due date.
+        syncBrings(bank.id) { it.copy(dueDay = null) }
+
+        model.save()
+
+        val open = model.openForm { it.dueDateGone == DueDateNeededFor.REPEAT }
+        assertNull("the form shows no due date, as stored now", open.date)
+        assertEquals(Repeat.ONCE, open.repeat)
+        assertEquals("what was typed stays", "Call mum", open.title)
+        val stored = checkNotNull(find(bank.id))
+        assertNull("nothing is written: no due date comes back", stored.due)
+        assertEquals("Call the bank", stored.title)
+        assertEquals(emptyList<Task>(), saved)
+
+        // A new due date and the repeat again: the next Save writes them, and the words go.
+        model.onDateChange(day(1))
+        assertNull(model.openForm { it.date == day(1) }.dueDateGone)
+        model.onRepeatChange(Repeat.DAILY)
+        model.save()
+
+        model.state.await { it.form == null }
+        val after = tasksBecome { it.single().title == "Call mum" }.single()
+        assertEquals(Due(day(1), repeat(Repeat.DAILY, day(1))), after.due)
+    }
+
+    @Test
+    fun aTimeThatHasPassedOnTheDueDateASaveGivesShowsThatDueDateWithTheTime() {
+        // "Gym" every Friday at 09:00. The date changes to today, Monday: still due Friday, so 09:00 is still to come.
+        val gym = add("Gym", Due(day(4), repeat(Repeat.WEEKLY, day(4), DayOfWeek.FRIDAY), 9 * 60))
+        val model = form()
+        model.openEdit(gym)
+        model.onDateChange(MONDAY)
+        model.openForm { it.date == MONDAY }
+        // Meanwhile another phone made it every day from Friday. Counted from Monday, it is due today, where 09:00 has passed at 09:30.
+        syncBrings(gym.id) { it.copy(repeat = Repeat.DAILY.code, weekdays = Weekdays.NONE, repeatFrom = day(4).toEpochDay().toInt()) }
+
+        model.save()
+
+        val open = model.openForm { it.timeError }
+        assertEquals("the new date", MONDAY, open.date)
+        assertEquals("with the repeat that came", Repeat.DAILY, open.repeat)
+        assertEquals("and the time", 9 * 60, open.remindMinute)
+        assertEquals("the task as stored now", Due(day(4), repeat(Repeat.DAILY, day(4)), 9 * 60), open.stored?.due)
+        assertEquals("nothing is written", Due(day(4), repeat(Repeat.DAILY, day(4)), 9 * 60), find(gym.id)!!.due)
+        assertEquals(emptyList<Task>(), saved)
+
+        // A time still to come today: the next Save writes it, with the new date and the repeat that came.
+        model.onTimeChange(LocalTime.of(10, 0))
+        model.save()
+
+        model.state.await { it.form == null }
+        val after = tasksBecome { it.single().due?.day == MONDAY }.single()
+        assertEquals(Due(MONDAY, repeat(Repeat.DAILY, MONDAY), 10 * 60), after.due)
     }
 
     @Test
@@ -773,7 +892,7 @@ class ViewModelsTest {
         assertTrue(deleted.snackbar is TasksSnackbar.TaskDeleted)
         assertNull(deleted.form)
         tasksBecome { it.isEmpty() }
-        model.undo()
+        model.undo(checkNotNull(deleted.snackbar))
         assertEquals(listOf(bank.id), tasksBecome { it.isNotEmpty() }.map { it.id })
     }
 
