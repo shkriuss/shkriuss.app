@@ -103,12 +103,22 @@ It runs no project code. It checks that:
 
 1. `android/gradle/wrapper/gradle-wrapper.jar` is the only `.jar` file in
    the repository, so a second wrapper cannot hide under another name.
-2. `distributionUrl` is a `-bin.zip` release on `services.gradle.org`.
-3. That release is in Gradle's list of releases
+2. `gradle-wrapper.properties` reads the same here as in the wrapper. The
+   wrapper reads it with Java's `Properties`, which skips spaces before a
+   key, takes `:` or a space for `=`, reads escapes such as `\u0055`,
+   joins a line that ends in `\` with the next, and keeps the last of two
+   lines with the same key. So every line must be empty, a comment that
+   starts with `#` at the left edge, or `key=value`: a key of letters and
+   digits, then a value with no space and no `\` except in `\:`. Only
+   printable ASCII, and each key once. Otherwise an indented second
+   `distributionUrl` could name another download. The step first checks
+   itself on samples that must fail.
+3. `distributionUrl` is a `-bin.zip` release on `services.gradle.org`.
+4. That release is in Gradle's list of releases
    (`https://services.gradle.org/versions/all`), final and not broken.
-4. `distributionUrl` and `distributionSha256Sum` are the address and the
+5. `distributionUrl` and `distributionSha256Sum` are the address and the
    checksum that list gives for that release.
-5. The SHA-256 of the wrapper jar is the one that list gives for that
+6. The SHA-256 of the wrapper jar is the one that list gives for that
    release's wrapper.
 
 Gradle's own `wrapper-validation` action does a similar check, but it is not
@@ -127,28 +137,30 @@ checked. Then:
 2. It uses the JDK 21 that GitHub's Ubuntu runners come with.
 3. It checks that no trust uses a pattern
    ([see below](#trust-patterns)).
-4. It installs the SDK packages the build pins: `platforms;android-37.0`
+4. It checks that dependency verification is on and strict
+   ([see below](#verification-settings)).
+5. It installs the SDK packages the build pins: `platforms;android-37.0`
    and `build-tools;36.0.0`. Keep them in step with `ShkBuild.kt` and the
    cloud setup script ([cloud-environment.md](cloud-environment.md)).
-5. It restores Gradle's downloads (see [The download cache](#the-download-cache)).
-6. It finds every app: a folder in `android/app/` with a build file.
-7. It runs one Gradle command:
+6. It restores Gradle's downloads (see [The download cache](#the-download-cache)).
+7. It finds every app: a folder in `android/app/` with a build file.
+8. It runs one Gradle command:
    `./gradlew check verifyRoborazziDebug`, plus, for every app,
    `:app:<name>:checkReleaseApkRules` and
    `:app:<name>:checkReleaseGraphicsPathUse`. Which build check runs
    inside `check` and which by name is below and in
    [build.md](build.md#which-check-runs-where).
-8. It checks that both release checks wrote their report for every app.
-9. It checks every app's version: the `versionCode` must follow from the
-   `versionName` by the rule in
-   [ADR 0021](../adr/0021-version-names-and-version-codes.md). It reads
-   both from the release APK's `output-metadata.json` and runs
-   `.github/scripts/check-version-code.sh`, the same script that Release
-   runs. So a wrong code fails the pull request, not the release.
-10. If anything failed, it uploads the screenshot differences, if there
-   are any, and Gradle's dependency verification report, if Gradle wrote
-   one.
-11. On `main`, it saves the downloads for later runs.
+9. It checks that both release checks wrote their report for every app.
+10. It checks every app's version: the `versionCode` must follow from
+    the `versionName` by the rule in
+    [ADR 0021](../adr/0021-version-names-and-version-codes.md). It reads
+    both from the release APK's `output-metadata.json` and runs
+    `.github/scripts/check-version-code.sh`, the same script that Release
+    runs. So a wrong code fails the pull request, not the release.
+11. If anything failed, it uploads the screenshot differences, if there
+    are any, and Gradle's dependency verification report, if Gradle
+    wrote one.
+12. On `main`, it saves the downloads for later runs.
 
 Which build check runs where:
 
@@ -230,6 +242,32 @@ uses a pattern" fails when:
 It runs no project code: Python's standard library reads the file. How
 to replace a pattern is in
 [build.md](build.md#after-a-dependency-change), step 6.
+
+#### Verification settings
+
+A file that fails verification stops the build only while verification
+is on and strict ([ADR 0020](../adr/0020-dependency-verification.md)).
+The step "Check that dependency verification is on and strict" fails
+when:
+
+1. `verification-metadata.xml` does not have each of these exactly once,
+   inside `<configuration>`: `<verify-metadata>true</verify-metadata>`,
+   so Gradle checks each POM and module file;
+   `<verify-signatures>true</verify-signatures>`, so it checks
+   signatures; and `<key-servers enabled="false"/>`, so it asks no key
+   server for a key;
+2. a `gradle.properties` file anywhere in the repository names
+   `org.gradle.dependency.verification`, in a key or a value, with any
+   value but `strict`. With `lenient`, a file that fails would only
+   warn; with `off`, nothing is checked. `android/gradle.properties` is
+   not owner-only, so this check is what stops such a line.
+
+It runs no project code. Python's standard library reads the XML file.
+A short Java program, run from its source with the JDK of the job, reads
+each `gradle.properties` file with Java's `Properties`, as Gradle does.
+So a key written with an escape, such as
+`org.gradle.dependency\u002everification`, or split over two lines, is
+found too. Each part first checks itself on samples that must fail.
 
 The job takes about ten minutes.
 

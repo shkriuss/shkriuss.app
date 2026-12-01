@@ -50,7 +50,69 @@ jobs:
             exit 1
           fi
 
-          # 2. Read the download address and its checksum. Each must appear
+          # 2. The wrapper reads the file with Java's Properties.load. That
+          #    skips spaces before a key, takes ':' or a space for '=',
+          #    reads escapes such as U in a key, joins a line that
+          #    ends in '\' with the next, ends a line at a carriage return,
+          #    and keeps the last of two lines with the same key. So a line
+          #    that this check would not read, such as an indented
+          #    distributionUrl, could name another download. Every line
+          #    must therefore be empty, a comment that starts with '#' at
+          #    the left edge, or key=value with a key of letters and digits
+          #    and a value with no space and no '\' but in '\:'. Only
+          #    printable ASCII, and each key once. Java reads such a file
+          #    exactly as this check does.
+          properties_problems() {
+            local file="$1" line number=0 key
+            local pair='^([A-Za-z][A-Za-z0-9]*)=([^ \\]|\\:)*$'
+            local -A seen=()
+            if LC_ALL=C grep -aq '[^ -~]' "$file"; then
+              echo "it has a character that is not printable ASCII, such as a tab or a carriage return"
+            fi
+            while IFS= read -r line || [ -n "$line" ]; do
+              number=$((number + 1))
+              if [ -z "$line" ] || [[ "$line" == "#"* ]]; then continue; fi
+              if ! [[ "$line" =~ $pair ]]; then
+                echo "line $number is not an empty line, a comment that starts with # or key=value"
+                continue
+              fi
+              key="${BASH_REMATCH[1]}"
+              if [ -n "${seen[$key]+set}" ]; then
+                echo "line $number sets $key a second time"
+              fi
+              seen["$key"]=1
+            done < "$file"
+          }
+
+          # The self-test. Each sample is the real file and one line more
+          # that breaks a rule above, and each must fail. With every one but
+          # "continued", Java would download from the sample's address.
+          samples="$RUNNER_TEMP/wrapper-samples"
+          mkdir -p "$samples"
+          other='https\://example.invalid/gradle.zip'
+          sample() { { cat "$props"; printf '%b' "$2"; } > "$samples/$1"; }
+          sample indented "  distributionUrl=$other\n"
+          sample spaced "distributionUrl = $other\n"
+          sample colon "distributionUrl:$other\n"
+          sample space-separated "distributionUrl $other\n"
+          sample escaped-key "distribution\\\\u0055rl=$other\n"
+          sample carriage-return "networkTimeout=10000\rdistributionUrl=$other\n"
+          sample continued "networkTimeout=10000\\\\\n distributionUrl=$other\n"
+          sample tab "distributionUrl=\t$other\n"
+          sample twice "distributionUrl=$other\n"
+          for name in indented spaced colon space-separated escaped-key carriage-return continued tab twice; do
+            if [ -z "$(properties_problems "$samples/$name")" ]; then
+              echo "::error::The self-test of this step fails: it reads the sample \"$name\" as Java does not."
+              exit 1
+            fi
+          done
+          if [ -n "$(properties_problems "$props")" ]; then
+            echo "::error file=$props::Java's Properties.load, which the wrapper uses, could read this file in another way than this check:"
+            properties_problems "$props" | sed 's/^/- /'
+            exit 1
+          fi
+
+          # 3. Read the download address and its checksum. Each must appear
           #    exactly once and have the expected form.
           read_property() {
             local values
@@ -77,7 +139,7 @@ jobs:
             exit 1
           fi
 
-          # 3. Gradle's list of releases holds the official checksums of
+          # 4. Gradle's list of releases holds the official checksums of
           #    every release and its wrapper jar.
           list="$RUNNER_TEMP/gradle-versions.json"
           curl -fsSL --retry 3 --max-time 120 -o "$list" https://services.gradle.org/versions/all
@@ -90,7 +152,7 @@ jobs:
             exit 1
           fi
 
-          # 4. Compare all three.
+          # 5. Compare all three.
           if [ "$url" != "${official[0]}" ]; then
             echo "::error file=$props::distributionUrl is not Gradle's address for $version."
             exit 1
@@ -295,6 +357,169 @@ jobs:
               sys.exit(1)
           print(f"{len(keys)} trusted keys read. No trust uses a pattern, and every entry has a group.")
           PYTHON
+
+      # Runs no project code. Gradle checks a dependency's metadata, its POM
+      # or module file, only with verify-metadata true, and its signature
+      # only with verify-signatures true. With key-servers on, it asks a key
+      # server for a key it lacks (ADR 0020). And org.gradle.dependency.verification
+      # in a gradle.properties file can make the whole check lenient: a file
+      # that fails then only warns. So this step fails unless
+      # verification-metadata.xml has each of the three exactly once, set
+      # as ADR 0020 says, and no gradle.properties file in the repository
+      # names that setting with any value but strict. Java's own Properties
+      # reads each gradle.properties file, as Gradle does. Each part tests
+      # itself first on samples that must fail.
+      - name: Check that dependency verification is on and strict
+        env:
+          METADATA: android/gradle/verification-metadata.xml
+        run: |
+          set -u
+          checks="$RUNNER_TEMP/verification-checks"
+          mkdir -p "$checks"
+
+          # 1. The three settings in verification-metadata.xml.
+          cat > "$checks/settings.py" <<'PYTHON'
+          import os
+          import sys
+          import xml.etree.ElementTree as ElementTree
+
+          path = os.environ["METADATA"]
+
+          # Each setting, the value ADR 0020 needs, and where Gradle reads it.
+          SETTINGS = (
+              ("verify-metadata", "true", lambda element: element.text),
+              ("verify-signatures", "true", lambda element: element.text),
+              ("key-servers", "false", lambda element: element.get("enabled")),
+          )
+
+
+          def local(tag):
+              return tag.rsplit("}", 1)[-1]
+
+
+          def settings_problems(text):
+              """What is wrong with the three settings in the file's [text], empty if nothing."""
+              root = ElementTree.fromstring(text)
+              configurations = [child for child in root if local(child.tag) == "configuration"]
+              if local(root.tag) != "verification-metadata" or len(configurations) != 1:
+                  return ["the file has no single configuration element, so its layout is not the one this step reads"]
+              problems = []
+              for name, needed, read in SETTINGS:
+                  everywhere = [element for element in root.iter() if local(element.tag) == name]
+                  if len(everywhere) != 1 or everywhere[0] not in list(configurations[0]):
+                      problems.append(f"{name} must be in configuration exactly once, and nowhere else")
+                  elif read(everywhere[0]) != needed:
+                      problems.append(f"{name} must be {needed}, exactly")
+              return problems
+
+
+          with open(path, encoding="utf-8") as file:
+              real = file.read()
+
+          if sys.argv[1:] == ["--self-test"]:
+              lines = {
+                  "metadata": "<verify-metadata>true</verify-metadata>",
+                  "signatures": "<verify-signatures>true</verify-signatures>",
+                  "key servers": '<key-servers enabled="false"/>',
+              }
+              samples = {
+                  "metadata off": ("metadata", "<verify-metadata>false</verify-metadata>"),
+                  "metadata with spaces": ("metadata", "<verify-metadata> true </verify-metadata>"),
+                  "metadata twice": ("metadata", "<verify-metadata>true</verify-metadata><verify-metadata>false</verify-metadata>"),
+                  "metadata missing": ("metadata", ""),
+                  "signatures off": ("signatures", "<verify-signatures>false</verify-signatures>"),
+                  "signatures missing": ("signatures", ""),
+                  "key servers on": ("key servers", '<key-servers enabled="true"/>'),
+                  "key servers missing": ("key servers", ""),
+              }
+              for what, (line, replacement) in samples.items():
+                  if real.count(lines[line]) != 1:
+                      print(f"::error file={path}::The self-test of this step cannot make the sample \"{what}\". The file's layout is not the one it expects.")
+                      sys.exit(1)
+                  if not settings_problems(real.replace(lines[line], replacement)):
+                      print(f"::error::The self-test of this step fails: the sample \"{what}\" passes.")
+                      sys.exit(1)
+              print(f"The settings check passes its self-test: {len(samples)} samples fail.")
+              sys.exit(0)
+
+          problems = settings_problems(real)
+          for problem in problems:
+              print(f"::error file={path}::{problem} (ADR 0020).")
+          if problems:
+              sys.exit(1)
+          print("Dependency verification checks metadata and signatures, and asks no key server.")
+          PYTHON
+          python3 -I -B "$checks/settings.py" --self-test
+          python3 -I -B "$checks/settings.py"
+
+          # 2. No gradle.properties file turns verification lenient or off.
+          #    Java reads a key written as org.gradle.dependency.verification,
+          #    or split over two lines, so no plain text search would do.
+          cat > "$checks/VerificationMode.java" <<'JAVA'
+          import java.io.IOException;
+          import java.io.InputStream;
+          import java.nio.file.Files;
+          import java.nio.file.Path;
+          import java.util.Locale;
+          import java.util.Properties;
+
+          /** Exits with 1 if the gradle.properties file named first sets dependency verification to anything but strict. */
+          public class VerificationMode {
+              public static void main(String[] arguments) throws IOException {
+                  Properties properties = new Properties();
+                  try (InputStream input = Files.newInputStream(Path.of(arguments[0]))) {
+                      properties.load(input);
+                  }
+                  for (String key : properties.stringPropertyNames()) {
+                      String value = properties.getProperty(key);
+                      boolean names = (key + "=" + value).toLowerCase(Locale.ROOT).contains("dependency.verification");
+                      if (names && !(key.equals("org.gradle.dependency.verification") && value.equals("strict"))) {
+                          System.exit(1);
+                      }
+                  }
+              }
+          }
+          JAVA
+          mode_is_strict() { "$JAVA_HOME/bin/java" "$checks/VerificationMode.java" "$1"; }
+
+          samples="$checks/samples"
+          mkdir -p "$samples"
+          printf '%s\n' 'org.gradle.dependency.verification=lenient' > "$samples/lenient"
+          printf '%s\n' '   org.gradle.dependency.verification : off' > "$samples/indented"
+          printf '%s\n' 'org.gradle.dependency.verification=lenient' > "$samples/escaped"
+          printf '%s\n' 'org.gradle.dependency.\' '    verification=lenient' > "$samples/continued"
+          printf '%s\n' 'systemProp.org.gradle.dependency.verification=lenient' > "$samples/system-property"
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx1g -Dorg.gradle.dependency.verification=off' > "$samples/jvm-argument"
+          for name in lenient indented escaped continued system-property jvm-argument; do
+            if mode_is_strict "$samples/$name"; then
+              echo "::error::The self-test of this step fails: the sample \"$name\" passes."
+              exit 1
+            fi
+          done
+          printf '%s\n' 'org.gradle.dependency.verification=strict' > "$samples/strict"
+          if ! mode_is_strict "$samples/strict"; then
+            echo "::error::The self-test of this step fails: the sample \"strict\" fails."
+            exit 1
+          fi
+
+          mapfile -d '' files < <(git ls-files -z -- ':(glob)**/gradle.properties')
+          if [ "${#files[@]}" -eq 0 ] || ! printf '%s\n' "${files[@]}" | grep -qxF android/gradle.properties; then
+            echo "::error::Found no android/gradle.properties, so nothing was checked."
+            exit 1
+          fi
+          failed=0
+          for file in "${files[@]}"; do
+            if ! [[ "$file" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+              echo "::error::A gradle.properties file has an unexpected path: $(printf '%q' "$file")"
+              exit 1
+            fi
+            if ! mode_is_strict "$file"; then
+              echo "::error file=$file::This file sets dependency verification to something other than strict (org.gradle.dependency.verification). ADR 0020: verification is never made lenient or turned off."
+              failed=1
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then exit 1; fi
+          echo "${#files[@]} gradle.properties files read with Java's Properties. None makes dependency verification lenient."
 
       # Keep these in step with build-logic (ShkBuild.kt) and the cloud setup
       # script in docs/development/cloud-environment.md.
