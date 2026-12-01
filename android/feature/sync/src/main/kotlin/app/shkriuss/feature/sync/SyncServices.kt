@@ -198,14 +198,19 @@ class SyncServices(
      */
     private fun runSoonWhileJoined(madeIn: SyncState? = null, asked: Boolean = true, workFor: String? = null): Boolean? {
         var taken: Boolean? = null
-        store.update {
-            if (it.stage == Stage.JOINED && (madeIn == null || it.isSameDeviceAs(madeIn))) {
-                taken = scheduler.runSoon(asked)
-                // The app [workFor] is marked with work in the same write: the run then serves it, also when nothing
-                // else changed since the last one.
-                if (workFor != null) return@update it.withApp(workFor) { app -> app.copy(work = true) }
+        try {
+            store.update {
+                if (it.stage == Stage.JOINED && (madeIn == null || it.isSameDeviceAs(madeIn))) {
+                    taken = scheduler.runSoon(asked)
+                    // The app [workFor] is marked with work in the same write: the run then serves it, also when nothing
+                    // else changed since the last one.
+                    if (workFor != null) return@update it.withApp(workFor) { app -> app.copy(work = true) }
+                }
+                it
             }
-            it
+        } catch (_: CouldNotSaveException) {
+            // Only the mark could not be written, as on a full disk: the run is asked for all the same. The app's own
+            // status names its work at the day's first run at the latest.
         }
         return taken
     }

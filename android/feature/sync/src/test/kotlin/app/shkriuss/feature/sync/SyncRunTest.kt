@@ -130,6 +130,27 @@ class SyncRunTest {
     }
 
     @Test
+    fun aServerPutBackBelowWhatItToldThisPhoneIsNoticedAlsoWhenTheCursorStayedBehind() {
+        joined()
+        run()
+        water.toSend += id(9) to blob(server.keyId, 9)
+        store.update { state -> state.withApp("water") { it.copy(poked = true) } }
+        // Another device's record comes between this run's fetch and its send: Water's cursor stays at 0, its Known moves to 2.
+        water.onExport = { storeOnServer("water", 1) }
+        run()
+        assertEquals(0L, water.cursor)
+        assertEquals(2L, water.known)
+
+        // The server is put back to where its head is Water's cursor, and it told this phone no more than that.
+        server.heads["water"] = 0
+        server.told["water"] = 0
+        server.records["water"]?.clear()
+        water.calls.clear()
+        run()
+        assertTrue("Water is served: the server told this phone less than its Known", water.calls.contains("status"))
+    }
+
+    @Test
     fun aRecordThatChangedOnTheServerIsFetchedBeforeTheNextBatch() {
         joined()
         run()

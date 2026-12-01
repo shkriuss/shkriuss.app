@@ -97,6 +97,7 @@ class SyncStateStore(private val preferences: SharedPreferences) {
         private const val SYNCED_AT = "syncedAt"
 
         private const val HEAD = "head."
+        private const val KNOWN = "known."
         private const val GOOD = "good."
         private const val ON = "on."
         private const val WORK = "work."
@@ -107,7 +108,7 @@ class SyncStateStore(private val preferences: SharedPreferences) {
 
         private val HEX_KEY_ID = Regex("[0-9a-f]{8}")
         private val LIMITS_TEXT = Regex("([0-9]{1,9}),([0-9]{1,9}),([0-9]{1,9})")
-        private val APP_KEY = Regex("(head|good|on|work|poked)\\.([a-z]{1,32})")
+        private val APP_KEY = Regex("(head|known|good|on|work|poked)\\.([a-z]{1,32})")
 
         /**
          * The state that the values [stored] give. Each value is taken only
@@ -130,6 +131,7 @@ class SyncStateStore(private val preferences: SharedPreferences) {
             stored.keys.mapNotNull { APP_KEY.matchEntire(it)?.groupValues?.get(2) }.distinct().forEach { app ->
                 apps[app] = AppSync(
                     head = values.long(HEAD + app)?.takeIf { it >= 0 } ?: 0,
+                    known = values.long(KNOWN + app)?.takeIf { it >= 0 } ?: 0,
                     goodAt = values.time(GOOD + app),
                     on = values.boolean(ON + app),
                     work = values.boolean(WORK + app),
@@ -239,6 +241,7 @@ class SyncStateStore(private val preferences: SharedPreferences) {
                 val old = before.apps[app]
                 val new = after.apps[app]
                 put(HEAD + app, old?.head, new?.head)
+                put(KNOWN + app, old?.known, new?.known)
                 put(GOOD + app, old?.goodAt, new?.goodAt)
                 put(ON + app, old?.on, new?.on)
                 put(WORK + app, old?.work, new?.work)

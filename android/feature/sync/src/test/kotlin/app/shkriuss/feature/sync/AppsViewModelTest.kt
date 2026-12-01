@@ -414,6 +414,16 @@ class AppsViewModelTest {
     }
 
     @Test
+    fun aCompareWhoseMarkCannotBeSavedStillStartsAndAsksForARun() {
+        sync.joined()
+        // A full disk: Sync's preferences take no write.
+        sync.preferences.failWrites = true
+        assertEquals(CompareResult.STARTED, sync.services.compare(water.app))
+        assertTrue(water.calls.contains("compare"))
+        assertEquals(listOf(true), sync.scheduler.soon)
+    }
+
+    @Test
     fun compareTwiceCallsTheAppOnce() {
         sync.joined()
         // The call waits until the test lets it go, as for a slow app.
