@@ -753,6 +753,37 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aNewDayAloneOnEveryWeekIsSavedAsTheFormGivesIt() {
+        val gym = add("Gym", Due(MONDAY, repeat(Repeat.WEEKLY, MONDAY, DayOfWeek.MONDAY)))
+        val model = form()
+        model.openEdit(gym)
+        model.onDayChange(DayOfWeek.WEDNESDAY, true)
+        val open = model.openForm { Weekdays.has(it.weekdays, DayOfWeek.WEDNESDAY) }
+
+        model.save()
+
+        model.state.await { it.form == null }
+        val after = tasksBecome { Weekdays.has(it.single().due?.repeat?.weekdays ?: Weekdays.NONE, DayOfWeek.WEDNESDAY) }.single()
+        assertEquals(FormRules.dueOf(open), after.due)
+        assertEquals(Due(MONDAY, repeat(Repeat.WEEKLY, MONDAY, DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)), after.due)
+    }
+
+    @Test
+    fun aRepeatChosenAloneCountsFromTheDueDate() {
+        val rent = add("Rent", Due(LocalDate.of(2026, 12, 31)))
+        val model = form()
+        model.openEdit(rent)
+        model.onRepeatChange(Repeat.MONTHLY)
+        model.openForm { it.repeat == Repeat.MONTHLY }
+
+        model.save()
+
+        model.state.await { it.form == null }
+        val after = tasksBecome { it.single().due?.repeat != null }.single()
+        assertEquals("every month from the 31st", Due(LocalDate.of(2026, 12, 31), repeat(Repeat.MONTHLY, LocalDate.of(2026, 12, 31))), after.due)
+    }
+
+    @Test
     fun aNewDateAloneKeepsTheRepeatThatSyncBroughtWhileTheFormWasOpen() {
         val gym = add("Gym", Due(MONDAY))
         val model = form()

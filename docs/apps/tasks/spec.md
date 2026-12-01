@@ -181,14 +181,16 @@ Rules:
    open, as by sync. The due date, the repeat and the days count each on
    its own: a new due date keeps the repeat and the days as they are
    now, counted from it, and a new repeat or new days count from the due
-   date as it is now. If only the reminder time or **Remind me** changed,
+   date as it is now. New days on a repeat that is no longer Every week
+   are not written. If only the reminder time or **Remind me** changed,
    to a reminder, and the task has no due date now, Save writes nothing,
    also not the title or the list. The form then shows the due date as
    it is now, "No due date", keeps the title and the list as typed, and
    says under the due date: "This task has no due date now. Add one to
-   set a reminder." If the repeat changed, but not the due date, and the
-   task has no due date now, Save writes nothing in the same way, and
-   the words are "This task has no due date now. Add one to repeat it."
+   set a reminder." If a repeat was chosen (Every day, week, month or
+   year), but not a due date, and the task has no due date now, Save
+   writes nothing in the same way, and the words are "This task has no
+   due date now. Add one to repeat it."
    A new due date takes the words away, and the next Save writes it. If
    only the reminder time or **Remind me** changed, the time counts on
    the due date as it is now. If it has passed there (rule 3), Save
@@ -726,9 +728,10 @@ Choices this page made without a decision by the owner on that point.
     [If something goes wrong](#if-something-goes-wrong), point 1, says.
 16. **Snooze 10 min** and the handler poke nothing. **Done** on the
     notification pokes: it changes the task.
-17. A reminder time or a repeat saved on a task whose due date sync
-    removed while the form was open is not written. The form asks for a
-    due date instead ([The task form](#the-task-form), rule 8).
+17. A reminder time, or a repeat chosen in the form, saved on a task
+    whose due date sync removed while the form was open is not written.
+    The form asks for a due date instead
+    ([The task form](#the-task-form), rule 8).
 
 ## Open
 

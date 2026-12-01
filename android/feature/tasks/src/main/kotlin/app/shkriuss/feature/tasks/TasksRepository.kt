@@ -148,14 +148,15 @@ data class DueEdit(
 }
 
 /**
- * Thrown, with nothing written, by a save of the form that changed the
- * repeat, or the reminder time or **Remind me** to a reminder, but not
- * the due date, on a task that has no due day now: sync removed it while
- * the form was open. A repeat and a reminder need a due date, and a save
- * never writes back a due date that the user did not change
- * (docs/apps/tasks/spec.md, "The task form", rule 8). [forRepeat] is
- * true when the repeat asked for it: the form then asks for a due date to
- * repeat the task, else to set a reminder.
+ * Thrown, with nothing written, by a save of the form that chose a
+ * repeat (Every day, week, month or year), or changed the reminder time
+ * or **Remind me** to a reminder, but not the due date, on a task that
+ * has no due day now: sync removed it while the form was open. A repeat
+ * and a reminder need a due date, and a save never writes back a due
+ * date that the user did not change (docs/apps/tasks/spec.md, "The task
+ * form", rule 8). [forRepeat] is true when the chosen repeat asked for
+ * it: the form then asks for a due date to repeat the task, else to set
+ * a reminder.
  */
 class NoDueDateException(val forRepeat: Boolean) : Exception("The task has no due date for a repeat or a reminder time")
 
@@ -710,8 +711,10 @@ class TasksRepository(
          * repeat counts from the date, and the due day is its first date
          * on or after it. When the date, the repeat and the days are all
          * as the form has them, the form's due day and repeat are written
-         * as it gives them. With no date: no due date, if the form removed
-         * it; a repeat throws [NoDueDateException] if sync removed it.
+         * as it gives them. New days alone on a repeat that is no longer
+         * Every week do not apply: the dates stay as stored. With no date:
+         * no due date, if the form removed it; a repeat chosen in the form
+         * throws [NoDueDateException] if sync removed it.
          * With no date of the repeat up to 9999-12-31, which only a due
          * date near it from a restore can give, the dates stay as stored.
          */
@@ -719,6 +722,8 @@ class TasksRepository(
             val form = edit.due
             val date = if (edit.dateChanged) form?.let { it.repeat?.from ?: it.day } else stored.dueDay?.let(::dayOf)
             val repeat = if (edit.repeatChanged) form?.repeatKind ?: Repeat.ONCE else checkNotNull(Repeat.ofCode(stored.repeat))
+            // Only the days changed, and the repeat is no longer Every week: they do not apply, and the dates stay as stored.
+            if (!edit.dateChanged && !edit.repeatChanged && repeat != Repeat.WEEKLY) return row
             if (date == null) {
                 if (!edit.dateChanged && repeat != Repeat.ONCE) throw NoDueDateException(forRepeat = true)
                 return withDates(row, null)

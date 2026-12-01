@@ -88,7 +88,7 @@ data class TaskForm(
 
 /** What a due date was asked for, after a Save found that the task has no due date now ([TaskForm.dueDateGone]). */
 enum class DueDateNeededFor {
-    /** The repeat changed in the form: "This task has no due date now. Add one to repeat it." */
+    /** A repeat was chosen in the form: "This task has no due date now. Add one to repeat it." */
     REPEAT,
 
     /** The reminder time or **Remind me** changed in the form: "This task has no due date now. Add one to set a reminder." */

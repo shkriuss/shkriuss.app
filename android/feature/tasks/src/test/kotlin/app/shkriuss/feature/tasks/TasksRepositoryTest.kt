@@ -301,6 +301,22 @@ class TasksRepositoryTest {
     }
 
     @Test
+    fun newDaysAloneOnARepeatThatIsNoLongerEveryWeekKeepTheDatesAsStored() = runBlocking {
+        // The form showed every Monday; meanwhile sync made it "Rent", every month from Sat 31 Oct, due Mon 30 Nov. Only the days changed.
+        val rent = add("Rent", Due(LocalDate.of(2026, 11, 30), RENT))
+        val before = row(rent.id)
+        changes.clear()
+        val days = repeat(Repeat.WEEKLY, LocalDate.of(2026, 11, 30), DayOfWeek.MONDAY, DayOfWeek.TUESDAY)
+        val edit = DueEdit(Due(LocalDate.of(2026, 11, 30), days), dateChanged = false, repeatChanged = false, daysChanged = true, reminderChanged = false)
+
+        val saved = repository.changeTask(rent.id, TaskEdit(due = edit))!!
+
+        assertEquals("still every month from 31 Oct: the 31st of each month stays", Due(LocalDate.of(2026, 11, 30), RENT), saved.due)
+        assertEquals("nothing is written", before, row(rent.id))
+        assertEquals(emptyList<TaskChange>(), changes)
+    }
+
+    @Test
     fun aNewRepeatOnATaskWhoseDueDateWentWritesNothingAndAsksForADateToRepeatIt() {
         val bank = add("Call the bank")
         val before = row(bank.id)
