@@ -515,7 +515,7 @@ What does not:
    it touches only such a file. The owner kept it as a known limit
    ([ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
 
-The design is [sync-protocol.md](../architecture/sync-protocol.md). Its server is built; the apps' side is not yet. It lists every
+The design is [sync-protocol.md](../architecture/sync-protocol.md). Its server and the apps' side are built. It lists every
 attack that was considered, and marks the ones that do not fail
 ([Attacks considered](../architecture/sync-protocol.md#attacks-considered)).
 

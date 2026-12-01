@@ -1151,7 +1151,6 @@ class SyncClient(
     }
 }
 
-/** An output stream that takes at most [room] bytes, and refuses the first byte past them. */
 /** Calls [failed] when a write into [out], its flush or its close fails, and throws on. */
 private class FailureNoting(private val out: OutputStream, private val failed: () -> Unit) : OutputStream() {
     override fun write(byte: Int) = noting { out.write(byte) }
@@ -1179,6 +1178,7 @@ private class StreamWorkFound(val any: Boolean, val moves: Boolean) {
     }
 }
 
+/** An output stream that takes at most [room] bytes, and refuses the first byte past them. */
 private class BoundedOutputStream(private val out: OutputStream, private var room: Long) : OutputStream() {
     override fun write(byte: Int) {
         if (room < 1) throw IOException("More bytes than the stream's length")

@@ -648,7 +648,8 @@ app. Notes asks it not to learn them
      before they move in.
    - Notes pokes the Sync app after each change of its own while sync
      is on, but not after each save while a note is open: once when the
-     note closes or Notes leaves the screen. It asks the Sync app for its
+     note closes or Notes leaves the screen, and 15 minutes after a save
+     that wrote while the note stays open. It asks the Sync app for its
      `state` each time Notes comes to the front, as Water does.
    - The Sync app carries them to the user's own server
      ([Sync](#sync-appshkriusssync)).

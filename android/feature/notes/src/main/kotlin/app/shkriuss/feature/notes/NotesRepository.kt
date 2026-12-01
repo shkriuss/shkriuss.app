@@ -656,8 +656,7 @@ class NotesRepository(
             }
         }
 
-    /** Raises the `fileChanges` of the note [id], if it is shown. Inside the caller's transaction. */
-    /** Raises the `fileChanges` of the note [id], with a time not before [notBefore]: after that of the files it writes with. */
+    /** Raises the `fileChanges` of the note [id], if it is shown, with an `updatedAt` not before [notBefore]. Inside the caller's transaction. */
     private suspend fun raiseFileChanges(id: String, notBefore: Long = RecordWriter.NO_TIME): NoteEntity? =
         noteWriter.update(id, notBefore) { it.copy(fileChanges = NoteRules.nextFileChanges(it.fileChanges)) }
 

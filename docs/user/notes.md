@@ -243,8 +243,11 @@ It works as [in Water](water.md#sync).
   and text is, how large each file is, and when something changes, as
   [Privacy](privacy.md#sync-later) says.
 - A deleted note or file goes to your other phones only once its
-  **Undo** has ended, already cleared. So its text and its files never
-  reach the server.
+  **Undo** has ended, already cleared. So the deletion holds none of its
+  text, names or files. It replaces the version on the server, and the
+  server deletes the file's bytes. A note or file that synced before you
+  deleted it was on the server, locked. A server that does not delete
+  what it is asked to can keep that version.
 - If you change one note on two phones at the same time, the later
   change counts, for the whole note. The other one is lost.
 - A note that is open on this phone shows a change from another phone
