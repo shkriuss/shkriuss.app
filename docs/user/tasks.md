@@ -316,8 +316,12 @@ It works as [in Water](water.md#sync).
 - If another phone removes the due date of a task while you change only
   its reminder time here, **Save** does not bring the due date back. The
   form shows "No due date" and says "This task has no due date now. Add
-  one to set a reminder." Add a due date and tap **Save** again, or tap
-  **Cancel**.
+  one to set a reminder." Add a due date, turn on **Remind me**, choose
+  the time again, and tap **Save**. Or tap **Cancel**.
+- If another phone moves the due date of a task while you change only
+  its reminder time here, the time counts on the new due date. If it
+  has passed there, **Save** says "That time has passed." and the form
+  shows the new due date. Choose a later time, or another date.
 - A task can come before its list. It shows in Inbox until the list
   comes, then goes back to its list. If you delete a list on one phone
   while you add a task to it on another, that task stays in Inbox on

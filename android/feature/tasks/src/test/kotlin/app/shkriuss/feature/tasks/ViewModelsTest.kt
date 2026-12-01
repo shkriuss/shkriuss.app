@@ -681,6 +681,39 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aReminderTimeThatPassedOnTheDueDateSyncMovedKeepsTheFormOpenWithThatDate() {
+        val pills = add("Pills", Due(day(1), null, 10 * 60))
+        val model = form()
+        model.openEdit(pills)
+        model.onTitleChange("Vitamins")
+        // 09:00 tomorrow is still to come, so the form takes it.
+        model.onTimeChange(LocalTime.of(9, 0))
+        model.openForm { it.remindMinute == 9 * 60 }
+        // Meanwhile another phone moved the task to today, where 09:00 has passed at 09:30.
+        syncBrings(pills.id) { it.copy(dueDay = MONDAY.toEpochDay().toInt()) }
+
+        model.save()
+
+        val open = model.openForm { it.timeError }
+        assertEquals("the form shows the due date as stored now", MONDAY, open.date)
+        assertEquals(Due(MONDAY, null, 10 * 60), open.stored?.due)
+        assertEquals("the time stays as typed", 9 * 60, open.remindMinute)
+        assertEquals("Vitamins", open.title)
+        val stored = checkNotNull(find(pills.id))
+        assertEquals("nothing is written", Due(MONDAY, null, 10 * 60), stored.due)
+        assertEquals("Pills", stored.title)
+        assertEquals(emptyList<Task>(), saved)
+
+        // A time still to come today: the next Save writes it, on today.
+        model.onTimeChange(LocalTime.of(11, 0))
+        model.save()
+
+        model.state.await { it.form == null }
+        val after = tasksBecome { it.single().title == "Vitamins" }.single()
+        assertEquals(Due(MONDAY, null, 11 * 60), after.due)
+    }
+
+    @Test
     fun aSaveTheDatabaseRefusesKeepsTheFormOpenWithWhatWasTyped() {
         database.refuseWritesTo(TaskEntity.TABLE)
         val model = form()

@@ -393,6 +393,10 @@ class TaskFormViewModel(
                 // Nothing changed. The task has no due date now: the form shows none, keeps the title and the list, and asks for one.
                 form.compareAndSet(writing, withoutDueDate(checked))
                 return@launch
+            } catch (passed: ReminderPassedException) {
+                // Nothing changed. Sync moved the due date, and there the time has passed: the form shows the date as stored now.
+                form.compareAndSet(writing, withStoredDue(checked, passed.due))
+                return@launch
             }
             // Only the form that was saved closes, or says it was refused. A form opened, or one closed, while it wrote stays as it is.
             if (saved == null && stored == null) {
@@ -419,6 +423,21 @@ class TaskFormViewModel(
         remindMinute = null,
         stored = open.stored?.copy(due = null),
         dueDateGone = true,
+    )
+
+    /**
+     * [open] after a Save found that its reminder time has passed on the
+     * due date stored now, which sync moved: that due date, repeat and
+     * days, and the words "That time has passed." under the time. The
+     * title, the list and the time stay as typed, so a later time, or a
+     * new date, can be saved.
+     */
+    private fun withStoredDue(open: TaskForm, due: Due): TaskForm = open.copy(
+        date = due.day,
+        repeat = due.repeatKind,
+        weekdays = due.repeat?.weekdays ?: Weekdays.NONE,
+        stored = open.stored?.copy(due = due),
+        timeError = true,
     )
 
     /** Cancel: the form closes and nothing is written. While Save writes it does nothing: the form closes when the write ends. */

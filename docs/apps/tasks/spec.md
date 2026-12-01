@@ -184,7 +184,11 @@ Rules:
    it is now, "No due date", keeps the title and the list as typed, and
    says under the due date: "This task has no due date now. Add one to
    set a reminder." A new due date takes the words away, and the next
-   Save writes it.
+   Save writes it. If only the reminder time or **Remind me** changed,
+   the time counts on the due date as it is now. If it has passed there
+   (rule 3), Save writes nothing. The form then shows the due date, the
+   repeat and the days as they are now, keeps the title, the list and
+   the time as typed, and says "That time has passed."
 
 ## Data
 

@@ -223,6 +223,24 @@ class TasksRepositoryTest {
     }
 
     @Test
+    fun aReminderTimeThatHasPassedOnTheDueDaySyncMovedMeanwhileWritesNothing() {
+        // The form showed tomorrow; meanwhile sync moved the task to today, Monday. At 09:30 the new time 09:00 has passed there.
+        val pills = add(due = Due(MONDAY, null, 10 * 60))
+        val before = row(pills.id)
+        changes.clear()
+
+        val edit = TaskEdit(title = "Vitamins", due = DueEdit(Due(day(1), null, 9 * 60), datesChanged = false, reminderChanged = true))
+        val refused = assertThrows(ReminderPassedException::class.java) { runBlocking { repository.changeTask(pills.id, edit) } }
+
+        assertEquals("the due date as stored now", Due(MONDAY, null, 10 * 60), refused.due)
+        assertEquals("nothing is written, the title neither", before, row(pills.id))
+        assertEquals(emptyList<TaskChange>(), changes)
+        // A time still to come there is written on that day.
+        val later = TaskEdit(due = DueEdit(Due(day(1), null, 11 * 60), datesChanged = false, reminderChanged = true))
+        assertEquals(Due(MONDAY, null, 11 * 60), runBlocking { repository.changeTask(pills.id, later) }!!.due)
+    }
+
+    @Test
     fun aDueDateRemovedInTheFormTakesTheReminderThatCameMeanwhileWithIt() = runBlocking {
         // The form showed no reminder; meanwhile the task got one. Only the due date changed in the form: it was removed.
         val pills = add(due = Due(day(1), PILLS, 540))

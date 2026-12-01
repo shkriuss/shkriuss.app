@@ -20,6 +20,11 @@ specification is
   removed while the form was open, no longer brings that due date back.
   The form stays open and says "This task has no due date now. Add one
   to set a reminder."
+- A new reminder time, saved on a task whose due date another phone
+  moved to an earlier day while the form was open, counts on that day.
+  If it has passed there, the form now says "That time has passed." and
+  shows the new due date. Before, it saved the time, and the reminder
+  never came.
 - When the phone cannot save a press of **Snooze 10 min**, as on a full
   disk, the notification now stays with its buttons, so you can press it
   again. Before, it went away, and the snooze was lost when Tasks
