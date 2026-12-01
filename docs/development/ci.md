@@ -187,8 +187,8 @@ Which build check runs where:
   (`:build-logic:test`).
 - By name, the two release checks below. The APK rules check reads the
   release APK: rules 1 to 6, rule 10 (the screens of `core/security`
-  with both permissions, on every Android version) and rule 11 (no key
-  sets for updates) for every APK, and rules 7 to 9 (WebView and code
+  with both permissions, on every Android version and phone) and rule 11
+  (no key sets for updates) for every APK, and rules 7 to 9 (WebView and code
   loading) for the APKs that ship.
 - In every Gradle command: the refusal of the bundled SQLite driver, and
   the refusal of `core/testing` outside tests.

@@ -14,7 +14,8 @@ import org.w3c.dom.Document
  * that requests only the permissions on that app's allow list, and fails,
  * naming the permission, for every other permission: one that is not on
  * the list, one of another app's list, and one declared rather than
- * requested. The owner asked for the per-app allow list in step 2.4, with
+ * requested. A tag with a namespace prefix counts as that tag, as it does
+ * for Android. The owner asked for the per-app allow list in step 2.4, with
  * the three permissions of core/notify for Water, and in step 2.5 for the
  * two of core/security, and for Sync, with the network and the two
  * permissions that JobScheduler needs.
@@ -201,5 +202,22 @@ class PermissionAllowListTest {
                 CheckApkRulesTask.permissionProblems(manifest(tag to name), "water"),
             )
         }
+    }
+
+    @Test
+    fun aPermissionTagWithANamespacePrefixCountsAsThatTag() {
+        // aapt2 keeps an element's name apart from its namespace, and Android reads only the name,
+        // so this requests the network as <uses-permission> does (hard rule 4).
+        val requested = "x:uses-permission xmlns:x=\"urn:example\""
+        assertOneProblem(
+            "<uses-permission> android.permission.INTERNET in the manifest (rule 4: not on the allow list of notes)",
+            CheckApkRulesTask.permissionProblems(manifest(requested to "android.permission.INTERNET"), "notes"),
+        )
+        assertOneProblem(
+            "<permission> app.shkriuss.notes.OWN in the manifest (rule 4: not on the allow list of notes)",
+            CheckApkRulesTask.permissionProblems(manifest("x:permission xmlns:x=\"urn:example\"" to "app.shkriuss.notes.OWN"), "notes"),
+        )
+        // An allowed permission with a prefix is still allowed.
+        assertEquals(emptyList<String>(), CheckApkRulesTask.permissionProblems(manifest(requested to notes.first()), "notes"))
     }
 }

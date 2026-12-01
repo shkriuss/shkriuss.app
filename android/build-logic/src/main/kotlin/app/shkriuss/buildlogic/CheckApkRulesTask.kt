@@ -34,8 +34,8 @@ import org.w3c.dom.Element
  *   app declares one ([permissionProblems]).
  * - ADR 0033, point 5: an app whose merged manifest declares a screen of
  *   `core/security` requests both `USE_BIOMETRIC` and
- *   `HIDE_OVERLAY_WINDOWS`, on every Android version, with no
- *   `android:maxSdkVersion` ([securityScreenProblems]). Without the second
+ *   `HIDE_OVERLAY_WINDOWS`, on every Android version and phone, with
+ *   none of [NOT_ALWAYS_REQUESTED] ([securityScreenProblems]). Without the second
  *   one a screen still starts, but hides no other app's window.
  * - No key sets for updates: the merged manifest has no `<key-sets>`,
  *   `<key-set>`, `<public-key>` or `<upgrade-key-set>`
@@ -240,18 +240,8 @@ abstract class CheckApkRulesTask : DefaultTask() {
             setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
         }
         val document = factory.newDocumentBuilder().parse(manifest)
-        val problems = (
-            permissionProblems(document, appName.get()) + securityScreenProblems(document) + upgradeKeyProblems(document)
-            ).toMutableList()
-        val metaData = document.getElementsByTagName("meta-data")
-        for (index in 0 until metaData.length) {
-            val name = (metaData.item(index) as Element).getAttributeNS(ANDROID_NAMESPACE, "name")
-            if (name == EMOJI_INITIALIZER) {
-                problems += "$name in the manifest (rule 3: it asks a system font provider, " +
-                    "usually Google Play services, for a font)"
-            }
-        }
-        return problems
+        return permissionProblems(document, appName.get()) + securityScreenProblems(document) +
+            upgradeKeyProblems(document) + emojiLoaderProblems(document)
     }
 
     internal companion object {
@@ -688,15 +678,15 @@ abstract class CheckApkRulesTask : DefaultTask() {
          * `<uses-permission>` passes only if its name is on the app's allow
          * list. Every other permission tag fails, whatever its name: an app
          * declares no permission of its own, and asks for none through
-         * `<uses-permission-sdk-23>`.
+         * `<uses-permission-sdk-23>`. A tag in any namespace counts, as it
+         * does for Android ([elementsOf]).
          */
         fun permissionProblems(document: Document, app: String): List<String> {
             val allowed = ALLOWED_PERMISSIONS[app].orEmpty()
             val problems = mutableListOf<String>()
             for (tag in PERMISSION_TAGS) {
-                val nodes = document.getElementsByTagName(tag)
-                for (index in 0 until nodes.length) {
-                    val name = (nodes.item(index) as Element).getAttributeNS(ANDROID_NAMESPACE, "name")
+                for (element in elementsOf(document, tag)) {
+                    val name = element.getAttributeNS(ANDROID_NAMESPACE, "name")
                     if (tag == "uses-permission" && name in allowed) continue
                     problems += if (allowed.isEmpty()) {
                         "<$tag> $name in the manifest (rule 4: no permissions)"
@@ -711,6 +701,13 @@ abstract class CheckApkRulesTask : DefaultTask() {
         /** How the name of every screen of `core/security` starts in a merged manifest. */
         const val SECURITY_SCREEN_PREFIX = "app.shkriuss.core.security."
 
+        /**
+         * The attributes of `<uses-permission>` with which Android requests
+         * the permission only on some versions or phones, as the SDK's
+         * `attrs_manifest.xml` (`AndroidManifestUsesPermission`) says.
+         */
+        val NOT_ALWAYS_REQUESTED = listOf("maxSdkVersion", "minSdkVersion", "requiredFeature", "requiredNotFeature")
+
         /** What a screen of `core/security` needs: the system prompt (ADR 0031) and hiding other apps' windows (ADR 0033). */
         val SECURITY_SCREEN_PERMISSIONS = listOf(
             "android.permission.USE_BIOMETRIC",
@@ -721,31 +718,34 @@ abstract class CheckApkRulesTask : DefaultTask() {
          * ADR 0033, point 5, for the merged manifest [document]: an app that
          * declares a screen of `core/security`, an `<activity>` whose name
          * starts with [SECURITY_SCREEN_PREFIX], requests both
-         * [SECURITY_SCREEN_PERMISSIONS] with `<uses-permission>`, with no
-         * `android:maxSdkVersion`. One problem for each permission that is
-         * missing or capped. An app with no such screen needs neither:
-         * Catalog removes the screens and the permissions.
+         * [SECURITY_SCREEN_PERMISSIONS] with `<uses-permission>`, with none
+         * of [NOT_ALWAYS_REQUESTED]. One problem for each permission that is
+         * missing, or requested only on some phones. An app with no such
+         * screen needs neither: Catalog removes the screens and the
+         * permissions.
          *
          * Why: without `HIDE_OVERLAY_WINDOWS` a screen still starts and only
          * stops hiding other apps' windows, so nothing else would notice. A
-         * request capped at an Android version is not granted on the newer
-         * ones, so it fails the same way there. The owner asked for this
-         * rule in step 2.5, and for the cap to count as missing.
+         * request with one of [NOT_ALWAYS_REQUESTED] is, on some Android
+         * versions or phones, as if the manifest did not request the
+         * permission at all, so it fails the same way there. The owner asked
+         * for this rule in step 2.5, and for those requests not to count.
          */
         fun securityScreenProblems(document: Document): List<String> {
             val screens = namesOf(document, "activity").filter { it.startsWith(SECURITY_SCREEN_PREFIX) }
             if (screens.isEmpty()) return emptyList()
-            val (capped, uncapped) = elementsOf(document, "uses-permission")
-                .partition { it.hasAttributeNS(ANDROID_NAMESPACE, "maxSdkVersion") }
-            val requested = uncapped.map { it.getAttributeNS(ANDROID_NAMESPACE, "name") }
-            val cappedNames = capped.map { it.getAttributeNS(ANDROID_NAMESPACE, "name") }
+            val (limited, always) = elementsOf(document, "uses-permission")
+                .partition { request -> NOT_ALWAYS_REQUESTED.any { request.hasAttributeNS(ANDROID_NAMESPACE, it) } }
+            val requested = always.map { it.getAttributeNS(ANDROID_NAMESPACE, "name") }
+            val limits = limited.associate { request ->
+                request.getAttributeNS(ANDROID_NAMESPACE, "name") to
+                    NOT_ALWAYS_REQUESTED.first { request.hasAttributeNS(ANDROID_NAMESPACE, it) }
+            }
             val named = screens.first() + if (screens.size > 1) " and ${screens.size - 1} more" else ""
             return SECURITY_SCREEN_PERMISSIONS.filter { it !in requested }.map { permission ->
-                val found = if (permission in cappedNames) {
-                    "requests $permission only up to an android:maxSdkVersion, so newer Android versions do not grant it"
-                } else {
-                    "no <uses-permission> $permission"
-                }
+                val found = limits[permission]?.let { attribute ->
+                    "requests $permission only with android:$attribute, so some Android versions or phones do not grant it"
+                } ?: "no <uses-permission> $permission"
                 "<activity> $named of core/security in the manifest, but $found " +
                     "(ADR 0033: an app with a screen of core/security requests USE_BIOMETRIC and HIDE_OVERLAY_WINDOWS)"
             }
@@ -778,9 +778,24 @@ abstract class CheckApkRulesTask : DefaultTask() {
         private fun namesOf(document: Document, tag: String): List<String> =
             elementsOf(document, tag).map { it.getAttributeNS(ANDROID_NAMESPACE, "name") }
 
-        /** Every element [tag] of [document]. */
+        /**
+         * Rule 3, for the merged manifest [document]: no `<meta-data>` that
+         * starts the emoji font loader, which asks a system font provider,
+         * usually Google Play services, for a font.
+         */
+        fun emojiLoaderProblems(document: Document): List<String> =
+            namesOf(document, "meta-data").filter { it == EMOJI_INITIALIZER }.map { name ->
+                "$name in the manifest (rule 3: it asks a system font provider, usually Google Play services, for a font)"
+            }
+
+        /**
+         * Every element [tag] of [document], in any namespace. aapt2 keeps an
+         * element's name apart from its namespace, and Android reads only
+         * the name, so `<x:uses-permission xmlns:x="...">` requests a
+         * permission as `<uses-permission>` does.
+         */
         private fun elementsOf(document: Document, tag: String): List<Element> {
-            val nodes = document.getElementsByTagName(tag)
+            val nodes = document.getElementsByTagNameNS("*", tag)
             return List(nodes.length) { nodes.item(it) as Element }
         }
 
