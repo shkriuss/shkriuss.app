@@ -24,10 +24,10 @@ import org.junit.runner.notification.RunListener
  *    `checkInstrumentedTestSuite` fails for such a class.
  * 2. It writes one line per test, and the stack trace of each failure, to
  *    the output of `am instrument -w` and to the system log.
- * 3. Its last line is [PASSED] only if at least one test ran and none
- *    failed. The CI job looks for exactly that line. `am instrument`
- *    itself ends without an error also when a test fails or the process
- *    crashes.
+ * 3. Its last line is [PASSED] only if at least one test ran to its end
+ *    without being skipped, and none failed ([verdictOf]). The CI job
+ *    reads only the last line. `am instrument` itself ends without an
+ *    error also when a test fails or the process crashes.
  *
  * Tests reach the device through [TestDevice].
  */
@@ -56,9 +56,8 @@ class InstrumentedTestRunner : Instrumentation() {
         if (result == null) return FAILED
         val counts = "${result.runCount} tests, ${result.failureCount} failed, " +
             "${result.assumptionFailureCount} skipped by their own condition, ${result.ignoreCount} ignored"
-        val passed = result.runCount > 0 && result.wasSuccessful()
         Log.i(LOG_TAG, counts)
-        return "\n$counts\n${if (passed) PASSED else FAILED}"
+        return "\n$counts\n${verdictOf(result)}"
     }
 
     /** One piece of text for the output of `am instrument -w`, and for the system log. */
@@ -107,7 +106,10 @@ class InstrumentedTestRunner : Instrumentation() {
     }
 
     companion object {
-        /** The last line of the output when at least one test ran and none failed. */
+        /**
+         * The last line of the output when at least one test ran to its
+         * end without being skipped, and none failed.
+         */
         const val PASSED = "INSTRUMENTED_TESTS_PASSED"
 
         /** The last line of the output in every other case. */
@@ -116,6 +118,19 @@ class InstrumentedTestRunner : Instrumentation() {
         private const val LOG_TAG = "InstrumentedTests"
         private const val TEST_PACKAGE_ENDING = ".test"
         private const val SUITE_ENDING = ".InstrumentedTests"
+
+        /**
+         * The last line of the output: [PASSED] if at least one test ran
+         * to its end without being skipped and none failed, [FAILED]
+         * otherwise, also when the tests could not start ([result] null).
+         * JUnit counts a test that `assume…` skipped as run, so a module
+         * whose every test is skipped would otherwise pass.
+         */
+        internal fun verdictOf(result: Result?): String {
+            if (result == null) return FAILED
+            val ranToTheEnd = result.runCount - result.assumptionFailureCount
+            return if (ranToTheEnd > 0 && result.wasSuccessful()) PASSED else FAILED
+        }
 
         private fun stackTraceOf(failed: Throwable): String =
             StringWriter().also { failed.printStackTrace(PrintWriter(it)) }.toString().trimEnd()

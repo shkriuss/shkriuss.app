@@ -323,7 +323,10 @@ second build must write the same mapping file, or the release stops. See
   `core/testing` also has `MergedManifestTest`, for how the app lock
   check reads a merged manifest, and how the manifest tests find the
   merged manifest of every variant
-  ([Shared test helpers](#shared-test-helpers)).
+  ([Shared test helpers](#shared-test-helpers)). It has
+  `InstrumentedTestVerdictTest` too, for when the runner on the emulator
+  writes `INSTRUMENTED_TESTS_PASSED`: not when every test was skipped
+  ([emulator-tests.md](emulator-tests.md#what-the-runner-writes)).
 - `core/crypto` has 27 test classes with 260 tests. They are the items 1
   to 8 and 10 to 13 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
@@ -1542,8 +1545,13 @@ It fails if:
 
 - a class with `@Test` is not in the suite,
 - the suite lists a class that has no `@Test` in those folders,
-- there are such tests and no class `InstrumentedTests` in the module's
-  package,
+- no class has `@Test` in those folders. The module has the plugin, so
+  it must have tests that run on the emulator,
+- there is no class `InstrumentedTests` in the module's package,
+- the suite is not in `src/androidTest/`. The job "Emulator" finds a
+  module's tests by that folder, so a module whose folder went missing,
+  or was renamed, fails here instead of losing its tests on the
+  emulator,
 - a file with `@Test` holds no class, or more than one, at the left edge
   of the file. Then the check cannot tell which class the tests are in,
 - a `.java` file is in those folders.
@@ -1554,6 +1562,10 @@ How it works, and its limits:
   without building a test APK, also in a cloud session.
 - Comments and text in quotes are left out before it looks. A `@Test` in
   a comment counts for nothing.
+- The full paths of the files are its input. A file has the same path
+  inside `src/androidTest/` and inside `src/sharedTest/`, so with paths
+  relative to each folder, a suite moved from one to the other would
+  leave the check up to date.
 - It asks for a simple shape: one test class in a file, and the suite
   names each class as `Name::class`. A test that a class only inherits
   from another class is not seen.
@@ -1575,6 +1587,8 @@ What it catches, shown in `core/crypto`:
    run.
 5. A `@Test` written only in a line comment, in a block comment or
    inside quotes: the check passes.
+6. The suite moved to `src/sharedTest/`: the check fails and says that it
+   must be in `src/androidTest/`.
 
 ## Logging check
 
@@ -1664,8 +1678,8 @@ What it catches:
 
 The logging check, the rule that keeps `core/testing` in tests, the
 reader of binary resources, APK rules 3 (its manifest part) and 6 to
-11, the allow list of rule 2 and how the DAO rules check reads SQL have
-unit tests. They show that a
+11, the allow list of rule 2, how the DAO rules check reads SQL and
+the instrumented test suite check have unit tests. They show that a
 check fails on a sample that breaks its rule, and passes on one that
 does not. The owner asked for them.
 
@@ -1697,6 +1711,7 @@ does not. The owner asked for them.
 | `PermissionAllowListTest` | Rule 2 of the APK rules check, the per-app allow list (owner's request). The five permissions of Water, of Reminders and of Tasks pass, the two of Notes, and the three of Sync. `INTERNET` fails in all four data apps, the three of `core/notify` fail in Notes, the permissions of the data apps, `WAKE_LOCK` and `FOREGROUND_SERVICE` fail in Sync, any other permission fails in Water, and every permission fails in an app with no list. An allowed name fails when it is declared, or requested through `<uses-permission-sdk-23>`. A tag with a namespace prefix counts as that tag. The list is written out in the test. |
 | `SecurityScreensRuleTest` | Rule 10 of the APK rules check (owner's request). The eight screens of `core/security` with both permissions pass. An app with no screen needs neither. The screens without one permission fail and name it and ADR 0033; without both they fail once for each. Each of the eight screens alone needs both, and so does a new screen of the module: the rule matches every screen by the start of its name. A permission that is declared, or requested any other way, does not count, and neither does one with `android:maxSdkVersion` (at 35, 36 or 37), `minSdkVersion`, `requiredFeature` or `requiredNotFeature`, or with a `<required-feature>` or `<required-not-feature>` inside, unless a full request is there too. A screen or a permission with a namespace prefix counts as Android counts it. A screen of another package with a like name does not count. The names of the screens and of the permissions are written out in the test. |
 | `UpgradeKeySetRuleTest` | Rule 11 of the APK rules check (owner's request). A manifest with Notes' kind of parts and no key set passes, also with a `meta-data` entry whose name and value look like the elements. A manifest that names an upgrade key fails once for each of `<key-sets>`, `<key-set>`, `<public-key>` and `<upgrade-key-set>`; each alone fails, and so does one in another namespace. The names of the elements are written out in the test. |
+| `InstrumentedTestSuiteCheckTest` | The instrumented test suite check. A suite that lists every test class, in `src/androidTest` and `src/sharedTest`, passes. A module with no tests and no suite fails, and so does one whose suite lists nothing; a `@Test` in a comment does not count. A suite in `src/sharedTest`, tests without a suite, a test class the suite does not list, and a listed class without tests each fail. The source folders are an input with their full paths. |
 | `EmojiLoaderRuleTest` | The manifest part of rule 3 of the APK rules check. A manifest that still starts the emoji font loader fails, also when its `<meta-data>` has a namespace prefix. One with no loader, or with another startup entry, passes. The loader's class name is written out in the test. |
 
 The tests catch a weaker check. They fail when `allowBackup` true is
@@ -1706,9 +1721,8 @@ of the two permissions, and when the DAO rules check removes comments
 before it reads quoted text.
 
 The other checks (Room schemas, the rest of the DAO rules, the
-instrumented test suite, the graphics path, and APK rules 1 to 5) have
-no unit tests, except the allow list of rule 2. Their sections say what
-each catches.
+graphics path, and APK rules 1 to 5) have no unit tests, except the
+allow list of rule 2. Their sections say what each catches.
 
 ## Lint
 

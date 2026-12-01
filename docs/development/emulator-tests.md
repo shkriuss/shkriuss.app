@@ -48,7 +48,9 @@ the tests compile.
    real Android, goes into `src/sharedTest/kotlin/`. It runs on the JVM
    with the unit tests and on the emulator.
 6. The job finds the module by its folder `src/androidTest/`. Nothing in
-   `ci.yml` changes.
+   `ci.yml` changes. Keep the suite in that folder: `./gradlew check`
+   fails for a module with the plugin whose suite is elsewhere, or that
+   has no tests.
 
 Today only library modules have instrumented tests: `core/crypto`,
 `core/notify`, `core/sync-client` and `feature/notes`. A library's test APK
@@ -72,9 +74,12 @@ OK    HardwareKeysTest.aChangedBlobIsRefused (0 s)
   says why.
 - `NOTE`: something the test wrote down.
 
-The last line is `INSTRUMENTED_TESTS_PASSED` if at least one test ran and
-none failed, and `INSTRUMENTED_TESTS_FAILED` otherwise. The job passes
-only with the first.
+The last line is `INSTRUMENTED_TESTS_PASSED` if at least one test ran to
+its end without `SKIP`, and none failed. It is `INSTRUMENTED_TESTS_FAILED`
+otherwise, also when every test was skipped. The job reads only the last
+line that is not empty. It passes only when that line is
+`INSTRUMENTED_TESTS_PASSED` and no other line is, so a test's own text
+cannot make a run pass.
 
 The same lines go to Android's log under the tag `InstrumentedTests`.
 

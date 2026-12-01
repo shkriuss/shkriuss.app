@@ -347,9 +347,12 @@ Each job waits for "Gradle wrapper". Then:
      line is a warning that shows on the run's page, so a restart is
      never hidden.
 9. `am instrument` ends without an error also when a test fails. So only
-   the runner's last line counts: `INSTRUMENTED_TESTS_PASSED`. The job
-   fails without it. It also fails if an installed test APK does not use
-   the project's runner.
+   the runner's last line counts. The job fails unless the last line
+   that is not empty is `INSTRUMENTED_TESTS_PASSED` and no other line
+   is. Before it installs anything, it tests that rule on samples of
+   output: three that must pass, and six that must fail, among them the
+   word inside a failure message. It also fails if an installed test APK
+   does not use the project's runner.
 10. If anything failed, it prints the crashes from Android's log and the
     warnings from the emulator's own log, to read in the browser. It
     also uploads `emulator-logs-android-<version>`: the test output, the
