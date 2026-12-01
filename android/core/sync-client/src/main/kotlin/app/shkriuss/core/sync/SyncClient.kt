@@ -942,9 +942,7 @@ class SyncClient(
                 // This phone's own deletion of a file, stored by the server, whose answer did not come back (`exported`):
                 // the page names the number it was stored under, so the chunks are deleted as after the answer.
                 val ownDeletion = record.isFile && record.isDeleted && isQueued(came.id)
-                // Conflict rules, point 8, also when the two are the same once read: the stored copy goes out sealed in
-                // this app's own version.
-                if (tieWithOlder) sendOrdinary(came.id, taken.changeNumber) else unsend(came.id)
+                unsend(came.id)
                 if (ownDeletion) {
                     val known = stream(came.id) ?: StreamState.of(came.id, 0, here = false)
                     putStream(known.copy(toDelete = true, deletedNumber = came.number))

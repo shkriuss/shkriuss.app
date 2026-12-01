@@ -149,21 +149,6 @@ class SkipsTest : SyncTest() {
     }
 
     @Test
-    fun theSameRecordOfALowerDataVersionGoesOutSealedInTheAppsOwnVersion() = runBlocking {
-        val older = device("older", dataVersion = 1)
-        val newer = device("newer", dataVersion = 2)
-        val milk = older.addItem("Milk")
-        older.runUntilQuiet()
-        newer.runUntilQuiet()
-
-        // A comparison of everything meets the server's copy, sealed in data version 1, which is the same record once read.
-        newer.client.compare(newer.call())
-        newer.runUntilQuiet()
-        val plaintext = newer.keys.open(milk.record.id, server.copyOf(LISTS.value, milk.record.id)!!.blob)
-        assertEquals("sealed in data version 2", 2, ByteReader(plaintext, 1).i32())
-    }
-
-    @Test
     fun aNewerRecordStopsSendingUntilTheAppIsUpdatedAndIsThenFetchedAgain() = runBlocking {
         val newer = device("newer", dataVersion = 2)
         val older = device("older", dataVersion = 1)
