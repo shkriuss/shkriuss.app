@@ -438,7 +438,7 @@ class TaskFormViewModel(
             }
             form.compareAndSet(writing, null)
             if (saved == null) return@launch
-            if (stored == null) snackbar.value = TasksSnackbar.TaskAdded
+            if (stored == null) snackbar.value = TasksSnackbar.TaskAdded()
             onSaved(saved)
         }
     }

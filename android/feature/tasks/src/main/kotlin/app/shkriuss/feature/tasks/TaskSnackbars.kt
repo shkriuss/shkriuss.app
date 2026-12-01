@@ -26,11 +26,19 @@ sealed interface TasksSnackbar {
     /** "12 tasks deleted", with **Undo**: done tasks of a list. */
     data class DoneTasksDeleted(val count: Int, val undo: Undo) : TasksSnackbar
 
-    /** "Task added". */
-    data object TaskAdded : TasksSnackbar
+    /**
+     * "Task added". Each add is a snackbar of its own, equal only to
+     * itself, so a second add while the first one shows shows again, and
+     * the end of the first never takes the second with it.
+     */
+    class TaskAdded : TasksSnackbar
 
-    /** "Could not change your tasks. Try again.": a tick, a delete or an Undo that the database refused. */
-    data object CouldNotChange : TasksSnackbar
+    /**
+     * "Could not change your tasks. Try again.": a tick, a delete or an
+     * Undo that the database refused. Each refusal is a snackbar of its
+     * own, equal only to itself, as [TaskAdded] is.
+     */
+    class CouldNotChange : TasksSnackbar
 }
 
 /** The [Undo] of a snackbar that offers it, or null. */
@@ -41,7 +49,7 @@ val TasksSnackbar.offeredUndo: Undo?
         is TasksSnackbar.TaskDeleted -> undo
         is TasksSnackbar.ListDeleted -> undo
         is TasksSnackbar.DoneTasksDeleted -> undo
-        TasksSnackbar.TaskAdded, TasksSnackbar.CouldNotChange -> null
+        is TasksSnackbar.TaskAdded, is TasksSnackbar.CouldNotChange -> null
     }
 
 /**
@@ -102,7 +110,7 @@ internal class RowActions(
     suspend fun <T> changing(write: suspend () -> T?): T? = try {
         write()
     } catch (_: SQLException) {
-        snackbar.value = TasksSnackbar.CouldNotChange
+        snackbar.value = TasksSnackbar.CouldNotChange()
         null
     }
 }

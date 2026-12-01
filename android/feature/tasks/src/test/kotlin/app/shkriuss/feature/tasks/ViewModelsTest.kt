@@ -239,7 +239,7 @@ class ViewModelsTest {
 
         model.tick(row)
 
-        assertEquals(TasksSnackbar.CouldNotChange, model.state.await { it.snackbar != null }.snackbar)
+        assertTrue(model.state.await { it.snackbar != null }.snackbar is TasksSnackbar.CouldNotChange)
         assertTrue(find(bank.id)!!.isOpen)
         assertEquals(1, model.state.value.dueToday.size)
     }
@@ -588,7 +588,7 @@ class ViewModelsTest {
         model.save()
 
         val screen = model.state.await { it.form == null && it.snackbar != null }
-        assertEquals(TasksSnackbar.TaskAdded, screen.snackbar)
+        assertTrue(screen.snackbar is TasksSnackbar.TaskAdded)
         val task = tasksBecome { it.size == 1 }.single()
         assertEquals("Call the bank", task.title)
         assertEquals(Due(MONDAY, null, 14 * 60), task.due)
@@ -851,7 +851,26 @@ class ViewModelsTest {
         database.acceptWritesTo(TaskEntity.TABLE)
         model.save()
         assertEquals("Call the bank", tasksBecome { it.isNotEmpty() }.single().title)
-        assertEquals(TasksSnackbar.TaskAdded, model.state.await { it.form == null }.snackbar)
+        assertTrue(model.state.await { it.form == null }.snackbar is TasksSnackbar.TaskAdded)
+    }
+
+    @Test
+    fun aSecondAddWhileTaskAddedShowsIsASnackbarOfItsOwn() {
+        val model = form()
+        model.openNewIn(INBOX)
+        model.onTitleChange("Call the bank")
+        model.save()
+        val first = checkNotNull(model.state.await { it.form == null && it.snackbar != null }.snackbar)
+
+        model.openNewIn(INBOX)
+        model.onTitleChange("Bins")
+        model.save()
+        val second = checkNotNull(model.state.await { it.form == null && it.snackbar != first }.snackbar)
+        assertTrue(second is TasksSnackbar.TaskAdded)
+
+        // The first goes by itself: the second still shows.
+        model.snackbarDismissed(first)
+        assertEquals(second, model.state.value.snackbar)
     }
 
     @Test
