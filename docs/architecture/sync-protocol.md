@@ -294,7 +294,9 @@ The code is one of two kinds.
 Both use the letters `A` to `Z` without `I` and `O`, and the digits
 `2` to `9`. A setup code is for the first device of a new server, and
 for a user who has no device left. The server ignores spaces and line
-breaks around the saved `SETUP_CODE`.
+breaks around the saved `SETUP_CODE`. A saved `SETUP_CODE` that is not
+26 such characters, such as one cut short when it was pasted, takes no
+code: a few characters must never be enough to claim an empty server.
 
 The steps, on the device that joins:
 
@@ -2278,7 +2280,7 @@ The server, or whoever took over the Cloudflare account:
 | Hands out an older version of a record. | On a device that has a newer one, it loses by `updatedAt`. |
 | Hands out a record that was deleted since. | On a device that holds the marker, the marker is newer. Markers are never purged. |
 | Changes the order, or sends a record many times. | **Does not fully fail.** The end does not depend on the order, but for one case in Notes: a file added on one device while another deletes its note, after which the first device edits the note before it sees the deletion. Handed out before that edit, the file goes on every device with its note's time; after it, the file stays (rule 10). The server can use that race when it happens, not cause it, and it touches only such a file. The same record twice writes nothing. |
-| Holds records back, or shows a device an older state. | **Does not fail.** It cannot be told from "the other device is offline". Nothing on a device is lost. When the server shows everything again, the devices end the same. |
+| Holds records back, or shows a device an older state. | **Does not fail.** It cannot be told from "the other device is offline". Nothing on a device is lost. When the server shows everything again, the devices end the same. A record left out before the end of a page is the one exception: honest numbers have gaps, so a device cannot tell, and its cursor moves past it. That record reaches the device again only with its next change, or a comparison of everything. |
 | Shows a new device an older state, with a record that was deleted since. | **Does not fully fail.** A new device has no marker. If the user edits that record there, the edit is newer than the marker and wins everywhere. The device also stores every such old record it is shown, in every app, with no cap: only records the user's own devices sealed, so the user's own history bounds it. Files are bounded further: Notes fetches only within its 1 GB. |
 | Tells each device another story. | Each device's end depends only on the records it took. While the stories differ, records are held back, as above. |
 | Lies about numbers, heads or epochs. | A device checks the numbers of a page against its cursor. A cursor that a lie pushed above every head is found at the next run, and ends in a comparison of everything. Beyond that a device fetches too much or too little: holding back, or work. |
@@ -2341,6 +2343,8 @@ A Sync app that was taken over, for example by a harmful library:
 | Feeds data apps bad pages. | A page is checked as if it came from a hostile server. |
 | Asks a keeper to sign an attacker's device. | The keeper's own screen names the server and asks the user, and the system prompt follows. If the user allows it: **does not fully fail**, the attacker's device is in. It gets ciphertext, and can close the server or remove devices. |
 | Closes the server, or removes every device. | Nothing on a phone is lost. The user joins again, or deploys a new server, and the devices fill it. |
+| Deletes the chunks of a file that is not deleted, with the number a page gave it. | **Does not fully fail.** The server checks only that its copy has that number, not that it is deleted. Every phone keeps its own copy of the file. A phone without it sees "Not on this phone" until a phone that has it sends it again, at the file's next change or a comparison of everything. |
+| Stores records under 256 app names or more. | **Does not fully fail.** `heads` names at most 255 apps, so it fails from then on, and sync stops on every phone, as after a close. Nothing on a phone is lost. The user deploys a new server, and the devices fill it. A server that has had more than 1,000 devices, removed ones included, stops sync in the same way: a phone takes no list of more than 1,000 devices. |
 
 A data app that was taken over:
 
@@ -2420,3 +2424,9 @@ Not decided here. Each says what decides it.
     another type of the app holds, in a restore and in sync, is a format
     change with its own decision record. It touches Water, Tasks and
     Notes, the apps with more than one record type that sync.
+14. **A newer data version across a new recovery key.** The comparison
+    that follows the last fetch under the old key clears the stop
+    "Update <app>". So an app that met a newer data version under the
+    old key can answer that record with its own older copy under the
+    new key. Nothing meets this while every app has data version 1. To
+    decide before any app has data version 2.

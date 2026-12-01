@@ -110,8 +110,11 @@ Deploy the server:
 8. checks what Wrangler reports, then asks the live server for `info`
    until it answers.
 
-Its summary names the address, the version, and whether the server has
-an account yet.
+Its summary names the version of the Worker, and that the live server
+answers `info` as this version does. The repository and its runs are
+public, so no log, summary or deployment of it names the server's
+address or whether the server has an account. The address is in the
+Cloudflare dashboard ([The Worker](#1-the-worker)).
 
 ## Set up Cloudflare
 
@@ -151,7 +154,9 @@ make it first, empty.
 
 The server's address is then
 `https://shkriuss-sync.<your subdomain>.workers.dev`. It says "Hello
-World!" until the first deploy.
+World!" until the first deploy. To find it again: open **Workers &
+Pages**, then `shkriuss-sync`, **Settings**, **Domains & Routes**. It
+is the `workers.dev` entry.
 
 ### 2. The database
 
@@ -217,8 +222,9 @@ set-up.
    tap **Run workflow**, leave the branch at `main` and tap **Run
    workflow**.
 2. Wait for **Deploy the server** to finish. Its summary names the
-   address, the version, and "The server answers info: no account yet."
-   On this first deploy, the log of the step **Deploy to the Cloudflare
+   version, and says "The live server answers info as this version
+   does." It does not name the address: find it in the dashboard
+   ([The Worker](#1-the-worker)). On this first deploy, the log of the step **Deploy to the Cloudflare
    Worker** may warn: "Skipping automatic provisioning for the following
    bindings because Wrangler does not have permission to check whether
    the resource exists", naming R2. That is expected: the token may not
@@ -230,6 +236,8 @@ set-up.
 
 The setup code, the Worker's secret `SETUP_CODE`, comes later: the Sync
 app shows it when the first phone joins, and says where to save it.
+Save all 26 characters. A saved code that is shorter, or holds other
+letters, takes no join: the Sync app then says the code is wrong.
 
 ## When Deploy the server fails
 
@@ -244,7 +252,7 @@ Tap the failed step to see the message.
 | The token cannot reach the Worker shkriuss-sync. ... | The token is wrong: expired, for another account, a user token, or without Editor on `shkriuss-sync`. Make a new one ([The token](#4-the-token)) and replace the secret. |
 | A Wrangler error that names D1, R2, a binding, "Authentication error" or code 10000 | Cloudflare may want more than Editor on the Worker to deploy it with its database and bucket. Ask Claude, with the message. Do not widen the token on a guess. |
 | The Worker built here is not the one the job Check the server tested. | Nothing was deployed. Run the workflow again. If it happens again, ask Claude. |
-| ... did not answer as the sync server within two minutes. | The new version may need longer, or the address is wrong. Run the workflow again. If it happens again, ask Claude. |
+| The live server did not answer info as the sync server within two minutes. | The new version may need longer. Run the workflow again. If it happens again, ask Claude. |
 | A newer commit is on main. | Not an error. The newer commit's run deploys. |
 
 To stop the server at once, open the Worker in the Cloudflare dashboard.
