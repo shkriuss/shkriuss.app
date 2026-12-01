@@ -228,6 +228,25 @@ jobs:
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler-output.json
         run: |
           set -u
+          # Takes every workers.dev address out of what it reads, with or
+          # without https://, so that no line of the log names the server.
+          hide_addresses() {
+            sed -E 's#(https?://)?[A-Za-z0-9.-]+\.workers\.dev[^[:space:]]*#(the workers.dev address)#g'
+          }
+
+          # The self-test of hide_addresses. Each sample must come out as
+          # the text after it, or the step stops before it reaches Cloudflare.
+          expect_hidden() {
+            if [ "$(printf '%s\n' "$1" | hide_addresses)" != "$2" ]; then
+              echo "::error::The self-test of this step fails: the sample \"$1\" does not come out as \"$2\"."
+              exit 1
+            fi
+          }
+          expect_hidden "  https://sync.example.workers.dev" "  (the workers.dev address)"
+          expect_hidden "http://sync.example.workers.dev/v1/info (1 sec)" "(the workers.dev address) (1 sec)"
+          expect_hidden "sync.example.workers.dev did not answer" "(the workers.dev address) did not answer"
+          expect_hidden "Your workers.dev subdomain" "Your workers.dev subdomain"
+
           # The Worker's name, from wrangler.jsonc. Exactly one such line.
           mapfile -t names < <(sed -n 's/^  "name": "\([a-z0-9-]*\)",$/\1/p' wrangler.jsonc)
           if [ "${#names[@]}" -ne 1 ] || ! [[ "${names[0]}" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
@@ -290,7 +309,7 @@ jobs:
           if [ "${#deployment[@]}" -eq 3 ] && [[ "${deployment[2]}" =~ ^https://[a-z0-9.-]+\.workers\.dev$ ]]; then
             echo "::add-mask::${deployment[2]#https://}"
           fi
-          sed -E 's#(https?://)?[A-Za-z0-9.-]+\.workers\.dev[^[:space:]]*#(the workers.dev address)#g' "$log"
+          hide_addresses < "$log"
           if [ "$deployed" != true ]; then
             echo "::error::Wrangler could not deploy the Worker $worker. Its message is above."
             exit 1

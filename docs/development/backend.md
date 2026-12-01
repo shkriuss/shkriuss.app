@@ -105,7 +105,8 @@ Deploy the server:
 4. builds the Worker again, and stops unless it is byte for byte the one
    that Check the server tested;
 5. puts the database ID in place of the zero ID of the configuration;
-6. checks that the Worker exists;
+6. tests the filter that keeps the server's address out of the log, on
+   samples, then checks that the Worker exists;
 7. uploads that Worker unchanged, as a new version, and deploys it;
 8. checks what Wrangler reports, then asks the live server for `info`
    until it answers.
@@ -258,6 +259,7 @@ Tap the failed step to see the message.
 | The token cannot reach the Worker shkriuss-sync. ... | The token is wrong: expired, for another account, a user token, or without Editor on `shkriuss-sync`. Make a new one ([The token](#4-the-token)) and replace the secret. |
 | Wrangler could not deploy the Worker shkriuss-sync. Its message is above. | Read Wrangler's message just above it. If it names D1, R2, a binding, "Authentication error" or code 10000, see the next row. Otherwise run the workflow again. If it happens again, ask Claude, with the message. |
 | A Wrangler error that names D1, R2, a binding, "Authentication error" or code 10000 | Cloudflare may want more than Editor on the Worker to deploy it with its database and bucket. Ask Claude, with the message. Do not widen the token on a guess. |
+| The self-test of this step fails: the sample ... | Nothing was deployed. The filter that keeps the server's address out of the log was changed and no longer works. Ask Claude, with the message. |
 | The Worker built here is not the one the job Check the server tested. | Nothing was deployed. Run the workflow again. If it happens again, ask Claude. |
 | The live server did not answer info as the sync server within two minutes. | The new version may need longer. Run the workflow again. If it happens again, ask Claude. |
 | A newer commit is on main. | Not an error. The newer commit's run deploys. |
