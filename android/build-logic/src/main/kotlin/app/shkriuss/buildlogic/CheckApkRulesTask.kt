@@ -34,8 +34,14 @@ import org.w3c.dom.Element
  *   app declares one ([permissionProblems]).
  * - ADR 0033, point 5: an app whose merged manifest declares a screen of
  *   `core/security` requests both `USE_BIOMETRIC` and
- *   `HIDE_OVERLAY_WINDOWS` ([securityScreenProblems]). Without the second
+ *   `HIDE_OVERLAY_WINDOWS`, on every Android version, with no
+ *   `android:maxSdkVersion` ([securityScreenProblems]). Without the second
  *   one a screen still starts, but hides no other app's window.
+ * - No key sets for updates: the merged manifest has no `<key-sets>`,
+ *   `<key-set>`, `<public-key>` or `<upgrade-key-set>`
+ *   ([upgradeKeyProblems]). With them,
+ *   Android would accept an update signed by another key, and refuse one
+ *   signed by the suite key.
  * - ADR 0029: no class of the test fixtures of `core/crypto`. They hold a
  *   stand-in for the Android Keystore that keeps keys in memory, and are
  *   for tests only. Nor of the test fixtures of `core/notify`, which change
@@ -111,7 +117,7 @@ abstract class CheckApkRulesTask : DefaultTask() {
         val allowed = ALLOWED_PERMISSIONS[appName.get()].orEmpty()
         report.get().asFile.writeText(
             (if (allowed.isEmpty()) "No permissions" else "No permissions but the allowed ones: ${allowed.sorted().joinToString()}") +
-                ", no native libraries, no emoji font loader, no Play services classes, " +
+                ", no native libraries, no emoji font loader, no Play services classes, no key sets for updates, " +
                 "no test fixtures of core/crypto or core/notify. Android backup and device transfer are off. " +
                 if (shipped.get()) {
                     "No WebView in the code, in a compiled XML file or in the resource table, no class loader that reads code, " +
@@ -234,7 +240,9 @@ abstract class CheckApkRulesTask : DefaultTask() {
             setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
         }
         val document = factory.newDocumentBuilder().parse(manifest)
-        val problems = (permissionProblems(document, appName.get()) + securityScreenProblems(document)).toMutableList()
+        val problems = (
+            permissionProblems(document, appName.get()) + securityScreenProblems(document) + upgradeKeyProblems(document)
+            ).toMutableList()
         val metaData = document.getElementsByTagName("meta-data")
         for (index in 0 until metaData.length) {
             val name = (metaData.item(index) as Element).getAttributeNS(ANDROID_NAMESPACE, "name")
@@ -713,29 +721,67 @@ abstract class CheckApkRulesTask : DefaultTask() {
          * ADR 0033, point 5, for the merged manifest [document]: an app that
          * declares a screen of `core/security`, an `<activity>` whose name
          * starts with [SECURITY_SCREEN_PREFIX], requests both
-         * [SECURITY_SCREEN_PERMISSIONS] with `<uses-permission>`. One problem
-         * for each permission that is missing. An app with no such screen
-         * needs neither: Catalog removes the screens and the permissions.
+         * [SECURITY_SCREEN_PERMISSIONS] with `<uses-permission>`, with no
+         * `android:maxSdkVersion`. One problem for each permission that is
+         * missing or capped. An app with no such screen needs neither:
+         * Catalog removes the screens and the permissions.
          *
          * Why: without `HIDE_OVERLAY_WINDOWS` a screen still starts and only
-         * stops hiding other apps' windows, so nothing else would notice.
-         * The owner asked for this rule in step 2.5.
+         * stops hiding other apps' windows, so nothing else would notice. A
+         * request capped at an Android version is not granted on the newer
+         * ones, so it fails the same way there. The owner asked for this
+         * rule in step 2.5, and for the cap to count as missing.
          */
         fun securityScreenProblems(document: Document): List<String> {
             val screens = namesOf(document, "activity").filter { it.startsWith(SECURITY_SCREEN_PREFIX) }
             if (screens.isEmpty()) return emptyList()
-            val requested = namesOf(document, "uses-permission")
+            val (capped, uncapped) = elementsOf(document, "uses-permission")
+                .partition { it.hasAttributeNS(ANDROID_NAMESPACE, "maxSdkVersion") }
+            val requested = uncapped.map { it.getAttributeNS(ANDROID_NAMESPACE, "name") }
+            val cappedNames = capped.map { it.getAttributeNS(ANDROID_NAMESPACE, "name") }
             val named = screens.first() + if (screens.size > 1) " and ${screens.size - 1} more" else ""
             return SECURITY_SCREEN_PERMISSIONS.filter { it !in requested }.map { permission ->
-                "<activity> $named of core/security in the manifest, but no <uses-permission> $permission " +
+                val found = if (permission in cappedNames) {
+                    "requests $permission only up to an android:maxSdkVersion, so newer Android versions do not grant it"
+                } else {
+                    "no <uses-permission> $permission"
+                }
+                "<activity> $named of core/security in the manifest, but $found " +
                     "(ADR 0033: an app with a screen of core/security requests USE_BIOMETRIC and HIDE_OVERLAY_WINDOWS)"
             }
         }
 
+        /** The elements of a manifest that name the keys Android accepts for an app's later updates, as aapt2 knows them. */
+        val UPGRADE_KEY_ELEMENTS = listOf("key-sets", "key-set", "public-key", "upgrade-key-set")
+
+        /**
+         * The rule on key sets, for the merged manifest [document]: no
+         * element of [UPGRADE_KEY_ELEMENTS], in any namespace. One problem
+         * for each kind that is there.
+         *
+         * Why: once an installed app declares `<upgrade-key-set>`, Android
+         * accepts an update only if it is signed by a key that set names
+         * (KeySetManagerService). A manifest that names another key would
+         * then refuse the next update signed with the suite key, and accept
+         * one signed with the other key over the app's data. The release
+         * checks the certificate it signs with, not what the manifest asks
+         * for later. pr-preview.yml refuses these elements in a preview;
+         * this rule refuses them in every APK, the release included. The
+         * owner asked for this rule.
+         */
+        fun upgradeKeyProblems(document: Document): List<String> =
+            UPGRADE_KEY_ELEMENTS.filter { document.getElementsByTagNameNS("*", it).length > 0 }.map { tag ->
+                "<$tag> in the manifest (no key sets: only the suite key, never a key the manifest names, signs an update)"
+            }
+
         /** The `android:name` of every element [tag] of [document]. */
-        private fun namesOf(document: Document, tag: String): List<String> {
+        private fun namesOf(document: Document, tag: String): List<String> =
+            elementsOf(document, tag).map { it.getAttributeNS(ANDROID_NAMESPACE, "name") }
+
+        /** Every element [tag] of [document]. */
+        private fun elementsOf(document: Document, tag: String): List<Element> {
             val nodes = document.getElementsByTagName(tag)
-            return List(nodes.length) { (nodes.item(it) as Element).getAttributeNS(ANDROID_NAMESPACE, "name") }
+            return List(nodes.length) { nodes.item(it) as Element }
         }
 
         const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"

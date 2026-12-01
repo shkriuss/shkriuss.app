@@ -13,8 +13,9 @@ import org.w3c.dom.Document
  * ([CheckApkRulesTask.securityScreenProblems]) fails an app whose merged
  * manifest declares a screen of `core/security` unless it requests both
  * `USE_BIOMETRIC` and `HIDE_OVERLAY_WINDOWS`, names each permission that is
- * missing, and passes an app with no such screen. The owner asked for the
- * rule and this test in step 2.5.
+ * missing, and passes an app with no such screen. A permission requested
+ * only up to an `android:maxSdkVersion` counts as missing. The owner asked
+ * for the rule and this test in step 2.5, and for the cap to count.
  *
  * The names of the screens and of the permissions are written out here, not
  * taken from the check. So a check with a shorter list fails a test.
@@ -35,9 +36,15 @@ class SecurityScreensRuleTest {
     private val prompt = "android.permission.USE_BIOMETRIC"
     private val hiding = "android.permission.HIDE_OVERLAY_WINDOWS"
 
-    /** A merged manifest with one element per entry of [permissions], a tag and its name, and the screens [activities]. */
-    private fun manifest(permissions: List<Pair<String, String>>, activities: List<String>): Document {
-        val requested = permissions.joinToString("\n") { (tag, name) -> """    <$tag android:name="$name" />""" }
+    /** One permission element of a manifest: its tag, its name and, if set, its `android:maxSdkVersion`. */
+    private data class Request(val tag: String, val name: String, val maxSdkVersion: Int? = null)
+
+    /** A merged manifest with one element per entry of [permissions] and the screens [activities]. */
+    private fun manifest(permissions: List<Request>, activities: List<String>): Document {
+        val requested = permissions.joinToString("\n") { (tag, name, maxSdkVersion) ->
+            val cap = maxSdkVersion?.let { """ android:maxSdkVersion="$it"""" }.orEmpty()
+            """    <$tag android:name="$name"$cap />"""
+        }
         val declared = activities.joinToString("\n") { """        <activity android:name="$it" android:exported="false" />""" }
         val xml = """
             <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.shkriuss.test">
@@ -55,9 +62,9 @@ class SecurityScreensRuleTest {
         return factory.newDocumentBuilder().parse(ByteArrayInputStream(xml.toByteArray()))
     }
 
-    private fun requests(vararg names: String) = names.map { "uses-permission" to it }
+    private fun requests(vararg names: String) = names.map { Request("uses-permission", it) }
 
-    private fun problems(permissions: List<Pair<String, String>>, activities: List<String>): List<String> =
+    private fun problems(permissions: List<Request>, activities: List<String>): List<String> =
         CheckApkRulesTask.securityScreenProblems(manifest(permissions, activities))
 
     private fun assertOneProblem(expected: String, problems: List<String>) {
@@ -121,8 +128,26 @@ class SecurityScreensRuleTest {
     @Test
     fun aPermissionDeclaredOrAskedAnyOtherWayDoesNotCount() {
         listOf("permission", "uses-permission-sdk-23").forEach { tag ->
-            assertOneProblem("no <uses-permission> $hiding", problems(requests(prompt) + (tag to hiding), screens))
+            assertOneProblem("no <uses-permission> $hiding", problems(requests(prompt) + Request(tag, hiding), screens))
         }
+    }
+
+    @Test
+    fun aPermissionCappedAtAnAndroidVersionDoesNotCount() {
+        // Android 15 is the minimum and 17 the newest today. A cap at any version fails,
+        // because a later Android would not grant the permission.
+        listOf(35, 36, 37).forEach { sdk ->
+            val cappedHiding = problems(requests(prompt) + Request("uses-permission", hiding, maxSdkVersion = sdk), screens)
+            assertOneProblem("requests $hiding only up to an android:maxSdkVersion", cappedHiding)
+            val cappedPrompt = problems(requests(hiding) + Request("uses-permission", prompt, maxSdkVersion = sdk), screens)
+            assertOneProblem("requests $prompt only up to an android:maxSdkVersion", cappedPrompt)
+        }
+    }
+
+    @Test
+    fun aCappedRequestBesideAnUncappedOneStillPasses() {
+        val both = requests(prompt, hiding) + Request("uses-permission", hiding, maxSdkVersion = 35)
+        assertEquals(emptyList<String>(), problems(both, screens))
     }
 
     @Test

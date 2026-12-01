@@ -145,7 +145,7 @@ on every pull request, either inside `check` or by name.
 | [Logging](#logging-check) (hard rule 10) | `checkNoLogging` | Yes | Inside `check` | The main code and test fixtures of every Android module but `core/testing` |
 | [Tests of the build checks](#tests-of-the-build-checks) | `:build-logic:test` | Yes | Inside `check` | `build-logic` |
 | [Every screen is behind the app lock](#shared-test-helpers) | A unit test of each app, `EveryScreenIsBehindTheAppLockTest` | Yes | Inside `check` | The app's merged manifest, debug |
-| [APK rules](#apk-rules-check) 1 to 6: permissions, native code, emoji loader, Play services, test fixtures, backup | `check<Variant>ApkRules` | No | By name, `:app:<name>:checkReleaseApkRules`, and CI checks its report | Every APK that is built: release, preview and debug |
+| [APK rules](#apk-rules-check) 1 to 6, 10 and 11: permissions, native code, emoji loader, Play services, test fixtures, backup, security screens, key sets | `check<Variant>ApkRules` | No | By name, `:app:<name>:checkReleaseApkRules`, and CI checks its report | Every APK that is built: release, preview and debug |
 | [APK rules](#apk-rules-check) 7 to 9: WebView and code loading | The same task | No | The same | Only the APKs that ship: release and preview |
 | [Graphics path](#the-graphics-path-check) | `check<Variant>GraphicsPathUse` | Debug only | By name, `:app:<name>:checkReleaseGraphicsPathUse`, and CI checks its report | Every class an app runs |
 
@@ -1674,7 +1674,8 @@ does not. The owner asked for them.
 | `WebViewAndCodeLoadingRulesTest` | Each WebView class and each class loader fails as a class and as text. Each of the four calls fails. What today's APKs hold passes: `MimeTypeMap`, `URLUtil`, `loadLibrary`, D8's stub. Every dex file of an APK is read. An APK without a dex file, or with one the reader cannot read, fails. In a compiled XML file, an element named `WebView` or after each WebView class fails, so does a `class` attribute with such a name, and an `android:name` with one. A layout without them passes. Every compiled XML file of an APK is found by its content, also under a short name, and one the reader cannot read fails. Each WebView class as a value in `resources.arsc` fails, and so does a `<fragment>` that names `android.webkit.WebViewFragment` through a string resource. Values without one pass. A resource table the reader cannot read fails. |
 | `DaoRulesSqlTest` | The DAO rules check reads comments and quoted text in one pass. A marked purge whose `OR` hides behind `--` or `/*` inside `'...'`, `"..."`, `` `...` `` or `[...]` fails, and so does one behind a quote inside a comment, or behind an escaped quote. A `DELETE` behind `'--'` in a read fails. A purge of deleted rows passes, with quoted names, comments and text. |
 | `PermissionAllowListTest` | Rule 2 of the APK rules check, the per-app allow list (owner's request). The five permissions of Water, of Reminders and of Tasks pass, the two of Notes, and the three of Sync. `INTERNET` fails in all four data apps, the three of `core/notify` fail in Notes, the permissions of the data apps, `WAKE_LOCK` and `FOREGROUND_SERVICE` fail in Sync, any other permission fails in Water, and every permission fails in an app with no list. An allowed name fails when it is declared, or requested through `<uses-permission-sdk-23>`. The list is written out in the test. |
-| `SecurityScreensRuleTest` | Rule 10 of the APK rules check (owner's request). The eight screens of `core/security` with both permissions pass. An app with no screen needs neither. The screens without one permission fail and name it and ADR 0033; without both they fail once for each. Each of the eight screens alone needs both, and so does a new screen of the module: the rule matches every screen by the start of its name. A permission that is declared, or requested any other way, does not count. A screen of another package with a like name does not count. The names of the screens and of the permissions are written out in the test. |
+| `SecurityScreensRuleTest` | Rule 10 of the APK rules check (owner's request). The eight screens of `core/security` with both permissions pass. An app with no screen needs neither. The screens without one permission fail and name it and ADR 0033; without both they fail once for each. Each of the eight screens alone needs both, and so does a new screen of the module: the rule matches every screen by the start of its name. A permission that is declared, or requested any other way, does not count, and neither does one capped with `android:maxSdkVersion`, at 35, 36 or 37, unless an uncapped request is there too. A screen of another package with a like name does not count. The names of the screens and of the permissions are written out in the test. |
+| `UpgradeKeySetRuleTest` | Rule 11 of the APK rules check (owner's request). A manifest with Notes' kind of parts and no key set passes, also with a `meta-data` entry whose name and value look like the elements. A manifest that names an upgrade key fails once for each of `<key-sets>`, `<key-set>`, `<public-key>` and `<upgrade-key-set>`; each alone fails, and so does one in another namespace. The names of the elements are written out in the test. |
 
 The tests catch a weaker check. They fail when `allowBackup` true is
 let through, when `WebView` is allowed, when `Runtime.exec` or
@@ -2026,8 +2027,12 @@ and fails the build if:
    `Runtime.exec` or `ProcessBuilder.start`
    ([The WebView and code loading rules](#the-webview-and-code-loading-rules)),
 10. its manifest has a screen of `core/security` and does not request
-    both `USE_BIOMETRIC` and `HIDE_OVERLAY_WINDOWS`
-    ([The security screens rule](#the-security-screens-rule)).
+    both `USE_BIOMETRIC` and `HIDE_OVERLAY_WINDOWS`, on every Android
+    version
+    ([The security screens rule](#the-security-screens-rule)),
+11. its manifest declares key sets for the app's updates: `<key-sets>`,
+    `<key-set>`, `<public-key>` or `<upgrade-key-set>`
+    ([The key sets rule](#the-key-sets-rule)).
 
 An APK that ships is one of every build type but `debug`: `release` and
 `preview` today. The failure message names the app and its application
@@ -2049,10 +2054,33 @@ point 5).
    `<uses-permission>`. A permission that is declared, or requested
    through `<uses-permission-sdk-23>`, does not count. Rule 2 fails those
    anyway.
-3. One problem is reported for each missing permission. It names the
-   first screen, says how many more there are, and names ADR 0033.
-4. An app with no such screen needs neither permission. Catalog's
+3. A request with `android:maxSdkVersion` does not count either. Android
+   does not grant it on the versions above that number, so the screens
+   would stop hiding other apps' windows there, and nothing else would
+   notice.
+4. One problem is reported for each missing or capped permission. It
+   names the first screen, says how many more there are, and names
+   ADR 0033.
+5. An app with no such screen needs neither permission. Catalog's
    manifest removes the eight screens and both permissions, and passes.
+
+### The key sets rule
+
+The owner asked for rule 11.
+
+1. With `<key-sets>` and `<upgrade-key-set>`, a manifest names the keys
+   that Android accepts for the app's later updates. Once an app with
+   such a manifest is installed, Android refuses an update signed with
+   the suite key, and accepts one signed with a key the manifest names.
+   That update keeps the app's data.
+2. The release workflow checks the certificate it signs with. It does
+   not read what the manifest asks for later updates. This rule does, on
+   the merged manifest of every APK: release, preview and debug.
+3. It fails on any of the four elements that aapt2 knows for this,
+   `<key-sets>`, `<key-set>`, `<public-key>` and `<upgrade-key-set>`, in
+   any namespace. One problem is reported for each kind.
+4. The preview workflow refuses the same elements in a preview APK
+   ([ci.md](ci.md#pr-preview)).
 
 Why: without `HIDE_OVERLAY_WINDOWS` a screen still starts, but hides no
 other app's window. Without `USE_BIOMETRIC` the system prompt cannot
