@@ -400,7 +400,8 @@ jobs:
           TABLE_HEAD = re.compile(r"\| *App *\| *Package name *\||\|(?: *:?-+:? *\|)+")
           SHAPE = re.compile(r"[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){31}")
           RUN = re.compile(r"[0-9A-F]{2}(?::[0-9A-F]{2}){31,}")
-          ALONE = r"(?<!(?<![0-9A-F])[0-9A-F]{{2}}:){}(?!:[0-9A-F]{{2}})"
+          CURRENT_SHAPE = re.compile(r"[0-9A-F]{2}(?::[0-9A-F]{2}){31}")
+          ALONE =r"(?<!(?<![0-9A-F])[0-9A-F]{{2}}:){}(?!:[0-9A-F]{{2}})"
           PACKAGE = re.compile(r"app\.shkriuss\.")
 
 
@@ -423,7 +424,11 @@ jobs:
                       elif not TABLE_HEAD.fullmatch(line.rstrip()):
                           problems.append(f"the row {ascii(line)}, which is not of the form | Name | `app.shkriuss.name` |")
                   elif section == PREVIOUS_HEADING:
-                      previous += RUN.findall(line)
+                      for run in RUN.findall(line):
+                          if CURRENT_SHAPE.fullmatch(run):
+                              previous.append(run)
+                          else:
+                              problems.append(f"the previous fingerprint {run}, which is not 32 pairs of upper-case hex digits")
               if not packages:
                   problems.append(f'no apps under "{APPS_HEADING}"')
               elif len(set(packages)) != len(packages):
@@ -832,6 +837,8 @@ jobs:
                              [f"the row {ascii(f'| Notes | {NOTES} |')}, which is not of the form | Name | `app.shkriuss.name` |"]),
               signing_sample("no apps in fingerprints.md", WATER_ROW + NOTES_ROW, "", ['no apps under "## Apps signed with this key"']),
               signing_sample("an app listed twice in fingerprints.md", NOTES_ROW, NOTES_ROW * 2, ["an app listed twice"]),
+              signing_sample("a previous fingerprint with 33 pairs", PREVIOUS_KEY, f"{PREVIOUS_KEY}:AB",
+                             [f"the previous fingerprint {PREVIOUS_KEY}:AB, which is not 32 pairs of upper-case hex digits"]),
           ]
 
 

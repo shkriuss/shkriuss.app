@@ -491,6 +491,8 @@ class RealSiteTest(unittest.TestCase):
         packages = [match[2] for line in lines if (match := build.APP_ROW.match(line))]
         previous = RUN.findall(text.partition("\n## Previous certificates\n")[2].partition("\n## ")[0])
         self.assertTrue(packages)
+        for value in previous:
+            self.assertTrue(re.fullmatch(r"[0-9A-F]{2}(?::[0-9A-F]{2}){31}", value), f"Not 32 pairs: {value}")
         self.assertEqual(appverifier_problems(files, fingerprint, previous, packages, "verify/index.html"), [])
 
     def test_the_guides_of_water_are_on_the_site(self):

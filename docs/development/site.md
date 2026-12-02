@@ -123,7 +123,8 @@ What they check:
      current fingerprint.
    - The verify page has exactly one such box for each app.
    - Any other fingerprint in a page's text is the current one, or one
-     listed under "Previous certificates" in `fingerprints.md`. After a
+     listed under "Previous certificates" in `fingerprints.md`, where
+     each must be 32 pairs of upper-case hex digits. After a
      key rotation the verify page lists those
      ([ADR 0037](../adr/0037-signing-key-rotation.md), point 8). A
      previous fingerprint is never accepted in a box.
