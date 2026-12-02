@@ -1,8 +1,12 @@
 package app.shkriuss.sync
 
 import android.os.Looper
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.security.CourierApp
@@ -22,11 +26,13 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.time.Duration
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -342,6 +348,28 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.sync_devices)
         compose.waitForText(R.string.sync_could_not_read_devices)
         compose.captureWholeScreen("DevicesFailed", config)
+    }
+
+    /**
+     * In a window too short for the error state at font scale 2.0, **Try
+     * again** can be scrolled to, and it ends clear of **Add a device**.
+     * No screenshot: it checks where the button can be.
+     */
+    @Test
+    fun tryAgainOnDevicesCanBeReachedAndIsClearOfTheButton() {
+        RuntimeEnvironment.setQualifiers("+h320dp")
+        test.joined()
+        start()
+        test.server.unreachable = true
+        compose.tap(R.string.sync_devices)
+        compose.waitForText(R.string.sync_could_not_read_devices)
+
+        val tryAgain = compose.onNode(hasText(words(R.string.sync_try_again)) and hasClickAction())
+        tryAgain.performScrollTo().assertIsDisplayed()
+
+        val addDevice = compose.onNode(hasContentDescription(words(R.string.sync_add_a_device)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        val shown = tryAgain.fetchSemanticsNode().boundsInRoot
+        assertFalse("Try again, $shown, is under Add a device, $addDevice", shown.overlaps(addDevice))
     }
 
     @Test

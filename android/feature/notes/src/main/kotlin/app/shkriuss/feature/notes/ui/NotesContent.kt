@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -126,19 +127,21 @@ private fun ListPane(models: NotesModels, openNoteId: String?, snackbar: ShkSnac
             // What is searched is the user's own text: the keyboard is asked not to learn it (spec, "Search", point 4).
             keyboardLearns = false,
         )
+        // A state ends above the floating button, so that the end of a long search, scrolled to, is not under it.
+        val stateSpace = Modifier.weight(1f).padding(bottom = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large)
         when (val shown = screen.list) {
             NotesListState.Loading -> Unit
-            NotesListState.Failed -> ShkErrorState(title = stringResource(R.string.notes_could_not_open), modifier = Modifier.weight(1f))
+            NotesListState.Failed -> ShkErrorState(title = stringResource(R.string.notes_could_not_open), modifier = stateSpace)
             is NotesListState.Shown -> when {
                 shown.noMatch -> ShkEmptyState(
                     title = stringResource(R.string.notes_no_match, shown.query),
-                    modifier = Modifier.weight(1f),
+                    modifier = stateSpace,
                     announce = true,
                 )
                 shown.noNotes -> ShkEmptyState(
                     title = stringResource(R.string.notes_no_notes),
                     body = stringResource(R.string.notes_no_notes_body),
-                    modifier = Modifier.weight(1f),
+                    modifier = stateSpace,
                 )
                 else -> {
                     val room = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large

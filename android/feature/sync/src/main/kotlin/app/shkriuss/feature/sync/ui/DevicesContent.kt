@@ -5,24 +5,29 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
 import app.shkriuss.core.design.ShkErrorState
-import app.shkriuss.core.design.ShkStateAction
 import app.shkriuss.core.design.ShkExtendedFloatingActionButton
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkLoadingState
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSpacing
+import app.shkriuss.core.design.ShkStateAction
 import app.shkriuss.core.design.ShkTextField
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.design.rememberShkSnackbarHostState
@@ -65,6 +70,7 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
         model.messageShown(message)
     }
     val rows = screen.rows
+    var buttonHeight by remember { mutableIntStateOf(0) }
     ShkScreen(
         topBar = { ShkTopBar(title = stringResource(R.string.sync_devices)) },
         scrollable = rows != null,
@@ -75,6 +81,7 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
                     text = stringResource(R.string.sync_add_a_device),
                     icon = painterResource(R.drawable.sync_icon_add),
                     onClick = { addQuestion = true },
+                    modifier = Modifier.onSizeChanged { buttonHeight = it.height },
                 )
             }
         } else {
@@ -85,7 +92,8 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
             rows == null && screen.readFailed -> ShkErrorState(
                 title = stringResource(R.string.sync_could_not_read_devices),
                 action = ShkStateAction(stringResource(R.string.sync_try_again)) { model.refresh(unreadable) },
-                modifier = Modifier.weight(1f),
+                // It ends above Add a device, so that Try again, scrolled to, is never under it.
+                modifier = Modifier.weight(1f).padding(bottom = if (joined) with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large else 0.dp),
             )
             rows == null -> ShkLoadingState(text = stringResource(R.string.sync_reading_devices), modifier = Modifier.weight(1f))
             else -> {
