@@ -238,6 +238,9 @@ jobs:
               "th": {"class"},
               "td": {"class"},
           }
+          # The elements that HTML lets close themselves. On any other element a
+          # browser ignores the slash of <x/>, and what follows is inside it.
+          VOID = ("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
           ENDS = "".join(map(chr, range(0x21)))
 
 
@@ -299,6 +302,10 @@ jobs:
 
               def handle_startendtag(self, tag, attrs):
                   self.problems += element_problems(self.path, tag, attrs)
+                  # This parser closes <pre/> at once, a browser does not. Inside
+                  # an SVG it does, but a page has no SVG.
+                  if tag.lower() in ALLOWED and tag.lower() not in VOID:
+                      self.problems.append(f"the tag <{tag.lower()}/>, which a browser reads as <{tag.lower()}>. Only a void element such as <wbr> may close itself")
 
               def handle_data(self, data):
                   if "<" in data:
@@ -425,6 +432,10 @@ jobs:
                       if self.depth == 0:
                           self.boxes.append([])
                       self.depth += 1
+
+              def handle_startendtag(self, tag, attrs):
+                  # As a browser reads it: <pre/> opens a box.
+                  self.handle_starttag(tag, attrs)
 
               def handle_endtag(self, tag):
                   if tag == "pre" and self.depth:
@@ -664,6 +675,8 @@ jobs:
                           ["the declaration 'doctype other'. Only <!doctype html> is allowed"]),
               html_sample("a processing instruction", HEAD, "<?x-trial?>\n" + HEAD, ["a processing instruction"]),
               html_sample("a CDATA section", HEAD, "<![CDATA[x]]>\n" + HEAD, ["a CDATA section or another declaration"]),
+              html_sample("a self-closing <p/>", BODY, "<p/>" + BODY,
+                          ["the tag <p/>, which a browser reads as <p>. Only a void element such as <wbr> may close itself"]),
               # The icon's XML rules.
               icon_sample("a DOCTYPE in the icon", "<svg", "<!DOCTYPE svg>\n<svg", ["a DOCTYPE"]),
               icon_sample("an entity in the icon", "<svg", '<!DOCTYPE svg [<!ENTITY a "b">]>\n<svg', ["a DOCTYPE", "an entity declaration"]),
@@ -755,6 +768,9 @@ jobs:
                           f"<table><tbody><tr><td>Abc</td><td><code>{shown(OTHER_KEY)}</code></td></tr></tbody></table>\n" + BODY,
                           [not_current(OTHER_KEY)]),
               html_sample("a previous fingerprint in a box", BODY, box(NOTES, PREVIOUS_KEY) + BODY, [bad_box(f"{NOTES}\n{PREVIOUS_KEY}\n")]),
+              html_sample("a box behind a self-closing <pre/>", BODY, f"<pre/><code>app.shkriuss.other\n{shown(KEY)}\n</code></pre>\n" + BODY,
+                          ["the tag <pre/>, which a browser reads as <pre>. Only a void element such as <wbr> may close itself",
+                           bad_box(f"app.shkriuss.other\n{KEY}\n")]),
               ("a previous fingerprint that fingerprints.md no longer lists", {FINGERPRINTS: SIGNING.replace(PREVIOUS_KEY, "None", 1)},
                of(VERIFY, [not_current(PREVIOUS_KEY)])),
               verify_sample("a stale box on the verify page", box(NOTES, KEY), box(NOTES, OTHER_KEY),

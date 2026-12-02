@@ -147,8 +147,11 @@ How they read the files:
    either end dropped, and `\` read as `/`.
 3. A page fails if it holds anything that a browser might read in
    another way than the parser: a comment, a CDATA section, a processing
-   instruction, a declaration other than `<!doctype html>`, or a `<` that
-   is not a tag. The generator writes none of them.
+   instruction, a declaration other than `<!doctype html>`, a `<` that
+   is not a tag, or a tag that closes itself, such as `<pre/>`, on an
+   element that is not void. A browser ignores that slash, so what
+   follows is inside the element. The generator writes none of them.
+   For rule 5, a `<pre/>` still opens a box, as in a browser.
 4. The icon is parsed as XML. It may have no DOCTYPE, so no entities, no
    processing instruction, such as `<?xml-stylesheet?>`, and no comment.
 5. The style sheet is checked as written, and again with its CSS escapes
@@ -177,9 +180,10 @@ same functions that then check the site, not a copy of them.
 4. Every rule has at least one sample: the file rules, each rule on the
    raw text, each rule on the parsed elements and attributes, the
    parser's own cases (a stray `<`, a comment, a declaration, a
-   processing instruction, a CDATA section), the icon's XML rules, the
-   CSS escapes, a file that is not UTF-8, each fault of a box or a
-   fingerprint, and each way `fingerprints.md` cannot be read. Each tag
+   processing instruction, a CDATA section, a tag that closes itself),
+   the icon's XML rules, the CSS escapes, a file that is not UTF-8, each
+   fault of a box or a fingerprint, and each way `fingerprints.md` cannot
+   be read. Each tag
    and each attribute that the site does not allow has its own sample.
    Their names are written out in the self-test, not taken from the
    rules, so a shorter list in a rule fails it.
