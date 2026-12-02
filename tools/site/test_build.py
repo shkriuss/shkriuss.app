@@ -8,13 +8,16 @@ Run them from the repository root:
 from __future__ import annotations
 
 import json
+import re
 import tempfile
 import unittest
+from html import unescape
 from pathlib import Path
 
 import build
 
 FINGERPRINT = ":".join(f"{n:02X}" for n in range(32))
+OTHER_FINGERPRINT = ":".join(f"{n:02X}" for n in range(32, 64))
 # How the site shows it: it may wrap only after a colon.
 SHOWN = FINGERPRINT.replace(":", ":<wbr>")
 FINGERPRINTS_MD = f"""# Signing certificate fingerprints
@@ -81,6 +84,38 @@ class Repository:
 
     def write(self, name: str, text: str) -> None:
         (self.root / name).write_text(text, encoding="utf-8")
+
+
+BOX = re.compile(r"<pre><code>(.*?)</code></pre>", re.S)
+SHAPE = re.compile(r"(?<![0-9A-Fa-f:])[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){31}(?![0-9A-Fa-f:])")
+
+
+def appverifier_problems(files: dict[str, bytes], fingerprint: str, packages: list[str], verify: str) -> list[str]:
+    """What a reader would copy into AppVerifier that does not match fingerprints.md.
+
+    A box that holds a package name or a fingerprint must be exactly an app's
+    package name and the current fingerprint. The page [verify] has exactly one
+    box for each app. Any other fingerprint on a page must be the current one.
+    The independent check in site.yml applies the same rules to what was built.
+    """
+    problems, on_verify = [], []
+    for name, data in sorted(files.items()):
+        if not name.endswith(".html"):
+            continue
+        text = unescape(data.decode("utf-8").replace("<wbr>", ""))
+        problems += [f"{name}: the fingerprint {shape}" for shape in SHAPE.findall(text) if shape.upper() != fingerprint]
+        for box in BOX.findall(data.decode("utf-8")):
+            content = unescape(box.replace("<wbr>", ""))
+            if "app.shkriuss." not in content and not SHAPE.search(content):
+                continue
+            lines = content.removesuffix("\n").split("\n")
+            if len(lines) == 2 and lines[0] in packages and lines[1] == fingerprint:
+                if name == verify:
+                    on_verify.append(lines[0])
+            else:
+                problems.append(f"{name}: the box {content!r}")
+    problems += [f"{verify}: {on_verify.count(p)} boxes for {p}" for p in packages if on_verify.count(p) != 1]
+    return problems
 
 
 class RendererTest(unittest.TestCase):
@@ -280,6 +315,39 @@ class FingerprintTest(RendererTest):
         self.check_fails(FINGERPRINTS_MD.replace("## Apps signed with this key", "## Apps"), "Found no apps")
 
 
+class AppVerifierBoxTest(unittest.TestCase):
+    """The check that RealSiteTest runs on the real site, on a small one.
+
+    docs/user/other.md plays the verify page.
+    """
+
+    PACKAGES = ["app.shkriuss.catalog", "app.shkriuss.water"]
+
+    def problems(self, page: str, verify: str = "<!-- site: fingerprints -->\n") -> list[str]:
+        repo = Repository({"docs/user/page.md": "# Page\n\n" + page, "docs/user/other.md": "# Other\n\n" + verify})
+        self.addCleanup(repo.close)
+        return appverifier_problems(repo.site().build(), FINGERPRINT, self.PACKAGES, "other/index.html")
+
+    def test_the_generated_boxes_pass(self):
+        self.assertEqual(self.problems(""), [])
+
+    def test_a_stale_box_left_in_a_guide_fails(self):
+        stale = f"app.shkriuss.water\n{OTHER_FINGERPRINT}\n"
+        found = self.problems(f"```text\n{stale}```\n")
+        self.assertEqual(found, [f"page/index.html: the fingerprint {OTHER_FINGERPRINT}", f"page/index.html: the box {stale!r}"])
+
+    def test_a_box_for_an_app_that_is_not_listed_fails(self):
+        other = f"app.shkriuss.other\n{FINGERPRINT}\n"
+        self.assertEqual(self.problems(f"```text\n{other}```\n"), [f"page/index.html: the box {other!r}"])
+
+    def test_another_fingerprint_in_the_text_fails(self):
+        self.assertEqual(self.problems(f"Compare it with `{OTHER_FINGERPRINT}`.\n"), [f"page/index.html: the fingerprint {OTHER_FINGERPRINT}"])
+
+    def test_a_verify_page_without_the_boxes_fails(self):
+        found = self.problems("", verify="No boxes.\n")
+        self.assertEqual(found, ["other/index.html: 0 boxes for app.shkriuss.catalog", "other/index.html: 0 boxes for app.shkriuss.water"])
+
+
 class SiteTest(unittest.TestCase):
     def setUp(self) -> None:
         self.repo = Repository()
@@ -382,6 +450,15 @@ class RealSiteTest(unittest.TestCase):
         line = next(t for t in fingerprints.split("\n") if t.startswith("Current certificate SHA-256:"))
         shown = build.FINGERPRINT_LINE.match(line)[1].replace(":", ":<wbr>")
         self.assertIn(f"<code>{shown}</code>", verify)
+
+    def test_every_box_for_appverifier_has_an_app_and_the_current_fingerprint(self):
+        config = json.loads((build.ROOT / build.CONFIG).read_text(encoding="utf-8"))
+        files = build.Site(build.ROOT, config).build()
+        lines = (build.ROOT / build.FINGERPRINTS).read_text(encoding="utf-8").split("\n")
+        fingerprint = next(match[1] for text in lines if (match := build.FINGERPRINT_LINE.match(text)))
+        packages = [match[2] for text in lines if (match := build.APP_ROW.match(text))]
+        self.assertTrue(packages)
+        self.assertEqual(appverifier_problems(files, fingerprint, packages, "verify/index.html"), [])
 
     def test_the_guides_of_water_are_on_the_site(self):
         config = json.loads((build.ROOT / build.CONFIG).read_text(encoding="utf-8"))
