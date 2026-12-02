@@ -5,7 +5,6 @@ import androidx.sqlite.execSQL
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.data.ChangeCounter
 import app.shkriuss.core.data.RecordFields
-import app.shkriuss.core.data.systemSqliteDatabaseBuilder
 import app.shkriuss.core.sync.SyncTables
 import app.shkriuss.core.testing.MigrationTestRule
 import app.shkriuss.core.testing.changeNumberProblems
@@ -27,7 +26,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class RemindersDatabaseTest {
     @get:Rule
-    val migrations = MigrationTestRule(InstrumentationRegistry.getInstrumentation(), RemindersDatabase::class)
+    val migrations = MigrationTestRule(InstrumentationRegistry.getInstrumentation(), RemindersDatabase::class, RemindersDatabase.FILE_NAME)
 
     @Test
     fun from1To2KeepsEveryRecordItsRecordFieldsItsChangeNumberAndTheCounter() {
@@ -57,13 +56,14 @@ class RemindersDatabaseTest {
         assertEquals(SyncTables.NAMES.associateWith { 0L }, counts)
     }
 
+    /**
+     * The old `reminders.db`, opened by Reminders' own [RemindersDatabase.open], as after an
+     * update: it fails if Reminders stops registering a step.
+     */
     @Test
     fun remindersOpensTheMigratedDatabase() {
         migrations.createDatabase(1).use(::insertVersion1Rows)
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val database = systemSqliteDatabaseBuilder<RemindersDatabase>(context, migrations.databaseName)
-            .addMigrations(*RemindersMigrations.All.toTypedArray())
-            .build()
+        val database = RemindersDatabase.open(context)
         try {
             val reminders = runBlocking { database.reminders().all() }
             assertEquals(listOf(PILLS, GYM), reminders.map { it.record.id })

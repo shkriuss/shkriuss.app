@@ -21,7 +21,8 @@ Notes needs Android 15 or newer.
 2. Tap **New note** to write your first one.
 
 Notes asks for your recovery key only when something needs it: a
-backup, a restore or the app lock ([Your recovery key](recovery-key.md)).
+backup, a restore, the app lock or sync
+([Your recovery key](recovery-key.md)).
 Files work without it.
 
 Notes has two places, in a bar along the bottom of the screen: **Notes**
