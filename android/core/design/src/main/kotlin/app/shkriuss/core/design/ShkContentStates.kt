@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -16,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -48,8 +51,11 @@ import androidx.compose.ui.unit.dp
  *
  * It fills the width it is given and centres its content. Give it the
  * whole height of the screen or list, for example with `weight(1f)`, to
- * centre it there too. TalkBack reads the title and the body as one item,
- * then the button. All text wraps, and the icon grows with the font size.
+ * centre it there too. When its content is taller than that height, as
+ * with long words at font scale 2.0 in a short window, it scrolls, so the
+ * words and the button can always be reached. TalkBack reads the title
+ * and the body as one item, then the button. All text wraps, and the icon
+ * grows with the font size.
  */
 @Composable
 fun ShkEmptyState(
@@ -161,6 +167,12 @@ class ShkStateAction(
  * the body, centred one under the other, and the button under them.
  * TalkBack reads the title and the body as one item. With [announce], it
  * also announces them politely when they appear.
+ *
+ * In a space of a set height, such as `weight(1f)`, it is centred there
+ * while it fits, and scrolls when it does not. In a list or a screen that
+ * scrolls itself, it takes the height of its content, and that scroll
+ * moves it. It holds no layout that measures its space before it
+ * composes, so a parent may ask its size before measuring it.
  */
 @Composable
 private fun StateMessage(
@@ -172,39 +184,67 @@ private fun StateMessage(
     action: ShkStateAction?,
     modifier: Modifier,
 ) {
-    val colors = ShkTheme.colors
+    val scroll = rememberScrollState()
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .heightOfContentWhenUnbounded()
+            // The scroll keeps the least height it is given, such as by weight(1f), so the content is centred there while
+            // it fits. It is on only while there is something to scroll: otherwise TalkBack and a screen that scrolls
+            // around the state would take it for a list of its own.
+            .verticalScroll(scroll, enabled = scroll.maxValue > 0)
             .padding(vertical = ShkSpacing.ExtraLarge),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (icon != null) {
-            Icon(
-                painter = icon,
-                contentDescription = null,
-                modifier = Modifier.size(iconSizeNextToText(StateIconSize)),
-                tint = iconColor,
-            )
-            Spacer(Modifier.height(ShkSpacing.Large))
+        StateContent(title, body, icon, iconColor, announce, action)
+    }
+}
+
+/**
+ * In a list or a screen that scrolls itself, the height given has no
+ * end, and a scroll inside it cannot be measured. There, this gives what
+ * follows the height of its own content, so the state's scroll has
+ * nothing to do. Elsewhere it changes nothing.
+ */
+private fun Modifier.heightOfContentWhenUnbounded(): Modifier = layout { measurable, constraints ->
+    val bounded = if (constraints.hasBoundedHeight) {
+        constraints
+    } else {
+        constraints.copy(maxHeight = measurable.maxIntrinsicHeight(constraints.maxWidth))
+    }
+    val placeable = measurable.measure(bounded)
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
+/** The icon, the title and the body, and the button of a [StateMessage], one under the other. */
+@Composable
+private fun StateContent(title: String, body: String?, icon: Painter?, iconColor: Color, announce: Boolean, action: ShkStateAction?) {
+    val colors = ShkTheme.colors
+    if (icon != null) {
+        Icon(
+            painter = icon,
+            contentDescription = null,
+            modifier = Modifier.size(iconSizeNextToText(StateIconSize)),
+            tint = iconColor,
+        )
+        Spacer(Modifier.height(ShkSpacing.Large))
+    }
+    Column(
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            if (announce) liveRegion = LiveRegionMode.Polite
+        },
+        verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CentredText(text = title, style = ShkTextStyle.Title, color = colors.text)
+        if (body != null) {
+            CentredText(text = body, style = ShkTextStyle.Body, color = colors.textSecondary)
         }
-        Column(
-            modifier = Modifier.semantics(mergeDescendants = true) {
-                if (announce) liveRegion = LiveRegionMode.Polite
-            },
-            verticalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            CentredText(text = title, style = ShkTextStyle.Title, color = colors.text)
-            if (body != null) {
-                CentredText(text = body, style = ShkTextStyle.Body, color = colors.textSecondary)
-            }
-        }
-        if (action != null) {
-            Spacer(Modifier.height(ShkSpacing.Large))
-            ShkTonalButton(text = action.text, onClick = action.onClick)
-        }
+    }
+    if (action != null) {
+        Spacer(Modifier.height(ShkSpacing.Large))
+        ShkTonalButton(text = action.text, onClick = action.onClick)
     }
 }
 
