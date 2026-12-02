@@ -32,15 +32,16 @@ comes when you first need it:
 Under the reason, the first three say: "If another shkriuss app already
 has your recovery key, tap I already have one and enter the same words."
 
-If another app of the suite on this phone keeps your recovery key, all
-four also offer **Get the keys from** that app, for example **Get the
-keys from Water**. Tap it to set this app up with no words to type
+If another app of the suite on this phone keeps your recovery key, the
+first three and **Restore a backup** also offer **Get the keys from**
+that app, for example **Get the keys from Water**. Tap it to set this
+app up with no words to type
 ([Get the keys from another app](#get-the-keys-from-another-app)).
 
 1. A button opens the screens below.
 2. When you are done there, the app goes on with what you tapped: the
-   file picker for a backup or a restore, or the app lock screen. For
-   sync, it turns sync on.
+   file picker for a backup or a restore, the app lock screen, or sync,
+   which turns on.
 3. **Not now** and **Cancel** change nothing. You can go on using the
    app without a recovery key.
 4. If setting up the key stopped half way, the app says "Finish your

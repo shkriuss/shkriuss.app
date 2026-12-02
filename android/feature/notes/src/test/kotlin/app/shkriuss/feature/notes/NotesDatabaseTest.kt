@@ -7,7 +7,6 @@ import androidx.sqlite.execSQL
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.data.ChangeCounter
 import app.shkriuss.core.data.RecordFields
-import app.shkriuss.core.data.systemSqliteDatabaseBuilder
 import app.shkriuss.core.sync.SyncTables
 import app.shkriuss.core.testing.MigrationTestRule
 import app.shkriuss.core.testing.changeNumberProblems
@@ -38,7 +37,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class NotesDatabaseTest {
     @get:Rule
-    val migrations = MigrationTestRule(InstrumentationRegistry.getInstrumentation(), NotesDatabase::class)
+    val migrations = MigrationTestRule(InstrumentationRegistry.getInstrumentation(), NotesDatabase::class, NotesDatabase.FILE_NAME)
 
     private val file: File = context.getDatabasePath(NotesDatabase.FILE_NAME)
 
@@ -77,12 +76,14 @@ class NotesDatabaseTest {
         assertEquals(SyncTables.NAMES.associateWith { 0L }, counts)
     }
 
+    /**
+     * The old `notes.db`, opened by Notes' own [NotesDatabase.open], as after an
+     * update: it fails if Notes stops registering a step.
+     */
     @Test
     fun notesOpensTheMigratedDatabase() {
         migrations.createDatabase(1).use(::insertVersion1Rows)
-        val database = systemSqliteDatabaseBuilder<NotesDatabase>(context, migrations.databaseName)
-            .addMigrations(*NotesMigrations.All.toTypedArray())
-            .build()
+        val database = NotesDatabase.open(context)
         try {
             assertEquals(listOf(TRIP, GONE), runBlocking { database.notes().every() }.map { it.record.id })
             assertEquals(listOf(TICKET, OLD), runBlocking { database.attachments().every() }.map { it.record.id })
