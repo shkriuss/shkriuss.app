@@ -65,7 +65,10 @@ The workflows are owner-only ([CODEOWNERS](../../.github/CODEOWNERS)). Their
 shell steps live inside the workflow files, not in `tools/`, so that a
 change to them always needs the owner's review. A script that two
 workflows share lives in `.github/scripts/`, which is owner-only too. Today
-that is one: `check-version-code.sh`, used by CI and Release.
+there are two:
+
+- `check-version-code.sh`, used by CI and Release.
+- `check-newer-than-released.sh`, used by Release. CI runs its self-test.
 
 Site has two more files outside its workflow file:
 
@@ -160,7 +163,10 @@ checked. Then:
    and `build-tools;36.0.0`. Keep them in step with `ShkBuild.kt` and the
    cloud setup script ([cloud-environment.md](cloud-environment.md)).
 6. It restores Gradle's downloads (see [The download cache](#the-download-cache)).
-7. It finds every app: a folder in `android/app/` with a build file.
+7. It runs the self-test of `.github/scripts/check-newer-than-released.sh`,
+   the script with which Release compares a version code with the
+   published releases. Then it finds every app: a folder in
+   `android/app/` with a build file.
 8. It runs one Gradle command:
    `./gradlew check verifyRoborazziDebug`, plus, for every app,
    `:app:<name>:checkReleaseApkRules` and
