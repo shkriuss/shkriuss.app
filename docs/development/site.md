@@ -123,8 +123,9 @@ What they check:
      current fingerprint.
    - The verify page has exactly one such box for each app.
    - Any other fingerprint in a page's text is the current one, or one
-     listed under "Previous certificates" in `fingerprints.md`, where
-     each must be 32 pairs of upper-case hex digits. After a
+     listed under "Previous certificates" in `fingerprints.md`. Anything
+     there that looks like a fingerprint, 8 pairs or more, must be 32
+     pairs of upper-case hex digits. After a
      key rotation the verify page lists those
      ([ADR 0037](../adr/0037-signing-key-rotation.md), point 8). A
      previous fingerprint is never accepted in a box.
@@ -158,8 +159,15 @@ How they read the files:
    For rule 5, a `<pre/>` still opens a box, as in a browser.
 4. A `<pre>` holds only text, `<code>` and `<wbr>`. Any other tag in it
    could make a browser show something else than the text the check
-   reads: `</br>` breaks the line, and a `<title>` hides its text. A
-   `<title>` stands only in `<head>`, for the same reason.
+   reads: `</br>` breaks the line, and a `<title>` hides its text. For
+   the same reason:
+   - A `<title>` stands only in the page's one `<head>`, before
+     `<body>`. A browser ignores a second `<head>`, or one after
+     `<body>`, but still hides a `<title>` in it.
+   - In a table, text and elements stand only in a cell, and a row only
+     in the table or its head or body. A browser moves anything else out
+     of the table, ahead of it, so it could join text that the check
+     reads apart.
 5. The icon is parsed as XML. It may have no DOCTYPE, so no entities, no
    processing instruction, such as `<?xml-stylesheet?>`, and no comment.
 6. The style sheet is checked as written, and again with its CSS escapes

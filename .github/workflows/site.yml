@@ -241,6 +241,10 @@ jobs:
           # The elements that HTML lets close themselves. On any other element a
           # browser ignores the slash of <x/>, and what follows is inside it.
           VOID = ("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
+          # In a table, what each part may hold directly. A browser moves any
+          # other element, and any text, out of the table and ahead of it, so it
+          # could join text that the checks read apart.
+          TABLE_PARTS = {"table": ("thead", "tbody", "tr"), "thead": ("tr",), "tbody": ("tr",), "tr": ("th", "td")}
           ENDS = "".join(map(chr, range(0x21)))
 
 
@@ -297,13 +301,28 @@ jobs:
                   self.path = path
                   self.problems = []
                   self.in_head = False
+                  self.head_seen = False
+                  self.body_seen = False
+                  self.open = []
 
               def handle_starttag(self, tag, attrs):
                   self.problems += element_problems(self.path, tag, attrs)
+                  parent = self.open[-1] if self.open else None
+                  if parent in TABLE_PARTS and tag not in TABLE_PARTS[parent]:
+                      # A browser moves it out of the table, ahead of it.
+                      self.problems.append(f"the element <{tag}> directly inside <{parent}>, which a browser moves out of the table")
+                  if tag not in VOID:
+                      self.open.append(tag)
                   if tag == "head":
-                      self.in_head = True
+                      # A browser ignores a second <head>, or one after <body>.
+                      if self.head_seen or self.body_seen:
+                          self.problems.append("a <head> after the first one or after <body>, which a browser ignores")
+                      else:
+                          self.in_head = True
+                      self.head_seen = True
                   elif tag == "body":
                       self.in_head = False
+                      self.body_seen = True
                   elif tag == "title" and not self.in_head:
                       # A browser hides it, but its text is in what the checks read.
                       self.problems.append("a <title> outside <head>, which a browser does not show")
@@ -311,6 +330,9 @@ jobs:
               def handle_endtag(self, tag):
                   if tag == "head":
                       self.in_head = False
+                  if tag in self.open:
+                      while self.open.pop() != tag:
+                          pass
 
               def handle_startendtag(self, tag, attrs):
                   self.problems += element_problems(self.path, tag, attrs)
@@ -322,6 +344,8 @@ jobs:
               def handle_data(self, data):
                   if "<" in data:
                       self.problems.append("a < that the parser did not read as a tag. The generator escapes every < in text")
+                  if self.open and self.open[-1] in TABLE_PARTS and data.strip():
+                      self.problems.append(f"text directly inside <{self.open[-1]}>, which a browser moves out of the table")
 
               def handle_decl(self, decl):
                   if decl.lower() != "doctype html":
@@ -401,6 +425,7 @@ jobs:
           SHAPE = re.compile(r"[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){31}")
           RUN = re.compile(r"[0-9A-F]{2}(?::[0-9A-F]{2}){31,}")
           CURRENT_SHAPE = re.compile(r"[0-9A-F]{2}(?::[0-9A-F]{2}){31}")
+          LOOKS_LIKE = re.compile(r"[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){7,}")
           ALONE =r"(?<!(?<![0-9A-F])[0-9A-F]{{2}}:){}(?!:[0-9A-F]{{2}})"
           PACKAGE = re.compile(r"app\.shkriuss\.")
 
@@ -424,7 +449,9 @@ jobs:
                       elif not TABLE_HEAD.fullmatch(line.rstrip()):
                           problems.append(f"the row {ascii(line)}, which is not of the form | Name | `app.shkriuss.name` |")
                   elif section == PREVIOUS_HEADING:
-                      for run in RUN.findall(line):
+                      # Anything that looks like a fingerprint, 8 pairs or more in
+                      # any case, must be one: so a cut or a longer one fails too.
+                      for run in LOOKS_LIKE.findall(line):
                           if CURRENT_SHAPE.fullmatch(run):
                               previous.append(run)
                           else:
@@ -818,6 +845,15 @@ jobs:
               html_sample("a <title> that splits another fingerprint in the text", BODY,
                           f"<p>{OTHER_KEY[:5]}<title>x</title>{OTHER_KEY[5:]}</p>\n" + BODY,
                           ["a <title> outside <head>, which a browser does not show"]),
+              html_sample("a second <head> with a <title> that splits another fingerprint", BODY,
+                          f"<p>{OTHER_KEY[:5]}<head><title>x</title></head>{OTHER_KEY[5:]}</p>\n" + BODY,
+                          ["a <head> after the first one or after <body>, which a browser ignores",
+                           "a <title> outside <head>, which a browser does not show"]),
+              html_sample("text directly inside a table that splits another fingerprint", BODY,
+                          f"<table>{OTHER_KEY[:5]}<tbody><tr><td>x</td></tr></tbody>{OTHER_KEY[5:]}</table>\n" + BODY,
+                          ["text directly inside <table>, which a browser moves out of the table"]),
+              html_sample("an element directly inside a table", BODY, "<table><p>x</p></table>\n" + BODY,
+                          ["the element <p> directly inside <table>, which a browser moves out of the table"]),
               html_sample("a box behind a self-closing <pre/>", BODY, f"<pre/><code>app.shkriuss.other\n{shown(KEY)}\n</code></pre>\n" + BODY,
                           ["the tag <pre/>, which a browser reads as <pre>. Only a void element such as <wbr> may close itself",
                            bad_box(f"app.shkriuss.other\n{KEY}\n")]),
@@ -839,6 +875,10 @@ jobs:
               signing_sample("an app listed twice in fingerprints.md", NOTES_ROW, NOTES_ROW * 2, ["an app listed twice"]),
               signing_sample("a previous fingerprint with 33 pairs", PREVIOUS_KEY, f"{PREVIOUS_KEY}:AB",
                              [f"the previous fingerprint {PREVIOUS_KEY}:AB, which is not 32 pairs of upper-case hex digits"]),
+              signing_sample("a previous fingerprint with 31 pairs", PREVIOUS_KEY, PREVIOUS_KEY[:-3],
+                             [f"the previous fingerprint {PREVIOUS_KEY[:-3]}, which is not 32 pairs of upper-case hex digits"]),
+              signing_sample("a previous fingerprint in lower case", PREVIOUS_KEY, PREVIOUS_KEY.lower(),
+                             [f"the previous fingerprint {PREVIOUS_KEY.lower()}, which is not 32 pairs of upper-case hex digits"]),
           ]
 
 
