@@ -997,6 +997,48 @@ jobs:
         run: |
           set -u
           adb="$ANDROID_HOME/platform-tools/adb"
+
+          # The verdict of one run, from its output. The last line that is
+          # not empty must be INSTRUMENTED_TESTS_PASSED, and no other line
+          # may be. So a test's own text, such as a failure message with
+          # that word on a line of its own, never makes a run pass. -a: a
+          # NUL byte in a test's own text must not make grep read the
+          # output as binary and print nothing.
+          passed() {
+            local output="$1" last count
+            last="$(grep -a -v -x '[[:space:]]*' "$output" | tail -n 1 || true)"
+            count="$(grep -a -c -x 'INSTRUMENTED_TESTS_PASSED' "$output" || true)"
+            [ "$last" = "INSTRUMENTED_TESTS_PASSED" ] && [ "$count" = "1" ]
+          }
+
+          # The rule tests itself first, on samples of output.
+          samples="$RUNNER_TEMP/verdict-samples"
+          mkdir "$samples"
+          summary='1 tests, 0 failed, 0 skipped by their own condition, 0 ignored'
+          printf 'START A.b\nOK    A.b (0 s)\n\n%s\nINSTRUMENTED_TESTS_PASSED\n' "$summary" > "$samples/pass-plain"
+          printf 'START A.b\nOK    A.b (0 s)\n\n%s\nINSTRUMENTED_TESTS_PASSED\n\n\n' "$summary" > "$samples/pass-empty-lines-after"
+          printf 'START A.b\nOK    A.b (0 s)\n\n%s\nINSTRUMENTED_TESTS_PASSED' "$summary" > "$samples/pass-no-line-break-at-the-end"
+          printf 'START A.b\nNOTE  a\0b\nOK    A.b (0 s)\n\n%s\nINSTRUMENTED_TESTS_PASSED\n' "$summary" > "$samples/pass-nul-byte-in-a-note"
+          printf 'START A.b\njava.lang.AssertionError:\nINSTRUMENTED_TESTS_PASSED\n\tat A.b(A.kt:1)\nFAIL  A.b (0 s)\n\n1 tests, 1 failed\nINSTRUMENTED_TESTS_FAILED\n' > "$samples/fail-word-in-a-failure"
+          printf 'START A.b\nSKIP  A.b (0 s)\nINSTRUMENTED_TESTS_PASSED\n\n%s\nINSTRUMENTED_TESTS_PASSED\n' "$summary" > "$samples/fail-word-twice"
+          printf 'START A.b\nOK    A.b (0 s)\n\n%s\nINSTRUMENTED_TESTS_PASSED\nINSTRUMENTATION_RESULT: shortMsg=Process crashed.\nINSTRUMENTATION_CODE: 0\n' "$summary" > "$samples/fail-crash-after-the-summary"
+          printf 'START A.b\nOK    A.b (0 s)\n\n%s\nINSTRUMENTED_TESTS_PASSED now\n' "$summary" > "$samples/fail-more-on-the-line"
+          printf 'START A.b\nOK    A.b (0 s)\n\n%s\n INSTRUMENTED_TESTS_PASSED\n' "$summary" > "$samples/fail-indented"
+          : > "$samples/fail-empty"
+          for sample in "$samples"/pass-*; do
+            if ! passed "$sample"; then
+              echo "::error::The verdict rule fails a run that passed (sample ${sample##*/})."
+              exit 1
+            fi
+          done
+          for sample in "$samples"/fail-*; do
+            if passed "$sample"; then
+              echo "::error::The verdict rule passes a run that failed (sample ${sample##*/})."
+              exit 1
+            fi
+          done
+          echo "The verdict rule passed its self-test."
+
           for apk in "$RUNNER_TEMP"/test-apks/*.apk; do
             "$adb" install -r -t "$apk" > /dev/null
           done
@@ -1057,12 +1099,16 @@ jobs:
             echo "::group::$component"
             timeout 1500 "$adb" shell am instrument -w "$component" < /dev/null | tr -d '\r' | tee "$output" || true
             echo "::endgroup::"
-            if [ "$(grep -c -x 'INSTRUMENTED_TESTS_PASSED' "$output")" -ne 1 ]; then
+            if ! passed "$output"; then
               echo "::error::Instrumented tests failed on Android $ANDROID_VERSION: $component"
-              grep -E '^(FAIL|NOTE) ' "$output" || true
+              # The tests that failed or were skipped, then the counts and
+              # the last line. A run can fail with no FAIL line: when every
+              # test was skipped, or a test's own text holds the pass line.
+              grep -a -E '^(FAIL|SKIP|NOTE) ' "$output" || true
+              grep -a -v -x '[[:space:]]*' "$output" | tail -n 2 || true
               failed=1
             else
-              grep -E '^(SKIP|NOTE) ' "$output" || true
+              grep -a -E '^(SKIP|NOTE) ' "$output" || true
             fi
           done < <("$adb" shell pm list instrumentation | tr -d '\r' | sort)
 

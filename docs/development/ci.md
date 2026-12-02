@@ -347,9 +347,12 @@ Each job waits for "Gradle wrapper". Then:
      line is a warning that shows on the run's page, so a restart is
      never hidden.
 9. `am instrument` ends without an error also when a test fails. So only
-   the runner's last line counts: `INSTRUMENTED_TESTS_PASSED`. The job
-   fails without it. It also fails if an installed test APK does not use
-   the project's runner.
+   the runner's last line counts. The job fails unless the last line
+   that is not empty is `INSTRUMENTED_TESTS_PASSED` and no other line
+   is. Before it installs anything, it tests that rule on samples of
+   output: four that must pass, one of them with a NUL byte, and six that
+   must fail, among them the word inside a failure message. It also fails if an installed test APK
+   does not use the project's runner.
 10. If anything failed, it prints the crashes from Android's log and the
     warnings from the emulator's own log, to read in the browser. It
     also uploads `emulator-logs-android-<version>`: the test output, the
@@ -383,8 +386,11 @@ minutes on a fast runner and four on a slow one
 4. An emulator failure names the Android version in the check's name.
    Open the step **Run the instrumented tests**. Each test has a line
    that starts with `OK`, `FAIL` or `SKIP`. A failed test has its stack
-   trace above its `FAIL` line. If the run stops with "System has
-   crashed", open the step **Collect the logs**: it shows the crash.
+   trace above its `FAIL` line. With no `FAIL` line, every test was
+   skipped (the counts line says so), or a test's own text holds
+   `INSTRUMENTED_TESTS_PASSED` on a line of its own. If the run stops
+   with "System has crashed", open the step **Collect the logs**: it
+   shows the crash.
    More is in the run's **Summary**, under
    **emulator-logs-android-&lt;version&gt;**.
 5. A step that stops with "Dependency verification failed" names the
