@@ -471,8 +471,11 @@ numbers and the counter as they are. A new record table starts with the
      with no gap. The schema folder is named after the database class,
      so after a rename the new folder holds only the newest version, and
      the check would otherwise check nothing.
-   - Rename a database class only with its whole schema folder: every
-     older version moves to the new name.
+   - Rename a database class only with its whole schema history: copy
+     the file of every older version into the new folder, and keep the
+     old folder. A released schema file is never changed or deleted
+     ([Where schemas are kept](#where-schemas-are-kept), point 3), and
+     `checkRoomSchemas` does not mind the old files.
 4. `checkNewestFollowsRecordConventions()` checks the newest schema
    against the record fields above.
 5. `changeNumberProblems(connection)` checks the stored change numbers:

@@ -30,6 +30,8 @@ class SchemaHistoryTest {
         val found = problem(2)
         assertTrue(found, found!!.startsWith("The committed schema versions of $folder are [2]."))
         assertTrue(found, "renamed" in found)
+        // A released schema file is never deleted, so the old folder stays.
+        assertTrue(found, "copy the schema files" in found && "keep the old folder" in found)
     }
 
     @Test

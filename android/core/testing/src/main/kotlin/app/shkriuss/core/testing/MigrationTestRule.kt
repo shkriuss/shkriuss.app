@@ -141,8 +141,9 @@ class MigrationTestRule(
             versions.isEmpty() -> "No committed schema files for $folder"
             versions != (1..versions.size).toList() ->
                 "The committed schema versions of $folder are $versions. They must run from 1 to the newest " +
-                    "with no gap. If the database class was renamed, move the schema files of every older " +
-                    "version into its new folder (docs/architecture/data.md)."
+                    "with no gap. If the database class was renamed, copy the schema files of every older " +
+                    "version into its new folder, and keep the old folder: a released schema file is never " +
+                    "deleted (docs/architecture/data.md)."
             else -> null
         }
     }
