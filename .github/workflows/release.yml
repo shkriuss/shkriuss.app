@@ -294,8 +294,9 @@ jobs:
           .github/scripts/check-version-code.sh "$version_name" "$version_code"
           # Android installs an update only over a lower versionCode. So the
           # code must be higher than that of every stable release of the app,
-          # which is a tag <app>-vMAJOR.MINOR.PATCH. The step "Check that the
-          # tag is new" read the app's tags.
+          # which is a tag <app>-vMAJOR.MINOR.PATCH, and of every pre-release
+          # of the same version. The step "Check that the tag is new" read
+          # the app's tags.
           .github/scripts/check-newer-than-released.sh "$APP" "$version_code" < "$RUNNER_TEMP/app-tags.txt"
 
           out="$RUNNER_TEMP/unsigned"

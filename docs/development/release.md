@@ -14,7 +14,7 @@ key) and [ADR 0014](../adr/0014-release-flow-and-reproducible-builds.md)
 
 | Job | What it does | Secrets |
 |---|---|---|
-| Build | Checks the inputs, that `ci.yml` passed for this commit on `main`, that the tag is new and that the fingerprint file is in order. Builds the unsigned release APK and the R8 mapping file. Checks the APK's package name, its version, that its version code follows the rule in [ADR 0021](../adr/0021-version-names-and-version-codes.md), and that the code is higher than that of every stable release of the app. | None |
+| Build | Checks the inputs, that `ci.yml` passed for this commit on `main`, that the tag is new and that the fingerprint file is in order. Builds the unsigned release APK and the R8 mapping file. Checks the APK's package name, its version, that its version code follows the rule in [ADR 0021](../adr/0021-version-names-and-version-codes.md), and that the code is higher than that of every stable release of the app and every pre-release of the same version. | None |
 | Rebuild and compare | Builds again on a new runner, in another folder, in another time zone and with another file permission mask. Fails unless the APK and the mapping file are the same, byte for byte. | None |
 | Sign | Waits for your approval. Signs the APK with the suite key, using `apksigner` only. Verifies the signature. Fails unless the certificate matches [fingerprints.md](../security/fingerprints.md). | The three release secrets, in one step |
 | Draft release | Adds a build provenance attestation for the signed APK. Creates a draft release with the APK, the mapping file and their SHA-256 checksums. Never creates a tag. | None |
@@ -126,9 +126,11 @@ Before you start:
    - The version is higher than every stable release of the app, a tag
      `<app>-vMAJOR.MINOR.PATCH`. Android installs an update only over a
      lower `versionCode`, so the job "Build" stops otherwise.
-   - A pre-release tag, such as `<app>-v1.1.0-rc.1`, does not count. So
-     a fix of `1.0.0` as `1.0.1` stays possible after `1.1.0-rc.1`. A
-     phone with `1.1.0-rc.1` keeps it until `1.1.0` or a higher version.
+   - A pre-release tag, such as `<app>-v1.1.0-rc.1`, counts only for a
+     release of the same version. So `1.1.0-rc.2` can follow
+     `1.1.0-rc.1`, never the other way round. A fix of `1.0.0` as `1.0.1`
+     stays possible after `1.1.0-rc.1`. A phone with `1.1.0-rc.1` keeps it
+     until `1.1.0` or a higher version.
 2. CI is green on the newest commit of `main`. Open the **Actions** tab and
    tap **CI**. The top run on `main` must have a green tick. Right after a
    merge, wait for it.
@@ -194,7 +196,7 @@ asked to approve.
 | Expected exactly one line of the form: Current certificate SHA-256 ... | [fingerprints.md](../security/fingerprints.md) was changed. Put the line back in its form. |
 | The version typed in (...) is not the APK's versionName. | Type the `versionName` from the app's `build.gradle.kts`, or change it there in a pull request. |
 | versionName ... needs versionCode ..., but it is ... | The app's `versionCode` breaks the rule in ADR 0021. CI should have caught this. Fix it in a pull request. |
-| versionCode ... is not higher than ... of ..., the newest stable release of ... | A stable release with a higher version is published already. Phones would not install this one. Raise `versionName` and `versionCode` above it in a pull request. |
+| versionCode ... is not higher than ... of ..., which is published already. | A stable release with a higher version, or a higher pre-release of the same version, is published already. Phones would not install this one. Raise `versionName` and `versionCode` above it in a pull request. |
 | The tag ... is not a version of ADR 0021 ... | A tag of the app has a form that the release workflow never makes, so the run cannot compare with it. Do not delete it on your own. Tell Claude in a session. |
 | ... differs between the two builds. | The build is not reproducible. Do not release. Tap **Re-run jobs**, then **Re-run failed jobs** once, in case GitHub changed its runner between the two builds. If it fails again, ask Claude to find the cause. The second build's files are in the run's artifact `rebuild-differs`. |
 | A release secret is missing. | Check the three secrets of the `release` environment. |
