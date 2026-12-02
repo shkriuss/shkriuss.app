@@ -467,6 +467,12 @@ numbers and the counter as they are. A new record table starts with the
 3. `checkEveryVersionMigratesToNewest(migrations)` creates every older
    committed version and migrates it to the newest. It finds a missing
    step anywhere in the chain.
+   - It fails unless the committed versions run from 1 to the newest
+     with no gap. The schema folder is named after the database class,
+     so after a rename the new folder holds only the newest version, and
+     the check would otherwise check nothing.
+   - Rename a database class only with its whole schema folder: every
+     older version moves to the new name.
 4. `checkNewestFollowsRecordConventions()` checks the newest schema
    against the record fields above.
 5. `changeNumberProblems(connection)` checks the stored change numbers:

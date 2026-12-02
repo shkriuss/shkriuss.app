@@ -75,12 +75,16 @@ class MigrationTestRule(
     fun runMigrationsAndValidate(version: Int, migrations: List<Migration>): SQLiteConnection =
         runBlocking { helper.runMigrationsAndValidate(version, migrations) }
 
-    /** The versions that have a committed schema file, oldest first. */
+    /**
+     * The versions that have a committed schema file, oldest first. Fails
+     * unless they run from 1 to the newest with no gap
+     * ([schemaHistoryProblem]).
+     */
     fun committedVersions(): List<Int> {
         val folder = checkNotNull(databaseClass.qualifiedName)
         val files = instrumentation.context.assets.list(folder).orEmpty()
         val versions = files.mapNotNull { it.removeSuffix(SCHEMA_SUFFIX).toIntOrNull() }.sorted()
-        check(versions.isNotEmpty()) { "No committed schema files for $folder" }
+        schemaHistoryProblem(folder, versions)?.let { throw IllegalStateException(it) }
         return versions
     }
 
@@ -122,8 +126,24 @@ class MigrationTestRule(
         instrumentation.targetContext.deleteDatabase(FILE_NAME)
     }
 
-    private companion object {
-        const val FILE_NAME = "migration-test.db"
-        const val SCHEMA_SUFFIX = ".json"
+    internal companion object {
+        private const val FILE_NAME = "migration-test.db"
+        private const val SCHEMA_SUFFIX = ".json"
+
+        /**
+         * What is wrong with the committed schema [versions] of [folder], or
+         * null if nothing is. They must run from 1 to the newest with no gap.
+         * The folder is named after the database class. So after the class
+         * is renamed, its new folder holds only the newest schema, and
+         * [checkEveryVersionMigratesToNewest] would check nothing.
+         */
+        fun schemaHistoryProblem(folder: String, versions: List<Int>): String? = when {
+            versions.isEmpty() -> "No committed schema files for $folder"
+            versions != (1..versions.size).toList() ->
+                "The committed schema versions of $folder are $versions. They must run from 1 to the newest " +
+                    "with no gap. If the database class was renamed, move the schema files of every older " +
+                    "version into its new folder (docs/architecture/data.md)."
+            else -> null
+        }
     }
 }
