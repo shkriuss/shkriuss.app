@@ -26,8 +26,9 @@ import org.junit.runner.notification.RunListener
  *    the output of `am instrument -w` and to the system log.
  * 3. Its last line is [PASSED] only if at least one test ran to its end
  *    without being skipped, and none failed ([verdictOf]). The CI job
- *    reads only the last line. `am instrument` itself ends without an
- *    error also when a test fails or the process crashes.
+ *    reads only the last line that is not empty, and fails when the pass
+ *    line stands on any other line too. `am instrument` itself ends
+ *    without an error also when a test fails or the process crashes.
  * 4. A class skipped as a whole, by `assume…` in `@BeforeClass` or a
  *    `@ClassRule`, gets one `SKIP` line of its own.
  *

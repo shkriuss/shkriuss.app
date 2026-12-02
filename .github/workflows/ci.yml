@@ -1101,10 +1101,14 @@ jobs:
             echo "::endgroup::"
             if ! passed "$output"; then
               echo "::error::Instrumented tests failed on Android $ANDROID_VERSION: $component"
-              grep -E '^(FAIL|NOTE) ' "$output" || true
+              # The tests that failed or were skipped, then the counts and
+              # the last line. A run can fail with no FAIL line: when every
+              # test was skipped, or a test's own text holds the pass line.
+              grep -a -E '^(FAIL|SKIP|NOTE) ' "$output" || true
+              grep -a -v -x '[[:space:]]*' "$output" | tail -n 2 || true
               failed=1
             else
-              grep -E '^(SKIP|NOTE) ' "$output" || true
+              grep -a -E '^(SKIP|NOTE) ' "$output" || true
             fi
           done < <("$adb" shell pm list instrumentation | tr -d '\r' | sort)
 

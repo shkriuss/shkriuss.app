@@ -329,7 +329,8 @@ second build must write the same mapping file, or the release stops. See
   and still when a class skipped in `@BeforeClass` stands beside a test
   that passed. It runs small sample classes with JUnit, and Gradle runs
   them too: one passes and two are skipped
-  ([emulator-tests.md](emulator-tests.md#what-the-runner-writes)).
+  ([emulator-tests.md](emulator-tests.md#what-the-runner-writes)). It is
+  owner-only, as the runner is.
 - `core/crypto` has 27 test classes with 260 tests. They are the items 1
   to 8 and 10 to 13 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),

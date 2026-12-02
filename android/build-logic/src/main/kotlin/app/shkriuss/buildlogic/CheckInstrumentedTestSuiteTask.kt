@@ -83,7 +83,9 @@ abstract class CheckInstrumentedTestSuiteTask : DefaultTask() {
         problems.forEach { appendLine("- $it") }
         appendLine("The emulator runs only the classes the suite lists. A test class that is not")
         appendLine("listed would never run, and nothing would say so (ADR 0028).")
-        appendLine("Add the class to @Suite.SuiteClasses in $SUITE.kt, or take it out there.")
+        appendLine("The suite $SUITE.kt belongs in src/$INSTRUMENTED_FOLDER, and its @Suite.SuiteClasses lists")
+        appendLine("every class with @Test, and nothing else. A module with no tests for the emulator")
+        appendLine("does not apply the plugin shkriuss.android.instrumented-test.")
         append("Do not change this check. See docs/development/build.md, \"Instrumented test suite check\".")
     }
 

@@ -56,10 +56,11 @@
 /android/build-logic/src/main/kotlin/app/shkriuss/buildlogic/CheckDaoRulesTask.kt                   @shkriuss
 /android/build-logic/src/main/kotlin/app/shkriuss/buildlogic/AndroidRoomConventionPlugin.kt         @shkriuss
 
-# The runner of the tests on an emulator, the plugin that sets it for a
-# module, and the build check that fails when a test class is not in the
-# suite the runner runs (ADR 0028).
+# The runner of the tests on an emulator and the test of its verdict, the
+# plugin that sets it for a module, and the build check that fails when a
+# test class is not in the suite the runner runs (ADR 0028).
 /android/core/testing/src/main/kotlin/app/shkriuss/core/testing/InstrumentedTestRunner.kt                    @shkriuss
+/android/core/testing/src/test/kotlin/app/shkriuss/core/testing/InstrumentedTestVerdictTest.kt               @shkriuss
 /android/build-logic/src/main/kotlin/app/shkriuss/buildlogic/AndroidInstrumentedTestConventionPlugin.kt     @shkriuss
 /android/build-logic/src/main/kotlin/app/shkriuss/buildlogic/CheckInstrumentedTestSuiteTask.kt              @shkriuss
 

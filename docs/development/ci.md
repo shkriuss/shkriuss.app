@@ -386,8 +386,11 @@ minutes on a fast runner and four on a slow one
 4. An emulator failure names the Android version in the check's name.
    Open the step **Run the instrumented tests**. Each test has a line
    that starts with `OK`, `FAIL` or `SKIP`. A failed test has its stack
-   trace above its `FAIL` line. If the run stops with "System has
-   crashed", open the step **Collect the logs**: it shows the crash.
+   trace above its `FAIL` line. With no `FAIL` line, every test was
+   skipped (the counts line says so), or a test's own text holds
+   `INSTRUMENTED_TESTS_PASSED` on a line of its own. If the run stops
+   with "System has crashed", open the step **Collect the logs**: it
+   shows the crash.
    More is in the run's **Summary**, under
    **emulator-logs-android-&lt;version&gt;**.
 5. A step that stops with "Dependency verification failed" names the

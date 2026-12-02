@@ -57,7 +57,7 @@
      not run. Point 7 makes the build fail for such a class.
    - It writes one line per test and the stack trace of each failure.
      Its last line is `INSTRUMENTED_TESTS_PASSED` only if at least one
-     test ran and none failed.
+     test passed (a skipped test does not count) and none failed.
    - Tests reach the emulator through `TestDevice` in `core/testing`: the
      instrumentation, the context, and commands as the shell user.
 2. The emulator is started by shell steps in the job "Emulator" of
