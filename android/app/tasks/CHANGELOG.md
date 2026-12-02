@@ -29,6 +29,18 @@ specification is
   If it has passed there, the form now says "That time has passed." and
   shows the new due date. Before, it saved the time, and the reminder
   never came.
+- **Save** in the task form now writes only the parts of the due date
+  that you changed. A new due date keeps a repeat that another phone set
+  while the form was open, counted from your date, and a repeat that
+  another phone removed no longer comes back. Before, the form wrote
+  back the repeat it showed when it opened. A new repeat, saved on a
+  task whose due date another phone removed, no longer brings that due
+  date back: the form says "This task has no due date now. Add one to
+  repeat it."
+- **Undo** in a snackbar now always undoes the action of that snackbar.
+  Before, a tick in the same moment could put its own snackbar in place,
+  and **Undo** then undid that tick instead. A snackbar that goes away no
+  longer takes a newer one with it before it shows.
 - When the phone cannot save a press of **Snooze 10 min**, as on a full
   disk, the notification now stays with its buttons, so you can press it
   again. Before, it went away, and the snooze was lost when Tasks

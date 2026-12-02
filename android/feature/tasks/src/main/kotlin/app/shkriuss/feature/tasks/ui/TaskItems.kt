@@ -83,7 +83,8 @@ internal fun LazyListScope.roomForButton(height: Dp) {
  * deleted", "List deleted" or "12 tasks deleted", each with **Undo**;
  * "Task added"; or "Could not change your tasks. Try again." TalkBack
  * announces it with its action. [onUndo] runs when Undo is tapped,
- * [onDismissed] when it goes by itself.
+ * [onDismissed] when it goes by itself, each with the snackbar that
+ * showed, so that a newer one cannot take its place in that moment.
  */
 @Composable
 internal fun TasksSnackbarOn(
@@ -91,8 +92,8 @@ internal fun TasksSnackbarOn(
     snackbar: TasksSnackbar?,
     today: LocalDate,
     format: TasksFormat,
-    onUndo: () -> Unit,
-    onDismissed: () -> Unit,
+    onUndo: (TasksSnackbar) -> Unit,
+    onDismissed: (TasksSnackbar) -> Unit,
 ) {
     val message = when (snackbar) {
         is TasksSnackbar.Done -> stringResource(R.string.tasks_task_done)
@@ -100,8 +101,8 @@ internal fun TasksSnackbarOn(
         is TasksSnackbar.TaskDeleted -> stringResource(R.string.tasks_task_deleted)
         is TasksSnackbar.ListDeleted -> stringResource(R.string.tasks_list_deleted)
         is TasksSnackbar.DoneTasksDeleted -> pluralStringResource(R.plurals.tasks_done_deleted, snackbar.count, format.number(snackbar.count))
-        TasksSnackbar.TaskAdded -> stringResource(R.string.tasks_task_added)
-        TasksSnackbar.CouldNotChange -> stringResource(R.string.tasks_could_not_change)
+        is TasksSnackbar.TaskAdded -> stringResource(R.string.tasks_task_added)
+        is TasksSnackbar.CouldNotChange -> stringResource(R.string.tasks_could_not_change)
         null -> null
     }
     val undo = when (snackbar) {
@@ -111,13 +112,13 @@ internal fun TasksSnackbarOn(
         is TasksSnackbar.ListDeleted,
         is TasksSnackbar.DoneTasksDeleted,
         -> stringResource(R.string.tasks_undo)
-        TasksSnackbar.TaskAdded, TasksSnackbar.CouldNotChange, null -> null
+        is TasksSnackbar.TaskAdded, is TasksSnackbar.CouldNotChange, null -> null
     }
     LaunchedEffect(snackbar) {
         if (snackbar == null || message == null) return@LaunchedEffect
         when (host.show(message, undo)) {
-            ShkSnackbarResult.ActionPerformed -> onUndo()
-            ShkSnackbarResult.Dismissed -> onDismissed()
+            ShkSnackbarResult.ActionPerformed -> onUndo(snackbar)
+            ShkSnackbarResult.Dismissed -> onDismissed(snackbar)
         }
     }
 }

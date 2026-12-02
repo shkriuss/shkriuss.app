@@ -51,6 +51,14 @@ internal fun TestClock.setTo(time: LocalDateTime) {
 /** A repeat of [kind] from [from], with [days] for Every week. */
 internal fun repeat(kind: Repeat, from: LocalDate, vararg days: DayOfWeek): TaskRepeat = TaskRepeat(kind, from, Weekdays.of(*days))
 
+/**
+ * A [DueEdit] of [due] in which the due date, the repeat and the days all
+ * changed in the form if [datesChanged], or none of them, and the
+ * reminder if [reminderChanged].
+ */
+internal fun dueEditOf(due: Due?, datesChanged: Boolean, reminderChanged: Boolean): DueEdit =
+    DueEdit(due, dateChanged = datesChanged, repeatChanged = datesChanged, daysChanged = datesChanged, reminderChanged = reminderChanged)
+
 /** "Rent": every month from Sat 31 Oct 2026. */
 internal val RENT: TaskRepeat = repeat(Repeat.MONTHLY, LocalDate.of(2026, 10, 31))
 

@@ -139,6 +139,8 @@
     <string name="tasks_choose_a_day">Choose at least one day.</string>
     <!-- Under the due date, after a Save of a reminder time on a task whose due date sync removed while the form was open. -->
     <string name="tasks_due_date_gone">This task has no due date now. Add one to set a reminder.</string>
+    <!-- Under the due date, after a Save of a new repeat on a task whose due date sync removed while the form was open. -->
+    <string name="tasks_due_date_gone_repeat">This task has no due date now. Add one to repeat it.</string>
     <plurals name="tasks_tasks_limit">
         <item quantity="one">Tasks keeps %1$s task. Delete it to add another.</item>
         <item quantity="other">Tasks keeps %1$s tasks. Delete some to add more.</item>

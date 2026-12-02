@@ -165,7 +165,7 @@ class TasksSyncContentTest {
         TaskEntry.countingFrom(checkNotNull(TaskReminders.numberOf(phone.stored(task))), mark)
 
     /** A new due day, repeat and reminder time from the form. */
-    private fun dueEdit(due: Due?) = TaskEdit(due = DueEdit(due, datesChanged = true, reminderChanged = true))
+    private fun dueEdit(due: Due?) = TaskEdit(due = dueEditOf(due, datesChanged = true, reminderChanged = true))
 
     /** [row] as a later version, one millisecond newer. */
     private fun TaskEntity.newer(): TaskEntity = copy(record = record.copy(updatedAt = record.updatedAt + 1))

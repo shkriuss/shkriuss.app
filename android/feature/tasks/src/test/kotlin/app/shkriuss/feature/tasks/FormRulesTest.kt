@@ -99,6 +99,22 @@ class FormRulesTest {
     }
 
     @Test
+    fun theDateTheRepeatAndTheDaysEachCountAsChangedOnTheirOwn() {
+        val gym = Task("id", INBOX, "Gym", Due(MONDAY, GYM), null, 0)
+        val unchanged = form(MONDAY, Repeat.WEEKLY, GYM.weekdays, stored = gym)
+        val changed = { form: TaskForm -> listOf(FormRules.dateChanged(form), FormRules.repeatChanged(form), FormRules.daysChanged(form)) }
+
+        assertEquals(listOf(false, false, false), changed(unchanged))
+        assertEquals("a new date alone", listOf(true, false, false), changed(unchanged.copy(date = MONDAY.plusDays(1))))
+        assertEquals("a new repeat alone", listOf(false, true, false), changed(unchanged.copy(repeat = Repeat.DAILY)))
+        assertEquals("new days alone", listOf(false, false, true), changed(unchanged.copy(weekdays = Weekdays.of(DayOfWeek.TUESDAY))))
+        assertEquals("a removed date", listOf(true, true, false), changed(unchanged.copy(date = null, repeat = Repeat.ONCE, weekdays = Weekdays.NONE)))
+        assertEquals("a new task", listOf(true, true, true), changed(form(MONDAY)))
+        assertFalse(FormRules.datesChanged(unchanged))
+        assertTrue(FormRules.datesChanged(unchanged.copy(repeat = Repeat.DAILY)))
+    }
+
+    @Test
     fun everyWeekWithNoDayGivesNothing() {
         assertNull(FormRules.dueOf(form(MONDAY, Repeat.WEEKLY, Weekdays.NONE)))
     }

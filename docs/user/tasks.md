@@ -318,10 +318,24 @@ It works as [in Water](water.md#sync).
   form shows "No due date" and says "This task has no due date now. Add
   one to set a reminder." Add a due date, turn on **Remind me**, choose
   the time again, and tap **Save**. Or tap **Cancel**.
+- If another phone removes the due date of a task while you choose a
+  repeat for it here, **Save** does not bring the due date back either. The
+  form shows "No due date" and says "This task has no due date now. Add
+  one to repeat it." Add a due date, choose the repeat again, and tap
+  **Save**. Or tap **Cancel**.
+- If you change only the due date of a task here while another phone
+  changes its repeat, **Save** keeps that repeat and counts it from
+  your new date. A repeat that another phone removed does not come
+  back. If you change only the repeat or the days, they count from the
+  due date as it is now. New days are not saved if the other phone made
+  the repeat something other than **Every week**.
 - If another phone moves the due date of a task while you change only
   its reminder time here, the time counts on the new due date. If it
   has passed there, **Save** says "That time has passed." and the form
-  shows the new due date. Choose a later time, or another date.
+  shows the new due date. The same happens when you change the due
+  date, the repeat or the days here and another phone changes another
+  of them: the form shows the due date that **Save** would give.
+  Choose a later time, or another date.
 - A task can come before its list. It shows in Inbox until the list
   comes, then goes back to its list. If you delete a list on one phone
   while you add a task to it on another, that task stays in Inbox on

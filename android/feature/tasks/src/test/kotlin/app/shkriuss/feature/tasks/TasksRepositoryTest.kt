@@ -8,6 +8,7 @@ import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.tasks.data.TaskEntity
 import app.shkriuss.feature.tasks.data.TaskListEntity
 import app.shkriuss.feature.tasks.data.TasksDatabase
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -174,10 +175,10 @@ class TasksRepositoryTest {
         assertEquals("a new title or list only: nothing more", 5L, entryOf(pills).snoozeMillis)
 
         clock.setTo(monday(10, 15))
-        val later = repository.changeTask(pills.id, TaskEdit(due = DueEdit(Due(day(1), PILLS, 600), datesChanged = false, reminderChanged = true)))!!
+        val later = repository.changeTask(pills.id, TaskEdit(due = dueEditOf(Due(day(1), PILLS, 600), datesChanged = false, reminderChanged = true)))!!
         assertEquals(TaskEntry.countingFrom(TaskReminders.numberOf(later)!!, monday(10, 15)), book.storedOf(pills.id))
 
-        repository.changeTask(pills.id, TaskEdit(due = DueEdit(Due(day(1), PILLS, null), datesChanged = false, reminderChanged = true)))
+        repository.changeTask(pills.id, TaskEdit(due = dueEditOf(Due(day(1), PILLS, null), datesChanged = false, reminderChanged = true)))
         assertEquals("Remind me turned off: the entries go", TaskEntry(), book.storedOf(pills.id))
         assertEquals(
             listOf(TaskChange.Kind.NEW_TITLE_OR_LIST, TaskChange.Kind.NEW_TIME, TaskChange.Kind.NEW_TIME),
@@ -191,7 +192,7 @@ class TasksRepositoryTest {
         val before = row(pills.id)
         changes.clear()
 
-        repository.changeTask(pills.id, TaskEdit(title = "Pills", due = DueEdit(Due(day(1), PILLS, 540), datesChanged = true, reminderChanged = true)))
+        repository.changeTask(pills.id, TaskEdit(title = "Pills", due = dueEditOf(Due(day(1), PILLS, 540), datesChanged = true, reminderChanged = true)))
 
         assertEquals(before, row(pills.id))
         assertEquals(emptyList<TaskChange>(), changes)
@@ -203,7 +204,7 @@ class TasksRepositoryTest {
         // The form opened on Monday's task; Done on the notification moved it to Tuesday.
         tick(pills)
 
-        val saved = repository.changeTask(pills.id, TaskEdit(due = DueEdit(Due(MONDAY, PILLS, 600), datesChanged = false, reminderChanged = true)))!!
+        val saved = repository.changeTask(pills.id, TaskEdit(due = dueEditOf(Due(MONDAY, PILLS, 600), datesChanged = false, reminderChanged = true)))!!
 
         assertEquals(Due(day(1), PILLS, 600), saved.due)
     }
@@ -215,7 +216,7 @@ class TasksRepositoryTest {
         changes.clear()
 
         // The form showed Monday; meanwhile the stored task has no due day. The time and the title changed in the form.
-        val edit = TaskEdit(title = "Call mum", due = DueEdit(Due(MONDAY, null, 600), datesChanged = false, reminderChanged = true))
+        val edit = TaskEdit(title = "Call mum", due = dueEditOf(Due(MONDAY, null, 600), datesChanged = false, reminderChanged = true))
         assertThrows(NoDueDateException::class.java) { runBlocking { repository.changeTask(bank.id, edit) } }
 
         assertEquals("nothing is written, the title neither", before, row(bank.id))
@@ -229,14 +230,15 @@ class TasksRepositoryTest {
         val before = row(pills.id)
         changes.clear()
 
-        val edit = TaskEdit(title = "Vitamins", due = DueEdit(Due(day(1), null, 9 * 60), datesChanged = false, reminderChanged = true))
+        val edit = TaskEdit(title = "Vitamins", due = dueEditOf(Due(day(1), null, 9 * 60), datesChanged = false, reminderChanged = true))
         val refused = assertThrows(ReminderPassedException::class.java) { runBlocking { repository.changeTask(pills.id, edit) } }
 
-        assertEquals("the due date as stored now", Due(MONDAY, null, 10 * 60), refused.due)
+        assertEquals("the due date as stored now", Due(MONDAY, null, 10 * 60), refused.stored)
+        assertEquals("what the save would write: the new time on that due date", Due(MONDAY, null, 9 * 60), refused.due)
         assertEquals("nothing is written, the title neither", before, row(pills.id))
         assertEquals(emptyList<TaskChange>(), changes)
         // A time still to come there is written on that day.
-        val later = TaskEdit(due = DueEdit(Due(day(1), null, 11 * 60), datesChanged = false, reminderChanged = true))
+        val later = TaskEdit(due = dueEditOf(Due(day(1), null, 11 * 60), datesChanged = false, reminderChanged = true))
         assertEquals(Due(MONDAY, null, 11 * 60), runBlocking { repository.changeTask(pills.id, later) }!!.due)
     }
 
@@ -245,10 +247,106 @@ class TasksRepositoryTest {
         // The form showed no reminder; meanwhile the task got one. Only the due date changed in the form: it was removed.
         val pills = add(due = Due(day(1), PILLS, 540))
 
-        val saved = repository.changeTask(pills.id, TaskEdit(due = DueEdit(null, datesChanged = true, reminderChanged = false)))!!
+        val saved = repository.changeTask(pills.id, TaskEdit(due = dueEditOf(null, datesChanged = true, reminderChanged = false)))!!
 
         assertNull(saved.due)
         assertNull(row(pills.id).remindMinute)
+    }
+
+    @Test
+    fun aNewDueDateAloneKeepsTheRepeatThatCameMeanwhileCountedFromIt() = runBlocking {
+        // The form showed Monday, once; meanwhile sync brought "Gym", every Mon, Wed and Fri. Only the date changed: to Tuesday.
+        val gym = add("Gym", Due(MONDAY, GYM))
+        val edit = DueEdit(Due(day(1)), dateChanged = true, repeatChanged = false, daysChanged = false, reminderChanged = false)
+
+        val saved = repository.changeTask(gym.id, TaskEdit(due = edit))!!
+
+        assertEquals("the repeat that came, counted from Tuesday", Due(day(2), repeat(Repeat.WEEKLY, day(1), DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)), saved.due)
+    }
+
+    @Test
+    fun aNewDueDateAloneDoesNotBringBackARepeatThatSyncRemoved() = runBlocking {
+        // The form showed "Gym", every Mon, Wed and Fri; meanwhile sync removed the repeat. Only the date changed: to Thursday.
+        val gym = add("Gym", Due(MONDAY))
+        val form = Due(day(4), repeat(Repeat.WEEKLY, day(3), DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY))
+        val edit = DueEdit(form, dateChanged = true, repeatChanged = false, daysChanged = false, reminderChanged = false)
+
+        val saved = repository.changeTask(gym.id, TaskEdit(due = edit))!!
+
+        assertEquals("the new date, with no repeat", Due(day(3)), saved.due)
+    }
+
+    @Test
+    fun aNewRepeatAloneCountsFromTheDueDateThatCameMeanwhile() = runBlocking {
+        // The form showed Monday; meanwhile sync moved the task to Wednesday. Only the repeat changed: to every day.
+        val pills = add(due = Due(day(2)))
+        val edit = DueEdit(Due(MONDAY, PILLS), dateChanged = false, repeatChanged = true, daysChanged = false, reminderChanged = false)
+
+        val saved = repository.changeTask(pills.id, TaskEdit(due = edit))!!
+
+        assertEquals("every day from Wednesday: Monday does not come back", Due(day(2), repeat(Repeat.DAILY, day(2))), saved.due)
+    }
+
+    @Test
+    fun newDaysAloneDoNotBringBackARepeatThatSyncRemoved() = runBlocking {
+        // The form showed "Gym" on Wednesday; meanwhile sync removed the repeat. Only the days changed: Tuesday added.
+        val gym = add("Gym", Due(day(2)))
+        val days = repeat(Repeat.WEEKLY, day(2), DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)
+        val edit = DueEdit(Due(day(2), days), dateChanged = false, repeatChanged = false, daysChanged = true, reminderChanged = false)
+
+        val saved = repository.changeTask(gym.id, TaskEdit(title = "Swim", due = edit))!!
+
+        assertEquals(Due(day(2)), saved.due)
+        assertEquals("the title is written", "Swim", saved.title)
+    }
+
+    @Test
+    fun newDaysAloneOnARepeatThatIsNoLongerEveryWeekKeepTheDatesAsStored() = runBlocking {
+        // The form showed every Monday; meanwhile sync made it "Rent", every month from Sat 31 Oct, due Mon 30 Nov. Only the days changed.
+        val rent = add("Rent", Due(LocalDate.of(2026, 11, 30), RENT))
+        val before = row(rent.id)
+        changes.clear()
+        val days = repeat(Repeat.WEEKLY, LocalDate.of(2026, 11, 30), DayOfWeek.MONDAY, DayOfWeek.TUESDAY)
+        val edit = DueEdit(Due(LocalDate.of(2026, 11, 30), days), dateChanged = false, repeatChanged = false, daysChanged = true, reminderChanged = false)
+
+        val saved = repository.changeTask(rent.id, TaskEdit(due = edit))!!
+
+        assertEquals("still every month from 31 Oct: the 31st of each month stays", Due(LocalDate.of(2026, 11, 30), RENT), saved.due)
+        assertEquals("nothing is written", before, row(rent.id))
+        assertEquals(emptyList<TaskChange>(), changes)
+    }
+
+    @Test
+    fun aNewRepeatOnATaskWhoseDueDateWentWritesNothingAndAsksForADateToRepeatIt() {
+        val bank = add("Call the bank")
+        val before = row(bank.id)
+        changes.clear()
+
+        // The form showed Monday; meanwhile the stored task has no due day. The repeat and the title changed in the form.
+        val edit = TaskEdit(title = "Call mum", due = DueEdit(Due(MONDAY, PILLS), dateChanged = false, repeatChanged = true, daysChanged = false, reminderChanged = false))
+        val refused = assertThrows(NoDueDateException::class.java) { runBlocking { repository.changeTask(bank.id, edit) } }
+
+        assertTrue("the form asks for a date to repeat the task", refused.forRepeat)
+        assertEquals("nothing is written, the title neither", before, row(bank.id))
+        assertEquals(emptyList<TaskChange>(), changes)
+    }
+
+    @Test
+    fun aReminderThatHasPassedOnTheDueDayTheSaveGivesWritesNothingAndSaysWhatTheSaveWouldWrite() {
+        // The form showed "Gym" every Friday, due Friday at 09:00, and the date changed to today, Monday: still Friday.
+        // Meanwhile sync made it every day from Friday. Counted from Monday, it is due today, where 09:00 has passed at 09:30.
+        val gym = add("Gym", Due(day(4), repeat(Repeat.DAILY, day(4)), 9 * 60))
+        val before = row(gym.id)
+        changes.clear()
+
+        val form = Due(day(4), repeat(Repeat.WEEKLY, MONDAY, DayOfWeek.FRIDAY), 9 * 60)
+        val edit = TaskEdit(due = DueEdit(form, dateChanged = true, repeatChanged = false, daysChanged = false, reminderChanged = false))
+        val refused = assertThrows(ReminderPassedException::class.java) { runBlocking { repository.changeTask(gym.id, edit) } }
+
+        assertEquals("the new date, with the repeat that came", Due(MONDAY, repeat(Repeat.DAILY, MONDAY), 9 * 60), refused.due)
+        assertEquals("the due date as stored now", Due(day(4), repeat(Repeat.DAILY, day(4)), 9 * 60), refused.stored)
+        assertEquals("nothing is written", before, row(gym.id))
+        assertEquals(emptyList<TaskChange>(), changes)
     }
 
     @Test
@@ -679,7 +777,7 @@ class TasksRepositoryTest {
         assertEquals("a new title or list, and a list's name, move no entry", listOf(pills.id, bank.id), moved)
 
         moved.clear()
-        own.changeTask(pills.id, TaskEdit(due = DueEdit(Due(MONDAY, PILLS, 11 * 60), datesChanged = true, reminderChanged = true)))
+        own.changeTask(pills.id, TaskEdit(due = dueEditOf(Due(MONDAY, PILLS, 11 * 60), datesChanged = true, reminderChanged = true)))
         val tick = checkNotNull(own.tick(bank.id, MONDAY, Repeat.ONCE))
         own.undo(tick.undo)
         own.tick(bank.id, MONDAY, Repeat.ONCE)
@@ -749,7 +847,7 @@ class TasksRepositoryTest {
         Thread.sleep(200)
         // Meanwhile the user gives Pills a new time here. Its write and its entry do not wait for that lock.
         clock.setTo(monday(10))
-        repository.changeTask(pills.id, TaskEdit(due = DueEdit(Due(MONDAY, PILLS, 11 * 60), datesChanged = true, reminderChanged = true)))
+        repository.changeTask(pills.id, TaskEdit(due = dueEditOf(Due(MONDAY, PILLS, 11 * 60), datesChanged = true, reminderChanged = true)))
         val afterTheEdit = book.storedOf(pills.id)
         clock.setTo(monday(10, 30))
         turns.unlock()

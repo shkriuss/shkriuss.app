@@ -46,6 +46,7 @@ import app.shkriuss.core.design.ShkTextButton
 import app.shkriuss.core.design.ShkTextField
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.design.ShkTimePicker
+import app.shkriuss.feature.tasks.DueDateNeededFor
 import app.shkriuss.feature.tasks.FormScreen
 import app.shkriuss.feature.tasks.INBOX
 import app.shkriuss.feature.tasks.R
@@ -123,7 +124,11 @@ private fun FormFields(form: TaskForm, screen: FormScreen, model: TaskFormViewMo
         onClick = { open = FormPart.LIST },
     )
     DueDate(form, format, onPick = { open = FormPart.DATE }, onRemove = model::removeDate)
-    if (form.dueDateGone) ErrorLine(stringResource(R.string.tasks_due_date_gone))
+    when (form.dueDateGone) {
+        DueDateNeededFor.REPEAT -> ErrorLine(stringResource(R.string.tasks_due_date_gone_repeat))
+        DueDateNeededFor.REMINDER -> ErrorLine(stringResource(R.string.tasks_due_date_gone))
+        null -> Unit
+    }
 
     if (form.date != null) {
         ShkSectionHeader(stringResource(R.string.tasks_repeat))

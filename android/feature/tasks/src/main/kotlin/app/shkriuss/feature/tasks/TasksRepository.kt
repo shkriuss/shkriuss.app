@@ -117,43 +117,60 @@ data class Tick(
 
 /**
  * A new due date, repeat, days or reminder time from the form. [due] is
- * what the form gives (docs/apps/tasks/spec.md, "Repeats", point 2). With
- * [datesChanged] false, the stored due day, repeat and days stay, and
- * only the reminder time is written; with [reminderChanged] false the
- * stored reminder time stays. So a save never puts back a due day that
- * **Done** on the notification moved, or that sync changed or removed,
- * while the form was open. A reminder time for a task that has no due
- * day now is not written: [NoDueDateException]. Nor is one that has
- * passed on the due day stored now: [ReminderPassedException].
+ * what the form gives (docs/apps/tasks/spec.md, "Repeats", point 2). The
+ * due date, the repeat and the days count each on its own ("The task
+ * form", rule 8): a part that did not change in the form stays as it is
+ * stored now, and the due day is worked out again from the parts. So a
+ * new due date keeps the repeat and the days stored now, counted from
+ * it, and a new repeat or new days count from the due day stored now.
+ * With [reminderChanged] false the stored reminder time stays. A save
+ * never puts back a due day that **Done** on the notification moved, or
+ * a due date or a repeat that sync changed or removed, while the form
+ * was open. A repeat or a reminder time for a task that has no due day
+ * now is not written: [NoDueDateException]. Nor is a reminder that has
+ * passed on the due day the save gives: [ReminderPassedException].
  */
 data class DueEdit(
     /** The due day, repeat and reminder time the form gives, or null for no due date. */
     val due: Due?,
-    /** True if the due date, the repeat or the days changed in the form. */
-    val datesChanged: Boolean,
+    /** True if the due date changed in the form, also when it was removed. */
+    val dateChanged: Boolean,
+    /** True if the repeat changed in the form. */
+    val repeatChanged: Boolean,
+    /** True if the days of Every week changed in the form. */
+    val daysChanged: Boolean,
     /** True if **Remind me** or the time changed in the form. */
     val reminderChanged: Boolean,
-)
+) {
+    /** True if the due date, the repeat or the days changed in the form. */
+    val datesChanged: Boolean
+        get() = dateChanged || repeatChanged || daysChanged
+}
 
 /**
- * Thrown, with nothing written, by a save of the form that changed only
- * the reminder time or **Remind me**, to a reminder, on a task that has
- * no due day now: sync removed it while the form was open. A reminder
- * needs a due date, and a save never writes back a due date or a repeat
- * that the user did not change (docs/apps/tasks/spec.md, "The task form",
- * rule 8).
+ * Thrown, with nothing written, by a save of the form that chose a
+ * repeat (Every day, week, month or year), or changed the reminder time
+ * or **Remind me** to a reminder, but not the due date, on a task that
+ * has no due day now: sync removed it while the form was open. A repeat
+ * and a reminder need a due date, and a save never writes back a due
+ * date that the user did not change (docs/apps/tasks/spec.md, "The task
+ * form", rule 8). [forRepeat] is true when the chosen repeat asked for
+ * it: the form then asks for a due date to repeat the task, else to set
+ * a reminder.
  */
-class NoDueDateException : Exception("The task has no due date for a reminder time")
+class NoDueDateException(val forRepeat: Boolean) : Exception("The task has no due date for a repeat or a reminder time")
 
 /**
- * Thrown, with nothing written, by a save of the form that changed only
- * the reminder time or **Remind me**, to a reminder that has passed on
- * the due day stored now: sync moved the due date, as to today, while
- * the form was open. Written, the reminder would never ring, so Save
- * refuses it as the form itself does ("The task form", rules 3 and 8).
- * [due] is the due date as stored now, for the form to show.
+ * Thrown, with nothing written, by a save of the form whose reminder has
+ * passed on the due day the save gives, though the form checked it on
+ * the due day it showed: sync changed a part of the due date that the
+ * form did not change, as to today, while the form was open. Written,
+ * the reminder would never ring, so Save refuses it as the form itself
+ * does ("The task form", rules 3 and 8). [due] is what the save would
+ * have written, for the form to show: the form's own changes, with the
+ * other parts as stored now. [stored] is the due date as stored now.
  */
-class ReminderPassedException(val due: Due) : Exception("The reminder time has passed on the due day stored now")
+class ReminderPassedException(val due: Due, val stored: Due?) : Exception("The reminder time has passed on the due day the save gives")
 
 /** What a save of the form changes in a stored task. Each part that is null stays as it is stored now. */
 data class TaskEdit(
@@ -659,30 +676,71 @@ class TasksRepository(
          * [stored] with what [edit] changes, and nothing more: the parts
          * that did not change in the form stay as they are stored now,
          * also after sync changed them while the form was open (spec,
-         * "What syncs", point 7). A due date removed in the form takes its
-         * reminder with it. A reminder time for a task that has no due day
-         * now, with no new due date, throws [NoDueDateException]: the form
-         * never writes back a due date the user did not change. A new
-         * reminder time alone counts on the due day stored now: if it has
-         * passed there by [now], it throws [ReminderPassedException]. The
-         * form checked it on the due day it showed, which sync may have
-         * moved meanwhile.
+         * "What syncs", point 7). The due date, the repeat and the days
+         * count each on its own ([withDatesOf]). A due date removed in the
+         * form takes its reminder with it. A repeat or a reminder time for
+         * a task that has no due day now, with no new due date, throws
+         * [NoDueDateException]: the form never writes back a due date the
+         * user did not change. The reminder counts on the due day the save
+         * gives: if it has passed there by [now], it throws
+         * [ReminderPassedException]. The form checked it on the due day it
+         * showed, which sync may have changed meanwhile.
          */
         private fun edited(stored: TaskEntity, edit: TaskEdit, now: ClockReading): TaskEntity {
             var row = stored.copy(title = edit.title ?: stored.title, listId = edit.listId ?: stored.listId)
             val due = edit.due ?: return row
-            if (due.datesChanged) row = withDates(row, due.due)
+            if (due.datesChanged) row = withDatesOf(row, stored, due)
             if (due.reminderChanged) row = row.copy(remindMinute = due.due?.remindMinute)
             if (row.dueDay == null && row.remindMinute != null) {
-                if (!due.datesChanged) throw NoDueDateException()
+                if (!due.dateChanged) throw NoDueDateException(forRepeat = false)
                 row = row.copy(remindMinute = null)
             }
             val day = row.dueDay
             val minute = row.remindMinute
-            if (due.reminderChanged && !due.datesChanged && day != null && minute != null && FormRules.hasPassed(dayOf(day), minute, now)) {
-                throw ReminderPassedException(checkNotNull(taskOf(stored).due))
+            if (day != null && minute != null && FormRules.hasPassed(dayOf(day), minute, now)) {
+                throw ReminderPassedException(checkNotNull(taskOf(row).due), taskOf(stored).due)
             }
             return row
+        }
+
+        /**
+         * [row] with the due day, repeat, days and the day it counts from
+         * that a save of [edit] gives (spec, "The task form", rule 8, and
+         * "Repeats", point 2). Each of the date, the repeat and the days is
+         * the form's if it changed there, else as [stored] has it now. A
+         * repeat counts from the date, and the due day is its first date
+         * on or after it. When the date, the repeat and the days are all
+         * as the form has them, the form's due day and repeat are written
+         * as it gives them. New days alone on a repeat that is no longer
+         * Every week do not apply: the dates stay as stored. With no date:
+         * no due date, if the form removed it; a repeat chosen in the form
+         * throws [NoDueDateException] if sync removed it.
+         * With no date of the repeat up to 9999-12-31, which only a due
+         * date near it from a restore can give, the dates stay as stored.
+         */
+        private fun withDatesOf(row: TaskEntity, stored: TaskEntity, edit: DueEdit): TaskEntity {
+            val form = edit.due
+            val date = if (edit.dateChanged) form?.let { it.repeat?.from ?: it.day } else stored.dueDay?.let(::dayOf)
+            val repeat = if (edit.repeatChanged) form?.repeatKind ?: Repeat.ONCE else checkNotNull(Repeat.ofCode(stored.repeat))
+            // Only the days changed, and the repeat is no longer Every week: they do not apply, and the dates stay as stored.
+            if (!edit.dateChanged && !edit.repeatChanged && repeat != Repeat.WEEKLY) return row
+            if (date == null) {
+                if (!edit.dateChanged && repeat != Repeat.ONCE) throw NoDueDateException(forRepeat = true)
+                return withDates(row, null)
+            }
+            val weekdays = when {
+                repeat != Repeat.WEEKLY -> Weekdays.NONE
+                edit.repeatChanged || edit.daysChanged -> form?.repeat?.weekdays ?: Weekdays.NONE
+                else -> stored.weekdays
+            }
+            // All three as the form has them: the form's own due day and repeat, as it gives them.
+            if (edit.dateChanged && form != null && repeat == form.repeatKind && weekdays == (form.repeat?.weekdays ?: Weekdays.NONE)) {
+                return withDates(row, form)
+            }
+            if (repeat == Repeat.ONCE) return withDates(row, Due(date))
+            val counted = TaskRepeat(repeat, date, weekdays)
+            val day = RepeatDates.firstOnOrAfter(counted, date) ?: return row
+            return withDates(row, Due(day, counted))
         }
 
         /** True if [a] and [b] have the same due day, repeat, days, day it counts from and reminder time. */
