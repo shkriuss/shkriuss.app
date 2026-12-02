@@ -455,11 +455,13 @@ jobs:
                   reader = Text()
                   reader.feed(text)
                   reader.close()
-                  # Each known fingerprint is taken out first. What still reads as
-                  # one, at least 32 pairs, is another.
+                  # Each known fingerprint is taken out first, unless another pair
+                  # follows it. What still reads as one, at least 32 pairs, is
+                  # another. A pair before it stays allowed: "SHA-256:" ends in
+                  # one.
                   shown = "".join(reader.text).upper()
                   for known in [fingerprint, *previous]:
-                      shown = shown.replace(known, " ")
+                      shown = re.sub(re.escape(known) + "(?!:[0-9A-F]{2})", " ", shown)
                   for run in RUN.findall(shown):
                       problems.append(f"{path}: the fingerprint {run}, which is neither the current one nor a previous one in {FINGERPRINTS}")
                   for box in reader.boxes:
@@ -767,6 +769,10 @@ jobs:
               html_sample("another fingerprint right after a hex letter", BODY,
                           f"<table><tbody><tr><td>Abc</td><td><code>{shown(OTHER_KEY)}</code></td></tr></tbody></table>\n" + BODY,
                           [not_current(OTHER_KEY)]),
+              html_sample("the current fingerprint with one more pair", BODY, f"<p><code>{shown(KEY)}:<wbr>AB</code></p>\n" + BODY,
+                          [not_current(f"{KEY}:AB")]),
+              html_sample("a previous fingerprint with one more pair", BODY, f"<p><code>{shown(PREVIOUS_KEY)}:<wbr>AB</code></p>\n" + BODY,
+                          [not_current(f"{PREVIOUS_KEY}:AB")]),
               html_sample("a previous fingerprint in a box", BODY, box(NOTES, PREVIOUS_KEY) + BODY, [bad_box(f"{NOTES}\n{PREVIOUS_KEY}\n")]),
               html_sample("a box behind a self-closing <pre/>", BODY, f"<pre/><code>app.shkriuss.other\n{shown(KEY)}\n</code></pre>\n" + BODY,
                           ["the tag <pre/>, which a browser reads as <pre>. Only a void element such as <wbr> may close itself",

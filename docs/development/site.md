@@ -129,7 +129,9 @@ What they check:
      previous fingerprint is never accepted in a box.
    - A fingerprint counts wherever it stands, also right after a colon or
      a letter: the check takes the known fingerprints out of the text, and
-     whatever still reads as one, 32 pairs or more, fails.
+     whatever still reads as one, 32 pairs or more, fails. A known
+     fingerprint with one more pair after it is not taken out, so it
+     fails as a whole.
 
    So a stale box left in a guide fails. If `fingerprints.md` cannot be
    read in the form the release workflow reads, that fails too. The
