@@ -143,14 +143,19 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
      * A search of about 300 characters that matches nothing: at font
      * scale 2.0 its words are taller than the space under the search
      * field, so the state scrolls, and it ends above **New note**.
+     * The state is the part to go down, as on a tablet the navigation
+     * rail scrolls too. Where the state fits, it has no scroll, and the
+     * screen is captured once.
      */
     @Test
     fun aSearchWithALongQueryAndNoMatch() {
         seedNotes()
         start()
         search(LONG_QUERY)
-        compose.waitForText(words(R.string.notes_no_match, LONG_QUERY))
-        compose.captureWholeScreen("NotesNoMatchLong", config)
+        val noMatch = words(R.string.notes_no_match, LONG_QUERY)
+        compose.waitForText(noMatch)
+        val state = hasScrollAction() and hasAnyDescendant(hasText(noMatch))
+        compose.captureWholeScreen("NotesNoMatchLong", config, state.takeIf { compose.onAllNodes(it).fetchSemanticsNodes().isNotEmpty() })
     }
 
     /** What the list shows when the database cannot be read. */

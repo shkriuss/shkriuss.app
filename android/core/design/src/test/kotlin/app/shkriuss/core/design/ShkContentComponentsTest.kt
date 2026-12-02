@@ -36,6 +36,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -387,6 +388,8 @@ class ShkContentComponentsTest(private val fontScale: Float) {
         val title = textNode(TITLE).boundsInRoot
         assertEquals("the state should fill its space", TALL_HEIGHT.value, (space.height / compose.density.density), 1f)
         assertEquals("the title should be centred in the space", space.center.y, title.center.y, 2f * compose.density.density)
+        // With nothing to scroll, the state offers no scroll, so TalkBack and a screen that scrolls around it do not take it for a list.
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
     }
 
     @Test
