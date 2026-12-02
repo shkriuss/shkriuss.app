@@ -475,6 +475,12 @@ numbers and the counter as they are. A new record table starts with the
 
 Each test starts and ends with no database file.
 
+An app's test passes the app's own file name to the rule, as in
+`MigrationTestRule(instrumentation, WaterDatabase::class, WaterDatabase.FILE_NAME)`.
+Its test that the app opens the migrated file then calls the app's own
+`open`, as an update does, so it fails if the app stops registering a
+step.
+
 ### The example
 
 `core/data` has a small database in its tests only, `SampleDatabase`. It

@@ -26,20 +26,22 @@ comes when you first need it:
 |---|---|---|
 | **Make a backup** | "Set up your recovery key first". A backup is locked with it. | **Create a recovery key**, **I already have one**, **Not now** |
 | **App lock** | "Set up your recovery key first". The words are the way back in. | **Create a recovery key**, **I already have one**, **Not now** |
+| **Sync with your server** | "Set up your recovery key first". Sync locks every record with it, and every phone that syncs needs the same words. | **I already have one**, **Create a recovery key**, **Not now** |
 | **Restore a backup** | "Enter your recovery key first". A backup opens only with the words it was made with. | **Enter the words**, **Cancel** |
 
-Under the reason, the first two say: "If another shkriuss app already
+Under the reason, the first three say: "If another shkriuss app already
 has your recovery key, tap I already have one and enter the same words."
 
 If another app of the suite on this phone keeps your recovery key, the
-first two and **Restore a backup** also offer **Get the keys from**
+first three and **Restore a backup** also offer **Get the keys from**
 that app, for example **Get the keys from Water**. Tap it to set this
 app up with no words to type
 ([Get the keys from another app](#get-the-keys-from-another-app)).
 
 1. A button opens the screens below.
 2. When you are done there, the app goes on with what you tapped: the
-   file picker for a backup or a restore, or the app lock screen.
+   file picker for a backup or a restore, the app lock screen, or sync,
+   which turns on.
 3. **Not now** and **Cancel** change nothing. You can go on using the
    app without a recovery key.
 4. If setting up the key stopped half way, the app says "Finish your
