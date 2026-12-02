@@ -669,9 +669,16 @@ only in a window narrower than 360 dp (owner decision).
    margins, above the content. It stays there while the content scrolls.
 2. A scrolling screen leaves room at the end of its content, as tall as
    the button and the margin, so the last item can scroll clear of it.
-3. A snackbar appears at the bottom, inside the margins and 16 dp above
+3. On a screen with the button, an empty, loading or error state takes
+   the space above it:
+   `Modifier.weight(1f).padding(bottom = button height + ShkSpacing.Large)`.
+   The screen measures the button with `onSizeChanged` on the button's
+   modifier. So the state is centred above the button. Scrolled to its
+   end, its last words and its own button, if it has one, stay clear of
+   the floating button.
+4. A snackbar appears at the bottom, inside the margins and 16 dp above
    the button. The button does not move.
-4. The button belongs to the screen at every window width. With a
+5. The button belongs to the screen at every window width. With a
    navigation bar it sits above the bar; beside a rail it sits in the
    screen's corner, not in the rail. In a list and detail it belongs to
    the screen of its pane.
@@ -1217,13 +1224,17 @@ long samples are taller than Robolectric's own small screen. It checks:
    stays inside the component. The text at the end of a list item stays
    beside the main lines. The text of the states stays centred, line by
    line, and the button sits under it.
-8. An empty state that fits is centred in the height it is given. An
-   error state with long words in a space 120 dp tall scrolls, so its
-   button can be scrolled to. A loading state with long words in the same
-   space scrolls to its last line, which shows whole, and is still read
-   as one item and announced once. In a column that scrolls itself, a
-   state takes the height of its content, and the column's scroll
-   reaches its button.
+8. An empty state that fits is centred in the height it is given. It
+   offers no scroll, so TalkBack and a screen that scrolls around it do
+   not take it for a list. An error state with long words in a space
+   120 dp tall scrolls, so its button can be scrolled to. A loading state
+   with long words in the same space scrolls to its last line, which
+   shows whole, and is still read as one item and announced once. When
+   the words of an error state change after they were scrolled, the new
+   words start at their top. In a column that scrolls itself, a state
+   takes the height of its content, and the column's scroll reaches its
+   button. Given a least height there, a state takes that height and is
+   centred in it.
 
 `ShkRowEdgeTest` checks the [Rows](#rows) rule at font scale 1.0 and 2.0,
 in a space with a margin around it, as on a screen. The text of a list
