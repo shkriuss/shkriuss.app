@@ -71,8 +71,9 @@ On `main`, no run cancels another, so the newest commit always deploys:
    run that starts to wait would cancel the one already waiting. That
    could be the newest commit's, pushed out by a re-run of an older
    commit.
-3. Each Deploy stops if a newer commit is on `main`, right before it
-   uploads. So an older run never replaces a newer site.
+3. Each Deploy stops at its start if a newer commit is on `main`.
+   Deploys run one at a time, so no newer deploy can run in between, and
+   an older run never replaces a newer site.
 
 `CLOUDFLARE_API_TOKEN` never appears on a command line or in the log.
 
@@ -121,7 +122,14 @@ What they check:
      exactly two lines: the package name of an app listed there, and the
      current fingerprint.
    - The verify page has exactly one such box for each app.
-   - Any other fingerprint in a page's text is the current one.
+   - Any other fingerprint in a page's text is the current one, or one
+     listed under "Previous certificates" in `fingerprints.md`. After a
+     key rotation the verify page lists those
+     ([ADR 0037](../adr/0037-signing-key-rotation.md), point 8). A
+     previous fingerprint is never accepted in a box.
+   - A fingerprint counts wherever it stands, also right after a colon or
+     a letter: the check takes the known fingerprints out of the text, and
+     whatever still reads as one, 32 pairs or more, fails.
 
    So a stale box left in a guide fails. If `fingerprints.md` cannot be
    read in the form the release workflow reads, that fails too. The
@@ -157,8 +165,9 @@ the self-test are one script in `site.yml`, so the self-test runs the
 same functions that then check the site, not a copy of them.
 
 1. The step "Test the site checker" runs the checks on a small good
-   site: three pages, one of them a verify page with two boxes, a style
-   sheet, an icon and a short `fingerprints.md`, written in the script.
+   site: three pages, one of them a verify page with two boxes and a
+   previous fingerprint, a style sheet, an icon and a short
+   `fingerprints.md`, written in the script.
    It must have no problem.
 2. Then it runs them on samples. Each sample is that good site with one
    fault, so the fault is the only reason it can fail.

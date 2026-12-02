@@ -367,42 +367,48 @@ jobs:
           #    name or a fingerprint must hold exactly two lines: the package name
           #    of an app listed there, and the current fingerprint. The verify page
           #    has exactly one such box for each app. Any other fingerprint in a
-          #    page's text must be the current one too. The text is read as a
-          #    browser shows it: tags such as <wbr> left out, character references
-          #    decoded.
+          #    page's text must be the current one, or a previous one, which the
+          #    verify page lists after a key rotation (ADR 0037, point 8). It is
+          #    found wherever it stands, also right after a colon or a letter.
+          #    The text is read as a browser shows it: tags such as <wbr> left
+          #    out, character references decoded.
           FINGERPRINTS = "docs/security/fingerprints.md"
           VERIFY = "verify/index.html"
           CURRENT = re.compile(r"Current certificate SHA-256: `([0-9A-F]{2}(?::[0-9A-F]{2}){31})`")
           APPS_HEADING = "## Apps signed with this key"
+          PREVIOUS_HEADING = "## Previous certificates"
           APP_ROW = re.compile(r"\| *[A-Z][A-Za-z0-9 ]*? *\| *`(app\.shkriuss\.[a-z][a-z0-9]*)` *\|")
           TABLE_HEAD = re.compile(r"\| *App *\| *Package name *\||\|(?: *:?-+:? *\|)+")
-          SHAPE = re.compile(r"(?<![0-9A-Fa-f:])[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){31}(?![0-9A-Fa-f:])")
+          SHAPE = re.compile(r"[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){31}")
+          RUN = re.compile(r"[0-9A-F]{2}(?::[0-9A-F]{2}){31,}")
           PACKAGE = re.compile(r"app\.shkriuss\.")
 
 
           def signing_key(text):
-              """The current fingerprint and the apps' package names in fingerprints.md, and the problems, as "file: what"."""
+              """The current fingerprint, the previous ones and the apps' package names in fingerprints.md, and the problems, as "file: what"."""
               lines = text.split("\n")
               problems = []
               current = [line for line in lines if line.startswith("Current certificate SHA-256:")]
               fingerprint = CURRENT.fullmatch(current[0])[1] if len(current) == 1 and CURRENT.fullmatch(current[0]) else None
               if fingerprint is None:
                   problems.append("not exactly one line of the form Current certificate SHA-256: `AA:BB:...`, with 32 pairs of upper-case hex digits")
-              packages, in_section = [], False
+              packages, previous, section = [], [], None
               for line in lines:
                   if line.startswith("#"):
-                      in_section = line.rstrip() == APPS_HEADING
-                  elif in_section and line.startswith("|"):
+                      section = line.rstrip()
+                  elif section == APPS_HEADING and line.startswith("|"):
                       row = APP_ROW.fullmatch(line.rstrip())
                       if row:
                           packages.append(row[1])
                       elif not TABLE_HEAD.fullmatch(line.rstrip()):
                           problems.append(f"the row {ascii(line)}, which is not of the form | Name | `app.shkriuss.name` |")
+                  elif section == PREVIOUS_HEADING:
+                      previous += RUN.findall(line)
               if not packages:
                   problems.append(f'no apps under "{APPS_HEADING}"')
               elif len(set(packages)) != len(packages):
                   problems.append("an app listed twice")
-              return fingerprint, packages, [f"{FINGERPRINTS}: {problem}" for problem in problems]
+              return fingerprint, previous, packages, [f"{FINGERPRINTS}: {problem}" for problem in problems]
 
 
           class Text(html.parser.HTMLParser):
@@ -430,7 +436,7 @@ jobs:
                       self.boxes[-1].append(data)
 
 
-          def copy_problems(pages, fingerprint, packages):
+          def copy_problems(pages, fingerprint, previous, packages):
               """The problems of what a reader copies, as "file: what". [pages] maps each page's path to its text."""
               problems = []
               on_verify = []
@@ -438,9 +444,13 @@ jobs:
                   reader = Text()
                   reader.feed(text)
                   reader.close()
-                  for shape in SHAPE.findall("".join(reader.text)):
-                      if shape.upper() != fingerprint:
-                          problems.append(f"{path}: the fingerprint {shape}, which is not the current one in {FINGERPRINTS}")
+                  # Each known fingerprint is taken out first. What still reads as
+                  # one, at least 32 pairs, is another.
+                  shown = "".join(reader.text).upper()
+                  for known in [fingerprint, *previous]:
+                      shown = shown.replace(known, " ")
+                  for run in RUN.findall(shown):
+                      problems.append(f"{path}: the fingerprint {run}, which is neither the current one nor a previous one in {FINGERPRINTS}")
                   for box in reader.boxes:
                       content = "".join(box)
                       if not (PACKAGE.search(content) or SHAPE.search(content)):
@@ -484,8 +494,8 @@ jobs:
                   else:
                       found += style_problems(path, text)
                   problems += [f"{path}: {problem}" for problem in found]
-              fingerprint, packages, key_problems = signing_key(fingerprints)
-              problems += key_problems or copy_problems(pages, fingerprint, packages)
+              fingerprint, previous, packages, key_problems = signing_key(fingerprints)
+              problems += key_problems or copy_problems(pages, fingerprint, previous, packages)
               return problems
 
 
@@ -507,10 +517,13 @@ jobs:
           </html>
           """
           ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#00695C"/></svg>\n'
-          # A fingerprints.md with two apps, and a verify page with their boxes,
-          # written as the generator writes them: a <wbr> after every colon.
+          # A fingerprints.md with two apps and a previous certificate, and a verify
+          # page with the apps' boxes, written as the generator writes them: a <wbr>
+          # after every colon. The page also shows the current fingerprint right
+          # after a colon, and the previous one, as after a key rotation.
           KEY = ":".join(f"{n:02X}" for n in range(0xA0, 0xC0))
           OTHER_KEY = ":".join(f"{n:02X}" for n in range(0xC0, 0xE0))
+          PREVIOUS_KEY = ":".join(f"{n:02X}" for n in range(0xE0, 0x100))
           SIGNING = f"""# Signing certificate fingerprints
 
           ## Current certificate
@@ -525,6 +538,10 @@ jobs:
           | Notes | `app.shkriuss.notes` |
 
           ## How to check an installed app
+
+          ## Previous certificates
+
+          - `{PREVIOUS_KEY}`, used until the sample's rotation.
           """
 
 
@@ -536,8 +553,9 @@ jobs:
               return f"<pre><code>{package}\n{shown(key)}\n</code></pre>\n"
 
 
-          VERIFY_PAGE = PAGE.replace("</body>", f"<p><code>{shown(KEY)}</code></p>\n<p><strong>Water</strong></p>\n"
-                                     + box("app.shkriuss.water", KEY) + "<p><strong>Notes</strong></p>\n" + box("app.shkriuss.notes", KEY) + "</body>", 1)
+          VERIFY_PAGE = PAGE.replace("</body>", f"<p>SHA-256:<code>{shown(KEY)}</code></p>\n<p><strong>Water</strong></p>\n"
+                                     + box("app.shkriuss.water", KEY) + "<p><strong>Notes</strong></p>\n" + box("app.shkriuss.notes", KEY)
+                                     + f"<p>Previous: <code>{shown(PREVIOUS_KEY)}</code></p>\n</body>", 1)
           GOOD = {"index.html": PAGE, "404.html": PAGE, "verify/index.html": VERIFY_PAGE, "style.css": "body { color: #000; }\n",
                   "favicon.svg": ICON, FINGERPRINTS: SIGNING}
           LINK = "a symbolic link"
@@ -689,7 +707,7 @@ jobs:
 
           # Rule 5: what a reader copies into AppVerifier, against fingerprints.md.
           def not_current(key):
-              return f"the fingerprint {key}, which is not the current one in {FINGERPRINTS}"
+              return f"the fingerprint {key}, which is neither the current one nor a previous one in {FINGERPRINTS}"
 
 
           def bad_box(content):
@@ -728,6 +746,17 @@ jobs:
               html_sample("another fingerprint in the text", BODY, f"<p><code>{shown(OTHER_KEY)}</code></p>\n" + BODY, [not_current(OTHER_KEY)]),
               html_sample("another fingerprint written with a character reference", BODY,
                           f"<p>{OTHER_KEY.replace(':', '&#58;', 1)}</p>\n" + BODY, [not_current(OTHER_KEY)]),
+              # The three below once hid behind what stood next to them.
+              html_sample("another fingerprint right after a colon", BODY, f"<p>SHA-256:<code>{shown(OTHER_KEY)}</code></p>\n" + BODY,
+                          [not_current(f"56:{OTHER_KEY}")]),
+              html_sample("another fingerprint right before a colon", BODY, f"<p>Old key <code>{shown(OTHER_KEY)}</code>: retired.</p>\n" + BODY,
+                          [not_current(OTHER_KEY)]),
+              html_sample("another fingerprint right after a hex letter", BODY,
+                          f"<table><tbody><tr><td>Abc</td><td><code>{shown(OTHER_KEY)}</code></td></tr></tbody></table>\n" + BODY,
+                          [not_current(OTHER_KEY)]),
+              html_sample("a previous fingerprint in a box", BODY, box(NOTES, PREVIOUS_KEY) + BODY, [bad_box(f"{NOTES}\n{PREVIOUS_KEY}\n")]),
+              ("a previous fingerprint that fingerprints.md no longer lists", {FINGERPRINTS: SIGNING.replace(PREVIOUS_KEY, "None", 1)},
+               of(VERIFY, [not_current(PREVIOUS_KEY)])),
               verify_sample("a stale box on the verify page", box(NOTES, KEY), box(NOTES, OTHER_KEY),
                             [not_current(OTHER_KEY), bad_box(f"{NOTES}\n{OTHER_KEY}\n"), boxes(NOTES, 0)]),
               verify_sample("an app's box twice on the verify page", box(WATER, KEY), box(WATER, KEY) * 2, [boxes(WATER, 2)]),
