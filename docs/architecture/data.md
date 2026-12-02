@@ -519,6 +519,7 @@ a wrong migration and a missing step fail.
 | `SampleMigrationTest` | `core/data` | The example migration with its change numbers and counter, Room opening the migrated file and counting on, every version migrating to the newest, the record conventions, and that a wrong migration and a missing step fail. |
 | `RecordConventionsTest` | `core/testing` | The conventions check passes a good database and names each problem; the change number check finds shared and too high numbers. |
 | `TestSourcesTest` | `core/testing` | `TestIdSource` gives valid UUIDs in order; `TestClock` moves only when told. |
+| `SchemaHistoryTest` | `core/testing` | A committed schema history passes only from version 1 to the newest with no gap. Only the newest version, a gap, a start after 1 and no files fail, and the message after a rename says to copy the older files and keep the old folder. |
 
 All of them run in `./gradlew check`, on the JVM with Robolectric. Their
 SQLite is Robolectric's, not a phone's. None of them runs on an emulator
