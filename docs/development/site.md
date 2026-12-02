@@ -133,8 +133,8 @@ What they check:
      a letter: the check takes the known fingerprints out of the text, and
      whatever still reads as one, 32 pairs or more, fails. A known
      fingerprint with a pair right before or after it is not taken out,
-     so it fails as a whole. The `56:` of `SHA-256:` is no such pair: it
-     is the end of a longer number.
+     so it fails as a whole. Only the label `SHA-256:` may stand right
+     before one: its `56:` is not a pair.
 
    So a stale box left in a guide fails. If `fingerprints.md` cannot be
    read in the form the release workflow reads, that fails too. The

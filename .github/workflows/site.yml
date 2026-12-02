@@ -426,7 +426,7 @@ jobs:
           RUN = re.compile(r"[0-9A-F]{2}(?::[0-9A-F]{2}){31,}")
           CURRENT_SHAPE = re.compile(r"[0-9A-F]{2}(?::[0-9A-F]{2}){31}")
           LOOKS_LIKE = re.compile(r"[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){7,}")
-          ALONE =r"(?<!(?<![0-9A-F])[0-9A-F]{{2}}:){}(?!:[0-9A-F]{{2}})"
+          ALONE = r"(?<!(?<!SHA-2)[0-9A-F]{{2}}:){}(?!:[0-9A-F]{{2}})"
           PACKAGE = re.compile(r"app\.shkriuss\.")
 
 
@@ -514,8 +514,8 @@ jobs:
                   problems += [f"{path}: the tag {tag} inside a <pre>. A <pre> holds only text, <code> and <wbr>" for tag in reader.strange]
                   # Each known fingerprint is taken out first, unless a pair stands
                   # right before or after it. What still reads as one, at least 32
-                  # pairs, is another. The "56:" of "SHA-256:" is no pair: it is
-                  # part of a longer number.
+                  # pairs, is another. Only the label "SHA-256:" may stand right
+                  # before one: its "56:" is not a pair.
                   shown = "".join(reader.text).upper()
                   for known in [fingerprint, *previous]:
                       shown = re.sub(ALONE.format(re.escape(known)), " ", shown)
@@ -834,6 +834,8 @@ jobs:
                           [not_current(f"AB:{KEY}")]),
               html_sample("a previous fingerprint with a pair before it", BODY, f"<p>Old: AB:<wbr>{shown(PREVIOUS_KEY)}</p>\n" + BODY,
                           [not_current(f"AB:{PREVIOUS_KEY}")]),
+              html_sample("the current fingerprint after three hex digits", BODY, f"<p>ABC:<wbr>{shown(KEY)}</p>\n" + BODY,
+                          [not_current(f"BC:{KEY}")]),
               html_sample("a previous fingerprint in a box", BODY, box(NOTES, PREVIOUS_KEY) + BODY, [bad_box(f"{NOTES}\n{PREVIOUS_KEY}\n")]),
               html_sample("a line break written as </br> inside a box", BODY, f"<pre><code>app.shkriuss.</br>water\n{shown(KEY)}\n</code></pre>\n" + BODY,
                           ["the tag </br> inside a <pre>. A <pre> holds only text, <code> and <wbr>"]),
