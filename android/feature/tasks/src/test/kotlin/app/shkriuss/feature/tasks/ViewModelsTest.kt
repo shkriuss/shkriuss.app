@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -187,22 +188,25 @@ class ViewModelsTest {
     }
 
     @Test
-    fun anOlderSnackbarThatGoesDoesNotTakeANewerOneWithIt() {
+    fun anOlderSnackbarThatGoesOrIsUndoneDoesNotTakeANewerOneWithIt() {
+        // The snackbar's own flow, not a screen's copy of it, which can come a moment later.
+        val snackbar = MutableStateFlow<TasksSnackbar?>(null)
+        val rows = RowActions(repository, time, sourceScope, Dispatchers.Unconfined, snackbar)
         val bank = add("Call the bank", Due(MONDAY))
-        val bins = add("Bins", Due(MONDAY))
-        val model = today()
-        val rows = model.state.await { it.dueToday.size == 2 }.dueToday
-        model.tick(rows.single { it.task.id == bank.id })
-        val older = checkNotNull(model.state.await { it.snackbar != null }.snackbar)
-        model.tick(rows.single { it.task.id == bins.id })
-        val newer = checkNotNull(model.state.await { it.snackbar != null && it.snackbar != older }.snackbar)
+        val ticked = checkNotNull(runBlocking { repository.tick(bank.id, MONDAY, Repeat.ONCE) })
+        val older = TasksSnackbar.Done(ticked.undo)
+        val newer = TasksSnackbar.TaskAdded()
+        snackbar.value = newer
 
-        model.snackbarDismissed(older)
+        rows.dismissed(older)
+        assertEquals("the newer snackbar stays after the older one goes", newer, snackbar.value)
 
-        assertEquals(newer, model.state.value.snackbar)
-        // Once the newer one goes, no snackbar shows.
-        model.snackbarDismissed(newer)
-        model.state.await { it.snackbar == null }
+        rows.undo(older)
+        assertEquals("the newer snackbar stays after Undo in the older one", newer, snackbar.value)
+        tasksBecome { tasks -> tasks.single().doneAt == null }
+
+        rows.dismissed(newer)
+        assertNull(snackbar.value)
     }
 
     @Test
@@ -898,10 +902,6 @@ class ViewModelsTest {
         model.save()
         val second = checkNotNull(model.state.await { it.form == null && it.snackbar != first }.snackbar)
         assertTrue(second is TasksSnackbar.TaskAdded)
-
-        // The first goes by itself: the second still shows.
-        model.snackbarDismissed(first)
-        assertEquals(second, model.state.value.snackbar)
     }
 
     @Test

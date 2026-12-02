@@ -199,8 +199,8 @@ Rules:
    typed, and says "That time has passed." If the due date, the repeat
    or the days changed, the time counts on the due date that Save gives.
    If it has passed there, Save writes nothing, and the form shows that
-   due date: what changed in the form, with the other parts and the
-   time as they are now, and says "That time has passed."
+   due date: what changed in the form, the time included, with the
+   other parts as they are now, and says "That time has passed."
 
 ## Data
 
