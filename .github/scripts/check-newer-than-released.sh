@@ -98,6 +98,7 @@ self_test() {
   expect fail "the same code" water 10000900 refs/tags/water-v1.0.0
   expect fail "a pre-release below a stable release" water 10000301 refs/tags/water-v1.0.0
   expect pass "pre-release tags do not count" water 10001900 refs/tags/water-v1.0.0 refs/tags/water-v1.1.0-rc.1
+  expect pass "a pre-release above the newest" water 10100301 refs/tags/water-v1.0.0
   expect fail "compared as numbers, not as text" water 10300900 refs/tags/water-v1.2.0 refs/tags/water-v1.10.0
   expect pass "higher than every release as a number" water 11100900 refs/tags/water-v1.2.0 refs/tags/water-v1.10.0
   expect pass "other apps do not count" water 10001900 refs/tags/notes-v2.0.0 refs/tags/waterfall-v9.0.0 refs/tags/water-v1.0.0
