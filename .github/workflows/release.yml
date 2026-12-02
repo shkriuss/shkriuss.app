@@ -249,6 +249,8 @@ jobs:
         id: collect
         env:
           TAG: ${{ steps.inputs.outputs.tag }}
+          # Only to read the app's tags, for the version code check.
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -u
           build_tools="$ANDROID_HOME/build-tools/36.0.0"
@@ -288,6 +290,11 @@ jobs:
           fi
           # The same check that CI runs for every app (ADR 0021).
           .github/scripts/check-version-code.sh "$version_name" "$version_code"
+          # Android installs an update only over a lower versionCode. So the
+          # code must be higher than that of every stable release of the app,
+          # which is a tag <app>-vMAJOR.MINOR.PATCH.
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$APP-v" --jq '.[].ref' > "$RUNNER_TEMP/app-tags.txt"
+          .github/scripts/check-newer-than-released.sh "$APP" "$version_code" < "$RUNNER_TEMP/app-tags.txt"
 
           out="$RUNNER_TEMP/unsigned"
           mkdir -p "$out"

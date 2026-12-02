@@ -738,10 +738,13 @@ jobs:
       # step fails. If one is turned off, its report is missing and this step
       # fails too. Every app's versionCode must follow from its versionName
       # (ADR 0021), checked with the same script that release.yml uses.
+      # First, the script that release.yml uses to compare a version code
+      # with the published releases tests itself.
       - name: Unit tests, lint, screenshots and release checks
         working-directory: android
         run: |
           set -u
+          ../.github/scripts/check-newer-than-released.sh --self-test
           apps=()
           for build_file in app/*/build.gradle.kts; do
             [ -e "$build_file" ] || continue

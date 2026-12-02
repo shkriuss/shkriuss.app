@@ -99,6 +99,9 @@
     and its `versionCode` is the one that
     [0021](0021-version-names-and-version-codes.md) gives. CI checks the
     same rule for every app in every pull request, with the same script.
+    It also stops unless the `versionCode` is higher than that of every
+    stable release of the app, a tag `<app>-vMAJOR.MINOR.PATCH`, because
+    Android installs an update only over a lower code.
 11. Jobs, in order:
 
     | Job | Token | Secrets | Project code |
