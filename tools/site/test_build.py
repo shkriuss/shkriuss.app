@@ -108,7 +108,9 @@ def appverifier_problems(
             continue
         text = unescape(data.decode("utf-8").replace("<wbr>", "")).upper()
         for known in [fingerprint, *previous]:
-            text = re.sub(re.escape(known) + "(?!:[0-9A-F]{2})", " ", text)
+            # Taken out only with no pair right before or after it. The "56:"
+            # of "SHA-256:" is part of a longer number, not a pair.
+            text = re.sub(r"(?<!(?<![0-9A-F])[0-9A-F]{2}:)" + re.escape(known) + r"(?!:[0-9A-F]{2})", " ", text)
         problems += [f"{name}: the fingerprint {run}" for run in RUN.findall(text)]
         for box in BOX.findall(data.decode("utf-8")):
             content = unescape(box.replace("<wbr>", ""))
@@ -357,6 +359,8 @@ class AppVerifierBoxTest(unittest.TestCase):
             f"| A | B |\n|---|---|\n| Abc | `{OTHER_FINGERPRINT}` |\n": OTHER_FINGERPRINT,
             f"`{FINGERPRINT}:AB`\n": f"{FINGERPRINT}:AB",
             f"`{self.PREVIOUS}:AB`\n": f"{self.PREVIOUS}:AB",
+            f"`AB:{FINGERPRINT}`\n": f"AB:{FINGERPRINT}",
+            f"Old: AB:{self.PREVIOUS}\n": f"AB:{self.PREVIOUS}",
         }
         for markdown, found in cases.items():
             with self.subTest(markdown=markdown):
