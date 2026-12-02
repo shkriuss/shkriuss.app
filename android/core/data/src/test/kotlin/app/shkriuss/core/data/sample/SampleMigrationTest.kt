@@ -15,6 +15,7 @@ import app.shkriuss.core.testing.changeNumberProblems
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,9 +86,12 @@ class SampleMigrationTest {
 
     @Test
     fun aMissingStepIsFound() {
-        assertThrows(IllegalStateException::class.java) {
+        val failure = assertThrows(IllegalStateException::class.java) {
             migrations.checkEveryVersionMigratesToNewest(emptyList())
         }
+        // Room's own message, not that of a broken schema history, which
+        // fails with the same kind of exception.
+        assertTrue(failure.message, failure.message!!.startsWith("A migration from 1 to 2 was required but not found."))
     }
 
     @Test

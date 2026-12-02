@@ -88,14 +88,15 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
             null
         },
     ) {
+        // The states end above Add a device, so that Try again and the last line of the words, scrolled to, are never under it.
+        val aboveTheButton = Modifier.weight(1f).padding(bottom = if (joined) with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large else 0.dp)
         when {
             rows == null && screen.readFailed -> ShkErrorState(
                 title = stringResource(R.string.sync_could_not_read_devices),
                 action = ShkStateAction(stringResource(R.string.sync_try_again)) { model.refresh(unreadable) },
-                // It ends above Add a device, so that Try again, scrolled to, is never under it.
-                modifier = Modifier.weight(1f).padding(bottom = if (joined) with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large else 0.dp),
+                modifier = aboveTheButton,
             )
-            rows == null -> ShkLoadingState(text = stringResource(R.string.sync_reading_devices), modifier = Modifier.weight(1f))
+            rows == null -> ShkLoadingState(text = stringResource(R.string.sync_reading_devices), modifier = aboveTheButton)
             else -> {
                 if (screen.readFailed) ErrorLine(stringResource(R.string.sync_could_not_read_devices))
                 rows.forEach { row -> DeviceItem(row, format, now, unreadable, onOpen = { open = row.id.hex }) }

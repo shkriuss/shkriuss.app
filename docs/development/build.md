@@ -315,10 +315,10 @@ second build must write the same mapping file, or the release stops. See
     Robolectric's own smaller screen its long samples at font scale 2.0
     would not fit, and their text would be squeezed.
 - `core/data` has `RecordWriterTest`, `ChangedSinceTest` and
-  `SampleMigrationTest`, and `core/testing` has `RecordConventionsTest`
-  and `TestSourcesTest`. They check how records are written, the "changed
-  since" query, the example migration and the migration test helpers,
-  on the system SQLite driver under Robolectric
+  `SampleMigrationTest`, and `core/testing` has `RecordConventionsTest`,
+  `TestSourcesTest` and `SchemaHistoryTest`. They check how records are
+  written, the "changed since" query, the example migration and the
+  migration test helpers, on the system SQLite driver under Robolectric
   ([architecture/data.md](../architecture/data.md#tests)).
   `core/testing` also has `MergedManifestTest`, for how the app lock
   check reads a merged manifest, and how the manifest tests find the
