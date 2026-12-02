@@ -3,6 +3,7 @@ package app.shkriuss.core.design
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -91,29 +92,30 @@ fun ShkEmptyState(
  *
  * A circle in the accent colour turns above the text. It keeps Material
  * 3's size, 40dp, at every font size; the text grows and wraps. It fills
- * the width it is given and centres its content, as [ShkEmptyState] does.
+ * the width it is given and centres its content. Like [ShkEmptyState], it
+ * is centred in the height it is given, such as with `weight(1f)`, and
+ * scrolls when its content is taller, so its last line can always be
+ * reached.
  */
 @Composable
 fun ShkLoadingState(text: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = ShkSpacing.ExtraLarge)
-            .semantics(mergeDescendants = true) {
+    StateColumn(words = text, modifier = modifier) {
+        Column(
+            modifier = Modifier.semantics(mergeDescendants = true) {
                 progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
                 liveRegion = LiveRegionMode.Polite
             },
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        // Material 3 makes the circle a TalkBack item of its own, read as
-        // "in progress" apart from the text. The column above says it
-        // instead, with the text, as one item.
-        Box(Modifier.clearAndSetSemantics {}) {
-            CircularProgressIndicator(color = ShkTheme.colors.accent, trackColor = Color.Transparent)
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Material 3 makes the circle a TalkBack item of its own, read as
+            // "in progress" apart from the text. The column above says it
+            // instead, with the text, as one item.
+            Box(Modifier.clearAndSetSemantics {}) {
+                CircularProgressIndicator(color = ShkTheme.colors.accent, trackColor = Color.Transparent)
+            }
+            Spacer(Modifier.height(ShkSpacing.Large))
+            CentredText(text = text, style = ShkTextStyle.Body, color = ShkTheme.colors.textSecondary)
         }
-        Spacer(Modifier.height(ShkSpacing.Large))
-        CentredText(text = text, style = ShkTextStyle.Body, color = ShkTheme.colors.textSecondary)
     }
 }
 
@@ -168,12 +170,6 @@ class ShkStateAction(
  * the body, centred one under the other, and the button under them.
  * TalkBack reads the title and the body as one item. With [announce], it
  * also announces them politely when they appear.
- *
- * In a space of a set height, such as `weight(1f)`, it is centred there
- * while it fits, and scrolls when it does not. In a list or a screen that
- * scrolls itself, it takes the height of its content, and that scroll
- * moves it. It holds no layout that measures its space before it
- * composes, so a parent may ask its size before measuring it.
  */
 @Composable
 private fun StateMessage(
@@ -185,8 +181,27 @@ private fun StateMessage(
     action: ShkStateAction?,
     modifier: Modifier,
 ) {
+    StateColumn(words = title to body, modifier = modifier) {
+        StateContent(title, body, icon, iconColor, announce, action)
+    }
+}
+
+/**
+ * The column every state is laid out in: the full width, 24dp above and
+ * below, its content centred.
+ *
+ * In a space of a set height, such as `weight(1f)`, it is centred there
+ * while it fits, and scrolls when it does not. In a list or a screen that
+ * scrolls itself, it takes the height of its content, and that scroll
+ * moves it. It holds no layout that measures its space before it
+ * composes, so a parent may ask its size before measuring it. [words]
+ * are what the state says: when they change, the scroll starts again at
+ * the top.
+ */
+@Composable
+private fun StateColumn(words: Any, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     // New words start at their top: a scroll kept from the words before would hide their start.
-    val scroll = key(title, body) { rememberScrollState() }
+    val scroll = key(words) { rememberScrollState() }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -198,9 +213,8 @@ private fun StateMessage(
             .padding(vertical = ShkSpacing.ExtraLarge),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        StateContent(title, body, icon, iconColor, announce, action)
-    }
+        content = content,
+    )
 }
 
 /**

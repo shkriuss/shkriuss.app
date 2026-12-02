@@ -446,7 +446,7 @@ states:
 | Section header | None | `accent`, in `Subtitle` | None | None | Fills the width. 24 dp above, 8 dp below. Text at the start edge. |
 | Divider | `divider` | None | None | None | 1 dp tall, fills the width. |
 | Empty state | None | Title `text` in `Title`, centred. Body `textSecondary` in `Body`, centred. Icon `textSecondary`. A tonal button. | None | None | Fills the width, 24 dp above and below. Icon 48 dp. Centred in the height it is given; when its content is taller, it scrolls. In a list or a screen that scrolls, it takes the height of its content. |
-| Loading state | None | A turning circle in `accent`, 4 dp wide. Text `textSecondary` in `Body`, centred. | None | Circle | Circle 40 dp. Fills the width, 24 dp above and below. |
+| Loading state | None | A turning circle in `accent`, 4 dp wide. Text `textSecondary` in `Body`, centred. | None | Circle | Circle 40 dp. Fills the width, 24 dp above and below. Centred in the height it is given; when its content is taller, it scrolls. In a list or a screen that scrolls, it takes the height of its content. |
 | Error state | None | As the empty state, with the suite's error icon in `error`. | None | None | As the empty state. |
 
 The top bar, the navigation and the list and detail:
@@ -1219,9 +1219,11 @@ long samples are taller than Robolectric's own small screen. It checks:
    line, and the button sits under it.
 8. An empty state that fits is centred in the height it is given. An
    error state with long words in a space 120 dp tall scrolls, so its
-   button can be scrolled to. In a column that scrolls itself, a state
-   takes the height of its content, and the column's scroll reaches its
-   button.
+   button can be scrolled to. A loading state with long words in the same
+   space scrolls to its last line, which shows whole, and is still read
+   as one item and announced once. In a column that scrolls itself, a
+   state takes the height of its content, and the column's scroll
+   reaches its button.
 
 `ShkRowEdgeTest` checks the [Rows](#rows) rule at font scale 1.0 and 2.0,
 in a space with a margin around it, as on a screen. The text of a list

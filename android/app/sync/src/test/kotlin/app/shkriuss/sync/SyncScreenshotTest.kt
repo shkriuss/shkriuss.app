@@ -1,6 +1,8 @@
 package app.shkriuss.sync
 
 import android.os.Looper
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -27,6 +29,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -370,6 +373,41 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         val addDevice = compose.onNode(hasContentDescription(words(R.string.sync_add_a_device)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
         val shown = tryAgain.fetchSemanticsNode().boundsInRoot
         assertFalse("Try again, $shown, is under Add a device, $addDevice", shown.overlaps(addDevice))
+    }
+
+    /**
+     * In a window too short for the loading state at font scale 2.0, the
+     * words of Devices while the list is read can be reached, and they end
+     * clear of **Add a device** and above the end of the screen's content,
+     * where the button ends. No screenshot: it checks where the words can be.
+     */
+    @Test
+    fun readingTheDevicesCanBeReachedAndIsClearOfTheButton() {
+        RuntimeEnvironment.setQualifiers("+h320dp")
+        test.joined()
+        start()
+        // The list never answers.
+        test.server.holdNext("/v1/devices")
+        compose.tap(R.string.sync_devices)
+        compose.waitForText(R.string.sync_reading_devices)
+
+        val reading = compose.onNode(hasText(words(R.string.sync_reading_devices)), useUnmergedTree = true)
+        reading.scrollToWhereItScrolls().assertIsDisplayed()
+
+        val addDevice = compose.onNode(hasContentDescription(words(R.string.sync_add_a_device)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        val shown = reading.fetchSemanticsNode().boundsInRoot
+        assertFalse("The words, $shown, are under Add a device, $addDevice", shown.overlaps(addDevice))
+        assertTrue("The words, $shown, run below the screen's content, which ends where Add a device does, $addDevice", shown.bottom <= addDevice.bottom)
+    }
+
+    /**
+     * Scrolls to the node, as a person would, when a part around it
+     * scrolls. A state scrolls only while it is taller than its space, so
+     * where it fits, the node stays where it is.
+     */
+    private fun SemanticsNodeInteraction.scrollToWhereItScrolls(): SemanticsNodeInteraction = apply {
+        val around = generateSequence(fetchSemanticsNode().parent) { it.parent }
+        if (around.any { SemanticsActions.ScrollBy in it.config }) performScrollTo()
     }
 
     @Test

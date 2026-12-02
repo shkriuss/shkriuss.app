@@ -10,7 +10,8 @@ again with search. Its specification is
 - "No notes match" for a long search now scrolls when it is taller than
   the space under the search field, as at font scale 2.0, and ends above
   **New note**. Before, it was cut off. The list's other states, and
-  every empty or error state that does not fit, scroll the same way.
+  every empty, loading or error state that does not fit, scroll the same
+  way.
 - On the security screen, **Open** for the app that keeps the recovery
   key checks that app again when you tap it. If an app signed otherwise
   has taken its place since the screen showed it, nothing opens: such an
