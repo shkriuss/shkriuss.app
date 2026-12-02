@@ -669,9 +669,16 @@ only in a window narrower than 360 dp (owner decision).
    margins, above the content. It stays there while the content scrolls.
 2. A scrolling screen leaves room at the end of its content, as tall as
    the button and the margin, so the last item can scroll clear of it.
-3. A snackbar appears at the bottom, inside the margins and 16 dp above
+3. An empty or an error state on a screen with a floating action button
+   takes the space above the button:
+   `Modifier.weight(1f).padding(bottom = …)`, the button's height plus
+   `ShkSpacing.Large`. The screen measures its button with
+   `Modifier.onSizeChanged` on it. The state is then centred above the
+   button, and when it is taller than that space and scrolls, its last
+   words and its button scroll clear of the floating button.
+4. A snackbar appears at the bottom, inside the margins and 16 dp above
    the button. The button does not move.
-4. The button belongs to the screen at every window width. With a
+5. The button belongs to the screen at every window width. With a
    navigation bar it sits above the bar; beside a rail it sits in the
    screen's corner, not in the rail. In a list and detail it belongs to
    the screen of its pane.
@@ -1217,11 +1224,16 @@ long samples are taller than Robolectric's own small screen. It checks:
    stays inside the component. The text at the end of a list item stays
    beside the main lines. The text of the states stays centred, line by
    line, and the button sits under it.
-8. An empty state that fits is centred in the height it is given. An
-   error state with long words in a space 120 dp tall scrolls, so its
-   button can be scrolled to. In a column that scrolls itself, a state
-   takes the height of its content, and the column's scroll reaches its
-   button.
+8. An empty state that fits is centred in the height it is given, and
+   offers no scroll, so TalkBack and a screen that scrolls around it do
+   not take it for a list. An error state with long words in a space
+   120 dp tall scrolls, so its button can be scrolled to. When its words
+   change after they were scrolled, the new words start at their top. In
+   a column that scrolls itself, a state takes the height of its
+   content: the column's scroll reaches its button, and the state's own
+   scroll does not move. Given a least height there, with
+   `Modifier.heightIn(min = …)`, a state takes that height, also when it
+   is taller than the column, and its words are centred in it.
 
 `ShkRowEdgeTest` checks the [Rows](#rows) rule at font scale 1.0 and 2.0,
 in a space with a margin around it, as on a screen. The text of a list
