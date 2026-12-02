@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -407,6 +408,22 @@ class ShkContentComponentsTest(private val fontScale: Float) {
             .fetchSemanticsNodes()
             .map { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() }
         assertEquals("the column's scroll moves, the state's does not", 1, ranges.count { it > 0f })
+    }
+
+    @Test
+    fun aStateWithALeastHeightInAColumnThatScrollsItselfTakesThatHeight() {
+        show {
+            Column(Modifier.width(NARROW_WIDTH).height(SHORT_HEIGHT).verticalScroll(rememberScrollState())) {
+                ShkEmptyState(title = TITLE, modifier = Modifier.heightIn(min = TALL_HEIGHT).testTag(TARGET))
+            }
+        }
+
+        // The state is taller than the column, so its size and place are read unclipped.
+        val state = compose.onNodeWithTag(TARGET).assertHeightIsEqualTo(TALL_HEIGHT).fetchSemanticsNode()
+        val title = textNode(TITLE)
+        val stateCentre = state.positionInRoot.y + state.size.height / 2f
+        val titleCentre = title.positionInRoot.y + title.size.height / 2f
+        assertEquals("the title should be centred in the least height", stateCentre, titleCentre, 2f * compose.density.density)
     }
 
     /** How far the one part that scrolls down has scrolled. */

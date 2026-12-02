@@ -206,14 +206,15 @@ private fun StateMessage(
 /**
  * In a list or a screen that scrolls itself, the height given has no
  * end, and a scroll inside it cannot be measured. There, this gives what
- * follows the height of its own content, so the state's scroll has
- * nothing to do. Elsewhere it changes nothing.
+ * follows the height of its own content, or the least height it is given
+ * if that is more, so the state's scroll has nothing to do. Elsewhere it
+ * changes nothing.
  */
 private fun Modifier.heightOfContentWhenUnbounded(): Modifier = layout { measurable, constraints ->
     val bounded = if (constraints.hasBoundedHeight) {
         constraints
     } else {
-        constraints.copy(maxHeight = measurable.maxIntrinsicHeight(constraints.maxWidth))
+        constraints.copy(maxHeight = maxOf(constraints.minHeight, measurable.maxIntrinsicHeight(constraints.maxWidth)))
     }
     val placeable = measurable.measure(bounded)
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
