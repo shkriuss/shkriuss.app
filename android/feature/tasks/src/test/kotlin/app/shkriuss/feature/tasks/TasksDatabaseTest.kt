@@ -6,7 +6,6 @@ import androidx.sqlite.execSQL
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.data.ChangeCounter
 import app.shkriuss.core.data.RecordFields
-import app.shkriuss.core.data.systemSqliteDatabaseBuilder
 import app.shkriuss.core.sync.SyncTables
 import app.shkriuss.core.testing.MigrationTestRule
 import app.shkriuss.core.testing.changeNumberProblems
@@ -28,7 +27,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class TasksDatabaseTest {
     @get:Rule
-    val migrations = MigrationTestRule(InstrumentationRegistry.getInstrumentation(), TasksDatabase::class)
+    val migrations = MigrationTestRule(InstrumentationRegistry.getInstrumentation(), TasksDatabase::class, TasksDatabase.FILE_NAME)
 
     @Test
     fun from1To2KeepsEveryRecordItsRecordFieldsItsChangeNumberAndTheCounter() {
@@ -59,13 +58,14 @@ class TasksDatabaseTest {
         assertEquals(SyncTables.NAMES.associateWith { 0L }, counts)
     }
 
+    /**
+     * The old `tasks.db`, opened by Tasks' own [TasksDatabase.open], as after an
+     * update: it fails if Tasks stops registering a step.
+     */
     @Test
     fun tasksOpensTheMigratedDatabase() {
         migrations.createDatabase(1).use(::insertVersion1Rows)
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val database = systemSqliteDatabaseBuilder<TasksDatabase>(context, migrations.databaseName)
-            .addMigrations(*TasksMigrations.All.toTypedArray())
-            .build()
+        val database = TasksDatabase.open(context)
         try {
             assertEquals(listOf(HOME), runBlocking { database.lists().all() }.map { it.record.id })
             assertEquals(listOf(PILLS, BANK), runBlocking { database.tasks().all() }.map { it.record.id }.sorted())

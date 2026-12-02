@@ -28,7 +28,8 @@ Tasks needs Android 15 or newer.
 2. Tap **Add a task** to make your first one.
 
 Tasks asks for your recovery key only when something needs it: a
-backup, a restore or the app lock ([Your recovery key](recovery-key.md)).
+backup, a restore, the app lock or sync
+([Your recovery key](recovery-key.md)).
 
 Tasks has three places, in a bar along the bottom of the screen:
 **Today**, **Lists** and **Settings**. On a tablet, or a phone on its
