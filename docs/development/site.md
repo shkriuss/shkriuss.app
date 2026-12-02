@@ -125,9 +125,9 @@ What they check:
    - Any other fingerprint in a page's text is the current one, or one
      listed under "Previous certificates" in `fingerprints.md`. Anything
      there that looks like a fingerprint, 8 pairs or more, must be 32
-     pairs of upper-case hex digits. After a
-     key rotation the verify page lists those
-     ([ADR 0037](../adr/0037-signing-key-rotation.md), point 8). A
+     pairs of upper-case hex digits. [ADR 0037](../adr/0037-signing-key-rotation.md),
+     point 8, has the verify page list them after a rotation. The
+     generator does not do it yet, and rule 5 does not require it. A
      previous fingerprint is never accepted in a box.
    - A fingerprint counts wherever it stands, also right after a colon or
      a letter: the check takes the known fingerprints out of the text, and
@@ -176,6 +176,16 @@ How they read the files:
    CR LF is decoded as a browser decodes it.
 7. For rule 5, a page's text is read as a browser shows it: tags such as
    `<wbr>` left out, and character references decoded.
+8. Known limits. The check reads the HTML, not the style sheet, and it
+   does not build the page as a browser does. So these can still hide or
+   join a fingerprint and pass:
+   - a style sheet rule such as `display: none` on a class;
+   - a table cell that a browser closes by itself, as in `<td><td>`;
+   - a head that a browser closes at the first element of the body,
+     when `</head>` and `<body>` are left out.
+
+   The generator writes none of them. A change to the generator or to
+   `site/style.css` that leans on one is caught only in review.
 
 ### The self-test
 
