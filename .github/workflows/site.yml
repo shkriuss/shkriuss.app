@@ -1278,7 +1278,10 @@ jobs:
           fetch() {
             local status="" got=""
             for _ in $(seq 1 20); do
+              : > "$response"
               status="$(curl -sS --max-time 30 -A "$agent" -o "$body" -D "$response" -w '%{http_code}' "$1" || true)"
+              # Every answer sets no cookie, also one that is then asked for again.
+              check_cookie "$1"
               got="$(sha256sum "$body" 2> /dev/null | cut -d ' ' -f 1)"
               if [ "$status" = "$2" ] && [ "$got" = "$3" ]; then return 0; fi
               sleep 6
@@ -1309,10 +1312,12 @@ jobs:
               exit 1
             fi
           done
+          # Called by fetch after each answer. Names each address once.
           check_cookie() {
-            if sets_cookie "$response"; then
+            if sets_cookie "$response" && [ "${cookie_seen:-}" != "$1" ]; then
               echo "::error::$1 sets a cookie. The site sets none (docs/development/site.md#security-headers)."
               failed=1
+              cookie_seen="$1"
             fi
           }
           check_headers() {
@@ -1336,16 +1341,14 @@ jobs:
               if [ "$path" = /404.html ] || [ "$path" = /_headers ]; then continue; fi
               fetch "$1$path" 200 "$(sha256sum "$site/$file" | cut -d ' ' -f 1)"
               check_headers "$1$path" error
-              check_cookie "$1$path"
               checked=$((checked + 1))
             done < <(cd "$site" && find . -type f -print0 | LC_ALL=C sort -z)
             # Unknown addresses get 404.html with the status 404. Its
             # headers are only warned about: Cloudflare's documentation
             # does not say whether _headers applies to this answer. A
-            # cookie fails it all the same.
+            # cookie fails it all the same (fetch checks every answer).
             fetch "$1/no-such-page/" 404 "$(sha256sum "$site/404.html" | cut -d ' ' -f 1)"
             check_headers "$1/no-such-page/" warning
-            check_cookie "$1/no-such-page/"
             echo "$1: $checked files checked."
           }
 

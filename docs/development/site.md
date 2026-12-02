@@ -226,8 +226,8 @@ has each header once, with exactly the value below. For an address that
 does not exist, it only warns.
 
 Every answer fails if it sets a cookie (`Set-Cookie`), also the answer
-for an address that does not exist. That rule tests itself first, on
-sample answers.
+for an address that does not exist, and every answer before the one
+with the uploaded file. That rule tests itself first, on sample answers.
 
 | Header | Value | Why |
 |---|---|---|
