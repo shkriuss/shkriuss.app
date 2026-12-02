@@ -64,10 +64,12 @@ internal fun TodayContent(model: TodayViewModel, form: TaskFormViewModel, notifi
                 NotificationLineRow(line, notifications, Modifier.padding(bottom = ShkSpacing.Small))
             }
         }
+        // A state ends above the floating button, so that its words, scrolled to, are not under it.
+        val stateSpace = Modifier.weight(1f).padding(bottom = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large)
         when {
             !screen.loaded -> Unit
-            screen.failed -> ShkErrorState(title = stringResource(R.string.tasks_could_not_open), modifier = Modifier.weight(1f))
-            screen.isEmpty -> ShkEmptyState(title = stringResource(R.string.tasks_nothing_due_today), modifier = Modifier.weight(1f))
+            screen.failed -> ShkErrorState(title = stringResource(R.string.tasks_could_not_open), modifier = stateSpace)
+            screen.isEmpty -> ShkEmptyState(title = stringResource(R.string.tasks_nothing_due_today), modifier = stateSpace)
             else -> {
                 val room = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large
                 val overdue = stringResource(R.string.tasks_overdue)

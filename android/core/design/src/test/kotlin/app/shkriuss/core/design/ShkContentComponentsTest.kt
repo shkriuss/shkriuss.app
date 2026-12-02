@@ -1,8 +1,12 @@
 package app.shkriuss.core.design
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,14 +32,19 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -331,6 +340,96 @@ class ShkContentComponentsTest(private val fontScale: Float) {
         }
     }
 
+    @Test
+    fun aStateTallerThanItsSpaceScrollsSoItsWordsAndButtonCanBeReached() {
+        show {
+            Column(Modifier.width(NARROW_WIDTH).height(SHORT_HEIGHT)) {
+                ShkErrorState(
+                    title = LONG_TITLE,
+                    body = LONG_BODY,
+                    action = SAMPLE_ACTION,
+                    modifier = Modifier.weight(1f).testTag(TARGET),
+                )
+            }
+        }
+        val space = bounds(TARGET)
+
+        compose.onNode(hasClickAction()).performScrollTo().assertIsDisplayed()
+
+        val button = compose.onNode(hasClickAction()).fetchSemanticsNode().boundsInRoot
+        assertTrue("the button, scrolled to, should be inside the state's space $space", space.containsOrTouches(button))
+    }
+
+    @Test
+    fun newWordsStartAtTheirTopAfterTheWordsBeforeWereScrolled() {
+        var title by mutableStateOf(LONG_TITLE)
+        show {
+            Column(Modifier.width(NARROW_WIDTH).height(SHORT_HEIGHT)) {
+                ShkErrorState(title = title, body = LONG_BODY, action = SAMPLE_ACTION, modifier = Modifier.weight(1f))
+            }
+        }
+        compose.onNode(hasClickAction()).performScrollTo()
+        assertTrue("the first words should have scrolled", stateScroll() > 0f)
+
+        compose.runOnIdle { title = OTHER_LONG_TITLE }
+
+        compose.waitForIdle()
+        assertEquals("the new words should start at their top", 0f, stateScroll(), 0f)
+    }
+
+    @Test
+    fun aStateThatFitsIsCentredInTheHeightItIsGiven() {
+        show {
+            Column(Modifier.width(NARROW_WIDTH).height(TALL_HEIGHT)) {
+                ShkEmptyState(title = TITLE, modifier = Modifier.weight(1f).testTag(TARGET))
+            }
+        }
+
+        val space = bounds(TARGET)
+        val title = textNode(TITLE).boundsInRoot
+        assertEquals("the state should fill its space", TALL_HEIGHT.value, (space.height / compose.density.density), 1f)
+        assertEquals("the title should be centred in the space", space.center.y, title.center.y, 2f * compose.density.density)
+        // With nothing to scroll, the state offers no scroll, so TalkBack and a screen that scrolls around it do not take it for a list.
+        compose.onAllNodes(hasScrollAction()).assertCountEquals(0)
+    }
+
+    @Test
+    fun aStateInAColumnThatScrollsItselfLaysOutWithoutAScrollOfItsOwn() {
+        show {
+            Column(Modifier.width(NARROW_WIDTH).height(SHORT_HEIGHT).verticalScroll(rememberScrollState()).testTag(TARGET)) {
+                ShkEmptyState(title = LONG_TITLE, body = LONG_BODY, action = SAMPLE_ACTION)
+            }
+        }
+
+        // The state takes the height of its content, so its own scroll has nothing to move, and a swipe moves the column to the button.
+        compose.onNodeWithTag(TARGET).performTouchInput { repeat(SWIPES_TO_THE_END) { swipeUp() } }
+        compose.onNode(hasClickAction()).assertIsDisplayed()
+        val ranges = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .fetchSemanticsNodes()
+            .map { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() }
+        assertEquals("the column's scroll moves, the state's does not", 1, ranges.count { it > 0f })
+    }
+
+    @Test
+    fun aStateWithALeastHeightInAColumnThatScrollsItselfTakesThatHeight() {
+        show {
+            Column(Modifier.width(NARROW_WIDTH).height(SHORT_HEIGHT).verticalScroll(rememberScrollState())) {
+                ShkEmptyState(title = TITLE, modifier = Modifier.heightIn(min = TALL_HEIGHT).testTag(TARGET))
+            }
+        }
+
+        // The state is taller than the column, so its size and place are read unclipped.
+        val state = compose.onNodeWithTag(TARGET).assertHeightIsEqualTo(TALL_HEIGHT).fetchSemanticsNode()
+        val title = textNode(TITLE)
+        val stateCentre = state.positionInRoot.y + state.size.height / 2f
+        val titleCentre = title.positionInRoot.y + title.size.height / 2f
+        assertEquals("the title should be centred in the least height", stateCentre, titleCentre, 2f * compose.density.density)
+    }
+
+    /** How far the one part that scrolls down has scrolled. */
+    private fun stateScroll(): Float = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+
     /** Draws [content] in the theme. A test calls it once. */
     private fun show(content: @Composable () -> Unit) {
         compose.setContent { ShkTheme { content() } }
@@ -405,11 +504,21 @@ class ShkContentComponentsTest(private val fontScale: Float) {
         private const val NO_RESULTS = "No results"
         private const val NO_RESULTS_BODY = "Try other words."
         private const val LONG_TITLE = "Could not open the backup you chose"
+        private const val OTHER_LONG_TITLE = "Could not read the backup you picked"
         private const val LONG_BODY = "The file is damaged, or it is not a backup made by this app."
         private const val LONG_LOADING = "Reading your notes from the backup. This can take a minute."
 
         /** Narrower than any phone, so long text wraps at every font scale. */
         private val NARROW_WIDTH = 200.dp
+
+        /** Shorter than a state with long words and a button, at every font scale. */
+        private val SHORT_HEIGHT = 120.dp
+
+        /** Taller than a state with a short title, at every font scale. */
+        private val TALL_HEIGHT = 600.dp
+
+        /** Swipes up over a [SHORT_HEIGHT] column that bring a state with long words to its end, at every font scale. */
+        private const val SWIPES_TO_THE_END = 6
 
         /** The button of the sample states. It does nothing. */
         private val SAMPLE_ACTION = ShkStateAction(text = ACTION, onClick = {})

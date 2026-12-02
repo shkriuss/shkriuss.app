@@ -139,6 +139,25 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("NotesNoMatch", config)
     }
 
+    /**
+     * A search of about 300 characters that matches nothing: at font
+     * scale 2.0 its words are taller than the space under the search
+     * field, so the state scrolls, and it ends above **New note**.
+     * The state is the part to go down, as on a tablet the navigation
+     * rail scrolls too. Where the state fits, it has no scroll, and the
+     * screen is captured once.
+     */
+    @Test
+    fun aSearchWithALongQueryAndNoMatch() {
+        seedNotes()
+        start()
+        search(LONG_QUERY)
+        val noMatch = words(R.string.notes_no_match, LONG_QUERY)
+        compose.waitForText(noMatch)
+        val state = hasScrollAction() and hasAnyDescendant(hasText(noMatch))
+        compose.captureWholeScreen("NotesNoMatchLong", config, state.takeIf { compose.onAllNodes(it).fetchSemanticsNodes().isNotEmpty() })
+    }
+
     /** What the list shows when the database cannot be read. */
     @Test
     fun theListWhenTheDatabaseCannotBeRead() {
@@ -1150,3 +1169,9 @@ private fun androidx.compose.ui.test.junit4.ComposeTestRule.textTooLong(): Strin
 private fun androidx.compose.ui.test.junit4.ComposeTestRule.titleTooLong(): String =
     androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
         .resources.getQuantityString(R.plurals.notes_title_too_long, 200, "200")
+
+/** A search of about 300 characters, longer than anything the seeded notes hold. */
+private const val LONG_QUERY =
+    "the receipt for the new washing machine from the shop on the corner of the market square, " +
+        "with the date it was bought, the name of the seller, the number of the guarantee and the phone number " +
+        "to call when the drum stops turning or the door will not open again after a long wash"

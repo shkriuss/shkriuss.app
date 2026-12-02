@@ -25,7 +25,8 @@ Water needs Android 15 or newer.
    500 ml. Reminders are off. Change any of them in **Settings**.
 
 Water asks for your recovery key only when something needs it: a
-backup, a restore or the app lock ([Your recovery key](recovery-key.md)).
+backup, a restore, the app lock or sync
+([Your recovery key](recovery-key.md)).
 
 Water has three places, in a bar along the bottom of the screen:
 **Today**, **History** and **Settings**. On a tablet, or a phone on its

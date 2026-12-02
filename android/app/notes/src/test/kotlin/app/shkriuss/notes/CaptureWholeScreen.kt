@@ -21,14 +21,17 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
  *
  * [scroller] picks the part to go down when a screen has more than one
  * that scrolls, such as a list beside the navigation rail of a tablet,
- * which scrolls too at font scale 2.0.
+ * which scrolls too at font scale 2.0. Only a part that scrolls down
+ * counts: a one-line field that scrolls sideways, as with a long search,
+ * does not.
  *
  * The first image is `<name>_<config>.png`. If the screen scrolls, it
  * scrolls down by one window less an overlap and captures
  * `<name>_<config>_part2.png`, and so on to the end.
  */
 fun ComposeTestRule.captureWholeScreen(name: String, config: ScreenshotConfig, scroller: SemanticsMatcher? = null) {
-    val outermost = hasScrollAction() and !hasAnyAncestor(hasScrollAction())
+    val scrollsDown = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+    val outermost = scrollsDown and !hasAnyAncestor(scrollsDown)
     var part = 1
     onRoot().captureRoboImage(path(name, config, part))
     val chosen = scroller ?: outermost.takeIf { onAllNodes(it).fetchSemanticsNodes().size == 1 } ?: return

@@ -25,23 +25,24 @@ import org.junit.runners.model.Statement
  * In a Robolectric test:
  * ```
  * @get:Rule
- * val migrations = MigrationTestRule(InstrumentationRegistry.getInstrumentation(), NoteDatabase::class)
+ * val migrations = MigrationTestRule(InstrumentationRegistry.getInstrumentation(), NoteDatabase::class, NoteDatabase.FILE_NAME)
  * ```
  * Each test starts and ends with no database file.
  */
 class MigrationTestRule(
     private val instrumentation: Instrumentation,
     private val databaseClass: KClass<out RoomDatabase>,
-) : TestRule {
     /**
-     * The name of the database file in the app's database folder. A test
-     * can open it with Room after a migration, as the app would.
+     * The name of the database file in the app's database folder. An app's
+     * test passes the app's own file name, so that after [createDatabase]
+     * it can open the old file with the app's own `open`, as an update
+     * does. That fails if the app stops registering a step.
      */
-    val databaseName: String = FILE_NAME
-
+    val databaseName: String = FILE_NAME,
+) : TestRule {
     private val helper = MigrationTestHelper(
         instrumentation = instrumentation,
-        file = instrumentation.targetContext.getDatabasePath(FILE_NAME),
+        file = instrumentation.targetContext.getDatabasePath(databaseName),
         driver = AndroidSQLiteDriver(),
         databaseClass = databaseClass,
     )
@@ -120,10 +121,11 @@ class MigrationTestRule(
     }
 
     private fun deleteDatabaseFile() {
-        instrumentation.targetContext.deleteDatabase(FILE_NAME)
+        instrumentation.targetContext.deleteDatabase(databaseName)
     }
 
     internal companion object {
+        /** The file of a test with no app, such as `core/data`'s sample. */
         private const val FILE_NAME = "migration-test.db"
         private const val SCHEMA_SUFFIX = ".json"
 

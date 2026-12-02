@@ -19,7 +19,8 @@ Not released yet.
     says where it stands, with **Compare everything**;
   - **Devices**: the devices that are in, **Add a device**, which shows
     a code for ten minutes, **Rename**, **Remove** and **Leave the
-    server**;
+    server**. When the list cannot be read, **Try again** can be
+    scrolled to at any font size, and stays clear of **Add a device**;
   - **Settings**: **Files on mobile data**, the server, **Close the
     server**, the version and **Licences**.
 - The screens that show a code block screenshots, and the buttons that

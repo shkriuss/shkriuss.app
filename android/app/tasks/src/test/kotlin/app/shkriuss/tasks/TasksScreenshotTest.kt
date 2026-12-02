@@ -2,6 +2,7 @@ package app.shkriuss.tasks
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.room3.executeSQL
@@ -49,6 +51,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -450,6 +453,29 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         openList("Errands")
         compose.waitForText(words(R.string.tasks_list_empty_title))
         compose.captureWholeScreen("ListEmpty", config, LISTS.takeIf { config.device == ScreenshotConfig.Device.Tablet })
+    }
+
+    /**
+     * In a window too short for an empty list at font scale 2.0, its
+     * words, scrolled to their end, stay above **Add a task**. No
+     * screenshot: it checks where the words end.
+     */
+    @Test
+    fun anEmptyListEndsAboveTheButtonInAShortWindow() {
+        RuntimeEnvironment.setQualifiers("+h320dp")
+        start()
+        openList(words(R.string.tasks_inbox))
+        val title = words(R.string.tasks_list_empty_title)
+        compose.waitForText(title)
+
+        val scroll = hasScrollAction() and hasAnyDescendant(hasText(title))
+        if (compose.onAllNodes(scroll).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNode(scroll).performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> scrollBy(0f, TO_THE_END) }
+        }
+
+        val end = compose.onNode(hasText(words(R.string.tasks_list_empty_body)), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val button = compose.onNode(hasContentDescription(words(R.string.tasks_add)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        assertTrue("the end of the words, $end, is under the button, $button", end.bottom <= button.top)
     }
 
     /** The menu of a list with done tasks: Rename, Delete list and Delete done tasks. */
@@ -1017,3 +1043,6 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         fun configs(): List<ScreenshotConfig> = ScreenshotConfig.all()
     }
 }
+
+/** More than any state scrolls: a scroll by this goes to its end. */
+private const val TO_THE_END = 100_000f

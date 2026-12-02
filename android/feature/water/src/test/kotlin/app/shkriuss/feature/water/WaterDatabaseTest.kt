@@ -3,18 +3,24 @@ package app.shkriuss.feature.water
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import androidx.test.platform.app.InstrumentationRegistry
+import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.ChangeCounter
 import app.shkriuss.core.data.RecordFields
-import app.shkriuss.core.data.systemSqliteDatabaseBuilder
+import app.shkriuss.core.sync.SyncClient
+import app.shkriuss.core.sync.SyncKeys
 import app.shkriuss.core.sync.SyncTables
 import app.shkriuss.core.testing.MigrationTestRule
+import app.shkriuss.core.testing.TestClock
+import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.changeNumberProblems
 import app.shkriuss.feature.water.data.WaterDatabase
 import app.shkriuss.feature.water.data.WaterMigrations
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
@@ -27,7 +33,10 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class WaterDatabaseTest {
     @get:Rule
-    val migrations = MigrationTestRule(InstrumentationRegistry.getInstrumentation(), WaterDatabase::class)
+    val migrations = MigrationTestRule(InstrumentationRegistry.getInstrumentation(), WaterDatabase::class, WaterDatabase.FILE_NAME)
+
+    @get:Rule
+    val temporary = TemporaryFolder()
 
     @Test
     fun from1To2KeepsEveryRecordItsRecordFieldsItsChangeNumberAndTheCounter() {
@@ -59,16 +68,26 @@ class WaterDatabaseTest {
         assertEquals(SyncTables.NAMES.associateWith { 0L }, counts)
     }
 
+    /**
+     * The old `water.db`, opened by Water's own [WaterDatabase.open], as
+     * after an update: it fails if Water stops registering a step.
+     */
     @Test
     fun waterOpensTheMigratedDatabaseAndSyncIsOffThere() {
         migrations.createDatabase(1).use(::insertVersion1Rows)
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val database = systemSqliteDatabaseBuilder<WaterDatabase>(context, migrations.databaseName)
-            .addMigrations(*WaterMigrations.All.toTypedArray())
-            .build()
+        val database = WaterDatabase.open(context)
         try {
             val drinks = runBlocking { database.intake().all() }
             assertEquals(listOf(DRINK, DELETED_DRINK), drinks.map { it.record.id })
+            val clock = TestClock(NOW)
+            val sync = SyncClient(
+                database,
+                WaterSyncContent(database, clock, TestIdSource()) {},
+                SyncKeys.ofSealer(SoftwareKeysApp(temporary.newFolder(), WaterServices.APP_NAME).crypto.records),
+                clock,
+                temporary.newFolder(),
+            )
+            assertFalse("Sync is off after the update", runBlocking { sync.isOn() })
         } finally {
             database.close()
         }
@@ -134,5 +153,6 @@ class WaterDatabaseTest {
         const val DELETED_DRINK = "22222222-2222-4222-8222-000000000002"
         const val GOAL = "22222222-2222-4222-8222-000000000003"
         const val SETTINGS = "22222222-2222-4222-8222-000000000004"
+        const val NOW = 1_700_000_000_000
     }
 }
