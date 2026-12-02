@@ -361,6 +361,27 @@ class ShkContentComponentsTest(private val fontScale: Float) {
     }
 
     @Test
+    fun aLoadingStateTallerThanItsSpaceScrollsToItsLastLineAsOneItem() {
+        show {
+            Column(Modifier.width(NARROW_WIDTH).height(SHORT_HEIGHT)) {
+                ShkLoadingState(text = LONG_LOADING, modifier = Modifier.weight(1f).testTag(TARGET))
+            }
+        }
+        val space = bounds(TARGET)
+
+        compose.onNodeWithTag(TARGET).performTouchInput { repeat(SWIPES_TO_THE_END) { swipeUp() } }
+
+        val words = textNode(LONG_LOADING)
+        assertWrapsUncutInside(words, space)
+        val lastLine = words.positionInRoot.y + words.size.height
+        assertEquals("the last line of the words, scrolled to, should show whole", lastLine, words.boundsInRoot.bottom, 1f)
+        // While it scrolls, TalkBack still reads the words and "in progress" as one item, and announces them once.
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).assertCountEquals(1)
+        compose.onNode(hasText(LONG_LOADING)).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion), useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    @Test
     fun newWordsStartAtTheirTopAfterTheWordsBeforeWereScrolled() {
         var title by mutableStateOf(LONG_TITLE)
         show {
