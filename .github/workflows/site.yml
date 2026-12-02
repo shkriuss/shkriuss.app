@@ -296,9 +296,21 @@ jobs:
                   super().__init__(convert_charrefs=False)
                   self.path = path
                   self.problems = []
+                  self.in_head = False
 
               def handle_starttag(self, tag, attrs):
                   self.problems += element_problems(self.path, tag, attrs)
+                  if tag == "head":
+                      self.in_head = True
+                  elif tag == "body":
+                      self.in_head = False
+                  elif tag == "title" and not self.in_head:
+                      # A browser hides it, but its text is in what the checks read.
+                      self.problems.append("a <title> outside <head>, which a browser does not show")
+
+              def handle_endtag(self, tag):
+                  if tag == "head":
+                      self.in_head = False
 
               def handle_startendtag(self, tag, attrs):
                   self.problems += element_problems(self.path, tag, attrs)
@@ -419,16 +431,25 @@ jobs:
               return fingerprint, previous, packages, [f"{FINGERPRINTS}: {problem}" for problem in problems]
 
 
+          # Inside a box, only these. Any other tag can make a browser show
+          # something else than the text: </br> breaks the line, and a <title>
+          # hides its text.
+          BOX_TAGS = ("code", "wbr")
+
+
           class Text(html.parser.HTMLParser):
-              """A page's text, and the text of each <pre> on its own."""
+              """A page's text, the text of each <pre> on its own, and the tags a <pre> must not hold."""
 
               def __init__(self):
                   super().__init__(convert_charrefs=True)
                   self.text = []
                   self.boxes = []
                   self.depth = 0
+                  self.strange = []
 
               def handle_starttag(self, tag, attrs):
+                  if self.depth and tag not in BOX_TAGS:
+                      self.strange.append(f"<{tag}>")
                   if tag == "pre":
                       if self.depth == 0:
                           self.boxes.append([])
@@ -439,6 +460,8 @@ jobs:
                   self.handle_starttag(tag, attrs)
 
               def handle_endtag(self, tag):
+                  if self.depth and tag not in BOX_TAGS + ("pre",):
+                      self.strange.append(f"</{tag}>")
                   if tag == "pre" and self.depth:
                       self.depth -= 1
 
@@ -456,6 +479,7 @@ jobs:
                   reader = Text()
                   reader.feed(text)
                   reader.close()
+                  problems += [f"{path}: the tag {tag} inside a <pre>. A <pre> holds only text, <code> and <wbr>" for tag in reader.strange]
                   # Each known fingerprint is taken out first, unless a pair stands
                   # right before or after it. What still reads as one, at least 32
                   # pairs, is another. The "56:" of "SHA-256:" is no pair: it is
@@ -779,6 +803,16 @@ jobs:
               html_sample("a previous fingerprint with a pair before it", BODY, f"<p>Old: AB:<wbr>{shown(PREVIOUS_KEY)}</p>\n" + BODY,
                           [not_current(f"AB:{PREVIOUS_KEY}")]),
               html_sample("a previous fingerprint in a box", BODY, box(NOTES, PREVIOUS_KEY) + BODY, [bad_box(f"{NOTES}\n{PREVIOUS_KEY}\n")]),
+              html_sample("a line break written as </br> inside a box", BODY, f"<pre><code>app.shkriuss.</br>water\n{shown(KEY)}\n</code></pre>\n" + BODY,
+                          ["the tag </br> inside a <pre>. A <pre> holds only text, <code> and <wbr>"]),
+              html_sample("a <title> that hides part of a box", BODY,
+                          f"<pre><code>app.shkriuss.<title>water</title>\n{shown(KEY)}\n</code></pre>\n" + BODY,
+                          ["the tag <title> inside a <pre>. A <pre> holds only text, <code> and <wbr>",
+                           "the tag </title> inside a <pre>. A <pre> holds only text, <code> and <wbr>",
+                           "a <title> outside <head>, which a browser does not show"]),
+              html_sample("a <title> that splits another fingerprint in the text", BODY,
+                          f"<p>{OTHER_KEY[:5]}<title>x</title>{OTHER_KEY[5:]}</p>\n" + BODY,
+                          ["a <title> outside <head>, which a browser does not show"]),
               html_sample("a box behind a self-closing <pre/>", BODY, f"<pre/><code>app.shkriuss.other\n{shown(KEY)}\n</code></pre>\n" + BODY,
                           ["the tag <pre/>, which a browser reads as <pre>. Only a void element such as <wbr> may close itself",
                            bad_box(f"app.shkriuss.other\n{KEY}\n")]),

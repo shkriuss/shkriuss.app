@@ -155,13 +155,17 @@ How they read the files:
    element that is not void. A browser ignores that slash, so what
    follows is inside the element. The generator writes none of them.
    For rule 5, a `<pre/>` still opens a box, as in a browser.
-4. The icon is parsed as XML. It may have no DOCTYPE, so no entities, no
+4. A `<pre>` holds only text, `<code>` and `<wbr>`. Any other tag in it
+   could make a browser show something else than the text the check
+   reads: `</br>` breaks the line, and a `<title>` hides its text. A
+   `<title>` stands only in `<head>`, for the same reason.
+5. The icon is parsed as XML. It may have no DOCTYPE, so no entities, no
    processing instruction, such as `<?xml-stylesheet?>`, and no comment.
-5. The style sheet is checked as written, and again with its CSS escapes
+6. The style sheet is checked as written, and again with its CSS escapes
    decoded, so `u\72l(` counts as `url(`. As in CSS, CR LF, CR and a
    form feed are first read as one line break, so an escape followed by
    CR LF is decoded as a browser decodes it.
-6. For rule 5, a page's text is read as a browser shows it: tags such as
+7. For rule 5, a page's text is read as a browser shows it: tags such as
    `<wbr>` left out, and character references decoded.
 
 ### The self-test
