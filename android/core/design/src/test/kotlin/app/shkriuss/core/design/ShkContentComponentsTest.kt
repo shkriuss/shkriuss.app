@@ -359,6 +359,23 @@ class ShkContentComponentsTest(private val fontScale: Float) {
     }
 
     @Test
+    fun newWordsStartAtTheirTopAfterTheWordsBeforeWereScrolled() {
+        var title by mutableStateOf(LONG_TITLE)
+        show {
+            Column(Modifier.width(NARROW_WIDTH).height(SHORT_HEIGHT)) {
+                ShkErrorState(title = title, body = LONG_BODY, action = SAMPLE_ACTION, modifier = Modifier.weight(1f))
+            }
+        }
+        compose.onNode(hasClickAction()).performScrollTo()
+        assertTrue("the first words should have scrolled", stateScroll() > 0f)
+
+        compose.runOnIdle { title = OTHER_LONG_TITLE }
+
+        compose.waitForIdle()
+        assertEquals("the new words should start at their top", 0f, stateScroll(), 0f)
+    }
+
+    @Test
     fun aStateThatFitsIsCentredInTheHeightItIsGiven() {
         show {
             Column(Modifier.width(NARROW_WIDTH).height(TALL_HEIGHT)) {
@@ -388,6 +405,10 @@ class ShkContentComponentsTest(private val fontScale: Float) {
             .map { it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue() }
         assertEquals("the column's scroll moves, the state's does not", 1, ranges.count { it > 0f })
     }
+
+    /** How far the one part that scrolls down has scrolled. */
+    private fun stateScroll(): Float = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+        .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
 
     /** Draws [content] in the theme. A test calls it once. */
     private fun show(content: @Composable () -> Unit) {
@@ -463,6 +484,7 @@ class ShkContentComponentsTest(private val fontScale: Float) {
         private const val NO_RESULTS = "No results"
         private const val NO_RESULTS_BODY = "Try other words."
         private const val LONG_TITLE = "Could not open the backup you chose"
+        private const val OTHER_LONG_TITLE = "Could not read the backup you picked"
         private const val LONG_BODY = "The file is damaged, or it is not a backup made by this app."
         private const val LONG_LOADING = "Reading your notes from the backup. This can take a minute."
 

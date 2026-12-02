@@ -9,7 +9,9 @@ year. Its specification is
 
 - An empty or an error state that is taller than its space, as with long
   words at font scale 2.0 in a short window, now scrolls, so all of its
-  words and its button can be reached. Before, it was cut off.
+  words and its button can be reached. Before, it was cut off. On a
+  screen with a floating button, the state now ends above the button,
+  so its last words are never under it.
 - On the security screen, **Open** for the app that keeps the recovery
   key checks that app again when you tap it. If an app signed otherwise
   has taken its place since the screen showed it, nothing opens: such an

@@ -2,6 +2,7 @@ package app.shkriuss.reminders
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyDescendant
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ActivityScenario
@@ -32,11 +34,13 @@ import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import app.shkriuss.core.design.R as DesignR
@@ -84,6 +88,27 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
     fun upcomingEmpty() {
         start()
         compose.captureWholeScreen("UpcomingEmpty", config)
+    }
+
+    /**
+     * In a window too short for the empty Upcoming at font scale 2.0, its
+     * words, scrolled to their end, stay above **Add a reminder**. No
+     * screenshot: it checks where the words end.
+     */
+    @Test
+    fun theEmptyUpcomingEndsAboveTheButtonInAShortWindow() {
+        RuntimeEnvironment.setQualifiers("+h320dp")
+        start()
+
+        val title = words(R.string.reminders_upcoming_empty_title)
+        val scroll = hasScrollAction() and hasAnyDescendant(hasText(title))
+        if (compose.onAllNodes(scroll).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNode(scroll).performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> scrollBy(0f, TO_THE_END) }
+        }
+
+        val end = compose.onNode(hasText(words(R.string.reminders_upcoming_empty_body)), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val button = compose.onNode(hasContentDescription(words(R.string.reminders_add)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        assertTrue("the end of the words, $end, is under the button, $button", end.bottom <= button.top)
     }
 
     /** Every kind of row: due now, today, tomorrow, this year, another year, and a title that wraps. */
@@ -478,3 +503,6 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         fun configs(): List<ScreenshotConfig> = ScreenshotConfig.all()
     }
 }
+
+/** More than any state scrolls: a scroll by this goes to its end. */
+private const val TO_THE_END = 100_000f

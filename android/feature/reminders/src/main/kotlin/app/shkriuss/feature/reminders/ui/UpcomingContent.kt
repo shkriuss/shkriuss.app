@@ -75,7 +75,8 @@ internal fun UpcomingContent(
                 ShkEmptyState(
                     title = stringResource(R.string.reminders_upcoming_empty_title),
                     body = stringResource(R.string.reminders_upcoming_empty_body),
-                    modifier = Modifier.weight(1f),
+                    // It ends above the floating button, so that its words, scrolled to, are not under it.
+                    modifier = Modifier.weight(1f).padding(bottom = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large),
                 )
                 return@ShkScreen
             }

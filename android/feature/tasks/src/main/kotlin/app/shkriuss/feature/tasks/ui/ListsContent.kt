@@ -1,6 +1,7 @@
 package app.shkriuss.feature.tasks.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
@@ -134,7 +135,8 @@ private fun ListsPane(
     ) {
         when {
             !screen.loaded -> Unit
-            screen.failed -> ShkErrorState(title = stringResource(R.string.tasks_could_not_open), modifier = Modifier.weight(1f))
+            // It ends above the floating button, so that its words, scrolled to, are not under it.
+            screen.failed -> ShkErrorState(title = stringResource(R.string.tasks_could_not_open), modifier = Modifier.weight(1f).padding(bottom = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large))
             else -> {
                 val room = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large
                 val inbox = stringResource(R.string.tasks_inbox)
@@ -208,13 +210,15 @@ private fun ListPane(
         },
         snackbarHostState = snackbars,
     ) {
+        // A state ends above the floating button, so that its words, scrolled to, are not under it.
+        val stateSpace = Modifier.weight(1f).padding(bottom = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large)
         when {
             !screen.loaded -> Unit
-            screen.failed -> ShkErrorState(title = stringResource(R.string.tasks_could_not_open), modifier = Modifier.weight(1f))
+            screen.failed -> ShkErrorState(title = stringResource(R.string.tasks_could_not_open), modifier = stateSpace)
             screen.isEmpty -> ShkEmptyState(
                 title = stringResource(R.string.tasks_list_empty_title),
                 body = stringResource(R.string.tasks_list_empty_body),
-                modifier = Modifier.weight(1f),
+                modifier = stateSpace,
             )
             else -> {
                 val room = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large
