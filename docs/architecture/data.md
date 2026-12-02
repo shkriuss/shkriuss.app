@@ -469,13 +469,18 @@ numbers and the counter as they are. A new record table starts with the
    step anywhere in the chain.
    - It fails unless the committed versions run from 1 to the newest
      with no gap. The schema folder is named after the database class,
-     so after a rename the new folder holds only the newest version, and
-     the check would otherwise check nothing.
-   - Rename a database class only with its whole schema history: copy
-     the file of every older version into the new folder, and keep the
-     old folder. A released schema file is never changed or deleted
+     in the module that holds it. So after a rename, or a move to another
+     module, the new folder holds only the newest version, and the check
+     would otherwise check nothing.
+   - Rename a database class, or move it to another module, only with
+     its whole schema history: copy the file of every older version,
+     unchanged, into the new folder, and keep the old folder. A released
+     schema file is never changed or deleted
      ([Where schemas are kept](#where-schemas-are-kept), point 3), and
      `checkRoomSchemas` does not mind the old files.
+   - No check compares the copies with the released files. A copy from
+     the wrong version, or one changed later, would make the migration
+     tests start from a schema that no phone has.
 4. `checkNewestFollowsRecordConventions()` checks the newest schema
    against the record fields above.
 5. `changeNumberProblems(connection)` checks the stored change numbers:
@@ -516,10 +521,10 @@ a wrong migration and a missing step fail.
 |---|---|---|
 | `RecordWriterTest` | `core/data` | Stamping on create, update, delete and restore; deletes only mark; `updatedAt` moves forward when the clock is set back, stops at the last time a record can hold and never moves back; every write gets a new change number, across the tables of a database; a number is not used again after a purge; a failed write transaction rolls back, its numbers with it. For `takeFromBackup`: each of its three answers, the record fields kept, a change number only for a write, a deletion as an edit like any other, the same records taken twice, several calls that roll back together, and a time that no record can hold refused. For `wipe` and `sealFileKeyAgain`: the four record fields kept, `updatedAt` too, a new change number, the record fields the caller changes ignored, a deleted record sealed again, nothing written when there is nothing to do, and a wipe that does not change which edit wins in a restore. For a reserved ID: it comes from the writer's `IdSource`, a create stores the record under it, only an ID this writer reserved and that is not stored is taken, and a create that rolls back keeps the ID reserved. |
 | `ChangedSinceTest` | `core/data` | Paging reads every change once, in order, deleted records included; a clock set back hides no change; a write that commits while a reader is paging is read after it; the query plan uses the index. |
-| `SampleMigrationTest` | `core/data` | The example migration with its change numbers and counter, Room opening the migrated file and counting on, every version migrating to the newest, the record conventions, and that a wrong migration and a missing step fail. |
+| `SampleMigrationTest` | `core/data` | The example migration with its change numbers and counter, Room opening the migrated file and counting on, every version migrating to the newest, the record conventions, and that a wrong migration and a missing step fail, the missing step with Room's own message. |
 | `RecordConventionsTest` | `core/testing` | The conventions check passes a good database and names each problem; the change number check finds shared and too high numbers. |
 | `TestSourcesTest` | `core/testing` | `TestIdSource` gives valid UUIDs in order; `TestClock` moves only when told. |
-| `SchemaHistoryTest` | `core/testing` | A committed schema history passes only from version 1 to the newest with no gap. Only the newest version, a gap, a start after 1 and no files fail, and the message after a rename says to copy the older files and keep the old folder. |
+| `SchemaHistoryTest` | `core/testing` | The committed schema history, read from the file names as the migration tests read it, passes only from version 1 to the newest with no gap. Other files are left out. Only the newest version, a gap, a start after 1 and no schema files fail. After a rename or a move, the message says to copy the older files unchanged and keep the old folder, and that no check compares the copies. |
 
 All of them run in `./gradlew check`, on the JVM with Robolectric. Their
 SQLite is Robolectric's, not a phone's. None of them runs on an emulator

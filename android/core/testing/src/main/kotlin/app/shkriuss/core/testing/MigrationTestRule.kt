@@ -78,14 +78,11 @@ class MigrationTestRule(
     /**
      * The versions that have a committed schema file, oldest first. Fails
      * unless they run from 1 to the newest with no gap
-     * ([schemaHistoryProblem]).
+     * ([committedVersionsIn]).
      */
     fun committedVersions(): List<Int> {
         val folder = checkNotNull(databaseClass.qualifiedName)
-        val files = instrumentation.context.assets.list(folder).orEmpty()
-        val versions = files.mapNotNull { it.removeSuffix(SCHEMA_SUFFIX).toIntOrNull() }.sorted()
-        schemaHistoryProblem(folder, versions)?.let { throw IllegalStateException(it) }
-        return versions
+        return committedVersionsIn(folder, instrumentation.context.assets.list(folder))
     }
 
     /**
@@ -131,19 +128,28 @@ class MigrationTestRule(
         private const val SCHEMA_SUFFIX = ".json"
 
         /**
-         * What is wrong with the committed schema [versions] of [folder], or
-         * null if nothing is. They must run from 1 to the newest with no gap.
-         * The folder is named after the database class. So after the class
-         * is renamed, its new folder holds only the newest schema, and
-         * [checkEveryVersionMigratesToNewest] would check nothing.
+         * The schema versions among [files], the names in the committed
+         * schema folder [folder], oldest first. Fails unless they run from 1
+         * to the newest with no gap. The folder is the module's `schemas/`
+         * folder for the database class. So after the class is renamed or
+         * moved to another module, its new folder holds only the newest
+         * schema, and [checkEveryVersionMigratesToNewest] would check
+         * nothing.
          */
-        fun schemaHistoryProblem(folder: String, versions: List<Int>): String? = when {
+        fun committedVersionsIn(folder: String, files: Array<String>?): List<Int> {
+            val versions = files.orEmpty().mapNotNull { it.removeSuffix(SCHEMA_SUFFIX).toIntOrNull() }.sorted()
+            schemaHistoryProblem(folder, versions)?.let { throw IllegalStateException(it) }
+            return versions
+        }
+
+        private fun schemaHistoryProblem(folder: String, versions: List<Int>): String? = when {
             versions.isEmpty() -> "No committed schema files for $folder"
             versions != (1..versions.size).toList() ->
                 "The committed schema versions of $folder are $versions. They must run from 1 to the newest " +
-                    "with no gap. If the database class was renamed, copy the schema files of every older " +
-                    "version into its new folder, and keep the old folder: a released schema file is never " +
-                    "deleted (docs/architecture/data.md)."
+                    "with no gap. If the database class was renamed or moved to another module, copy the " +
+                    "schema file of every older version, unchanged, into its new schema folder, and keep the " +
+                    "old folder. A released schema file is never deleted, and no check compares the copies " +
+                    "with the released files (docs/architecture/data.md)."
             else -> null
         }
     }
