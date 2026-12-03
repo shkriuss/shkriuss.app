@@ -616,10 +616,12 @@ class NotesRepository(
      * an add that is not running. The folder is listed first, then the
      * reserved `id`s are read, then the records: a stream that appears
      * after the list is not touched, and an add that ends between the two
-     * reads has its record by the second.
+     * reads has its record by the second. False if a stream could not be
+     * removed, or the folder is there and cannot be listed: then it is not
+     * known what it holds.
      */
     private suspend fun removeUnneededStreams(): Boolean = streams.withLock {
-        val listed = store.list()
+        val listed = store.list() ?: return@withLock false
         val running = fileWriter.reservedIds()
         val keep = running + attachments.unwipedIds()
         store.removeAllBut(listed, keep)

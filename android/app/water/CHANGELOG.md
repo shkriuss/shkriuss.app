@@ -57,6 +57,12 @@ get reminders during the hours you choose. Its specification is
   you confirm with your fingerprint or screen lock; if not, you enter
   the 24 words of its own key. Sync gets no keys of Water and never the
   words.
+- If the storage app that holds a backup file fails in a way it should
+  not while Water opens the file, Water now says "The backup could not be
+  written" or "The file could not be read". Before, Water stopped, and
+  the phone's log could hold the file's name.
+- If Water cannot read its own data while it makes a backup, it now
+  says "The backup could not be written". Before, Water stopped.
 
 ## 1.0.2 (2026-11-22)
 

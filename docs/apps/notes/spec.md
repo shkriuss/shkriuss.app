@@ -534,6 +534,7 @@ record needs, and the next start removes it.
 | Writing a copy | Notes tries to delete the document: "Could not save the copy." If it cannot: "Could not save the copy. Part of it may be in the place you chose. Delete it there." A document that Notes had not started to write is deleted only if it is empty: one that held something, such as a file you chose to replace, stays as it was. |
 | Reading the database for a screen | `ShkErrorState`: "Could not open your notes." |
 | A backup or a restore | As in [Water](../water/spec.md#backup-and-restore-screens). A restore rolls back. |
+| Moving a restored file in | The rename fails, or the list of the staged streams cannot be read. The restored records stay, and Notes still sweeps ([After a restore](#after-a-restore)). The file shows "Not on this phone". The restore ends with "Backup restored" and "For every record, the newest edit stays. Some files could not be moved in. Restore the same backup again to bring them." |
 
 ### A press twice or late
 

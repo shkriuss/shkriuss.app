@@ -82,6 +82,9 @@ internal class NotesPhone(
     val repository get() = services.repository
     val store get() = repository.store
 
+    /** Where a restore puts the backup aside until it is done: the staging folder of `Backups`. */
+    val stagingFolder = File(folder, "no-backup/shk-restore")
+
     /** Gives the phone its keys from [recoveryKey], or from a new one, and returns it. */
     fun giveKeys(recoveryKey: RecoveryKey = keys.crypto.setup.createRecoveryKey()): RecoveryKey {
         keys.crypto.setup.storeDerivedKeys(recoveryKey)

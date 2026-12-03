@@ -1,6 +1,7 @@
 package app.shkriuss.core.backup
 
 import android.content.ContentResolver
+import android.database.SQLException
 import android.net.Uri
 import android.provider.DocumentsContract
 import app.shkriuss.core.crypto.AppName
@@ -10,6 +11,7 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
 
 /**
@@ -58,9 +60,11 @@ class Backups(
      * If no backup is made, by a result or by a failure, the document is
      * deleted where Android allows it. A document that stays is never
      * taken for a backup. A write that fails throws its [IOException].
-     * A document that could not even be opened for writing is left as it
-     * was: nothing of it was cut off, so an older backup in it is still
-     * whole.
+     * So does a read of the app's records that fails with an
+     * [SQLException], as on a disk that refuses: an app that answers a
+     * failed write ends that backup as it ends any other. A document that
+     * could not even be opened for writing is left as it was: nothing of
+     * it was cut off, so an older backup in it is still whole.
      *
      * [progress] is told the bytes of the files written so far, out of the
      * total the app gave (`BackupSink.fileBytes`).
@@ -77,6 +81,8 @@ class Backups(
             }
         } catch (failed: Throwable) {
             if (opened) deleteQuietly(to)
+            // Every app answers a failed write. An SQLException would end it instead.
+            if (failed is SQLException) throw IOException("The app's records could not be read")
             throw failed
         }
         if (opened && result !is ExportResult.Written) deleteQuietly(to)
@@ -144,15 +150,19 @@ class Backups(
     }
 
     /**
-     * Opens a document through its provider. A provider that refuses with
-     * a [SecurityException], for example because its grant was taken
-     * back, is a failed read or write like any other. The new exception
-     * carries no message of the provider's, which can name the document's
-     * URI and so the file name the user chose (hard rule 10).
+     * Opens a document through its provider. A provider that throws, for
+     * example a [SecurityException] because its grant was taken back, or
+     * an [IllegalArgumentException] for an address it does not know, is a
+     * failed read or write like any other, so it never ends the app. The
+     * new exception carries no message of the provider's, which can name
+     * the document's URI and so the file name the user chose (hard rule
+     * 10).
      */
     private fun <T> providerCall(open: () -> T): T = try {
         open()
-    } catch (_: SecurityException) {
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: RuntimeException) {
         throw IOException("The document cannot be opened")
     }
 

@@ -123,6 +123,13 @@ sealed interface BackupStep {
     /** "Backup restored". */
     data object Restored : BackupStep
 
+    /**
+     * "Backup restored", but some files could not be moved in: they show
+     * "Not on this phone", and restoring the same backup again brings
+     * them. The notes and the records of the files are restored.
+     */
+    data object RestoredFilesLeft : BackupStep
+
     /** The file is not taken, for [reason]. Nothing in Notes changed. */
     data class Refused(val reason: BackupRefusal) : BackupStep
 
@@ -321,6 +328,8 @@ class NotesBackups(
                     is RestoreResult.Changed -> questionOf(restored.backup)
                     is RestoreResult.Refused -> BackupStep.Refused(refusalOf(restored.answer))
                 }
+            } catch (_: FilesNotMovedInException) {
+                BackupStep.RestoredFilesLeft
             } catch (_: UnreadableBackupException) {
                 BackupStep.Unreadable
             } catch (_: BackupStagingException) {

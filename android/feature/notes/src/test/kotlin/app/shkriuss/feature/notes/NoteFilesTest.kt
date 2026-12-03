@@ -292,7 +292,7 @@ class NoteFilesTest {
 
         assertEquals(listOf<AddProblem>(AddProblem.TooLarge("film.mp4")), problems)
         assertEquals(listOf("fits.mp4"), files(id).map { it.name })
-        assertEquals(1, phone.store.list().size)
+        assertEquals(1, phone.store.list()?.size)
     }
 
     @Test
@@ -404,7 +404,7 @@ class NoteFilesTest {
 
         assertEquals(listOf<AddProblem>(AddProblem.CouldNotAdd("odd.bin")), problems)
         assertEquals(listOf("next.jpg"), files(id).map { it.name })
-        assertEquals(1, phone.store.list().size)
+        assertEquals(1, phone.store.list()?.size)
     }
 
     @Test

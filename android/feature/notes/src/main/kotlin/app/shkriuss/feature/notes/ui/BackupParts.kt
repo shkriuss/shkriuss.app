@@ -244,6 +244,11 @@ private fun wordsOf(step: BackupStep): Pair<String, String> {
         BackupStep.NoKeys -> words(R.string.notes_backup_no_keys_title, R.string.notes_backup_no_keys_text)
         BackupStep.FilesStillMoving -> words(R.string.notes_backup_no_keys_title, R.string.notes_backup_files_moving_text)
         BackupStep.Restored -> words(R.string.notes_restored_title, R.string.notes_restored_text)
+        BackupStep.RestoredFilesLeft -> stringResource(R.string.notes_restored_title) to stringResource(
+            R.string.notes_two_sentences,
+            stringResource(R.string.notes_restored_text),
+            stringResource(R.string.notes_restored_files_left_text),
+        )
         is BackupStep.Refused -> wordsOf(step.reason)
         BackupStep.NotRead -> words(R.string.notes_not_read_title, R.string.notes_not_read_text)
         BackupStep.NoRoom -> words(R.string.notes_no_room_title, R.string.notes_no_room_text)

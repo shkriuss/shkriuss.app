@@ -111,8 +111,13 @@ class NoteFileStore(
         if (id in keep) removed else file.delete().also { changes.incrementAndGet() } && removed
     }
 
-    /** What the folder holds now. A sweep lists it before it reads which files to keep, so a stream written after the list is not in it. */
-    fun list(): List<File> = folder.listFiles()?.toList().orEmpty()
+    /**
+     * What the folder holds now: nothing if there is no folder yet, and
+     * null if it is there and cannot be listed. A sweep lists it before it
+     * reads which files to keep, so a stream written after the list is not
+     * in it.
+     */
+    fun list(): List<File>? = if (!folder.exists()) emptyList() else folder.listFiles()?.toList()
 
     /** Makes a rename survive a power loss. */
     private fun flushFolder() {

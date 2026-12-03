@@ -67,6 +67,12 @@ year. Its specification is
   you confirm with your fingerprint or screen lock; if not, you enter
   the 24 words of its own key. Sync gets no keys of Reminders and never the
   words.
+- If the storage app that holds a backup file fails in a way it should
+  not while Reminders opens the file, Reminders now says "The backup could not be
+  written" or "The file could not be read". Before, Reminders stopped, and
+  the phone's log could hold the file's name.
+- If Reminders cannot read its own data while it makes a backup, it now
+  says "The backup could not be written". Before, Reminders stopped.
 
 ## 1.0.1 (2026-11-23)
 

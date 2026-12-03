@@ -92,6 +92,12 @@ specification is
   min** counts only on the phone where you tap it. A task from another
   phone counts from the moment this phone gets it. Tasks still has no
   network permission: the Sync app carries what syncs.
+- If the storage app that holds a backup file fails in a way it should
+  not while Tasks opens the file, Tasks now says "The backup could not be
+  written" or "The file could not be read". Before, Tasks stopped, and
+  the phone's log could hold the file's name.
+- If Tasks cannot read its own data while it makes a backup, it now
+  says "The backup could not be written". Before, Tasks stopped.
 
 ## 1.0.0 (2026-11-24)
 
