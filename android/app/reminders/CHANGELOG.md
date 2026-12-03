@@ -16,6 +16,10 @@ year. Its specification is
   lose their text, and the app lock screen shows no setting until then.
   Before, it opened as if the app lock were off. On a phone without a
   screen lock, the app lock cannot be on, and Reminders opens.
+- If Android cannot read a key file of Reminders for a moment, your 24
+  recovery words now store nothing, and Reminders says "The keys could
+  not be stored now. Unlock the phone and try again in a moment."
+  Before, Reminders could write new keys over that file.
 - An empty or an error state that is taller than its space, as with long
   words at font scale 2.0 in a short window, now scrolls, so all of its
   words and its button can be reached. Before, it was cut off. On a

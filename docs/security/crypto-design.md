@@ -408,8 +408,10 @@ destroying it.
      open. Safe: that `backup` was never used, and `file-key-old` only
      gains keys
      ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped)).
-3. A keyset is made only when its file does not exist. Four cases are not
-   "made" in this sense:
+3. A keyset is made only when its file does not exist. "Does not exist"
+   is Android's certain answer for that file. A file that Android cannot
+   look at may be there: it counts as "not usable now", and nothing is
+   made or written over. Four cases are not "made" in this sense:
    - a keyset whose hardware key is gone is stored again from the
      recovery words (rule 2);
    - the random `file-key` is replaced by the derived one

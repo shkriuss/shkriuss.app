@@ -316,8 +316,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      */
     fun keepsNoRecoveryKey(): Boolean = vault.locked {
         when (vault.look(KeysetName.RECOVERY)) {
-            // A file that cannot be read now also looks missing: only Android's certain answer counts.
-            is Stored.Missing -> vault.isMissing(KeysetName.RECOVERY)
+            is Stored.Missing -> true
             is Stored.KeyGone, is Stored.Damaged -> true
             is Stored.NeedsPrompt -> vault.isDamagedBehindPrompt(KeysetName.RECOVERY)
             else -> false

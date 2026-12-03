@@ -20,7 +20,10 @@ internal sealed class Stored {
     /** Its hardware key is gone. Only then may the file be written over. */
     class KeyGone(val key: HardwareKeyRef) : Stored()
 
-    /** Its hardware key cannot be used or asked about now. Nothing is lost. */
+    /**
+     * Its hardware key cannot be used or asked about now, or Android cannot
+     * say whether its file is there. Nothing is lost.
+     */
     object NotUsableNow : Stored()
 
     /** The file is damaged or changed, or holds what may not be there. */
@@ -114,7 +117,9 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
 
     /** Reads the stored keyset [name] as far as that is possible without a prompt. */
     fun look(name: KeysetName): Stored {
-        val blob = store.read(name) ?: return Stored.Missing
+        // A file that Android cannot look at may be there. Only Android's certain answer makes it missing, so that
+        // nothing is written over it ("Rules for making, replacing and losing a hardware key").
+        val blob = store.read(name) ?: return if (store.isMissing(name)) Stored.Missing else Stored.NotUsableNow
         val key = try {
             WrappedKeyset.keyOf(blob, name)
         } catch (_: BlobException) {
