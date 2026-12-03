@@ -201,6 +201,10 @@ lock screen shows no setting until the file is repaired:
 2. Its files stay closed. Tap **Enter the words to repair** and enter
    your 24 words. The files open again, and the app lock is off. The
    app says so, and you can turn it on again.
+3. If the app has no recovery key, no words can repair the file. Open
+   the app's **Settings**, tap **Recovery key**, and tap **Give up these
+   files**. The app asks first. Those files can then never be opened
+   again ([If a key file is damaged](recovery-key.md#if-a-key-file-is-damaged)).
 
 On a phone without a screen lock, the app lock cannot be on, so the
 app opens as usual.

@@ -512,6 +512,27 @@ class FlowViewModelsTest {
     }
 
     @Test
+    fun anAppWithoutARecoveryKeyWhoseKeyFileIsCutCanOnlyGiveUpItsFiles() {
+        val (app, folder) = newApp()
+        app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
+        cut(File(folder, "file-key"))
+        assertFalse(app.crypto.appLock.isStateCertain())
+
+        val words = enter(app)
+        enterAll(words, app.crypto.setup.createRecoveryKey().words())
+        assertEquals("no stored keyset can prove the words", FlowFailed(SecurityProblem.DAMAGED), words.state.value)
+
+        val model = SecurityViewModel(app.crypto, inline)
+        model.refresh()
+        assertFalse(model.state.value.needsRepair)
+        assertTrue("the way out that the lock screen names", model.state.value.filesCanBeGivenUp)
+        model.onGiveUpFiles()
+
+        assertTrue("the app can tell again whether its app lock is on", app.crypto.appLock.isStateCertain())
+        assertEquals(AppLockState.OFF, app.crypto.appLock.state())
+    }
+
+    @Test
     fun theSecurityScreenGivesUpFilesWhoseKeysAreDamaged() {
         val (app, folder) = newApp()
         app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())

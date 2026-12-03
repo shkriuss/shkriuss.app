@@ -565,7 +565,10 @@ class WaterActivity : ComponentActivity() {
    - the gate is `LOCKED`, and a read of the keys never opens it;
    - the lock screen says that a key file is damaged and the app cannot
      tell whether its app lock is on, with "Unlock" and a button to the
-     24 words;
+     24 words. It also says that an app without a recovery key gives up
+     the damaged files on its security screen instead. No words can
+     prove themselves there. The button does not lead to that screen,
+     which is not behind the gate;
    - "Unlock" asks the same system prompt without a key. It opens the
      gate until the next lock. The file keys stay closed until the words,
      or the keys from a keeper, repair the file. The repair turns the app
