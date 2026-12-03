@@ -376,7 +376,8 @@ Limits of files:
 8. If a copy fails, Notes deletes nothing in the place you chose. A
    file you chose to replace stays as it was if Notes had not started
    to write it. Otherwise part of the copy, or an empty file, may stay
-   there, and Notes says so. Delete it with your files app.
+   there. Notes says so, except for an empty file when your storage app
+   does not give its size. Delete it with your files app.
 
 Limits of the app lock:
 

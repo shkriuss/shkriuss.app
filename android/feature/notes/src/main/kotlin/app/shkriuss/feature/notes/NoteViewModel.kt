@@ -629,9 +629,10 @@ class NoteViewModel(
 
     /**
      * No copy goes into [target], and Notes never deletes its document
-     * ([CopyTarget]). One that held something, as a file the user chose to
-     * replace, stays as it was: "Could not save the copy." An empty one
-     * stays too, and the message asks the user to delete it there.
+     * ([CopyTarget]). One whose provider does not say it is empty, as a
+     * file the user chose to replace, stays as it was: "Could not save the
+     * copy." An empty one stays too, and the message asks the user to
+     * delete it there.
      */
     private suspend fun refuse(target: CopyTarget) {
         val asItWas = target.keptAsItWas(opened = false)

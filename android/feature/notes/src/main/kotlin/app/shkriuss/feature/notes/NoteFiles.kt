@@ -90,10 +90,11 @@ interface CopyTarget {
 
 /**
  * True if a copy that failed left this document as it was: Notes never
- * [opened] it to write, and it held something, such as a file the user
- * chose to replace. Then the message says nothing of it. Otherwise part of
- * the copy, or an empty document, stays, and the message asks the user to
- * delete it (docs/apps/notes/spec.md, "A write fails").
+ * [opened] it to write, and its provider did not say it is empty, as for a
+ * file the user chose to replace. Then the message says nothing of it, so
+ * that it never asks the user to delete a file that may be theirs.
+ * Otherwise part of the copy, or an empty document, stays, and the message
+ * asks the user to delete it (docs/apps/notes/spec.md, "A write fails").
  */
 internal fun CopyTarget.keptAsItWas(opened: Boolean): Boolean = !opened && !isEmpty()
 
@@ -135,13 +136,13 @@ enum class CopyResult {
     /** "Copy saved". */
     SAVED,
 
-    /** "This file is damaged. No copy was saved.": the document was never opened to write and held something, so it stays as it was. */
+    /** "This file is damaged. No copy was saved.": the document was never opened to write and its provider did not say it is empty, so it stays as it was. */
     DAMAGED,
 
     /** "This file is damaged. Part of it may be in the place you chose. Delete it there.": part of the copy, or an empty document, stays. */
     DAMAGED_PART_LEFT,
 
-    /** "Could not save the copy.": the document was never opened to write and held something, so it stays as it was. */
+    /** "Could not save the copy.": the document was never opened to write and its provider did not say it is empty, so it stays as it was. */
     FAILED,
 
     /** "Could not save the copy. Part of it may be in the place you chose. Delete it there.": part of the copy, or an empty document, stays. */

@@ -9,14 +9,16 @@ again with search. Its specification is
 
 - If **Save a copy** fails, Notes now deletes nothing in the place you
   chose. A file you chose to replace stays as it was if Notes had not
-  started to write it. Otherwise part of the copy, or an empty file,
-  may stay, and Notes says so. Before, Notes deleted the document, also
-  a file you chose to replace, and if that delete failed, Android wrote
+  started to write it. Otherwise part of the copy, or an empty file, may
+  stay. Notes says so, except for an empty file when your storage app
+  does not give its size. Before, Notes deleted the document, also a
+  file you chose to replace, and if that delete failed, Android wrote
   the file's name to the phone's log.
 - If a backup fails, Notes now leaves its unfinished file in the place
-  you chose, and says, as before, to delete it. It is never taken for a
-  backup. Before, Notes deleted it, and if that delete failed, Android
-  wrote the file's name to the phone's log.
+  you chose, and says to delete it. It is never taken for a backup. The
+  message "Notes cannot use its keys now" after a backup now says so
+  too. Before, Notes deleted the file, and if that delete failed,
+  Android wrote its name to the phone's log.
 - If a save fails and you go to Settings, then keep the note open from
   "This note is not saved", Notes now shows the note again with what you
   typed. Before, the note stayed open behind Settings.

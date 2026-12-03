@@ -391,7 +391,7 @@ second build must write the same mapping file, or the release stops. See
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
-- `core/backup` has 11 test classes with 84 tests. They are the items of
+- `core/backup` has 11 test classes with 85 tests. They are the items of
   "What the tests must cover" in
   [backup-format.md](../architecture/backup-format.md#what-the-tests-must-cover).
   - They use real keys: `SoftwareKeysApp` from the
@@ -422,8 +422,9 @@ second build must write the same mapping file, or the release stops. See
     through Android's content resolver, with documents that are files
     behind a small content provider of the test. It checks that a
     document is opened in the mode that cuts off old content, that a
-    failed backup stays where the user picked it and that nothing logs
-    its name, that only `content:` URIs are taken, that
+    failed backup stays where the user picked it, also when the keys stop
+    working after it was opened, and that nothing logs its name, that
+    only `content:` URIs are taken, that
     the result of the picker is taken only as a document of another
     app, and the two intents of the system file picker. It also checks
     that a check and a restore tell how much of the document they have

@@ -91,7 +91,7 @@ make it. You do not have to ask for the check.
 | This backup cannot be used | The file was written, but the app could not read it back as a whole backup. | Make the backup again, in another place. Delete the file that cannot be used. |
 | Backup written, not checked | The file is written. The storage app did not let the app read it again, or it gave back another file, such as an older copy. | To check it: tap **Restore a backup**, pick the file, and tap **Cancel** when the app asks. |
 | The backup could not be written | Writing failed, for example because the storage is full. | Make room, or choose another place, and try again. If an unfinished file stays, delete it. It is never taken for a backup. |
-| No backup was made | The app cannot use its keys now. | Open **Recovery key** in the app's settings, then try again. |
+| No backup was made | The app cannot use its keys now. | Open **Recovery key** in the app's settings, then try again. If an unfinished file stays, delete it. It is never taken for a backup. |
 | No backup was made, "cannot move some files to your recovery key yet" | An app with files has files whose keys could not move to the recovery key yet. | Remove the files marked damaged, or open **Recovery key** in the app's settings. |
 | The backup could not be written, "could not finish deleting some notes first" | Notes could not first delete for good what you deleted, so that no backup holds it. | Try again. |
 

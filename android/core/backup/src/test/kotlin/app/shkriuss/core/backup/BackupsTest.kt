@@ -60,6 +60,7 @@ class BackupsTest {
         TestDocuments.deleteAsked.clear()
         TestDocuments.refuseWriting = false
         TestDocuments.refusal = null
+        TestDocuments.onWrite = null
         Robolectric.setupContentProvider(TestDocuments::class.java, AUTHORITY)
 
         keys = SoftwareKeysApp(temporary.newFolder(), WATER)
@@ -165,6 +166,25 @@ class BackupsTest {
         assertEquals(emptyList<ShadowLog.LogItem>(), logged)
         assertEquals("Never asked to delete: Android logs the storage app's error when a delete fails", emptyList<Uri>(), TestDocuments.deleteAsked)
         assertTrue("The unfinished file stays", fileOf("failed.shkbackup").exists())
+        assertTrue("It is never taken for a backup", backups.check(picked) is CheckResult.Refused)
+    }
+
+    @Test
+    fun aBackupWhoseKeysStopAfterItsDocumentOpenedStaysAndNothingLogsItsName() = runBlocking {
+        app.add(record(1))
+        val picked = document("locked.shkbackup")
+        val header = BackupHeader.of(keys.crypto.backups.keyId(), WATER.value)
+        // The phone locks once the document is open: the header is written, and then the stream's key cannot be opened.
+        TestDocuments.onWrite = { keys.phoneLocked = true }
+        ShadowLog.clear()
+
+        assertEquals(ExportResult.NoKeysNow, backups.export(picked))
+
+        val logged = ShadowLog.getLogs().filter { "locked.shkbackup" in it.msg.orEmpty() || "locked.shkbackup" in it.throwable.toString() }
+        assertEquals(emptyList<ShadowLog.LogItem>(), logged)
+        assertEquals("Never asked to delete: Android logs the storage app's error when a delete fails", emptyList<Uri>(), TestDocuments.deleteAsked)
+        assertEquals("Only the header stays", header.bytes.size.toLong(), fileOf("locked.shkbackup").length())
+        keys.phoneLocked = false
         assertTrue("It is never taken for a backup", backups.check(picked) is CheckResult.Refused)
     }
 
@@ -339,6 +359,7 @@ class BackupsTest {
             refusal?.let { throw it }
             if (mode != "r" && refuseWriting) throw FileNotFoundException("This place cannot be written now")
             if (mode != "r") modes += mode
+            if (mode != "r") onWrite?.invoke()
             return ParcelFileDescriptor.open(fileOf(uri), ParcelFileDescriptor.parseMode(mode))
         }
 
@@ -375,6 +396,9 @@ class BackupsTest {
 
             /** A refusal to throw at every open, as a provider whose grant was taken back does. */
             var refusal: SecurityException? = null
+
+            /** Runs each time a document is opened for writing. */
+            var onWrite: (() -> Unit)? = null
 
             /** How `DocumentsContract.deleteDocument` reaches a provider. */
             private const val DELETE_DOCUMENT = "android:deleteDocument"

@@ -905,7 +905,7 @@ On the format and `core/backup`:
 | Ties in sync | Decided with the sync protocol: one fixed order, so that all devices end the same ([sync-protocol.md](sync-protocol.md#conflict-rules)). `takeFromBackup` is not sync's function. |
 | The very large file test | If it takes more than about a minute in CI, a cheaper proof is used. |
 | A backup with a higher data version | It is refused right after the Manifest, before anything is staged. This is a rule of the order of reading, not of the file format. |
-| A backup that fails | The app never deletes its document, so that Android never writes the file's name to the phone's log ([Writing a backup](#writing-a-backup)). The screens say: "If an unfinished file stays, delete it. It is never taken for a backup." |
+| A backup that fails | The app never deletes its document, so that Android never writes the file's name to the phone's log ([Writing a backup](#writing-a-backup)). The dialogs for a backup that could not be written, and for keys that cannot be used now, say: "If an unfinished file stays, delete it. It is never taken for a backup." |
 
 On the backup and restore screens of Water:
 
