@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.feature.notes.NoteRules
 import app.shkriuss.feature.notes.OpenNoteViewModel
@@ -110,6 +111,24 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
 
         compose.waitForGone(isDialog())
         assertEquals("Bread", storedNotes().single { it.id == shopping }.body)
+    }
+
+    @Test
+    fun aDismissedQuestionOverSettingsShowsTheNoteAgainWithWhatIsTyped() {
+        val shopping = seed { addNote("Shopping", "Bread") }
+        start()
+        openNote("Shopping")
+        refuseWrites()
+        compose.editor("Bread").performTextInput(" and milk")
+        compose.waitForText(words(R.string.notes_save_failed))
+
+        compose.tap(R.string.notes_settings)
+        compose.waitFor(isDialog())
+        Espresso.pressBack()
+
+        compose.waitForGone(isDialog())
+        compose.waitFor(IS_EDITABLE and hasText(" and milk", substring = true))
+        assertEquals("Nothing was saved", "Bread", storedNotes().single { it.id == shopping }.body)
     }
 
     // The list and search.

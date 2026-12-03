@@ -373,6 +373,8 @@ Limits of files:
    photo was taken. Notes never reads or changes that.
 7. A copy that was cut short, for example because the phone stopped,
    stays where you saved it. Notes cannot tell. Save it again.
+8. If a copy fails before Notes starts to write it, a file you chose to
+   replace stays as it was.
 
 Limits of the app lock:
 

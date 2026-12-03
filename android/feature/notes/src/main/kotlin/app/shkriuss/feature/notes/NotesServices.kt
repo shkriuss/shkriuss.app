@@ -39,8 +39,8 @@ import kotlinx.coroutines.sync.Mutex
  *
  * [crypto] is the app's one `ShkCrypto`, made with [APP_NAME]: its file
  * keys seal the key of every file, its backup keys lock a backup, and its
- * record keys seal what syncs. [gateOpen] is true while the gate of
- * the app lock is open; with [onScreen] it says when an add may start.
+ * record keys seal what syncs. `gateOpen` is true while the gate of
+ * the app lock is open; with [onScreen] it makes [fileKeysUsable].
  * [work] runs the reads and writes and the calls of the Sync app off the
  * main thread, and [zone] is the phone's time zone for the screens.
  * [syncApp] is the Sync app on this phone. Tests pass their own.
@@ -53,7 +53,7 @@ class NotesServices(
     ids: IdSource,
     private val crypto: ShkCrypto,
     /** True while the gate of the app lock is open. */
-    val gateOpen: Flow<Boolean>,
+    gateOpen: Flow<Boolean>,
     work: CoroutineContext = Dispatchers.IO,
     zone: () -> ZoneId = ZoneId::systemDefault,
     syncApp: SyncApp = AndroidSyncApp(context),
@@ -66,6 +66,16 @@ class NotesServices(
 
     /** True while a screen of Notes is on the screen, from its start to its stop. */
     private val shown = MutableStateFlow(false)
+
+    /**
+     * True while Notes is on the screen and the gate of the app lock is
+     * open. Only then may something new load the file keys: an add starts,
+     * or an open note reads the states of its files. Away from the screen
+     * nothing new starts, also while the gate stays open, as it does with
+     * the app lock off (docs/security/crypto-design.md, "Keys in memory",
+     * point 5).
+     */
+    val fileKeysUsable: Flow<Boolean> = combine(shown, gateOpen) { onScreen, open -> onScreen && open }
 
     /**
      * Held by each add of a file from its key to its record, and by the
@@ -100,7 +110,7 @@ class NotesServices(
     val adds: FileAdds = FileAdds(
         repository,
         crypto.files,
-        combine(shown, gateOpen) { onScreen, open -> onScreen && open },
+        fileKeysUsable,
         fileKeys,
         { problem -> snackbars.tell(NotesMessage.NotAdded(problem)) },
         // Read at each add, so it follows the phone's language.

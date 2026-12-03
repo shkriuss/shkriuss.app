@@ -388,5 +388,9 @@ private class StyledText(
 /** How far past its characters a tap still hits a range, on each side. */
 private val TapSlop: Dp = 4.dp
 
-/** The fill of selected text, as in Material 3: the accent, faint. */
-private const val SelectionAlpha = 0.4f
+/**
+ * The fill of selected text: the accent, faint. Fainter than Material 3's
+ * 40%, so that `text` and `textSecondary`, such as a ticked checklist
+ * item, keep 4.5:1 on it over `background`, where the editor is drawn.
+ */
+internal const val SelectionAlpha = 0.3f

@@ -7,6 +7,21 @@ again with search. Its specification is
 
 ## Unreleased
 
+- If **Save a copy** fails before Notes starts to write, a file you
+  chose to replace now stays as it was. Before, Notes deleted it. Notes
+  still deletes an empty document it made, and a copy it started to
+  write.
+- If a save fails and you go to Settings, then keep the note open from
+  "This note is not saved", Notes now shows the note again with what you
+  typed. Before, the note stayed open behind Settings.
+- Selected text in a note has a fainter fill, so a ticked checklist item
+  stays easy to read when it is selected.
+- While Notes is not on the screen, a file that finishes being added or
+  arrives through sync no longer loads the keys of your files again.
+  The open note reads its files' states when you come back.
+- Notes no longer asks Android for a picked file's type in a way that
+  can write the file's address, which may hold its name, to the phone's
+  log.
 - If a key file of Notes is damaged so that it cannot tell whether its
   app lock is on, Notes now stays locked until you unlock it with your
   fingerprint or your phone's PIN, pattern or password, and shows

@@ -1,6 +1,11 @@
 package app.shkriuss.feature.notes
 
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.platform.app.InstrumentationRegistry
@@ -27,6 +32,7 @@ import java.time.ZoneOffset
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -132,8 +138,16 @@ internal class LongPick(private val count: Long, private val name: String = "fil
     }
 }
 
-/** Where **Save a copy** writes in a test: the bytes, and whether the document was deleted. */
-internal class TestTarget(private val failWrite: Boolean = false, private val canDelete: Boolean = true) : CopyTarget {
+/**
+ * Where **Save a copy** writes in a test: the bytes, and whether the
+ * document was deleted. [startsEmpty] is false for a document that held
+ * something before, such as a file the user chose to replace.
+ */
+internal class TestTarget(
+    private val failWrite: Boolean = false,
+    private val canDelete: Boolean = true,
+    private val startsEmpty: Boolean = true,
+) : CopyTarget {
     val written = ByteArrayOutputStream()
     var deleted = false
 
@@ -152,6 +166,63 @@ internal class TestTarget(private val failWrite: Boolean = false, private val ca
     override fun delete(): Boolean {
         deleted = canDelete
         return canDelete
+    }
+
+    override fun isEmpty(): Boolean = startsEmpty
+}
+
+/**
+ * Documents of a storage app for the tests of [PickedDocument] and
+ * [ChosenDocument]: a query answers the columns in [answers], or throws
+ * while [queryFails]. Asked for a type, it counts the question in
+ * [typeAsked] and fails with the address in its message, as a broken
+ * storage app can. A test registers it with Robolectric
+ * (`Robolectric.setupContentProvider(AnsweringDocuments::class.java, AnsweringDocuments.AUTHORITY)`)
+ * and sets the companion back.
+ */
+internal class AnsweringDocuments : ContentProvider() {
+    override fun onCreate(): Boolean = true
+
+    override fun query(uri: Uri, columns: Array<String>?, where: String?, arguments: Array<String>?, order: String?): Cursor {
+        if (queryFails) throw IllegalStateException("The storage app failed")
+        val asked = columns.orEmpty().filter { it in answers }
+        return MatrixCursor(asked.toTypedArray()).apply { addRow(asked.map { answers[it] }.toTypedArray()) }
+    }
+
+    override fun getType(uri: Uri): String? {
+        typeAsked.incrementAndGet()
+        throw IllegalStateException("No type for $uri")
+    }
+
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+
+    override fun delete(uri: Uri, where: String?, arguments: Array<String>?): Int = 0
+
+    override fun update(uri: Uri, values: ContentValues?, where: String?, arguments: Array<String>?): Int = 0
+
+    companion object {
+        const val AUTHORITY: String = "app.shkriuss.feature.notes.answering"
+
+        /** The value of each column a query can ask for. A column not here is not in the answer. */
+        @Volatile
+        var answers: Map<String, Any?> = emptyMap()
+
+        /** True to make every query throw. */
+        @Volatile
+        var queryFails: Boolean = false
+
+        /** How many times the type was asked for. */
+        val typeAsked = AtomicInteger()
+
+        /** The address of the document [name]: a storage app may put the file's name in it. */
+        fun uri(name: String): Uri = Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(name).build()
+
+        /** Sets everything back, for the next test. */
+        fun reset() {
+            answers = emptyMap()
+            queryFails = false
+            typeAsked.set(0)
+        }
     }
 }
 

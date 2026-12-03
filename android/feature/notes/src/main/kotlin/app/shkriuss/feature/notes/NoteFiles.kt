@@ -55,7 +55,8 @@ interface PickedFile {
 class PickedDocument(private val resolver: ContentResolver, private val uri: Uri) : PickedFile {
     override fun name(): String? = column(OpenableColumns.DISPLAY_NAME) { cursor, index -> cursor.getString(index) }
 
-    override fun type(): String? = resolver.getType(uri)
+    // From the provider's column, as the name and the size: `ContentResolver.getType` logs the address when a provider fails.
+    override fun type(): String? = column(DocumentsContract.Document.COLUMN_MIME_TYPE) { cursor, index -> cursor.getString(index) }
 
     override fun reportedSize(): Long? = column(OpenableColumns.SIZE) { cursor, index -> if (cursor.isNull(index)) null else cursor.getLong(index) }
 
@@ -79,7 +80,19 @@ interface CopyTarget {
 
     /** Tries to delete the document. False if it could not. */
     fun delete(): Boolean
+
+    /** True only if the provider says the document holds no bytes. A provider that cannot tell gives false. */
+    fun isEmpty(): Boolean
 }
+
+/**
+ * Clears a document that Notes never opened to write. It is deleted only
+ * if it is empty: one that held something, such as a file the user chose
+ * to replace, is not Notes' to delete, and stays as it was
+ * (docs/apps/notes/spec.md, "A write fails"). True unless an empty
+ * document could not be deleted.
+ */
+internal fun CopyTarget.dropUnwritten(): Boolean = !isEmpty() || delete()
 
 /** A document the "create document" screen made, written through [resolver]. */
 class ChosenDocument(private val resolver: ContentResolver, private val uri: Uri) : CopyTarget {
@@ -89,6 +102,16 @@ class ChosenDocument(private val resolver: ContentResolver, private val uri: Uri
         DocumentsContract.deleteDocument(resolver, uri)
     } catch (_: Exception) {
         // A provider that refuses or fails leaves the document: Notes says so.
+        false
+    }
+
+    override fun isEmpty(): Boolean = try {
+        resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+            val index = cursor.getColumnIndex(OpenableColumns.SIZE)
+            index >= 0 && cursor.moveToFirst() && !cursor.isNull(index) && cursor.getLong(index) == 0L
+        } ?: false
+    } catch (_: RuntimeException) {
+        // A provider that cannot answer may hold something: the document stays.
         false
     }
 }
@@ -116,13 +139,13 @@ enum class CopyResult {
     /** "Copy saved". */
     SAVED,
 
-    /** "This file is damaged. No copy was saved.": the document was deleted. */
+    /** "This file is damaged. No copy was saved.": the document was deleted, or, never written and not empty, left as it was. */
     DAMAGED,
 
     /** "This file is damaged. Part of it may be in the place you chose. Delete it there." */
     DAMAGED_PART_LEFT,
 
-    /** "Could not save the copy.": the document was deleted. */
+    /** "Could not save the copy.": the document was deleted, or, never written and not empty, left as it was. */
     FAILED,
 
     /** "Could not save the copy. Part of it may be in the place you chose. Delete it there." */
@@ -238,16 +261,20 @@ class FileReader(
      * **Save a copy** of [file] into [target]: decrypted, byte for byte as
      * it was picked, with [progress] given the bytes written. One copy at a
      * time. A copy that meets damage or a failed write stops, and Notes
-     * tries to delete the document.
+     * tries to delete the document. A document that Notes had not opened
+     * to write yet is deleted only if it is empty ([dropUnwritten]).
      */
     suspend fun saveCopy(file: NoteFile, target: CopyTarget, progress: (Long) -> Unit = {}): CopyResult {
         if (!copying.tryLock()) return CopyResult.BUSY
         try {
             return withContext(work) {
-                when (copy(file, target, progress)) {
+                val opened = Opened()
+                val outcome = copy(file, target, opened, progress)
+                val cleared = { if (opened.document) target.delete() else target.dropUnwritten() }
+                when (outcome) {
                     Outcome.SAVED -> CopyResult.SAVED
-                    Outcome.DAMAGED -> if (target.delete()) CopyResult.DAMAGED else CopyResult.DAMAGED_PART_LEFT
-                    Outcome.FAILED -> if (target.delete()) CopyResult.FAILED else CopyResult.FAILED_PART_LEFT
+                    Outcome.DAMAGED -> if (cleared()) CopyResult.DAMAGED else CopyResult.DAMAGED_PART_LEFT
+                    Outcome.FAILED -> if (cleared()) CopyResult.FAILED else CopyResult.FAILED_PART_LEFT
                 }
             }
         } finally {
@@ -257,7 +284,12 @@ class FileReader(
 
     private enum class Outcome { SAVED, DAMAGED, FAILED }
 
-    private suspend fun copy(file: NoteFile, target: CopyTarget, progress: (Long) -> Unit): Outcome {
+    /** Whether a copy opened its document to write: only then may a document that held something be deleted. */
+    private class Opened {
+        var document = false
+    }
+
+    private suspend fun copy(file: NoteFile, target: CopyTarget, opened: Opened, progress: (Long) -> Unit): Outcome {
         val source = try {
             open(file)
         } catch (refused: BlobException) {
@@ -268,7 +300,7 @@ class FileReader(
             return Outcome.FAILED
         }
         try {
-            return writeCopy(source, file, target, progress)
+            return writeCopy(source, file, target, opened, progress)
         } finally {
             try {
                 source.close()
@@ -278,14 +310,15 @@ class FileReader(
         }
     }
 
-    /** Writes [input], the decrypted stream of [file], into [target]. */
-    private fun writeCopy(input: InputStream, file: NoteFile, target: CopyTarget, progress: (Long) -> Unit): Outcome {
+    /** Writes [input], the decrypted stream of [file], into [target], and marks [opened] once the document is open. */
+    private fun writeCopy(input: InputStream, file: NoteFile, target: CopyTarget, opened: Opened, progress: (Long) -> Unit): Outcome {
         val output = try {
             target.open()
         } catch (_: Exception) {
             // A provider that refuses to write fails the copy as a full disk does.
             return Outcome.FAILED
         }
+        opened.document = true
         return try {
             var written = 0L
             val buffer = ByteArray(BUFFER)

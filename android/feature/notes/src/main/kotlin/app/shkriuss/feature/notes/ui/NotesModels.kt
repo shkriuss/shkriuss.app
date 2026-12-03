@@ -40,7 +40,7 @@ class NotesModels(owner: ViewModelStoreOwner, services: NotesServices) {
                             services.snackbars,
                             noteId,
                             services.scope,
-                            gateOpen = services.gateOpen,
+                            fileKeysUsable = services.fileKeysUsable,
                             // An open note pokes the Sync app when it closes, not at each save.
                             poke = { services.sync.poke() },
                         )

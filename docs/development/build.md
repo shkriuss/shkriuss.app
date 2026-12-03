@@ -852,9 +852,11 @@ second build must write the same mapping file, or the release stops. See
   repository, with Undo, the wipe, the sweep at start, which deletes a
   file of a deleted note only with the note's time, and the pokes
   (`NotesRepositoryTest`); the adds of files, reading them back, the
-  state of each row, **Save a copy**, the limit of 1 GB and the move of
-  the file keys to the recovery key, with software keys on the real
-  code of `core/crypto` (`NoteFilesTest`); the images decoded from their
+  state of each row, **Save a copy**, which keeps a document it never
+  wrote unless it is empty, the type of a picked file read without
+  `getType`, when the file keys may be used, the limit of 1 GB and the
+  move of the file keys to the recovery key, with software keys on the
+  real code of `core/crypto` (`NoteFilesTest`); the images decoded from their
   streams, scaled down, and the intents of the file picker
   (`NoteImagesTest`); the ViewModels and the one snackbar
   (`ViewModelsTest`), with an Undo that the database refuses, a
@@ -938,7 +940,9 @@ second build must write the same mapping file, or the release stops. See
     the courier provider, with the queries for the Sync app's courier.
   - `NotesScreensTest`: what the screens do and what TalkBack hears, on
     a phone and on a tablet: a new note, saving and a refused save,
-    search, Pin, Delete note and Undo, also after the phone is turned,
+    a question over Settings that shows the note again when it is
+    dismissed, search, Pin, Delete note and Undo, also after the phone
+    is turned,
     the end of an Undo when the destination changes and when Notes
     leaves the screen, a message about a file that waits for an Undo,
     the headings of the sections, the formatting bar

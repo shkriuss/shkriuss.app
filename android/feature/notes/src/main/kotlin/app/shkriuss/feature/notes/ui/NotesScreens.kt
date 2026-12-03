@@ -86,7 +86,8 @@ fun NotesScreens(models: NotesModels, versionName: String) {
             }
         }
     }
-    UnsavedQuestion(models.open)
+    // Kept open from the question, the note shows again, also when the question came as the user went to Settings.
+    UnsavedQuestion(models.open, onKeptOpen = { go(NotesDestination.NOTES) })
     BackupFlow(models.backup, models.sync, firstNeed)
 }
 
@@ -126,13 +127,20 @@ private fun NotesSnackbar(snackbars: NotesSnackbars, host: ShkSnackbarHostState)
  * The question "This note is not saved", with **Try again** and **Discard
  * changes**, when the save before a note closes failed
  * (docs/apps/notes/spec.md, "A write fails"). Back or a tap beside it
- * keeps the note open with what is typed.
+ * keeps the note open with what is typed, then calls [onKeptOpen], which
+ * brings Notes back to the front if the question came over Settings.
  */
 @Composable
-private fun UnsavedQuestion(open: OpenNoteViewModel) {
+private fun UnsavedQuestion(open: OpenNoteViewModel, onKeptOpen: () -> Unit) {
     val note by open.open.collectAsState()
     val model = note?.model ?: return
-    UnsavedQuestionOf(model, onKeepEditing = open::keepEditing)
+    UnsavedQuestionOf(
+        model,
+        onKeepEditing = {
+            open.keepEditing()
+            onKeptOpen()
+        },
+    )
 }
 
 @Composable

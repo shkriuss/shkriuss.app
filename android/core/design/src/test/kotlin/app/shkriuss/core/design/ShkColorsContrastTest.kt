@@ -1,6 +1,7 @@
 package app.shkriuss.core.design
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,6 +12,9 @@ import org.junit.Test
  *
  * - every text colour on every background: at least 4.5:1,
  * - text on accent on the accent: at least 4.5:1,
+ * - text and secondary text on the selection fill of the text editor,
+ *   the accent at [SelectionAlpha] over the background where the editor
+ *   is drawn: at least 4.5:1,
  * - the outline on every background: at least 3:1,
  * - the divider on every background: at least 1.5:1, and less than the
  *   outline. A divider is decorative, so WCAG asks no contrast of it; the
@@ -39,6 +43,12 @@ class ShkColorsContrastTest {
         val pairs = TEXT.flatMap { text -> BACKGROUNDS.map { background -> text to background } } +
             (TEXT_ON_ACCENT to ACCENT)
         assertEveryPairIsAtLeast(MIN_TEXT, pairs)
+    }
+
+    @Test
+    fun textOnTheSelectionOfTheTextEditorIsAtLeast4_5To1() {
+        val selection = Token("the editor's selection on background") { it.accent.copy(alpha = SelectionAlpha).compositeOver(it.background) }
+        assertEveryPairIsAtLeast(MIN_TEXT, EDITOR_TEXT.map { text -> text to selection })
     }
 
     @Test
@@ -120,6 +130,12 @@ class ShkColorsContrastTest {
             Token("error") { it.error },
             Token("success") { it.success },
             Token("warning") { it.warning },
+        )
+
+        /** The colours of the text editor's text: its text, and the quiet ranges, such as a ticked checklist item. */
+        val EDITOR_TEXT = listOf(
+            Token("text") { it.text },
+            Token("textSecondary") { it.textSecondary },
         )
 
         /** Colours that text is drawn on. */

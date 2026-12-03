@@ -1,5 +1,7 @@
 package app.shkriuss.feature.notes
 
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import java.io.File
@@ -30,7 +32,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowLog
 
 /**
  * Adding files with real keys, reading them back, **Save a copy**, the
@@ -554,9 +558,99 @@ class NoteFilesTest {
             }
 
             override fun delete(): Boolean = true.also { deleted = true }
+
+            override fun isEmpty(): Boolean = true
         }
         assertEquals("A provider that fails in its own way", CopyResult.FAILED, reader.saveCopy(good, refusing))
         assertTrue(refusing.deleted)
+    }
+
+    @Test
+    fun aCopyThatFailsBeforeItsDocumentIsOpenedKeepsADocumentThatHeldSomething() = runBlocking {
+        val id = phone.note()
+        add(id, TestPick(), TestPick("gone.jpg"))
+        val (good, gone) = shown(id)
+        assertTrue(phone.store.stream(gone.id).delete())
+
+        val empty = TestTarget()
+        assertEquals(CopyResult.FAILED, reader.saveCopy(gone, empty))
+        assertTrue("An empty document is deleted", empty.deleted)
+        val replaced = TestTarget(startsEmpty = false)
+        assertEquals(CopyResult.FAILED, reader.saveCopy(gone, replaced))
+        assertFalse("A document that held something, such as a file chosen to be replaced, stays", replaced.deleted)
+
+        val refusing = object : CopyTarget {
+            var deleted = false
+
+            override fun open(): java.io.OutputStream = throw SecurityException("The permission ended")
+
+            override fun delete(): Boolean = true.also { deleted = true }
+
+            override fun isEmpty(): Boolean = false
+        }
+        assertEquals(CopyResult.FAILED, reader.saveCopy(good, refusing))
+        assertFalse("A document that could not be opened was not written", refusing.deleted)
+
+        val written = TestTarget(failWrite = true, startsEmpty = false)
+        assertEquals(CopyResult.FAILED, reader.saveCopy(good, written))
+        assertTrue("Once Notes writes, it deletes the document", written.deleted)
+    }
+
+    @Test
+    fun aChosenDocumentIsEmptyOnlyWhenItsProviderSaysSo() {
+        answeringDocuments()
+        val document = ChosenDocument(context.contentResolver, AnsweringDocuments.uri("plan.pdf"))
+
+        AnsweringDocuments.answers = mapOf(OpenableColumns.SIZE to 0L)
+        assertTrue(document.isEmpty())
+        AnsweringDocuments.answers = mapOf(OpenableColumns.SIZE to 12L)
+        assertFalse(document.isEmpty())
+        AnsweringDocuments.answers = mapOf(OpenableColumns.SIZE to null)
+        assertFalse("A size the provider does not know", document.isEmpty())
+        AnsweringDocuments.answers = emptyMap()
+        assertFalse("No size at all", document.isEmpty())
+        AnsweringDocuments.queryFails = true
+        assertFalse("A provider that fails", document.isEmpty())
+    }
+
+    @Test
+    fun aPickedFilesTypeComesFromItsProviderAndNothingLogsItsAddress() {
+        answeringDocuments()
+        AnsweringDocuments.answers = mapOf(
+            OpenableColumns.DISPLAY_NAME to "passport-scan.pdf",
+            OpenableColumns.SIZE to 12L,
+            DocumentsContract.Document.COLUMN_MIME_TYPE to "application/pdf",
+        )
+        ShadowLog.clear()
+        val picked = PickedDocument(context.contentResolver, AnsweringDocuments.uri("passport-scan.pdf"))
+
+        assertEquals("application/pdf", picked.type())
+        assertEquals("passport-scan.pdf", picked.name())
+        assertEquals(12L, picked.reportedSize())
+        assertEquals("The type is never asked for: Android logs the address when a provider fails", 0, AnsweringDocuments.typeAsked.get())
+        val logged = ShadowLog.getLogs().filter { "passport-scan" in it.msg.orEmpty() || "passport-scan" in it.throwable.toString() }
+        assertEquals(emptyList<ShadowLog.LogItem>(), logged)
+    }
+
+    @Test
+    fun fileKeysAreUsableOnlyWhileNotesIsOnTheScreenAndTheGateIsOpen() = runBlocking {
+        val gate = MutableStateFlow(true)
+        NotesPhone(temporary.newFolder(), gateOpen = gate).use { notes ->
+            val services = notes.services
+            assertTrue("On the screen, with the gate open", services.fileKeysUsable.first())
+            services.onScreen(false)
+            // With the app lock off, the gate stays open away from the screen, but Notes dropped the keys.
+            assertFalse("Away from the screen", services.fileKeysUsable.first())
+            services.onScreen(true)
+            gate.value = false
+            assertFalse("Locked", services.fileKeysUsable.first())
+        }
+    }
+
+    /** Registers [AnsweringDocuments], with nothing answered yet. */
+    private fun answeringDocuments() {
+        AnsweringDocuments.reset()
+        Robolectric.setupContentProvider(AnsweringDocuments::class.java, AnsweringDocuments.AUTHORITY)
     }
 
     @Test
@@ -573,6 +667,8 @@ class NoteFilesTest {
             }
 
             override fun delete(): Boolean = true.also { deleted = true }
+
+            override fun isEmpty(): Boolean = true
         }
 
         assertEquals(CopyResult.FAILED, reader.saveCopy(shown(id).single(), closing))
