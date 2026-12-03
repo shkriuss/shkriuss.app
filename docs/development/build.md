@@ -948,7 +948,8 @@ second build must write the same mapping file, or the release stops. See
     the headings of the sections, the formatting bar
     and the
     action on a checklist item, the rows of files and their actions,
-    also of a file that cannot be opened, the
+    also of a file that cannot be opened, an open note that reads its
+    files again only once Notes is back on the screen, the
     image view, Add a file and Save a copy through the test's file
     picker, two panes, and Settings. It also checks that the keyboard is
     asked not to learn the title, the text and the search, and that the

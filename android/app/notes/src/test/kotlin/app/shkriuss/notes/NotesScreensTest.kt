@@ -23,6 +23,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.feature.notes.FileState
 import app.shkriuss.feature.notes.NoteRules
 import app.shkriuss.feature.notes.OpenNoteViewModel
 import app.shkriuss.feature.notes.R
@@ -398,6 +399,32 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
     }
 
     @Test
+    fun anOpenNoteReadsItsFilesAgainOnlyOnceNotesIsBackOnTheScreen() {
+        val trip = seed { addNote("Trip", "Passport") }
+        start()
+        compose.addFiles(trip, BytesPick("plan.pdf", "application/pdf", ByteArray(FILE_BYTES)))
+        openNote("Trip")
+        compose.waitUntil(WAIT) { openFileState() == FileState.READY }
+
+        // Notes leaves the screen. The app lock is off, so the gate stays open.
+        scenario.moveToState(Lifecycle.State.CREATED)
+        // A fetch of sync ends in the background: the stream changed, as after a restore whose file has not moved in yet.
+        val file = storedFiles().single()
+        testApp.test.services.repository.store.remove(file.id)
+        testApp.test.services.reader.streamMovedIn(file.id)
+
+        // Away, the row is not read again: a read loads the file's key (crypto-design.md, "Keys in memory", point 5).
+        val until = System.nanoTime() + AWAY_NANOS
+        while (System.nanoTime() < until) {
+            assertEquals(FileState.READY, openFileState())
+            Thread.sleep(AWAY_STEP_MILLIS)
+        }
+
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitFor(rowMatcher("plan.pdf, ${words(R.string.notes_not_on_phone)}"))
+    }
+
+    @Test
     fun theLineOfAFailedSaveIsAnnounced() {
         seed { addNote("Shopping", "Bread") }
         start()
@@ -534,6 +561,15 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
         compose.waitFor(hasContentDescription(words(R.string.notes_new_note)) or hasText(words(R.string.notes_new_note)))
     }
 
+    /** The state the open note holds for its one file, read from its ViewModel: the screen does not draw while Notes is away. */
+    private fun openFileState(): FileState? {
+        var state: FileState? = null
+        scenario.onActivity { activity ->
+            state = ViewModelProvider(activity)[OpenNoteViewModel::class.java].open.value?.model?.state?.value?.files?.singleOrNull()?.state
+        }
+        return state
+    }
+
     private fun openNote(title: String) {
         compose.tap(rowMatcher(title))
         compose.waitFor(IS_EDITABLE and hasText(title))
@@ -578,6 +614,10 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
     companion object {
         private const val WAIT = 5_000L
         private const val FILE_BYTES = 2_400_000
+
+        /** How long a test watches that nothing reads a file while Notes is away, and how often it looks. */
+        private const val AWAY_NANOS = 1_000_000_000L
+        private const val AWAY_STEP_MILLIS = 20L
 
         /** Monday 16 November 2026 at 14:05 UTC. */
         private val NOV_16_14_05 = java.time.LocalDateTime.of(2026, 11, 16, 14, 5).toInstant(java.time.ZoneOffset.UTC).toEpochMilli()

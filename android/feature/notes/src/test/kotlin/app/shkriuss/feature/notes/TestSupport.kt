@@ -266,6 +266,15 @@ internal fun eventually(condition: () -> Boolean) {
     }
 }
 
+/** Checks for a second that [condition] stays true: for what must not happen, such as a read that would load a key. */
+internal fun stays(condition: () -> Boolean) {
+    val end = System.currentTimeMillis() + 1_000
+    while (System.currentTimeMillis() < end) {
+        check(condition()) { "Changed while it had to stay as it was" }
+        Thread.sleep(5)
+    }
+}
+
 /** A dispatcher whose work waits until the test runs it, so that a test can stop between two steps of a coroutine. */
 internal class Held {
     private val queued = LinkedBlockingQueue<Runnable>()

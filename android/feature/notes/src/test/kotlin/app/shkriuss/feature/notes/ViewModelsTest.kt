@@ -1459,10 +1459,11 @@ class ViewModelsTest {
         val file = note.state.await { it.filesLoaded }.files.single()
         assertEquals(FileState.READY, file.state)
 
-        // Away, the stream goes and sync says so: the row is read again once the keys may be used again.
+        // Away, the stream goes and sync says so: the row is not read while the keys may not be used, and is read again once they may.
         gate.value = false
         assertTrue(phone.store.stream(file.file.id).delete())
         reader.streamMovedIn(file.file.id)
+        stays { note.state.value.files.single().state == FileState.READY }
         gate.value = true
         note.state.await { it.files.single().state == FileState.NOT_ON_PHONE }
     }
