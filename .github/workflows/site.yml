@@ -43,8 +43,11 @@ jobs:
     name: Build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # A pull request has one group, and a new push cancels its older run.
+    # Every other run has a group of its own, so no run of main waits here
+    # for another one, or is pushed out of the queue by it (Deploy, step 1).
     concurrency:
-      group: site-build-${{ github.event.pull_request.number || github.ref }}
+      group: site-build-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     steps:
       - name: Check out
@@ -74,17 +77,19 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-  # A fresh runner. It checks out nothing, and nothing from the repository
-  # or from Build runs here: the built site comes in as files to read, and
-  # the checks are written in this file. Only this job's site, with its
-  # checksum, reaches Deploy tool and Deploy.
+  # A fresh runner. It checks out only the owner-only fingerprint file,
+  # which it reads as text. Nothing from the repository or from Build runs
+  # here: the built site comes in as files to read, and the checks are
+  # written in this file. Only this job's site, with its checksum, reaches
+  # Deploy tool and Deploy.
   check:
     name: Check the site
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # The same groups as Build.
     concurrency:
-      group: site-check-${{ github.event.pull_request.number || github.ref }}
+      group: site-check-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     outputs:
       files_sha256: ${{ steps.sums.outputs.files_sha256 }}
@@ -94,6 +99,18 @@ jobs:
         with:
           name: site-unchecked
           path: ${{ runner.temp }}/site
+
+      # Every package name and fingerprint that a reader can copy into
+      # AppVerifier must match this file, which only the owner changes
+      # (docs/development/site.md#what-check-the-site-checks, rule 5). Only
+      # this one file is checked out, and nothing in it runs.
+      - name: Check out the fingerprint file
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: docs/security/fingerprints.md
+          sparse-checkout-cone-mode: false
+          path: repository
 
       # These checks do not trust the generator. They look at what it wrote.
       # A script, a Cloudflare control file such as _redirects, or anything
@@ -221,6 +238,13 @@ jobs:
               "th": {"class"},
               "td": {"class"},
           }
+          # The elements that HTML lets close themselves. On any other element a
+          # browser ignores the slash of <x/>, and what follows is inside it.
+          VOID = ("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
+          # In a table, what each part may hold directly. A browser moves any
+          # other element, and any text, out of the table and ahead of it, so it
+          # could join text that the checks read apart.
+          TABLE_PARTS = {"table": ("thead", "tbody", "tr"), "thead": ("tr",), "tbody": ("tr",), "tr": ("th", "td")}
           ENDS = "".join(map(chr, range(0x21)))
 
 
@@ -276,16 +300,52 @@ jobs:
                   super().__init__(convert_charrefs=False)
                   self.path = path
                   self.problems = []
+                  self.in_head = False
+                  self.head_seen = False
+                  self.body_seen = False
+                  self.open = []
 
               def handle_starttag(self, tag, attrs):
                   self.problems += element_problems(self.path, tag, attrs)
+                  parent = self.open[-1] if self.open else None
+                  if parent in TABLE_PARTS and tag not in TABLE_PARTS[parent]:
+                      # A browser moves it out of the table, ahead of it.
+                      self.problems.append(f"the element <{tag}> directly inside <{parent}>, which a browser moves out of the table")
+                  if tag not in VOID:
+                      self.open.append(tag)
+                  if tag == "head":
+                      # A browser ignores a second <head>, or one after <body>.
+                      if self.head_seen or self.body_seen:
+                          self.problems.append("a <head> after the first one or after <body>, which a browser ignores")
+                      else:
+                          self.in_head = True
+                      self.head_seen = True
+                  elif tag == "body":
+                      self.in_head = False
+                      self.body_seen = True
+                  elif tag == "title" and not self.in_head:
+                      # A browser hides it, but its text is in what the checks read.
+                      self.problems.append("a <title> outside <head>, which a browser does not show")
+
+              def handle_endtag(self, tag):
+                  if tag == "head":
+                      self.in_head = False
+                  if tag in self.open:
+                      while self.open.pop() != tag:
+                          pass
 
               def handle_startendtag(self, tag, attrs):
                   self.problems += element_problems(self.path, tag, attrs)
+                  # This parser closes <pre/> at once, a browser does not. Inside
+                  # an SVG it does, but a page has no SVG.
+                  if tag.lower() in ALLOWED and tag.lower() not in VOID:
+                      self.problems.append(f"the tag <{tag.lower()}/>, which a browser reads as <{tag.lower()}>. Only a void element such as <wbr> may close itself")
 
               def handle_data(self, data):
                   if "<" in data:
                       self.problems.append("a < that the parser did not read as a tag. The generator escapes every < in text")
+                  if self.open and self.open[-1] in TABLE_PARTS and data.strip():
+                      self.problems.append(f"text directly inside <{self.open[-1]}>, which a browser moves out of the table")
 
               def handle_decl(self, decl):
                   if decl.lower() != "doctype html":
@@ -345,9 +405,148 @@ jobs:
               return []
 
 
-          def site_problems(site):
-              """Every problem of the site in the folder [site], as "file: what". A file that cannot be read fails."""
+          # 5. What a reader copies into AppVerifier matches fingerprints.md, which
+          #    only the owner changes. A box is a <pre>. One that holds a package
+          #    name or a fingerprint must hold exactly two lines: the package name
+          #    of an app listed there, and the current fingerprint. The verify page
+          #    has exactly one such box for each app. Any other fingerprint in a
+          #    page's text must be the current one, or a previous one, which the
+          #    verify page lists after a key rotation (ADR 0037, point 8). It is
+          #    found wherever it stands, also right after a colon or a letter.
+          #    The text is read as a browser shows it: tags such as <wbr> left
+          #    out, character references decoded.
+          FINGERPRINTS = "docs/security/fingerprints.md"
+          VERIFY = "verify/index.html"
+          CURRENT = re.compile(r"Current certificate SHA-256: `([0-9A-F]{2}(?::[0-9A-F]{2}){31})`")
+          APPS_HEADING = "## Apps signed with this key"
+          PREVIOUS_HEADING = "## Previous certificates"
+          APP_ROW = re.compile(r"\| *[A-Z][A-Za-z0-9 ]*? *\| *`(app\.shkriuss\.[a-z][a-z0-9]*)` *\|")
+          TABLE_HEAD = re.compile(r"\| *App *\| *Package name *\||\|(?: *:?-+:? *\|)+")
+          SHAPE = re.compile(r"[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){31}")
+          RUN = re.compile(r"[0-9A-F]{2}(?::[0-9A-F]{2}){31,}")
+          CURRENT_SHAPE = re.compile(r"[0-9A-F]{2}(?::[0-9A-F]{2}){31}")
+          LOOKS_LIKE = re.compile(r"[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){7,}")
+          ALONE = r"(?<!(?<!SHA-2)[0-9A-F]{{2}}:){}(?!:[0-9A-F]{{2}})"
+          PACKAGE = re.compile(r"app\.shkriuss\.")
+
+
+          def signing_key(text):
+              """The current fingerprint, the previous ones and the apps' package names in fingerprints.md, and the problems, as "file: what"."""
+              lines = text.split("\n")
+              problems = []
+              current = [line for line in lines if line.startswith("Current certificate SHA-256:")]
+              fingerprint = CURRENT.fullmatch(current[0])[1] if len(current) == 1 and CURRENT.fullmatch(current[0]) else None
+              if fingerprint is None:
+                  problems.append("not exactly one line of the form Current certificate SHA-256: `AA:BB:...`, with 32 pairs of upper-case hex digits")
+              packages, previous, section = [], [], None
+              for line in lines:
+                  if line.startswith("#"):
+                      section = line.rstrip()
+                  elif section == APPS_HEADING and line.startswith("|"):
+                      row = APP_ROW.fullmatch(line.rstrip())
+                      if row:
+                          packages.append(row[1])
+                      elif not TABLE_HEAD.fullmatch(line.rstrip()):
+                          problems.append(f"the row {ascii(line)}, which is not of the form | Name | `app.shkriuss.name` |")
+                  elif section == PREVIOUS_HEADING:
+                      # Anything that looks like a fingerprint, 8 pairs or more in
+                      # any case, must be one: so a cut or a longer one fails too.
+                      for run in LOOKS_LIKE.findall(line):
+                          if CURRENT_SHAPE.fullmatch(run):
+                              previous.append(run)
+                          else:
+                              problems.append(f"the previous fingerprint {run}, which is not 32 pairs of upper-case hex digits")
+              if not packages:
+                  problems.append(f'no apps under "{APPS_HEADING}"')
+              elif len(set(packages)) != len(packages):
+                  problems.append("an app listed twice")
+              return fingerprint, previous, packages, [f"{FINGERPRINTS}: {problem}" for problem in problems]
+
+
+          # Inside a box, only these. Any other tag can make a browser show
+          # something else than the text: </br> breaks the line, and a <title>
+          # hides its text.
+          BOX_TAGS = ("code", "wbr")
+
+
+          class Text(html.parser.HTMLParser):
+              """A page's text, the text of each <pre> on its own, and the tags a <pre> must not hold."""
+
+              def __init__(self):
+                  super().__init__(convert_charrefs=True)
+                  self.text = []
+                  self.boxes = []
+                  self.depth = 0
+                  self.strange = []
+
+              def handle_starttag(self, tag, attrs):
+                  if self.depth and tag not in BOX_TAGS:
+                      self.strange.append(f"<{tag}>")
+                  if tag == "pre":
+                      if self.depth == 0:
+                          self.boxes.append([])
+                      self.depth += 1
+
+              def handle_startendtag(self, tag, attrs):
+                  # As a browser reads it: <pre/> opens a box.
+                  self.handle_starttag(tag, attrs)
+
+              def handle_endtag(self, tag):
+                  if self.depth and tag not in BOX_TAGS + ("pre",):
+                      self.strange.append(f"</{tag}>")
+                  if tag == "pre" and self.depth:
+                      self.depth -= 1
+
+              def handle_data(self, data):
+                  self.text.append(data)
+                  if self.depth:
+                      self.boxes[-1].append(data)
+
+
+          def copy_problems(pages, fingerprint, previous, packages):
+              """The problems of what a reader copies, as "file: what". [pages] maps each page's path to its text."""
+              problems = []
+              on_verify = []
+              for path, text in sorted(pages.items()):
+                  reader = Text()
+                  reader.feed(text)
+                  reader.close()
+                  problems += [f"{path}: the tag {tag} inside a <pre>. A <pre> holds only text, <code> and <wbr>" for tag in reader.strange]
+                  # Each known fingerprint is taken out first, unless a pair stands
+                  # right before or after it. What still reads as one, at least 32
+                  # pairs, is another. Only the label "SHA-256:" may stand right
+                  # before one: its "56:" is not a pair.
+                  shown = "".join(reader.text).upper()
+                  for known in [fingerprint, *previous]:
+                      shown = re.sub(ALONE.format(re.escape(known)), " ", shown)
+                  for run in RUN.findall(shown):
+                      problems.append(f"{path}: the fingerprint {run}, which is neither the current one nor a previous one in {FINGERPRINTS}")
+                  for box in reader.boxes:
+                      content = "".join(box)
+                      if not (PACKAGE.search(content) or SHAPE.search(content)):
+                          continue
+                      lines = content.removesuffix("\n").split("\n")
+                      if len(lines) == 2 and lines[0] in packages and lines[1] == fingerprint:
+                          if path == VERIFY:
+                              on_verify.append(lines[0])
+                      else:
+                          problems.append(f"{path}: a box for AppVerifier that is not exactly an app's package name and the current fingerprint from {FINGERPRINTS}: {ascii(content)}")
+              if VERIFY not in pages:
+                  problems.append(f"{VERIFY}: the built site has no such page")
+              else:
+                  for package in packages:
+                      if on_verify.count(package) != 1:
+                          problems.append(f"{VERIFY}: {on_verify.count(package)} boxes for {package}, not exactly one")
+              return problems
+
+
+          def site_problems(site, fingerprints):
+              """Every problem of the site in the folder [site], as "file: what". A file that cannot be read fails.
+
+              [fingerprints] is the text of fingerprints.md.
+              """
               files, problems = site_files(site)
+              pages = {}
               for path in files:
                   with open(os.path.join(site, path), "rb") as file:
                       data = file.read()
@@ -359,11 +558,14 @@ jobs:
                   found = text_problems(path, text)
                   if path.endswith(".html"):
                       found += page_problems(path, text)
+                      pages[path] = text
                   elif path.endswith(".svg"):
                       found += icon_problems(path, data)
                   else:
                       found += style_problems(path, text)
                   problems += [f"{path}: {problem}" for problem in found]
+              fingerprint, previous, packages, key_problems = signing_key(fingerprints)
+              problems += key_problems or copy_problems(pages, fingerprint, previous, packages)
               return problems
 
 
@@ -385,7 +587,47 @@ jobs:
           </html>
           """
           ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><rect width="8" height="8" fill="#00695C"/></svg>\n'
-          GOOD = {"index.html": PAGE, "404.html": PAGE, "style.css": "body { color: #000; }\n", "favicon.svg": ICON}
+          # A fingerprints.md with two apps and a previous certificate, and a verify
+          # page with the apps' boxes, written as the generator writes them: a <wbr>
+          # after every colon. The page also shows the current fingerprint right
+          # after a colon, and the previous one, as after a key rotation.
+          KEY = ":".join(f"{n:02X}" for n in range(0xA0, 0xC0))
+          OTHER_KEY = ":".join(f"{n:02X}" for n in range(0xC0, 0xE0))
+          PREVIOUS_KEY = ":".join(f"{n:02X}" for n in range(0xE0, 0x100))
+          SIGNING = f"""# Signing certificate fingerprints
+
+          ## Current certificate
+
+          Current certificate SHA-256: `{KEY}`
+
+          ## Apps signed with this key
+
+          | App | Package name |
+          |---|---|
+          | Water | `app.shkriuss.water` |
+          | Notes | `app.shkriuss.notes` |
+
+          ## How to check an installed app
+
+          ## Previous certificates
+
+          - `{PREVIOUS_KEY}`, used until the sample's rotation.
+          """
+
+
+          def shown(key):
+              return key.replace(":", ":<wbr>")
+
+
+          def box(package, key):
+              return f"<pre><code>{package}\n{shown(key)}\n</code></pre>\n"
+
+
+          VERIFY_PAGE = PAGE.replace("</body>", f"<p>SHA-256:<code>{shown(KEY)}</code></p>\n<p><strong>Water</strong></p>\n"
+                                     + box("app.shkriuss.water", KEY) + "<p><strong>Notes</strong></p>\n" + box("app.shkriuss.notes", KEY)
+                                     + f"<p>Previous: <code>{shown(PREVIOUS_KEY)}</code></p>\n</body>", 1)
+          GOOD = {"index.html": PAGE, "404.html": PAGE, "verify/index.html": VERIFY_PAGE, "style.css": "body { color: #000; }\n",
+                  "favicon.svg": ICON, FINGERPRINTS: SIGNING}
           LINK = "a symbolic link"
           UNLISTED = "a folder that cannot be listed"
 
@@ -492,6 +734,8 @@ jobs:
                           ["the declaration 'doctype other'. Only <!doctype html> is allowed"]),
               html_sample("a processing instruction", HEAD, "<?x-trial?>\n" + HEAD, ["a processing instruction"]),
               html_sample("a CDATA section", HEAD, "<![CDATA[x]]>\n" + HEAD, ["a CDATA section or another declaration"]),
+              html_sample("a self-closing <p/>", BODY, "<p/>" + BODY,
+                          ["the tag <p/>, which a browser reads as <p>. Only a void element such as <wbr> may close itself"]),
               # The icon's XML rules.
               icon_sample("a DOCTYPE in the icon", "<svg", "<!DOCTYPE svg>\n<svg", ["a DOCTYPE"]),
               icon_sample("an entity in the icon", "<svg", '<!DOCTYPE svg [<!ENTITY a "b">]>\n<svg', ["a DOCTYPE", "an entity declaration"]),
@@ -533,11 +777,119 @@ jobs:
           ]
 
 
+          # Rule 5: what a reader copies into AppVerifier, against fingerprints.md.
+          def not_current(key):
+              return f"the fingerprint {key}, which is neither the current one nor a previous one in {FINGERPRINTS}"
+
+
+          def bad_box(content):
+              return f"a box for AppVerifier that is not exactly an app's package name and the current fingerprint from {FINGERPRINTS}: {ascii(content)}"
+
+
+          def boxes(package, count):
+              return f"{count} boxes for {package}, not exactly one"
+
+
+          def verify_sample(what, old, new, messages):
+              return (what, {VERIFY: VERIFY_PAGE.replace(old, new, 1)}, of(VERIFY, messages))
+
+
+          def signing_sample(what, old, new, messages):
+              return (what, {FINGERPRINTS: SIGNING.replace(old, new, 1)}, of(FINGERPRINTS, messages))
+
+
+          NOTES = "app.shkriuss.notes"
+          WATER = "app.shkriuss.water"
+          NOTES_ROW = f"| Notes | `{NOTES}` |\n"
+          WATER_ROW = f"| Water | `{WATER}` |\n"
+          KEY_LINE = f"Current certificate SHA-256: `{KEY}`"
+          ONE_KEY_LINE = "not exactly one line of the form Current certificate SHA-256: `AA:BB:...`, with 32 pairs of upper-case hex digits"
+          SAMPLES += [
+              html_sample("a stale box left on another page", BODY, box(NOTES, OTHER_KEY) + BODY,
+                          [not_current(OTHER_KEY), bad_box(f"{NOTES}\n{OTHER_KEY}\n")]),
+              html_sample("a box for an app that fingerprints.md does not list", BODY, box("app.shkriuss.other", KEY) + BODY,
+                          [bad_box(f"app.shkriuss.other\n{KEY}\n")]),
+              html_sample("a box with a third line", BODY, f"<pre><code>{NOTES}\n{shown(KEY)}\nmore\n</code></pre>\n" + BODY,
+                          [bad_box(f"{NOTES}\n{KEY}\nmore\n")]),
+              html_sample("a box with only the package name", BODY, f"<pre><code>{NOTES}\n</code></pre>\n" + BODY, [bad_box(f"{NOTES}\n")]),
+              html_sample("a box with only the fingerprint", BODY, f"<pre><code>{shown(KEY)}\n</code></pre>\n" + BODY, [bad_box(f"{KEY}\n")]),
+              html_sample("a box with both on one line", BODY, f"<pre><code>{NOTES} {shown(KEY)}\n</code></pre>\n" + BODY,
+                          [bad_box(f"{NOTES} {KEY}\n")]),
+              html_sample("another fingerprint in the text", BODY, f"<p><code>{shown(OTHER_KEY)}</code></p>\n" + BODY, [not_current(OTHER_KEY)]),
+              html_sample("another fingerprint written with a character reference", BODY,
+                          f"<p>{OTHER_KEY.replace(':', '&#58;', 1)}</p>\n" + BODY, [not_current(OTHER_KEY)]),
+              # The three below once hid behind what stood next to them.
+              html_sample("another fingerprint right after a colon", BODY, f"<p>SHA-256:<code>{shown(OTHER_KEY)}</code></p>\n" + BODY,
+                          [not_current(f"56:{OTHER_KEY}")]),
+              html_sample("another fingerprint right before a colon", BODY, f"<p>Old key <code>{shown(OTHER_KEY)}</code>: retired.</p>\n" + BODY,
+                          [not_current(OTHER_KEY)]),
+              html_sample("another fingerprint right after a hex letter", BODY,
+                          f"<table><tbody><tr><td>Abc</td><td><code>{shown(OTHER_KEY)}</code></td></tr></tbody></table>\n" + BODY,
+                          [not_current(OTHER_KEY)]),
+              html_sample("the current fingerprint with one more pair", BODY, f"<p><code>{shown(KEY)}:<wbr>AB</code></p>\n" + BODY,
+                          [not_current(f"{KEY}:AB")]),
+              html_sample("a previous fingerprint with one more pair", BODY, f"<p><code>{shown(PREVIOUS_KEY)}:<wbr>AB</code></p>\n" + BODY,
+                          [not_current(f"{PREVIOUS_KEY}:AB")]),
+              html_sample("the current fingerprint with a pair before it", BODY, f"<p><code>AB:<wbr>{shown(KEY)}</code></p>\n" + BODY,
+                          [not_current(f"AB:{KEY}")]),
+              html_sample("a previous fingerprint with a pair before it", BODY, f"<p>Old: AB:<wbr>{shown(PREVIOUS_KEY)}</p>\n" + BODY,
+                          [not_current(f"AB:{PREVIOUS_KEY}")]),
+              html_sample("the current fingerprint after three hex digits", BODY, f"<p>ABC:<wbr>{shown(KEY)}</p>\n" + BODY,
+                          [not_current(f"BC:{KEY}")]),
+              html_sample("a previous fingerprint in a box", BODY, box(NOTES, PREVIOUS_KEY) + BODY, [bad_box(f"{NOTES}\n{PREVIOUS_KEY}\n")]),
+              html_sample("a line break written as </br> inside a box", BODY, f"<pre><code>app.shkriuss.</br>water\n{shown(KEY)}\n</code></pre>\n" + BODY,
+                          ["the tag </br> inside a <pre>. A <pre> holds only text, <code> and <wbr>"]),
+              html_sample("a <title> that hides part of a box", BODY,
+                          f"<pre><code>app.shkriuss.<title>water</title>\n{shown(KEY)}\n</code></pre>\n" + BODY,
+                          ["the tag <title> inside a <pre>. A <pre> holds only text, <code> and <wbr>",
+                           "the tag </title> inside a <pre>. A <pre> holds only text, <code> and <wbr>",
+                           "a <title> outside <head>, which a browser does not show"]),
+              html_sample("a <title> that splits another fingerprint in the text", BODY,
+                          f"<p>{OTHER_KEY[:5]}<title>x</title>{OTHER_KEY[5:]}</p>\n" + BODY,
+                          ["a <title> outside <head>, which a browser does not show"]),
+              html_sample("a second <head> with a <title> that splits another fingerprint", BODY,
+                          f"<p>{OTHER_KEY[:5]}<head><title>x</title></head>{OTHER_KEY[5:]}</p>\n" + BODY,
+                          ["a <head> after the first one or after <body>, which a browser ignores",
+                           "a <title> outside <head>, which a browser does not show"]),
+              html_sample("text directly inside a table that splits another fingerprint", BODY,
+                          f"<table>{OTHER_KEY[:5]}<tbody><tr><td>x</td></tr></tbody>{OTHER_KEY[5:]}</table>\n" + BODY,
+                          ["text directly inside <table>, which a browser moves out of the table"]),
+              html_sample("an element directly inside a table", BODY, "<table><p>x</p></table>\n" + BODY,
+                          ["the element <p> directly inside <table>, which a browser moves out of the table"]),
+              html_sample("a box behind a self-closing <pre/>", BODY, f"<pre/><code>app.shkriuss.other\n{shown(KEY)}\n</code></pre>\n" + BODY,
+                          ["the tag <pre/>, which a browser reads as <pre>. Only a void element such as <wbr> may close itself",
+                           bad_box(f"app.shkriuss.other\n{KEY}\n")]),
+              ("a previous fingerprint that fingerprints.md no longer lists", {FINGERPRINTS: SIGNING.replace(PREVIOUS_KEY, "None", 1)},
+               of(VERIFY, [not_current(PREVIOUS_KEY)])),
+              verify_sample("a stale box on the verify page", box(NOTES, KEY), box(NOTES, OTHER_KEY),
+                            [not_current(OTHER_KEY), bad_box(f"{NOTES}\n{OTHER_KEY}\n"), boxes(NOTES, 0)]),
+              verify_sample("an app's box twice on the verify page", box(WATER, KEY), box(WATER, KEY) * 2, [boxes(WATER, 2)]),
+              ("no verify page", {VERIFY: None}, of(VERIFY, ["the built site has no such page"])),
+              ("an app with no box on the verify page", {FINGERPRINTS: SIGNING.replace(NOTES_ROW, NOTES_ROW + "| Tasks | `app.shkriuss.tasks` |\n", 1)},
+               of(VERIFY, [boxes("app.shkriuss.tasks", 0)])),
+              signing_sample("no current fingerprint in fingerprints.md", KEY_LINE, "", [ONE_KEY_LINE]),
+              signing_sample("two current fingerprints in fingerprints.md", KEY_LINE, f"{KEY_LINE}\n\n{KEY_LINE}", [ONE_KEY_LINE]),
+              signing_sample("a current fingerprint in lower case", KEY_LINE, KEY_LINE.lower().replace("current certificate sha-256", "Current certificate SHA-256"),
+                             [ONE_KEY_LINE]),
+              signing_sample("an app row that cannot be read", NOTES_ROW, f"| Notes | {NOTES} |\n",
+                             [f"the row {ascii(f'| Notes | {NOTES} |')}, which is not of the form | Name | `app.shkriuss.name` |"]),
+              signing_sample("no apps in fingerprints.md", WATER_ROW + NOTES_ROW, "", ['no apps under "## Apps signed with this key"']),
+              signing_sample("an app listed twice in fingerprints.md", NOTES_ROW, NOTES_ROW * 2, ["an app listed twice"]),
+              signing_sample("a previous fingerprint with 33 pairs", PREVIOUS_KEY, f"{PREVIOUS_KEY}:AB",
+                             [f"the previous fingerprint {PREVIOUS_KEY}:AB, which is not 32 pairs of upper-case hex digits"]),
+              signing_sample("a previous fingerprint with 31 pairs", PREVIOUS_KEY, PREVIOUS_KEY[:-3],
+                             [f"the previous fingerprint {PREVIOUS_KEY[:-3]}, which is not 32 pairs of upper-case hex digits"]),
+              signing_sample("a previous fingerprint in lower case", PREVIOUS_KEY, PREVIOUS_KEY.lower(),
+                             [f"the previous fingerprint {PREVIOUS_KEY.lower()}, which is not 32 pairs of upper-case hex digits"]),
+          ]
+
+
           def write_site(folder, files):
               for name, content in files.items():
                   path = os.path.join(folder, name)
                   if content is None:
                       continue
+                  os.makedirs(os.path.dirname(path), exist_ok=True)
                   if content == LINK:
                       os.symlink("/etc/hostname", path)
                   elif content == UNLISTED:
@@ -558,10 +910,11 @@ jobs:
               for what, change, expected in [("the good site", {}, [])] + SAMPLES:
                   files = dict(GOOD)
                   files.update(change)
+                  fingerprints = files.pop(FINGERPRINTS)
                   with tempfile.TemporaryDirectory() as folder:
                       write_site(folder, files)
                       try:
-                          problems = site_problems(folder)
+                          problems = site_problems(folder, fingerprints)
                       finally:
                           for name, content in change.items():
                               if content == UNLISTED:
@@ -586,7 +939,14 @@ jobs:
           if __name__ == "__main__":
               if sys.argv[1:] == ["--self-test"]:
                   sys.exit(self_test())
-              problems = site_problems(os.environ["SITE"])
+              with open(os.environ["FINGERPRINTS"], "rb") as file:
+                  data = file.read()
+              try:
+                  fingerprints = data.decode("utf-8")
+              except UnicodeDecodeError as error:
+                  print(f"::error::{FINGERPRINTS}: cannot be read as UTF-8: {error}")
+                  sys.exit(1)
+              problems = site_problems(os.environ["SITE"], fingerprints)
               for problem in problems:
                   print(f"::error::{problem}")
               if problems:
@@ -605,6 +965,7 @@ jobs:
       - name: Check the built site
         env:
           SITE: ${{ runner.temp }}/site
+          FINGERPRINTS: ${{ github.workspace }}/repository/docs/security/fingerprints.md
         run: python3 -I -B "$RUNNER_TEMP/checker/check_site.py"
 
       # Cloudflare sends these headers with every file of the Worker's static
@@ -712,13 +1073,20 @@ jobs:
     environment:
       name: cloudflare
       url: ${{ steps.deploy.outputs.url }}
-    # Deploys wait for each other and are never cancelled half-way.
+    # Deploys wait for each other and are never cancelled half-way. queue:
+    # max keeps every waiting deploy, up to 100, each in its turn. With the
+    # default, a run that starts to wait cancels the one already waiting.
+    # That may be the newest commit's, pushed out by a re-run of an older
+    # commit that step 1 then skips, and the site would stay behind.
     concurrency:
       group: site-deploy
       cancel-in-progress: false
+      queue: max
     steps:
       # 1. An older run must not replace a newer site. Every push to main
-      #    has its own run, so the newest commit always deploys.
+      #    has its own run, and no run of main is cancelled by another one
+      #    (the concurrency groups above), so the newest commit always
+      #    deploys.
       - name: Check that this is the newest commit on main
         id: newest
         env:
@@ -872,9 +1240,10 @@ jobs:
 
       # No secrets. Asks the live site for every file until it serves the
       # files that were just uploaded, byte for byte. Then checks that each
-      # answer has every header in _headers, once, with exactly its value.
-      # First on the workers.dev address, then on the owner's own domain,
-      # if the variable SITE_DOMAIN of the cloudflare environment names it.
+      # answer has every header in _headers, once, with exactly its value,
+      # and sets no cookie. First on the workers.dev address, then on the
+      # owner's own domain, if the variable SITE_DOMAIN of the cloudflare
+      # environment names it.
       - name: Check the live site
         id: live
         if: steps.newest.outputs.newest == 'true'
@@ -911,7 +1280,10 @@ jobs:
           fetch() {
             local status="" got=""
             for _ in $(seq 1 20); do
+              : > "$response"
               status="$(curl -sS --max-time 30 -A "$agent" -o "$body" -D "$response" -w '%{http_code}' "$1" || true)"
+              # Every answer sets no cookie, also one that is then asked for again.
+              check_cookie "$1"
               got="$(sha256sum "$body" 2> /dev/null | cut -d ' ' -f 1)"
               if [ "$status" = "$2" ] && [ "$got" = "$3" ]; then return 0; fi
               sleep 6
@@ -920,6 +1292,36 @@ jobs:
             exit 1
           }
           failed=0
+          # The site sets no cookie (docs/development/site.md#security-headers).
+          # A header name may come in any case: HTTP/2 sends it in lower case.
+          sets_cookie() {
+            tr -d '\r' < "$1" | grep -q -i -E '^set-cookie2?[[:space:]]*:'
+          }
+          # The cookie rule tests itself first, on sample answers.
+          samples="$RUNNER_TEMP/cookie-samples"
+          mkdir -p "$samples"
+          printf 'HTTP/2 200\r\ncontent-type: text/html\r\nx-note: set-cookie: none\r\n\r\n' > "$samples/none"
+          printf 'HTTP/2 200\r\nset-cookie: __cf_bm=x; path=/; secure\r\n\r\n' > "$samples/lower-case"
+          printf 'HTTP/1.1 404 Not Found\r\nSet-Cookie: a=b\r\n\r\n' > "$samples/upper-case"
+          printf 'HTTP/1.1 200 OK\r\nSet-Cookie2: a=b\r\n\r\n' > "$samples/set-cookie2"
+          if sets_cookie "$samples/none"; then
+            echo "::error::The cookie rule finds a cookie in an answer without one."
+            exit 1
+          fi
+          for sample in lower-case upper-case set-cookie2; do
+            if ! sets_cookie "$samples/$sample"; then
+              echo "::error::The cookie rule misses the cookie in the sample $sample."
+              exit 1
+            fi
+          done
+          # Called by fetch after each answer. Names each address once.
+          check_cookie() {
+            if sets_cookie "$response" && [ "${cookie_seen:-}" != "$1" ]; then
+              echo "::error::$1 sets a cookie. The site sets none (docs/development/site.md#security-headers)."
+              failed=1
+              cookie_seen="$1"
+            fi
+          }
           check_headers() {
             local line name value
             for line in "${expected[@]}"; do
@@ -945,7 +1347,8 @@ jobs:
             done < <(cd "$site" && find . -type f -print0 | LC_ALL=C sort -z)
             # Unknown addresses get 404.html with the status 404. Its
             # headers are only warned about: Cloudflare's documentation
-            # does not say whether _headers applies to this answer.
+            # does not say whether _headers applies to this answer. A
+            # cookie fails it all the same (fetch checks every answer).
             fetch "$1/no-such-page/" 404 "$(sha256sum "$site/404.html" | cut -d ' ' -f 1)"
             check_headers "$1/no-such-page/" warning
             echo "$1: $checked files checked."
@@ -959,7 +1362,7 @@ jobs:
             echo "SITE_DOMAIN is not set, so the site was not checked on your own domain."
           fi
           if [ "$failed" != 0 ]; then exit 1; fi
-          echo "Every file is live, byte for byte, and sends the security headers."
+          echo "Every file is live, byte for byte, sends the security headers and sets no cookie."
 
       - name: Write the summary
         if: always() && steps.newest.outputs.newest != ''
@@ -981,7 +1384,7 @@ jobs:
             elif [ "$JOB_STATUS" = success ]; then
               echo "Commit \`$short\` is live at <$SITE_URL>, as version \`$VERSION\` of the Worker \`$WORKER\`."
               echo
-              echo "Every file was checked on the live site: the content and the security headers."
+              echo "Every file was checked on the live site: the content, the security headers, and that no answer sets a cookie."
               echo
               if [ -n "$DOMAIN_URL" ]; then
                 echo "Checked the same way on your own domain, <$DOMAIN_URL>."

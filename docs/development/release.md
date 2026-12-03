@@ -341,7 +341,12 @@ Prepare. Users see nothing yet.
       from the ceremony's run.
    2. Edit fingerprints.md. Put the new certificate on the current line.
       Move the old one to "Previous certificates", with the dates it was
-      used and the tag of the last release signed with it.
+      used and the tag of the last release signed with it. Write the old
+      fingerprint as on the current line: in backticks, 32 pairs of
+      upper-case hex digits separated by colons, right under that
+      heading, with no heading of its own. "Check the site" refuses any
+      other form there, and then the site is not deployed: the hub would
+      go on showing the old key as the current one.
 
 Switch, all on one day:
 

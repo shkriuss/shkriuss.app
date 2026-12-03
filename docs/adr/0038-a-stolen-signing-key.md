@@ -111,7 +111,9 @@ Do these in order.
 3. Follow [Rotate the signing key](../development/release.md#rotate-the-signing-key)
    in release.md. In fingerprints.md, the old certificate goes under
    "Previous certificates". There it is marked stolen on the date, with
-   the tags of the releases that are ours.
+   the tags of the releases that are ours. It is written in the same form
+   as the current line (release.md, step 3.2): the hub's checks refuse any
+   other form, and then the hub is not updated.
 4. Turn the Release workflow back on, and release a new version of every
    app.
 5. Update the advisory with the new fingerprint, the new version of each

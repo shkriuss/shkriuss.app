@@ -90,7 +90,7 @@
    | Job | Runs on | Secrets | Project code |
    |---|---|---|---|
    | Build | Pull requests that change the site, every push to `main` | None | Runs the generator and its tests |
-   | Check the site | After Build | None | None. Checks out nothing |
+   | Check the site | After Build | None | None. Checks out only `fingerprints.md`, which it reads as text |
    | Deploy tool | Pull requests only | None | None. Installs the pinned Wrangler and tries the deploy with the checked site, without uploading |
    | Deploy | `main` only, environment `cloudflare` | `CLOUDFLARE_API_TOKEN`, in one step | None |
 
@@ -98,13 +98,16 @@
     on a runner where the generator never ran: only `.html`, `.css` and
     `.svg` files; no script, frame, form, plugin, event handler or inline
     style; nothing loaded from another site; links only to `https://`,
-    the site itself or a heading. It parses the files with Python's
-    standard library, with the checks written in `site.yml`. Then it adds
-    the security headers and records a SHA-256 for every file.
+    the site itself or a heading; every package name and fingerprint that
+    a reader can copy into AppVerifier matches `fingerprints.md`. It
+    parses the files with Python's standard library, with the checks
+    written in `site.yml`. Then it adds the security headers and records
+    a SHA-256 for every file.
 11. The security headers are written in `site.yml`, which is owner-only.
     Check the site puts them in the file `_headers`, which Cloudflare
     reads for the Worker's static assets.
-12. Deploy:
+12. Deploy waits in one queue that keeps every waiting run
+    (`queue: max`), so no run of `main` pushes another out. Then it:
     1. stops unless its commit is still the newest on `main`, so an older
        run never replaces a newer site,
     2. checks the files against the SHA-256 values of Check the site,
@@ -115,9 +118,9 @@
        and the Worker's `workers.dev` address,
     7. asks the live site for every file until it serves exactly the
        uploaded bytes, then fails unless each answer has each security
-       header once, with exactly its value. It names itself in the
-       User-Agent, because `workers.dev` turns away default library
-       User-Agents.
+       header once, with exactly its value, and sets no cookie. It names
+       itself in the User-Agent, because `workers.dev` turns away default
+       library User-Agents.
     8. does the same on `https://<SITE_DOMAIN>`, if the variable is set.
        It checks the value first: a plain domain name, with no scheme, path
        or port. If the variable is not set, it skips the domain, and the

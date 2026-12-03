@@ -555,7 +555,8 @@ phone, is in [release.md](release.md). Why it works this way is in
 
 Four jobs: "Build", "Check the site", "Deploy tool" and "Deploy". Pull
 requests run all but "Deploy", with no secrets. "Check the site" checks
-out nothing and runs no project code. "Deploy" runs only on `main`, in
+out only `docs/security/fingerprints.md`, which it reads as text, and
+runs no project code. "Deploy" runs only on `main`, in
 the `cloudflare` environment, and runs no project code. Its token may
 only edit the one Worker of the site. What each job
 does, the security headers, and how to set up Cloudflare from a phone are

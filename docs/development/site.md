@@ -54,13 +54,26 @@ the repository goes to that file on GitHub.
 | Job | When | What it does | Secrets |
 |---|---|---|---|
 | Build | Pull requests that change `docs/`, `site/`, `tools/site/` or the site's workflow files, and every push to `main` | Runs the generator's tests. Builds the site. Uploads what the generator wrote, hidden files included, as the artifact `site-unchecked`, kept for one day. | None |
-| Check the site | After Build | Starts on a new runner and checks out nothing. Downloads `site-unchecked`. Tests its own checks first, then checks the built files. Adds the security headers. Records a SHA-256 for every file. Uploads the site as the artifact `site`. | None |
+| Check the site | After Build | Starts on a new runner. Checks out only [`fingerprints.md`](../security/fingerprints.md), which it reads as text. Downloads `site-unchecked`. Tests its own checks first, then checks the built files. Adds the security headers. Records a SHA-256 for every file. Uploads the site as the artifact `site`. | None |
 | Deploy tool | Pull requests only | Installs the pinned Wrangler and tries the deploy with the checked site, without uploading. So a broken pin or Worker configuration fails the pull request, not `main`. | None |
-| Deploy | Pushes to `main`, and runs started by hand on `main` | Stops if a newer commit is on `main`. Checks the files against the SHA-256 values of Check the site. Installs the pinned Wrangler. Stops unless the Worker exists. Deploys a new version of it. Checks that the live site serves exactly the uploaded files, with every security header: on the `workers.dev` address, and on your own domain if `SITE_DOMAIN` is set. | `CLOUDFLARE_API_TOKEN`, in one step |
+| Deploy | Pushes to `main`, and runs started by hand on `main` | Waits its turn. Stops if a newer commit is on `main`. Checks the files against the SHA-256 values of Check the site. Installs the pinned Wrangler. Stops unless the Worker exists. Deploys a new version of it. Checks that the live site serves exactly the uploaded files, with every security header and no cookie: on the `workers.dev` address, and on your own domain if `SITE_DOMAIN` is set. | `CLOUDFLARE_API_TOKEN`, in one step |
 
 Pull requests are never deployed. "Site / Build" and "Site / Check the
 site" are not required checks. They run only when a pull request changes
 the site.
+
+On `main`, no run cancels another, so the newest commit always deploys:
+
+1. Build and Check the site of each run on `main` have a concurrency
+   group of their own. They wait for no other run.
+2. Every Deploy shares one group, with `queue: max`. Deploys run one at a
+   time, and up to 100 wait, each in its turn. With GitHub's default, a
+   run that starts to wait would cancel the one already waiting. That
+   could be the newest commit's, pushed out by a re-run of an older
+   commit.
+3. Each Deploy stops at its start if a newer commit is on `main`.
+   Deploys run one at a time, so no newer deploy can run in between, and
+   an older run never replaces a newer site.
 
 `CLOUDFLARE_API_TOKEN` never appears on a command line or in the log.
 
@@ -72,9 +85,10 @@ runner where it never ran:
 - The generator runs in Build. Code that runs there can change what the
   later steps of that job do, for example by writing to `$GITHUB_ENV`.
   So Build checks nothing that Deploy relies on.
-- Check the site checks out nothing. Nothing from the repository or from
-  Build runs in it: the built site comes in as files to read, and the
-  checks are written in `site.yml`.
+- Check the site checks out only `docs/security/fingerprints.md`, which
+  is owner-only, and reads it as text. Nothing from the repository or
+  from Build runs in it: the built site comes in as files to read, and
+  the checks are written in `site.yml`.
 - They read each file whole and parse it, with the standard library of
   the runner's Python, started with `-I` so that it ignores the
   environment and the files it reads.
@@ -102,6 +116,30 @@ What they check:
    rule above names fails too. The list is in `site.yml`, next to the
    checks. When the generator starts to write a new element or attribute,
    the same pull request adds it to the list.
+5. What a reader copies into AppVerifier matches
+   [`fingerprints.md`](../security/fingerprints.md):
+   - A box (`<pre>`) that holds a package name or a fingerprint holds
+     exactly two lines: the package name of an app listed there, and the
+     current fingerprint.
+   - The verify page has exactly one such box for each app.
+   - Any other fingerprint in a page's text is the current one, or one
+     listed under "Previous certificates" in `fingerprints.md`. Anything
+     there that looks like a fingerprint, 8 pairs or more, must be 32
+     pairs of upper-case hex digits. [ADR 0037](../adr/0037-signing-key-rotation.md),
+     point 8, has the verify page list them after a rotation. The
+     generator does not do it yet, and rule 5 does not require it. A
+     previous fingerprint is never accepted in a box.
+   - A fingerprint counts wherever it stands, also right after a colon or
+     a letter: the check takes the known fingerprints out of the text, and
+     whatever still reads as one, 32 pairs or more, fails. A known
+     fingerprint with a pair right before or after it is not taken out,
+     so it fails as a whole. Only the label `SHA-256:` may stand right
+     before one: its `56:` is not a pair.
+
+   So a stale box left in a guide fails. If `fingerprints.md` cannot be
+   read in the form the release workflow reads, that fails too. The
+   generator's test `RealSiteTest` checks the same rules on the site it
+   builds.
 
 How they read the files:
 
@@ -114,14 +152,40 @@ How they read the files:
    either end dropped, and `\` read as `/`.
 3. A page fails if it holds anything that a browser might read in
    another way than the parser: a comment, a CDATA section, a processing
-   instruction, a declaration other than `<!doctype html>`, or a `<` that
-   is not a tag. The generator writes none of them.
-4. The icon is parsed as XML. It may have no DOCTYPE, so no entities, no
+   instruction, a declaration other than `<!doctype html>`, a `<` that
+   is not a tag, or a tag that closes itself, such as `<pre/>`, on an
+   element that is not void. A browser ignores that slash, so what
+   follows is inside the element. The generator writes none of them.
+   For rule 5, a `<pre/>` still opens a box, as in a browser.
+4. A `<pre>` holds only text, `<code>` and `<wbr>`. Any other tag in it
+   could make a browser show something else than the text the check
+   reads: `</br>` breaks the line, and a `<title>` hides its text. For
+   the same reason:
+   - A `<title>` stands only in the page's one `<head>`, before
+     `<body>`. A browser ignores a second `<head>`, or one after
+     `<body>`, but still hides a `<title>` in it.
+   - In a table, text and elements stand only in a cell, and a row only
+     in the table or its head or body. A browser moves anything else out
+     of the table, ahead of it, so it could join text that the check
+     reads apart.
+5. The icon is parsed as XML. It may have no DOCTYPE, so no entities, no
    processing instruction, such as `<?xml-stylesheet?>`, and no comment.
-5. The style sheet is checked as written, and again with its CSS escapes
+6. The style sheet is checked as written, and again with its CSS escapes
    decoded, so `u\72l(` counts as `url(`. As in CSS, CR LF, CR and a
    form feed are first read as one line break, so an escape followed by
    CR LF is decoded as a browser decodes it.
+7. For rule 5, a page's text is read as a browser shows it: tags such as
+   `<wbr>` left out, and character references decoded.
+8. Known limits. The check reads the HTML, not the style sheet, and it
+   does not build the page as a browser does. So these can still hide or
+   join a fingerprint and pass:
+   - a style sheet rule such as `display: none` on a class;
+   - a table cell that a browser closes by itself, as in `<td><td>`;
+   - a head that a browser closes at the first element of the body,
+     when `</head>` and `<body>` are left out.
+
+   The generator writes none of them. A change to the generator or to
+   `site/style.css` that leans on one is caught only in review.
 
 ### The self-test
 
@@ -130,8 +194,10 @@ the self-test are one script in `site.yml`, so the self-test runs the
 same functions that then check the site, not a copy of them.
 
 1. The step "Test the site checker" runs the checks on a small good
-   site: two pages, a style sheet and an icon, written in the script. It
-   must have no problem.
+   site: three pages, one of them a verify page with two boxes and a
+   previous fingerprint, a style sheet, an icon and a short
+   `fingerprints.md`, written in the script.
+   It must have no problem.
 2. Then it runs them on samples. Each sample is that good site with one
    fault, so the fault is the only reason it can fail.
 3. Each sample names every message its fault must cause. The self-test
@@ -140,11 +206,13 @@ same functions that then check the site, not a copy of them.
 4. Every rule has at least one sample: the file rules, each rule on the
    raw text, each rule on the parsed elements and attributes, the
    parser's own cases (a stray `<`, a comment, a declaration, a
-   processing instruction, a CDATA section), the icon's XML rules, the
-   CSS escapes and a file that is not UTF-8. Each tag and each attribute
-   that the site does not allow has its own sample. Their names are
-   written out in the self-test, not taken from the rules, so a shorter
-   list in a rule fails it.
+   processing instruction, a CDATA section, a tag that closes itself),
+   the icon's XML rules, the CSS escapes, a file that is not UTF-8, each
+   fault of a box or a fingerprint, and each way `fingerprints.md` cannot
+   be read. Each tag
+   and each attribute that the site does not allow has its own sample.
+   Their names are written out in the self-test, not taken from the
+   rules, so a shorter list in a rule fails it.
 5. Where both the raw text and the parser catch a fault, another sample
    holds a fault that only the parser catches. Examples: a meta refresh
    behind a quoted `>`, an event handler after a `/`, a link without
@@ -167,6 +235,10 @@ domain if the variable `SITE_DOMAIN` names it. It fails unless each answer
 has each header once, with exactly the value below. For an address that
 does not exist, it only warns.
 
+Every answer fails if it sets a cookie (`Set-Cookie`), also the answer
+for an address that does not exist, and every answer before the one
+with the uploaded file. That rule tests itself first, on sample answers.
+
 | Header | Value | Why |
 |---|---|---|
 | `Content-Security-Policy` | `default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` | The browser runs no script at all, and loads only the site's own style sheet and icon. |
@@ -179,7 +251,8 @@ does not exist, it only warns.
 | `Cross-Origin-Resource-Policy` | `same-origin` | Other sites cannot embed the site's files. |
 | `Cross-Origin-Embedder-Policy` | `require-corp` | The site loads nothing from other sites. |
 
-There are no cookies to protect: the site sets none.
+There are no cookies to protect: the site sets none, and Deploy fails if
+an answer sets one.
 
 ## Set up Cloudflare
 
@@ -365,6 +438,8 @@ Tap the failed step to see the message.
 | ... answered HTTP ..., not 200 with the uploaded file. | The new version did not appear within two minutes. Run the workflow again. If it happens again, ask Claude. |
 | The variable SITE_DOMAIN of the cloudflare environment must be a plain domain name ... | Set it to the domain alone, for example `shkriuss.app`, with no `https://` and no slash ([Your domain](#6-your-domain), step 5). |
 | ... does not send the header ... exactly as in _headers. | Cloudflare changed or added a header. The site is online, but not as strict as intended. If only your own domain fails, a zone setting adds the header ([Your domain](#6-your-domain)). Otherwise ask Claude, with the message. |
+| ... sets a cookie. The site sets none ... | Something at Cloudflare added a cookie, for example a bot protection setting. The site is online, but sets a cookie. Ask Claude, with the message. |
+| The cookie rule ... | The check itself is wrong. The site is online, but was not checked for cookies. Ask Claude, with the message. |
 | The downloaded site is not the one the job Check the site checked. | Nothing was deployed. Run the workflow again. If it happens again, ask Claude. |
 | A newer commit is on main. | Not an error. The newer commit's run deploys. |
 
