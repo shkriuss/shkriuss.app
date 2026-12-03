@@ -560,9 +560,8 @@ class WaterActivity : ComponentActivity() {
    of an app that locked meanwhile.
 9. If the first bytes of the `file-key` keyset file cannot be read, no
    Lock key can be named, so nobody can tell whether the app lock is on
-   (`AppLock.isStateCertain`). If the phone has a screen lock and the app
-   has its keys from a recovery key, it may be on, and the watcher
-   counts it as on:
+   (`AppLock.isStateCertain`). If the phone has a screen lock, it may be
+   on, and the watcher counts it as on:
    - the gate is `LOCKED`, and a read of the keys never opens it;
    - the lock screen says that a key file is damaged and the app cannot
      tell whether its app lock is on, with "Unlock" and a button to the
@@ -575,12 +574,15 @@ class WaterActivity : ComponentActivity() {
    - the app lock screen shows no setting. It says that the key file of
      the app lock is damaged, with a button to the 24 words.
 
-   Without a screen lock, or without a recovery key, the app lock is not
-   on, and no prompt or words could open the gate. The gate then opens
-   as with the app lock off.
+   Without a screen lock the app lock is not on: removing the screen
+   lock deletes the Lock key. No prompt could open the gate then, so it
+   opens as with the app lock off. Without a recovery key the gate still
+   stays shut: a `record` keyset that cannot be read, or that was lost,
+   looks the same as none, and the app lock may be on.
 
-   Notifications hide their text whenever the state cannot be read, and
-   those already showing are posted again in the hidden form, once
+   Notifications hide their text whenever the state cannot be read, or
+   the read fails, and those already showing are posted again in the
+   hidden form, once
    ([notifications.md](notifications.md#while-the-app-lock-is-on)).
 
 The screens of the recovery key are not behind the gate. They show no
@@ -904,8 +906,9 @@ file says that.
   and only a prompt opens it, whether its app lock was on or off; it
   locks when it leaves the screen whatever the timer; Android keeps no
   picture of it; it says nothing about the app lock going off; shown
-  notifications lose their text once. Without a screen lock, or without
-  a recovery key, the gate opens.
+  notifications lose their text once, also when the read fails. An app
+  without a recovery key stays locked too. Without a screen lock, the
+  gate opens.
 - `AppLockGateTest`: nothing of the screen while locked, not one frame
   drawn on the way back, the screen as it was after the prompt, a closed
   prompt, Back, a picker's result kept across a lock, and the reset

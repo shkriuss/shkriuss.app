@@ -288,9 +288,9 @@ Decided by the owner, with the app lock
    last one. So when Android starts the app for an alarm, a press or one
    of its broadcasts, it keeps the app running until no text is left.
 4. If the state of the app lock cannot be read, the text is hidden.
-   When the app lock's watcher first finds it so, it calls
-   `onTextHidden`, so the notifications already showing are posted
-   again in the hidden form, as in point 3. `Notifications.show` also
+   When the app lock's watcher first finds it so, or its read fails, it
+   calls `onTextHidden`, so the notifications already showing are
+   posted again in the hidden form, as in point 3. `Notifications.show` also
    hides it when `hidesText` itself fails.
 5. A notification that is hidden stays hidden after the app lock is
    turned off. New ones show their text again.

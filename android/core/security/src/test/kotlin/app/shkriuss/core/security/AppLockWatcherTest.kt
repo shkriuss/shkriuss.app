@@ -15,6 +15,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.crypto.RecoveryKey
 import java.io.File
+import java.security.Provider
+import java.security.Security
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -558,10 +560,10 @@ class AppLockWatcherTest {
     }
 
     @Test
-    fun soDoesOneOfAnAppWithoutARecoveryKey() {
+    fun anAppWithoutARecoveryKeyStillStartsLockedUntilAPrompt() {
         app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
-        // No words could repair the file, and without a recovery key the app lock cannot be turned on.
-        assertStartsOpen()
+        // Its `record` keyset may only be lost or unreadable, so the app lock may be on. The prompt still opens it.
+        assertStartsLockedUntilAPrompt()
     }
 
     @Test
@@ -615,6 +617,27 @@ class AppLockWatcherTest {
         val fresh = AppLockWatcher(app, app.crypto, onTextHidden = { hidden++ }, elapsed = { app.now }, background = atOnce, main = atOnce)
         fresh.refresh()
         assertEquals(1, hidden)
+    }
+
+    @Test
+    fun aReadThatFailsHidesTheTextOfShownNotificationsOnce() {
+        app.crypto.setup.storeDerivedKeys(app.crypto.setup.createRecoveryKey())
+        watcher.refresh()
+        val before = app.textHidden
+        // Every use of the keys refuses while this provider is installed, as when Play services adds it.
+        val provider = object : Provider("GmsCore_OpenSSL", 1.0, "a provider that the key code refuses") {}
+        Security.addProvider(provider)
+        try {
+            assertTrue("new notifications hide their text", watcher.hidesNotificationText())
+            watcher.refresh()
+            assertEquals("the notifications shown before lose it too", before + 1, app.textHidden)
+            watcher.refresh()
+            assertEquals("once", before + 1, app.textHidden)
+        } finally {
+            Security.removeProvider(provider.name)
+        }
+        watcher.refresh()
+        assertEquals("a read that works again hides nothing more", before + 1, app.textHidden)
     }
 
     @Test

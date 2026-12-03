@@ -77,11 +77,10 @@ enum class AppLockNotice {
  *
  * While the first bytes of the `file-key` keyset file cannot be read, the
  * app cannot tell whether its app lock is on (`AppLock.isStateCertain`).
- * If the phone has a screen lock and the app has its keys from a recovery
- * key, it may be on, and it counts as on: the gate needs a system prompt,
- * which has no key then, the app locks when it leaves the screen, and
- * Android keeps no picture of it. The file keys stay closed until the
- * words repair the file.
+ * If the phone has a screen lock, it may be on, and it counts as on: the
+ * gate needs a system prompt, which has no key then, the app locks when
+ * it leaves the screen, and Android keeps no picture of it. The file keys
+ * stay closed until the words repair the file.
  *
  * [onTextHidden] runs on the main thread when notifications must hide
  * their text from now on: the app passes `{ notify.hideShownText() }`,
@@ -299,17 +298,19 @@ class AppLockWatcher(
             refresh(announce)
             return
         }
+        // While the state is not certain, or cannot be read at all, notifications hide their text (hidesNotificationText).
+        // Those shown before lose it too, once: also those of an earlier run of the app.
+        val certain = read?.isCertain ?: false
+        val hideShownText = !certain && !textHiddenForUncertainty
+        textHiddenForUncertainty = !certain
         if (read == null) {
             // Unknown at the start counts as locked: nothing shows, and the lock screen offers to try again.
             if (known == null) readFailed = true
             publish()
+            if (hideShownText) onTextHidden?.invoke()
             return
         }
         readFailed = false
-        // While the state is not certain, notifications hide their text (hidesNotificationText). Those shown before lose it
-        // too, once: also those of an earlier run of the app.
-        val hideShownText = !read.isCertain && !textHiddenForUncertainty
-        textHiddenForUncertainty = !read.isCertain
         val before = known
         val wasUnsure = unsureNow
         known = read.state
@@ -448,12 +449,8 @@ internal interface WordsScreen : ShieldedScreen
 /**
  * True if the app lock may be on though its key file cannot say so
  * (`AppLock.isStateCertain`). It can be on only while the phone has a
- * screen lock and the app has its keys from a recovery key. Without
- * either it is not on: the gate has nothing to wait for, and no prompt
- * or words could open it. The watcher and the app lock screen ask it.
+ * screen lock: removing it deletes the Lock key. Without one, the gate
+ * has nothing to wait for, and no prompt could open it. The watcher and
+ * the app lock screen ask it.
  */
-internal fun ShkCrypto.appLockMayBeOnUnseen(): Boolean {
-    if (appLock.isStateCertain()) return false
-    val status = status()
-    return status.hasScreenLock && status.hasDerivedKeys
-}
+internal fun ShkCrypto.appLockMayBeOnUnseen(): Boolean = !appLock.isStateCertain() && status().hasScreenLock

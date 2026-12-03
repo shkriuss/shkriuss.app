@@ -1264,9 +1264,8 @@ with no files. So the prompt always unlocks a real hardware key.
    - If the first bytes of the file cannot be read, it names no key, so
      the state reads as off, but nobody can tell (`isStateCertain` is
      false). Notifications then hide their text, also those already
-     shown. If the phone has a
-     screen lock and the app has its recovery-key-derived keys (rule 1),
-     the app lock may be on, and the app counts it as on: its screens
+     shown. If the phone has a screen lock, the app lock may be on, and
+     the app counts it as on: its screens
      wait for the system prompt ("Unlock"). The file keys stay closed
      until the words repair the file ([A damaged keyset
      file](#a-damaged-keyset-file)).

@@ -13,8 +13,9 @@ get reminders during the hours you choose. Its specification is
   nothing in the recent apps. The lock screen says why, with a button to
   enter your 24 recovery words, which repair the file. Notifications
   already showing lose their text, and the app lock screen shows no
-  setting until then. Before, it opened as if the app lock were off. This needs a screen lock and a recovery
-  key: without either, the app lock cannot be on, and Water opens.
+  setting until then. Before, it opened as if the app lock were off.
+  On a phone without a screen lock, the app lock cannot be on, and Water
+  opens.
 - An empty or an error state that is taller than its space, as with long
   words at font scale 2.0 in a short window, now scrolls, so all of its
   words and its button can be reached. Before, it was cut off.
