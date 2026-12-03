@@ -7,6 +7,13 @@ specification is
 
 ## Unreleased
 
+- If a key file of Tasks is damaged so that it cannot tell whether its
+  app lock is on, Tasks now stays locked until you unlock it with your
+  fingerprint or your phone's PIN, pattern or password, and shows
+  nothing in the recent apps. The lock screen says why, with a button to
+  enter your 24 recovery words, which repair the file. Before, it opened
+  as if the app lock were off. This needs a screen lock and a recovery
+  key: without either, the app lock cannot be on, and Tasks opens.
 - An empty or an error state that is taller than its space, as with long
   words at font scale 2.0 in a short window, now scrolls, so all of its
   words and its button can be reached. Before, it was cut off. On a

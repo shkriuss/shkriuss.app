@@ -32,7 +32,11 @@ enum class AppGate {
     /** The app lock is off, or the app is unlocked. The screen shows. */
     OPEN,
 
-    /** The app lock is on and the app is locked. Nothing of the screen shows until the system prompt. */
+    /**
+     * The app lock is on and the app is locked, or the state of the app
+     * lock cannot be read. Nothing of the screen shows until the system
+     * prompt.
+     */
     LOCKED,
 }
 
@@ -71,6 +75,14 @@ enum class AppLockNotice {
  * With the app lock off it drops the file keys whenever the app leaves
  * the screen. They load again without a prompt.
  *
+ * While the first bytes of the `file-key` keyset file cannot be read, the
+ * app cannot tell whether its app lock is on (`AppLock.isStateCertain`).
+ * If the phone has a screen lock and the app has its keys from a recovery
+ * key, it may be on, and it counts as on: the gate needs a system prompt,
+ * which has no key then, the app locks when it leaves the screen, and
+ * Android keeps no picture of it. The file keys stay closed until the
+ * words repair the file.
+ *
  * [onTextHidden] runs on the main thread when notifications must hide
  * their text from now on: the app passes `{ notify.hideShownText() }`,
  * or null if it shows no notifications. Then the app lock screen leaves
@@ -105,6 +117,10 @@ class AppLockWatcher(
 
     /** Counts the locks, so that the gate shows the system prompt by itself once for each. */
     internal var locks by mutableIntStateOf(0)
+        private set
+
+    /** True while the state of the app lock cannot be read for certain. The lock screen then says so. */
+    internal var unsureNow by mutableStateOf(false)
         private set
 
     // All of this is read and written on the main thread only.
@@ -170,7 +186,7 @@ class AppLockWatcher(
         val asked = generation
         background.execute {
             val read = try {
-                Read(crypto.appLock.state(), crypto.appLock.isLocked())
+                Read(crypto.appLock.state(), crypto.appLock.isLocked(), mayBeOnUnseen())
             } catch (_: Exception) {
                 null
             }
@@ -272,7 +288,20 @@ class AppLockWatcher(
     internal val showsNotifications: Boolean
         get() = onTextHidden != null
 
-    private class Read(val state: AppLockState, val isLocked: Boolean)
+    private class Read(val state: AppLockState, val isLocked: Boolean, val unsure: Boolean)
+
+    /**
+     * True if the app lock may be on though its key file cannot say so
+     * (`AppLock.isStateCertain`). It can be on only while the phone has a
+     * screen lock and the app has its keys from a recovery key. Without
+     * either it is not on, so the gate has nothing to wait for, and no
+     * prompt or words could open it.
+     */
+    private fun mayBeOnUnseen(): Boolean {
+        if (crypto.appLock.isStateCertain()) return false
+        val status = crypto.status()
+        return status.hasScreenLock && status.hasDerivedKeys
+    }
 
     private fun take(read: Read?, asked: Int, announce: Boolean) {
         // A read that started before a lock, an unlock or a turn of the app lock on or off by this thread is older than what
@@ -290,21 +319,27 @@ class AppLockWatcher(
         }
         readFailed = false
         val before = known
+        val wasUnsure = unsureNow
         known = read.state
-        locked = read.isLocked || onlyAPromptUnlocks
-        if (announce && before == AppLockState.ON && read.state == AppLockState.OFF) notice = AppLockNotice.TURNED_OFF
+        unsureNow = read.unsure
+        // A state that cannot be read counts as on. Only a prompt opens the gate then, or a lock shuts it: a read changes
+        // nothing. At the start the app is locked.
+        locked = if (unsureNow) locked || onlyAPromptUnlocks else read.isLocked || onlyAPromptUnlocks
+        // "Off" read from a file whose first bytes cannot be read says nothing about the app lock.
+        val turnedOff = before == AppLockState.ON && read.state == AppLockState.OFF && !unsureNow
+        if (announce && turnedOff) notice = AppLockNotice.TURNED_OFF
         if (announce && read.state == AppLockState.RESET && !resetAnnounced) {
             resetAnnounced = true
             notice = AppLockNotice.RESET
         }
         publish()
-        if (before != read.state) applyFlagsToAll()
+        if (before != read.state || wasUnsure != unsureNow) applyFlagsToAll()
     }
 
     private fun publish() {
         val next = when {
             known == null -> if (readFailed) AppGate.LOCKED else AppGate.CHECKING
-            known == AppLockState.ON && locked -> AppGate.LOCKED
+            (known == AppLockState.ON || unsureNow) && locked -> AppGate.LOCKED
             else -> AppGate.OPEN
         }
         val lockChanged = (gateNow == AppGate.LOCKED) != (next == AppGate.LOCKED)
@@ -327,7 +362,7 @@ class AppLockWatcher(
         generation++
         locked = true
         onlyAPromptUnlocks = true
-        if (known == AppLockState.ON) locks++
+        if (known == AppLockState.ON || unsureNow) locks++
         publish()
     }
 
@@ -364,9 +399,16 @@ class AppLockWatcher(
         } else {
             activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
-        // While the app lock is on, Android keeps no picture of the app. It would show it in the recent apps and on the way back.
-        activity.setRecentsScreenshotEnabled(!block && known != null && known != AppLockState.ON)
+        activity.setRecentsScreenshotEnabled(allowsRecentsPicture())
     }
+
+    /**
+     * True if Android may keep a picture of the app, which it shows in the
+     * recent apps and on the way back. Never while the app lock is on, while
+     * its state cannot be read, or while the user blocks screenshots.
+     */
+    internal fun allowsRecentsPicture(): Boolean =
+        !settings.blockScreenshots && known != null && known != AppLockState.ON && !unsureNow
 
     private fun applyFlagsToAll() = activities.forEach(::applyFlags)
 

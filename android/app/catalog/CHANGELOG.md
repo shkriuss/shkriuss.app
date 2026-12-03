@@ -5,6 +5,8 @@ development.
 
 ## Unreleased
 
+- **App lock screens** show the lock screen of an app that cannot tell
+  whether its app lock is on, with its button to the words.
 - **Recovery key when first needed** shows a fifth form of the dialog:
   before sync is turned on in an app.
 - **Recovery key screens** show the screen a data app shows when the

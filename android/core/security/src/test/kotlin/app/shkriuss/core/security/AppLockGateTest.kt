@@ -116,7 +116,7 @@ class AppLockGateTest {
     }
 
     /** Waits until the lock screen has opened its system prompt, on its background thread, and gives it. */
-    private fun waitForThePrompt(what: String = "the system prompt is open"): PromptRequest {
+    private fun waitForThePrompt(what: String = "the system prompt is open"): UnlockRequest {
         val model = lockScreen()
         waitFor(what) { model.state.value.prompt != null }
         return checkNotNull(model.state.value.prompt)

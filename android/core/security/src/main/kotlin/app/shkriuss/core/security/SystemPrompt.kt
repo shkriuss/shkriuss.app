@@ -40,6 +40,30 @@ internal fun SystemPrompt(
     title: String,
     subtitle: String,
     onResult: (PromptRequest, PromptOutcome) -> Unit,
+) = KeyPrompt(request, request?.step?.cryptoObject, title, subtitle, onResult)
+
+/**
+ * The system prompt of the lock screen, for one [request]. While the
+ * state of the app lock cannot be read, the request has no step: the
+ * prompt then asks the same fingerprint or screen lock without a key, and
+ * its answer only opens the gate ([AppLockWatcher.unlocked]).
+ */
+@Composable
+internal fun UnlockPrompt(
+    request: UnlockRequest?,
+    title: String,
+    subtitle: String,
+    onResult: (UnlockRequest, PromptOutcome) -> Unit,
+) = KeyPrompt(request, request?.step?.cryptoObject, title, subtitle, onResult)
+
+/** The prompt of [SystemPrompt] and [UnlockPrompt], for [request], with the key of [cryptoObject], or with none. */
+@Composable
+private fun <R : Any> KeyPrompt(
+    request: R?,
+    cryptoObject: BiometricPrompt.CryptoObject?,
+    title: String,
+    subtitle: String,
+    onResult: (R, PromptOutcome) -> Unit,
 ) {
     if (request == null) return
     val context = LocalContext.current
@@ -52,27 +76,27 @@ internal fun SystemPrompt(
             answered = true
             answer(request, outcome)
         }
-        BiometricPrompt.Builder(context)
+        val prompt = BiometricPrompt.Builder(context)
             .setTitle(title)
             .setSubtitle(subtitle)
             .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL)
             .build()
-            .authenticate(
-                request.step.cryptoObject,
-                signal,
-                context.mainExecutor,
-                object : BiometricPrompt.AuthenticationCallback() {
-                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                        once(PromptOutcome.SUCCEEDED)
-                    }
+        val callback = object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                once(PromptOutcome.SUCCEEDED)
+            }
 
-                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                        val cancelled = errorCode == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED ||
-                            errorCode == BiometricPrompt.BIOMETRIC_ERROR_CANCELED
-                        once(if (cancelled) PromptOutcome.CANCELLED else PromptOutcome.FAILED)
-                    }
-                },
-            )
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                val cancelled = errorCode == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED ||
+                    errorCode == BiometricPrompt.BIOMETRIC_ERROR_CANCELED
+                once(if (cancelled) PromptOutcome.CANCELLED else PromptOutcome.FAILED)
+            }
+        }
+        if (cryptoObject != null) {
+            prompt.authenticate(cryptoObject, signal, context.mainExecutor, callback)
+        } else {
+            prompt.authenticate(signal, context.mainExecutor, callback)
+        }
         onDispose {
             if (!answered) {
                 once(PromptOutcome.GONE)

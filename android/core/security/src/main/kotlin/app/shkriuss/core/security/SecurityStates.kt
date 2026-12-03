@@ -68,6 +68,21 @@ class PromptRequest internal constructor(
     override fun toString(): String = "PromptRequest($id)"
 }
 
+/**
+ * One request of the lock screen of [AppLockGate] to show the system
+ * prompt. [step] unlocks the Lock key. It is null while the state of the
+ * app lock cannot be read: the prompt then has no key, and it only opens
+ * the gate ([AppLockWatcher]). [askedAt] is the app lock's mark of its
+ * locks when the prompt was asked for, as in [PromptRequest].
+ */
+class UnlockRequest internal constructor(
+    internal val id: Int,
+    internal val step: app.shkriuss.core.crypto.PromptStep<*>?,
+    internal val askedAt: Int,
+) {
+    override fun toString(): String = "UnlockRequest($id)"
+}
+
 /** A screen of the create flow ([CreateRecoveryKeyActivity]). */
 sealed interface CreateScreen
 

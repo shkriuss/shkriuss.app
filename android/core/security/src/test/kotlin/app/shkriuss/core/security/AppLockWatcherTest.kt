@@ -495,6 +495,119 @@ class AppLockWatcherTest {
         assertTrue("the app lock may be on: the state is not certain", watcher.hidesNotificationText())
     }
 
+    // A state that cannot be read.
+
+    /** Cuts the `file-key` keyset file after its first four bytes: no Lock key can be named, so nobody knows whether the app lock is on. */
+    private fun cutTheFileKeyFile() {
+        val file = File(app.filesDir, "shk-keys/file-key")
+        file.writeBytes(file.readBytes().copyOf(4))
+    }
+
+    /** A watcher of an app that Android started again: nothing is read yet, and the file keys are not in memory. */
+    private fun startedAgain(): AppLockWatcher {
+        app.crypto.appLock.lock()
+        return AppLockWatcher(app, app.crypto, onTextHidden = {}, elapsed = { app.now }, background = atOnce, main = atOnce)
+    }
+
+    /** Cuts the key file, starts the app again, and checks that it is locked until a prompt, which opens it. */
+    private fun assertStartsLockedUntilAPrompt() {
+        cutTheFileKeyFile()
+        assertEquals("the state reads as off", AppLockState.OFF, app.crypto.appLock.state())
+        val fresh = startedAgain()
+
+        fresh.refresh()
+
+        assertEquals(AppGate.LOCKED, fresh.gate.value)
+        assertTrue(fresh.unsureNow)
+        fresh.refresh()
+        assertEquals("a read of the keys does not open it", AppGate.LOCKED, fresh.gate.value)
+        assertTrue(fresh.unlocked(fresh.unlockMark()))
+        assertEquals("a prompt opens it", AppGate.OPEN, fresh.gate.value)
+    }
+
+    @Test
+    fun anAppWhoseAppLockStateCannotBeReadStartsLockedAndOnlyAPromptOpensIt() {
+        turnOn()
+        assertStartsLockedUntilAPrompt()
+    }
+
+    @Test
+    fun soDoesOneWhoseAppLockWasOffBecauseNobodyCanTellFromTheFile() {
+        app.crypto.setup.storeDerivedKeys(app.crypto.setup.createRecoveryKey())
+        assertStartsLockedUntilAPrompt()
+    }
+
+    /** Cuts the key file, starts the app again, and checks that the gate opens: the app lock cannot be on. */
+    private fun assertStartsOpen() {
+        cutTheFileKeyFile()
+        assertFalse("nobody can tell from the file", app.crypto.appLock.isStateCertain())
+        val fresh = startedAgain()
+
+        fresh.refresh()
+
+        assertEquals(AppGate.OPEN, fresh.gate.value)
+        assertFalse(fresh.unsureNow)
+    }
+
+    @Test
+    fun aKeyFileThatCannotBeReadOnAPhoneWithoutAScreenLockLeavesTheGateOpen() {
+        turnOn()
+        app.keys.screenLock = false
+        // No prompt could open the gate, and without a screen lock the app lock is not on.
+        assertStartsOpen()
+    }
+
+    @Test
+    fun soDoesOneOfAnAppWithoutARecoveryKey() {
+        app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
+        // No words could repair the file, and without a recovery key the app lock cannot be turned on.
+        assertStartsOpen()
+    }
+
+    @Test
+    fun whileTheStateCannotBeReadTheAppLocksWhenItLeavesTheScreenWhateverTheTimer() {
+        turnOn()
+        watcher.lockAfter = LockAfter.ONE_HOUR
+        val screen = screen()
+        cutTheFileKeyFile()
+        watcher.refresh()
+        assertEquals("the app was unlocked, and stays so while it is on the screen", AppGate.OPEN, watcher.gate.value)
+
+        leave(screen)
+
+        assertEquals(AppGate.LOCKED, watcher.gate.value)
+        comeBack(screen)
+        assertEquals(AppGate.LOCKED, watcher.gate.value)
+        assertTrue(watcher.unlocked(watcher.unlockMark()))
+        assertEquals(AppGate.OPEN, watcher.gate.value)
+    }
+
+    @Test
+    fun whileTheStateCannotBeReadAndroidKeepsNoPictureOfTheApp() {
+        val screen = screen()
+        assertTrue("with the app lock off, Android may keep a picture", watcher.allowsRecentsPicture())
+        app.crypto.setup.storeDerivedKeys(app.crypto.setup.createRecoveryKey())
+
+        cutTheFileKeyFile()
+        leave(screen)
+        comeBack(screen)
+
+        assertFalse(watcher.allowsRecentsPicture())
+        assertTrue(watcher.unlocked(watcher.unlockMark()))
+        assertFalse("not even once unlocked", watcher.allowsRecentsPicture())
+    }
+
+    @Test
+    fun aKeyFileThatCanNoLongerBeReadDoesNotSayThatTheAppLockWentOff() {
+        turnOn()
+        cutTheFileKeyFile()
+
+        watcher.refresh()
+
+        assertNull(watcher.notice)
+        assertTrue(watcher.unsureNow)
+    }
+
     @OptIn(ExperimentalFoundationApi::class)
     @Test
     fun startTurnsOffSmartSelectionForTheWholeApp() {

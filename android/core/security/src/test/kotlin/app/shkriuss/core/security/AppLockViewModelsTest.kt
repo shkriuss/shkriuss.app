@@ -112,6 +112,28 @@ class AppLockViewModelsTest {
     }
 
     @Test
+    fun whileTheStateCannotBeReadThePromptHasNoKeyAndOnlyOpensTheGate() {
+        val (app, folder) = newApp()
+        withTheAppLockOn(app)
+        app.crypto.appLock.lock()
+        val file = File(folder, "file-key")
+        file.writeBytes(file.readBytes().copyOf(4))
+        val watcher = watcherOf(app).also { it.refresh() }
+        assertEquals(AppGate.LOCKED, watcher.gate.value)
+        val model = unlockModel(app, watcher)
+
+        model.onUnlock()
+        val prompt = checkNotNull(model.state.value.prompt)
+        assertNull("no Lock key can be named, so the prompt has none", prompt.step)
+        assertTrue("the screen says why", model.state.value.unsure)
+        model.onPromptResult(prompt, PromptOutcome.SUCCEEDED)
+
+        assertEquals(AppGate.OPEN, watcher.gate.value)
+        assertEquals(LockScreen(unsure = true), model.state.value)
+        assertTrue("the security screen offers the words that repair the file", app.crypto.status().needsRepair)
+    }
+
+    @Test
     fun aDamagedKeyFileOfTheAppLockSendsTheUserToTheWords() {
         val (app, folder) = newApp()
         withTheAppLockOn(app)

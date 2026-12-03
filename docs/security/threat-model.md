@@ -1003,6 +1003,13 @@ What it protects:
    off, choose a longer time, or show the text of notifications
    ([security-screens.md](../architecture/security-screens.md#the-app-lock-screen)).
 
+A key file whose first bytes cannot be read does not turn these off.
+While nobody can tell whether the app lock is on, notifications hide
+their text. If it may be on, the app counts it as on: the screens wait
+for the system prompt, and the recent-apps picture stays blank
+([security-screens.md](../architecture/security-screens.md#the-gate),
+point 9).
+
 What it does not protect:
 
 1. **Records.** The app lock does not encrypt rows. It only hides them

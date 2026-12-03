@@ -518,7 +518,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 26 test classes with 246 tests
+- `core/security` has 26 test classes with 256 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -567,7 +567,11 @@ second build must write the same mapping file, or the release stops. See
     says how to enter a key that another app of the suite has.
   - `AppLockContentTest` draws the app lock screen with the app lock on,
     and checks that an app without notifications gets no choice about
-    their text.
+    their text. It draws the lock screen of an app that cannot tell
+    whether its app lock is on, and taps its button to the words.
+  - `AppLockWatcherTest` cuts the `file-key` keyset file after its first
+    bytes, so that no Lock key can be named, and starts a new watcher as
+    after Android stopped the app.
   - `AppLockGateTest` and `AppLockActivitiesTest` wait for the state
     they read
     ([Tests that wait for a background thread](#tests-that-wait-for-a-background-thread)).

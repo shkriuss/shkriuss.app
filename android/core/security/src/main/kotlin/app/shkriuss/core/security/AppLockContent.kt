@@ -100,6 +100,7 @@ fun LockContent(screen: LockScreen, appName: String, actions: LockActions, modif
                 LockNote.DAMAGED -> Paragraph(stringResource(R.string.sec_lock_damaged), error = true)
                 null -> Unit
             }
+            if (screen.unsure) Paragraph(stringResource(R.string.sec_lock_unsure), error = true)
             Buttons {
                 if (screen.note == LockNote.DAMAGED) {
                     ShkFilledButton(stringResource(R.string.sec_repair_button), actions.onRepair)
@@ -109,6 +110,7 @@ fun LockContent(screen: LockScreen, appName: String, actions: LockActions, modif
                         onClick = actions.onUnlock,
                         enabled = screen.prompt == null && !screen.working,
                     )
+                    if (screen.unsure) ShkTonalButton(stringResource(R.string.sec_repair_button), actions.onRepair)
                 }
             }
         }

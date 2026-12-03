@@ -576,9 +576,12 @@ Android also keeps some things for Notes, outside Notes' folders:
 - The saved state of Notes' screen while it waits in the background:
   the place that is open, the random IDs of the open note and of the
   file whose image shows or whose copy is being saved, a part of
-  Licences, and how far each place is scrolled. Never a title, a text,
-  a name or a search: what is typed lives only while Notes runs, and a
-  note is saved when Notes leaves the screen.
+  Licences, and how far each place is scrolled. Never a title, a text
+  or a search: what is typed lives only while Notes runs, and a note is
+  saved when Notes leaves the screen. A file name only in one case: a
+  file picked while Notes is locked waits there until the system
+  prompt, with its address, and an address can hold the file's name
+  ([security-screens.md](../architecture/security-screens.md#pickers-and-the-share-sheet)).
 
 The keyboard app sees what is typed into a title or a text, as in any
 app. Notes asks it not to learn them

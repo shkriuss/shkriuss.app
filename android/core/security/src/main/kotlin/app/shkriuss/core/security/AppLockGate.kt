@@ -78,7 +78,7 @@ private fun Locked(activity: ComponentActivity, watcher: AppLockWatcher) {
     val appName = remember(activity) { activity.applicationInfo.loadLabel(activity.packageManager).toString() }
     LockContent(
         modifier = Modifier.testTag(LOCK_SCREEN_TEST_TAG),
-        screen = screen,
+        screen = if (watcher.unsureNow) screen.copy(unsure = true) else screen,
         appName = appName,
         actions = LockActions(
             onUnlock = {
@@ -88,7 +88,7 @@ private fun Locked(activity: ComponentActivity, watcher: AppLockWatcher) {
             onRepair = { activity.startActivity(SecurityScreens.enterIntent(activity)) },
         ),
     )
-    SystemPrompt(
+    UnlockPrompt(
         request = screen.prompt,
         title = stringResource(R.string.sec_prompt_unlock),
         subtitle = stringResource(R.string.sec_prompt_subtitle),
