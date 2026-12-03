@@ -191,6 +191,7 @@
     <string name="state_try_text_field">Try it: type in the field. More than 20 characters shows the error.</string>
     <string name="state_editor_empty">Empty: the hint shows</string>
     <string name="state_editor_styled">With styled ranges: the marks in the secondary colour, a heading, bold, and a done item struck through</string>
+    <string name="state_editor_selected">With a selection: the selected text stays easy to read, the done item too</string>
     <string name="state_try_text_editor">Try it: type, or tap the box of an item to tick it. The cursor does not move.</string>
     <string name="state_try_checkbox">Try it: tap a row to check or clear it</string>
     <string name="state_try_switch">Try it: tap a row to turn it on or off</string>

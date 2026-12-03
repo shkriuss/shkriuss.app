@@ -1447,8 +1447,8 @@ Components:
 8. **Text fields**: the text field empty, with text, with help, in
    error, disabled, with several lines, and with a long label and long
    help, then one to try, and one with a unit; then the text editor
-   empty, with styled ranges, in error, and one to try, whose boxes a
-   tap ticks.
+   empty, with styled ranges, with a selection over a done item, in
+   error, and one to try, whose boxes a tap ticks.
 9. **Selection controls**: the checkbox, the switch and the radio button,
    each off, on, disabled, on and disabled, and with a long label, then a
    few of each to try.
