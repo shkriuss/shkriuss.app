@@ -167,6 +167,26 @@ class AppLockViewModelsTest {
     }
 
     @Test
+    fun whileTheStateCannotBeReadTheScreenShowsNoSettingAndLeadsToTheWords() {
+        val (app, folder) = newApp()
+        withKeys(app)
+        val file = File(folder, "file-key")
+        file.writeBytes(file.readBytes().copyOf(4))
+        val watcher = watcherOf(app).also { it.refresh() }
+        // The lock screen's prompt, which has no key now, opened the gate.
+        assertTrue(watcher.unlocked(watcher.unlockMark()))
+
+        val model = appLockModel(app, watcher)
+        assertEquals("nobody can tell whether the app lock is on", AppLockDamaged, model.state.value)
+
+        // The app leaves the screen and locks. On the way back the screen still shows no setting, and asks nothing.
+        lockNowOf(watcher)
+        assertEquals(AppGate.LOCKED, watcher.gateNow)
+        model.refresh()
+        assertEquals(AppLockDamaged, model.state.value)
+    }
+
+    @Test
     fun theScreenSaysWhyTheAppLockCannotBeTurnedOn() {
         val (none, _) = newApp()
         assertEquals(CannotTurnOn.NO_RECOVERY_KEY, (appLockModel(none).state.value as AppLockSettingsScreen).cannotTurnOn)

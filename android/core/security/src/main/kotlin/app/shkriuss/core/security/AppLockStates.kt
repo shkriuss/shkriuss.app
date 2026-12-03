@@ -73,7 +73,11 @@ data class AppLockSettingsScreen(
     val showsNotifications: Boolean = true,
 ) : AppLockScreen
 
-/** The prompt found the key file of the app lock damaged. Only the 24 words repair it. */
+/**
+ * The prompt found the key file of the app lock damaged, or its first
+ * bytes cannot be read, so nobody can tell whether it is on. Only the 24
+ * words repair it.
+ */
 data object AppLockDamaged : AppLockScreen
 
 /** The keys could not be read now. */

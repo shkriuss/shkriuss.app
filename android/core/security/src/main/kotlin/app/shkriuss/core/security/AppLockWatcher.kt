@@ -126,6 +126,7 @@ class AppLockWatcher(
     // All of this is read and written on the main thread only.
     private var known: AppLockState? = null
     private var readFailed = false
+    private var textHiddenForUncertainty = false
     private var locked = true
 
     /** Counts every lock, also one with the app lock off. An unlock counts only if no lock came after its prompt. */
@@ -186,7 +187,7 @@ class AppLockWatcher(
         val asked = generation
         background.execute {
             val read = try {
-                Read(crypto.appLock.state(), crypto.appLock.isLocked(), mayBeOnUnseen())
+                Read(crypto.appLock.state(), crypto.appLock.isLocked(), crypto.appLock.isStateCertain(), crypto.appLockMayBeOnUnseen())
             } catch (_: Exception) {
                 null
             }
@@ -288,20 +289,7 @@ class AppLockWatcher(
     internal val showsNotifications: Boolean
         get() = onTextHidden != null
 
-    private class Read(val state: AppLockState, val isLocked: Boolean, val unsure: Boolean)
-
-    /**
-     * True if the app lock may be on though its key file cannot say so
-     * (`AppLock.isStateCertain`). It can be on only while the phone has a
-     * screen lock and the app has its keys from a recovery key. Without
-     * either it is not on, so the gate has nothing to wait for, and no
-     * prompt or words could open it.
-     */
-    private fun mayBeOnUnseen(): Boolean {
-        if (crypto.appLock.isStateCertain()) return false
-        val status = crypto.status()
-        return status.hasScreenLock && status.hasDerivedKeys
-    }
+    private class Read(val state: AppLockState, val isLocked: Boolean, val isCertain: Boolean, val unsure: Boolean)
 
     private fun take(read: Read?, asked: Int, announce: Boolean) {
         // A read that started before a lock, an unlock or a turn of the app lock on or off by this thread is older than what
@@ -318,6 +306,10 @@ class AppLockWatcher(
             return
         }
         readFailed = false
+        // While the state is not certain, notifications hide their text (hidesNotificationText). Those shown before lose it
+        // too, once: also those of an earlier run of the app.
+        val hideShownText = !read.isCertain && !textHiddenForUncertainty
+        textHiddenForUncertainty = !read.isCertain
         val before = known
         val wasUnsure = unsureNow
         known = read.state
@@ -334,6 +326,7 @@ class AppLockWatcher(
         }
         publish()
         if (before != read.state || wasUnsure != unsureNow) applyFlagsToAll()
+        if (hideShownText) onTextHidden?.invoke()
     }
 
     private fun publish() {
@@ -451,3 +444,16 @@ class AppLockWatcher(
 
 /** A screen of this module that shows or takes the recovery words and blocks everything itself with [secureWindow]. */
 internal interface WordsScreen : ShieldedScreen
+
+/**
+ * True if the app lock may be on though its key file cannot say so
+ * (`AppLock.isStateCertain`). It can be on only while the phone has a
+ * screen lock and the app has its keys from a recovery key. Without
+ * either it is not on: the gate has nothing to wait for, and no prompt
+ * or words could open it. The watcher and the app lock screen ask it.
+ */
+internal fun ShkCrypto.appLockMayBeOnUnseen(): Boolean {
+    if (appLock.isStateCertain()) return false
+    val status = status()
+    return status.hasScreenLock && status.hasDerivedKeys
+}

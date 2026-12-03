@@ -598,6 +598,26 @@ class AppLockWatcherTest {
     }
 
     @Test
+    fun aKeyFileThatCanNoLongerBeReadHidesTheTextOfShownNotificationsOnce() {
+        app.crypto.setup.storeDerivedKeys(app.crypto.setup.createRecoveryKey())
+        watcher.refresh()
+        val before = app.textHidden
+
+        cutTheFileKeyFile()
+        watcher.refresh()
+
+        assertEquals("the notifications shown before lose their text", before + 1, app.textHidden)
+        watcher.refresh()
+        assertEquals("once", before + 1, app.textHidden)
+
+        // So do those that an earlier run of the app showed.
+        var hidden = 0
+        val fresh = AppLockWatcher(app, app.crypto, onTextHidden = { hidden++ }, elapsed = { app.now }, background = atOnce, main = atOnce)
+        fresh.refresh()
+        assertEquals(1, hidden)
+    }
+
+    @Test
     fun aKeyFileThatCanNoLongerBeReadDoesNotSayThatTheAppLockWentOff() {
         turnOn()
         cutTheFileKeyFile()

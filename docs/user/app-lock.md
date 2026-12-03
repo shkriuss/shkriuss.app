@@ -193,7 +193,8 @@ so, and you can turn it on again.
 
 Sometimes the damage hides whether the app lock is on. The app then
 stays locked, also if you never turned the app lock on, and shows blank
-in the list of recent apps:
+in the list of recent apps. Notifications hide their text, and the app
+lock screen shows no setting until the file is repaired:
 
 1. Tap **Unlock** and answer the prompt. The app opens. It locks again
    as soon as you leave it.

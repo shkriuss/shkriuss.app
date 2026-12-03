@@ -571,11 +571,17 @@ class WaterActivity : ComponentActivity() {
      gate until the next lock. The file keys stay closed until the words
      repair the file;
    - the app locks as soon as it leaves the screen, whatever the chosen
-     time, and Android keeps no picture of it.
+     time, and Android keeps no picture of it;
+   - the app lock screen shows no setting. It says that the key file of
+     the app lock is damaged, with a button to the 24 words.
 
    Without a screen lock, or without a recovery key, the app lock is not
    on, and no prompt or words could open the gate. The gate then opens
    as with the app lock off.
+
+   Notifications hide their text whenever the state cannot be read, and
+   those already showing are posted again in the hidden form, once
+   ([notifications.md](notifications.md#while-the-app-lock-is-on)).
 
 The screens of the recovery key are not behind the gate. They show no
 records, "Show the words" has its own prompt, and the repair must be
@@ -897,8 +903,9 @@ file says that.
   A key file whose first bytes cannot be read: the app starts locked
   and only a prompt opens it, whether its app lock was on or off; it
   locks when it leaves the screen whatever the timer; Android keeps no
-  picture of it; it says nothing about the app lock going off. Without
-  a screen lock, or without a recovery key, the gate opens.
+  picture of it; it says nothing about the app lock going off; shown
+  notifications lose their text once. Without a screen lock, or without
+  a recovery key, the gate opens.
 - `AppLockGateTest`: nothing of the screen while locked, not one frame
   drawn on the way back, the screen as it was after the prompt, a closed
   prompt, Back, a picker's result kept across a lock, and the reset
@@ -915,7 +922,8 @@ file says that.
   of the last prompt, taken before it shows; a Lock key that Android
   calls permanently invalidated, which leads to the reset notice; while
   the state cannot be read, a prompt with no key that only opens the
-  gate.
+  gate, and an app lock screen that shows no setting, also after a
+  lock.
 - `AppLockActivitiesTest`: the app lock screen's labels and touch
   targets.
 - `AppLockCheckTest`: the check that every screen is behind the gate,

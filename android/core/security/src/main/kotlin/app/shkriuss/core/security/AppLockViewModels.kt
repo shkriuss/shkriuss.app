@@ -148,6 +148,10 @@ class UnlockViewModel internal constructor(
  * The prompt is the unlock of the Lock key, so it also unlocks the app.
  * It counts only if the app has not locked since it was asked for
  * ([AppLockWatcher.unlocked]). Otherwise the screen asks again.
+ *
+ * While nobody can tell whether the app lock is on, and it may be, no
+ * setting shows: the screen says that the key file is damaged and leads
+ * to the words.
  */
 class AppLockViewModel internal constructor(
     private val crypto: ShkCrypto,
@@ -172,11 +176,14 @@ class AppLockViewModel internal constructor(
         if (now is AppLockClosed || (now is AppLockAsking && now.prompt != null)) return
         work {
             val status = crypto.status()
-            if (status.appLock == AppLockState.ON && (!opened || crypto.appLock.isLocked())) {
-                opened = false
-                screen.value = AppLockAsking()
-            } else {
-                screen.value = settingsOf(status, crypto.appLock.canTurnOn())
+            when {
+                // Nobody can tell whether the app lock is on: no setting can be judged, and only the words repair the file.
+                crypto.appLockMayBeOnUnseen() -> screen.value = AppLockDamaged
+                status.appLock == AppLockState.ON && (!opened || crypto.appLock.isLocked()) -> {
+                    opened = false
+                    screen.value = AppLockAsking()
+                }
+                else -> screen.value = settingsOf(status, crypto.appLock.canTurnOn())
             }
         }
     }

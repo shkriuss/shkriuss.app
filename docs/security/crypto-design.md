@@ -1263,7 +1263,8 @@ with no files. So the prompt always unlocks a real hardware key.
    exists), reset (it names one that is gone), and off.
    - If the first bytes of the file cannot be read, it names no key, so
      the state reads as off, but nobody can tell (`isStateCertain` is
-     false). Notifications then hide their text. If the phone has a
+     false). Notifications then hide their text, also those already
+     shown. If the phone has a
      screen lock and the app has its recovery-key-derived keys (rule 1),
      the app lock may be on, and the app counts it as on: its screens
      wait for the system prompt ("Unlock"). The file keys stay closed
