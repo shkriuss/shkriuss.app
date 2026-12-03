@@ -112,6 +112,27 @@ class AppLockViewModelsTest {
     }
 
     @Test
+    fun whileTheStateCannotBeReadThePromptHasNoKeyAndOnlyOpensTheGate() {
+        val (app, folder) = newApp()
+        withTheAppLockOn(app)
+        app.crypto.appLock.lock()
+        cut(File(folder, "file-key"))
+        val watcher = watcherOf(app).also { it.refresh() }
+        assertEquals(AppGate.LOCKED, watcher.gate.value)
+        val model = unlockModel(app, watcher)
+
+        model.onUnlock()
+        val prompt = checkNotNull(model.state.value.prompt)
+        assertNull("no Lock key can be named, so the prompt has none", prompt.step)
+        assertTrue("the screen says why", model.state.value.unsure)
+        model.onPromptResult(prompt, PromptOutcome.SUCCEEDED)
+
+        assertEquals(AppGate.OPEN, watcher.gate.value)
+        assertEquals(LockScreen(unsure = true), model.state.value)
+        assertTrue("the security screen offers the words that repair the file", app.crypto.status().needsRepair)
+    }
+
+    @Test
     fun aDamagedKeyFileOfTheAppLockSendsTheUserToTheWords() {
         val (app, folder) = newApp()
         withTheAppLockOn(app)
@@ -142,6 +163,25 @@ class AppLockViewModelsTest {
 
         assertEquals(AppLockState.OFF, screen.state)
         assertNull("it can be turned on", screen.cannotTurnOn)
+    }
+
+    @Test
+    fun whileTheStateCannotBeReadTheScreenShowsNoSettingAndLeadsToTheWords() {
+        val (app, folder) = newApp()
+        withKeys(app)
+        cut(File(folder, "file-key"))
+        val watcher = watcherOf(app).also { it.refresh() }
+        // The lock screen's prompt, which has no key now, opened the gate.
+        assertTrue(watcher.unlocked(watcher.unlockMark()))
+
+        val model = appLockModel(app, watcher)
+        assertEquals("nobody can tell whether the app lock is on", AppLockDamaged, model.state.value)
+
+        // The app leaves the screen and locks. On the way back the screen still shows no setting, and asks nothing.
+        lockNowOf(watcher)
+        assertEquals(AppGate.LOCKED, watcher.gateNow)
+        model.refresh()
+        assertEquals(AppLockDamaged, model.state.value)
     }
 
     @Test

@@ -7,6 +7,20 @@ again with search. Its specification is
 
 ## Unreleased
 
+- If a key file of Notes is damaged so that it cannot tell whether its
+  app lock is on, Notes now stays locked until you unlock it with your
+  fingerprint or your phone's PIN, pattern or password, and shows
+  nothing in the recent apps. The lock screen says why, with a button to
+  enter your 24 recovery words. They repair the file and turn the app
+  lock off, and Notes says so. The app lock screen shows no setting
+  until then. Before, it opened as if the app lock were off. On a phone
+  without a screen lock, the app lock cannot be on, and Notes opens.
+- If Android cannot read a key file of Notes for a moment, your 24
+  recovery words now store nothing, and Notes says "The keys could not
+  be stored now. Unlock the phone and try again in a moment." A file
+  cannot be added until then. Before, Notes could write new keys over
+  that file, and the files already in your notes would never open
+  again.
 - "No notes match" for a long search now scrolls when it is taller than
   the space under the search field, as at font scale 2.0, and ends above
   **New note**. Before, it was cut off. The list's other states, and

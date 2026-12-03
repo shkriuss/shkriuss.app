@@ -291,6 +291,25 @@ class FlowViewModelsTest {
     }
 
     @Test
+    fun aRepairOfAKeyFileThatCouldNotSayWhetherTheAppLockIsOnSaysThatItIsOff() {
+        val (app, folder) = newApp()
+        val key = withTheAppLockOn(app)
+        app.crypto.appLock.lock()
+        cut(File(folder, "file-key"))
+        assertFalse(app.crypto.appLock.isStateCertain())
+        var told = 0
+        val model = EnterViewModel(app.crypto, startOver = false, background = inline, onAppLockChanged = { told++ })
+
+        enterAll(model, key.words())
+        answer(model, PromptOutcome.SUCCEEDED)
+
+        assertEquals(FlowDone(Kept.KEPT, appLockOff = true), model.state.value)
+        assertTrue(app.crypto.appLock.isStateCertain())
+        assertEquals(AppLockState.OFF, app.crypto.appLock.state())
+        assertEquals("the watcher is told, so it no longer counts the app lock as on", 1, told)
+    }
+
+    @Test
     fun wordsThatChangeNothingAboutTheAppLockSayNothingAboutIt() {
         val (app, _) = newApp()
         val key = withTheAppLockOn(app)
@@ -490,6 +509,27 @@ class FlowViewModelsTest {
         model.refresh()
         assertEquals(Kept.NO_SCREEN_LOCK, model.state.value.kept)
         assertFalse(model.state.value.hasScreenLock)
+    }
+
+    @Test
+    fun anAppWithoutARecoveryKeyWhoseKeyFileIsCutCanOnlyGiveUpItsFiles() {
+        val (app, folder) = newApp()
+        app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
+        cut(File(folder, "file-key"))
+        assertFalse(app.crypto.appLock.isStateCertain())
+
+        val words = enter(app)
+        enterAll(words, app.crypto.setup.createRecoveryKey().words())
+        assertEquals("no stored keyset can prove the words", FlowFailed(SecurityProblem.DAMAGED), words.state.value)
+
+        val model = SecurityViewModel(app.crypto, inline)
+        model.refresh()
+        assertFalse(model.state.value.needsRepair)
+        assertTrue("the way out that the lock screen names", model.state.value.filesCanBeGivenUp)
+        model.onGiveUpFiles()
+
+        assertTrue("the app can tell again whether its app lock is on", app.crypto.appLock.isStateCertain())
+        assertEquals(AppLockState.OFF, app.crypto.appLock.state())
     }
 
     @Test

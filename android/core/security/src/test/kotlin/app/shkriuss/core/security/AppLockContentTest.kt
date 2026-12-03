@@ -4,6 +4,7 @@ import android.content.ComponentName
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.design.ShkTheme
@@ -23,6 +24,8 @@ import org.robolectric.annotation.Config
  * notifications"; in an app that shows none, it leaves out the whole
  * section, which would do nothing there
  * (docs/architecture/security-screens.md, "What an app does", point 3).
+ * Also the lock screen of an app that cannot tell whether its app lock is
+ * on ("The gate", point 9).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestHostApp::class)
@@ -58,6 +61,23 @@ class AppLockContentTest {
 
     /** How many nodes show the words of [id], also below the edge of the window. */
     private fun shown(id: Int): Int = compose.onAllNodes(hasText(text(id))).fetchSemanticsNodes().size
+
+    @Test
+    fun aLockScreenThatCannotTellWhetherTheAppLockIsOnSaysSoAndLeadsToTheWords() {
+        var repairs = 0
+        compose.setContent {
+            ShkTheme { LockContent(LockScreen(unsure = true), "Water", LockActions(onRepair = { repairs++ })) }
+        }
+        compose.waitForIdle()
+
+        compose.onAllNodes(hasText(text(R.string.sec_lock_unsure))).assertCountEquals(1)
+        check(text(R.string.sec_give_up_button) in text(R.string.sec_lock_unsure)) {
+            "an app without a recovery key is told the security screen's way out, by the name of its button"
+        }
+        compose.onAllNodes(hasText(text(R.string.sec_lock_unlock))).assertCountEquals(1)
+        compose.onNode(hasText(text(R.string.sec_repair_button))).performClick()
+        compose.runOnIdle { check(repairs == 1) { "the button leads to the words" } }
+    }
 
     @Test
     fun anAppWithNotificationsOffersTheChoiceAboutTheirText() {

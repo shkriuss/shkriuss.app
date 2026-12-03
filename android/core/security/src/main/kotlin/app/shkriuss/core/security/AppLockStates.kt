@@ -16,9 +16,18 @@ enum class LockNote {
 
 /**
  * What the lock screen of [AppLockGate] shows. [prompt] is set while the
- * system prompt is open, [working] while the keys are read.
+ * system prompt is open, [working] while the keys are read. [unsure] is
+ * true while the first bytes of the app lock's key file cannot be read:
+ * the app cannot tell whether its app lock is on, so it stays locked
+ * until a system prompt, and the screen leads to the words that repair
+ * the file.
  */
-data class LockScreen(val prompt: PromptRequest? = null, val note: LockNote? = null, val working: Boolean = false)
+data class LockScreen(
+    val prompt: UnlockRequest? = null,
+    val note: LockNote? = null,
+    val working: Boolean = false,
+    val unsure: Boolean = false,
+)
 
 /** Why the app lock cannot be turned on now ("The app lock" in crypto-design.md, rule 1). */
 enum class CannotTurnOn {
@@ -64,7 +73,11 @@ data class AppLockSettingsScreen(
     val showsNotifications: Boolean = true,
 ) : AppLockScreen
 
-/** The prompt found the key file of the app lock damaged. Only the 24 words repair it. */
+/**
+ * The prompt found the key file of the app lock damaged, or its first
+ * bytes cannot be read, so nobody can tell whether it is on. Only the 24
+ * words repair it.
+ */
 data object AppLockDamaged : AppLockScreen
 
 /** The keys could not be read now. */

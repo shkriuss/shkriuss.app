@@ -47,7 +47,9 @@ internal fun cancelQuietly(request: PromptRequest?) {
  * only if the app has not locked since the prompt was asked for
  * ([AppLockWatcher.unlocked]). An unlock that cannot start has the
  * watcher read the state again: a Lock key that Android has just called
- * permanently invalidated is gone, and the app lock is reset.
+ * permanently invalidated is gone, and the app lock is reset. While the
+ * state of the app lock cannot be read, the prompt has no key and only
+ * opens the gate ([onUnlock]).
  */
 class UnlockViewModel internal constructor(
     private val crypto: ShkCrypto,
@@ -70,34 +72,41 @@ class UnlockViewModel internal constructor(
         onUnlock()
     }
 
-    /** Starts the system prompt that unlocks the app. */
+    /**
+     * Starts the system prompt that unlocks the app. While the state of the
+     * app lock cannot be read (`AppLock.isStateCertain`), no Lock key can be
+     * named: the prompt then has no key, and its answer only opens the
+     * gate. The file keys stay where they are.
+     */
     fun onUnlock() {
         val now = screen.value
         if (now.prompt != null || now.working) return
-        screen.value = LockScreen(working = true)
+        screen.value = LockScreen(working = true, unsure = now.unsure)
         // The watcher's mark from before the prompt shows. It goes with this request.
         val mark = watcher.unlockMark()
         work {
-            val step = crypto.appLock.beginUnlock()
-            screen.value = LockScreen(prompt = PromptRequest(++requests, step, mark))
+            val unsure = !crypto.appLock.isStateCertain()
+            val step = if (unsure) null else crypto.appLock.beginUnlock()
+            screen.value = LockScreen(prompt = UnlockRequest(++requests, step, mark), unsure = unsure)
         }
     }
 
     /** How the system prompt of [request] ended. A request that is no longer shown is ignored. */
-    internal fun onPromptResult(request: PromptRequest, outcome: PromptOutcome) {
+    internal fun onPromptResult(request: UnlockRequest, outcome: PromptOutcome) {
         val current = screen.value.prompt
         if (current == null || current.id != request.id) return
+        val unsure = request.step == null
         if (outcome != PromptOutcome.SUCCEEDED) {
-            screen.value = LockScreen(note = if (outcome == PromptOutcome.FAILED) LockNote.FAILED else null)
-            work { request.step.cancel() }
+            screen.value = LockScreen(note = if (outcome == PromptOutcome.FAILED) LockNote.FAILED else null, unsure = unsure)
+            work { request.step?.cancel() }
             return
         }
-        screen.value = LockScreen(working = true)
+        screen.value = LockScreen(working = true, unsure = unsure)
         work {
-            request.step.finish()
+            request.step?.finish()
             // Every lock runs on the main thread. So does this, and the watcher decides there whether the unlock counts.
             withContext(Dispatchers.Main.immediate) {
-                screen.value = LockScreen()
+                screen.value = LockScreen(unsure = unsure)
                 watcher.unlocked(request.askedAt)
             }
         }
@@ -109,7 +118,7 @@ class UnlockViewModel internal constructor(
                 withContext(background) { work() }
             } catch (failed: BlobException) {
                 val note = if (failed.answer == BlobAnswer.DAMAGED_OR_CHANGED) LockNote.DAMAGED else LockNote.NOT_NOW
-                screen.value = LockScreen(note = note)
+                screen.value = LockScreen(note = note, unsure = screen.value.unsure)
                 // The Lock key may have turned out gone just now, for example permanently invalidated. Then the app lock
                 // reads as reset, and the watcher shows its notice and the way to the words.
                 if (note == LockNote.NOT_NOW) watcher.refresh()
@@ -118,7 +127,13 @@ class UnlockViewModel internal constructor(
     }
 
     override fun onCleared() {
-        cancelQuietly(screen.value.prompt)
+        try {
+            screen.value.prompt?.step?.cancel()
+        } catch (_: IllegalStateException) {
+            // The step was used already.
+        } catch (_: BlobException) {
+            // An unused key is deleted at the next start.
+        }
     }
 }
 
@@ -133,6 +148,10 @@ class UnlockViewModel internal constructor(
  * The prompt is the unlock of the Lock key, so it also unlocks the app.
  * It counts only if the app has not locked since it was asked for
  * ([AppLockWatcher.unlocked]). Otherwise the screen asks again.
+ *
+ * While nobody can tell whether the app lock is on, and it may be, no
+ * setting shows: the screen says that the key file is damaged and leads
+ * to the words.
  */
 class AppLockViewModel internal constructor(
     private val crypto: ShkCrypto,
@@ -157,11 +176,14 @@ class AppLockViewModel internal constructor(
         if (now is AppLockClosed || (now is AppLockAsking && now.prompt != null)) return
         work {
             val status = crypto.status()
-            if (status.appLock == AppLockState.ON && (!opened || crypto.appLock.isLocked())) {
-                opened = false
-                screen.value = AppLockAsking()
-            } else {
-                screen.value = settingsOf(status, crypto.appLock.canTurnOn())
+            when {
+                // Nobody can tell whether the app lock is on: no setting can be judged, and only the words repair the file.
+                crypto.appLockMayBeOnUnseen() -> screen.value = AppLockDamaged
+                status.appLock == AppLockState.ON && (!opened || crypto.appLock.isLocked()) -> {
+                    opened = false
+                    screen.value = AppLockAsking()
+                }
+                else -> screen.value = settingsOf(status, crypto.appLock.canTurnOn())
             }
         }
     }

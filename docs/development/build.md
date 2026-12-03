@@ -331,7 +331,7 @@ second build must write the same mapping file, or the release stops. See
   them too: one passes and two are skipped
   ([emulator-tests.md](emulator-tests.md#what-the-runner-writes)). It is
   owner-only, as the runner is.
-- `core/crypto` has 27 test classes with 260 tests. They are the items 1
+- `core/crypto` has 27 test classes with 262 tests. They are the items 1
   to 8 and 10 to 13 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
   the rules for hardware keys, and the example file of the backup format
@@ -518,7 +518,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 26 test classes with 246 tests
+- `core/security` has 26 test classes with 264 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -541,7 +541,8 @@ second build must write the same mapping file, or the release stops. See
   - `AppLockGateTest` draws a screen in `AppLockGate`, with real drawing
     (`GraphicsMode.NATIVE`), so that it can count the frames of the
     screen while the app is locked. It delivers a picker's result with
-    Robolectric while the app is locked. `AppLockGateWithoutAWatcherTest`
+    Robolectric while the app is locked, and answers the system prompt
+    with no key through Robolectric's `ShadowBiometricPrompt`. `AppLockGateWithoutAWatcherTest`
     uses an app class that never starts its watcher.
   - `AppLockViewModelsTest` runs the lock screen, the app lock screen and
     turning the app lock on through their ViewModels, with real keys, as
@@ -567,7 +568,17 @@ second build must write the same mapping file, or the release stops. See
     says how to enter a key that another app of the suite has.
   - `AppLockContentTest` draws the app lock screen with the app lock on,
     and checks that an app without notifications gets no choice about
-    their text.
+    their text. It draws the lock screen of an app that cannot tell
+    whether its app lock is on, and taps its button to the words.
+  - `AppLockWatcherTest`, `AppLockGateTest`, `AppLockViewModelsTest`,
+    `FlowViewModelsTest` and `HandoverViewModelsTest` cut the `file-key`
+    keyset file after its first bytes, so that no Lock key can be named.
+    `AppLockWatcherTest` also starts a new watcher as after Android
+    stopped the app. A screen of its own keeps what it was last told
+    about Android's picture of it, which Robolectric does not record. To
+    make a read of the keys fail, it installs a security provider named
+    as Play services' own, which `core/crypto` refuses, and removes it
+    after.
   - `AppLockGateTest` and `AppLockActivitiesTest` wait for the state
     they read
     ([Tests that wait for a background thread](#tests-that-wait-for-a-background-thread)).

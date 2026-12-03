@@ -135,6 +135,7 @@
     <string name="sec_lock_unlock">Unlock</string>
     <string name="sec_lock_not_now">The app cannot be unlocked right now. Try again in a moment.</string>
     <string name="sec_lock_damaged">The key file of the app lock is damaged. Enter your 24 recovery words to repair it. The app lock is then off, and you can turn it on again.</string>
+    <string name="sec_lock_unsure">A key file of the app is damaged. The app cannot tell whether its app lock is on, so it stays locked until you unlock it. Enter your 24 recovery words to repair the file. If this app has no recovery key, unlock it, open its security screen and tap Give up these files.</string>
     <string name="sec_prompt_unlock">Unlock the app</string>
 
     <!-- The app lock screen. -->

@@ -408,8 +408,10 @@ destroying it.
      open. Safe: that `backup` was never used, and `file-key-old` only
      gains keys
      ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped)).
-3. A keyset is made only when its file does not exist. Four cases are not
-   "made" in this sense:
+3. A keyset is made only when its file does not exist. "Does not exist"
+   is Android's certain answer for that file. A file that Android cannot
+   look at may be there: it counts as "not usable now", and nothing is
+   made or written over. Four cases are not "made" in this sense:
    - a keyset whose hardware key is gone is stored again from the
      recovery words (rule 2);
    - the random `file-key` is replaced by the derived one
@@ -1261,6 +1263,14 @@ with no files. So the prompt always unlocks a real hardware key.
    says that it was reset. See "When things change".
 7. So the code knows three states: on (the file names a Lock key that
    exists), reset (it names one that is gone), and off.
+   - If the first bytes of the file cannot be read, it names no key, so
+     the state reads as off, but nobody can tell (`isStateCertain` is
+     false). Notifications then hide their text, also those already
+     shown. If the phone has a screen lock, the app lock may be on, and
+     the app counts it as on: its screens
+     wait for the system prompt ("Unlock"). The file keys stay closed
+     until the words repair the file ([A damaged keyset
+     file](#a-damaged-keyset-file)).
 
 ### Turning it on, unlocking, turning it off
 
@@ -1311,6 +1321,10 @@ Unlock:
 
 One prompt, one operation, one unlock. No other key is behind this
 prompt.
+
+While the state cannot be read (rule 7), no Lock key can be named. The
+prompt then has no operation: it opens only the screens, and no key
+comes into memory.
 
 Turn off, while unlocked:
 
@@ -2485,6 +2499,7 @@ and [notifications.md](../architecture/notifications.md#while-the-app-lock-is-on
 | What a waiting app learns of a screen that turned off | Nothing sure. Android holds the screen-off broadcast back, and a late one is ignored. "Keys in memory", point 5, says what happens; the user guide says it plainly. |
 | What a notification shows while the app lock is on | Only its channel's name and a fixed text, unless the user turns on "Show the text in notifications". Turning the app lock on posts the shown notifications again in that form. If the state cannot be read, the text is hidden. |
 | The app lock screen | It asks for the system prompt each time it opens while the app lock is on, before it shows anything. Closing the prompt closes the screen. |
+| A state of the app lock that cannot be read | Counted as on, if the app lock may be on (rule 7): the screens stay behind the gate and Android keeps no picture of them. The system prompt, with no key, opens the screens until the next lock. The file keys stay closed, and the security screen offers the repair. On a phone without a screen lock the app lock cannot be on, and the app opens as with it off. |
 
 Where the page was silent, the owner approved these readings of it:
 

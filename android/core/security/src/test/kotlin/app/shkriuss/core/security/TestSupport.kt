@@ -35,6 +35,15 @@ internal fun damage(file: File) {
     file.writeBytes(file.readBytes().also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() })
 }
 
+/**
+ * Keeps only the first four bytes of a keyset file: the key that wraps it
+ * cannot be named. Cut so, the `file-key` file cannot say whether the app
+ * lock is on (`AppLock.isStateCertain`).
+ */
+internal fun cut(file: File) {
+    file.writeBytes(file.readBytes().copyOf(4))
+}
+
 /** Runs each piece of work at once, on the test's thread. */
 internal val atOnce = Executor { it.run() }
 

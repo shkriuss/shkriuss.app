@@ -46,6 +46,7 @@ enum class AppLockSample(@param:StringRes val title: Int) {
     LockLocked(R.string.sample_lock_locked),
     LockFailed(R.string.sample_lock_failed),
     LockDamaged(R.string.sample_lock_damaged),
+    LockUnsure(R.string.sample_lock_unsure),
     SettingsAsking(R.string.sample_lock_settings_asking),
     SettingsOff(R.string.sample_lock_settings_off),
     SettingsNoScreenLock(R.string.sample_lock_settings_no_screen_lock),
@@ -119,6 +120,7 @@ private fun Sample(sample: AppLockSample, onBack: () -> Unit, modifier: Modifier
         AppLockSample.LockLocked -> LockContent(LockScreen(), SAMPLE_APP, LockActions(), modifier)
         AppLockSample.LockFailed -> LockContent(LockScreen(note = LockNote.FAILED), SAMPLE_APP, LockActions(), modifier)
         AppLockSample.LockDamaged -> LockContent(LockScreen(note = LockNote.DAMAGED), SAMPLE_APP, LockActions(), modifier)
+        AppLockSample.LockUnsure -> LockContent(LockScreen(unsure = true), SAMPLE_APP, LockActions(), modifier)
         AppLockSample.SettingsAsking -> AppLockContent(AppLockAsking(), false, settings, modifier)
         AppLockSample.SettingsOff -> AppLockContent(AppLockSettingsScreen(AppLockState.OFF), false, settings, modifier)
         AppLockSample.SettingsNoScreenLock -> AppLockContent(

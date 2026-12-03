@@ -212,6 +212,25 @@ class FileKeyMoveTest {
     }
 
     @Test
+    fun aRandomKeyFileThatAndroidCannotReadNowIsNeverWrittenOver() {
+        val (app, files) = appWithFiles()
+        val before = app.snapshot()
+        // The file is there, but Android cannot read its details now: a read finds nothing.
+        app.unreadable = setOf(KeysetName.FILE_KEY)
+
+        val crypto = app.open()
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.storeDerivedKeys(recoveryKey) })
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.files.wrap(fileIds[0], crypto.files.newFileKey()) })
+        assertEquals("nothing is written", emptyList<String>(), app.store.changes)
+        assertEquals(before, app.snapshot())
+
+        // Once Android can read it again, the words move the files as ever.
+        app.unreadable = emptySet()
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+        assertEveryFileOpens(app.open(), files)
+    }
+
+    @Test
     fun withoutARandomKeyNoFileKeyOldIsMade() {
         val app = TestApp(temporary.newFolder())
         val crypto = app.open()

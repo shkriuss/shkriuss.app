@@ -2,7 +2,6 @@ package app.shkriuss.core.security
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.BlobAnswer
 import app.shkriuss.core.crypto.BlobException
@@ -360,10 +359,10 @@ class GetKeysViewModel internal constructor(
     }
 
     private suspend fun stored(keys: HandedOverKeys): GetKeysScreen {
-        val lockBefore = crypto.appLock.state()
+        val lockMayBeOn = crypto.appLockMayBeOn()
         return when (crypto.setup.storeHandedOverKeys(keys)) {
             KeySetupResult.STORED -> {
-                val off = lockBefore != AppLockState.OFF && crypto.appLock.state() == AppLockState.OFF
+                val off = lockMayBeOn && crypto.appLockIsSurelyOff()
                 if (off) withContext(Dispatchers.Main.immediate) { onAppLockChanged() }
                 GetKeysDone(keys.keyId.toString(), appLockOff = off)
             }

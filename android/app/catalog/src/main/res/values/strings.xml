@@ -599,6 +599,7 @@
     <string name="sample_lock_locked">Lock screen</string>
     <string name="sample_lock_failed">Lock screen, the prompt failed</string>
     <string name="sample_lock_damaged">Lock screen, the key file is damaged</string>
+    <string name="sample_lock_unsure">Lock screen, the app lock state cannot be read</string>
     <string name="sample_lock_settings_asking">App lock screen, before the prompt</string>
     <string name="sample_lock_settings_off">App lock screen, off, can be turned on</string>
     <string name="sample_lock_settings_no_screen_lock">App lock screen, no screen lock</string>

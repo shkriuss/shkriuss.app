@@ -213,6 +213,24 @@ class SyncKeysTest {
     }
 
     @Test
+    fun aNameKeyFileThatAndroidCannotReadNowIsNotLostAndIsNotWrittenOver() {
+        sync().storeNameKey(signedJoin())
+        val other = signedJoin(RecoveryKey.ofBytes(ByteArray(32) { 0x55 }))
+        val before = app.snapshot()
+        // The file is there, but Android cannot read its details now: a read finds nothing.
+        app.unreadable = setOf(KeysetName.RECORD)
+
+        assertEquals(NameKeyState.NOT_USABLE_NOW, sync().nameKeyState())
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { sync().storeNameKey(other) })
+        assertEquals("nothing is written", before, app.snapshot())
+
+        app.unreadable = emptySet()
+        assertEquals(NameKeyState.STORED, sync().nameKeyState())
+        val stored = (app.vault.look(KeysetName.RECORD) as Stored.Open).keyset
+        assertEquals("the first name key", recoveryKey.keyId, KeysetCodec.primaryId(stored))
+    }
+
+    @Test
     fun aNameKeyWhoseHardwareKeyIsGoneIsLost() {
         sync().storeNameKey(signedJoin())
         hardware.lose(app.keyOf(KeysetName.RECORD)!!)

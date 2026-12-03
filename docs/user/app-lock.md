@@ -191,6 +191,24 @@ The lock screen says so. Tap **Enter the words to repair** and enter your
 24 words. The files open again, and the app lock is off. The app says
 so, and you can turn it on again.
 
+Sometimes the damage hides whether the app lock is on. The app then
+stays locked, also if you never turned the app lock on, and shows blank
+in the list of recent apps. Notifications hide their text, and the app
+lock screen shows no setting until the file is repaired:
+
+1. Tap **Unlock** and answer the prompt. The app opens. It locks again
+   as soon as you leave it.
+2. Its files stay closed. Tap **Enter the words to repair** and enter
+   your 24 words. The files open again, and the app lock is off. The
+   app says so, and you can turn it on again.
+3. If the app has no recovery key, no words can repair the file. Open
+   the app's **Settings**, tap **Recovery key**, and tap **Give up these
+   files**. The app asks first. Those files can then never be opened
+   again ([If a key file is damaged](recovery-key.md#if-a-key-file-is-damaged)).
+
+On a phone without a screen lock, the app lock cannot be on, so the
+app opens as usual.
+
 ## Preview builds
 
 A preview build is an app from a pull request, for testing. Never type
