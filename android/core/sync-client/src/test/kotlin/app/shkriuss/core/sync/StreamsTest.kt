@@ -119,6 +119,39 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aFileThatARestoreBringsBackAfterSyncSawItOnlyDeletedIsListedWithItsOwnLength() = runBlocking {
+        val phone = device("phone")
+        val file = phone.addFile("photo.jpg", bytes)
+        val id = file.record.id
+        // Deleted and wiped before sync saw it: sync never knew the length of its stream. Its deletion goes up.
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.wipeFile(id)
+        phone.runUntilQuiet()
+
+        // A restore brings back a copy that is newer than the deletion, as from a backup made on another phone, with
+        // its file. Another file comes after it.
+        clock.advanceBy(10)
+        phone.content.streamFile(id).writeBytes(bytes)
+        phone.attachments.takeFromBackup(file.copy(record = file.record.copy(updatedAt = clock.nowMillis)))
+        val other = phone.addFile("other.jpg", bytes.copyOf(3_000))
+
+        // A run sends first: both records wait for their streams, which are then listed.
+        phone.fetchAll()
+        phone.sendAll(comparison = false)
+        val list = StreamListLayout.read(ByteArrayOutputStream().also { phone.client.streams(phone.call(), it) }.toByteArray())
+        assertEquals(
+            "the Sync app reads the whole list, and each length is the file's own",
+            mapOf(id to bytes.size.toLong(), other.record.id to 3_000L),
+            list?.associate { it.fileId to it.length },
+        )
+        phone.runUntilQuiet()
+        assertTrue(server.has(id, TestDevice.sha256(bytes)))
+        assertTrue(server.has(other.record.id, TestDevice.sha256(bytes.copyOf(3_000))))
+        assertEquals("the restored record went up after its stream", 2, server.stored.count { it == id })
+    }
+
+    @Test
     fun aStopBeforeTheStreamOfADeletedFileIsRemovedIsFinishedByTheNextCall() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         tablet.moveStreams()

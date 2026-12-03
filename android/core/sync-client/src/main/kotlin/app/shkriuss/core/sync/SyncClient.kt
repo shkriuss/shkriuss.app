@@ -455,7 +455,12 @@ class SyncClient(
         while (true) {
             val page = database.withWriteTransaction {
                 val store = SyncStore(this)
-                store.streamPage(afterId, STREAM_PAGE).map { it to store.workFor(it) }
+                store.streamPage(afterId, STREAM_PAGE).map { stream ->
+                    val work = store.workFor(stream)
+                    // workFor may have fitted the row to its record's length: a stream to move is listed as it is stored now.
+                    val moves = work == StreamWork.SEND || work == StreamWork.FETCH
+                    (if (moves) store.stream(stream.fileId) ?: stream else stream) to work
+                }
             }
             if (page.isEmpty()) break
             page.forEach { (stream, work) ->
@@ -834,10 +839,11 @@ class SyncClient(
                 putStream(StreamState.of(record.id, length, here = content.hasStream(record.id, length)))
                 return null
             }
-            // A record that was deleted is live again: its stream may have work.
-            if (stream.recordDeleted && !record.isDeleted) putStream(stream.copy(recordDeleted = false))
-            val hash = stream.hash?.let(Hex::parse)
-            if (!stream.onServer || hash == null) return null
+            // A record that was deleted is live again: its stream may have work, and its row may name another length.
+            val row = fitted(stream, length)
+            if (row.recordDeleted) putStream(row.copy(recordDeleted = false))
+            val hash = row.hash?.let(Hex::parse)
+            if (!row.onServer || hash == null) return null
             StreamPart(length, hash)
         }
         if (record.isFile && content.fileKeysOnlyOnThisPhone()) return null
@@ -1065,10 +1071,11 @@ class SyncClient(
 
     /**
      * What the Sync app is to do with [stream] now, or null for nothing. It
-     * keeps what it finds: whether the stream is here, and whether its
-     * record is deleted, which leaves the stream out of later looks until
-     * the record is live again. The row of a deleted record stays, with
-     * the stream's hash, for a record that is brought back.
+     * keeps what it finds: the length that a live record names ([fitted]),
+     * whether the stream is here, and whether its record is deleted, which
+     * leaves the stream out of later looks until the record is live again.
+     * The row of a deleted record stays, with the stream's hash, for a
+     * record that is brought back.
      */
     private suspend fun SyncStore.workFor(stream: StreamState): StreamWork? {
         if (stream.toDelete) return StreamWork.DELETE
@@ -1087,11 +1094,12 @@ class SyncClient(
             partFile(stream.fileId).delete()
             return null
         }
-        val here = !stream.doesNotFit && content.hasStream(stream.fileId, length)
-        if (here != stream.here || stream.recordDeleted) putStream(stream.copy(here = here, recordDeleted = false))
-        if (here) return if (stream.onServer) null else StreamWork.SEND
-        val wrongToday = stream.wrongAt != null && clock.nowMillis() - stream.wrongAt < DAY_MILLIS
-        if (stream.hash == null || wrongToday) return null
+        val row = fitted(stream, length)
+        val here = !row.doesNotFit && content.hasStream(row.fileId, length)
+        if (here != row.here || row.recordDeleted) putStream(row.copy(here = here, recordDeleted = false))
+        if (here) return if (row.onServer) null else StreamWork.SEND
+        val wrongToday = row.wrongAt != null && clock.nowMillis() - row.wrongAt < DAY_MILLIS
+        if (row.hash == null || wrongToday) return null
         // A file that the app does not want now, such as one whose note has not come, or one past the app's room for files,
         // waits: it is asked again at each look. Bytes of a fetch of it that stopped part way go, so none pile up meanwhile.
         if (!content.wantsStream(stream.fileId)) {
@@ -1099,6 +1107,24 @@ class SyncClient(
             return null
         }
         return StreamWork.FETCH
+    }
+
+    /**
+     * The row of [stream] made to fit [length], the length that its live
+     * record names, and stored. A row made while the record was deleted
+     * can name another length: 0, when sync never saw the record live. A
+     * file's stream is the same in every version of its record, so the
+     * row keeps the stream's hash, and a delete of its chunks that waits.
+     * Everything else starts again: whether the stream is here, on the
+     * server, or fits, and the bytes of a fetch.
+     */
+    private suspend fun SyncStore.fitted(stream: StreamState, length: Long): StreamState {
+        if (stream.length == length) return stream
+        partFile(stream.fileId).delete()
+        val fitted = StreamState.of(stream.fileId, length, here = content.hasStream(stream.fileId, length))
+            .copy(hash = stream.hash, toDelete = stream.toDelete, deletedNumber = stream.deletedNumber)
+        putStream(fitted)
+        return fitted
     }
 
     /**
