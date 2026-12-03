@@ -916,7 +916,8 @@ file says that.
   drawn on the way back, the screen as it was after the prompt, a closed
   prompt, Back, a picker's result kept across a lock, and the reset
   notice. While the state cannot be read: not one frame drawn, the lock
-  screen says why, its prompt has no key, and it opens the screen.
+  screen says why, its prompt has no key, and Android's answer to that
+  prompt opens the screen.
   `AppLockGateWithoutAWatcherTest`: the gate fails when the
   watcher was not started.
 - `AppLockViewModelsTest`: the lock screen's prompt, once per lock; the

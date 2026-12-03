@@ -40,6 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowBiometricPrompt
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -213,7 +214,11 @@ class AppLockGateTest {
         assertNull("the prompt has no key: the file keys stay closed", waitForThePrompt().step)
         assertEquals("not one frame of the screen", drawsBefore, drawn)
 
-        answerTheLockScreen(PromptOutcome.SUCCEEDED)
+        // Android's own prompt answers, through the keyless call: this is the only way back in.
+        waitFor("Android shows the system prompt") { ShadowBiometricPrompt.getCurrentPrompt() != null }
+        compose.runOnUiThread { ShadowBiometricPrompt.authenticateCurrentSessionSuccessfully() }
+        waitForTheLockScreenToGo()
+
         compose.onNodeWithText("A secret record, tapped 0 times").assertExists()
         assertEquals(AppGate.OPEN, watcher.gate.value)
     }
