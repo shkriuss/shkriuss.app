@@ -73,37 +73,33 @@ class PickedDocument(private val resolver: ContentResolver, private val uri: Uri
     }
 }
 
-/** Where **Save a copy** writes: the document that Android's "create document" screen made. */
+/**
+ * Where **Save a copy** writes: the document that Android's "create
+ * document" screen made. Notes never deletes it, also after a copy that
+ * failed: when a delete fails, Android writes the storage app's error to
+ * the phone's log from Notes' own process, and that error names the file
+ * (docs/apps/notes/spec.md, "A write fails").
+ */
 interface CopyTarget {
     /** Opens the document to write, in the mode that cuts off old content. */
     fun open(): OutputStream
-
-    /** Tries to delete the document. False if it could not. */
-    fun delete(): Boolean
 
     /** True only if the provider says the document holds no bytes. A provider that cannot tell gives false. */
     fun isEmpty(): Boolean
 }
 
 /**
- * Clears a document that Notes never opened to write. It is deleted only
- * if it is empty: one that held something, such as a file the user chose
- * to replace, is not Notes' to delete, and stays as it was
- * (docs/apps/notes/spec.md, "A write fails"). True unless an empty
- * document could not be deleted.
+ * True if a copy that failed left this document as it was: Notes never
+ * [opened] it to write, and it held something, such as a file the user
+ * chose to replace. Then the message says nothing of it. Otherwise part of
+ * the copy, or an empty document, stays, and the message asks the user to
+ * delete it (docs/apps/notes/spec.md, "A write fails").
  */
-internal fun CopyTarget.dropUnwritten(): Boolean = !isEmpty() || delete()
+internal fun CopyTarget.keptAsItWas(opened: Boolean): Boolean = !opened && !isEmpty()
 
 /** A document the "create document" screen made, written through [resolver]. */
 class ChosenDocument(private val resolver: ContentResolver, private val uri: Uri) : CopyTarget {
     override fun open(): OutputStream = resolver.openOutputStream(uri, "wt") ?: throw FileNotFoundException("No document to write")
-
-    override fun delete(): Boolean = try {
-        DocumentsContract.deleteDocument(resolver, uri)
-    } catch (_: Exception) {
-        // A provider that refuses or fails leaves the document: Notes says so.
-        false
-    }
 
     override fun isEmpty(): Boolean = try {
         resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
@@ -139,16 +135,16 @@ enum class CopyResult {
     /** "Copy saved". */
     SAVED,
 
-    /** "This file is damaged. No copy was saved.": the document was deleted, or, never written and not empty, left as it was. */
+    /** "This file is damaged. No copy was saved.": the document was never opened to write and held something, so it stays as it was. */
     DAMAGED,
 
-    /** "This file is damaged. Part of it may be in the place you chose. Delete it there." */
+    /** "This file is damaged. Part of it may be in the place you chose. Delete it there.": part of the copy, or an empty document, stays. */
     DAMAGED_PART_LEFT,
 
-    /** "Could not save the copy.": the document was deleted, or, never written and not empty, left as it was. */
+    /** "Could not save the copy.": the document was never opened to write and held something, so it stays as it was. */
     FAILED,
 
-    /** "Could not save the copy. Part of it may be in the place you chose. Delete it there." */
+    /** "Could not save the copy. Part of it may be in the place you chose. Delete it there.": part of the copy, or an empty document, stays. */
     FAILED_PART_LEFT,
 
     /** Another copy is being saved: one copy at a time. Nothing was written. */
@@ -260,9 +256,9 @@ class FileReader(
     /**
      * **Save a copy** of [file] into [target]: decrypted, byte for byte as
      * it was picked, with [progress] given the bytes written. One copy at a
-     * time. A copy that meets damage or a failed write stops, and Notes
-     * tries to delete the document. A document that Notes had not opened
-     * to write yet is deleted only if it is empty ([dropUnwritten]).
+     * time. A copy that meets damage or a failed write stops. The document
+     * stays: Notes never deletes it ([CopyTarget]), and the result says
+     * whether it was kept as it was ([keptAsItWas]).
      */
     suspend fun saveCopy(file: NoteFile, target: CopyTarget, progress: (Long) -> Unit = {}): CopyResult {
         if (!copying.tryLock()) return CopyResult.BUSY
@@ -270,11 +266,11 @@ class FileReader(
             return withContext(work) {
                 val opened = Opened()
                 val outcome = copy(file, target, opened, progress)
-                val cleared = { if (opened.document) target.delete() else target.dropUnwritten() }
+                val asItWas = { target.keptAsItWas(opened.document) }
                 when (outcome) {
                     Outcome.SAVED -> CopyResult.SAVED
-                    Outcome.DAMAGED -> if (cleared()) CopyResult.DAMAGED else CopyResult.DAMAGED_PART_LEFT
-                    Outcome.FAILED -> if (cleared()) CopyResult.FAILED else CopyResult.FAILED_PART_LEFT
+                    Outcome.DAMAGED -> if (asItWas()) CopyResult.DAMAGED else CopyResult.DAMAGED_PART_LEFT
+                    Outcome.FAILED -> if (asItWas()) CopyResult.FAILED else CopyResult.FAILED_PART_LEFT
                 }
             }
         } finally {
@@ -284,7 +280,7 @@ class FileReader(
 
     private enum class Outcome { SAVED, DAMAGED, FAILED }
 
-    /** Whether a copy opened its document to write: only then may a document that held something be deleted. */
+    /** Whether a copy opened its document to write: from then on, what the document held is cut off. */
     private class Opened {
         var document = false
     }

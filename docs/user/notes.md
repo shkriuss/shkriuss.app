@@ -373,8 +373,10 @@ Limits of files:
    photo was taken. Notes never reads or changes that.
 7. A copy that was cut short, for example because the phone stopped,
    stays where you saved it. Notes cannot tell. Save it again.
-8. If a copy fails before Notes starts to write it, a file you chose to
-   replace stays as it was.
+8. If a copy fails, Notes deletes nothing in the place you chose. A
+   file you chose to replace stays as it was if Notes had not started
+   to write it. Otherwise part of the copy, or an empty file, may stay
+   there, and Notes says so. Delete it with your files app.
 
 Limits of the app lock:
 

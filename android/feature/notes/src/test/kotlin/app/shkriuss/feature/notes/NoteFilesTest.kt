@@ -531,7 +531,7 @@ class NoteFilesTest {
     }
 
     @Test
-    fun aCopyIsTheFileByteForByteAndADamagedStreamSavesNoCopy() = runBlocking {
+    fun aCopyIsTheFileByteForByteAndAFailedOneLeavesItsDocument() = runBlocking {
         val id = phone.note()
         val pick = TestPick(bytes = ByteArray(1_500_000) { (it % 7).toByte() })
         add(id, pick, TestPick("damaged.jpg", bytes = ByteArray(1_500_000)))
@@ -544,25 +544,20 @@ class NoteFilesTest {
         assertArrayEquals(pick.bytes, target.written.toByteArray())
 
         val spoiled = TestTarget()
-        assertEquals(CopyResult.DAMAGED, reader.saveCopy(damaged, spoiled))
-        assertTrue("It tried to delete the document", spoiled.deleted)
-        assertEquals(CopyResult.DAMAGED_PART_LEFT, reader.saveCopy(damaged, TestTarget(canDelete = false)))
-        assertEquals(CopyResult.FAILED, reader.saveCopy(good, TestTarget(failWrite = true)))
-        assertEquals(CopyResult.FAILED_PART_LEFT, reader.saveCopy(good, TestTarget(failWrite = true, canDelete = false)))
+        assertEquals(CopyResult.DAMAGED_PART_LEFT, reader.saveCopy(damaged, spoiled))
+        assertTrue("The part before the damage stays", spoiled.written.size() in 1 until 1_500_000)
+        val replacedThenSpoiled = TestTarget(startsEmpty = false)
+        assertEquals("Once opened, what it held is cut off", CopyResult.DAMAGED_PART_LEFT, reader.saveCopy(damaged, replacedThenSpoiled))
+        assertEquals(CopyResult.FAILED_PART_LEFT, reader.saveCopy(good, TestTarget(failWrite = true)))
 
         val refusing = object : CopyTarget {
-            var deleted = false
-
             override fun open(): java.io.OutputStream = object : java.io.OutputStream() {
                 override fun write(byte: Int) = throw SecurityException("The permission ended")
             }
 
-            override fun delete(): Boolean = true.also { deleted = true }
-
             override fun isEmpty(): Boolean = true
         }
-        assertEquals("A provider that fails in its own way", CopyResult.FAILED, reader.saveCopy(good, refusing))
-        assertTrue(refusing.deleted)
+        assertEquals("A provider that fails in its own way", CopyResult.FAILED_PART_LEFT, reader.saveCopy(good, refusing))
     }
 
     @Test
@@ -573,27 +568,50 @@ class NoteFilesTest {
         assertTrue(phone.store.stream(gone.id).delete())
 
         val empty = TestTarget()
-        assertEquals(CopyResult.FAILED, reader.saveCopy(gone, empty))
-        assertTrue("An empty document is deleted", empty.deleted)
+        assertEquals("An empty document stays, and the message asks to delete it there", CopyResult.FAILED_PART_LEFT, reader.saveCopy(gone, empty))
         val replaced = TestTarget(startsEmpty = false)
-        assertEquals(CopyResult.FAILED, reader.saveCopy(gone, replaced))
-        assertFalse("A document that held something, such as a file chosen to be replaced, stays", replaced.deleted)
+        assertEquals(
+            "A document that held something, such as a file chosen to be replaced, stays as it was",
+            CopyResult.FAILED,
+            reader.saveCopy(gone, replaced),
+        )
+        assertEquals(0, replaced.written.size())
 
         val refusing = object : CopyTarget {
-            var deleted = false
-
             override fun open(): java.io.OutputStream = throw SecurityException("The permission ended")
-
-            override fun delete(): Boolean = true.also { deleted = true }
 
             override fun isEmpty(): Boolean = false
         }
-        assertEquals(CopyResult.FAILED, reader.saveCopy(good, refusing))
-        assertFalse("A document that could not be opened was not written", refusing.deleted)
+        assertEquals("A document that could not be opened was not written", CopyResult.FAILED, reader.saveCopy(good, refusing))
 
         val written = TestTarget(failWrite = true, startsEmpty = false)
-        assertEquals(CopyResult.FAILED, reader.saveCopy(good, written))
-        assertTrue("Once Notes writes, it deletes the document", written.deleted)
+        assertEquals("Once Notes opens it, what it held is cut off", CopyResult.FAILED_PART_LEFT, reader.saveCopy(good, written))
+    }
+
+    @Test
+    fun aFailedCopyLeavesItsDocumentAndNothingLogsItsName() = runBlocking {
+        answeringDocuments()
+        AnsweringDocuments.answers = mapOf(OpenableColumns.SIZE to 0L)
+        val id = phone.note()
+        add(id, TestPick("gone.jpg"), TestPick("damaged.jpg", bytes = ByteArray(1_500_000)))
+        val (gone, damaged) = shown(id)
+        assertTrue(phone.store.stream(gone.id).delete())
+        val stream = phone.store.stream(damaged.id)
+        stream.writeBytes(stream.readBytes().also { it[1_200_000] = (it[1_200_000] + 1).toByte() })
+        val emptyOne = File(AnsweringDocuments.folder, "passport-scan.pdf").apply { createNewFile() }
+        val partOne = File(AnsweringDocuments.folder, "passport-scan-2.pdf").apply { createNewFile() }
+        ShadowLog.clear()
+
+        val beforeOpening = reader.saveCopy(gone, ChosenDocument(context.contentResolver, AnsweringDocuments.uri(emptyOne.name)))
+        val afterWriting = reader.saveCopy(damaged, ChosenDocument(context.contentResolver, AnsweringDocuments.uri(partOne.name)))
+
+        assertEquals("Failed before Notes opened it: the empty document stays", CopyResult.FAILED_PART_LEFT, beforeOpening)
+        assertTrue(emptyOne.exists())
+        assertEquals("Damaged after Notes wrote part: the part stays", CopyResult.DAMAGED_PART_LEFT, afterWriting)
+        assertTrue(partOne.length() in 1 until 1_500_000)
+        val logged = ShadowLog.getLogs().filter { "passport-scan" in it.msg.orEmpty() || "passport-scan" in it.throwable.toString() }
+        assertEquals(emptyList<ShadowLog.LogItem>(), logged)
+        assertEquals("Notes never asks to delete: Android logs the storage app's error when a delete fails", 0, AnsweringDocuments.deleteAsked.get())
     }
 
     @Test
@@ -647,9 +665,10 @@ class NoteFilesTest {
         }
     }
 
-    /** Registers [AnsweringDocuments], with nothing answered yet. */
+    /** Registers [AnsweringDocuments], with nothing answered yet and a folder of its own. */
     private fun answeringDocuments() {
         AnsweringDocuments.reset()
+        AnsweringDocuments.folder = temporary.newFolder()
         Robolectric.setupContentProvider(AnsweringDocuments::class.java, AnsweringDocuments.AUTHORITY)
     }
 
@@ -658,21 +677,16 @@ class NoteFilesTest {
         val id = phone.note()
         add(id, TestPick())
         val closing = object : CopyTarget {
-            var deleted = false
-
             override fun open(): java.io.OutputStream = object : java.io.OutputStream() {
                 override fun write(byte: Int) = Unit
 
                 override fun close() = throw SecurityException("The permission ended")
             }
 
-            override fun delete(): Boolean = true.also { deleted = true }
-
             override fun isEmpty(): Boolean = true
         }
 
-        assertEquals(CopyResult.FAILED, reader.saveCopy(shown(id).single(), closing))
-        assertTrue("It tried to delete the document", closing.deleted)
+        assertEquals("The written document stays", CopyResult.FAILED_PART_LEFT, reader.saveCopy(shown(id).single(), closing))
         assertEquals("The next copy is not busy", CopyResult.SAVED, reader.saveCopy(shown(id).single(), TestTarget()))
     }
 
@@ -705,7 +719,7 @@ class NoteFilesTest {
         stream.writeBytes(stream.readBytes().also { it[1_200_000] = (it[1_200_000] + 1).toByte() })
         assertEquals("The length is right, and no segment was read yet", FileState.READY, reader.stateOf(damaged))
 
-        assertEquals(CopyResult.DAMAGED, reader.saveCopy(damaged, TestTarget()))
+        assertEquals(CopyResult.DAMAGED_PART_LEFT, reader.saveCopy(damaged, TestTarget()))
 
         assertEquals(FileState.DAMAGED, reader.stateOf(damaged))
     }

@@ -7,10 +7,16 @@ again with search. Its specification is
 
 ## Unreleased
 
-- If **Save a copy** fails before Notes starts to write, a file you
-  chose to replace now stays as it was. Before, Notes deleted it. Notes
-  still deletes an empty document it made, and a copy it started to
-  write.
+- If **Save a copy** fails, Notes now deletes nothing in the place you
+  chose. A file you chose to replace stays as it was if Notes had not
+  started to write it. Otherwise part of the copy, or an empty file,
+  may stay, and Notes says so. Before, Notes deleted the document, also
+  a file you chose to replace, and if that delete failed, Android wrote
+  the file's name to the phone's log.
+- If a backup fails, Notes now leaves its unfinished file in the place
+  you chose, and says, as before, to delete it. It is never taken for a
+  backup. Before, Notes deleted it, and if that delete failed, Android
+  wrote the file's name to the phone's log.
 - If a save fails and you go to Settings, then keep the note open from
   "This note is not saved", Notes now shows the note again with what you
   typed. Before, the note stayed open behind Settings.
