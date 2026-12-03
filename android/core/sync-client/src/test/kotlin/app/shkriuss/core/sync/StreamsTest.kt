@@ -152,6 +152,29 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aFileThatARestoreBringsBackBeforeAnyExportIsListedWithItsOwnLength() = runBlocking {
+        val phone = device("phone")
+        val file = phone.addFile("photo.jpg", bytes)
+        val id = file.record.id
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.wipeFile(id)
+        // The deletion goes up, and the delete of its chunks is answered. Nothing looks at the row after that.
+        phone.fetchAll()
+        phone.sendAll(comparison = false)
+        phone.moveStreams()
+
+        // A restore brings back a newer copy, with its file. The Sync app lists the streams before any export, as when
+        // it may not send now.
+        clock.advanceBy(10)
+        phone.content.streamFile(id).writeBytes(bytes)
+        phone.attachments.takeFromBackup(file.copy(record = file.record.copy(updatedAt = clock.nowMillis)))
+
+        val list = StreamListLayout.read(ByteArrayOutputStream().also { phone.client.streams(phone.call(), it) }.toByteArray())
+        assertEquals("the Sync app reads the list, with the file's own length", mapOf(id to bytes.size.toLong()), list?.associate { it.fileId to it.length })
+    }
+
+    @Test
     fun aStopBeforeTheStreamOfADeletedFileIsRemovedIsFinishedByTheNextCall() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         tablet.moveStreams()
