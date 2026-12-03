@@ -31,11 +31,14 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -263,6 +266,36 @@ internal fun eventually(condition: () -> Boolean) {
     while (!condition()) {
         check(System.currentTimeMillis() < end) { "Waited ten seconds in vain" }
         Thread.sleep(5)
+    }
+}
+
+/**
+ * Where a test's reads of files' states run: on `Dispatchers.IO`,
+ * counting the reads that start. Each read runs in a coroutine of its own,
+ * so the reads are the jobs this dispatcher is given. The first read is
+ * slow: before it runs, [beforeFirst] runs and the read waits half a
+ * second, so that a test can change something while it runs.
+ */
+internal class CountedReads(private val beforeFirst: () -> Unit) : CoroutineDispatcher() {
+    private val reads = ConcurrentHashMap.newKeySet<Job>()
+    private val firstSeen = AtomicBoolean()
+
+    /** How many reads have started. */
+    val started: Int get() = reads.size
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        reads += checkNotNull(context[Job])
+        val first = firstSeen.compareAndSet(false, true)
+        Dispatchers.IO.dispatch(
+            context,
+            Runnable {
+                if (first) {
+                    beforeFirst()
+                    Thread.sleep(500)
+                }
+                block.run()
+            },
+        )
     }
 }
 

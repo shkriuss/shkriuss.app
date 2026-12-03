@@ -1469,6 +1469,29 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aReadOfTheStatesThatRunsWhenNotesLeavesStartsNoReadOfAnotherFile() {
+        val id = phone.note("Trip", "")
+        val adding = open(id)
+        adding.state.await { !it.loading }
+        adding.addFiles(listOf(TestPick(), TestPick(), TestPick()))
+        adding.state.await { it.files.size == 3 && it.filesLoaded }
+        val usable = MutableStateFlow(true)
+        // Notes leaves the screen as the read of the first file starts.
+        val reads = CountedReads { usable.value = false }
+        val slowReader = FileReader(repository, crypto.files, { false }, reads)
+
+        val note = NoteViewModel(repository, adds, slowReader, snackbars, id, scope, Dispatchers.IO, wait, usable) { elapsed }
+
+        eventually { reads.started == 1 }
+        stays { reads.started == 1 }
+        assertFalse("What the stopped read found is not shown", note.state.value.filesLoaded)
+
+        usable.value = true
+        val rows = note.state.await { it.filesLoaded }.files
+        assertEquals(List(3) { FileState.READY }, rows.map { it.state })
+    }
+
+    @Test
     fun saveACopyByTheFilesIdFindsTheFileAlsoBeforeTheRowsAreRead() {
         val id = phone.note("Trip", "")
         val adding = open(id)

@@ -17,8 +17,10 @@ again with search. Its specification is
 - Selected text in a note has a fainter fill, so a ticked checklist item
   stays easy to read when it is selected.
 - While Notes is not on the screen, a file that finishes being added or
-  arrives through sync no longer loads the keys of your files again.
-  The open note reads its files' states when you come back.
+  arrives through sync no longer loads the keys of your files again,
+  and a read of the open note's files that runs as Notes leaves stops
+  after the file it reads. The open note reads its files' states when
+  you come back.
 - Notes no longer asks Android for a picked file's type in a way that
   can write the file's address, which may hold its name, to the phone's
   log.

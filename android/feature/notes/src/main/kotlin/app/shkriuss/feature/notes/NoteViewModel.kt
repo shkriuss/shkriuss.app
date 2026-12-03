@@ -88,7 +88,8 @@ data class NoteState(
  * on the screen and the gate of the app lock is open: the states of the
  * files are read only then, and read again each time it turns true,
  * because reading one loads the file keys, and nothing new may load them
- * while Notes is locked or away from the screen.
+ * while Notes is locked or away from the screen. When it turns false, a
+ * read of the states that runs stops after the file it reads.
  *
  * Sync can write a new version of the note while it is open. With
  * nothing typed waiting to be saved, the note shows it at once; with
@@ -246,9 +247,10 @@ class NoteViewModel(
 
     private suspend fun watchFiles() {
         // Each time the keys may be used again, the states are read again: read while locked, every file would seem unusable.
+        // Once they may not, a read that runs stops after the file it reads: the null cancels it, and no read of another file starts.
         combine(repository.filesOf(noteId), checkAgain, fileKeysUsable, reader.streamsMovedIn) { files, _, usable, _ -> files.takeIf { usable } }
+            .mapLatest { files -> files?.map { FileRowState(it, reader.stateOf(it)) } }
             .filterNotNull()
-            .mapLatest { files -> files.map { FileRowState(it, reader.stateOf(it)) } }
             .catch { error ->
                 // The files cannot be read: the note shows "Could not open your notes." rather than no files.
                 if (error is SQLException) shown.update { it.copy(failed = true) } else throw error
