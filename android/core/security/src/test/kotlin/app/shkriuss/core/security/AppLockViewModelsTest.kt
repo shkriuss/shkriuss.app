@@ -116,8 +116,7 @@ class AppLockViewModelsTest {
         val (app, folder) = newApp()
         withTheAppLockOn(app)
         app.crypto.appLock.lock()
-        val file = File(folder, "file-key")
-        file.writeBytes(file.readBytes().copyOf(4))
+        cut(File(folder, "file-key"))
         val watcher = watcherOf(app).also { it.refresh() }
         assertEquals(AppGate.LOCKED, watcher.gate.value)
         val model = unlockModel(app, watcher)
@@ -170,8 +169,7 @@ class AppLockViewModelsTest {
     fun whileTheStateCannotBeReadTheScreenShowsNoSettingAndLeadsToTheWords() {
         val (app, folder) = newApp()
         withKeys(app)
-        val file = File(folder, "file-key")
-        file.writeBytes(file.readBytes().copyOf(4))
+        cut(File(folder, "file-key"))
         val watcher = watcherOf(app).also { it.refresh() }
         // The lock screen's prompt, which has no key now, opened the gate.
         assertTrue(watcher.unlocked(watcher.unlockMark()))

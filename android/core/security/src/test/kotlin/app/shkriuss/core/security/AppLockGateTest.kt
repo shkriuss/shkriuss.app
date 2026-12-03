@@ -26,9 +26,11 @@ import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.design.ShkFilledButton
 import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTheme
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -192,6 +194,28 @@ class AppLockGateTest {
         compose.onNodeWithText("Unlock").performClick()
         answerTheLockScreen(PromptOutcome.SUCCEEDED)
         compose.onNodeWithText("A secret record, tapped 0 times").assertExists()
+    }
+
+    @Test
+    fun whileTheStateCannotBeReadNothingOfTheScreenShowsAndAPromptWithoutAKeyOpensIt() {
+        turnOn()
+        cut(File(app.filesDir, "shk-keys/file-key"))
+        compose.runOnUiThread { watcher.refresh() }
+        gatedScreen()
+        compose.onNodeWithText("A secret record, tapped 0 times").assertExists()
+        val drawsBefore = drawn
+
+        leaveAndComeBack()
+
+        compose.onNodeWithText("A secret record", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("The app cannot tell whether its app lock is on", substring = true).assertExists()
+        compose.onNodeWithText("Enter the words to repair").assertExists()
+        assertNull("the prompt has no key: the file keys stay closed", waitForThePrompt().step)
+        assertEquals("not one frame of the screen", drawsBefore, drawn)
+
+        answerTheLockScreen(PromptOutcome.SUCCEEDED)
+        compose.onNodeWithText("A secret record, tapped 0 times").assertExists()
+        assertEquals(AppGate.OPEN, watcher.gate.value)
     }
 
     @Test

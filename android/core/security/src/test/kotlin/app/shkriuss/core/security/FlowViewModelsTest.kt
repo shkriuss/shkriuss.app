@@ -291,6 +291,25 @@ class FlowViewModelsTest {
     }
 
     @Test
+    fun aRepairOfAKeyFileThatCouldNotSayWhetherTheAppLockIsOnSaysThatItIsOff() {
+        val (app, folder) = newApp()
+        val key = withTheAppLockOn(app)
+        app.crypto.appLock.lock()
+        cut(File(folder, "file-key"))
+        assertFalse(app.crypto.appLock.isStateCertain())
+        var told = 0
+        val model = EnterViewModel(app.crypto, startOver = false, background = inline, onAppLockChanged = { told++ })
+
+        enterAll(model, key.words())
+        answer(model, PromptOutcome.SUCCEEDED)
+
+        assertEquals(FlowDone(Kept.KEPT, appLockOff = true), model.state.value)
+        assertTrue(app.crypto.appLock.isStateCertain())
+        assertEquals(AppLockState.OFF, app.crypto.appLock.state())
+        assertEquals("the watcher is told, so it no longer counts the app lock as on", 1, told)
+    }
+
+    @Test
     fun wordsThatChangeNothingAboutTheAppLockSayNothingAboutIt() {
         val (app, _) = newApp()
         val key = withTheAppLockOn(app)

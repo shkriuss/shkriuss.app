@@ -199,7 +199,8 @@ lock screen shows no setting until the file is repaired:
 1. Tap **Unlock** and answer the prompt. The app opens. It locks again
    as soon as you leave it.
 2. Its files stay closed. Tap **Enter the words to repair** and enter
-   your 24 words. The app then works as before.
+   your 24 words. The files open again, and the app lock is off. The
+   app says so, and you can turn it on again.
 
 On a phone without a screen lock, the app lock cannot be on, so the
 app opens as usual.

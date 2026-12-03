@@ -2,7 +2,6 @@ package app.shkriuss.core.security
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.crypto.BlobAnswer
 import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.KeySetupResult
@@ -110,7 +109,8 @@ class CreateViewModel internal constructor(
  * [startOver], the words start a setup that stopped over.
  *
  * Storing can turn the app lock off: a repaired `file-key` that was
- * under the Lock key, or the words after the app lock was reset. The end
+ * under the Lock key or whose first bytes could not be read, or the words
+ * after the app lock was reset. The end
  * of the flow then says so, and [onAppLockChanged] runs, on the main
  * thread, so that the app's `AppLockWatcher` knows without a notice of
  * its own.
@@ -162,10 +162,10 @@ class EnterViewModel internal constructor(
                 startOverWith(key)
                 return@work
             }
-            val lockBefore = crypto.appLock.state()
+            val lockMayBeOn = crypto.appLockMayBeOn()
             when (crypto.setup.storeDerivedKeys(key)) {
                 KeySetupResult.STORED -> {
-                    if (lockBefore != AppLockState.OFF && crypto.appLock.state() == AppLockState.OFF) {
+                    if (lockMayBeOn && crypto.appLockIsSurelyOff()) {
                         appLockWentOff = true
                         withContext(Dispatchers.Main.immediate) { onAppLockChanged() }
                     }

@@ -518,7 +518,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 26 test classes with 259 tests
+- `core/security` has 26 test classes with 263 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -569,11 +569,15 @@ second build must write the same mapping file, or the release stops. See
     and checks that an app without notifications gets no choice about
     their text. It draws the lock screen of an app that cannot tell
     whether its app lock is on, and taps its button to the words.
-  - `AppLockWatcherTest` cuts the `file-key` keyset file after its first
-    bytes, so that no Lock key can be named, and starts a new watcher as
-    after Android stopped the app. To make a read of the keys fail, it
-    installs a security provider named as Play services' own, which
-    `core/crypto` refuses, and removes it after.
+  - `AppLockWatcherTest`, `AppLockGateTest`, `AppLockViewModelsTest`,
+    `FlowViewModelsTest` and `HandoverViewModelsTest` cut the `file-key`
+    keyset file after its first bytes, so that no Lock key can be named.
+    `AppLockWatcherTest` also starts a new watcher as after Android
+    stopped the app. A screen of its own keeps what it was last told
+    about Android's picture of it, which Robolectric does not record. To
+    make a read of the keys fail, it installs a security provider named
+    as Play services' own, which `core/crypto` refuses, and removes it
+    after.
   - `AppLockGateTest` and `AppLockActivitiesTest` wait for the state
     they read
     ([Tests that wait for a background thread](#tests-that-wait-for-a-background-thread)).

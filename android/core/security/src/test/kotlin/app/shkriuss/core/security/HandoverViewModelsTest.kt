@@ -300,6 +300,26 @@ class HandoverViewModelsTest {
     }
 
     @Test
+    fun keysThatRepairAKeyFileThatCouldNotSayWhetherTheAppLockIsOnSaySoAndTellTheWatcher() {
+        val (keeper, key) = keeper()
+        val folder = File(temporary.newFolder(), "shk-keys")
+        val asker = app(reminders, folder)
+        asker.crypto.setup.storeHandedOverKeys(keysFrom(keeper))
+        asker.crypto.appLock.beginTurnOn(asker.crypto.setup.checkAllWords(key)!!).finish()
+        asker.crypto.appLock.lock()
+        cut(File(folder, "file-key"))
+        assertFalse(asker.crypto.appLock.isStateCertain())
+
+        var told = 0
+        val model = GetKeysViewModel(asker.crypto, inline, onAppLockChanged = { told++ })
+        model.onAnswer(KeeperAnswer.Keys(keysFrom(keeper)))
+        assertEquals(GetKeysDone(key.keyId.toString(), appLockOff = true), model.state.value)
+        assertEquals(1, told)
+        assertTrue(asker.crypto.appLock.isStateCertain())
+        assertEquals(AppLockState.OFF, asker.crypto.appLock.state())
+    }
+
+    @Test
     fun wordsEnteredWhileAnotherAppKeepsTheSameKeyAskBeforeKeeping() {
         val (_, key) = keeper()
         val asker = app(reminders)

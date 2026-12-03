@@ -500,10 +500,7 @@ class AppLockWatcherTest {
     // A state that cannot be read.
 
     /** Cuts the `file-key` keyset file after its first four bytes: no Lock key can be named, so nobody knows whether the app lock is on. */
-    private fun cutTheFileKeyFile() {
-        val file = File(app.filesDir, "shk-keys/file-key")
-        file.writeBytes(file.readBytes().copyOf(4))
-    }
+    private fun cutTheFileKeyFile() = cut(File(app.filesDir, "shk-keys/file-key"))
 
     /** A watcher of an app that Android started again: nothing is read yet, and the file keys are not in memory. */
     private fun startedAgain(): AppLockWatcher {
@@ -597,6 +594,31 @@ class AppLockWatcherTest {
         assertFalse(watcher.allowsRecentsPicture())
         assertTrue(watcher.unlocked(watcher.unlockMark()))
         assertFalse("not even once unlocked", watcher.allowsRecentsPicture())
+    }
+
+    @Test
+    fun aKeyFileThatCanNoLongerBeReadWhileTheAppShowsTellsAndroidToKeepNoPicture() {
+        shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, RecentsScreen::class.java))
+        app.crypto.setup.storeDerivedKeys(app.crypto.setup.createRecoveryKey())
+        val screen = Robolectric.buildActivity(RecentsScreen::class.java).setup().get()
+        assertEquals("with the app lock off, Android may keep a picture", true, screen.recentsPicture)
+
+        cutTheFileKeyFile()
+        watcher.refresh()
+
+        assertEquals("a read alone shuts no gate", AppGate.OPEN, watcher.gate.value)
+        assertEquals("the window that shows is told at once", false, screen.recentsPicture)
+    }
+
+    /** A screen that keeps what it was last told about Android's picture of it: Robolectric keeps no record of it. */
+    internal class RecentsScreen : ComponentActivity() {
+        var recentsPicture: Boolean? = null
+            private set
+
+        override fun setRecentsScreenshotEnabled(enabled: Boolean) {
+            recentsPicture = enabled
+            super.setRecentsScreenshotEnabled(enabled)
+        }
     }
 
     @Test

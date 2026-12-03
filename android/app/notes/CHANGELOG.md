@@ -11,11 +11,11 @@ again with search. Its specification is
   app lock is on, Notes now stays locked until you unlock it with your
   fingerprint or your phone's PIN, pattern or password, and shows
   nothing in the recent apps. The lock screen says why, with a button to
-  enter your 24 recovery words, which repair the file. Notifications
-  already showing lose their text, and the app lock screen shows no
-  setting until then. Before, it opened as if the app lock were off.
-  On a phone without a screen lock, the app lock cannot be on, and Notes
-  opens.
+  enter your 24 recovery words. They repair the file and turn the app
+  lock off, and Notes says so. Notifications already showing lose their
+  text, and the app lock screen shows no setting until then. Before, it
+  opened as if the app lock were off. On a phone without a screen lock,
+  the app lock cannot be on, and Notes opens.
 - "No notes match" for a long search now scrolls when it is taller than
   the space under the search field, as at font scale 2.0, and ends above
   **New note**. Before, it was cut off. The list's other states, and

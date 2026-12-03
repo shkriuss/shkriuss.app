@@ -454,3 +454,13 @@ internal interface WordsScreen : ShieldedScreen
  * the app lock screen ask it.
  */
 internal fun ShkCrypto.appLockMayBeOnUnseen(): Boolean = !appLock.isStateCertain() && status().hasScreenLock
+
+/**
+ * True if the app lock is on, was reset, or may be on ([appLockMayBeOnUnseen]).
+ * The words and the handover ask it before they store keys: storing repairs a
+ * damaged key file, and the app lock is off afterwards ([appLockIsSurelyOff]).
+ */
+internal fun ShkCrypto.appLockMayBeOn(): Boolean = appLock.state() != AppLockState.OFF || appLockMayBeOnUnseen()
+
+/** True if the app lock is off, and its key file says so. */
+internal fun ShkCrypto.appLockIsSurelyOff(): Boolean = appLock.state() == AppLockState.OFF && appLock.isStateCertain()

@@ -567,8 +567,9 @@ class WaterActivity : ComponentActivity() {
      tell whether its app lock is on, with "Unlock" and a button to the
      24 words;
    - "Unlock" asks the same system prompt without a key. It opens the
-     gate until the next lock. The file keys stay closed until the words
-     repair the file;
+     gate until the next lock. The file keys stay closed until the words,
+     or the keys from a keeper, repair the file. The repair turns the app
+     lock off, and the end of the flow says so, as in point 4;
    - the app locks as soon as it leaves the screen, whatever the chosen
      time, and Android keeps no picture of it;
    - the app lock screen shows no setting. It says that the key file of
@@ -864,7 +865,8 @@ file says that.
   a keeper that does not keep the key, a Keystore that fails for a
   moment as the screen opens or at **Allow**, keys and the kept key
   dropped when the screen stops, the check of four words, every outcome
-  on the asking app's side, an app lock that was reset, "keep it here
+  on the asking app's side, an app lock that was reset, a key file
+  that could not say whether the app lock is on, "keep it here
   too", the check of the words for the app lock, and the security
   screen's keepers.
 - `SignDeviceTest`: the mode "Sign a device": only the Sync app passes,
@@ -905,14 +907,17 @@ file says that.
   A key file whose first bytes cannot be read: the app starts locked
   and only a prompt opens it, whether its app lock was on or off; it
   locks when it leaves the screen whatever the timer; Android keeps no
-  picture of it; it says nothing about the app lock going off; shown
-  notifications lose their text once, also when the read fails. An app
+  picture of it, also when the file is cut while a screen shows; it
+  says nothing about the app lock going off; shown notifications lose
+  their text once, also when the read fails. An app
   without a recovery key stays locked too. Without a screen lock, the
   gate opens.
 - `AppLockGateTest`: nothing of the screen while locked, not one frame
   drawn on the way back, the screen as it was after the prompt, a closed
   prompt, Back, a picker's result kept across a lock, and the reset
-  notice. `AppLockGateWithoutAWatcherTest`: the gate fails when the
+  notice. While the state cannot be read: not one frame drawn, the lock
+  screen says why, its prompt has no key, and it opens the screen.
+  `AppLockGateWithoutAWatcherTest`: the gate fails when the
   watcher was not started.
 - `AppLockViewModelsTest`: the lock screen's prompt, once per lock; the
   app lock screen's prompt each time it opens, closed, gone and after a
