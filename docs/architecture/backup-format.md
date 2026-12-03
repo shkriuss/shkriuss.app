@@ -328,8 +328,8 @@ own pages. The first is Water
 2. Take the key ID of the current recovery key. If the `backup` keyset
    cannot be used now, the answer is "needs keys this app does not have
    now", and nothing is written. If the keys stop being usable in the
-   moment after that, the answer is the same, and the app removes the
-   document it had just opened.
+   moment after that, the answer is the same, and the document the app
+   had just opened stays, with only the backup header, as below.
 3. Open the document for writing so that old content is cut off. Write
    the backup header.
 4. Open the stream with the backup header as its context.
