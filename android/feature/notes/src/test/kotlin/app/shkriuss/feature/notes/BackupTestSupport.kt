@@ -28,6 +28,7 @@ import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
@@ -50,15 +51,16 @@ private class PhoneContext(base: Context, private val folder: File) : ContextWra
  * [NotesServices], on a database in memory, with software keys and its
  * own folder for its streams and its staging, so two phones in one test
  * never share a file. Notes is on the screen and its gate is open, so
- * files are added at once. [ids] are random, so two phones never make
- * the same `id`. [work] runs its work off the test's thread. Close it at
- * the end of the test.
+ * files are added at once, unless the test gives its own [gateOpen]. Its
+ * `id`s are random, so two phones never make the same `id`. [work] runs
+ * its work off the test's thread. Close it at the end of the test.
  */
 internal class NotesPhone(
     folder: File,
     val clock: TestClock = TestClock(THE_TIME),
     work: CoroutineContext = Dispatchers.IO,
     syncApp: SyncApp = NoSyncApp(),
+    gateOpen: Flow<Boolean> = flowOf(true),
 ) : AutoCloseable {
     /** The folder of the phone's keyset files. */
     val keysFolder = File(folder, "shk-keys")
@@ -72,7 +74,7 @@ internal class NotesPhone(
         clock,
         IdSource.RandomUuid,
         keys.crypto,
-        gateOpen = flowOf(true),
+        gateOpen = gateOpen,
         work = work,
         zone = { ZoneOffset.UTC },
         syncApp = syncApp,

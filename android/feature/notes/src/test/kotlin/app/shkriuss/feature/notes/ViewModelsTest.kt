@@ -1456,7 +1456,39 @@ class ViewModelsTest {
         note.state.await { !it.loading }
         assertFalse("Locked, the states are not read", note.state.value.filesLoaded)
         gate.value = true
-        assertEquals(FileState.READY, note.state.await { it.filesLoaded }.files.single().state)
+        val file = note.state.await { it.filesLoaded }.files.single()
+        assertEquals(FileState.READY, file.state)
+
+        // Away, the stream goes and sync says so: the row is not read while the keys may not be used, and is read again once they may.
+        gate.value = false
+        assertTrue(phone.store.stream(file.file.id).delete())
+        reader.streamMovedIn(file.file.id)
+        stays { note.state.value.files.single().state == FileState.READY }
+        gate.value = true
+        note.state.await { it.files.single().state == FileState.NOT_ON_PHONE }
+    }
+
+    @Test
+    fun aReadOfTheStatesThatRunsWhenNotesLeavesStartsNoReadOfAnotherFile() {
+        val id = phone.note("Trip", "")
+        val adding = open(id)
+        adding.state.await { !it.loading }
+        adding.addFiles(listOf(TestPick(), TestPick(), TestPick()))
+        adding.state.await { it.files.size == 3 && it.filesLoaded }
+        val usable = MutableStateFlow(true)
+        // Notes leaves the screen as the read of the first file starts.
+        val reads = CountedReads { usable.value = false }
+        val slowReader = FileReader(repository, crypto.files, { false }, reads)
+
+        val note = NoteViewModel(repository, adds, slowReader, snackbars, id, scope, Dispatchers.IO, wait, usable) { elapsed }
+
+        eventually { reads.started == 1 }
+        stays { reads.started == 1 }
+        assertFalse("What the stopped read found is not shown", note.state.value.filesLoaded)
+
+        usable.value = true
+        val rows = note.state.await { it.filesLoaded }.files
+        assertEquals(List(3) { FileState.READY }, rows.map { it.state })
     }
 
     @Test
@@ -1489,6 +1521,19 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aCopyOfAFileThatIsGoneKeepsADocumentThatHeldSomething() {
+        val id = phone.note("Trip", "")
+        val note = open(id)
+        note.state.await { !it.loading }
+        val replaced = TestTarget(startsEmpty = false)
+
+        note.saveCopyOf("7c9e6679-7425-40de-944b-e07fc1f90ae7", replaced)
+
+        assertEquals(NotesMessage.Copy(CopyResult.FAILED), snackbars.current.await { it is NotesMessage.Copy })
+        assertFalse("A file the user chose to replace is not Notes' to delete", replaced.deleted)
+    }
+
+    @Test
     fun aSecondCopyWhileOneIsSavedIsRefusedAndItsDocumentDeleted() {
         val id = phone.note("Trip", "")
         val note = open(id)
@@ -1504,6 +1549,8 @@ class ViewModelsTest {
             }
 
             override fun delete(): Boolean = true
+
+            override fun isEmpty(): Boolean = true
         }
         val second = TestTarget()
 

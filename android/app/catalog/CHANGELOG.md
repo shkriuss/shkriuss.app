@@ -5,6 +5,9 @@ development.
 
 ## Unreleased
 
+- **Text fields**: selected text in the text editor has a fainter fill,
+  30% of the accent, so dimmed text on it keeps its contrast. A new
+  state shows the text editor with a selection over a done item.
 - **App lock screens** show the lock screen of an app that cannot tell
   whether its app lock is on, with its button to the words.
 - **Recovery key when first needed** shows a fifth form of the dialog:

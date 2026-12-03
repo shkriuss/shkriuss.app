@@ -17,10 +17,10 @@ import app.shkriuss.core.design.ShkTextRange
 /**
  * The text field in every state: empty, with text, with help, in error,
  * disabled, with several lines, and with a label and help long enough to
- * wrap. Then the text editor: empty, with styled ranges, in error, and to
- * try. Only the field under "Try it" takes typing; the others keep the
- * text their caption names. The focused state shows when the owner taps a
- * field.
+ * wrap. Then the text editor: empty, with styled ranges, with a selection
+ * over a done item, in error, and to try. Only the field under "Try it"
+ * takes typing; the others keep the text their caption names. The focused
+ * state shows when the owner taps a field.
  */
 @Composable
 fun TextFieldsPage(modifier: Modifier = Modifier) {
@@ -73,6 +73,10 @@ fun TextFieldsPage(modifier: Modifier = Modifier) {
                 ComponentState(R.string.state_editor_empty) { FixedEditor(text = "") },
                 // The marks in the secondary colour, a heading, bold, and a done item dimmed and struck through.
                 ComponentState(R.string.state_editor_styled) { FixedEditor(text = note, looks = sampleLooks(note)) },
+                // From the second line to the end: text in both colours on the fill, the done item included.
+                ComponentState(R.string.state_editor_selected) {
+                    FixedEditor(text = note, looks = sampleLooks(note), selection = note.indexOf('\n') + 1 to note.length)
+                },
                 ComponentState(R.string.state_error) {
                     FixedEditor(text = note, looks = sampleLooks(note), error = stringResource(R.string.sample_editor_error))
                 },
@@ -82,13 +86,18 @@ fun TextFieldsPage(modifier: Modifier = Modifier) {
     }
 }
 
-/** A text editor that keeps the text it is drawn with, so its caption stays true. */
+/** A text editor that keeps the text and the selection it is drawn with, so its caption stays true. */
 @Composable
-private fun FixedEditor(text: String, looks: List<ShkTextRange> = emptyList(), error: String? = null) {
+private fun FixedEditor(
+    text: String,
+    looks: List<ShkTextRange> = emptyList(),
+    error: String? = null,
+    selection: Pair<Int, Int> = 0 to 0,
+) {
     ShkTextEditor(
         text = text,
-        selectionStart = 0,
-        selectionEnd = 0,
+        selectionStart = selection.first,
+        selectionEnd = selection.second,
         onChange = { _, _, _ -> },
         hint = stringResource(R.string.sample_editor_hint),
         looks = looks,

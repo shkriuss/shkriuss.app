@@ -84,10 +84,12 @@ data class NoteState(
  * the reads and writes. [lasting] is a scope that outlives the screen,
  * the one of `NotesServices`: the save when Notes leaves the screen, and
  * the one when the screen goes, run there, so that the end of this
- * ViewModel never cuts them off. [gateOpen] is true while the gate of the
- * app lock is open: the states of the files are read only then, and read
- * again each time it opens, because the file keys cannot be used while
- * Notes is locked.
+ * ViewModel never cuts them off. [fileKeysUsable] is true while Notes is
+ * on the screen and the gate of the app lock is open: the states of the
+ * files are read only then, and read again each time it turns true,
+ * because reading one loads the file keys, and nothing new may load them
+ * while Notes is locked or away from the screen. When it turns false, a
+ * read of the states that runs stops after the file it reads.
  *
  * Sync can write a new version of the note while it is open. With
  * nothing typed waiting to be saved, the note shows it at once; with
@@ -110,7 +112,7 @@ class NoteViewModel(
     private val lasting: CoroutineScope,
     private val work: CoroutineContext = Dispatchers.IO,
     private val wait: suspend (Long) -> Unit = { delay(it) },
-    private val gateOpen: Flow<Boolean> = flowOf(true),
+    private val fileKeysUsable: Flow<Boolean> = flowOf(true),
     private val poke: () -> Unit = {},
     /** Waits the 15 minutes between a save that wrote and the poke of a note that stays open. Tests end it by hand. */
     private val pokeWait: suspend (Long) -> Unit = { delay(it) },
@@ -244,10 +246,11 @@ class NoteViewModel(
     }
 
     private suspend fun watchFiles() {
-        // Each time the gate opens again, the states are read again: read while locked, every file would seem unusable.
-        combine(repository.filesOf(noteId), checkAgain, gateOpen, reader.streamsMovedIn) { files, _, open, _ -> files.takeIf { open } }
+        // Each time the keys may be used again, the states are read again: read while locked, every file would seem unusable.
+        // Once they may not, a read that runs stops after the file it reads: the null cancels it, and no read of another file starts.
+        combine(repository.filesOf(noteId), checkAgain, fileKeysUsable, reader.streamsMovedIn) { files, _, usable, _ -> files.takeIf { usable } }
+            .mapLatest { files -> files?.map { FileRowState(it, reader.stateOf(it)) } }
             .filterNotNull()
-            .mapLatest { files -> files.map { FileRowState(it, reader.stateOf(it)) } }
             .catch { error ->
                 // The files cannot be read: the note shows "Could not open your notes." rather than no files.
                 if (error is SQLException) shown.update { it.copy(failed = true) } else throw error
@@ -574,7 +577,8 @@ class NoteViewModel(
      * and before the files are read again. The dialog "Saving a copy"
      * shows at once, before the file is looked up, so no second copy
      * starts meanwhile. A file that is gone by then gets no copy: the
-     * empty document is deleted, and "Could not save the copy." shows.
+     * document is deleted if it is empty, and "Could not save the copy."
+     * shows.
      */
     fun saveCopyOf(fileId: String, target: CopyTarget) {
         if (!startCopy(target)) return
@@ -624,10 +628,14 @@ class NoteViewModel(
         if (result == CopyResult.DAMAGED || result == CopyResult.DAMAGED_PART_LEFT) checkFilesAgain()
     }
 
-    /** No copy goes into [target]: its empty document is deleted, and "Could not save the copy." shows. */
+    /**
+     * No copy goes into [target]: its document is deleted if it is empty,
+     * and kept as it was if it held something, as a file the user chose to
+     * replace. "Could not save the copy." shows.
+     */
     private suspend fun refuse(target: CopyTarget) {
-        val gone = target.delete()
-        snackbars.show(NotesMessage.Copy(if (gone) CopyResult.FAILED else CopyResult.FAILED_PART_LEFT))
+        val cleared = target.dropUnwritten()
+        snackbars.show(NotesMessage.Copy(if (cleared) CopyResult.FAILED else CopyResult.FAILED_PART_LEFT))
     }
 
     private companion object {

@@ -406,7 +406,9 @@ phone's time zone and format.
    an error. A copy that meets damage stops, and Notes tries to delete
    the document: "This file is damaged. No copy was saved." If the
    document cannot be deleted: "This file is damaged. Part of it may be
-   in the place you chose. Delete it there."
+   in the place you chose. Delete it there." A document that Notes had
+   not started to write is deleted only if it is empty, as in
+   [A write fails](#a-write-fails).
 2. Such a file counts in the limits until it is removed.
 
 ### Removing a file, and the wipe
@@ -529,7 +531,7 @@ record needs, and the next start removes it.
 | Delete, remove, **Undo**, **Pin** | Nothing changes. A snackbar: "Could not change your notes. Try again." After an **Undo** that failed, that snackbar keeps **Undo**, for the same records: the press can be tried again, and nothing is wiped until the snackbar goes. |
 | The wipe, removing a stream, or the checkpoint | Tried again at the next start. Nothing shows, except before a backup: then the backup stops ([Writing](#writing), point 1). |
 | Reading a stream | The row's [state](#files-that-cannot-be-opened). |
-| Writing a copy | Notes tries to delete the document: "Could not save the copy." If it cannot: "Could not save the copy. Part of it may be in the place you chose. Delete it there." |
+| Writing a copy | Notes tries to delete the document: "Could not save the copy." If it cannot: "Could not save the copy. Part of it may be in the place you chose. Delete it there." A document that Notes had not started to write is deleted only if it is empty: one that held something, such as a file you chose to replace, stays as it was. |
 | Reading the database for a screen | `ShkErrorState`: "Could not open your notes." |
 | A backup or a restore | As in [Water](../water/spec.md#backup-and-restore-screens). A restore rolls back. |
 

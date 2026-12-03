@@ -839,7 +839,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 16 test classes with 292 tests: the limits of every
+- `feature/notes` has 16 test classes with 298 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -852,15 +852,19 @@ second build must write the same mapping file, or the release stops. See
   repository, with Undo, the wipe, the sweep at start, which deletes a
   file of a deleted note only with the note's time, and the pokes
   (`NotesRepositoryTest`); the adds of files, reading them back, the
-  state of each row, **Save a copy**, the limit of 1 GB and the move of
-  the file keys to the recovery key, with software keys on the real
-  code of `core/crypto` (`NoteFilesTest`); the images decoded from their
+  state of each row, **Save a copy**, which keeps a document it never
+  wrote unless it is empty, the type of a picked file read without
+  `getType`, when the file keys may be used, the limit of 1 GB and the
+  move of the file keys to the recovery key, with software keys on the
+  real code of `core/crypto` (`NoteFilesTest`); the images decoded from their
   streams, scaled down, and the intents of the file picker
   (`NoteImagesTest`); the ViewModels and the one snackbar
   (`ViewModelsTest`), with an Undo that the database refuses, a
   message about an add that waits for an Undo to be over, and a list of
   more notes than are read at a time, which reads a note again only
-  when it changed, an open note that shows a version from sync unless
+  when it changed, an open note that reads its files' states only
+  while their keys may be used, and stops such a read when they may
+  not, that shows a version from sync unless
   something typed waits, and its one poke when it closes, and which
   note is open, also after Android
   stopped Notes (`OpenNoteViewModelTest`);
@@ -938,13 +942,16 @@ second build must write the same mapping file, or the release stops. See
     the courier provider, with the queries for the Sync app's courier.
   - `NotesScreensTest`: what the screens do and what TalkBack hears, on
     a phone and on a tablet: a new note, saving and a refused save,
-    search, Pin, Delete note and Undo, also after the phone is turned,
+    a question over Settings that shows the note again when it is
+    dismissed, search, Pin, Delete note and Undo, also after the phone
+    is turned,
     the end of an Undo when the destination changes and when Notes
     leaves the screen, a message about a file that waits for an Undo,
     the headings of the sections, the formatting bar
     and the
     action on a checklist item, the rows of files and their actions,
-    also of a file that cannot be opened, the
+    also of a file that cannot be opened, an open note that reads its
+    files again only once Notes is back on the screen, the
     image view, Add a file and Save a copy through the test's file
     picker, two panes, and Settings. It also checks that the keyboard is
     asked not to learn the title, the text and the search, and that the
