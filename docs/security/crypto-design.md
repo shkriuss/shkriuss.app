@@ -2497,7 +2497,7 @@ and [notifications.md](../architecture/notifications.md#while-the-app-lock-is-on
 | What a waiting app learns of a screen that turned off | Nothing sure. Android holds the screen-off broadcast back, and a late one is ignored. "Keys in memory", point 5, says what happens; the user guide says it plainly. |
 | What a notification shows while the app lock is on | Only its channel's name and a fixed text, unless the user turns on "Show the text in notifications". Turning the app lock on posts the shown notifications again in that form. If the state cannot be read, the text is hidden. |
 | The app lock screen | It asks for the system prompt each time it opens while the app lock is on, before it shows anything. Closing the prompt closes the screen. |
-| A state of the app lock that cannot be read | Counted as on, if the app lock may be on (rule 7): the screens stay behind the gate and Android keeps no picture of them. The system prompt, with no key, opens the screens until the next lock. The file keys stay closed, and the security screen offers the repair. |
+| A state of the app lock that cannot be read | Counted as on, if the app lock may be on (rule 7): the screens stay behind the gate and Android keeps no picture of them. The system prompt, with no key, opens the screens until the next lock. The file keys stay closed, and the security screen offers the repair. On a phone without a screen lock the app lock cannot be on, and the app opens as with it off. |
 
 Where the page was silent, the owner approved these readings of it:
 
