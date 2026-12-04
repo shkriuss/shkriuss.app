@@ -65,43 +65,42 @@ object NoteSearch {
     }
 
     /**
-     * [line], a line that matches [query], as a row keeps it: as it shows
-     * ([shownLine]), and no more than [NoteLimits.MOST_ROW_TEXT] characters
-     * of that, as a text of its own. A match that starts in that part and
-     * runs on past it is kept as [MatchedLine.runsOn], so it is in bold to
-     * the end. A row shows two lines, so nothing that shows is cut.
+     * [line], a whole line of a note that matches [query], as a row keeps
+     * it: as it shows ([shownLine]), and no more than
+     * [NoteLimits.MOST_ROW_TEXT] characters of that, as a text of its own.
+     * A row shows two lines, which nearly always hold far fewer. A match
+     * that starts in that part and runs on past it is kept as
+     * [MatchedLine.runsOn], so it is in bold to the end. The capital sigmas
+     * that the whole line lower-cases otherwise than the kept part are kept
+     * as [MatchedLine.otherSigmas].
      */
     fun rowLine(line: MatchedLine, query: String): MatchedLine {
         val shown = shownLine(line)
         val kept = NoteText.first(shown.line, NoteLimits.MOST_ROW_TEXT)
-        if (kept.length == shown.line.length) return shown
-        // Looked for in the whole of [line], where the kept part ends in it, and then moved with the text as [shownLine] moves it.
+        // [shownLine] moves the text by [shift], and puts "…" before a line it cuts.
         val shift = shown.first - line.first
-        return MatchedLine(kept, shown.first, shown.runsOn ?: matchAcross(line.line, wanted(query), line.first, kept.length - shift)?.plus(shift))
+        val keptFrom = if (shift == 0) 0 else ELLIPSIS.length
+        // Looked for in the whole of [line], where the kept part ends in it, and then moved with the text.
+        val runsOn = when {
+            kept.length == shown.line.length -> shown.runsOn
+            else -> shown.runsOn ?: matchAcross(line.line, wanted(query), line.first, kept.length - shift)?.plus(shift)
+        }
+        return MatchedLine(kept, shown.first, runsOn, otherSigmas(line.line, kept, keptFrom, keptFrom - shift))
     }
 
     /**
      * The places in bold of [line], a line as a row keeps it, for the
      * search [query]: each match from its first on, and the match that
-     * runs on past its end, to that end.
-     *
-     * The first match is where [line] says, and is not looked for again.
-     * A final sigma is lower-cased by the letters before it, and a row
-     * that shows a line from a little before its match can leave them
-     * out. The other matches are looked for in the whole of [line], so
-     * each letter is lower-cased as it is there.
+     * runs on past its end, to that end. Each letter is lower-cased as it
+     * is in the whole line of the note: with the sigmas of
+     * [MatchedLine.otherSigmas].
      */
     fun boldIn(line: MatchedLine, query: String): List<IntRange> {
-        val text = line.line
         val wanted = wanted(query)
-        if (wanted.isEmpty() || line.first >= text.length) return emptyList()
+        if (wanted.isEmpty()) return emptyList()
         val runsOn = line.runsOn
-        if (runsOn == line.first) return listOf(line.first..text.lastIndex)
-        val lowered = Lowered(text)
-        val firstEnd = lowered.originalEnd(minOf(lowered.loweredIndex(line.first) + wanted.length, lowered.text.length) - 1)
-        val others = rangesIn(text, wanted, from = firstEnd).filter { runsOn == null || it.first < runsOn }
-        val runningOn = if (runsOn == null || runsOn >= text.length) emptyList() else listOf(runsOn..text.lastIndex)
-        return listOf(line.first until firstEnd) + others + runningOn
+        val whole = placesIn(Lowered(line.line, line.otherSigmas), wanted, line.first).filter { runsOn == null || it.first < runsOn }
+        return if (runsOn == null || runsOn >= line.line.length) whole else whole + listOf(runsOn..line.line.lastIndex)
     }
 
     /** The places in bold of [text], a title or the name of a file, for the search [query]: every match. */
@@ -114,6 +113,9 @@ object NoteSearch {
     private const val BEFORE_MATCH = 12
 
     private const val ELLIPSIS = "…"
+
+    /** The one letter whose lower case looks at the letters around it: σ, or ς at the end of a word. */
+    private const val CAPITAL_SIGMA = '\u03a3'
 
     /**
      * Every place where [wanted], lower-cased, stands in [text], from the
@@ -131,14 +133,13 @@ object NoteSearch {
     }
 
     /** What [rangesIn] gives for a [wanted] that is not empty, worked out for any [text]: the places of every character are kept ([Lowered]). */
-    internal fun placesIn(text: String, wanted: String, from: Int = 0): List<IntRange> {
-        val lowered = Lowered(text)
-        return buildList {
-            var at = lowered.text.indexOf(wanted, lowered.loweredIndex(from))
-            while (at >= 0) {
-                add(lowered.originalIndex(at)..lowered.originalEnd(at + wanted.length - 1) - 1)
-                at = lowered.text.indexOf(wanted, at + wanted.length)
-            }
+    internal fun placesIn(text: String, wanted: String, from: Int = 0): List<IntRange> = placesIn(Lowered(text), wanted, from)
+
+    private fun placesIn(lowered: Lowered, wanted: String, from: Int): List<IntRange> = buildList {
+        var at = lowered.text.indexOf(wanted, lowered.loweredIndex(from))
+        while (at >= 0) {
+            add(lowered.originalIndex(at)..lowered.originalEnd(at + wanted.length - 1) - 1)
+            at = lowered.text.indexOf(wanted, at + wanted.length)
         }
     }
 
@@ -193,6 +194,29 @@ object NoteSearch {
     }
 
     /**
+     * The places in [kept] of the capital sigmas that [whole] lower-cases
+     * otherwise than [kept] alone. [kept] holds, from [keptFrom] on, the
+     * part of [whole] from [wholeFrom] on. Each code point is lower-cased
+     * to as many characters whatever the letters around it, so the two
+     * lower-cased texts are compared character by character.
+     */
+    private fun otherSigmas(whole: String, kept: String, keptFrom: Int, wholeFrom: Int): List<Int> {
+        if (CAPITAL_SIGMA !in kept || (keptFrom == 0 && kept.length == whole.length)) return emptyList()
+        val alone = Lowered(kept)
+        val inWhole = Lowered(whole)
+        var at = alone.loweredIndex(keptFrom)
+        var there = inWhole.loweredIndex(wholeFrom)
+        return buildList {
+            while (at < alone.text.length) {
+                val place = alone.originalIndex(at)
+                if (kept[place] == CAPITAL_SIGMA && alone.text[at] != inWhole.text[there]) add(place)
+                at++
+                there++
+            }
+        }
+    }
+
+    /**
      * [original] lower-cased by Unicode's rules, as `String.lowercase`
      * does, with the place of each of its characters in [original].
      * Lower-casing a code point can change how many characters it takes,
@@ -200,8 +224,11 @@ object NoteSearch {
      * one rule that looks at the letters around, the final sigma, changes
      * a letter but never a length, so the places still fit the whole text
      * lower-cased.
+     *
+     * The capital sigmas at [otherSigmas] are lower-cased to the other
+     * small sigma: as they are in a longer text that [original] is a part of.
      */
-    private class Lowered(original: String) {
+    private class Lowered(original: String, otherSigmas: List<Int> = emptyList()) {
         val text: String
         private val starts: IntArray
         private val ends: IntArray
@@ -223,9 +250,19 @@ object NoteSearch {
             }
             from[oneByOne.length] = original.length
             val whole = original.lowercase(Locale.ROOT)
-            text = if (whole.length == oneByOne.length) whole else oneByOne.toString()
+            val lowered = (if (whole.length == oneByOne.length) whole else oneByOne.toString()).toCharArray()
+            for (place in otherSigmas) {
+                val at = (0 until lowered.size).first { from[it] == place }
+                lowered[at] = if (lowered[at] == SMALL_SIGMA) FINAL_SIGMA else SMALL_SIGMA
+            }
+            text = String(lowered)
             starts = from
             ends = to
+        }
+
+        private companion object {
+            const val SMALL_SIGMA = '\u03c3'
+            const val FINAL_SIGMA = '\u03c2'
         }
 
         /** Where the code point that gave the character at [loweredIndex] starts in the original text. */
@@ -248,8 +285,13 @@ object NoteSearch {
  * match starts, [first], and where a match that runs on past the end of
  * [line] starts, [runsOn], or null. Such a match holds a line break, or
  * goes on past the part of a line that a row keeps ([NoteSearch.rowLine]).
+ *
+ * [otherSigmas] are the places of the capital sigmas that the whole line
+ * lower-cases otherwise than [line] alone: a row keeps part of a line,
+ * and a final sigma looks at the letters around it. Nearly always there
+ * are none.
  */
-data class MatchedLine(val line: String, val first: Int, val runsOn: Int? = null)
+data class MatchedLine(val line: String, val first: Int, val runsOn: Int? = null, val otherSigmas: List<Int> = emptyList())
 
 /**
  * How a note matches a search. The row shows [line] under the title when

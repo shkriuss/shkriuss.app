@@ -84,6 +84,9 @@ class NoteSearchTest {
         assertEquals(true, NoteSearch.match(note(title = text), emptyList(), "\u0130STANBUL")?.inTitle)
         assertEquals(listOf(0..7), NoteSearch.boldIn(text, "\u0130STANBUL"))
         assertEquals("A match inside the two characters of one takes the whole of it", listOf(0..0), NoteSearch.rangesIn("\u0130", "i"))
+        // A match that starts at the dot above, the second of the two, takes U+0130 and the letter after it.
+        val dotted = checkNotNull(NoteSearch.match(note(body = "\u0130x"), emptyList(), "\u0307x")?.line)
+        assertEquals(listOf(0..1), NoteSearch.boldIn(dotted, "\u0307x"))
     }
 
     @Test
@@ -103,14 +106,18 @@ class NoteSearchTest {
         val kept = NoteSearch.rowLine(checkNotNull(NoteSearch.match(note(body = "A\u03a3 " + "b".repeat(1_000)), emptyList(), long)?.line), long)
         assertEquals(listOf(1..999), NoteSearch.boldIn(kept, long))
         // A row that shows a line from a little before its match can leave out the letter before the sigma: the match is in bold all the same.
-        val marks = "A" + "́".repeat(30) + "Σ"
-        val cut = NoteSearch.rowLine(checkNotNull(NoteSearch.match(note(body = marks), emptyList(), "ς")?.line), "ς")
-        assertEquals("…" + "́".repeat(12) + "Σ", cut.line)
-        assertEquals(listOf(13..13), NoteSearch.boldIn(cut, "ς"))
+        val marks = "A" + "\u0301".repeat(30) + "\u03a3"
+        val cut = NoteSearch.rowLine(checkNotNull(NoteSearch.match(note(body = marks), emptyList(), "\u03c2")?.line), "\u03c2")
+        assertEquals("…" + "\u0301".repeat(12) + "\u03a3", cut.line)
+        assertEquals(listOf(13..13), NoteSearch.boldIn(cut, "\u03c2"))
         // And a match from that sigma that runs on past the 1,000 kept characters is kept as one.
         val cutLong = NoteSearch.rowLine(checkNotNull(NoteSearch.match(note(body = "$marks " + "b".repeat(1_000)), emptyList(), long)?.line), long)
         assertEquals(13, cutLong.runsOn)
         assertEquals(listOf(13..999), NoteSearch.boldIn(cutLong, long))
+        // At the end of the 1,000 kept characters too. The accents stand over one letter, so the sigma there shows; the "A" after it, which the row leaves out, makes it no final sigma.
+        val atTheEnd = "\u03c3" + "\u0301".repeat(998) + "\u03a3A"
+        val ending = NoteSearch.rowLine(checkNotNull(NoteSearch.match(note(body = atTheEnd), emptyList(), "\u03c3")?.line), "\u03c3")
+        assertEquals(listOf(0..0, 999..999), NoteSearch.boldIn(ending, "\u03c3"))
     }
 
     @Test
