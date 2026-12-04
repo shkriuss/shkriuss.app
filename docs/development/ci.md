@@ -306,7 +306,8 @@ and it also chooses which Gradle runs: it could pass another home
 folder (`-g`, `-Dgradle.user.home`) or start another program. Neither
 is owner-only (Open).
 
-The job takes about ten minutes.
+The job takes 15 to 30 minutes: the runners differ in speed. Its limit
+is 45 minutes.
 
 ### Job "Emulator"
 
