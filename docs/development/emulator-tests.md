@@ -373,8 +373,9 @@ stores nothing, on a heap of 288 MB or more: twelve million places, at
 24 bytes each at the least, would fit there, and the test would show
 nothing.
 
-Each test writes a `NOTE` with the heap and the room of the emulator,
-one with what it stores, and one with the seconds of each step.
+The first two tests write a `NOTE` with the heap and the room of the
+emulator, and one with what they store. The third writes one with the
+heap. Each writes one with the seconds of each step.
 
 ## The tests of the courier interface
 

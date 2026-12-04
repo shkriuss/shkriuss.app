@@ -32,11 +32,11 @@ import org.junit.Test
 
 /**
  * Notes at its limits, on the heap a real Android gives an app
- * (docs/apps/notes/spec.md, "Limits and defaults"). Each test stores 5,000
- * notes and their file records, with more in them than the heap holds.
- * Then it does what Notes does with all of them: the list, a search, a
- * backup and the read of the move of the file keys. Last it marks some
- * notes deleted and runs the sweep that wipes them.
+ * (docs/apps/notes/spec.md, "Limits and defaults"). The first two tests
+ * store 5,000 notes and their file records, with more in them than the
+ * heap holds. Then each does what Notes does with all of them: the list, a
+ * search, a backup and the read of the move of the file keys. Last it marks
+ * some notes deleted and runs the sweep that wipes them.
  *
  * - One test stores more text than the heap holds: so many of the notes
  *   have 100,000 characters. Each note has 20 files with the longest
