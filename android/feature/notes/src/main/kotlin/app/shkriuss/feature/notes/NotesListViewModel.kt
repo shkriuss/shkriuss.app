@@ -55,13 +55,15 @@ data class NoteRowState(
  * the notes in groups of [NoteLimits.NOTES_AT_A_TIME] through [read], so
  * that only a few texts are in memory at a time, and keeps of each note
  * only its row. A note is read again only when its change number moved,
- * or when a search needs its text again.
+ * or when a search needs its text again. A search that differs only in
+ * case needs nothing new, and a cleared search keeps nothing of the
+ * search: neither what was typed nor a match.
  *
  * One coroutine uses it, one call after the other.
  */
 internal class KeptRows(private val read: suspend (ids: List<String>) -> List<Note>) {
-    /** A row without its files, for the search [query], of the note as it was at [changeNumber]. */
-    private class Kept(val changeNumber: Long, val query: String, val row: NoteRowState)
+    /** A row without its files, for the search that looks for [wanted] ([NoteSearch.wanted]), of the note as it was at [changeNumber]. */
+    private class Kept(val changeNumber: Long, val wanted: String, val row: NoteRowState)
 
     private var kept: Map<String, Kept> = emptyMap()
 
@@ -72,26 +74,28 @@ internal class KeptRows(private val read: suspend (ids: List<String>) -> List<No
      * [marks] were read has no row.
      */
     suspend fun of(marks: List<NoteMark>, query: String): List<NoteRowState> {
+        val wanted = NoteSearch.wanted(query)
         val next = HashMap<String, Kept>(marks.size)
         val toRead = ArrayList<String>()
         marks.forEach { mark ->
             val old = kept[mark.id]
-            // With no search, a kept row needs no text. With one, it must be the row of that search.
-            val stillRight = old != null && old.changeNumber == mark.changeNumber && (query.isEmpty() || old.query == query)
-            if (stillRight) next[mark.id] = checkNotNull(old) else toRead += mark.id
+            when {
+                old == null || old.changeNumber != mark.changeNumber -> toRead += mark.id
+                old.wanted == wanted -> next[mark.id] = old
+                // With no search, a kept row needs no text: it is kept without its match.
+                wanted.isEmpty() -> next[mark.id] = Kept(old.changeNumber, wanted, old.row.copy(match = null))
+                else -> toRead += mark.id
+            }
         }
         toRead.chunked(NoteLimits.NOTES_AT_A_TIME).forEach { group ->
-            read(group).forEach { note -> next[note.id] = Kept(note.changeNumber, query, rowOf(note, query)) }
+            read(group).forEach { note -> next[note.id] = Kept(note.changeNumber, wanted, rowOf(note, query)) }
         }
         kept = next
-        return marks.mapNotNull { mark ->
-            // A row kept from a search shows without its match once the search is cleared.
-            next[mark.id]?.row?.let { row -> if (query.isEmpty() && row.match != null) row.copy(match = null) else row }
-        }
+        return marks.mapNotNull { mark -> next[mark.id]?.row }
     }
 
     private fun rowOf(note: Note, query: String): NoteRowState {
-        val match = NoteSearch.inNote(note, query)?.let { found -> found.copy(line = found.line?.let(NoteSearch::rowLine)) }
+        val match = NoteSearch.inNote(note, query)?.let { found -> found.copy(line = found.line?.let { NoteSearch.rowLine(it, query) }) }
         return NoteRowState(
             id = note.id,
             title = NoteRow.title(note),

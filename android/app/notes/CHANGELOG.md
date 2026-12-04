@@ -7,6 +7,16 @@ again with search. Its specification is
 
 ## Unreleased
 
+- A search of several lines, pasted, now finds a note whose text holds
+  them. The row shows the line where the match starts. Before, no note
+  matched.
+- A match that goes on past the part of a line that a row keeps is now
+  in bold to the end of that part. Before, it was not in bold at all.
+- A search that matches very often in very many notes no longer runs
+  Notes out of memory, also when you change only its case. A cleared
+  search leaves nothing of itself in memory. Before, a row kept a place
+  for each match, and the list kept the last search and its matches
+  after you cleared the field.
 - If **Save a copy** fails, Notes now deletes nothing in the place you
   chose. A file you chose to replace stays as it was if Notes had not
   started to write it. Otherwise part of the copy, or an empty file, may
