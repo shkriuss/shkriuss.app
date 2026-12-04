@@ -95,6 +95,13 @@ class NoteSearchTest {
         assertEquals(listOf(0..1), NoteSearch.boldIn(greek.title, "\u03bf\u03c2"))
         assertEquals(listOf(0..1), NoteSearch.boldIn(greek.title, "\u039f\u03a3"))
         assertEquals(listOf(0..4), NoteSearch.boldIn(greek.title, "\u03bf\u03c2 \u03c4\u03b1"))
+        // In a line of the text too, the letter before the sigma counts where its bold is worked out.
+        val line = checkNotNull(NoteSearch.match(note(body = "A\u03a3"), emptyList(), "\u03c2")?.line)
+        assertEquals(listOf(1..1), NoteSearch.boldIn(line, "\u03c2"))
+        // And where a match that runs on past the 1,000 kept characters is looked for.
+        val long = "\u03c2 " + "b".repeat(999)
+        val kept = NoteSearch.rowLine(checkNotNull(NoteSearch.match(note(body = "A\u03a3 " + "b".repeat(1_000)), emptyList(), long)?.line), long)
+        assertEquals(listOf(1..999), NoteSearch.boldIn(kept, long))
     }
 
     @Test
@@ -188,6 +195,10 @@ class NoteSearchTest {
 
         assertEquals(MatchedLine("Pay the alpha", 8, 8), line)
         assertEquals("In bold from the match to the end of its line", listOf(8..12), NoteSearch.boldIn(line, "ALPHA\nBeta"))
+        for (pasted in listOf("ALPHA\r\nBeta", "ALPHA\rBeta", "ALPHA\u2028Beta", "ALPHA\u2029Beta")) {
+            assertEquals("A line break counts as the text keeps it", line, NoteSearch.match(trip, emptyList(), pasted)?.line)
+            assertEquals(listOf(8..12), NoteSearch.boldIn(line, pasted))
+        }
         assertNull("Each line must hold its part", NoteSearch.match(trip, emptyList(), "alpha\ngamma"))
         assertNull("A title has one line", NoteSearch.match(note(title = "Trip", body = "Trip"), emptyList(), "trip\ntrip"))
         val far = checkNotNull(NoteSearch.match(note(body = "x".repeat(40) + " the alpha\nbeta"), emptyList(), "alpha\nbeta")?.line)

@@ -108,9 +108,9 @@ no account and no network, and encrypts every file.
 2. The rows keep their order and sections. Under the title they show the
    first line of the text that matches, as it is stored, with the match
    in bold, or "File: ticket.jpg" for a match in a file name only. A
-   search with a line break, pasted, matches a text that holds it: the
-   row shows the line where the match starts, in bold from the match to
-   the end of that line. A row keeps 1,000 characters of that line,
+   search with a line break, pasted, matches a text that holds it, each
+   line break counted as a text keeps it: the row shows the line where
+   the match starts, in bold from the match to the end of that line. A row keeps 1,000 characters of that line,
    from where it shows it, and a match that goes on past them is in
    bold to their end. A match in the title only shows the row as in the
    list, with the match in bold in the title.

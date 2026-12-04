@@ -39,8 +39,12 @@ object NoteSearch {
         return SearchMatch(inTitle = false, line = null, fileName = file)
     }
 
-    /** [query] as a search looks for it: lower-cased. Two searches that differ only in case look for the same. */
-    fun wanted(query: String): String = Lowered(query).text
+    /**
+     * [query] as a search looks for it: as a note's text keeps it, so a
+     * pasted `\r\n` is a `\n` ([NoteText.body]), and lower-cased. Two
+     * searches that differ only in case look for the same.
+     */
+    fun wanted(query: String): String = Lowered(NoteText.body(query)).text
 
     /**
      * [line] as a row shows it under the title, in two lines at most: as
@@ -80,9 +84,9 @@ object NoteSearch {
      * runs on past its end, to that end.
      */
     fun boldIn(line: MatchedLine, query: String): List<IntRange> {
-        val end = line.runsOn ?: line.line.length
-        val whole = if (line.first >= end) emptyList() else boldIn(line.line.substring(line.first, end), query).map { it.first + line.first..it.last + line.first }
         val runsOn = line.runsOn
+        // Looked for in the whole line, so each letter is lower-cased as it is there: a final sigma looks at the letters before it.
+        val whole = rangesIn(line.line, wanted(query), from = line.first).filter { runsOn == null || it.first < runsOn }
         return if (runsOn == null || runsOn >= line.line.length) whole else whole + listOf(runsOn..line.line.lastIndex)
     }
 
@@ -98,8 +102,8 @@ object NoteSearch {
     private const val ELLIPSIS = "…"
 
     /**
-     * Every place where [wanted], lower-cased, stands in [text], each as a
-     * range of [text]. They do not overlap.
+     * Every place where [wanted], lower-cased, stands in [text], from the
+     * place [from] on, each as a range of [text]. They do not overlap.
      *
      * Most texts do not hold what was typed. So it first lower-cases
      * [text] once and looks: only a text that holds [wanted] pays for the
@@ -107,21 +111,19 @@ object NoteSearch {
      * asks the same cheap question of every line of every note
      * ([firstPlaceIn]).
      */
-    fun rangesIn(text: String, wanted: String): List<IntRange> {
+    fun rangesIn(text: String, wanted: String, from: Int = 0): List<IntRange> {
         if (wanted.isEmpty() || !text.lowercase(Locale.ROOT).contains(wanted)) return emptyList()
-        return placesIn(text, wanted)
+        return placesIn(text, wanted, from)
     }
 
     /** What [rangesIn] gives for a [wanted] that is not empty, worked out for any [text]: the places of every character are kept ([Lowered]). */
-    internal fun placesIn(text: String, wanted: String): List<IntRange> {
+    internal fun placesIn(text: String, wanted: String, from: Int = 0): List<IntRange> {
         val lowered = Lowered(text)
         return buildList {
-            var from = 0
-            while (true) {
-                val at = lowered.text.indexOf(wanted, from)
-                if (at < 0) break
+            var at = lowered.text.indexOf(wanted, lowered.loweredIndex(from))
+            while (at >= 0) {
                 add(lowered.originalIndex(at)..lowered.originalEnd(at + wanted.length - 1) - 1)
-                from = at + wanted.length
+                at = lowered.text.indexOf(wanted, at + wanted.length)
             }
         }
     }
@@ -161,18 +163,17 @@ object NoteSearch {
     /**
      * Where the match of [wanted] in [text] that starts before [cut] and
      * ends after it starts, or null if there is none. The matches are
-     * looked for from [from], where the first match starts. Such a match
-     * ends at most the length of [wanted] after [cut], as lower-casing
-     * never makes a text shorter, so only that much of [text] is read.
+     * looked for from [from], where the first match starts, in the whole
+     * of [text], so each letter is lower-cased as it is there.
      */
     private fun matchAcross(text: String, wanted: String, from: Int, cut: Int): Int? {
-        val part = Lowered(text.substring(from, minOf(text.length, cut + wanted.length)))
-        var at = part.text.indexOf(wanted)
+        val lowered = Lowered(text)
+        var at = lowered.text.indexOf(wanted, lowered.loweredIndex(from))
         while (at >= 0) {
-            val start = from + part.originalIndex(at)
+            val start = lowered.originalIndex(at)
             if (start >= cut) return null
-            if (from + part.originalEnd(at + wanted.length - 1) > cut) return start
-            at = part.text.indexOf(wanted, at + wanted.length)
+            if (lowered.originalEnd(at + wanted.length - 1) > cut) return start
+            at = lowered.text.indexOf(wanted, at + wanted.length)
         }
         return null
     }
@@ -218,6 +219,13 @@ object NoteSearch {
 
         /** Where the code point that gave the character at [loweredIndex] ends in the original text, not included. */
         fun originalEnd(loweredIndex: Int): Int = ends[loweredIndex]
+
+        /** Where the character at [originalIndex] of the original text starts in [text]: the first character that came from it or from a later one. */
+        fun loweredIndex(originalIndex: Int): Int {
+            var index = 0
+            while (index < text.length && starts[index] < originalIndex) index++
+            return index
+        }
     }
 }
 
