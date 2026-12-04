@@ -6,6 +6,8 @@ import android.content.Context
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.platform.app.InstrumentationRegistry
@@ -142,17 +144,15 @@ internal class LongPick(private val count: Long, private val name: String = "fil
 }
 
 /**
- * Where **Save a copy** writes in a test: the bytes, and whether the
- * document was deleted. [startsEmpty] is false for a document that held
- * something before, such as a file the user chose to replace.
+ * Where **Save a copy** writes in a test: the bytes. [startsEmpty] is
+ * false for a document that held something before, such as a file the
+ * user chose to replace.
  */
 internal class TestTarget(
     private val failWrite: Boolean = false,
-    private val canDelete: Boolean = true,
     private val startsEmpty: Boolean = true,
 ) : CopyTarget {
     val written = ByteArrayOutputStream()
-    var deleted = false
 
     override fun open(): OutputStream = object : OutputStream() {
         override fun write(byte: Int) {
@@ -166,11 +166,6 @@ internal class TestTarget(
         }
     }
 
-    override fun delete(): Boolean {
-        deleted = canDelete
-        return canDelete
-    }
-
     override fun isEmpty(): Boolean = startsEmpty
 }
 
@@ -179,7 +174,11 @@ internal class TestTarget(
  * [ChosenDocument]: a query answers the columns in [answers], or throws
  * while [queryFails]. Asked for a type, it counts the question in
  * [typeAsked] and fails with the address in its message, as a broken
- * storage app can. A test registers it with Robolectric
+ * storage app can. A document opens as a file in [folder]. Asked through
+ * Android's call to delete a document, it counts the question in
+ * [deleteAsked] and fails with the file's path in its message, as
+ * Android's own storage app does when a delete fails. A test registers it
+ * with Robolectric
  * (`Robolectric.setupContentProvider(AnsweringDocuments::class.java, AnsweringDocuments.AUTHORITY)`)
  * and sets the companion back.
  */
@@ -195,6 +194,16 @@ internal class AnsweringDocuments : ContentProvider() {
     override fun getType(uri: Uri): String? {
         typeAsked.incrementAndGet()
         throw IllegalStateException("No type for $uri")
+    }
+
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor =
+        ParcelFileDescriptor.open(File(folder, checkNotNull(uri.lastPathSegment)), ParcelFileDescriptor.parseMode(mode))
+
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        if (method != DELETE_DOCUMENT) return super.call(method, arg, extras)
+        deleteAsked.incrementAndGet()
+        val document = extras?.getParcelable(DOCUMENT_URI, Uri::class.java)
+        throw IllegalStateException("Failed to delete /storage/emulated/0/Download/${document?.lastPathSegment}")
     }
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
@@ -217,6 +226,16 @@ internal class AnsweringDocuments : ContentProvider() {
         /** How many times the type was asked for. */
         val typeAsked = AtomicInteger()
 
+        /** How many times a delete was asked for. */
+        val deleteAsked = AtomicInteger()
+
+        /** The folder that holds the documents' files. A test that opens a document sets it, to a folder of its own. */
+        lateinit var folder: File
+
+        /** How `DocumentsContract.deleteDocument` reaches a provider, and the key of the document in it. */
+        private const val DELETE_DOCUMENT = "android:deleteDocument"
+        private const val DOCUMENT_URI = "uri"
+
         /** The address of the document [name]: a storage app may put the file's name in it. */
         fun uri(name: String): Uri = Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(name).build()
 
@@ -225,6 +244,7 @@ internal class AnsweringDocuments : ContentProvider() {
             answers = emptyMap()
             queryFails = false
             typeAsked.set(0)
+            deleteAsked.set(0)
         }
     }
 }

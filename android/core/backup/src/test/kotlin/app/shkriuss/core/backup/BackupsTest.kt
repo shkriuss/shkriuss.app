@@ -30,6 +30,7 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowLog
 
 /**
  * Backups through the documents of the system file picker: [Backups]
@@ -57,9 +58,10 @@ class BackupsTest {
         context = InstrumentationRegistry.getInstrumentation().targetContext
         TestDocuments.folder = temporary.newFolder()
         TestDocuments.modes.clear()
-        TestDocuments.deleted.clear()
+        TestDocuments.deleteAsked.clear()
         TestDocuments.refuseWriting = false
         TestDocuments.refusal = null
+        TestDocuments.onWrite = null
         Robolectric.setupContentProvider(TestDocuments::class.java, AUTHORITY)
 
         keys = SoftwareKeysApp(temporary.newFolder(), WATER)
@@ -149,19 +151,42 @@ class BackupsTest {
     }
 
     @Test
-    fun aBackupThatFailsIsDeletedFromThePlaceTheUserPicked() = runBlocking {
+    fun aBackupThatFailsStaysWhereTheUserPickedItAndNothingLogsItsName() = runBlocking {
         app.add(record(1))
         val stop = IOException("The app could not list its files")
         app.failure = stop
         val picked = document("failed.shkbackup")
+        ShadowLog.clear()
 
         val thrown = runCatching { backups.export(picked) }.exceptionOrNull()
 
         // On its way out of the place where the writing runs, the test's coroutines may wrap the failure in a copy of itself.
         assertTrue("$thrown", thrown === stop || thrown?.cause === stop)
         assertEquals(stop.message, thrown?.message)
-        assertEquals(listOf(picked), TestDocuments.deleted)
-        assertFalse(fileOf("failed.shkbackup").exists())
+        val logged = ShadowLog.getLogs().filter { "failed.shkbackup" in it.msg.orEmpty() || "failed.shkbackup" in it.throwable.toString() }
+        assertEquals(emptyList<ShadowLog.LogItem>(), logged)
+        assertEquals("Never asked to delete: Android logs the storage app's error when a delete fails", emptyList<Uri>(), TestDocuments.deleteAsked)
+        assertTrue("The unfinished file stays", fileOf("failed.shkbackup").exists())
+        assertTrue("It is never taken for a backup", backups.check(picked) is CheckResult.Refused)
+    }
+
+    @Test
+    fun aBackupWhoseKeysStopAfterItsDocumentOpenedStaysAndNothingLogsItsName() = runBlocking {
+        app.add(record(1))
+        val picked = document("locked.shkbackup")
+        val header = BackupHeader.of(keys.crypto.backups.keyId(), WATER.value)
+        // The phone locks once the document is open: the header is written, and then the stream's key cannot be opened.
+        TestDocuments.onWrite = { keys.phoneLocked = true }
+        ShadowLog.clear()
+
+        assertEquals(ExportResult.NoKeysNow, backups.export(picked))
+
+        val logged = ShadowLog.getLogs().filter { "locked.shkbackup" in it.msg.orEmpty() || "locked.shkbackup" in it.throwable.toString() }
+        assertEquals(emptyList<ShadowLog.LogItem>(), logged)
+        assertEquals("Never asked to delete: Android logs the storage app's error when a delete fails", emptyList<Uri>(), TestDocuments.deleteAsked)
+        assertEquals("Only the header stays", header.bytes.size.toLong(), fileOf("locked.shkbackup").length())
+        keys.phoneLocked = false
+        assertTrue("It is never taken for a backup", backups.check(picked) is CheckResult.Refused)
     }
 
     @Test
@@ -207,7 +232,7 @@ class BackupsTest {
         val thrown = runCatching { backups.export(document("old.shkbackup")) }.exceptionOrNull()
 
         assertTrue("$thrown", thrown is IOException)
-        assertEquals("nothing was cut off, so nothing is deleted", emptyList<Uri>(), TestDocuments.deleted)
+        assertEquals("nothing was cut off, so nothing is deleted", emptyList<Uri>(), TestDocuments.deleteAsked)
         assertTrue("the older backup in it is whole", old.readBytes().contentEquals(pattern(5_000)))
     }
 
@@ -238,7 +263,7 @@ class BackupsTest {
             }
         }
         assertEquals(0, app.restores)
-        assertEquals("a document that could not be opened is not deleted", emptyList<Uri>(), TestDocuments.deleted)
+        assertEquals("a document that could not be opened is not deleted", emptyList<Uri>(), TestDocuments.deleteAsked)
     }
 
     @Test
@@ -251,8 +276,9 @@ class BackupsTest {
 
         // Each app answers a failed write, and only that: an SQLException would end it.
         assertTrue("$thrown", thrown is IOException)
-        assertEquals(listOf(picked), TestDocuments.deleted)
-        assertFalse(fileOf("failed.shkbackup").exists())
+        assertEquals(emptyList<Uri>(), TestDocuments.deleteAsked)
+        assertTrue("The unfinished file stays", fileOf("failed.shkbackup").exists())
+        assertTrue("It is never taken for a backup", backups.check(picked) is CheckResult.Refused)
     }
 
     @Test
@@ -346,8 +372,9 @@ class BackupsTest {
 
     /**
      * The documents of the test: one file per URI, in a folder. It opens a
-     * file in the mode it is asked for, and deletes one when Android's own
-     * call for deleting a document arrives.
+     * file in the mode it is asked for. When Android's own call for deleting
+     * a document arrives, it counts it and fails with the file's path in its
+     * message, as Android's storage app does when a delete fails.
      */
     class TestDocuments : ContentProvider() {
         override fun onCreate(): Boolean = true
@@ -356,17 +383,15 @@ class BackupsTest {
             refusal?.let { throw it }
             if (mode != "r" && refuseWriting) throw FileNotFoundException("This place cannot be written now")
             if (mode != "r") modes += mode
+            if (mode != "r") onWrite?.invoke()
             return ParcelFileDescriptor.open(fileOf(uri), ParcelFileDescriptor.parseMode(mode))
         }
 
         override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
-            if (method == DELETE_DOCUMENT) {
-                @Suppress("DEPRECATION")
-                val document = extras?.getParcelable<Uri>(DOCUMENT_URI) ?: return null
-                fileOf(document).delete()
-                deleted += document
-            }
-            return null
+            if (method != DELETE_DOCUMENT) return null
+            val document = checkNotNull(extras?.getParcelable(DOCUMENT_URI, Uri::class.java))
+            deleteAsked += document
+            throw IllegalStateException("Failed to delete ${fileOf(document)}")
         }
 
         override fun getType(uri: Uri): String? = null
@@ -387,14 +412,17 @@ class BackupsTest {
             /** The modes documents were opened for writing in. */
             val modes = mutableListOf<String>()
 
-            /** The documents that were deleted through Android's call. */
-            val deleted = mutableListOf<Uri>()
+            /** The documents that Android's call asked to delete. */
+            val deleteAsked = mutableListOf<Uri>()
 
             /** True to refuse every open for writing, as a place that cannot be written now does. */
             var refuseWriting = false
 
             /** A refusal to throw at every open, as a provider whose grant was taken back, or that does not know the address, does. */
             var refusal: RuntimeException? = null
+
+            /** Runs each time a document is opened for writing. */
+            var onWrite: (() -> Unit)? = null
 
             /** How `DocumentsContract.deleteDocument` reaches a provider. */
             private const val DELETE_DOCUMENT = "android:deleteDocument"

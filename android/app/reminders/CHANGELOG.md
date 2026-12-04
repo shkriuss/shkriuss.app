@@ -7,6 +7,11 @@ year. Its specification is
 
 ## Unreleased
 
+- If a backup fails, Reminders now leaves its unfinished file in the
+  place you chose, and says to delete it. It is never taken for a
+  backup. The message "Reminders cannot use its keys now" after a backup
+  now says so too. Before, Reminders deleted the file, and if that
+  delete failed, Android wrote its name to the phone's log.
 - If a key file of Reminders is damaged so that it cannot tell whether
   its app lock is on, Reminders now stays locked until you unlock it
   with your fingerprint or your phone's PIN, pattern or password, and

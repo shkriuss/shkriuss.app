@@ -207,7 +207,7 @@
     <string name="notes_backup_not_written_text">Writing the file failed, for example because the storage is full. If an unfinished file stays, delete it. It is never taken for a backup.</string>
     <string name="notes_backup_not_wiped_text">Notes could not finish deleting some notes first. Try again.</string>
     <string name="notes_backup_no_keys_title">No backup was made</string>
-    <string name="notes_backup_no_keys_text">Notes cannot use its keys now. Open Recovery key in Settings, then try again.</string>
+    <string name="notes_backup_no_keys_text">Notes cannot use its keys now. Open Recovery key in Settings, then try again. If an unfinished file stays, delete it. It is never taken for a backup.</string>
     <string name="notes_backup_files_moving_text">Notes cannot move some files to your recovery key yet. Remove the files marked damaged, or open Recovery key in Settings.</string>
     <!-- When a backup was made, in the phone's long date format and its clock: "24 November 2026, 14:05". -->
     <string name="notes_made_at">%1$s, %2$s</string>

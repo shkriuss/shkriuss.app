@@ -1508,7 +1508,7 @@ class ViewModelsTest {
     }
 
     @Test
-    fun saveACopyOfAFileThatIsGoneDeletesTheEmptyDocument() {
+    fun saveACopyOfAFileThatIsGoneLeavesTheEmptyDocumentAndSaysSo() {
         val id = phone.note("Trip", "")
         val note = open(id)
         note.state.await { !it.loading }
@@ -1516,8 +1516,8 @@ class ViewModelsTest {
 
         note.saveCopyOf("7c9e6679-7425-40de-944b-e07fc1f90ae7", target)
 
-        assertEquals(NotesMessage.Copy(CopyResult.FAILED), snackbars.current.await { it is NotesMessage.Copy })
-        assertTrue(target.deleted)
+        assertEquals(NotesMessage.Copy(CopyResult.FAILED_PART_LEFT), snackbars.current.await { it is NotesMessage.Copy })
+        assertEquals(0, target.written.size())
     }
 
     @Test
@@ -1529,12 +1529,16 @@ class ViewModelsTest {
 
         note.saveCopyOf("7c9e6679-7425-40de-944b-e07fc1f90ae7", replaced)
 
-        assertEquals(NotesMessage.Copy(CopyResult.FAILED), snackbars.current.await { it is NotesMessage.Copy })
-        assertFalse("A file the user chose to replace is not Notes' to delete", replaced.deleted)
+        assertEquals(
+            "A file the user chose to replace stays as it was, and the message says nothing of it",
+            NotesMessage.Copy(CopyResult.FAILED),
+            snackbars.current.await { it is NotesMessage.Copy },
+        )
+        assertEquals(0, replaced.written.size())
     }
 
     @Test
-    fun aSecondCopyWhileOneIsSavedIsRefusedAndItsDocumentDeleted() {
+    fun aSecondCopyWhileOneIsSavedIsRefusedAndItsDocumentLeftWithAMessage() {
         val id = phone.note("Trip", "")
         val note = open(id)
         note.state.await { !it.loading }
@@ -1548,8 +1552,6 @@ class ViewModelsTest {
                 return written
             }
 
-            override fun delete(): Boolean = true
-
             override fun isEmpty(): Boolean = true
         }
         val second = TestTarget()
@@ -1558,8 +1560,12 @@ class ViewModelsTest {
         assertEquals("The dialog shows at once, before the file is looked up", 0f, note.state.value.copying)
         note.saveCopyOf(file.id, second)
 
-        assertEquals(NotesMessage.Copy(CopyResult.FAILED), snackbars.current.await { it is NotesMessage.Copy })
-        assertTrue("Its document is not left empty", second.deleted)
+        assertEquals(
+            "Its empty document stays, and the message asks to delete it there",
+            NotesMessage.Copy(CopyResult.FAILED_PART_LEFT),
+            snackbars.current.await { it is NotesMessage.Copy },
+        )
+        assertEquals(0, second.written.size())
         release.countDown()
         snackbars.current.await { it == NotesMessage.Copy(CopyResult.SAVED) }
         assertEquals(2_400, written.size())

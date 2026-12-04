@@ -3,7 +3,6 @@ package app.shkriuss.core.backup
 import android.content.ContentResolver
 import android.database.SQLException
 import android.net.Uri
-import android.provider.DocumentsContract
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.BackupCrypto
 import app.shkriuss.core.data.Clock
@@ -57,36 +56,32 @@ class Backups(
      * Writes a backup of the app into the document [to]. Old content of
      * the document is cut off.
      *
-     * If no backup is made, by a result or by a failure, the document is
-     * deleted where Android allows it. A document that stays is never
-     * taken for a backup. A write that fails throws its [IOException].
-     * So does a read of the app's records that fails with an
-     * [SQLException], as on a disk that refuses: an app that answers a
-     * failed write ends that backup as it ends any other. A document that
-     * could not even be opened for writing is left as it was: nothing of
-     * it was cut off, so an older backup in it is still whole.
+     * If no backup is made, by a result or by a failure, the document
+     * stays as the writing left it. It has no End entry, so it is never
+     * taken for a backup. Nothing here deletes it: when a delete fails,
+     * Android writes the storage app's error to the phone's log from the
+     * app's own process, and that error names the file the user chose
+     * (hard rule 10). A write that fails throws its [IOException]. So does
+     * a read of the app's records that fails with an [SQLException], as on
+     * a disk that refuses: an app that answers a failed write ends that
+     * backup as it ends any other. A document that could not even be
+     * opened for writing is left as it was: nothing of it was cut off, so
+     * an older backup in it is still whole.
      *
      * [progress] is told the bytes of the files written so far, out of the
      * total the app gave (`BackupSink.fileBytes`).
      */
     suspend fun export(to: Uri, progress: (BackupProgress) -> Unit = {}): ExportResult = withContext(io) {
         requireFromPicker(to)
-        var opened = false
-        val result = try {
+        try {
             engine.write(progress) {
-                // Only a document that was opened for writing has lost its old content. One that could not be opened stays as it was.
                 providerCall { resolver.openOutputStream(to, WRITE_AND_CUT) }
-                    ?.also { opened = true }
                     ?: throw IOException("The document cannot be opened for writing")
             }
-        } catch (failed: Throwable) {
-            if (opened) deleteQuietly(to)
+        } catch (_: SQLException) {
             // Every app answers a failed write. An SQLException would end it instead.
-            if (failed is SQLException) throw IOException("The app's records could not be read")
-            throw failed
+            throw IOException("The app's records could not be read")
         }
-        if (opened && result !is ExportResult.Written) deleteQuietly(to)
-        result
     }
 
     /**
@@ -169,15 +164,6 @@ class Backups(
     private fun requireFromPicker(document: Uri) {
         require(document.scheme == ContentResolver.SCHEME_CONTENT) {
             "A backup is read and written only through a content URI of the system file picker"
-        }
-    }
-
-    /** Removes a document that holds no backup. Not every place lets an app delete, so a failure is let go. */
-    private fun deleteQuietly(document: Uri) {
-        try {
-            DocumentsContract.deleteDocument(resolver, document)
-        } catch (_: Exception) {
-            // The document stays. It has no End entry, so it never passes a check.
         }
     }
 

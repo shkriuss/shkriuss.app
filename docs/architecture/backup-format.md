@@ -328,8 +328,8 @@ own pages. The first is Water
 2. Take the key ID of the current recovery key. If the `backup` keyset
    cannot be used now, the answer is "needs keys this app does not have
    now", and nothing is written. If the keys stop being usable in the
-   moment after that, the answer is the same, and the app removes the
-   document it had just opened.
+   moment after that, the answer is the same, and the document the app
+   had just opened stays, with only the backup header, as below.
 3. Open the document for writing so that old content is cut off. Write
    the backup header.
 4. Open the stream with the backup header as its context.
@@ -354,9 +354,12 @@ for each type name, how many of its records are not deleted, so that a
 screen can say what the backup holds, for example "42 drinks". The
 writer counts this from the four fields. It never looks into a content.
 
-If anything fails on the way, the backup is not made. The app tries to
-delete the document. If it cannot, a half-written file stays. It has no
-End, so it never passes a check or a restore.
+If anything fails on the way, the backup is not made. The document
+stays as the writing left it: the app never deletes it, because when a
+delete fails, Android writes the storage app's error, which names the
+file, to the phone's log in the app's own process (hard rule 10). A
+half-written file has no End, so it never passes a check or a restore.
+A document that could not even be opened stays as it was.
 
 Mistakes of the calling code stop the backup at once: a record after a
 file, an ID that is not a UUID, a type name or a content outside the
@@ -902,6 +905,7 @@ On the format and `core/backup`:
 | Ties in sync | Decided with the sync protocol: one fixed order, so that all devices end the same ([sync-protocol.md](sync-protocol.md#conflict-rules)). `takeFromBackup` is not sync's function. |
 | The very large file test | If it takes more than about a minute in CI, a cheaper proof is used. |
 | A backup with a higher data version | It is refused right after the Manifest, before anything is staged. This is a rule of the order of reading, not of the file format. |
+| A backup that fails | The app never deletes its document, so that Android never writes the file's name to the phone's log ([Writing a backup](#writing-a-backup)). The dialogs for a backup that could not be written, and for keys that cannot be used now, say: "If an unfinished file stays, delete it. It is never taken for a backup." |
 
 On the backup and restore screens of Water:
 
@@ -937,7 +941,8 @@ still object to each one.
     move is a rename. Staged records are plaintext there.
 12. The suggested name is `<app>-<date>.shkbackup`, the type is
     `application/octet-stream`, and the open screen offers every type.
-13. When writing fails, the app tries to delete the document.
+13. When writing fails, the app leaves the document. The owner decided
+    this ([Decided by the owner](#decided-by-the-owner)).
 14. A check or a restore reads the document once, from start to end.
 15. A restore writes records first and moves files after.
 16. A reader does not check that IDs differ or that a file has a record.

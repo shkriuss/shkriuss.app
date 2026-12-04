@@ -576,9 +576,8 @@ class NoteViewModel(
      * answers, also after Android stopped Notes while the picker was open
      * and before the files are read again. The dialog "Saving a copy"
      * shows at once, before the file is looked up, so no second copy
-     * starts meanwhile. A file that is gone by then gets no copy: the
-     * document is deleted if it is empty, and "Could not save the copy."
-     * shows.
+     * starts meanwhile. A file that is gone by then gets no copy, and the
+     * document stays ([refuse]).
      */
     fun saveCopyOf(fileId: String, target: CopyTarget) {
         if (!startCopy(target)) return
@@ -605,8 +604,8 @@ class NoteViewModel(
 
     /**
      * Shows "Saving a copy" for [target] and gives true. While another copy
-     * is saved, gives false and refuses [target], so that its document is
-     * not left empty: one copy at a time.
+     * is saved, gives false and refuses [target], so that the user hears
+     * of its document: one copy at a time.
      */
     private fun startCopy(target: CopyTarget): Boolean {
         var started = false
@@ -629,13 +628,15 @@ class NoteViewModel(
     }
 
     /**
-     * No copy goes into [target]: its document is deleted if it is empty,
-     * and kept as it was if it held something, as a file the user chose to
-     * replace. "Could not save the copy." shows.
+     * No copy goes into [target], and Notes never deletes its document
+     * ([CopyTarget]). One whose provider does not say it is empty, as a
+     * file the user chose to replace, stays as it was: "Could not save the
+     * copy." An empty one stays too, and the message asks the user to
+     * delete it there.
      */
     private suspend fun refuse(target: CopyTarget) {
-        val cleared = target.dropUnwritten()
-        snackbars.show(NotesMessage.Copy(if (cleared) CopyResult.FAILED else CopyResult.FAILED_PART_LEFT))
+        val asItWas = target.keptAsItWas(opened = false)
+        snackbars.show(NotesMessage.Copy(if (asItWas) CopyResult.FAILED else CopyResult.FAILED_PART_LEFT))
     }
 
     private companion object {
