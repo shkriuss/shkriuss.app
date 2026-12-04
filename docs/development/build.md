@@ -298,7 +298,9 @@ second build must write the same mapping file, or the release stops. See
   such a JVM takes up to 2.5 GB, and four at once, beside Gradle, outgrow
   the 16 GB of a GitHub runner ([ci.md](ci.md#job-check)).
   `TestJvmsAtOnceTest` in `build-logic` shows that the test tasks of
-  every module share the two places.
+  every module share the two places. It also applies the real plugins to
+  a sample module, with Gradle TestKit, and shows that the unit-test
+  plugin puts the module's tests in those places.
 - `core/design` has, among others, `ShkColorsContrastTest`,
   `ShkThemeMaterialTest`, `ShkComponentsTest`, `ShkIconSizeTest`,
   `ShkTextFieldTest`, `ShkSliderTest`, `ShkProgressBarTest`,

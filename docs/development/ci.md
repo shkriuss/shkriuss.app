@@ -314,8 +314,11 @@ with room to spare, at about 11 GB at most:
 
 - At most two unit-test JVMs run at once, each with up to 2.5 GB
   ([build.md](build.md#unit-tests)).
-- Kotlin compiles inside the Gradle daemon, under its 4 GB heap
-  (`android/gradle.properties`), not in a Kotlin daemon of its own.
+- Kotlin compiles inside the Gradle daemon, under its 4 GB heap, not in
+  a Kotlin daemon of its own. `android/gradle.properties` says so for the
+  main build, and `android/build-logic/gradle.properties` for the
+  convention plugins, a build of its own. `KotlinInGradleDaemonTest` in
+  `build-logic` checks both files.
 
 With four test JVMs and a Kotlin daemon, the build needs more than the
 runner has. The runner then stops answering, about ten minutes in, and
