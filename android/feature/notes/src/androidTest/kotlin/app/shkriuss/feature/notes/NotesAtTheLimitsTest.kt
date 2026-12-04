@@ -109,11 +109,15 @@ class NotesAtTheLimitsTest {
      * of 1,000. It runs for "a", then for "A", then the field is cleared.
      * A row that kept a place for each match would hold 1,200 of them: six
      * million for the list, and twelve million while the second search
-     * replaced the first, more than the heap holds.
+     * replaced the first, more than the heap holds. The test fails, and
+     * stores nothing, on a heap that holds them all: there it would pass
+     * and show nothing.
      */
     @Test
     fun aSearchThatMatchesAtEveryCharacterRunsTwiceAndClears() = runBlocking {
-        TestDevice.note("$DENSE: a heap of ${Runtime.getRuntime().maxMemory() / MEGA} MB")
+        val heap = Runtime.getRuntime().maxMemory()
+        TestDevice.note("$DENSE: a heap of ${heap / MEGA} MB")
+        assertTrue("A heap of ${heap / MEGA} MB holds a place for each match of both searches, so this test can show nothing here", heap < PLACES_OF_BOTH_SEARCHES * BYTES_PER_PLACE)
         val repository = NotesRepository(database, clock, ids, NoteFileStore(streams))
         timed(DENSE, "stored") { storeDense() }
         val models = ViewModelStore()
@@ -325,6 +329,12 @@ class NotesAtTheLimitsTest {
 
         /** How the lines of the test of a search that matches at every character start. */
         const val DENSE = "Notes at its limits, a search that matches at every character"
+
+        /** The matches of both searches of that test: each character of every title and text, twice. */
+        const val PLACES_OF_BOTH_SEARCHES = 2L * NOTES * (NoteLimits.MOST_TITLE + NoteLimits.MOST_ROW_TEXT)
+
+        /** The fewest bytes a place of a match takes as an `IntRange` on Android: an object with three `Int`s. */
+        const val BYTES_PER_PLACE = 24L
 
         /** Fifteen minutes: the emulator reads and writes hundreds of megabytes. */
         const val WAIT_MILLIS = 15 * 60 * 1_000L

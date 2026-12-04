@@ -224,6 +224,12 @@ class NoteSearchTest {
         val atTheEnd = checkNotNull(NoteSearch.match(note(body = "Plan\nPay"), emptyList(), "\npay")?.line)
         assertEquals("A search that starts with a line break starts at the end of a line", MatchedLine("Plan", 4, 4), atTheEnd)
         assertEquals(emptyList<IntRange>(), NoteSearch.boldIn(atTheEnd, "\npay"))
+        // After a long line that ends in a space, the row starts inside the line, not past its end.
+        val spaced = checkNotNull(NoteSearch.match(note(body = "Ask about the reimbursement \nPay the rent"), emptyList(), "\nPay the rent")?.line)
+        assertEquals(MatchedLine("Ask about the reimbursement ", 28, 28), spaced)
+        val spacedRow = NoteSearch.rowLine(spaced, "\nPay the rent")
+        assertEquals(MatchedLine("…imbursement ", 13, 13), spacedRow)
+        assertEquals(emptyList<IntRange>(), NoteSearch.boldIn(spacedRow, "\nPay the rent"))
     }
 
     @Test

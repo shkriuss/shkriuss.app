@@ -56,9 +56,10 @@ object NoteSearch {
         val first = line.first
         if (first <= NEAR_START) return line
         var start = first - BEFORE_MATCH
-        // From the next word, if one starts before the match, and never in the middle of a character.
+        // From the next word, if one starts in the line before the match, and never in the middle of a character.
+        // A pasted search can start with a line break: its match starts at the end of the line, where no word starts.
         val space = line.line.indexOf(' ', start)
-        if (space in start until first) start = space + 1
+        if (space in start until first && space + 1 < line.line.length) start = space + 1
         if (Character.isLowSurrogate(line.line[start])) start++
         val shift = ELLIPSIS.length - start
         return MatchedLine(ELLIPSIS + line.line.substring(start), first + shift, line.runsOn?.plus(shift))
