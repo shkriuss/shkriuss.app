@@ -7,6 +7,11 @@ get reminders during the hours you choose. Its specification is
 
 ## Unreleased
 
+- If a backup fails, Water now leaves its unfinished file in the place
+  you chose, and says to delete it. It is never taken for a backup. The
+  message "Water cannot use its keys now" after a backup now says so
+  too. Before, Water deleted the file, and if that delete failed,
+  Android wrote its name to the phone's log.
 - If a key file of Water is damaged so that it cannot tell whether its
   app lock is on, Water now stays locked until you unlock it with your
   fingerprint or your phone's PIN, pattern or password, and shows

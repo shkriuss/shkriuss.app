@@ -391,7 +391,7 @@ second build must write the same mapping file, or the release stops. See
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
-- `core/backup` has 11 test classes with 84 tests. They are the items of
+- `core/backup` has 11 test classes with 85 tests. They are the items of
   "What the tests must cover" in
   [backup-format.md](../architecture/backup-format.md#what-the-tests-must-cover).
   - They use real keys: `SoftwareKeysApp` from the
@@ -422,7 +422,9 @@ second build must write the same mapping file, or the release stops. See
     through Android's content resolver, with documents that are files
     behind a small content provider of the test. It checks that a
     document is opened in the mode that cuts off old content, that a
-    failed backup is deleted, that only `content:` URIs are taken, that
+    failed backup stays where the user picked it, also when the keys stop
+    working after it was opened, and that nothing logs its name, that
+    only `content:` URIs are taken, that
     the result of the picker is taken only as a document of another
     app, and the two intents of the system file picker. It also checks
     that a check and a restore tell how much of the document they have
@@ -839,7 +841,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 16 test classes with 298 tests: the limits of every
+- `feature/notes` has 16 test classes with 299 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -852,8 +854,8 @@ second build must write the same mapping file, or the release stops. See
   repository, with Undo, the wipe, the sweep at start, which deletes a
   file of a deleted note only with the note's time, and the pokes
   (`NotesRepositoryTest`); the adds of files, reading them back, the
-  state of each row, **Save a copy**, which keeps a document it never
-  wrote unless it is empty, the type of a picked file read without
+  state of each row, **Save a copy**, which never deletes its document,
+  so that nothing logs its name, the type of a picked file read without
   `getType`, when the file keys may be used, the limit of 1 GB and the
   move of the file keys to the recovery key, with software keys on the
   real code of `core/crypto` (`NoteFilesTest`); the images decoded from their

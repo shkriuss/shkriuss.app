@@ -186,7 +186,7 @@
     <string name="water_backup_not_written_title">The backup could not be written</string>
     <string name="water_backup_not_written_text">Writing the file failed, for example because the storage is full. If an unfinished file stays, delete it. It is never taken for a backup.</string>
     <string name="water_backup_no_keys_title">No backup was made</string>
-    <string name="water_backup_no_keys_text">Water cannot use its keys now. Open Recovery key in Settings, then try again.</string>
+    <string name="water_backup_no_keys_text">Water cannot use its keys now. Open Recovery key in Settings, then try again. If an unfinished file stays, delete it. It is never taken for a backup.</string>
     <!-- The question before a restore. The date and time are in the phone's format: "13 November 2026, 14:05". -->
     <string name="water_restore_question_title">Restore this backup?</string>
     <plurals name="water_restore_question_text">
