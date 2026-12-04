@@ -216,6 +216,7 @@ class NoteSearchTest {
             assertEquals(listOf(8..12), NoteSearch.boldIn(line, pasted))
         }
         assertNull("Each line must hold its part", NoteSearch.match(trip, emptyList(), "alpha\ngamma"))
+        assertNull("Only a line break counts as a text keeps it: no text holds another control character", NoteSearch.match(note(body = "abcd"), emptyList(), "ab\u0000cd"))
         assertNull("A title has one line", NoteSearch.match(note(title = "Trip", body = "Trip"), emptyList(), "trip\ntrip"))
         val far = checkNotNull(NoteSearch.match(note(body = "x".repeat(40) + " the alpha\nbeta"), emptyList(), "alpha\nbeta")?.line)
         val shown = NoteSearch.rowLine(far, "alpha\nbeta")

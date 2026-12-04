@@ -40,11 +40,17 @@ object NoteSearch {
     }
 
     /**
-     * [query] as a search looks for it: as a note's text keeps it, so a
-     * pasted `\r\n` is a `\n` ([NoteText.body]), and lower-cased. Two
+     * [query] as a search looks for it: with each line break as a note's
+     * text keeps it, so a pasted `\r\n` is a `\n` ([NoteText.body]), and
+     * lower-cased. Nothing else changes: a note's text holds no other
+     * control character, so a search with one matches no text. Two
      * searches that differ only in case look for the same.
      */
-    fun wanted(query: String): String = Lowered(NoteText.body(query)).text
+    fun wanted(query: String): String = Lowered(lineBreaksAsText(query)).text
+
+    /** [query] with `\r\n`, `\r` and the line and paragraph separators as `\n`, as [NoteText.body] keeps them. */
+    private fun lineBreaksAsText(query: String): String =
+        query.replace("\r\n", "\n").replace('\r', '\n').replace('\u2028', '\n').replace('\u2029', '\n')
 
     /**
      * [line] as a row shows it under the title, in two lines at most: as
