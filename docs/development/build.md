@@ -843,12 +843,13 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 16 test classes with 304 tests: the limits of every
+- `feature/notes` has 16 test classes with 307 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
-  search, the order of the list, what a row shows and the 1,000
-  characters it keeps
+  search, a pasted search of two lines, the order of the list, what a
+  row shows and the 1,000 characters it keeps, with a match that goes
+  on past them, and the places in bold worked out from a row
   (`NoteSearchTest`), as plain code; the schema, the step from version
   1 to 2, `secure_delete` on the
   connection that writes and the checkpoint that cuts the write-ahead
@@ -866,7 +867,8 @@ second build must write the same mapping file, or the release stops. See
   (`ViewModelsTest`), with an Undo that the database refuses, a
   message about an add that waits for an Undo to be over, and a list of
   more notes than are read at a time, which reads a note again only
-  when it changed, an open note that reads its files' states only
+  when it changed or a search needs it, not for a search that differs
+  only in case, and keeps nothing of a cleared search, an open note that reads its files' states only
   while their keys may be used, and stops such a read when they may
   not, that shows a version from sync unless
   something typed waits, and its one poke when it closes, and which

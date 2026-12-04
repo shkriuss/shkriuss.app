@@ -9,18 +9,22 @@ import java.util.Locale
  * rules, the final sigma too, and a match keeps its place in the text.
  * Nothing else is folded: "e" does not match "é". Marks are text. There is
  * no index, and nothing of a search is stored.
+ *
+ * A match keeps no list of places: a list of 5,000 rows, each with a
+ * match at every character, would not fit the app's memory. The places
+ * in bold are worked out for a row on screen ([boldIn]).
  */
 object NoteSearch {
     /** How [note], with the names of its shown [fileNames], matches [query], or null if it does not. An empty query matches nothing here. */
     fun match(note: Note, fileNames: List<String>, query: String): SearchMatch? = inNote(note, query) ?: inFileNames(fileNames, query)
 
-    /** How the title or the text of [note] matches [query], or null if neither does. */
+    /** How the title or the text of [note] matches [query], or null if neither does. Its line is the whole line, as stored. */
     fun inNote(note: Note, query: String): SearchMatch? {
         if (query.isEmpty()) return null
-        val wanted = Lowered(query).text
-        val inTitle = rangesIn(note.title, wanted)
+        val wanted = wanted(query)
+        val inTitle = firstPlaceIn(note.title, wanted) >= 0
         val line = matchingLine(note.body, wanted)
-        return if (inTitle.isEmpty() && line == null) null else SearchMatch(inTitle, line, null)
+        return if (!inTitle && line == null) null else SearchMatch(inTitle, line, fileName = null)
     }
 
     /**
@@ -30,19 +34,22 @@ object NoteSearch {
      */
     fun inFileNames(fileNames: List<String>, query: String): SearchMatch? {
         if (query.isEmpty()) return null
-        val wanted = Lowered(query).text
-        val file = fileNames.firstOrNull { rangesIn(it, wanted).isNotEmpty() } ?: return null
-        return SearchMatch(emptyList(), null, file, rangesIn(file, wanted))
+        val wanted = wanted(query)
+        val file = fileNames.firstOrNull { firstPlaceIn(it, wanted) >= 0 } ?: return null
+        return SearchMatch(inTitle = false, line = null, fileName = file)
     }
+
+    /** [query] as a search looks for it: lower-cased. Two searches that differ only in case look for the same. */
+    fun wanted(query: String): String = Lowered(query).text
 
     /**
      * [line] as a row shows it under the title, in two lines at most: as
      * it is when its first match is near its start, or else from the
      * start of a word a little before that match, with "…" before it, so the match stays in
-     * sight. The ranges of the matches move with the text.
+     * sight. The places of the matches move with the text.
      */
     fun shownLine(line: MatchedLine): MatchedLine {
-        val first = line.ranges.firstOrNull()?.first ?: return line
+        val first = line.first
         if (first <= NEAR_START) return line
         var start = first - BEFORE_MATCH
         // From the next word, if one starts before the match, and never in the middle of a character.
@@ -50,20 +57,37 @@ object NoteSearch {
         if (space in start until first) start = space + 1
         if (Character.isLowSurrogate(line.line[start])) start++
         val shift = ELLIPSIS.length - start
-        return MatchedLine(ELLIPSIS + line.line.substring(start), line.ranges.filter { it.first >= start }.map { it.first + shift..it.last + shift })
+        return MatchedLine(ELLIPSIS + line.line.substring(start), first + shift, line.runsOn?.plus(shift))
     }
 
     /**
-     * [line] as a row keeps it: as it shows ([shownLine]), and no more than
-     * [NoteLimits.MOST_ROW_TEXT] characters of that, as a text of its own,
-     * with the matches that are whole in it. A row shows two lines, so
-     * nothing that shows is cut.
+     * [line], a line that matches [query], as a row keeps it: as it shows
+     * ([shownLine]), and no more than [NoteLimits.MOST_ROW_TEXT] characters
+     * of that, as a text of its own. A match that starts in that part and
+     * runs on past it is kept as [MatchedLine.runsOn], so it is in bold to
+     * the end. A row shows two lines, so nothing that shows is cut.
      */
-    fun rowLine(line: MatchedLine): MatchedLine {
+    fun rowLine(line: MatchedLine, query: String): MatchedLine {
         val shown = shownLine(line)
         val kept = NoteText.first(shown.line, NoteLimits.MOST_ROW_TEXT)
-        return if (kept.length == shown.line.length) shown else MatchedLine(kept, shown.ranges.filter { it.last < kept.length })
+        if (kept.length == shown.line.length) return shown
+        return MatchedLine(kept, shown.first, shown.runsOn ?: matchAcross(shown.line, wanted(query), shown.first, kept.length))
     }
+
+    /**
+     * The places in bold of [line], a line as a row keeps it, for the
+     * search [query]: each match from its first on, and the match that
+     * runs on past its end, to that end.
+     */
+    fun boldIn(line: MatchedLine, query: String): List<IntRange> {
+        val end = line.runsOn ?: line.line.length
+        val whole = if (line.first >= end) emptyList() else boldIn(line.line.substring(line.first, end), query).map { it.first + line.first..it.last + line.first }
+        val runsOn = line.runsOn
+        return if (runsOn == null || runsOn >= line.line.length) whole else whole + listOf(runsOn..line.line.lastIndex)
+    }
+
+    /** The places in bold of [text], a title or the name of a file, for the search [query]: every match. */
+    fun boldIn(text: String, query: String): List<IntRange> = if (query.isEmpty()) emptyList() else rangesIn(text, wanted(query))
 
     /** A match that starts this far into a line, or nearer, shows without cutting the line. */
     private const val NEAR_START = 24
@@ -77,10 +101,11 @@ object NoteSearch {
      * Every place where [wanted], lower-cased, stands in [text], each as a
      * range of [text]. They do not overlap.
      *
-     * Most texts do not hold what was typed, and a search asks this of
-     * every line of every note. So it first lower-cases [text] once and
-     * looks: only a text that holds [wanted] pays for the places
-     * ([placesIn]), which cost about ten times as much.
+     * Most texts do not hold what was typed. So it first lower-cases
+     * [text] once and looks: only a text that holds [wanted] pays for the
+     * places ([placesIn]), which cost about ten times as much. A search
+     * asks the same cheap question of every line of every note
+     * ([firstPlaceIn]).
      */
     fun rangesIn(text: String, wanted: String): List<IntRange> {
         if (wanted.isEmpty() || !text.lowercase(Locale.ROOT).contains(wanted)) return emptyList()
@@ -101,11 +126,53 @@ object NoteSearch {
         }
     }
 
-    /** The first line of [body] that holds [wanted], as stored, with its matches, or null. */
+    /**
+     * Where the first match of [wanted] in [text] starts, or -1 if there is
+     * none: the first of [rangesIn], at the price of its cheap question
+     * when there is none.
+     */
+    internal fun firstPlaceIn(text: String, wanted: String): Int {
+        if (wanted.isEmpty() || !text.lowercase(Locale.ROOT).contains(wanted)) return -1
+        val lowered = Lowered(text)
+        val at = lowered.text.indexOf(wanted)
+        return if (at < 0) -1 else lowered.originalIndex(at)
+    }
+
+    /**
+     * The line of [body] where the first match of [wanted] starts, as
+     * stored, or null. A search with a line break, pasted, is looked for
+     * in the whole text: its match runs on past the end of that line.
+     */
     private fun matchingLine(body: String, wanted: String): MatchedLine? {
+        if ('\n' in wanted) {
+            val at = firstPlaceIn(body, wanted)
+            if (at < 0) return null
+            val start = body.lastIndexOf('\n', at - 1) + 1
+            val end = body.indexOf('\n', at).let { if (it < 0) body.length else it }
+            return MatchedLine(body.substring(start, end), at - start, at - start)
+        }
         NoteFormatting.forEachLine(body) { _, line ->
-            val ranges = rangesIn(line, wanted)
-            if (ranges.isNotEmpty()) return MatchedLine(line, ranges)
+            val first = firstPlaceIn(line, wanted)
+            if (first >= 0) return MatchedLine(line, first)
+        }
+        return null
+    }
+
+    /**
+     * Where the match of [wanted] in [text] that starts before [cut] and
+     * ends after it starts, or null if there is none. The matches are
+     * looked for from [from], where the first match starts. Such a match
+     * ends at most the length of [wanted] after [cut], as lower-casing
+     * never makes a text shorter, so only that much of [text] is read.
+     */
+    private fun matchAcross(text: String, wanted: String, from: Int, cut: Int): Int? {
+        val part = Lowered(text.substring(from, minOf(text.length, cut + wanted.length)))
+        var at = part.text.indexOf(wanted)
+        while (at >= 0) {
+            val start = from + part.originalIndex(at)
+            if (start >= cut) return null
+            if (from + part.originalEnd(at + wanted.length - 1) > cut) return start
+            at = part.text.indexOf(wanted, at + wanted.length)
         }
         return null
     }
@@ -154,22 +221,25 @@ object NoteSearch {
     }
 }
 
-/** A line of the text that matches a search, as stored, with the ranges of the match in it. */
-data class MatchedLine(val line: String, val ranges: List<IntRange>)
+/**
+ * A line of the text that matches a search: [line], where its first
+ * match starts, [first], and where a match that runs on past the end of
+ * [line] starts, [runsOn], or null. Such a match holds a line break, or
+ * goes on past the part of a line that a row keeps ([NoteSearch.rowLine]).
+ */
+data class MatchedLine(val line: String, val first: Int, val runsOn: Int? = null)
 
 /**
  * How a note matches a search. The row shows [line] under the title when
  * the text matches, or "File: ticket.jpg" for a match in [fileName] only.
  * A match in the title only shows the row as in the list. Each match is in
- * bold.
+ * bold ([NoteSearch.boldIn]).
  */
 data class SearchMatch(
-    /** The matches in the stored title. */
-    val inTitle: List<IntRange>,
-    /** The first line of the text that matches, or null. */
+    /** True if the stored title holds the search. */
+    val inTitle: Boolean,
+    /** The line of the text where the first match starts, or null. */
     val line: MatchedLine?,
     /** The name of the first file that matches, when neither the title nor the text does. */
     val fileName: String?,
-    /** The matches in [fileName]. */
-    val inFileName: List<IntRange> = emptyList(),
 )

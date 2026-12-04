@@ -51,7 +51,9 @@ along the side. **Back** from Settings goes to Notes.
 1. Type in **Search notes** at the top. The list shows the notes whose
    title, text or file names hold what you typed, as you type.
 2. Each row shows the line that matches, with the match in bold, or
-   "File: ticket.jpg" for a match in a file's name.
+   "File: ticket.jpg" for a match in a file's name. You can paste
+   several lines: a note matches when its text holds them, and the row
+   shows the line where the match starts.
 3. Case does not count: "rent" finds "Rent". Nothing else is folded:
    "e" does not find "é".
 4. **Back** clears the search. Nothing of a search is stored.

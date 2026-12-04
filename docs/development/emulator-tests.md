@@ -305,13 +305,13 @@ What the log says with the wait:
 
 ## The tests of Notes at its limits
 
-`feature/notes` has two tests on the emulator, in
+`feature/notes` has three tests on the emulator, in
 `NotesAtTheLimitsTest`. The unit tests of Notes run on the heap of the
 build's own machine, which is far larger than the heap Android gives an
 app. So they cannot show that Notes holds too much in memory. These
 tests can.
 
-Each test stores 5,000 notes, the most that Notes makes
+The first two each store 5,000 notes, the most that Notes makes
 ([spec.md](../apps/notes/spec.md#limits-and-defaults)), in Notes' own
 database, opened as the app opens it. The file records have no streams.
 
@@ -361,6 +361,14 @@ A test fails, and stores nothing, when it cannot store more than the
 heap holds: when 5,000 notes are not enough text for this heap, or when
 the emulator has too little room. With less it would pass and show
 nothing.
+
+The third test stores 5,000 notes, each with a title of 200 "a" and a
+text of 1,000, as a restore can bring them. It searches for "a", then
+for "A", and clears the search. Every row matches at every character
+of its title and its text. A row keeps no place of a match, only its
+line: one place for each match would be six million for the list, and
+twelve million while the second search replaced the first. The list
+and each search have the same limits of time.
 
 Each test writes a `NOTE` with the heap and the room of the emulator,
 one with what it stores, and one with the seconds of each step.

@@ -107,10 +107,13 @@ no account and no network, and encrypts every file.
    Marks are text.
 2. The rows keep their order and sections. Under the title they show the
    first line of the text that matches, as it is stored, with the match
-   in bold, or "File: ticket.jpg" for a match in a file name only. A row
-   keeps 1,000 characters of that line, from where it shows it. A
-   match in the title only shows the row as in the list, with the match
-   in bold in the title.
+   in bold, or "File: ticket.jpg" for a match in a file name only. A
+   search with a line break, pasted, matches a text that holds it: the
+   row shows the line where the match starts, in bold from the match to
+   the end of that line. A row keeps 1,000 characters of that line,
+   from where it shows it, and a match that goes on past them is in
+   bold to their end. A match in the title only shows the row as in the
+   list, with the match in bold in the title.
 3. With no match: "No notes match “rent”.", announced by TalkBack.
 4. Back with text in the field clears it. The field asks the keyboard
    not to learn. Nothing of a search is stored.
@@ -1172,7 +1175,10 @@ Choices this page made without a decision by the owner on that point.
    text and file name, and the list reads every text once to make its
    rows. Notes reads them a few at a time, so memory is no limit: a test
    on the emulator stores more text than the app's memory holds and
-   runs the list, a search and a backup. That test fails when the list
+   runs the list, a search and a backup. Another runs one search that
+   matches at every character of 5,000 notes, twice: a row keeps no
+   place of a match, only its line, and the places in bold are worked
+   out for the rows on screen. Those tests fail when the list
    takes more than 10 seconds or a search more than 40. How long they
    take on a phone with 5,000 notes of 100,000 characters each is not
    measured; an index or a lower limit would be a change to this page.

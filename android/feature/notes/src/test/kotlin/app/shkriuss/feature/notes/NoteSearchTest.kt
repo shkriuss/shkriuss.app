@@ -22,20 +22,23 @@ class NoteSearchTest {
     fun caseIsIgnoredAndNothingElseIsFolded() {
         val trip = note(title = "Trip to TBILISI")
 
-        assertEquals(listOf(8..14), NoteSearch.match(trip, emptyList(), "tbilisi")?.inTitle)
-        assertEquals(listOf(0..3), NoteSearch.match(trip, emptyList(), "TRIP")?.inTitle)
+        assertEquals(true, NoteSearch.match(trip, emptyList(), "tbilisi")?.inTitle)
+        assertEquals(listOf(8..14), NoteSearch.boldIn(trip.title, "tbilisi"))
+        assertEquals(listOf(0..3), NoteSearch.boldIn(trip.title, "TRIP"))
         assertNull("e does not match é", NoteSearch.match(note(title = "Café"), emptyList(), "cafe"))
-        assertEquals(listOf(0..3), NoteSearch.match(note(title = "Café"), emptyList(), "CAFÉ")?.inTitle)
-        assertEquals("Marks are text", listOf(2..3), NoteSearch.match(note(title = "a ** b"), emptyList(), "**")?.inTitle)
+        assertEquals(listOf(0..3), NoteSearch.boldIn("Café", "CAFÉ"))
+        assertEquals("Marks are text", listOf(2..3), NoteSearch.boldIn("a ** b", "**"))
+        assertEquals("A search that differs only in case looks for the same", NoteSearch.wanted("trip"), NoteSearch.wanted("TrIp"))
     }
 
     @Test
     fun aMatchInTheTextShowsTheFirstLineThatMatchesAsStored() {
-        val match = NoteSearch.match(note(body = "# Trip\n- [ ] Pay the **rent**\n- [ ] rent again"), emptyList(), "rent")
+        val match = checkNotNull(NoteSearch.match(note(body = "# Trip\n- [ ] Pay the **rent**\n- [ ] rent again"), emptyList(), "rent"))
 
-        assertEquals(MatchedLine("- [ ] Pay the **rent**", listOf(16..19)), match?.line)
-        assertEquals(emptyList<IntRange>(), match?.inTitle)
-        assertNull(match?.fileName)
+        assertEquals(MatchedLine("- [ ] Pay the **rent**", 16), match.line)
+        assertEquals(listOf(16..19), NoteSearch.boldIn(checkNotNull(match.line), "rent"))
+        assertEquals(false, match.inTitle)
+        assertNull(match.fileName)
     }
 
     @Test
@@ -43,7 +46,7 @@ class NoteSearchTest {
         val match = NoteSearch.match(note(title = "Trip"), listOf("passport.pdf", "ticket.jpg"), "TICKET")
 
         assertEquals("ticket.jpg", match?.fileName)
-        assertEquals("The match in the name is in bold", listOf(0..5), match?.inFileName)
+        assertEquals("The match in the name is in bold", listOf(0..5), NoteSearch.boldIn("ticket.jpg", "TICKET"))
         assertNull(match?.line)
         assertNull("A title that matches shows the row as in the list", NoteSearch.match(note(title = "ticket"), listOf("ticket.jpg"), "ticket")?.fileName)
     }
@@ -56,7 +59,7 @@ class NoteSearchTest {
         val shown = NoteSearch.shownLine(match)
 
         assertEquals("…when the guests come", shown.line)
-        assertEquals("guests", shown.line.substring(shown.ranges.single()))
+        assertEquals("guests", shown.line.substring(NoteSearch.boldIn(shown, "guests").single()))
     }
 
     @Test
@@ -78,7 +81,8 @@ class NoteSearchTest {
         val text = "\u0130stanbul trip"
 
         assertEquals(listOf(9..12), NoteSearch.rangesIn(text, "trip"))
-        assertEquals(listOf(0..7), NoteSearch.match(note(title = text), emptyList(), "\u0130STANBUL")?.inTitle)
+        assertEquals(true, NoteSearch.match(note(title = text), emptyList(), "\u0130STANBUL")?.inTitle)
+        assertEquals(listOf(0..7), NoteSearch.boldIn(text, "\u0130STANBUL"))
         assertEquals("A match inside the two characters of one takes the whole of it", listOf(0..0), NoteSearch.rangesIn("\u0130", "i"))
     }
 
@@ -87,9 +91,10 @@ class NoteSearchTest {
         // "ΟΣ" lower-cased by Unicode's rules is "ος", with the final sigma, not "οσ".
         val greek = note(title = "\u039f\u03a3 \u03a4\u0391")
 
-        assertEquals(listOf(0..1), NoteSearch.match(greek, emptyList(), "\u03bf\u03c2")?.inTitle)
-        assertEquals(listOf(0..1), NoteSearch.match(greek, emptyList(), "\u039f\u03a3")?.inTitle)
-        assertEquals(listOf(0..4), NoteSearch.match(greek, emptyList(), "\u03bf\u03c2 \u03c4\u03b1")?.inTitle)
+        assertEquals(true, NoteSearch.match(greek, emptyList(), "\u03bf\u03c2")?.inTitle)
+        assertEquals(listOf(0..1), NoteSearch.boldIn(greek.title, "\u03bf\u03c2"))
+        assertEquals(listOf(0..1), NoteSearch.boldIn(greek.title, "\u039f\u03a3"))
+        assertEquals(listOf(0..4), NoteSearch.boldIn(greek.title, "\u03bf\u03c2 \u03c4\u03b1"))
     }
 
     @Test
@@ -144,16 +149,54 @@ class NoteSearchTest {
         val line = "a".repeat(50_000) + " rent " + "b".repeat(49_994)
         val match = checkNotNull(NoteSearch.match(note(body = line), emptyList(), "rent"))
 
-        val kept = NoteSearch.rowLine(checkNotNull(match.line))
+        val kept = NoteSearch.rowLine(checkNotNull(match.line), "rent")
 
         assertEquals(1_000, NoteText.length(kept.line))
         assertEquals("It starts just before the match", "…rent b", kept.line.take(7))
-        assertEquals("The match is where its range says", "rent", kept.line.substring(kept.ranges.single()))
+        assertEquals("The match is where its place says", "rent", kept.line.substring(NoteSearch.boldIn(kept, "rent").single()))
         val both = "rent " + "c".repeat(2_000) + " rent"
-        val first = NoteSearch.rowLine(checkNotNull(NoteSearch.match(note(body = both), emptyList(), "rent")?.line))
-        assertEquals("A match past the part that is kept is not marked", listOf(0..3), first.ranges)
-        val short = MatchedLine("Pay the rent", listOf(8..11))
-        assertEquals("A short line stays as it is", short, NoteSearch.rowLine(short))
+        val first = NoteSearch.rowLine(checkNotNull(NoteSearch.match(note(body = both), emptyList(), "rent")?.line), "rent")
+        assertEquals("A match past the part that is kept is not marked", listOf(0..3), NoteSearch.boldIn(first, "rent"))
+        val short = MatchedLine("Pay the rent", 8)
+        assertEquals("A short line stays as it is", short, NoteSearch.rowLine(short, "rent"))
+    }
+
+    @Test
+    fun aMatchThatRunsOnPastTheThousandKeptCharactersIsInBoldToTheirEnd() {
+        val letters = "a".repeat(1_001)
+        fun keptFor(body: String, query: String) = NoteSearch.rowLine(checkNotNull(NoteSearch.match(note(body = body), emptyList(), query)?.line), query)
+
+        val whole = keptFor(letters, letters)
+        assertEquals("a".repeat(1_000), whole.line)
+        assertEquals("The whole text pasted: all that is kept is in bold", listOf(0..999), NoteSearch.boldIn(whole, letters))
+        // The second "rent" starts at 998 and ends at 1,001: two of its letters are kept.
+        val second = keptFor("rent " + "c".repeat(992) + " rent", "RENT")
+        assertEquals(listOf(0..3, 998..999), NoteSearch.boldIn(second, "RENT"))
+        // Lower-casing makes each U+0130 two characters: the places are still those of the line.
+        val turkish = keptFor("\u0130stanbul " + "a".repeat(989) + "\u0130stanbul", "\u0130stanbul")
+        assertEquals(listOf(0..7, 998..999), NoteSearch.boldIn(turkish, "\u0130stanbul"))
+        val ending = keptFor("rent " + "c".repeat(990) + " rent", "rent")
+        assertEquals("A match that ends where the kept part ends is whole", listOf(0..3, 996..999), NoteSearch.boldIn(ending, "rent"))
+        assertNull(ending.runsOn)
+    }
+
+    @Test
+    fun aPastedSearchOfTwoLinesFindsTheTextThatHoldsThemAndShowsTheLineWhereItStarts() {
+        val trip = note(title = "Trip", body = "# Plan\nPay the alpha\nbeta and gamma")
+
+        val line = checkNotNull(NoteSearch.match(trip, emptyList(), "ALPHA\nBeta")?.line)
+
+        assertEquals(MatchedLine("Pay the alpha", 8, 8), line)
+        assertEquals("In bold from the match to the end of its line", listOf(8..12), NoteSearch.boldIn(line, "ALPHA\nBeta"))
+        assertNull("Each line must hold its part", NoteSearch.match(trip, emptyList(), "alpha\ngamma"))
+        assertNull("A title has one line", NoteSearch.match(note(title = "Trip", body = "Trip"), emptyList(), "trip\ntrip"))
+        val far = checkNotNull(NoteSearch.match(note(body = "x".repeat(40) + " the alpha\nbeta"), emptyList(), "alpha\nbeta")?.line)
+        val shown = NoteSearch.rowLine(far, "alpha\nbeta")
+        assertEquals("…the alpha", shown.line)
+        assertEquals("It moves with the text", listOf(5..9), NoteSearch.boldIn(shown, "alpha\nbeta"))
+        val atTheEnd = checkNotNull(NoteSearch.match(note(body = "Plan\nPay"), emptyList(), "\npay")?.line)
+        assertEquals("A search that starts with a line break starts at the end of a line", MatchedLine("Plan", 4, 4), atTheEnd)
+        assertEquals(emptyList<IntRange>(), NoteSearch.boldIn(atTheEnd, "\npay"))
     }
 
     @Test
@@ -169,12 +212,14 @@ class NoteSearchTest {
     /**
      * A search first asks the cheap question, whether the text lower-cased
      * once holds what was typed, and works out the places only then
-     * ([NoteSearch.placesIn]). The question must never leave a match out.
+     * ([NoteSearch.placesIn], and the first of them, [NoteSearch.firstPlaceIn]).
+     * The question must never leave a match out.
      */
     private fun assertTheSameWithAndWithoutTheCheapQuestion(text: String, typed: String): Int {
         val wanted = typed.lowercase(Locale.ROOT)
         val places = NoteSearch.placesIn(text, wanted)
         assertEquals("\"$typed\" in \"$text\"", places, NoteSearch.rangesIn(text, wanted))
+        assertEquals("The first of \"$typed\" in \"$text\"", places.firstOrNull()?.first ?: -1, NoteSearch.firstPlaceIn(text, wanted))
         return places.size
     }
 

@@ -204,7 +204,24 @@ class ViewModelsTest {
         endPause.trySend(Unit)
         val line = checkNotNull(list.shown { it.query == "rent" }.others.single().match?.line)
         assertTrue("The line of the match is kept as the row shows it", line.line.length <= 1_000)
-        assertEquals("rent", line.line.substring(line.ranges.single()))
+        assertEquals("rent", line.line.substring(NoteSearch.boldIn(line, "rent").single()))
+    }
+
+    @Test
+    fun aPastedSearchOfTwoLinesFindsTheNoteThatHoldsThem() {
+        phone.note("Trip", "alpha\nbeta")
+        phone.note("Home", "alpha\ngamma")
+        val list = list()
+        list.shown { it.others.size == 2 }
+
+        list.search("alpha\nbeta")
+        endPause.trySend(Unit)
+
+        val found = list.shown { it.query == "alpha\nbeta" }.others.single()
+        assertEquals("Trip", found.title)
+        val line = checkNotNull(found.match?.line)
+        assertEquals("The line where the match starts", "alpha", line.line)
+        assertEquals("In bold to its end", listOf(0..4), NoteSearch.boldIn(line, "alpha\nbeta"))
     }
 
     @Test
@@ -263,9 +280,16 @@ class ViewModelsTest {
         reads.clear()
         runBlocking { rows.of(marks(), "text 4") }
         assertTrue("The same search again reads nothing", reads.isEmpty())
+        val capitals = runBlocking { rows.of(marks(), "TEXT 4") }
+        assertTrue("Nor does the same search in capitals", reads.isEmpty())
+        assertEquals(7, capitals.count { it.match != null })
         val cleared = runBlocking { rows.of(marks(), "") }
         assertTrue("Clearing the search reads nothing", reads.isEmpty())
         assertTrue("And no row keeps its match", cleared.all { it.match == null })
+        runBlocking { rows.of(marks(), "text 4") }
+        assertEquals("Nothing of the cleared search was kept: the same search reads every text again", 45, reads.sumOf { it.size })
+        reads.clear()
+        runBlocking { rows.of(marks(), "") }
         runBlocking { repository.deleteNote(ids[0]) }
         assertEquals("A deleted note has no row", 44, runBlocking { rows.of(marks(), "") }.size)
     }
@@ -300,7 +324,6 @@ class ViewModelsTest {
 
         val found = list.shown { it.query == "rent" }.others.single()
         assertEquals("The first file in the note's order that matches", "rent-first.pdf", found.match?.fileName)
-        assertEquals(listOf(0..3), found.match?.inFileName)
     }
 
     @Test

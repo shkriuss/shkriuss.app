@@ -45,6 +45,9 @@ import org.junit.Test
  *   many files, each with the longest key. A restore can bring a note
  *   more than 20 files.
  *
+ * A third test stores 5,000 notes in which one search matches at every
+ * character, and runs it twice and clears it.
+ *
  * Code that holds every text, or every file record, in memory at once
  * runs out of memory here, and the run fails. The unit tests cannot show
  * that: they run on the heap of the build's own machine. One database
@@ -98,6 +101,50 @@ class NotesAtTheLimitsTest {
         TestDevice.note("$KEYS: $files files for each note, each with a key of ${LONGEST_KEY.size} bytes")
 
         notesDoesItsWork(KEYS, Stored(1, files, SHORT_NAME, LONGEST_KEY))
+    }
+
+    /**
+     * A search that matches at every character of every note: 5,000 notes,
+     * as a restore can bring them, each with a title of 200 "a" and a text
+     * of 1,000. It runs for "a", then for "A", then the field is cleared.
+     * A row that kept a place for each match would hold 1,200 of them: six
+     * million for the list, and twelve million while the second search
+     * replaced the first, more than the heap holds.
+     */
+    @Test
+    fun aSearchThatMatchesAtEveryCharacterRunsTwiceAndClears() = runBlocking {
+        TestDevice.note("$DENSE: a heap of ${Runtime.getRuntime().maxMemory() / MEGA} MB")
+        val repository = NotesRepository(database, clock, ids, NoteFileStore(streams))
+        timed(DENSE, "stored") { storeDense() }
+        val models = ViewModelStore()
+        val snackbars = NotesSnackbars(repository, {}, scope, Dispatchers.IO)
+        val factory = viewModelFactory { initializer { NotesListViewModel(repository, snackbars, Dispatchers.IO) } }
+        val list = ViewModelProvider.create(models, factory)[NotesListViewModel::class]
+
+        timed(DENSE, "the list", MOST_LIST_SECONDS) { assertEquals(NOTES, list.shown("").size) }
+        for (query in listOf("a", "A")) {
+            timed(DENSE, "a search for $query", MOST_SEARCH_SECONDS) {
+                list.search(query)
+                val rows = list.shown(query)
+                assertEquals("Every note matches", NOTES, rows.size)
+                assertTrue("In its title and in its text", rows.all { row -> row.match.let { it != null && it.inTitle && it.line != null } })
+            }
+        }
+        assertTrue(list.clearSearch())
+        assertTrue("A cleared search shows no match", list.shown("").all { it.match == null })
+        models.clear()
+    }
+
+    /** Stores [NOTES] notes, each with a title of [NoteLimits.MOST_TITLE] "a" and a text of [NoteLimits.MOST_ROW_TEXT]. */
+    private suspend fun storeDense() {
+        val notes = RecordWriter(database, database.notes(), clock, ids)
+        val title = "a".repeat(NoteLimits.MOST_TITLE)
+        val text = "a".repeat(NoteLimits.MOST_ROW_TEXT)
+        repeat(NOTES / BATCH) {
+            database.withWriteTransaction {
+                repeat(BATCH) { notes.create { fields, change -> NoteEntity(fields, change, title, text, false, 0) } }
+            }
+        }
     }
 
     /**
@@ -275,6 +322,9 @@ class NotesAtTheLimitsTest {
 
         /** How the lines of the test with more file keys than the heap holds start. */
         const val KEYS = "Notes at its limits, the file keys"
+
+        /** How the lines of the test of a search that matches at every character start. */
+        const val DENSE = "Notes at its limits, a search that matches at every character"
 
         /** Fifteen minutes: the emulator reads and writes hundreds of megabytes. */
         const val WAIT_MILLIS = 15 * 60 * 1_000L

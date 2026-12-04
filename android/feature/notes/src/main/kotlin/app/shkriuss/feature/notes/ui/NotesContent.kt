@@ -45,9 +45,11 @@ import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.design.ShkWindowWidth
 import app.shkriuss.feature.notes.NoteRowState
+import app.shkriuss.feature.notes.NoteSearch
 import app.shkriuss.feature.notes.NotesClock
 import app.shkriuss.feature.notes.NotesListState
 import app.shkriuss.feature.notes.R
+import app.shkriuss.feature.notes.SearchMatch
 
 /**
  * Notes and one note open (docs/apps/notes/spec.md, "Notes" and
@@ -156,8 +158,8 @@ private fun ListPane(models: NotesModels, openNoteId: String?, snackbar: ShkSnac
                     ) {
                         val pinned = if (headings) R.string.notes_pinned else null
                         val others = if (headings) R.string.notes_other_notes else null
-                        noteSection(pinned, PINNED_KEY, shown.pinned, openNoteId, clock, format, onOpen)
-                        noteSection(others, OTHERS_KEY, shown.others, openNoteId, clock, format, onOpen)
+                        noteSection(pinned, PINNED_KEY, shown.pinned, shown.query, openNoteId, clock, format, onOpen)
+                        noteSection(others, OTHERS_KEY, shown.others, shown.query, openNoteId, clock, format, onOpen)
                         item(key = ROOM_KEY) { Spacer(Modifier.height(room)) }
                     }
                 }
@@ -166,11 +168,12 @@ private fun ListPane(models: NotesModels, openNoteId: String?, snackbar: ShkSnac
     }
 }
 
-/** One section of the list: its heading, if any, and its rows. */
+/** One section of the list: its heading, if any, and its rows, for the search [query]. */
 private fun LazyListScope.noteSection(
     heading: Int?,
     key: String,
     rows: List<NoteRowState>,
+    query: String,
     openNoteId: String?,
     clock: NotesClock,
     format: NotesFormat,
@@ -178,43 +181,31 @@ private fun LazyListScope.noteSection(
 ) {
     if (rows.isEmpty()) return
     if (heading != null) item(key = key) { ShkSectionHeader(stringResource(heading)) }
-    items(rows, key = { it.id }) { row -> NoteCard(row, selected = row.id == openNoteId, clock, format) { onOpen(row) } }
+    items(rows, key = { it.id }) { row -> NoteCard(row, query, selected = row.id == openNoteId, clock, format) { onOpen(row) } }
 }
 
 /**
  * One row of the list (spec, "Notes", point 3, and "Search", point 2): the
  * title, up to two lines of the text, or the line or the file that
- * matches a search with the match in bold, and the last change with the
- * number of files. TalkBack reads it as one item: "Trip, pinned, changed
- * Monday 16 November, 2 files, Passport, Tickets". The card of the note
- * open beside the list is [selected] (the owner's decision).
+ * matches the search [query] with the match in bold, and the last change
+ * with the number of files. TalkBack reads it as one item: "Trip, pinned,
+ * changed Monday 16 November, 2 files, Passport, Tickets". The card of the
+ * note open beside the list is [selected] (the owner's decision).
  */
 @Composable
-private fun NoteCard(row: NoteRowState, selected: Boolean, clock: NotesClock, format: NotesFormat, onOpen: () -> Unit) {
+private fun NoteCard(row: NoteRowState, query: String, selected: Boolean, clock: NotesClock, format: NotesFormat, onOpen: () -> Unit) {
     val colors = ShkTheme.colors
     val title = row.title.ifEmpty { stringResource(R.string.notes_empty_note) }
-    val titleMatch = row.match?.inTitle.orEmpty().takeIf { row.hasTitle }.orEmpty()
-    val line = row.match?.line
-    val fileName = row.match?.fileName
-    val under: String
-    val underBold: List<IntRange>
-    when {
-        line != null -> {
-            // The row keeps the line as it shows: from a little before the match when that is far into the line.
-            under = line.line
-            underBold = line.ranges
-        }
-        fileName != null -> {
-            under = stringResource(R.string.notes_file_match, fileName)
-            // The matches in the name, where the name stands in the words "File: ticket.jpg".
-            val at = under.lastIndexOf(fileName)
-            underBold = if (at < 0) emptyList() else row.match.inFileName.map { it.first + at..it.last + at }
-        }
-        else -> {
-            under = row.preview
-            underBold = emptyList()
-        }
+    val match = row.match
+    // The row keeps the line as it shows: from a little before the match when that is far into the line.
+    val under = when {
+        match?.line != null -> match.line.line
+        match?.fileName != null -> stringResource(R.string.notes_file_match, match.fileName)
+        else -> row.preview
     }
+    // The places in bold are worked out only for a card on screen, so the list keeps none.
+    val titleBold = remember(row.title, row.hasTitle, match, query) { if (row.hasTitle && match?.inTitle == true) NoteSearch.boldIn(row.title, query) else emptyList() }
+    val underBold = remember(under, match, query) { boldUnderTheTitle(match, under, query) }
     val change = format.lastChange(row.lastChange, clock)
     val files = pluralStringResource(R.plurals.notes_file_count, row.fileCount, format.number(row.fileCount))
     val meta = if (row.fileCount == 0) change else stringResource(R.string.notes_row_meta, change, files)
@@ -227,11 +218,29 @@ private fun NoteCard(row: NoteRowState, selected: Boolean, clock: NotesClock, fo
         under.takeIf { it.isNotEmpty() },
     ).reduce { said, next -> resources.getString(R.string.notes_spoken_parts, said, next) }
     ShkCard(onClick = onOpen, modifier = Modifier.semantics { contentDescription = spoken }, selected = selected) {
-        ShkText(text = title, style = ShkTextStyle.Subtitle, bold = titleMatch)
+        ShkText(text = title, style = ShkTextStyle.Subtitle, bold = titleBold)
         if (under.isNotEmpty()) {
             ShkText(text = under, color = colors.textSecondary, maxLines = PREVIEW_LINES, bold = underBold)
         }
         ShkText(text = meta, style = ShkTextStyle.Caption, color = colors.textSecondary)
+    }
+}
+
+/**
+ * The places in bold in [under], the text under a row's title, for the
+ * search [query] that [match] answers: the matches in its line, or in the
+ * name of its file, where the name stands in the words "File: ticket.jpg".
+ */
+private fun boldUnderTheTitle(match: SearchMatch?, under: String, query: String): List<IntRange> {
+    val line = match?.line
+    val fileName = match?.fileName
+    return when {
+        line != null -> NoteSearch.boldIn(line, query)
+        fileName != null -> {
+            val at = under.lastIndexOf(fileName)
+            if (at < 0) emptyList() else NoteSearch.boldIn(fileName, query).map { it.first + at..it.last + at }
+        }
+        else -> emptyList()
     }
 }
 
