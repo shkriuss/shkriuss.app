@@ -306,8 +306,10 @@ and it also chooses which Gradle runs: it could pass another home
 folder (`-g`, `-Dgradle.user.home`) or start another program. Neither
 is owner-only (Open).
 
-The job takes 15 to 30 minutes: the runners differ in speed. Its limit
-is 45 minutes.
+The job takes 15 to 45 minutes: the runners differ in speed. Most take
+under 30 minutes, but a slow one comes close to the limit of 45 minutes.
+Splitting Check into two jobs, or raising its limit, would change
+`ci.yml`, which is owner-only (Open).
 
 A runner has 4 processors and 16 GB of memory. The build fits in that
 with room to spare, at about 11 GB at most:
