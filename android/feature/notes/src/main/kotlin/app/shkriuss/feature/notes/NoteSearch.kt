@@ -75,19 +75,33 @@ object NoteSearch {
         val shown = shownLine(line)
         val kept = NoteText.first(shown.line, NoteLimits.MOST_ROW_TEXT)
         if (kept.length == shown.line.length) return shown
-        return MatchedLine(kept, shown.first, shown.runsOn ?: matchAcross(shown.line, wanted(query), shown.first, kept.length))
+        // Looked for in the whole of [line], where the kept part ends in it, and then moved with the text as [shownLine] moves it.
+        val shift = shown.first - line.first
+        return MatchedLine(kept, shown.first, shown.runsOn ?: matchAcross(line.line, wanted(query), line.first, kept.length - shift)?.plus(shift))
     }
 
     /**
      * The places in bold of [line], a line as a row keeps it, for the
      * search [query]: each match from its first on, and the match that
      * runs on past its end, to that end.
+     *
+     * The first match is where [line] says, and is not looked for again.
+     * A final sigma is lower-cased by the letters before it, and a row
+     * that shows a line from a little before its match can leave them
+     * out. The other matches are looked for in the whole of [line], so
+     * each letter is lower-cased as it is there.
      */
     fun boldIn(line: MatchedLine, query: String): List<IntRange> {
+        val text = line.line
+        val wanted = wanted(query)
+        if (wanted.isEmpty() || line.first >= text.length) return emptyList()
         val runsOn = line.runsOn
-        // Looked for in the whole line, so each letter is lower-cased as it is there: a final sigma looks at the letters before it.
-        val whole = rangesIn(line.line, wanted(query), from = line.first).filter { runsOn == null || it.first < runsOn }
-        return if (runsOn == null || runsOn >= line.line.length) whole else whole + listOf(runsOn..line.line.lastIndex)
+        if (runsOn == line.first) return listOf(line.first..text.lastIndex)
+        val lowered = Lowered(text)
+        val firstEnd = lowered.originalEnd(minOf(lowered.loweredIndex(line.first) + wanted.length, lowered.text.length) - 1)
+        val others = rangesIn(text, wanted, from = firstEnd).filter { runsOn == null || it.first < runsOn }
+        val runningOn = if (runsOn == null || runsOn >= text.length) emptyList() else listOf(runsOn..text.lastIndex)
+        return listOf(line.first until firstEnd) + others + runningOn
     }
 
     /** The places in bold of [text], a title or the name of a file, for the search [query]: every match. */

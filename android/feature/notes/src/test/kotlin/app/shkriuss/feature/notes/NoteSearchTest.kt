@@ -102,6 +102,15 @@ class NoteSearchTest {
         val long = "\u03c2 " + "b".repeat(999)
         val kept = NoteSearch.rowLine(checkNotNull(NoteSearch.match(note(body = "A\u03a3 " + "b".repeat(1_000)), emptyList(), long)?.line), long)
         assertEquals(listOf(1..999), NoteSearch.boldIn(kept, long))
+        // A row that shows a line from a little before its match can leave out the letter before the sigma: the match is in bold all the same.
+        val marks = "A" + "́".repeat(30) + "Σ"
+        val cut = NoteSearch.rowLine(checkNotNull(NoteSearch.match(note(body = marks), emptyList(), "ς")?.line), "ς")
+        assertEquals("…" + "́".repeat(12) + "Σ", cut.line)
+        assertEquals(listOf(13..13), NoteSearch.boldIn(cut, "ς"))
+        // And a match from that sigma that runs on past the 1,000 kept characters is kept as one.
+        val cutLong = NoteSearch.rowLine(checkNotNull(NoteSearch.match(note(body = "$marks " + "b".repeat(1_000)), emptyList(), long)?.line), long)
+        assertEquals(13, cutLong.runsOn)
+        assertEquals(listOf(13..999), NoteSearch.boldIn(cutLong, long))
     }
 
     @Test
