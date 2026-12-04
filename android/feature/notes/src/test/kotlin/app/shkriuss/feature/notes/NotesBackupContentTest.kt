@@ -12,6 +12,9 @@ import app.shkriuss.feature.notes.data.NoteEntity
 import java.io.File
 import java.io.InputStream
 import java.io.RandomAccessFile
+import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -43,7 +46,7 @@ class NotesBackupContentTest {
 
     private val clock = TestClock(THE_TIME)
     private val phones = mutableListOf<NotesPhone>()
-    private val document = TestDocuments.uri("notes-2026-11-24.shkbackup")
+    private val document = TestDocuments.uri(DOCUMENT_NAME)
 
     @Before
     fun aFilePickerWithAFolder() = pickerDocumentsIn(temporary.newFolder())
@@ -287,6 +290,18 @@ class NotesBackupContentTest {
     }
 
     @Test
+    fun aBackupStopsWhenTheFolderOfTheStreamsCannotBeListed() {
+        val phone = phone().also { it.giveKeys() }
+        phone.note("Trip", "Passport")
+        // Something that cannot be listed stands where the folder of the streams goes: the sweep cannot tell what is in it.
+        phone.store.folder.deleteRecursively()
+        phone.store.folder.writeBytes(ByteArray(1))
+
+        assertEquals(BackupStep.NotWiped, backUp(phone))
+        assertFalse("no backup is written", TestDocuments.file(DOCUMENT_NAME).exists())
+    }
+
+    @Test
     fun aRestoreRefusesABackupWhoseRecordsAndFilesDoNotFitAndNothingChanges() {
         val phone = phone().also { it.giveKeys() }
         val kept = phone.note("Kept")
@@ -343,7 +358,27 @@ class NotesBackupContentTest {
     @Test
     fun afterARestoreAFileOlderThanItsDeletedNoteGoesWithTheNotesTimeAndOneAsNewAsTheDeletionStays() {
         val phone = phone().also { it.giveKeys() }
-        // Another copy of Notes deleted the note after the ticket was added; the map has the very time of the deletion.
+        val deletedAt = backUpANoteDeletedAfterAFileWasAdded(phone)
+
+        assertEquals(BackupStep.Restored, restore(phone))
+
+        val files = phone.files().associateBy { it.record.id }
+        val ticket = files.getValue(TICKET)
+        assertEquals("the note's time, not the clock's", RecordFields(TICKET, THE_TIME, deletedAt, deletedAt), ticket.record)
+        assertTrue(NoteRules.isWiped(ticket))
+        assertFalse(phone.store.has(TICKET))
+        val map = files.getValue(MAP)
+        assertFalse("written with the note's time, it would lose the tie in sync: it stays as it came", map.record.isDeleted)
+        assertTrue(phone.store.has(MAP))
+        assertTrue("its note is deleted, so it shows nowhere", NoteRules.isWiped(checkNotNull(phone.notes().single())))
+    }
+
+    /**
+     * Writes, with the keys of [phone], a backup of another copy of Notes
+     * that deleted the note TRIP after its file TICKET was added. Its file
+     * MAP has the very time of the deletion. Returns that time.
+     */
+    private fun backUpANoteDeletedAfterAFileWasAdded(phone: NotesPhone): Long {
         val stream = ByteArray(StreamLength.of(2_400).toInt())
         val deletedAt = THE_TIME + 2
         writeBackup(
@@ -359,18 +394,45 @@ class NotesBackupContentTest {
             clock,
             document,
         )
+        return deletedAt
+    }
+
+    @Test
+    fun aFileThatCannotMoveInButGoesWithItsDeletedNoteEndsAsAnyRestore() {
+        val phone = phone().also { it.giveKeys() }
+        val deletedAt = backUpANoteDeletedAfterAFileWasAdded(phone)
+        // The ticket's rename fails. The sweep then deletes it with its note, so a second restore would bring nothing.
+        val inTheWay = phone.store.stream(TICKET).apply { mkdirs() }
+        File(inTheWay, "other").writeBytes(ByteArray(1))
 
         assertEquals(BackupStep.Restored, restore(phone))
 
         val files = phone.files().associateBy { it.record.id }
         val ticket = files.getValue(TICKET)
-        assertEquals("the note's time, not the clock's", RecordFields(TICKET, THE_TIME, deletedAt, deletedAt), ticket.record)
+        assertEquals(RecordFields(TICKET, THE_TIME, deletedAt, deletedAt), ticket.record)
         assertTrue(NoteRules.isWiped(ticket))
-        assertFalse(phone.store.has(TICKET))
-        val map = files.getValue(MAP)
-        assertFalse("written with the note's time, it would lose the tie in sync: it stays as it came", map.record.isDeleted)
-        assertTrue(phone.store.has(MAP))
-        assertTrue("its note is deleted, so it shows nowhere", NoteRules.isWiped(checkNotNull(phone.notes().single())))
+        assertTrue("the other file moved in", phone.store.isWhole(MAP, 2_400))
+    }
+
+    @Test
+    fun aRestoreThatCannotReadItsFilesAfterTheSweepStillSaysSomeAreLeft() {
+        val (first, second) = twoPhones()
+        val trip = first.note("Trip")
+        val (ticket) = first.add(trip, picked("ticket.jpg", 2_400))
+        backUp(first)
+        val inTheWay = second.store.stream(ticket.record.id).apply { mkdirs() }
+        File(inTheWay, "other").writeBytes(ByteArray(1))
+        // The streams are held, so the restore waits after its transaction, before the moves.
+        runBlocking { second.repository.streams.lock() }
+        val ending = CompletableFuture.supplyAsync { restore(second) }
+        eventually { second.notes().isNotEmpty() }
+        // From now on the files cannot be read: not by the sweep, and not when the restore asks which are still there.
+        second.database.refuseReadsOf("attachment")
+        second.repository.streams.unlock()
+
+        // Not "Nothing in Notes has changed": the notes are restored.
+        assertEquals(BackupStep.RestoredFilesLeft, ending.get(10, TimeUnit.SECONDS))
+        assertEquals(listOf("Trip"), second.notes().map { it.title })
     }
 
     @Test
@@ -394,6 +456,53 @@ class NotesBackupContentTest {
         val removed = files.getValue(photo.record.id)
         assertTrue("the newer removal stays", removed.record.isDeleted && NoteRules.isWiped(removed))
         assertFalse("its stream does not come back", second.store.has(photo.record.id))
+    }
+
+    @Test
+    fun aFileThatCannotMoveInIsNamedInTheEndingAndRestoringAgainBringsIt() {
+        val (first, second) = twoPhones()
+        val trip = first.note("Trip")
+        val (ticket, map) = first.add(trip, picked("ticket.jpg", 2_400), picked("map.pdf", 5_000))
+        backUp(first)
+        // A folder that is not empty stands where the ticket's stream goes on the second phone, so its rename fails.
+        val inTheWay = second.store.stream(ticket.record.id).apply { mkdirs() }
+        File(inTheWay, "other").writeBytes(ByteArray(1))
+
+        assertEquals(BackupStep.RestoredFilesLeft, restore(second))
+
+        assertEquals(listOf("Trip"), second.notes().map { it.title })
+        val files = second.files().associateBy { it.record.id }
+        assertEquals(FileState.NOT_ON_PHONE, second.stateOf(files.getValue(ticket.record.id)))
+        assertArrayEquals("the other file moved in", first.read(map), second.read(files.getValue(map.record.id)))
+
+        inTheWay.deleteRecursively()
+        assertEquals("restoring the same backup again brings it", BackupStep.Restored, restore(second))
+        assertArrayEquals(first.read(ticket), second.read(second.files().single { it.record.id == ticket.record.id }))
+    }
+
+    @Test
+    fun aRestoreWhoseListOfFilesCannotBeReadKeepsItsRecordsSweepsAndSaysSo() {
+        val (first, second) = twoPhones()
+        val trip = first.note("Trip")
+        first.add(trip, picked("ticket.jpg", 2_400))
+        backUp(first)
+        // A stream that no record names: the sweep after a restore removes it.
+        val stray = second.store.stream(UUID.randomUUID().toString()).apply {
+            parentFile?.mkdirs()
+            writeBytes(ByteArray(10))
+        }
+        // The streams are held, so the restore waits after its transaction, before the moves.
+        runBlocking { second.repository.streams.lock() }
+        val ending = CompletableFuture.supplyAsync { restore(second) }
+        eventually { second.notes().isNotEmpty() }
+        // Now the list of the staged streams can no longer be read.
+        second.stagingFolder.listFiles().orEmpty().forEach { it.deleteRecursively() }
+        second.repository.streams.unlock()
+
+        assertEquals(BackupStep.RestoredFilesLeft, ending.get(10, TimeUnit.SECONDS))
+        assertEquals(listOf("Trip"), second.notes().map { it.title })
+        assertEquals(FileState.NOT_ON_PHONE, second.stateOf(second.files().single()))
+        assertFalse("the sweep ran", stray.exists())
     }
 
     @Test
@@ -516,6 +625,9 @@ class NotesBackupContentTest {
         const val TRIP = "7c9e6679-7425-40de-944b-e07fc1f90ae7"
         const val TICKET = "0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff"
         const val MAP = "0f1e2d3c-4b5a-4978-8695-a4b3c2d1e100"
+
+        /** The name of the document of the test's backups. */
+        const val DOCUMENT_NAME = "notes-2026-11-24.shkbackup"
 
         /** A wrapped file key of 173 bytes, as `core/crypto` makes them. */
         val KEY: ByteArray = byteArrayOf(0x53, 0x48, 0x4B, 0x01, 0x04) + ByteArray(168) { (it + 1).toByte() }

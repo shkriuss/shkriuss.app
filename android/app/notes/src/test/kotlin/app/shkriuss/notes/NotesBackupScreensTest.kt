@@ -329,10 +329,10 @@ class NotesBackupScreensTest {
 
     @Test
     fun cancelAtTheQuestionClosesItAndRestoresNothing() {
-        val trip = seed { addNote("Trip", "Passport") }
+        seed { addNote("Trip", "Passport") }
         writeABackup()
-        // A note deleted after the backup: a restore would leave it deleted, and so does Cancel.
-        seed { wipe(checkNotNull(deleteNote(trip))) }
+        // As a new phone: the backup holds a note that this one does not have, so a restore would bring it.
+        (testApp as UnlockedNotesApp).startOnAPhoneWithNoData()
         openSettings()
 
         pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT)
@@ -340,8 +340,14 @@ class NotesBackupScreensTest {
         compose.tap(R.string.notes_cancel)
 
         assertNotShown(words(R.string.notes_restore_question_title))
-        assertNotShown(words(R.string.notes_restored_title))
-        assertEquals(emptyList<String>(), storedNotes().map { it.title })
+        // A restore would take a moment: nothing comes for a second.
+        val end = System.currentTimeMillis() + 1_000
+        while (System.currentTimeMillis() < end) {
+            compose.waitForIdle()
+            assertNotShown(words(R.string.notes_restored_title))
+            assertEquals(emptyList<String>(), storedNotes().map { it.title })
+            Thread.sleep(50)
+        }
     }
 
     @Test

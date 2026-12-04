@@ -880,6 +880,26 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         captureWindows("BackupRestored")
     }
 
+    /** A folder that is not empty stands where the stream of one file goes, so it cannot move in. */
+    @Test
+    fun theDialogWhenABackupIsRestoredWithoutSomeFiles() {
+        pickerDocuments()
+        val trip = seedNotes()
+        start()
+        compose.addFiles(trip, BytesPick("plan.pdf", "application/pdf", ByteArray(PDF_BYTES)))
+        val backup = writeABackup()
+        val inTheWay = testApp.test.services.repository.store.stream(storedFiles().single().id)
+        inTheWay.delete()
+        inTheWay.mkdirs()
+        File(inTheWay, "other").writeBytes(ByteArray(1))
+        compose.tap(R.string.notes_settings)
+        compose.waitForSettings()
+        pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.tap(R.string.notes_restore)
+        compose.waitForText(words(R.string.notes_restored_title))
+        captureWindows("BackupRestoredFilesLeft")
+    }
+
     @Test
     fun theAnswerForAFileThatIsNoBackup() {
         pickerDocuments()

@@ -203,7 +203,9 @@ Restore a backup:
 1. In **Settings**, tap **Restore a backup**, and pick the file.
 2. Notes checks the whole file first. It asks "Restore this backup?",
    with when it was made and how many notes and files it holds.
-3. Tap **Restore**, or **Cancel** to change nothing.
+3. Tap **Restore**, or **Cancel** to change nothing. If some files
+   could not be moved in, Notes says so after "Backup restored":
+   restore the same backup again to bring them.
 
 For every note and every file, the newest edit stays. A restore cannot
 undo a deletion or an edit you made after the backup. A note you

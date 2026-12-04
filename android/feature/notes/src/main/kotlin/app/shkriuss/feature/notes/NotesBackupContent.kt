@@ -1,5 +1,6 @@
 package app.shkriuss.feature.notes
 
+import android.database.SQLException
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.backup.BackupContent
@@ -55,7 +56,10 @@ import kotlinx.coroutines.sync.withLock
  * back and nothing changes. After it, the streams move in, and
  * [afterRestore] runs the sweep of every start: deleted records are wiped,
  * the files of deleted and wiped notes go with their note's time, and
- * streams that no record needs go (spec, "After a restore").
+ * streams that no record needs go (spec, "After a restore"). If the
+ * stream of a file did not move in, the sweep still runs, and then
+ * [restore] throws [FilesNotMovedInException] if that file is still not
+ * deleted: a file that the sweep deleted with its note needs no stream.
  */
 class NotesBackupContent(
     private val database: NotesDatabase,
@@ -113,8 +117,22 @@ class NotesBackupContent(
     override suspend fun restore(from: CheckedBackup) {
         if (from.dataVersion != DATA_VERSION) throw UnreadableBackupException("data version ${from.dataVersion}")
         val moveIn = database.withWriteTransaction { takeRecords(from) }
-        moveStreamsIn(from, moveIn)
+        val notMovedIn = moveStreamsIn(from, moveIn)
         afterRestore()
+        // A file that the sweep deleted with its note needs no stream, and a second restore would bring none.
+        if (notMovedIn.any { needsItsStream(it) }) throw FilesNotMovedInException()
+    }
+
+    /**
+     * True if the file [id] is not deleted after the sweep, so that
+     * restoring the same backup again brings its stream. A read that fails
+     * counts as true: the restore did change Notes, so its ending must
+     * not say that nothing changed, and a second restore does no harm.
+     */
+    private suspend fun needsItsStream(id: String): Boolean = try {
+        database.attachments().find(id)?.record?.isDeleted == false
+    } catch (_: SQLException) {
+        true
     }
 
     /** What a restore knows of one file of the backup, to check its File entry. */
@@ -167,22 +185,29 @@ class NotesBackupContent(
     /**
      * Moves in, by a rename, each stream of [moveIn] that is not whole on
      * the phone: none there, or one of another length, which the staged one
-     * replaces (spec, "After a restore", point 1). A rename that fails
-     * leaves that file as a stop would: it shows "Not on this phone", and
-     * restoring the same backup again brings it.
+     * replaces (spec, "After a restore", point 1). A rename that fails, or
+     * a list of the staged streams that cannot be read, leaves those files
+     * as a stop would: they show "Not on this phone", and restoring the
+     * same backup again brings them. Returns the `id`s of the files of
+     * [moveIn] that are not whole on the phone at the end.
      */
-    private suspend fun moveStreamsIn(from: CheckedBackup, moveIn: Map<String, Long>) {
-        if (moveIn.isEmpty()) return
-        repository.streams.withLock {
-            from.forEachFile { file: CheckedFile ->
-                val size = moveIn[file.id] ?: return@forEachFile
-                if (store.isWhole(file.id, size)) return@forEachFile
-                try {
-                    store.moveIn(file.id, file::moveTo)
-                } catch (_: IOException) {
-                    // As a stop between the transaction and the moves: the record is there, its stream is not yet.
+    private suspend fun moveStreamsIn(from: CheckedBackup, moveIn: Map<String, Long>): Set<String> {
+        if (moveIn.isEmpty()) return emptySet()
+        return repository.streams.withLock {
+            try {
+                from.forEachFile { file: CheckedFile ->
+                    val size = moveIn[file.id] ?: return@forEachFile
+                    if (store.isWhole(file.id, size)) return@forEachFile
+                    try {
+                        store.moveIn(file.id, file::moveTo)
+                    } catch (_: IOException) {
+                        // As a stop between the transaction and the moves: the record is there, its stream is not yet.
+                    }
                 }
+            } catch (_: IOException) {
+                // The list of the staged streams could not be read: those it did not reach stay out, as after a stop.
             }
+            moveIn.filterNot { (id, size) -> store.isWhole(id, size) }.keys
         }
     }
 
@@ -205,6 +230,16 @@ class NotesBackupContent(
  * what was wrong, never what a record holds.
  */
 class UnreadableBackupException(reason: String) : Exception("Notes cannot read this backup: $reason")
+
+/**
+ * Thrown by [NotesBackupContent.restore] at its end when the streams of
+ * some files that are not deleted did not move in. The restore is done:
+ * its records are taken and the sweep has run. Those files show "Not on this phone", and restoring the same
+ * backup again brings them (docs/apps/notes/spec.md, "A write fails").
+ * It is no [IOException], so it is never taken for a read that failed
+ * and changed nothing.
+ */
+class FilesNotMovedInException : Exception("Some files of the restore did not move in")
 
 /**
  * Thrown by [NotesBackupContent.list] when a deleted record still holds

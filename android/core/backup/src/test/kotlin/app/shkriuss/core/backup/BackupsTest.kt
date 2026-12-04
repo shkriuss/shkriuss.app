@@ -6,6 +6,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.database.Cursor
+import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
@@ -236,25 +237,48 @@ class BackupsTest {
     }
 
     @Test
-    fun aProviderThatRefusesWithASecurityExceptionIsAFailedReadOrWrite() = runBlocking {
+    fun aProviderThatThrowsIsAFailedReadOrWrite() = runBlocking {
         app.add(record(1))
         val picked = document("my-private-name.shkbackup")
         backups.export(picked)
         val summary = (backups.check(picked) as CheckResult.Good).backup
-        TestDocuments.refusal = SecurityException("Permission Denial: reading content://$AUTHORITY/my-private-name.shkbackup")
-
-        val failures = listOf(
-            runCatching { backups.check(picked) }.exceptionOrNull(),
-            runCatching { backups.restore(picked, summary) }.exceptionOrNull(),
-            runCatching { backups.export(picked) }.exceptionOrNull(),
+        val refusals = listOf(
+            // A grant that was taken back.
+            SecurityException("Permission Denial: reading content://$AUTHORITY/my-private-name.shkbackup"),
+            // A provider that no longer knows the address.
+            IllegalArgumentException("Unknown URI content://$AUTHORITY/my-private-name.shkbackup"),
         )
 
-        failures.forEach { failed ->
-            assertTrue("$failed", failed is IOException)
-            assertFalse("no URI, so no file name, in the message", failed?.message.orEmpty().contains("my-private-name"))
+        for (refusal in refusals) {
+            TestDocuments.refusal = refusal
+            val failures = listOf(
+                runCatching { backups.check(picked) }.exceptionOrNull(),
+                runCatching { backups.restore(picked, summary) }.exceptionOrNull(),
+                runCatching { backups.export(picked) }.exceptionOrNull(),
+            )
+
+            failures.forEach { failed ->
+                assertTrue("${refusal.javaClass.simpleName}: $failed", failed is IOException)
+                assertFalse("no URI, so no file name, in the message", failed?.message.orEmpty().contains("my-private-name"))
+            }
         }
         assertEquals(0, app.restores)
         assertEquals("a document that could not be opened is not deleted", emptyList<Uri>(), TestDocuments.deleteAsked)
+    }
+
+    @Test
+    fun aDatabaseThatFailsWhileABackupIsWrittenIsAFailedWrite() = runBlocking {
+        app.add(record(1))
+        app.failure = SQLiteException("disk I/O error")
+        val picked = document("failed.shkbackup")
+
+        val thrown = runCatching { backups.export(picked) }.exceptionOrNull()
+
+        // Each app answers a failed write, and only that: an SQLException would end it.
+        assertTrue("$thrown", thrown is IOException)
+        assertEquals(emptyList<Uri>(), TestDocuments.deleteAsked)
+        assertTrue("The unfinished file stays", fileOf("failed.shkbackup").exists())
+        assertTrue("It is never taken for a backup", backups.check(picked) is CheckResult.Refused)
     }
 
     @Test
@@ -394,8 +418,8 @@ class BackupsTest {
             /** True to refuse every open for writing, as a place that cannot be written now does. */
             var refuseWriting = false
 
-            /** A refusal to throw at every open, as a provider whose grant was taken back does. */
-            var refusal: SecurityException? = null
+            /** A refusal to throw at every open, as a provider whose grant was taken back, or that does not know the address, does. */
+            var refusal: RuntimeException? = null
 
             /** Runs each time a document is opened for writing. */
             var onWrite: (() -> Unit)? = null

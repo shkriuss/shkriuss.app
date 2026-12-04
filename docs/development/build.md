@@ -391,7 +391,7 @@ second build must write the same mapping file, or the release stops. See
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
-- `core/backup` has 11 test classes with 85 tests. They are the items of
+- `core/backup` has 11 test classes with 86 tests. They are the items of
   "What the tests must cover" in
   [backup-format.md](../architecture/backup-format.md#what-the-tests-must-cover).
   - They use real keys: `SoftwareKeysApp` from the
@@ -423,8 +423,10 @@ second build must write the same mapping file, or the release stops. See
     behind a small content provider of the test. It checks that a
     document is opened in the mode that cuts off old content, that a
     failed backup stays where the user picked it, also when the keys stop
-    working after it was opened, and that nothing logs its name, that
-    only `content:` URIs are taken, that
+    working after it was opened, and that nothing logs its name, that a
+    provider that throws and a database that fails while a backup is
+    written are a failed read or write, with no file name in the
+    message, that only `content:` URIs are taken, that
     the result of the picker is taken only as a document of another
     app, and the two intents of the system file picker. It also checks
     that a check and a restore tell how much of the document they have
@@ -841,7 +843,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 16 test classes with 299 tests: the limits of every
+- `feature/notes` has 16 test classes with 304 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -896,8 +898,12 @@ second build must write the same mapping file, or the release stops. See
   - `NotesBackupContentTest` checks the bytes of the spec's example and
     of the wiped forms, every limit and rule that a restore refuses, a
     whole backup that comes back on another phone byte for byte, the
-    files that are left out, the wipe before a backup, which streams
-    move in after a restore, a wiped note that a later edit of another
+    files that are left out, the wipe before a backup and a backup that
+    stops when the folder of the streams cannot be listed, which streams
+    move in after a restore, a stream that cannot move in, also of a
+    file that the sweep then deletes with its note, a list of the staged
+    streams that cannot be read and a read of the files that fails after
+    the sweep, a wiped note that a later edit of another
     copy brings back, more files of one note than an add allows, more
     notes and more file records than a backup reads at a time, the
     progress of a backup and a restore, that what a stopped restore

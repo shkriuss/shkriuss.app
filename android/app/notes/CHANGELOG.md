@@ -88,6 +88,20 @@ again with search. Its specification is
 - A note you leave empty is no longer deleted when it closes if a file
   was ever added to it: it stays as "Empty note", because with sync its
   files may still be on their way from another phone.
+- If the storage app that holds a backup file fails in a way it should
+  not while Notes opens the file, Notes now says "The backup could not be
+  written" or "The file could not be read". Before, Notes stopped, and
+  the phone's log could hold the file's name.
+- If Notes cannot read its own data while it makes a backup, it now
+  says "The backup could not be written". Before, Notes stopped.
+- If some files cannot be moved in after a restore, Notes now says
+  "Backup restored" with "Some files could not be moved in. Restore the
+  same backup again to bring them.", and still wipes what is deleted,
+  as after every restore. Before, it said nothing about those files, or
+  said "Nothing in Notes has changed" though the notes were restored.
+- If Notes cannot list the folder of its files, it no longer makes a
+  backup, as when it cannot remove a file that is no longer needed.
+  Before, it went on as if the folder were empty.
 
 ## 1.0.0 (2026-11-26)
 

@@ -217,6 +217,7 @@
     <string name="notes_restore">Restore</string>
     <string name="notes_restored_title">Backup restored</string>
     <string name="notes_restored_text">For every record, the newest edit stays.</string>
+    <string name="notes_restored_files_left_text">Some files could not be moved in. Restore the same backup again to bring them.</string>
     <!-- When Notes does not take a file: the answers of docs/user/backup.md. In each case nothing has changed. -->
     <string name="notes_refused_not_a_backup_title">Not a backup</string>
     <string name="notes_refused_not_a_backup_text">The file is something else, for example a photo. Pick the backup file. Nothing in Notes has changed.</string>
