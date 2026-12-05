@@ -7,6 +7,15 @@ specification is
 
 ## Unreleased
 
+- A change you make to a task while a restore is ending, or one that
+  sync brings or an alarm makes then, now waits for the restore and
+  then counts. Before, the restore could write over its reminder: its
+  snooze ended and its notification went.
+- If Tasks cannot save an **Undo**, the next reminder of a repeating
+  task now still comes. Before, it could show nothing.
+- A snooze, or an **Undo**, made while sync brings a change of the same
+  task from another phone, now stays. Before, the end of that sync could
+  reset it.
 - **Delete list** now deletes only the tasks its question counted. A
   task that sync brings into the list while Tasks asks stays, and shows
   in Inbox. Before, it was deleted with the list.

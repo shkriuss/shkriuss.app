@@ -109,7 +109,7 @@ class TasksServices(
             crypto.backups,
             APP_NAME,
             // After a restore, the tasks it took count from that moment, and the notifications follow.
-            TasksBackupContent(database, clock, ids, afterRestore = repository::afterRestore),
+            TasksBackupContent(database, clock, ids) { write -> repository.restore(write = write) },
             // In the no-backup files folder, next to the keys, and not in the cache folder, which Android may empty
             // at any time (docs/architecture/backup-format.md, "Staging").
             File(context.noBackupFilesDir, STAGING_FOLDER),
@@ -129,7 +129,9 @@ class TasksServices(
      * fetch the entries and the notifications follow what came
      * (docs/apps/tasks/spec.md, "Every phone reminds").
      */
-    private val syncContent = TasksSyncContent(database, clock, ids) { taken, written -> repository.afterSync(taken, written = written) }
+    private val syncContent = TasksSyncContent(database, clock, ids) { taken, stillKept, written ->
+        repository.afterSync(taken, stillKept = stillKept, written = written)
+    }
 
     private val syncClient = SyncClient(
         database,

@@ -31,17 +31,18 @@ import java.util.UUID
  * read. Then the transaction rolls back and nothing changes.
  *
  * The phone-only entries are no part of it. After a restore, each task it
- * took counts from that moment (spec, "Backup contents", point 3): once
- * the transaction is written, [afterRestore] gets every task it took, as
- * it wrote it, and `TasksRepository.afterRestore` does the rest without a
- * read of the database. A record the phone has with the same `updatedAt`,
+ * took counts from that moment (spec, "Backup contents", point 3): the
+ * transaction runs inside [restoring], which `TasksRepository.restore`
+ * is, and gives it every task it took, as it wrote it. The repository
+ * does the rest without a read of the database, in the same turn of the
+ * lock of the entries. A record the phone has with the same `updatedAt`,
  * or a later one, is not taken, so it stays as it is.
  */
 class TasksBackupContent(
     private val database: TasksDatabase,
     clock: Clock,
     ids: IdSource,
-    private val afterRestore: suspend (taken: List<TaskEntity>) -> Unit = {},
+    private val restoring: suspend (write: suspend () -> List<TaskEntity>) -> Unit = { it() },
 ) : BackupContent {
     // takeFromBackup keeps the record fields it is given; the clock and the ID source are never used for it.
     private val lists = RecordWriter(database, database.lists(), clock, ids)
@@ -62,6 +63,11 @@ class TasksBackupContent(
     override suspend fun restore(from: CheckedBackup) {
         if (from.dataVersion != DATA_VERSION) throw UnreadableBackupException("data version ${from.dataVersion}")
         if (from.fileCount != 0L) throw UnreadableBackupException("the backup holds files")
+        restoring { takeAll(from) }
+    }
+
+    /** The restore's transaction. Returns every task it took, as it wrote it. */
+    private suspend fun takeAll(from: CheckedBackup): List<TaskEntity> {
         val taken = mutableListOf<TaskEntity>()
         val seen = mapOf(TaskListEntity.TABLE to mutableSetOf<String>(), TaskEntity.TABLE to mutableSetOf())
         database.withWriteTransaction {
@@ -79,7 +85,7 @@ class TasksBackupContent(
             }
             from.forEachFile { throw UnreadableBackupException("the backup holds files") }
         }
-        afterRestore(taken)
+        return taken
     }
 
     /** Tasks' data version. */
