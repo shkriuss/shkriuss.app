@@ -32,8 +32,10 @@ you pick.
    people who make the apps, and not the place where the file is stored.
    An app that already holds the keys of your recovery key on this
    phone opens it without the words. On a new phone, or after the app's
-   storage was cleared, only the 24 words open it. If you lose the words
-   and the phone, the backup is lost too
+   storage was cleared, the app needs the 24 words, or its keys from
+   another app of the suite that keeps your recovery key on that phone
+   ([Get the keys from another app](recovery-key.md#get-the-keys-from-another-app)).
+   If you lose the words and the phone, the backup is lost too
    ([Recovery key](recovery-key.md#what-it-is)).
 4. Inside are the app's records and its files. Records you deleted are
    inside too, marked as deleted, so that a restore does not bring them
@@ -106,7 +108,7 @@ and read what the app says. If it asks "Restore this backup?", the file
 is whole and your recovery key opens it. Tap **Cancel**, and nothing
 changes. The app looks at each record only when you tap **Restore**.
 So a whole file can still be refused then, with "The app cannot read
-this backup", for example a backup from a newer version of the app.
+this backup".
 
 ## Restore a backup
 

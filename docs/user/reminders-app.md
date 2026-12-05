@@ -352,7 +352,10 @@ too, marked as deleted.
 
 To delete everything: in Android's Settings, open **Apps**, then
 **Reminders**, **Storage**, and tap **Clear storage**. That also deletes
-Reminders' keys. A backup then opens only with your 24 words.
+Reminders' keys. A backup then opens only with your 24 words, or
+after another app that keeps your recovery key on this phone gives
+Reminders its keys
+([Get the keys from another app](recovery-key.md#get-the-keys-from-another-app)).
 
 With sync on, your reminders, deleted ones too, also stay on your
 server and on your other phones. Deleting them on another phone keeps

@@ -353,11 +353,15 @@ still holds it. Delete such a backup where you put it.
 
 To delete everything: in Android's Settings, open **Apps**, then
 **Notes**, **Storage**, and tap **Clear storage**. That also deletes
-Notes' keys. A backup then opens only with your 24 words.
+Notes' keys. A backup then opens only with your 24 words, or
+after another app that keeps your recovery key on this phone gives
+Notes its keys
+([Get the keys from another app](recovery-key.md#get-the-keys-from-another-app)).
 
 With sync on, your notes and files also stay on your server and on your
-other phones. A note deleted on another phone is cleared there, and on
-the server, when its **Undo** ends; a mark that it was deleted stays.
+other phones. A note deleted on another phone is cleared there when its
+**Undo** ends, and on the server once that phone has synced again; a
+mark that it was deleted stays.
 To delete them everywhere:
 
 1. Close the server from the Sync app.

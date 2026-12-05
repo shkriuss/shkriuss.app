@@ -408,7 +408,10 @@ after the deletion hold them too, marked as deleted.
 
 To delete everything: in Android's Settings, open **Apps**, then
 **Tasks**, **Storage**, and tap **Clear storage**. That also deletes
-Tasks' keys. A backup then opens only with your 24 words.
+Tasks' keys. A backup then opens only with your 24 words, or
+after another app that keeps your recovery key on this phone gives
+Tasks its keys
+([Get the keys from another app](recovery-key.md#get-the-keys-from-another-app)).
 
 With sync on, your lists and tasks, deleted ones too, also stay on your
 server and on your other phones. Deleting them on another phone keeps
