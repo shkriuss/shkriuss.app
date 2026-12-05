@@ -187,6 +187,9 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(DesignR.string.shk_more_options)
         compose.tap(R.string.notes_delete_note)
         compose.waitForText(words(R.string.notes_note_deleted))
+        // The message can show before the note closes and before the list drops it.
+        compose.waitForGone(IS_EDITABLE and hasText("Shopping"))
+        compose.waitForGone(rowMatcher("Shopping"))
         compose.waitForIdle()
         captureWindows("NoteDeletedSnackbar")
     }
