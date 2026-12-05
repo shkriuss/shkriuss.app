@@ -217,6 +217,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         openNote("Trip")
         compose.runAction(rowMatcher("plan.pdf"), words(R.string.notes_remove))
         compose.waitForText(words(R.string.notes_file_removed))
+        // The message can show before the file leaves the list.
+        compose.waitForGone(rowMatcher("plan.pdf"))
         captureWindows("FileRemovedSnackbar")
     }
 

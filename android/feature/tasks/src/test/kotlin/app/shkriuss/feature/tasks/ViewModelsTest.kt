@@ -563,7 +563,9 @@ class ViewModelsTest {
         model.onDateChange(day(1))
         model.onRepeatChange(Repeat.WEEKLY)
 
-        assertEquals("Tuesday, the day of the new date", Weekdays.of(DayOfWeek.TUESDAY), model.openForm { it.repeat == Repeat.WEEKLY }.weekdays)
+        // The form as the task opened is weekly too, so wait for the new date as well.
+        val weekly = model.openForm { it.repeat == Repeat.WEEKLY && it.date == day(1) }
+        assertEquals("Tuesday, the day of the new date", Weekdays.of(DayOfWeek.TUESDAY), weekly.weekdays)
         model.save()
         model.state.await { it.form == null }
         val saved = tasksBecome { it.single().due?.day != MONDAY }.single()
