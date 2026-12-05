@@ -369,7 +369,8 @@ To delete them everywhere:
 2. In your Cloudflare account, delete the server's Worker, its
    database and its bucket ([Privacy](privacy.md#sync-later), point 6).
 3. On each phone, clear Notes' storage as above.
-4. Delete the backup files you made, where you put them.
+4. Delete the backup files you made and the copies you saved with
+   **Save a copy**, where you put them.
 
 ## Known problems
 
