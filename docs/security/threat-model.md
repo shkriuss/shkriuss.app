@@ -1387,11 +1387,16 @@ Status: **Met for what is built.**
   `core/sync-client`, which answers only the Sync app. The handover
   screen, the status provider and every courier provider have no
   permission. They check the caller's certificate first, take the
-  asking app's name only from Android, and read nothing from the
-  request but its version and mode, or its call's name and version,
-  after the check and inside a catch
+  asking app's name only from Android, and read the request only after
+  the check and inside a catch
   ([ADR 0041](../adr/0041-the-handover-between-apps.md),
   [sync-protocol.md](../architecture/sync-protocol.md#no-permission-of-our-own)).
+  The handover screen, the status provider and Sync's courier provider
+  read nothing from it but its version and mode, or its call's name and
+  version. A data app's courier provider also reads its call's
+  arguments, the server's answer to a batch, and the page or the stream
+  in its pipe, each checked against its layout and limits
+  ([sync-protocol.md](../architecture/sync-protocol.md#the-courier-interface)).
   Sync's job service asks for `BIND_JOB_SERVICE`. Of the intent
   that starts the launcher screen, only Reminders and Tasks read
   anything: its identifier, the ID of a reminder or of a task. Receivers are not exported
