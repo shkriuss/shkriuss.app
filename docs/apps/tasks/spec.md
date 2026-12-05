@@ -229,7 +229,9 @@ Rules:
    is, so the task goes back if the list comes back. Only a restore, or
    [sync](#what-syncs), can make such a task: deleting a list deletes
    its tasks.
-3. Deleted records keep their content, as every record does.
+3. Deleted records keep their content: Tasks does not clear the
+   content of a deleted record. Whether an app does is decided for each
+   app ([ADR 0042](../../adr/0042-wiping-the-content-of-deleted-records.md)).
 
 ### On this phone only
 

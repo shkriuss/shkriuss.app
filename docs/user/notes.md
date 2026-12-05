@@ -192,9 +192,12 @@ Make a backup:
 - Before a backup, Notes deletes for good what is still deleted, so a
   backup never holds a deleted note. If it cannot, no backup is made:
   "Notes could not finish deleting some notes first. Try again."
-- A file that is not on this phone or is damaged is left out of the
-  backup. The note keeps it, and the dialog says how many files are not
-  in the backup.
+- A file that is not on this phone, or whose stored copy has the wrong
+  length, is left out of the backup. The note keeps it, and the dialog
+  says how many files are not in the backup. A file damaged in another
+  way goes into the backup as it is, and stays damaged after a restore:
+  Notes finds that only when it opens the file. Keep the original of a
+  file you need.
 - A backup holds all your files, so it is about as large as they are:
   1 GB of files makes a backup of about 1 GB. Writing and checking it
   takes a while. Keep Notes open until it is done. If Android stops
@@ -351,6 +354,17 @@ still holds it. Delete such a backup where you put it.
 To delete everything: in Android's Settings, open **Apps**, then
 **Notes**, **Storage**, and tap **Clear storage**. That also deletes
 Notes' keys. A backup then opens only with your 24 words.
+
+With sync on, your notes and files also stay on your server and on your
+other phones. A note deleted on another phone is cleared there, and on
+the server, when its **Undo** ends; a mark that it was deleted stays.
+To delete them everywhere:
+
+1. Close the server from the Sync app.
+2. In your Cloudflare account, delete the server's Worker, its
+   database and its bucket ([Privacy](privacy.md#sync-later), point 6).
+3. On each phone, clear Notes' storage as above.
+4. Delete the backup files you made, where you put them.
 
 ## Known problems
 

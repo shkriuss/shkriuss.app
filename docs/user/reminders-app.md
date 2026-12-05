@@ -352,10 +352,18 @@ too, marked as deleted.
 
 To delete everything: in Android's Settings, open **Apps**, then
 **Reminders**, **Storage**, and tap **Clear storage**. That also deletes
-Reminders' keys. A backup then opens only with your 24 words. With sync
-on, your reminders, deleted ones too, stay on your server and on your
-other phones. Delete them there, or close the server from the Sync app
-([Privacy](privacy.md#sync-later), point 6).
+Reminders' keys. A backup then opens only with your 24 words.
+
+With sync on, your reminders, deleted ones too, also stay on your
+server and on your other phones. Deleting them on another phone keeps
+them there, and on the server, as deleted, with their titles.
+To delete them everywhere:
+
+1. Close the server from the Sync app.
+2. In your Cloudflare account, delete the server's Worker, its
+   database and its bucket ([Privacy](privacy.md#sync-later), point 6).
+3. On each phone, clear Reminders' storage as above.
+4. Delete the backup files you made, where you put them.
 
 ## Known problems
 

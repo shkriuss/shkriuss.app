@@ -176,7 +176,6 @@
     <string name="reminders_licences_intro">Reminders contains these parts made by others. Tap one to read its notice and its licence.</string>
     <string name="reminders_choose_a_part">Choose a part.</string>
     <string name="reminders_licence_notice">Notice</string>
-    <string name="reminders_licence_text">Licence</string>
 
     <!-- The line at the top of Upcoming while a reminder is upcoming and notifications cannot show, and its button. -->
     <string name="reminders_line_not_asked">Reminders may not show notifications yet.</string>
