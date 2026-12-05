@@ -249,13 +249,31 @@ class NoteViewModel(
         // Each time the keys may be used again, the states are read again: read while locked, every file would seem unusable.
         // Once they may not, a read that runs stops after the file it reads: the null cancels it, and no read of another file starts.
         combine(repository.filesOf(noteId), checkAgain, fileKeysUsable, reader.streamsMovedIn) { files, _, usable, _ -> files.takeIf { usable } }
-            .mapLatest { files -> files?.map { FileRowState(it, reader.stateOf(it)) } }
+            .mapLatest { files -> files?.let { readStates(it) } }
             .filterNotNull()
             .catch { error ->
                 // The files cannot be read: the note shows "Could not open your notes." rather than no files.
                 if (error is SQLException) shown.update { it.copy(failed = true) } else throw error
             }
             .collect { rows -> shown.update { it.copy(files = rows, filesLoaded = true) } }
+    }
+
+    /**
+     * The state of each of [files]. The flow that started this read may not
+     * have heard yet that the gate closed, for example when a stream that
+     * sync moved in reached it first. So before each file the read waits
+     * until the gate is open, by its present value: no read starts while it
+     * is closed. When the flow hears that it closed, its null ends the wait.
+     * If the gate opens again before the flow heard it close, the flow
+     * sends nothing new, so the read goes on then, and the rows come right.
+     */
+    private suspend fun readStates(files: List<NoteFile>): List<FileRowState> {
+        val rows = ArrayList<FileRowState>(files.size)
+        for (file in files) {
+            fileKeysUsable.first { it }
+            rows += FileRowState(file, reader.stateOf(file))
+        }
+        return rows
     }
 
     /** Reads the state of each file again, as when Notes comes back from a screen of `core/security`. */

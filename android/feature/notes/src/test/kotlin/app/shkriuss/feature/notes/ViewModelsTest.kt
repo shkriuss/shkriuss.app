@@ -26,7 +26,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
@@ -1488,6 +1490,33 @@ class ViewModelsTest {
         reader.streamMovedIn(file.file.id)
         stays { note.state.value.files.single().state == FileState.READY }
         gate.value = true
+        note.state.await { it.files.single().state == FileState.NOT_ON_PHONE }
+    }
+
+    @Test
+    fun aReadThatAMoveWouldStartAfterTheGateClosedWaitsUntilItOpens() {
+        val id = phone.note("Trip", "")
+        val adding = open(id)
+        adding.state.await { !it.loading }
+        adding.addFiles(listOf(TestPick()))
+        adding.state.await { it.files.size == 1 }
+        // A gate as the app's: the one long collection hears a change a moment after it, a new collection gets the value now.
+        val gateHeard = MutableStateFlow(true)
+        val gateNow = MutableStateFlow(true)
+        val collections = AtomicInteger()
+        val gate = flow { emitAll(if (collections.getAndIncrement() == 0) gateHeard else gateNow) }
+
+        val note = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, gate) { elapsed }
+
+        val file = note.state.await { it.filesLoaded }.files.single()
+        assertEquals(FileState.READY, file.state)
+        // The gate closes. Before the note hears it, sync moves in a new stream: the read that the move would start does not start.
+        gateNow.value = false
+        assertTrue(phone.store.stream(file.file.id).delete())
+        reader.streamMovedIn(file.file.id)
+        stays { note.state.value.files.single().state == FileState.READY }
+        // The gate opens again, and the note never heard it close: the read starts now, with nothing else to start it.
+        gateNow.value = true
         note.state.await { it.files.single().state == FileState.NOT_ON_PHONE }
     }
 
