@@ -106,8 +106,9 @@ make it. You do not have to ask for the check.
 To check an older backup file: tap **Restore a backup**, pick the file,
 and read what the app says. If it asks "Restore this backup?", the file
 is whole and your recovery key opens it. Tap **Cancel**, and nothing
-changes. The app looks at each record only when you tap **Restore**.
-So a whole file can still be refused then, with "The app cannot read
+changes. The app reads every record for the question, but checks what
+each one holds only when you tap **Restore**. So a whole file can still
+be refused then, with "The app cannot read
 this backup".
 
 ## Restore a backup
