@@ -120,6 +120,8 @@ on your phone, with no account and no network.
    due day.
 6. **Delete list** asks "Delete the list Home?", "This deletes 12
    tasks." (or "The list is empty."), with **Delete** and **Cancel**.
+   It deletes the list and the tasks it counted: a task that sync
+   brought into the list while it asked stays, and shows in Inbox.
    The list closes. A snackbar, "List deleted", with **Undo**.
 7. **Delete done tasks** asks "Delete 12 done tasks?", with **Delete**
    and **Cancel**. A snackbar, "12 tasks deleted", with **Undo**.

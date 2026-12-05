@@ -19,6 +19,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
+/** **Delete list** as its question asks it on the screen: the list, and every task it shows now, open and done. */
+internal suspend fun TasksRepository.deleteListWithItsTasks(id: String): Undo? =
+    deleteList(id, liveTasks().filter { it.listId == id }.map { it.id })
+
 /** The zone of the spec's examples: Tbilisi, UTC+4, with no summer time. */
 internal val TBILISI: ZoneId = ZoneId.of("Asia/Tbilisi")
 

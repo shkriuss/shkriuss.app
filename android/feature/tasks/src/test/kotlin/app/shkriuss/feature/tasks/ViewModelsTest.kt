@@ -433,7 +433,9 @@ class ViewModelsTest {
         model.state.await { it.open.size == 2 }
 
         model.askDeleteList()
-        assertEquals(ListQuestion.DeleteList(home, 2), model.state.await { it.question != null }.question)
+        val asked = model.state.await { it.question != null }.question as ListQuestion.DeleteList
+        assertEquals(home, asked.list)
+        assertEquals(2, asked.taskCount)
         model.confirmDelete()
 
         val closed = model.state.await { it.snackbar != null }
@@ -444,6 +446,29 @@ class ViewModelsTest {
         model.undo(checkNotNull(closed.snackbar))
         assertEquals(2, tasksBecome { it.size == 2 }.size)
         assertNull("the list stays closed", model.state.value.listId)
+    }
+
+    @Test
+    fun aTaskThatComesAfterTheDeleteListQuestionStaysAndShowsInInbox() {
+        val home = addList("Home")
+        val dishes = add("Dishes", listId = home.id)
+        val model = list()
+        model.open(home.id)
+        model.state.await { it.open.size == 1 }
+        model.askDeleteList()
+        assertEquals(1, (model.state.await { it.question != null }.question as ListQuestion.DeleteList).taskCount)
+
+        // Sync brings a task into Home while the question shows.
+        val milk = add("Milk", listId = home.id)
+        model.state.await { it.open.size == 2 }
+        model.confirmDelete()
+
+        val closed = model.state.await { it.snackbar != null }
+        assertEquals(1, (closed.snackbar as TasksSnackbar.ListDeleted).undo.taskCount)
+        assertEquals(listOf(milk.id), tasksBecome { it.size == 1 }.map { it.id })
+        model.open(INBOX)
+        assertEquals(listOf(milk.id), model.state.await { it.listId == INBOX && it.open.isNotEmpty() }.open.map { it.task.id })
+        assertTrue(dishes.id !in model.state.value.open.map { it.task.id })
     }
 
     @Test
@@ -481,7 +506,7 @@ class ViewModelsTest {
         model.askDeleteList()
         model.state.await { it.question != null }
 
-        val undo = runBlocking { checkNotNull(repository.deleteList(home.id)) }
+        val undo = runBlocking { checkNotNull(repository.deleteListWithItsTasks(home.id)) }
         model.state.await { it.listId == null }
         // Undo on another screen brings the list back: this screen stays on Lists, with no question.
         runBlocking { repository.undo(undo) }

@@ -517,7 +517,7 @@ class TasksSyncContentTest {
         tablet.take(batchOf(phone))
 
         clock.setTo(monday(9))
-        phone.repository.deleteList(home.id)
+        phone.repository.deleteListWithItsTasks(home.id)
         val added = checkNotNull(tablet.repository.addTask(NewTask("Pills", home.id, null)))
         val before = tablet.stored(added)
         tablet.take(batchOf(phone))

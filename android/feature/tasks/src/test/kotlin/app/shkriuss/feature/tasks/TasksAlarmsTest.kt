@@ -668,7 +668,7 @@ class TasksAlarmsTest {
         val bank = setup.add("Call the bank", Due(MONDAY, null, 14 * 60), savedAt = monday(8), listId = home.id)
         setup.fireAt(monday(14))
 
-        runBlocking { setup.repository.deleteList(home.id) }
+        runBlocking { setup.repository.deleteListWithItsTasks(home.id) }
 
         assertNull(setup.shown(bank))
         assertEquals(TaskEntry(), setup.entryOf(bank))
