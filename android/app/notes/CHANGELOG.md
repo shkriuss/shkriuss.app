@@ -7,6 +7,10 @@ again with search. Its specification is
 
 ## Unreleased
 
+- When sync brings in a file at the moment Notes locks or leaves the
+  screen, an open note no longer starts to read the state of that file,
+  which loads the key of your files. Before, one such read could start
+  just after.
 - A search of several lines, pasted, now finds a note whose text holds
   them. The row shows the line where the match starts. Before, no note
   matched.
