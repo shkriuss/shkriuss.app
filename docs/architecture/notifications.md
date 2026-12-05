@@ -197,13 +197,20 @@ When Android fires an alarm:
    failure would stop the app's process in the background, and the next
    reminder would be set only at the next start of the app.
 
-Two more rules:
+Three more rules:
 
 - **The clock was set back.** An alarm that is written down as fired at
   a time that is now in the future is due again. The mark is dropped
   and the alarm is set.
 - **One thread.** Every sync and every fired alarm of an app runs on one
   worker thread, one after the other.
+- **The app cannot name its alarms.** If the app's `AlarmSource` fails,
+  for example because its database cannot be read, a sync changes
+  nothing: the alarms registered before stay. At a start of the app,
+  and after one of Android's four broadcasts, they are set again. The
+  next sync asks the app again. An alarm that fires meanwhile runs the
+  handler as usual; if that fails too, the user sees the notice
+  (point 5).
 
 ## When alarms are registered again
 
@@ -280,7 +287,10 @@ Decided by the owner, with the app lock
    in between. Each is read again just before it is posted, and one the
    app removed meanwhile stays removed. A second after the last one, any
    notification of the app that still shows its old form is removed: the
-   text leaves the shade, also at the cost of the notification. A
+   text leaves the shade, also at the cost of the notification. A post
+   that fails counts as one that Android dropped: the run goes on, and
+   that check removes it. If a step fails, or the timer cannot take the
+   next one, the check runs at once and the run ends. A
    notification in the hidden form carries a mark that says so, and
    nothing more. One with the mark is not posted again, so a start while
    the text is hidden waits for nothing. While steps are still to come,
@@ -348,7 +358,9 @@ removes it then (`setTimeoutAfter`). Water ends its reminder at the next
 midnight, so yesterday's numbers never show as today's. The end is kept
 in the notification as a time, so a notification posted again in the
 hidden form keeps the same end. A notification whose end has passed is
-not shown.
+not shown. The time left until the end comes from one reading of the
+clock, and a notification with no time left is not shown either: Android
+takes a timeout of 0 or less as no end at all.
 
 Android counts the end from the moment of the post, in real time. So
 after the clock is moved, even within the day, it no longer comes at
@@ -443,9 +455,9 @@ Unit tests, on the JVM. They are in `core/notify/src/test/`:
 
 | Test class | What it checks |
 |---|---|
-| `AlarmSyncTest` | The rules of "How alarms are kept right", with a clock the test moves and a stand-in for Android's alarms: what is registered, that an alarm fires once and not before its time, changed and removed reminders, a reminder that repeats, a reboot, a missed alarm, the clock set forward and back, a new time zone, more than 100 alarms, a handler that fails (the notice, and the sync after it), and that a change in the app does not set the other alarms again. |
+| `AlarmSyncTest` | The rules of "How alarms are kept right", with a clock the test moves and a stand-in for Android's alarms: what is registered, that an alarm fires once and not before its time, changed and removed reminders, a reminder that repeats, a reboot, a missed alarm, the clock set forward and back, a new time zone, more than 100 alarms, a handler that fails (the notice, and the sync after it), an app that cannot name its alarms, and that a change in the app does not set the other alarms again. |
 | `AlarmManagerSchedulerTest` | What is asked of `AlarmManager`: exact, on the wall clock, waking the device, one alarm for each id, a broadcast that only this app can send and that carries only the id. |
-| `NotifyTest` | `Notify` as an app uses it, on Robolectric's Android: the channels, a notification when an alarm fires, the four states and the settings pages, and that the alarms are registered again after each of the four broadcasts. The broadcasts reach the receivers through the module's manifest. The hidden form while the app lock is on, also when `hidesText` fails, and the shown notifications posted again in it with the same key and tap target and no new alert, also at the next start. The buttons: their labels, the unlock, their pending intents and what a press carries, a press through the receiver, at most three, none in the hidden form. An old button keeps its own time and value after the next notification with the same key, and a button that was kept does nothing while the text is hidden. The end of a notification, kept in the hidden form. The notice when a handler fails, and that the next alarm still comes. |
+| `NotifyTest` | `Notify` as an app uses it, on Robolectric's Android: the channels, a notification when an alarm fires, the four states and the settings pages, and that the alarms are registered again after each of the four broadcasts. The broadcasts reach the receivers through the module's manifest. The hidden form while the app lock is on, also when `hidesText` fails, and the shown notifications posted again in it with the same key and tap target and no new alert, also at the next start, also when a post or the timer fails. The buttons: their labels, the unlock, their pending intents and what a press carries, a press through the receiver, at most three, none in the hidden form. An old button keeps its own time and value after the next notification with the same key, and a button that was kept does nothing while the text is hidden. The end of a notification, kept in the hidden form, also when it is a millisecond away. The notice when a handler fails, and that the next alarm still comes. |
 | `ManifestTest` | The module's manifest: the three permissions and no other, three receivers, not exported, nothing that runs before the first unlock, exactly the four broadcasts, and no intent filter on the receivers of alarms and buttons. |
 | `NotifyBoundaryTest` | No other module under `android/` names `AlarmManager` or a notification class of Android or AndroidX. It reads source, like `CryptoBoundaryTest` ([build.md](../development/build.md#unit-tests)). |
 
@@ -504,5 +516,7 @@ That page also lists what no emulator can check.
    `core/notify` in place of the reminder, and the next reminder still
    comes ([How alarms are kept right](#how-alarms-are-kept-right), when
    Android fires an alarm, point 5).
-7. A failing `AlarmSource` stops the app's process: nothing can be
-   registered then.
+7. What happens when an app's `AlarmSource` fails. Decided by the
+   owner: the alarms registered before stay, and the next sync asks
+   again, so the app's process goes on and its screens can show the
+   error ([How alarms are kept right](#how-alarms-are-kept-right)).

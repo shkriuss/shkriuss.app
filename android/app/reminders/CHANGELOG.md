@@ -7,6 +7,13 @@ year. Its specification is
 
 ## Unreleased
 
+- When the app lock starts hiding the text of notifications and Android
+  refuses to post one of them again, Reminders now goes on with the others,
+  and removes the one it could not hide. Before, the others could keep
+  their text and buttons in the notification shade.
+- If Reminders cannot read its database, it no longer closes a moment
+  after it starts. The reminders already set stay, and Reminders asks
+  again at its next change.
 - If a backup fails, Reminders now leaves its unfinished file in the
   place you chose, and says to delete it. It is never taken for a
   backup. The message "Reminders cannot use its keys now" after a backup

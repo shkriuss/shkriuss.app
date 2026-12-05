@@ -7,6 +7,15 @@ get reminders during the hours you choose. Its specification is
 
 ## Unreleased
 
+- When the app lock starts hiding the text of notifications and Android
+  refuses to post one of them again, Water now goes on with the others,
+  and removes the one it could not hide. Before, the others could keep
+  their text and buttons in the notification shade.
+- A reminder posted in the last moment before midnight now still goes
+  at midnight. Before, it could stay, with yesterday's amounts.
+- If Water cannot read its database, it no longer closes a moment
+  after it starts. The reminders already set stay, and Water asks
+  again at its next change.
 - If a backup fails, Water now leaves its unfinished file in the place
   you chose, and says to delete it. It is never taken for a backup. The
   message "Water cannot use its keys now" after a backup now says so

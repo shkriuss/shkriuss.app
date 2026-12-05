@@ -2,6 +2,8 @@ package app.shkriuss.core.notify
 
 import android.app.AlarmManager
 import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import app.shkriuss.core.data.Clock
@@ -10,7 +12,10 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowNotificationManager
 
 /**
  * The app class of the unit tests. It is a [NotifyHost], as the app class
@@ -18,6 +23,29 @@ import org.robolectric.shadows.ShadowAlarmManager
  */
 class TestApp : Application(), NotifyHost {
     override lateinit var notify: Notify
+}
+
+/**
+ * Android's `NotificationManager` on Robolectric, except that the next
+ * [refusals] posts fail with an exception, as a call to a system service
+ * can. A test that needs it names it in its `@Config(shadows = …)` and
+ * sets [refusals].
+ */
+@Implements(NotificationManager::class)
+class RefusingNotificationManager : ShadowNotificationManager() {
+    @Implementation
+    override fun notify(tag: String?, id: Int, notification: Notification) {
+        if (refusals > 0) {
+            refusals--
+            throw IllegalStateException("The post was refused")
+        }
+        super.notify(tag, id, notification)
+    }
+
+    companion object {
+        /** How many of the next posts fail. A test sets it back to 0 before it starts. */
+        var refusals = 0
+    }
 }
 
 /**
@@ -95,11 +123,15 @@ class TestReminders(private val clock: Clock, var zone: ZoneId = ZoneId.of("UTC"
     /** If set, the handler fails with this. */
     var failure: RuntimeException? = null
 
+    /** If set, naming the alarms fails with this, as when the app's database cannot be read. */
+    var alarmsFailure: RuntimeException? = null
+
     /** Runs inside the handler, before it does anything: where a stop of the app would come. */
     var duringHandler: (Alarm) -> Unit = {}
 
     override fun alarms(): List<Alarm> {
         asked++
+        alarmsFailure?.let { throw it }
         return reminders.mapNotNull { reminder ->
             when (reminder) {
                 is TestReminder.Once ->

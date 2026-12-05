@@ -375,6 +375,35 @@ class AlarmSyncTest {
     }
 
     @Test
+    fun anAppThatCannotNameItsAlarmsKeepsThoseRegisteredAndTheNextSyncAsksAgain() {
+        app.reminders += TestReminder.Once(a, start + HOUR)
+        app.reminders += TestReminder.Once(b, start + 2 * HOUR)
+        appChanged()
+        app.alarmsFailure = IllegalStateException("the database cannot be read")
+        val askedBefore = app.asked
+
+        // A change, and a start after a reboot: neither fails, and the alarms stay.
+        app.reminders.removeAll { it.id == b }
+        appChanged()
+        android.forgetEverything()
+        appStarts()
+
+        assertEquals(askedBefore + 2, app.asked)
+        assertEquals("set again after the reboot, as registered", mapOf(a to start + HOUR, b to start + 2 * HOUR), android.waiting)
+        assertEquals(emptyList<Alarm>(), failures)
+
+        // The alarm fires as registered, and the sync after it fails quietly too.
+        advanceBy(HOUR)
+        assertEquals(listOf(Alarm(a, start + HOUR)), app.handled)
+        assertEquals(mapOf(b to start + 2 * HOUR), android.waiting)
+
+        // Once the app can name its alarms again, the next sync makes them match.
+        app.alarmsFailure = null
+        appChanged()
+        assertEquals(emptyMap<AlarmId, Long>(), android.waiting)
+    }
+
+    @Test
     fun aHandlerThatWorksShowsNoNotice() {
         app.reminders += TestReminder.Once(a, start + HOUR)
         appChanged()

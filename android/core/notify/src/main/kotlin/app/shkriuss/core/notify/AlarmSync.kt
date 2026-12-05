@@ -36,10 +36,22 @@ internal class AlarmSync(
      * Android is then left alone, because Android fires no alarm sooner
      * than about five seconds after it was set, and setting one that is
      * almost due would make it late.
+     *
+     * If the app cannot name its alarms, for example because its database
+     * cannot be read, the alarms registered before stay as they are, and
+     * with [setAll] they are set again. The next sync asks the app again.
+     * The failure would otherwise stop the app's process, before a screen
+     * of the app could say what is wrong.
      */
     fun sync(setAll: Boolean) {
         val now = clock.nowMillis()
-        val wanted = source.alarms()
+        val wanted = try {
+            source.alarms()
+        } catch (_: Exception) {
+            // Nothing is logged in core/notify (hard rule 10).
+            if (setAll) registry.read().registered.forEach { (id, at) -> scheduler.set(Alarm(id, at)) }
+            return
+        }
         require(wanted.map { it.id }.toSet().size == wanted.size) { "An AlarmSource names each alarm id once" }
         val wantedNow = wanted.toSet()
         val before = registry.read()
