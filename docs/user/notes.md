@@ -360,8 +360,9 @@ Notes its keys
 
 With sync on, your notes and files also stay on your server and on your
 other phones. A note deleted on another phone is cleared there when its
-**Undo** ends, and on the server once that phone has synced again; a
-mark that it was deleted stays.
+**Undo** ends, on the server once that phone has synced again, and on
+each of your other phones at its next sync after that; a mark that it
+was deleted stays.
 To delete them everywhere:
 
 1. Close the server from the Sync app.

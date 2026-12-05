@@ -210,7 +210,8 @@ private storage. This page did not check them in the code:
   Cloudflare dashboard ([privacy.md](../user/privacy.md#sync-later),
   point 6), and clear Water's storage on each phone.
 - Backup files stay where you put them. Delete them there.
-- Without the recovery words, nobody can open those backups.
+- Only your recovery key opens those backups: the 24 words, or an app
+  that holds its keys on a phone.
 
 ## Reminders (`app.shkriuss.reminders`)
 
@@ -368,7 +369,8 @@ hold no user data.
   dashboard ([privacy.md](../user/privacy.md#sync-later), point 6), and
   clear Reminders' storage on each phone.
 - Backup files stay where you put them. Delete them there.
-- Without the recovery words, nobody can open those backups.
+- Only your recovery key opens those backups: the 24 words, or an app
+  that holds its keys on a phone.
 
 ## Tasks (`app.shkriuss.tasks`)
 
@@ -527,7 +529,8 @@ hold no user data.
   ([privacy.md](../user/privacy.md#sync-later), point 6), and clear
   Tasks' storage on each phone.
 - Backup files stay where you put them. Delete them there.
-- Without the recovery words, nobody can open those backups.
+- Only your recovery key opens those backups: the 24 words, or an app
+  that holds its keys on a phone.
 
 ## Notes (`app.shkriuss.notes`)
 
@@ -682,7 +685,8 @@ you copy goes to the clipboard.
   and tap **Clear storage**. Everything above goes, the keys too.
   Uninstalling Notes does the same.
 - Backup files and copies stay where you put them. Delete them there.
-- Without the recovery words, nobody can open those backups.
+- Only your recovery key opens those backups: the 24 words, or an app
+  that holds its keys on a phone.
 - With sync on, your notes and files stay on your server and on your
   other phones; deleted ones only as wiped deletion markers. To delete
   them everywhere: close the server from the Sync app, delete the
