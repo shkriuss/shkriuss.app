@@ -259,16 +259,18 @@ class NoteViewModel(
     }
 
     /**
-     * The state of each of [files], or null once the keys may no longer be
-     * used. The flow that started this read may not have heard yet that the
-     * gate closed, for example when a stream that sync moved in reached it
-     * first. So the gate is asked again before each file, from its present
-     * value, and no read starts after it closed.
+     * The state of each of [files]. The flow that started this read may not
+     * have heard yet that the gate closed, for example when a stream that
+     * sync moved in reached it first. So before each file the read waits
+     * until the gate is open, by its present value: no read starts while it
+     * is closed. When the flow hears that it closed, its null ends the wait.
+     * If the gate opens again before the flow heard it close, the flow
+     * sends nothing new, so the read goes on then, and the rows come right.
      */
-    private suspend fun readStates(files: List<NoteFile>): List<FileRowState>? {
+    private suspend fun readStates(files: List<NoteFile>): List<FileRowState> {
         val rows = ArrayList<FileRowState>(files.size)
         for (file in files) {
-            if (!fileKeysUsable.first()) return null
+            fileKeysUsable.first { it }
             rows += FileRowState(file, reader.stateOf(file))
         }
         return rows
