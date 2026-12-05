@@ -28,16 +28,24 @@ you pick.
 1. One file per app. Each app makes its own backup.
 2. The file is locked on your phone before it leaves the app. Only your
    recovery key opens it.
-3. **Nobody can open a backup without the recovery words.** Not the
+3. **Nobody can open a backup without your recovery key.** Not the
    people who make the apps, and not the place where the file is stored.
-   If you lose the words, the backup is lost too.
+   An app that already holds the keys of your recovery key on this
+   phone opens it without the words. On a new phone, or after the app's
+   storage was cleared, the app needs the 24 words, or its keys from
+   another app of the suite that keeps your recovery key on that phone
+   ([Get the keys from another app](recovery-key.md#get-the-keys-from-another-app)).
+   If you lose the words and the phone, the backup is lost too
+   ([Recovery key](recovery-key.md#what-it-is)).
 4. Inside are the app's records and its files. Records you deleted are
    inside too, marked as deleted, so that a restore does not bring them
    back by mistake.
 
 What is not in a backup:
 
-- Your recovery key. It is never written into any file.
+- Your recovery key. It is never written into a backup. A phone can
+  keep a copy of it behind your fingerprint or your PIN, in the app's
+  own storage, to [show you the words again](recovery-key.md#see-the-words-again).
 - The app lock.
 - Files that are not on this phone. If the app knows of files that it
   has not fetched to this phone, it cannot put them in. It tells you how
@@ -97,7 +105,11 @@ make it. You do not have to ask for the check.
 
 To check an older backup file: tap **Restore a backup**, pick the file,
 and read what the app says. If it asks "Restore this backup?", the file
-is good. Tap **Cancel**, and nothing changes.
+is whole and your recovery key opens it. Tap **Cancel**, and nothing
+changes. The app reads every record for the question, but checks what
+each one holds only when you tap **Restore**. So a whole file can still
+be refused then, with "The app cannot read
+this backup".
 
 ## Restore a backup
 

@@ -26,7 +26,7 @@ does not. It ends with the OWASP MASVS controls and every open question.
 
 | Attacker | What stops it | What does not |
 |---|---|---|
-| [A lost or stolen phone](#a-lost-or-stolen-phone) | Android's file-based encryption, keys in the phone's hardware, the optional app lock | All of it rests on the screen lock. Notification text on the lock screen while the app lock is off. |
+| [A lost or stolen phone](#a-lost-or-stolen-phone) | Android's file-based encryption, keys in the phone's hardware, the optional app lock | All of it rests on the screen lock. Notification text on the lock screen while the app lock is off, or while "Show the text in notifications" is on. |
 | [Other apps on the phone](#other-apps-on-the-phone) | The app sandbox, nothing exported but the launcher, the two parts of the handover and the courier providers, which check the caller first, and Sync's job service, which only Android can bind, keys per app, other apps' windows hidden over the security screens | A malicious keyboard or accessibility service (out of scope) |
 | [A network attacker](#a-network-attacker) | Data apps have no network permission. Everything synced is sealed. | Traffic analysis (out of scope). Someone with a false certificate for the sync server sees what the server sees. |
 | [A compromised or curious sync server](#a-compromised-or-curious-sync-server) | It holds only ciphertext. A changed blob does not open. | Sizes, counts, timing, the key ID and which apps sync. It can hold records back, or show an older state. In one rare race in Notes, a change of order makes a file go. |
@@ -205,7 +205,8 @@ What does not:
 2. With the app lock off, a notification's text shows on the lock screen
    if the phone's Android setting allows it
    ([reminders.md](../user/reminders.md#allow-notifications)). With the
-   app lock on, the text is hidden
+   app lock on, the text is hidden, unless the user turns on "Show the
+   text in notifications": then the same Android setting decides
    ([notifications.md](../architecture/notifications.md#while-the-app-lock-is-on)).
 3. A phone with a software-only Keystore has no hardware to keep the
    keys in.
@@ -1380,15 +1381,22 @@ Status: **Does not apply. The Sync app does not pin, by decision.**
 Status: **Met for what is built.**
 
 - MASWE-0018 and 0032, components and intents: met. Only the launcher
-  screen, the two parts of the handover and, in the Sync app, its
-  courier provider and its job service are exported. The handover
-  screen, the status provider and Sync's courier provider have no
+  screen, the two parts of the handover, the courier provider of each
+  app and, in the Sync app, its job service are exported. Water,
+  Reminders, Tasks and Notes each have the courier provider of
+  `core/sync-client`, which answers only the Sync app. The handover
+  screen, the status provider and every courier provider have no
   permission. They check the caller's certificate first, take the
-  asking app's name only from Android, and read nothing from the
-  request but its version and mode, or its call's name and version,
-  after the check and inside a catch
+  asking app's name only from Android, and read the request only after
+  the check and inside a catch
   ([ADR 0041](../adr/0041-the-handover-between-apps.md),
   [sync-protocol.md](../architecture/sync-protocol.md#no-permission-of-our-own)).
+  The handover screen, the status provider and Sync's courier provider
+  read nothing from it but its version and mode, or its call's name and
+  version. A data app's courier provider also reads its call's
+  arguments, the server's answer to a batch, and the page or the stream
+  in its pipe, each checked against its layout and limits
+  ([sync-protocol.md](../architecture/sync-protocol.md#the-courier-interface)).
   Sync's job service asks for `BIND_JOB_SERVICE`. Of the intent
   that starts the launcher screen, only Reminders and Tasks read
   anything: its identifier, the ID of a reminder or of a task. Receivers are not exported
@@ -1421,7 +1429,9 @@ Status: **Met for what is built.**
   0041 found (point 6). The Sync app calls a data app's provider only if
   that app itself declares it. Batches, pages and streams pass through
   pipes, as file descriptors in a call's arguments or answer, never in a
-  file another app can read. Not built yet: each data app's provider, which carries data.
+  file another app can read. Each data app's provider carries its
+  sealed records and files, and checks first that the caller is the
+  Sync app ([permissions.md](permissions.md)).
 
 **MASVS-PLATFORM-2: The app uses WebViews securely.**
 Status: **Does not apply.**
@@ -1831,10 +1841,9 @@ The handover between apps:
 
 Sync:
 
-10. The protocol. The server is built, and so is what each data app
-    does (`core/sync-client`), and the Sync app. No
-    data app uses it yet: the content provider of each data app is
-    designed and not built
+10. The protocol. The server, what each data app does
+    (`core/sync-client`), the courier provider of each data app and the
+    Sync app are built, and Water, Reminders, Tasks and Notes sync
     ([sync-protocol.md](../architecture/sync-protocol.md),
     [ADR 0009](../adr/0009-sync-protocol-and-server.md)). Open there:
     a proof that the server held nothing back, and the other points

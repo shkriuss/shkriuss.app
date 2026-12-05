@@ -160,7 +160,9 @@ tomorrow at 00:00). Choosing Every week selects the day of the date.
 
 Date and time are local, as the phone's clock shows them. For Every day
 and Every week, `day` is the day the reminder was saved. A deleted
-reminder keeps its title, as every record keeps its content.
+reminder keeps its title: Reminders does not clear the content of a
+deleted record. Whether an app does is decided for each app
+([ADR 0042](../../adr/0042-wiping-the-content-of-deleted-records.md)).
 
 ### On this phone only
 

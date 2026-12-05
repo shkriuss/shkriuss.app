@@ -203,11 +203,15 @@ private storage. This page did not check them in the code:
   tap **Clear storage**. Everything above goes, the keys too. Uninstalling
   Water does the same.
 - With sync on, your drinks, goals and settings, deleted drinks too,
-  stay on your server and on your other phones. Delete them there, or
-  close the server from the Sync app
-  ([privacy.md](../user/privacy.md#sync-later), point 6).
+  stay on your server and on your other phones. Deleting a drink on
+  another phone keeps it there, and on the server, as a deletion marker
+  with its content. To delete them everywhere: close the server from the
+  Sync app, delete the server's Worker, database and bucket in the
+  Cloudflare dashboard ([privacy.md](../user/privacy.md#sync-later),
+  point 6), and clear Water's storage on each phone.
 - Backup files stay where you put them. Delete them there.
-- Without the recovery words, nobody can open those backups.
+- Only your recovery key opens those backups: the 24 words, or an app
+  that holds its keys on a phone.
 
 ## Reminders (`app.shkriuss.reminders`)
 
@@ -358,11 +362,15 @@ hold no user data.
   and tap **Clear storage**. Everything above goes, the keys too.
   Uninstalling Reminders does the same.
 - With sync on, your reminders, deleted ones too with their titles, stay
-  on your server and on your other phones. Delete them there, or close
-  the server from the Sync app
-  ([privacy.md](../user/privacy.md#sync-later), point 6).
+  on your server and on your other phones. Deleting one on another phone
+  keeps it there, and on the server, as a deletion marker with its
+  title. To delete them everywhere: close the server from the Sync app,
+  delete the server's Worker, database and bucket in the Cloudflare
+  dashboard ([privacy.md](../user/privacy.md#sync-later), point 6), and
+  clear Reminders' storage on each phone.
 - Backup files stay where you put them. Delete them there.
-- Without the recovery words, nobody can open those backups.
+- Only your recovery key opens those backups: the 24 words, or an app
+  that holds its keys on a phone.
 
 ## Tasks (`app.shkriuss.tasks`)
 
@@ -513,11 +521,16 @@ hold no user data.
   and tap **Clear storage**. Everything above goes, the keys too.
   Uninstalling Tasks does the same.
 - With sync on, your lists and tasks, deleted ones too with their names
-  and titles, stay on your server and on your other phones. Delete them
-  there, or close the server from the Sync app
-  ([privacy.md](../user/privacy.md#sync-later), point 6).
+  and titles, stay on your server and on your other phones. Deleting
+  them on another phone keeps them there, and on the server, as deletion
+  markers with their names and titles. To delete them everywhere: close
+  the server from the Sync app, delete the server's Worker, database and
+  bucket in the Cloudflare dashboard
+  ([privacy.md](../user/privacy.md#sync-later), point 6), and clear
+  Tasks' storage on each phone.
 - Backup files stay where you put them. Delete them there.
-- Without the recovery words, nobody can open those backups.
+- Only your recovery key opens those backups: the 24 words, or an app
+  that holds its keys on a phone.
 
 ## Notes (`app.shkriuss.notes`)
 
@@ -672,11 +685,14 @@ you copy goes to the clipboard.
   and tap **Clear storage**. Everything above goes, the keys too.
   Uninstalling Notes does the same.
 - Backup files and copies stay where you put them. Delete them there.
-- Without the recovery words, nobody can open those backups.
+- Only your recovery key opens those backups: the 24 words, or an app
+  that holds its keys on a phone.
 - With sync on, your notes and files stay on your server and on your
-  other phones; deleted ones only as wiped deletion markers. Delete them
-  there, or close the server from the Sync app
-  ([privacy.md](../user/privacy.md#sync-later), point 6).
+  other phones; deleted ones only as wiped deletion markers. To delete
+  them everywhere: close the server from the Sync app, delete the
+  server's Worker, database and bucket in the Cloudflare dashboard
+  ([privacy.md](../user/privacy.md#sync-later), point 6), and clear
+  Notes' storage on each phone.
 
 ## Sync (`app.shkriuss.sync`)
 
