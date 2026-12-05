@@ -6,6 +6,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.service.notification.StatusBarNotification
 import app.shkriuss.core.data.Clock
 import java.time.Instant
 import java.time.LocalTime
@@ -27,9 +28,10 @@ class TestApp : Application(), NotifyHost {
 
 /**
  * Android's `NotificationManager` on Robolectric, except that the next
- * [refusals] posts fail with an exception, as a call to a system service
- * can. A test that needs it names it in its `@Config(shadows = …)` and
- * sets [refusals].
+ * [refusals] posts, every removal of the notifications [cancelRefusedFor]
+ * and the next [readRefusals] reads of what is on screen fail with an
+ * exception, as a call to a system service can. A test that needs it
+ * names it in its `@Config(shadows = …)` and sets them.
  */
 @Implements(NotificationManager::class)
 class RefusingNotificationManager : ShadowNotificationManager() {
@@ -42,9 +44,30 @@ class RefusingNotificationManager : ShadowNotificationManager() {
         super.notify(tag, id, notification)
     }
 
+    @Implementation
+    override fun cancel(tag: String?, id: Int) {
+        if (tag in cancelRefusedFor) throw IllegalStateException("The removal was refused")
+        super.cancel(tag, id)
+    }
+
+    @Implementation
+    override fun getActiveNotifications(): Array<StatusBarNotification> {
+        if (readRefusals > 0) {
+            readRefusals--
+            throw IllegalStateException("The read was refused")
+        }
+        return super.getActiveNotifications()
+    }
+
     companion object {
         /** How many of the next posts fail. A test sets it back to 0 before it starts. */
         var refusals = 0
+
+        /** The keys of the notifications whose removal always fails. A test empties it before it starts. */
+        var cancelRefusedFor: Set<String?> = emptySet()
+
+        /** How many of the next reads of what is on screen fail. A test sets it back to 0 before it starts. */
+        var readRefusals = 0
     }
 }
 

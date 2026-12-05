@@ -158,8 +158,9 @@ class Notifications internal constructor(
      * old form is removed: the text must leave the notification shade,
      * also at the cost of the notification. A post that fails counts as
      * one that Android dropped: the run goes on, and that check removes
-     * it. If a step fails, or [later] cannot take the next one, the check
-     * runs at once and the run ends. A step finds nothing more to do once
+     * it. A removal that fails does not stop the others. If a step fails,
+     * or [later] cannot take the next one, the check runs at once and the
+     * run ends. A step finds nothing more to do once
      * the text is no longer to be hidden.
      */
     internal fun hideShown(channels: List<NotifyChannel>) {
@@ -277,14 +278,24 @@ class Notifications internal constructor(
         return true
     }
 
-    /** Removes every notification of [channels] that still shows its old form, while the text is to be hidden. */
+    /**
+     * Removes every notification of [channels] that still shows its old
+     * form, while the text is to be hidden. A removal that Android refuses
+     * does not stop the others.
+     */
     private fun removeOldForms(channels: List<NotifyChannel>) {
         // Only while the text is still to be hidden: a notification shown since, with its text, stays.
         if (!mustHide()) return
         manager.activeNotifications
             .filter { shown -> channels.any { it.id == shown.notification.channelId } }
             .filterNot { it.notification.extras.getBoolean(EXTRA_HIDDEN, false) }
-            .forEach { manager.cancel(it.tag, it.id) }
+            .forEach { shown ->
+                try {
+                    manager.cancel(shown.tag, shown.id)
+                } catch (_: Exception) {
+                    // Nothing is logged in core/notify (hard rule 10). The next one is still removed.
+                }
+            }
     }
 
     /** The notifications of [channels] that are on screen now, without their text. */

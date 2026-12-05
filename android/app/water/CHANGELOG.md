@@ -13,8 +13,9 @@ get reminders during the hours you choose. Its specification is
   their text and buttons in the notification shade.
 - A reminder posted in the last moment before midnight now still goes
   at midnight. Before, it could stay, with yesterday's amounts.
-- If Water cannot read its database, it no longer closes a moment
-  after it starts. The reminders already set stay, and Water asks
+- If Water cannot read its database, it no longer stops when Android
+  starts it in the background, for a reminder, a restart of the phone
+  or a change of time. The reminders already set stay, and Water asks
   again at its next change.
 - If a backup fails, Water now leaves its unfinished file in the place
   you chose, and says to delete it. It is never taken for a backup. The

@@ -11,8 +11,9 @@ year. Its specification is
   refuses to post one of them again, Reminders now goes on with the others,
   and removes the one it could not hide. Before, the others could keep
   their text and buttons in the notification shade.
-- If Reminders cannot read its database, it no longer closes a moment
-  after it starts. The reminders already set stay, and Reminders asks
+- If Reminders cannot read its database, it no longer stops when Android
+  starts it in the background, for a reminder, a restart of the phone
+  or a change of time. The reminders already set stay, and Reminders asks
   again at its next change.
 - If a backup fails, Reminders now leaves its unfinished file in the
   place you chose, and says to delete it. It is never taken for a

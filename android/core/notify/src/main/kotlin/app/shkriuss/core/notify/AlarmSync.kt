@@ -40,8 +40,8 @@ internal class AlarmSync(
      * If the app cannot name its alarms, for example because its database
      * cannot be read, the alarms registered before stay as they are, and
      * with [setAll] they are set again. The next sync asks the app again.
-     * The failure would otherwise stop the app's process, before a screen
-     * of the app could say what is wrong.
+     * The failure would otherwise stop the app's process, also when
+     * Android started it in the background, for an alarm or a broadcast.
      */
     fun sync(setAll: Boolean) {
         val now = clock.nowMillis()
