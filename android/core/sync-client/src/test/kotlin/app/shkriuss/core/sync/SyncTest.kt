@@ -50,8 +50,9 @@ abstract class SyncTest {
         on: Boolean = true,
         join: Boolean = true,
         seed: Int = devices.size + 1,
+        databaseName: String? = null,
     ): TestDevice {
-        val device = TestDevice(name, temporary.newFolder(name), key, server, clock, seed, dataVersion, wipes)
+        val device = TestDevice(name, temporary.newFolder(name), key, server, clock, seed, dataVersion, wipes, databaseName = databaseName)
         devices += device
         if (on) device.client.setOn(true)
         if (on && join) device.run()
@@ -62,6 +63,31 @@ abstract class SyncTest {
     fun updated(device: TestDevice, dataVersion: Int): TestDevice {
         val next = TestDevice(device.name, temporary.root.resolve(device.name), recoveryKey, server, clock, 99, dataVersion, from = device)
         next.epoch = device.epoch
+        return next
+    }
+
+    /**
+     * The same phone after Android stopped the app and it started again:
+     * its database is opened again from its file, with a new client, and
+     * its keys and files stay. [device] must keep its database in a file.
+     */
+    fun reopened(device: TestDevice): TestDevice {
+        checkNotNull(device.databaseName) { "Only a database in a file can be opened again" }
+        device.close()
+        val next = TestDevice(
+            device.name,
+            temporary.root.resolve(device.name),
+            recoveryKey,
+            device.server,
+            clock,
+            98,
+            device.content.dataVersion,
+            device.content.wipes,
+            from = device,
+            reopened = true,
+        )
+        next.epoch = device.epoch
+        devices += next
         return next
     }
 

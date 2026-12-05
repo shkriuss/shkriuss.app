@@ -119,11 +119,24 @@ class SyncKeysTest {
     @Test
     fun aSignedRequestIsTheProtocolsBytesSignedByTheDeviceKey() {
         val key = sync().makeDeviceKey(1)
-        val body = "a body".toByteArray()
+        val body = "abc".toByteArray()
         val signature = sync().signRequest(key, serverId, TIME, RequestMethod.POST, "/v1/send?x=1", body)
         assertEquals(64, signature.size)
-        val bytes = SignedRequest.bytes(serverId, key.deviceId, TIME, RequestMethod.POST, "/v1/send?x=1", body)
+        // Written out from the table of docs/architecture/sync-protocol.md, "Signed requests", not by SignedRequest.
+        val bytes = hex(
+            "53484b53594e43" + // SHKSYNC
+                "01" + // the version
+                "10" + // a request
+                "0f0e0d0c0b0a09080706050403020100" + // the server ID
+                key.deviceId.toHex() + // the device ID
+                "0000019b76daa800" + // the time, 1,767,225,600,000
+                "02" + // POST
+                "000c" + // 12 bytes of path and query
+                "2f76312f73656e643f783d31" + // /v1/send?x=1
+                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", // the SHA-256 of "abc", from FIPS 180-2
+        )
         assertTrue(verifies(key.publicKey, signature, bytes))
+        assertArrayEquals(bytes, SignedRequest.bytes(serverId, key.deviceId, TIME, RequestMethod.POST, "/v1/send?x=1", body))
         assertFalse("another body", verifies(key.publicKey, signature, SignedRequest.bytes(serverId, key.deviceId, TIME, RequestMethod.POST, "/v1/send?x=1", ByteArray(0))))
     }
 

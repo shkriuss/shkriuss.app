@@ -383,8 +383,8 @@ second build must write the same mapping file, or the release stops. See
   - `NoSecretsTest` runs every flow with its failures, collects every
     text form, every error with its stack trace, Android's log and the
     standard output, and searches all of it for the keys, the recovery
-    words and the plaintext. A `toString` that shows two recovery words
-    makes it fail.
+    words, the plaintext and the name of a device. A `toString` that
+    shows two recovery words makes it fail.
   - `ShkCryptoTest` builds the module the way an app does, with the real
     `AndroidHardwareKeys`. Robolectric has no Android Keystore, so it
     checks the other half: where the Keystore gives no answer, nothing is
