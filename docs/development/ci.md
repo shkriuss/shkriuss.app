@@ -306,8 +306,25 @@ and it also chooses which Gradle runs: it could pass another home
 folder (`-g`, `-Dgradle.user.home`) or start another program. Neither
 is owner-only (Open).
 
-The job takes 15 to 30 minutes: the runners differ in speed. Its limit
-is 45 minutes.
+The runners differ in speed. On a fast one the job takes about 20
+minutes, and on a slow one about 45. About one run in three gets a slow
+one. The job's limit is 60 minutes, so a slow runner still finishes.
+
+A runner has 4 processors and 16 GB of memory. The build fits in that
+with room to spare, at about 11 GB at most:
+
+- At most two unit-test JVMs run at once, each with up to 2.5 GB
+  ([build.md](build.md#unit-tests)).
+- Kotlin compiles inside the Gradle daemon, under its 4 GB heap, not in
+  a Kotlin daemon of its own. `android/gradle.properties` says so for the
+  main build, and `android/build-logic/gradle.properties` for the
+  convention plugins, a build of its own. `KotlinInGradleDaemonTest` in
+  `build-logic` checks both files.
+
+With four test JVMs and a Kotlin daemon, the build needs more than the
+runner has. The runner then stops answering, about ten minutes in, and
+the job ends at its limit or with "The runner has received a shutdown
+signal".
 
 ### Job "Emulator"
 

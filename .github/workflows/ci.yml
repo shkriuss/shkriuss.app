@@ -278,7 +278,7 @@ jobs:
     # The build runs ./gradlew, so it waits until the wrapper is checked.
     needs: wrapper
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     concurrency:
       group: ci-check-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: ${{ github.event_name == 'pull_request' }}

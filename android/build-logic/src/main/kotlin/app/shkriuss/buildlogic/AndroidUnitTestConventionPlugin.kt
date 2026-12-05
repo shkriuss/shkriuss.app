@@ -9,6 +9,8 @@ import org.gradle.api.Project
 import org.gradle.api.file.FileCollection
 import org.gradle.api.file.RegularFile
 import org.gradle.api.provider.Provider
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
@@ -44,6 +46,8 @@ import org.gradle.process.CommandLineArgumentProvider
  *   release, one system property each ([MergedManifestsArgument]). The
  *   tests run for debug only, so an app's manifest test reads these to
  *   check the manifests that ship as well.
+ * - At most two test JVMs run at once in the whole build
+ *   ([limitTestJvmsAtOnce]).
  */
 class AndroidUnitTestConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
@@ -60,6 +64,7 @@ class AndroidUnitTestConventionPlugin : Plugin<Project> {
                 add("testImplementation", libs.library("robolectric"))
             }
 
+            limitTestJvmsAtOnce()
             tasks.withType<Test>().configureEach {
                 maxHeapSize = "2g"
                 jvmArgs(ROBOLECTRIC_JVM_FLAGS)
@@ -208,6 +213,29 @@ internal class MergedManifestsArgument(
         const val PREFIX = "shkriuss.mergedManifest."
     }
 }
+
+/**
+ * Lets at most [MOST_TEST_JVMS_AT_ONCE] unit-test tasks of the whole build
+ * run at once, each in a JVM of its own. With Robolectric's graphics such
+ * a JVM takes up to 2.5 GB. Four at once, beside Gradle, outgrow the 16 GB
+ * of a GitHub runner, and the runner stops answering
+ * (docs/development/ci.md, "Job Check").
+ */
+internal fun Project.limitTestJvmsAtOnce() {
+    val jvms = gradle.sharedServices.registerIfAbsent(TEST_JVMS_SERVICE, TestJvms::class.java) {
+        maxParallelUsages.set(MOST_TEST_JVMS_AT_ONCE)
+    }
+    tasks.withType<Test>().configureEach { usesService(jvms) }
+}
+
+/** How many unit-test JVMs may run at once. */
+internal const val MOST_TEST_JVMS_AT_ONCE = 2
+
+/** The name of the build service whose places the unit-test tasks share. */
+internal const val TEST_JVMS_SERVICE = "unitTestJvms"
+
+/** The places of [limitTestJvmsAtOnce]. It holds nothing: Gradle counts its users. */
+internal abstract class TestJvms : BuildService<BuildServiceParameters.None>
 
 /** One variant's name and its merged manifest, as inputs of a unit-test task. */
 internal class VariantManifest(
