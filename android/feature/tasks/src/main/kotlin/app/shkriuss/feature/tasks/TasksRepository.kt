@@ -572,8 +572,9 @@ class TasksRepository(
      * The list a task the form saves goes in: [listId] while it is
      * [INBOX] or a list that is not deleted, else Inbox. Called inside the
      * write transaction, so no delete of the list comes between the check
-     * and the write. Only a restore, or sync, can make a task whose list
-     * is gone (docs/apps/tasks/spec.md, "Data", point 2): a save that
+     * and the write. Only a restore, sync, or a list deleted while sync
+     * brought a task into it, can make a task whose list is gone
+     * (docs/apps/tasks/spec.md, "Data", point 2): a save that
      * comes just after its list was deleted, from a form opened before,
      * keeps the task, in Inbox.
      */

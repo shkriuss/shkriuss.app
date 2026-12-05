@@ -153,7 +153,7 @@ class NotificationsViewModelTest {
         model.state.await { it.tapped == null }
         // The tap is used once: the screens showing again, after the next unlock, open nothing.
         model.showing()
-        assertNull(model.state.value.tapped)
+        stays { model.state.value.tapped == null }
     }
 
     @Test

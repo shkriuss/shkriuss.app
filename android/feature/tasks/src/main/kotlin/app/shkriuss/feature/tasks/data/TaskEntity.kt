@@ -71,7 +71,7 @@ interface TaskDao : RecordDao<TaskEntity> {
     @Query("SELECT * FROM task WHERE deletedAt IS NULL")
     suspend fun live(): List<TaskEntity>
 
-    /** The tasks of the list [listId] that are not deleted, open and done. Deleting a list deletes them. */
+    /** The tasks of the list [listId] that are not deleted, open and done. Deleting a list deletes those it counted. */
     @Query("SELECT * FROM task WHERE listId = :listId AND deletedAt IS NULL")
     suspend fun liveIn(listId: String): List<TaskEntity>
 

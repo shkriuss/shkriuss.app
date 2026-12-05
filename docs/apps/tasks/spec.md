@@ -120,8 +120,9 @@ on your phone, with no account and no network.
    due day.
 6. **Delete list** asks "Delete the list Home?", "This deletes 12
    tasks." (or "The list is empty."), with **Delete** and **Cancel**.
-   It deletes the list and the tasks it counted: a task that sync
-   brought into the list while it asked stays, and shows in Inbox.
+   It deletes the list and the tasks it counted that are still in the
+   list. A task that sync brought into the list while it asked stays,
+   and shows in Inbox.
    The list closes. A snackbar, "List deleted", with **Undo**.
 7. **Delete done tasks** asks "Delete 12 done tasks?", with **Delete**
    and **Cancel**. A snackbar, "12 tasks deleted", with **Undo**.
@@ -228,9 +229,10 @@ Rules:
 1. Indexes on `listId` and on `dueDay`.
 2. A task whose `listId` names a list that is deleted or not stored
    shows in Inbox, and its form shows Inbox. Its `listId` stays as it
-   is, so the task goes back if the list comes back. Only a restore, or
-   [sync](#what-syncs), can make such a task: deleting a list deletes
-   its tasks.
+   is, so the task goes back if the list comes back. Only a restore,
+   [sync](#what-syncs), or **Delete list**, for a task that sync
+   brought into the list while it asked ([A list](#a-list), point 6),
+   can make such a task.
 3. Deleted records keep their content: Tasks does not clear the
    content of a deleted record. Whether an app does is decided for each
    app ([ADR 0042](../../adr/0042-wiping-the-content-of-deleted-records.md)).
