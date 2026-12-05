@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -70,6 +71,9 @@ class NotifyTest {
 
     @Before
     fun anAppSetUpForNotify() {
+        RefusingNotificationManager.refusals = 0
+        RefusingNotificationManager.cancelRefusedFor = emptySet()
+        RefusingNotificationManager.readRefusals = 0
         shownBy.setNotificationsEnabled(true)
         context.notify = newNotify()
     }
@@ -89,8 +93,12 @@ class NotifyTest {
     /** The steps that wait, in order, while [holdSteps] is true. */
     private val heldSteps = mutableListOf<() -> Unit>()
 
+    /** True if the timer cannot take a step: asking it to fails. */
+    private var laterFails = false
+
     /** What the tests' Notify does for a step that comes later: it counts the wait, and runs the step at once or holds it. */
     private val testLater: (Long, () -> Unit) -> Unit = { millis, step ->
+        check(!laterFails) { "The timer cannot take the step" }
         pauses += millis
         duringPause(millis)
         if (holdSteps) heldSteps += step else step()
@@ -550,6 +558,99 @@ class NotifyTest {
 
         assertNull("the old text left the shade, with its notification", shownBy.getNotification("one", 0))
         assertHidden(shownBy.getNotification("two", 0), context.getString(android.R.string.copy))
+    }
+
+    @Test
+    @Config(shadows = [RefusingNotificationManager::class])
+    fun aHiddenFormThatCannotBePostedDoesNotStopTheRestAndItsOldFormIsRemoved() {
+        context.notify.start()
+        val notifications = context.notify.notifications
+        notifications.show(ShkNotification("one", reminders, "Water the plants", "In the kitchen", android.R.drawable.ic_dialog_info, open, start))
+        notifications.show(ShkNotification("two", reminders, "Two plants", null, android.R.drawable.ic_dialog_info, open, start + 1))
+        val (first, second) = inTheOrderOfTheShade()
+        holdSteps = true
+        hidesText = { true }
+        // Android refuses the first post of the run: the hidden form of the first notification.
+        RefusingNotificationManager.refusals = 1
+        context.notify.hideShownText()
+        var ended = 0
+        context.notify.alarmFired(AlarmId("plants")) { ended++ }
+
+        while (heldSteps.isNotEmpty()) heldSteps.removeAt(0)()
+
+        assertNull("the old text left the shade, with its notification", shownBy.getNotification(first, 0))
+        assertHidden(shownBy.getNotification(second, 0), context.getString(android.R.string.ok))
+        assertEquals(listOf(250L, 1_000L), pauses)
+        assertEquals("the broadcast ended after the last step", 1, ended)
+    }
+
+    @Test
+    @Config(shadows = [RefusingNotificationManager::class])
+    fun aRemovalThatIsRefusedDoesNotStopTheOthers() {
+        context.notify.start()
+        val notifications = context.notify.notifications
+        notifications.show(ShkNotification("one", reminders, "Water the plants", "In the kitchen", android.R.drawable.ic_dialog_info, open, start))
+        notifications.show(ShkNotification("two", reminders, "Two plants", null, android.R.drawable.ic_dialog_info, open, start + 1))
+        val (first, second) = inTheOrderOfTheShade()
+        holdSteps = true
+        hidesText = { true }
+        // Android drops both hidden forms, then refuses every removal of the first one.
+        RefusingNotificationManager.refusals = 2
+        RefusingNotificationManager.cancelRefusedFor = setOf(first)
+        context.notify.hideShownText()
+
+        while (heldSteps.isNotEmpty()) heldSteps.removeAt(0)()
+
+        assertNotNull("Android refused its removal", shownBy.getNotification(first, 0))
+        assertNull("the old text left the shade, with its notification", shownBy.getNotification(second, 0))
+        var ended = 0
+        context.notify.alarmFired(AlarmId("plants")) { ended++ }
+        assertEquals("the run is over: a broadcast ends at once", 1, ended)
+    }
+
+    @Test
+    @Config(shadows = [RefusingNotificationManager::class])
+    fun whenAStepFailsEveryOldFormIsRemovedAtOnce() {
+        context.notify.start()
+        val notifications = context.notify.notifications
+        notifications.show(ShkNotification("one", reminders, "Water the plants", "In the kitchen", android.R.drawable.ic_dialog_info, open, start))
+        notifications.show(ShkNotification("two", reminders, "Two plants", null, android.R.drawable.ic_dialog_info, open, start + 1))
+        val (first, second) = inTheOrderOfTheShade()
+        holdSteps = true
+        hidesText = { true }
+        // The first step cannot read what is on screen.
+        RefusingNotificationManager.readRefusals = 1
+        context.notify.hideShownText()
+
+        assertEquals("no step waits", emptyList<Long>(), pauses)
+        assertNull("the old text left the shade, with its notification", shownBy.getNotification(first, 0))
+        assertNull("the old text left the shade, with its notification", shownBy.getNotification(second, 0))
+        var ended = 0
+        context.notify.alarmFired(AlarmId("plants")) { ended++ }
+        assertEquals("the run is over: a broadcast ends at once", 1, ended)
+    }
+
+    /** The keys of the notifications on screen, in the order a run of hiding takes them. */
+    private fun inTheOrderOfTheShade(): List<String> = notificationManager.activeNotifications.map { it.tag }
+
+    @Test
+    fun whenTheTimerCannotTakeTheNextStepEveryOldFormIsRemovedAtOnce() {
+        context.notify.start()
+        val notifications = context.notify.notifications
+        notifications.show(ShkNotification("one", reminders, "Water the plants", "In the kitchen", android.R.drawable.ic_dialog_info, open, start))
+        notifications.show(ShkNotification("two", reminders, "Two plants", null, android.R.drawable.ic_dialog_info, open, start + 1))
+        val (first, second) = inTheOrderOfTheShade()
+        laterFails = true
+
+        hidesText = { true }
+        context.notify.hideShownText()
+
+        // The first was posted in the hidden form. The post of the second never came, so its old form went.
+        assertHidden(shownBy.getNotification(first, 0), context.getString(android.R.string.ok))
+        assertNull("the old text left the shade, with its notification", shownBy.getNotification(second, 0))
+        var ended = 0
+        context.notify.alarmFired(AlarmId("plants")) { ended++ }
+        assertEquals("the run is over: a broadcast ends at once", 1, ended)
     }
 
     @Test
@@ -1124,6 +1225,34 @@ class NotifyTest {
         notifications.show(withButtons(buttons = emptyList(), endsAt = start))
 
         assertEquals(0, shownBy.size())
+    }
+
+    @Test
+    fun aNotificationShownAMillisecondBeforeItsEndStillEnds() {
+        context.notify.start()
+        clock.nowMillis = start + 10 * HOUR - 1
+        // The clock moves while the notification is built, as a real one does.
+        clock.stepEachRead = 1
+
+        context.notify.notifications.show(withButtons(buttons = emptyList(), endsAt = start + 10 * HOUR))
+
+        // A timeout of 0 would mean no end at all to Android: yesterday's numbers would stay.
+        assertEquals(1L, shownBy.getNotification("next", 0).timeoutAfter)
+    }
+
+    @Test
+    fun aNotificationPostedAgainInTheHiddenFormAMillisecondBeforeItsEndStillEnds() {
+        context.notify.start()
+        context.notify.notifications.show(withButtons(buttons = emptyList(), endsAt = start + 10 * HOUR))
+        clock.nowMillis = start + 10 * HOUR - 1
+        clock.stepEachRead = 1
+
+        hidesText = { true }
+        context.notify.hideShownText()
+
+        val shown = shownBy.getNotification("next", 0)
+        assertHidden(shown, context.getString(android.R.string.ok))
+        assertEquals(1L, shown.timeoutAfter)
     }
 
     // A handler that fails.

@@ -108,7 +108,8 @@ class Notifications internal constructor(
             "An app that puts buttons on its notifications passes a ButtonHandler to Notify"
         }
         val endsAt = notification.endsAtMillis
-        if (endsAt != null && endsAt <= clock.nowMillis()) {
+        val end = endsAt?.let(::endOf)
+        if (endsAt != null && end == null) {
             cancel(notification.key)
             return
         }
@@ -120,7 +121,7 @@ class Notifications internal constructor(
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val hidden = mustHide()
-        val builder = builder(notification.channel.id, notification.atMillis, tap, endsAt)
+        val builder = builder(notification.channel.id, notification.atMillis, tap, end)
             .setSmallIcon(notification.smallIcon)
             .setContentTitle(if (hidden) context.getString(notification.channel.name) else notification.title)
             .setContentText(if (hidden) context.getString(R.string.notify_text_hidden) else notification.text)
@@ -155,12 +156,16 @@ class Notifications internal constructor(
      * removed it, for example for a deleted reminder, and it must not come
      * back. Then, after [SETTLE_MILLIS], any of them that still shows the
      * old form is removed: the text must leave the notification shade,
-     * also at the cost of the notification. A step finds nothing more to
-     * do once the text is no longer to be hidden.
+     * also at the cost of the notification. A post that fails counts as
+     * one that Android dropped: the run goes on, and that check removes
+     * it. A removal that fails does not stop the others. If a step fails,
+     * or [later] cannot take the next one, the check runs at once and the
+     * run ends. A step finds nothing more to do once
+     * the text is no longer to be hidden.
      */
     internal fun hideShown(channels: List<NotifyChannel>) {
         hidingRuns++
-        step { hideFrom(manager.activeNotifications.map { it.tag to it.id }, channels, anyPosted = false) }
+        step(channels) { hideFrom(manager.activeNotifications.map { it.tag to it.id }, channels, anyPosted = false) }
     }
 
     /**
@@ -182,12 +187,18 @@ class Notifications internal constructor(
     /** One step of [hideShown] that comes [millis] after the last: [work] gives the next one, or null. */
     private class HidingStep(val millis: Long, val work: () -> HidingStep?)
 
-    /** Runs [work] and asks for the step it gives. A step that fails ends the run, so nothing waits forever. */
-    private fun step(work: () -> HidingStep?) {
+    /**
+     * Runs [work] and asks for the step it gives. A step that fails, or a
+     * next step that [later] cannot take, ends the run, so nothing waits
+     * forever. Before that, every notification of [channels] that still
+     * shows its old form is removed, as at the end of a run.
+     */
+    private fun step(channels: List<NotifyChannel>, work: () -> HidingStep?) {
         val next = try {
             work()
         } catch (_: Exception) {
             // Nothing is logged in core/notify (hard rule 10).
+            removeOldFormsNow(channels)
             null
         }
         if (next == null) {
@@ -195,9 +206,20 @@ class Notifications internal constructor(
             return
         }
         try {
-            later(next.millis) { step(next.work) }
+            later(next.millis) { step(channels, next.work) }
         } catch (_: Exception) {
+            // No later step: the posts still to come never come, so their old forms go now.
+            removeOldFormsNow(channels)
             hidingEnded()
+        }
+    }
+
+    /** [removeOldForms] at once, for a run that cannot go on. If that fails too, nothing more can be done. */
+    private fun removeOldFormsNow(channels: List<NotifyChannel>) {
+        try {
+            removeOldForms(channels)
+        } catch (_: Exception) {
+            // Nothing is logged in core/notify (hard rule 10).
         }
     }
 
@@ -214,7 +236,13 @@ class Notifications internal constructor(
     private fun hideFrom(keys: List<Pair<String?, Int>>, channels: List<NotifyChannel>, anyPosted: Boolean): HidingStep? {
         if (!mustHide()) return null
         keys.forEachIndexed { index, (tag, id) ->
-            if (!hideOne(tag, id, channels)) return@forEachIndexed
+            val posted = try {
+                hideOne(tag, id, channels)
+            } catch (_: Exception) {
+                // As if Android dropped it: the check after the last step removes its old form.
+                true
+            }
+            if (!posted) return@forEachIndexed
             val rest = keys.drop(index + 1)
             return if (rest.isEmpty()) {
                 HidingStep(SETTLE_MILLIS) { removeOldForms(channels); null }
@@ -231,14 +259,15 @@ class Notifications internal constructor(
         val old = shown.notification
         val channel = channels.firstOrNull { it.id == old.channelId } ?: return false
         val endsAt = old.extras.getLong(EXTRA_ENDS_AT, 0L).takeIf { it > 0L }
-        if (endsAt != null && endsAt <= clock.nowMillis()) {
+        val end = endsAt?.let(::endOf)
+        if (endsAt != null && end == null) {
             manager.cancel(shown.tag, shown.id)
             return false
         }
         // Already hidden: nothing to post, and nothing to wait for. A start while the text is hidden waits for none.
         if (old.extras.getBoolean(EXTRA_HIDDEN, false)) return false
         // A new builder carries no button of the old notification.
-        val built = builder(channel.id, old.`when`, old.contentIntent, endsAt)
+        val built = builder(channel.id, old.`when`, old.contentIntent, end)
             .setSmallIcon(old.smallIcon)
             .setContentTitle(context.getString(channel.name))
             .setContentText(context.getString(R.string.notify_text_hidden))
@@ -249,14 +278,24 @@ class Notifications internal constructor(
         return true
     }
 
-    /** Removes every notification of [channels] that still shows its old form, while the text is to be hidden. */
+    /**
+     * Removes every notification of [channels] that still shows its old
+     * form, while the text is to be hidden. A removal that Android refuses
+     * does not stop the others.
+     */
     private fun removeOldForms(channels: List<NotifyChannel>) {
         // Only while the text is still to be hidden: a notification shown since, with its text, stays.
         if (!mustHide()) return
         manager.activeNotifications
             .filter { shown -> channels.any { it.id == shown.notification.channelId } }
             .filterNot { it.notification.extras.getBoolean(EXTRA_HIDDEN, false) }
-            .forEach { manager.cancel(it.tag, it.id) }
+            .forEach { shown ->
+                try {
+                    manager.cancel(shown.tag, shown.id)
+                } catch (_: Exception) {
+                    // Nothing is logged in core/notify (hard rule 10). The next one is still removed.
+                }
+            }
     }
 
     /** The notifications of [channels] that are on screen now, without their text. */
@@ -302,7 +341,7 @@ class Notifications internal constructor(
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         }
-        val built = builder(channel.id, alarm.atMillis, tap, endsAt = null)
+        val built = builder(channel.id, alarm.atMillis, tap, end = null)
             .setSmallIcon(android.R.drawable.stat_notify_error)
             .setContentTitle(context.getString(channel.name))
             .setContentText(context.getString(R.string.notify_reminder_failed))
@@ -317,8 +356,18 @@ class Notifications internal constructor(
         true
     }
 
+    /** The end of a notification, [atMillis], and how long it is from now, [inMillis]: always more than 0. */
+    private class End(val atMillis: Long, val inMillis: Long)
+
+    /**
+     * The end at [endsAt], or null if it has come. One reading of the
+     * clock decides both: to Android, a timeout of 0 or less means no end
+     * at all, so a second reading at the end would keep the notification.
+     */
+    private fun endOf(endsAt: Long): End? = (endsAt - clock.nowMillis()).takeIf { it > 0L }?.let { End(endsAt, it) }
+
     /** The parts every notification of the suite shares. */
-    private fun builder(channelId: String, atMillis: Long, tap: PendingIntent?, endsAt: Long?): Notification.Builder {
+    private fun builder(channelId: String, atMillis: Long, tap: PendingIntent?, end: End?): Notification.Builder {
         val builder = Notification.Builder(context, channelId)
             .setContentIntent(tap)
             .setAutoCancel(true)
@@ -326,10 +375,10 @@ class Notifications internal constructor(
             .setShowWhen(true)
             .setCategory(Notification.CATEGORY_REMINDER)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
-        if (endsAt != null) {
+        if (end != null) {
             // Android counts the timeout from the moment it is posted, so the end is kept, to post it again with the same end.
-            builder.setTimeoutAfter(endsAt - clock.nowMillis())
-            builder.addExtras(Bundle().apply { putLong(EXTRA_ENDS_AT, endsAt) })
+            builder.setTimeoutAfter(end.inMillis)
+            builder.addExtras(Bundle().apply { putLong(EXTRA_ENDS_AT, end.atMillis) })
         }
         return builder
     }
