@@ -691,8 +691,8 @@ class RemindersAlarmsTest {
         // What sync took: the step after a page, with a reminder and with none.
         val stored = runBlocking { checkNotNull(setup.services.database.reminders().find(pills.id)) }
         runBlocking {
-            setup.repository.afterSync(listOf(SyncedReminder(stored.copy(changeNumber = 0), countsFromNow = true)))
-            setup.repository.afterSync(emptyList())
+            setup.repository.afterSync(listOf(SyncedReminder(stored.copy(changeNumber = 0), countsFromNow = true)), stillKept = { true })
+            setup.repository.afterSync(emptyList(), stillKept = { true })
         }
         // A write of the app's own after it. Its poke comes last, so once it is in, a poke of the steps would be too.
         runBlocking { setup.repository.delete(listOf(pills.id)) }
@@ -728,7 +728,10 @@ class RemindersAlarmsTest {
             val database = setup.services.database
             val writer = RecordWriter(database, database.reminders(), TestClock(), TestIdSource())
             database.withWriteTransaction { listOf(newTime, deleted).forEach { row -> writer.takeFromSync(row) { _, _ -> 0 } } }
-            setup.repository.afterSync(listOf(SyncedReminder(newTime, countsFromNow = true), SyncedReminder(deleted, countsFromNow = false)))
+            setup.repository.afterSync(
+                listOf(SyncedReminder(newTime, countsFromNow = true), SyncedReminder(deleted, countsFromNow = false)),
+                stillKept = { true },
+            )
         }
 
         assertNull("a new time takes the notification away", setup.shown(pills))

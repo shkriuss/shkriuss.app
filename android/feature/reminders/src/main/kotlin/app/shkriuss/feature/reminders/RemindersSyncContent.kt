@@ -67,9 +67,9 @@ class SyncedReminder(val row: ReminderEntity, val countsFromNow: Boolean) {
  * after a delete, a new date, time or repeat, or deleted. A new title
  * alone is not kept. Once a page is written, [afterPage] gives what was
  * kept to [afterFetch], `RemindersRepository.afterSync`, which follows
- * only those still stored as they came ([SyncedReminder.isStoredAsItCame]),
- * and calls back once their entries are written: then they are
- * forgotten. After the last page, [afterImport] does the same with what
+ * only those still stored as they came ([SyncedReminder.isStoredAsItCame])
+ * and still kept here once it holds the lock of the entries, and calls
+ * back once their entries are written: then they are forgotten. After the last page, [afterImport] does the same with what
  * is left, and lets the notifications follow also when nothing is. Sync
  * makes its calls one at a time, so [take], [afterPage] and [afterImport]
  * never run together.
@@ -78,7 +78,7 @@ class RemindersSyncContent(
     private val database: RemindersDatabase,
     clock: Clock,
     ids: IdSource,
-    private val afterFetch: suspend (taken: List<SyncedReminder>, written: () -> Unit) -> Unit,
+    private val afterFetch: suspend (taken: List<SyncedReminder>, stillKept: (SyncedReminder) -> Boolean, written: () -> Unit) -> Unit,
 ) : SyncContent {
     // takeFromSync keeps the record fields it is given; the clock and the ID source are never used for it.
     private val reminders = RecordWriter(database, database.reminders(), clock, ids)
@@ -198,11 +198,17 @@ class RemindersSyncContent(
      * [afterFetch] says that the entries are written: a failure before,
      * as a database that cannot be read, keeps it for the next try, and a
      * failure after, of what lets the notifications follow, never writes
-     * the entries again later, over a snooze set in between.
+     * the entries again later, over a snooze set in between. Whether a
+     * reminder is still kept is asked again inside the lock: a write of
+     * the app's own between this list and the lock made this forget it.
      */
     private suspend fun follow() {
         val noted = synchronized(taken) { taken.values.toList() }
-        afterFetch(noted) { synchronized(taken) { noted.forEach { if (taken[it.id] === it) taken.remove(it.id) } } }
+        afterFetch(
+            noted,
+            // Read again once the repository holds the lock of the entries: a write of the app's own may have made this forget some.
+            { synced -> synchronized(taken) { taken[synced.id] === synced } },
+        ) { synchronized(taken) { noted.forEach { if (taken[it.id] === it) taken.remove(it.id) } } }
     }
 
     /** Reminders has no file keys to seal again. */

@@ -10,12 +10,15 @@ import java.time.LocalDate
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -231,7 +234,8 @@ class RemindersRepositoryTest {
 
         // As the backup content hands them on: "Pills" came back with a newer edit, "Gym" deleted. "Call the bank" was not taken.
         clock.setTo(monday(12, 0, 30))
-        repository.afterRestore(rows(pills.id, gym.id, pills.id))
+        val taken = rows(pills.id, gym.id, pills.id)
+        repository.restore { taken }
 
         assertEquals("no snooze and nothing on screen, counted from 12:00", ReminderEntry(mark = monday(12)), book.entryOf(pills.id))
         assertEquals("a deleted one keeps no entry", ReminderEntry(), book.entryOf(gym.id))
@@ -245,7 +249,7 @@ class RemindersRepositoryTest {
         val before = book.entryOf(pills.id)
         changes.clear()
 
-        repository.afterRestore(emptyList())
+        repository.restore { emptyList() }
 
         assertEquals(before, book.entryOf(pills.id))
         assertEquals(listOf(ReminderChange(ReminderChange.Kind.RESTORED, emptyList())), changes)
@@ -261,10 +265,34 @@ class RemindersRepositoryTest {
         database.refuseReadsOf(ReminderEntity.TABLE)
 
         clock.setTo(monday(12, 0, 30))
-        repository.afterRestore(taken)
+        repository.restore { taken }
 
         assertEquals("no snooze and nothing on screen, counted from 12:00", ReminderEntry(mark = monday(12)), book.entryOf(pills.id))
         assertEquals(listOf(ReminderChange(ReminderChange.Kind.RESTORED, listOf(pills.id))), changes)
+    }
+
+    @Test
+    fun aNewTimeSavedDuringARestoreWaitsUntilTheRestoreHasWrittenItsEntries() = runBlocking {
+        val pills = add()
+        val taken = rows(pills.id)
+        val test = this
+        var saving: Deferred<Reminder?>? = null
+        clock.setTo(monday(12, 0, 30))
+
+        repository.restore {
+            // The restore's transaction is written. Before its entries, at 12:05, the user saves Pills for 12:03 every day.
+            val save = test.async(Dispatchers.Default) {
+                repository.change(pills.id, "Pills", schedule(Repeat.DAILY, MONDAY, 12, 3), now = readingAt(monday(12, 5, 30), UTC))
+            }
+            saving = save
+            // It waits for the restore, however long this gives it.
+            withTimeoutOrNull(500) { save.await() }
+            taken
+        }
+        checkNotNull(checkNotNull(saving).await())
+
+        // The restore counted from 12:00, so 12:03 today would show at once, though it was past when the user saved it.
+        assertEquals("the entries are those of the save, which came last", ReminderEntry(mark = monday(12, 5)), book.entryOf(pills.id))
     }
 
     @Test
@@ -292,7 +320,8 @@ class RemindersRepositoryTest {
         own.change(pills.id, "Vitamins", schedule(Repeat.DAILY, MONDAY, 10))
         own.delete(listOf(pills.id))
         own.bringBack(listOf(pills.id))
-        own.afterRestore(rows(gym.id))
+        val restored = rows(gym.id)
+        own.restore { restored }
         assertEquals(listOf(pills.id, gym.id, pills.id, pills.id, pills.id, gym.id), moved)
     }
 
@@ -322,6 +351,7 @@ class RemindersRepositoryTest {
                 SyncedReminder(newTitle, countsFromNow = false),
                 SyncedReminder(deleted, countsFromNow = false),
             ),
+            stillKept = { true },
         )
 
         assertEquals("no snooze and nothing on screen, counted from 12:00", ReminderEntry(mark = monday(12)), book.entryOf(pills.id))
@@ -339,7 +369,7 @@ class RemindersRepositoryTest {
 
         // The step after a page waits for the lock, which a handler or a press holds now.
         turns.lock()
-        val step = launch(Dispatchers.Default) { held.afterSync(listOf(SyncedReminder(came, countsFromNow = true))) }
+        val step = launch(Dispatchers.Default) { held.afterSync(listOf(SyncedReminder(came, countsFromNow = true)), stillKept = { true }) }
         Thread.sleep(200)
         // Meanwhile the user gives Pills a new time here. Its write and its entry do not wait for that lock.
         clock.setTo(monday(10))
