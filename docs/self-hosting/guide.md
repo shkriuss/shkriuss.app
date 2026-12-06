@@ -322,8 +322,8 @@ how each request uses them.
 |---|---|
 | 100,000 requests a day, for every Worker of the account together | Three phones that sync every 15 minutes use under 300. A first sync of many files uses more. |
 | 10 ms of CPU time for a request | Nothing. Sync sends less at a time when the server runs out of time. |
-| 100,000 row writes a day in D1 | About 49,000 changed items a day. The first sync of an app with very many items takes days: Notes at its limits takes a little over three. It goes on by itself. |
-| 5,000,000 row reads a day in D1 | Nothing in normal use |
+| 100,000 row writes a day in D1, for every database of the account together | About 49,000 changed items a day, when the server's database is the only one that writes. The first sync of an app with very many items takes days: Notes at its limits takes a little over three. It goes on by itself. |
+| 5,000,000 row reads a day in D1, for every database of the account together | Nothing in normal use |
 | 500 MB in one D1 database | Then the server is full ([When the server is full](#when-the-server-is-full)) |
 | 10 GB in R2 | The files. Past it, R2 bills. |
 | 1,000,000 writes and 10,000,000 reads a month in R2 | One write for each part of a file sent. One read for each part fetched, or asked about. Past them, R2 bills. |
@@ -387,12 +387,15 @@ no way on ([Known limits](#known-limits)).
 ## A lost device
 
 1. On another device, open Sync, then **Devices**. Tap the lost device,
-   then **Remove**. From then on the server takes nothing from it and
-   gives it nothing.
+   then **Remove**. Also remove every device that you do not know, or
+   that was added after you lost the phone: someone who can unlock the
+   lost phone can add one. From then on the server takes nothing from
+   them and gives them nothing.
 2. If you have no device left that has joined, set up a new phone: an
    app of shkriuss.app with your 24 words, and the Sync app. Join with a
    setup code, as for the first phone
-   ([Join your server](#join-your-server)). Then remove the lost device.
+   ([Join your server](#join-your-server)). Then remove the lost device
+   and the others that step 1 names.
 3. Removing does not take back keys. The lost phone still holds the keys
    of its apps, behind its screen lock. Someone who can unlock it can
    read what its apps hold. The apps cannot move to a new recovery key
@@ -420,7 +423,11 @@ someone else took your server.
    then **Settings**, **Close the server**, and confirm. Then open Sync
    on each other phone and tap **Sync now**, until it too says "This
    server was closed. Nothing on this phone changed." Your apps keep
-   everything.
+   everything. If Sync says "Could not reach the server" instead, for
+   example because the old server was deleted, the close cannot end.
+   Then leave the old server on each phone: open Sync, **Devices**, tap
+   this phone, then **Leave the server**, **Leave** and **Leave
+   anyway**.
 3. If the new server is to be in the same Cloudflare account, delete the
    old one first ([Delete everything](#delete-everything), steps 2 to
    5): the names are fixed, so one account holds one server. The old
@@ -434,9 +441,10 @@ someone else took your server.
 5. On one phone, tap **Join another server**, or **Join a server**, and
    join the new server with a setup code
    ([Join your server](#join-your-server)).
-6. On each other phone, tap **Join another server**, and join with a
-   code from the first phone. A phone that says "The server does not
-   know this phone." shows **Join again** instead: tap that.
+6. On each other phone, tap **Join another server**, or **Join a
+   server** on a phone that left, and join with a code from the first
+   phone. A phone that says "The server does not know this phone."
+   shows **Join again** instead: tap that.
 7. Every app sees a new server and compares everything. The new server
    fills from your phones. This can take a day or more.
 8. If the old server is in another account, delete it now
