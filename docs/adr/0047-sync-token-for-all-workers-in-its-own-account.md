@@ -31,7 +31,9 @@
    so. The token then still reaches one Worker.
 3. The token still has no permission on D1, R2 or a zone.
 4. As soon as the account offers **Specified Workers**, the user makes a
-   new token with it and replaces the secret.
+   new token with it and replaces the secret. Once a deploy works with
+   it, the user deletes the old token: replacing the secret does not end
+   it.
 
 ## Options rejected
 

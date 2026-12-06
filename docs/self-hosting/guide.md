@@ -149,7 +149,9 @@ It must be an account API token, not a user token.
    that holds no other Worker, and keep it so: that token could change
    every Worker of the account. As soon as Cloudflare offers
    **Specified Workers**, make a new token with it and replace the
-   secret ([The environment](#7-the-environment), step 4).
+   secret ([The environment](#7-the-environment), step 4). Once a
+   deploy works with the new token, delete the old one in **Account
+   API tokens**: replacing the secret does not end it.
 5. Add no other permission: no D1, no R2, no zone. The server reaches
    its database and its bucket by itself, once deployed.
 6. Leave **Client IP Address Filtering** empty. GitHub's runners have no
@@ -157,7 +159,8 @@ It must be an account API token, not a user token.
 7. You may set an end date. Then make a new token before it ends, and
    replace the secret.
 8. Tap **Continue to summary**. Check that it shows only Editor on
-   `shkriuss-sync`. Tap **Create Token**.
+   `shkriuss-sync`, or, with the fallback of step 4, only Editor on all
+   Workers. Tap **Create Token**.
 9. Copy the token. Cloudflare shows it only once.
 
 ### 7. The environment
@@ -445,7 +448,9 @@ someone else took your server.
    ([Deploy your server](#deploy-your-server), steps 3 to 8), with a
    new token. In the environment, replace the token and the database's
    ID. In another account, also replace the account ID
-   ([The environment](#7-the-environment)).
+   ([The environment](#7-the-environment)). In shkriuss.app itself,
+   that account ID is also the hub site's, so there the new server
+   stays in the same account.
 5. On one phone, tap **Join another server**, or **Join a server**, and
    join the new server with a setup code
    ([Join your server](#join-your-server)).
