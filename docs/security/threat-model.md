@@ -703,9 +703,12 @@ What a takeover can do:
 7. **Reach each self-hoster's server.** A fork runs the Backend
    workflow of `main` at each update, with the fork's own `cloudflare`
    environment. A changed workflow can deploy a server of its own and
-   copy the fork's deploy token. The token reaches only that Worker,
-   which holds only ciphertext. It keeps working after `main` is
-   repaired, until the user makes a new one, as the
+   copy the fork's deploy token. The token reaches only that Worker.
+   Through it, the attacker cannot open records or files, but sees the
+   metadata that any sync server sees
+   ([What the sync server can still learn](#the-sync-server)). It
+   keeps working after `main` is repaired, until the user makes a new
+   one, as the
    [self-hosting guide](../self-hosting/guide.md#update-your-server)
    says after an advisory.
 8. **Keep the Cloudflare tokens.** A changed workflow on `main` can also

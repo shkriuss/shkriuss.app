@@ -295,9 +295,11 @@ server.", this is what it means.
 
 Each update runs shkriuss.app's newest Backend workflow with your
 token. If shkriuss.app's `main` were taken over, a changed workflow
-could copy the token. It reaches only your server's Worker, which holds
-only ciphertext, but the attacker could keep it after shkriuss.app is
-repaired. A new token ends that.
+could copy the token. It reaches only your server's Worker. There it
+cannot open your items and files, but it sees the facts about them that
+the server sees ([Privacy](../user/privacy.md#sync-later)), and the
+attacker could keep it after shkriuss.app is repaired. A new token ends
+that.
 
 The server moves its tables forward by itself, on its first request
 after the deploy. An older version that finds tables of a newer one
