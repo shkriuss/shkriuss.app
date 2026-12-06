@@ -327,13 +327,17 @@ repaired, and only then does a new token come in.
    because the secret is gone.
 4. Look at the list of workflows. Only **Backend** may be on
    ([step 2](#2-turn-on-backend-and-only-backend)).
-5. Make a new token ([The token](#6-the-token)) and add it as the
+5. Open **Actions**. Open each run that has not finished, of any
+   workflow, and tap **Cancel workflow**. Wait until none is left. A run
+   that the changed workflow started earlier reads the secret only when
+   its job starts, so it could still read the new one.
+6. Make a new token ([The token](#6-the-token)) and add it as the
    secret ([The environment](#7-the-environment), step 4).
-6. Open **Actions**, then **Backend**. Tap **Run workflow**, leave the
+7. Open **Actions**, then **Backend**. Tap **Run workflow**, leave the
    branch at `main` and tap **Run workflow**. Wait for **Deploy the
    server** to finish. This deploy replaces any server that the old
    token put in place.
-7. Then update the Sync app, as
+8. Then update the Sync app, as
    [Install with Obtainium](../user/install.md#updates) says.
 
 ## What it costs

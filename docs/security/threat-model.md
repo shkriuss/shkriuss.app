@@ -711,9 +711,9 @@ What a takeover can do:
    After an advisory, the
    [self-hosting guide](../self-hosting/guide.md#after-a-takeover) has
    the user delete the old token and its secret, bring the repaired
-   `main` into the fork, and only then add a new token and deploy. So
-   the changed workflow never sees the new token, and the last deploy
-   is the user's.
+   `main` into the fork, cancel every run that has not finished, and
+   only then add a new token and deploy. So the changed workflow never
+   sees the new token, and the last deploy is the user's.
 8. **Keep the Cloudflare tokens.** A changed workflow on `main` can also
    copy the secrets of shkriuss.app's own `cloudflare` environment: the
    hub site's token and the owner's sync token. With them it can change
