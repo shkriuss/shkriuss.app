@@ -86,7 +86,9 @@ workflows, ask it for the desktop site.
 The token may only edit this one Worker, and cannot create it. So you
 make it first, empty.
 
-1. Open `dash.cloudflare.com` and sign in, or create an account.
+1. Open `dash.cloudflare.com` and sign in, or create an account. A
+   takeover of shkriuss.app could reach anything else that the account
+   stores ([Known limits](#known-limits), point 12).
 2. Open **Workers & Pages** from the menu.
 3. Tap **Create application**.
 4. Tap **Start with Hello World!**, then **Get started**. Do not pick an
@@ -292,11 +294,14 @@ server.", this is what it means.
 
 Each update runs shkriuss.app's newest Backend workflow with your
 token. If shkriuss.app's `main` were taken over, a changed workflow
-could deploy a server of its own and copy the token. It reaches only
-your server's Worker. There it cannot open your items and files, but it
-sees the facts about them that the server sees
-([Privacy](../user/privacy.md#sync-later)), and the attacker could keep
-using it after shkriuss.app is repaired.
+could deploy a server of its own and copy the token. The token deploys
+only your server's Worker. There the attacker cannot open your items
+and files, but sees the facts about them that the server sees
+([Privacy](../user/privacy.md#sync-later)). The deployed server can
+also be given access to anything else that your Cloudflare account
+stores, such as another database or bucket, if the attacker knows its
+name or ID. The attacker could keep using the token after shkriuss.app
+is repaired.
 [After a takeover](#after-a-takeover) ends that: the old token goes
 before your fork is repaired, and a new one comes only after.
 
@@ -314,30 +319,36 @@ repaired, and only then does a new token come in.
 1. In the Cloudflare dashboard, open **Manage account**, then **Account
    API tokens**, and delete the token of your server. From then on,
    nobody can deploy with it.
-2. In your fork, open **Settings**, then **Environments**, then
+2. Stop your server at once: open `shkriuss-sync` in the dashboard,
+   then **Settings**, **Domains & Routes**, and turn off the
+   `workers.dev` address
+   ([When the deploy fails](#when-the-deploy-fails)). A server that the
+   old token put in place stops answering your phones. Your deploy in
+   step 8 turns the address on again.
+3. In your fork, open **Settings**, then **Environments**, then
    `cloudflare`. Under **Environment secrets**, delete
    `CLOUDFLARE_SYNC_API_TOKEN`. Then no workflow of your fork has a
    token to copy.
-3. Open your fork's page. Tap **Sync fork**, then **Update branch**.
+4. Open your fork's page. Tap **Sync fork**, then **Update branch**.
    Above the list of files, it must now say that it is up to date with
    shkriuss.app. If it says that it is ahead, your fork holds changes
    that shkriuss.app no longer has: stop here and report it on the
    repository's issues. If **Backend** starts, it fails with "The
    cloudflare environment has no secret CLOUDFLARE_SYNC_API_TOKEN.",
    because the secret is gone.
-4. Look at the list of workflows. Only **Backend** may be on
+5. Look at the list of workflows. Only **Backend** may be on
    ([step 2](#2-turn-on-backend-and-only-backend)).
-5. Open **Actions**. Open each run that has not finished, of any
+6. Open **Actions**. Open each run that has not finished, of any
    workflow, and tap **Cancel workflow**. Wait until none is left. A run
    that the changed workflow started earlier reads the secret only when
    its job starts, so it could still read the new one.
-6. Make a new token ([The token](#6-the-token)) and add it as the
+7. Make a new token ([The token](#6-the-token)) and add it as the
    secret ([The environment](#7-the-environment), step 4).
-7. Open **Actions**, then **Backend**. Tap **Run workflow**, leave the
+8. Open **Actions**, then **Backend**. Tap **Run workflow**, leave the
    branch at `main` and tap **Run workflow**. Wait for **Deploy the
    server** to finish. This deploy replaces any server that the old
    token put in place.
-8. Then update the Sync app, as
+9. Then update the Sync app, as
    [Install with Obtainium](../user/install.md#updates) says.
 
 ## What it costs
@@ -609,6 +620,11 @@ Limits of this version:
     shrinks, and a new server fills with the same items.
 12. Each update runs shkriuss.app's newest Backend workflow with your
     token. A takeover of shkriuss.app's `main` can deploy a server of
-    its own and copy the token. The token keeps working until you
+    its own and copy the token. That server can also read anything
+    else that your Cloudflare account stores, such as another database
+    or bucket, if the attacker knows its name or ID. Cloudflare needs
+    no permission on a database or bucket to give a Worker access to it
+    ([Bindings](https://developers.cloudflare.com/workers/authorization/#bindings)).
+    The token keeps working until you
     delete it, and that server stays until your next deploy
     ([After a takeover](#after-a-takeover)).

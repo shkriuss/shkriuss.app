@@ -703,23 +703,30 @@ What a takeover can do:
 7. **Reach each self-hoster's server.** A fork runs the Backend
    workflow of `main` at each update, with the fork's own `cloudflare`
    environment. A changed workflow can deploy a server of its own and
-   copy the fork's deploy token. The token reaches only that Worker.
+   copy the fork's deploy token. The token deploys only that Worker.
    Through it, the attacker cannot open records or files, but sees the
    metadata that any sync server sees
-   ([What the sync server can still learn](#the-sync-server)). It
-   keeps working after `main` is repaired, until the user deletes it.
-   After an advisory, the
+   ([What the sync server can still learn](#the-sync-server)). The
+   Worker can also be given access to any other database, bucket or KV
+   store of the user's Cloudflare account whose name or ID the attacker
+   knows. Cloudflare needs no permission on a resource to bind it
+   ([Bindings](https://developers.cloudflare.com/workers/authorization/#bindings)).
+   The token keeps working after `main` is repaired, until the user
+   deletes it. After an advisory, the
    [self-hosting guide](../self-hosting/guide.md#after-a-takeover) has
-   the user delete the old token and its secret, bring the repaired
-   `main` into the fork, cancel every run that has not finished, and
-   only then add a new token and deploy. So the changed workflow never
-   sees the new token, and the last deploy is the user's.
+   the user delete the old token and its secret, turn off the server's
+   `workers.dev` address, bring the repaired `main` into the fork,
+   cancel every run that has not finished, and only then add a new
+   token and deploy. So the changed workflow never sees the new token,
+   and the last deploy is the user's.
 8. **Keep the Cloudflare tokens.** A changed workflow on `main` can also
    copy the secrets of shkriuss.app's own `cloudflare` environment: the
    hub site's token and the owner's sync token. With them it can change
    the hub site and the owner's sync server after `main` is repaired,
    without the site's checks. After a takeover, once `main` is
-   repaired, the owner deletes the old tokens, makes new ones
+   repaired, the owner deletes the old tokens, turns off the sync
+   server's `workers.dev` address, cancels every run that has not
+   finished, makes new tokens
    ([site.md](../development/site.md#3-the-token),
    [the self-hosting guide](../self-hosting/guide.md#6-the-token)),
    replaces both secrets, and only then deploys the site and the sync
@@ -809,10 +816,15 @@ What stops it:
 1. The site's Worker serves static files only, with no code of ours
    ([ADR 0023](../adr/0023-hub-site-hosting-and-deploy.md)). The sync
    server's Worker holds only ciphertext, and no device trusts it.
-2. Each deploy token reaches one Worker, with no permission on the
+2. Each deploy token deploys one Worker, with no permission on the
    domain's zone, on D1 or on R2
    ([site.md](../development/site.md#3-the-token),
    [the self-hosting guide](../self-hosting/guide.md#6-the-token)).
+   Cloudflare still lets it bind that Worker to any database or bucket
+   of the account
+   ([Bindings](https://developers.cloudflare.com/workers/authorization/#bindings)).
+   So the site's token reaches the sync server's database and bucket
+   too, which hold ciphertext and metadata.
 3. Apps are never downloaded from Cloudflare. Obtainium takes them from
    GitHub ([install.md](../user/install.md)).
 4. The fingerprint is also on GitHub. A changed site would not agree
