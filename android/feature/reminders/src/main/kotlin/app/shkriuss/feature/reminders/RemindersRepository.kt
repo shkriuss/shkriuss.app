@@ -292,8 +292,11 @@ class RemindersRepository(
      * transaction and the entries take one turn on [turns], so no alarm,
      * press, step after a sync page or save of a new time that comes as
      * the restore ends has its entries written over. Sync writes its rows
-     * without [turns], so a row can come between, with no entries of its
-     * own; the step after its page then follows it. Then the notifications
+     * without [turns], so a row can come between. If the restore took that
+     * reminder, its entries make sync forget the row, and they stand: they
+     * count from the moment after the restore, about when the step after
+     * the page would count from. One that sync deleted keeps the restore's
+     * mark, which nothing reads while it is deleted. Then the notifications
      * follow, also when the restore took none. The reminders are as the
      * restore wrote them, so this reads nothing from the database, and a
      * database that refuses a read just after the restore cannot stop it
