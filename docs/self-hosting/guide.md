@@ -171,8 +171,9 @@ environment that does not exist makes it, with no protection.
 6. Add one more variable. Name: `SYNC_D1_DATABASE_ID`. Value: the
    database's ID.
 
-If the secret or a variable is already there, as after a new database
-or a new token, open it and replace its value.
+If the secret or a variable is already there, as after a new database,
+a new token or a move to another account, open it and replace its
+value.
 
 ### 8. The first deploy
 
@@ -242,7 +243,7 @@ Open the failed run, and tap the failed step to see the message.
 | The cloudflare environment needs the variable CLOUDFLARE_ACCOUNT_ID ... | Add it, or check that it is the account ID exactly ([The environment](#7-the-environment), step 5). |
 | The cloudflare environment needs the variable SYNC_D1_DATABASE_ID ... | Add it, or check that it is the database's ID exactly ([The environment](#7-the-environment), step 6). |
 | The Worker shkriuss-sync does not exist. ... | Make it ([The Worker and your account ID](#3-the-worker-and-your-account-id)). The name must be exactly `shkriuss-sync`. |
-| The token cannot reach the Worker shkriuss-sync. ... | The Worker `shkriuss-sync` does not exist yet ([The Worker and your account ID](#3-the-worker-and-your-account-id)), or the token is wrong: ended, for another account, a user token, or without Editor on `shkriuss-sync`. Make a new one ([The token](#6-the-token)) and replace the secret. |
+| The token cannot reach the Worker shkriuss-sync. ... | The Worker `shkriuss-sync` does not exist yet ([The Worker and your account ID](#3-the-worker-and-your-account-id)), or the token is wrong: ended, for another account, a user token, made before the Worker was made again, or without Editor on `shkriuss-sync`. Make a new one ([The token](#6-the-token)) and replace the secret. |
 | Wrangler could not deploy the Worker shkriuss-sync. Its message is above. | Read Wrangler's message just above it. If it names D1, R2, a binding, "Authentication error" or code 10000, see the next row. Otherwise run the workflow again. |
 | A Wrangler error that names D1, R2, a binding, "Authentication error" or code 10000 | Check that the database and the bucket are named exactly `shkriuss-sync`, and that the database's ID is right. Cloudflare may want more than Editor on the Worker to deploy it with them. Do not widen the token on a guess: report it on the repository's issues, with the message and no secret. |
 | The self-test of this step fails: the sample ... | Nothing was deployed. The filter that keeps the server's address out of the log no longer works. Report it, with the message. |
@@ -374,10 +375,12 @@ someone else took your server.
    Your apps keep everything.
 2. If the new server is to be in the same Cloudflare account, delete the
    old one first ([Delete everything](#delete-everything), steps 2 to
-   4): the names are fixed, so one account holds one server.
-3. Deploy the new server ([Deploy your server](#deploy-your-server)),
-   from the same fork. In the environment, replace the database's ID,
-   and the token if it is for another account
+   5): the names are fixed, so one account holds one server. The old
+   token was made for the old Worker, so it goes too.
+3. Deploy the new server from the same fork
+   ([Deploy your server](#deploy-your-server), steps 3 to 8), with a
+   new token. In the environment, replace the token and the database's
+   ID. In another account, also replace the account ID
    ([The environment](#7-the-environment)).
 4. On one phone, tap **Join another server**, or **Join a server**, and
    join the new server with a setup code
