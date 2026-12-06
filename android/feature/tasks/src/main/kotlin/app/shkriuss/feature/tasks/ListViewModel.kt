@@ -19,11 +19,22 @@ import kotlinx.coroutines.plus
 
 /** The questions of a list's menu (docs/apps/tasks/spec.md, "A list", points 6 and 7). */
 sealed interface ListQuestion {
-    /** "Delete the list Home?", and "This deletes 12 tasks." or "The list is empty." */
-    data class DeleteList(val list: TaskList, val taskCount: Int) : ListQuestion
+    /**
+     * "Delete the list Home?", and "This deletes 12 tasks." or "The list is
+     * empty.": it deletes the list and the tasks [taskIds] that it showed
+     * when the question opened.
+     */
+    data class DeleteList(val list: TaskList, val taskIds: List<String>) : ListQuestion {
+        /** How many tasks it deletes. */
+        val taskCount: Int
+            get() = taskIds.size
+    }
 
-    /** "Delete 12 done tasks?": it deletes the done tasks [ids] that were shown when it opened. */
-    data class DeleteDone(val ids: List<String>) : ListQuestion {
+    /**
+     * "Delete 12 done tasks?": it deletes the done tasks [ids] that the list
+     * [listId] showed when it opened, and that are still done and in it.
+     */
+    data class DeleteDone(val listId: String, val ids: List<String>) : ListQuestion {
         /** How many it deletes. */
         val count: Int
             get() = ids.size
@@ -180,14 +191,15 @@ class ListViewModel(
     fun askDeleteList() {
         val shown = state.value
         val list = shown.list ?: return
-        question.value = ListQuestion.DeleteList(list, shown.open.size + shown.done.size)
+        question.value = ListQuestion.DeleteList(list, (shown.open + shown.done).map { it.task.id })
     }
 
     /** **Delete done tasks** in the menu: the question opens, for the done tasks shown now. With none, nothing opens. */
     fun askDeleteDone() {
-        val done = state.value.done
-        if (done.isEmpty()) return
-        question.value = ListQuestion.DeleteDone(done.map { it.task.id })
+        val shown = state.value
+        val listId = shown.listId ?: return
+        if (shown.done.isEmpty()) return
+        question.value = ListQuestion.DeleteDone(listId, shown.done.map { it.task.id })
     }
 
     /** **Cancel** in the question: it closes and nothing is deleted. */
@@ -197,10 +209,11 @@ class ListViewModel(
 
     /**
      * **Delete** in the question. The question closes at the first press,
-     * so a second does nothing. **Delete list** marks the list and all its
-     * tasks as deleted, the list closes, and the snackbar "List deleted"
-     * offers Undo. **Delete done tasks** marks those that are still done as
-     * deleted, and the snackbar says how many went.
+     * so a second does nothing. **Delete list** marks the list and the
+     * tasks the question counted as deleted, the list closes, and the
+     * snackbar "List deleted" offers Undo. **Delete done tasks** marks
+     * those that are still done and still in the list as deleted, and the
+     * snackbar says how many went.
      */
     fun confirmDelete() {
         val asked = question.value ?: return
@@ -208,8 +221,9 @@ class ListViewModel(
         viewModelScope.launch(work) {
             val shown = rows.changing {
                 when (asked) {
-                    is ListQuestion.DeleteList -> repository.deleteList(asked.list.id)?.let(TasksSnackbar::ListDeleted)
-                    is ListQuestion.DeleteDone -> repository.deleteDone(asked.ids)?.let { TasksSnackbar.DoneTasksDeleted(it.taskCount, it) }
+                    is ListQuestion.DeleteList -> repository.deleteList(asked.list.id, asked.taskIds)?.let(TasksSnackbar::ListDeleted)
+                    is ListQuestion.DeleteDone ->
+                        repository.deleteDone(asked.listId, asked.ids)?.let { TasksSnackbar.DoneTasksDeleted(it.taskCount, it) }
                 }
             } ?: return@launch
             // The deleted list closes, and stays closed after Undo: Undo brings it back on Lists.

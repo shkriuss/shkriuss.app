@@ -20,11 +20,12 @@ import app.shkriuss.feature.tasks.ui.TasksScreens
  *
  * A tap on a notification starts it with the task's `id` as the intent's
  * identifier, and the task's list opens with its form, after the app lock
- * (spec, "The notification", point 2). Only the identifier is read: no
- * text travels. It is read on a new start only, and not when the user
- * opens Tasks again from Recents. Another app can start the screen the
- * same way. Then the form of that task opens, or Today if no task has
- * that id.
+ * (spec, "The notification", point 2). The task is looked up only then,
+ * so a move by sync while the lock screen shows opens the list it is in
+ * now. Only the identifier is read: no text travels. It is read on a new
+ * start only, and not when the user opens Tasks again from Recents.
+ * Another app can start the screen the same way. Then the form of that
+ * task opens, or Today if no task has that id.
  */
 class TasksActivity : ComponentActivity() {
     private lateinit var models: TasksModels
@@ -33,7 +34,7 @@ class TasksActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         models = TasksModels(this, tasksServices)
-        tappedTaskOf(savedInstanceState)?.let(models.notifications::open)
+        tappedTaskOf(savedInstanceState)?.let(models.notifications::tapped)
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             ShkTheme {

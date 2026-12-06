@@ -99,7 +99,7 @@ class TasksRepositoryTest {
     fun newListAddsNoListPast100() = runBlocking {
         repeat(TaskLimits.MOST_LISTS - 1) { repository.addList("List $it") }
         val deleted = checkNotNull(repository.addList("Deleted"))
-        repository.deleteList(deleted.id)
+        repository.deleteListWithItsTasks(deleted.id)
         assertNotNull("a deleted list does not count", repository.addList("Number 100"))
 
         assertNull(repository.addList("Number 101"))
@@ -354,7 +354,7 @@ class TasksRepositoryTest {
         // The form opened on Home, and Home was deleted before its Save.
         val home = addList()
         val bank = add("Call the bank")
-        repository.deleteList(home.id)
+        repository.deleteListWithItsTasks(home.id)
 
         assertEquals(INBOX, repository.addTask(NewTask("Pay rent", home.id, null))!!.listId)
         assertEquals(INBOX, repository.changeTask(bank.id, TaskEdit(listId = home.id))!!.listId)
@@ -598,7 +598,7 @@ class TasksRepositoryTest {
         tick(bins)
         val report = add("Report", listId = work.id)
 
-        val undo = repository.deleteList(home.id)!!
+        val undo = repository.deleteListWithItsTasks(home.id)!!
 
         assertEquals(listOf(work), lists())
         assertEquals(listOf(report.id), tasks().map { it.id })
@@ -623,11 +623,61 @@ class TasksRepositoryTest {
         tick(bins)
         repository.reopen(bins.id)
 
-        val undo = repository.deleteDone(listOf(dishes.id, bins.id, open.id))!!
+        val undo = repository.deleteDone(INBOX, listOf(dishes.id, bins.id, open.id))!!
 
         assertEquals(1, undo.taskCount)
         assertEquals(setOf(bins.id, open.id), tasks().map { it.id }.toSet())
-        assertNull("none is done", repository.deleteDone(listOf(open.id)))
+        assertNull("none is done", repository.deleteDone(INBOX, listOf(open.id)))
+    }
+
+    @Test
+    fun deleteDoneTasksLeavesADoneTaskThatMovedToAnotherListMeanwhile() = runBlocking {
+        val home = addList("Home")
+        val work = addList("Work")
+        val dishes = add("Dishes", listId = home.id)
+        val report = add("Report", listId = home.id)
+        tick(dishes)
+        tick(report)
+        // The question counted both. Then sync, or another window, moves Report to Work.
+        repository.changeTask(report.id, TaskEdit(listId = work.id))
+
+        val undo = repository.deleteDone(home.id, listOf(dishes.id, report.id))!!
+
+        assertEquals(1, undo.taskCount)
+        assertEquals(listOf(report.id), tasks().map { it.id })
+        assertEquals(work.id, row(report.id).listId)
+    }
+
+    @Test
+    fun deleteDoneTasksInInboxTakesTheDoneTasksOfADeletedList() = runBlocking {
+        val home = addList("Home")
+        val dishes = add("Dishes", listId = home.id)
+        tick(dishes)
+        // Home is deleted, and Dishes came into it too late to be counted: it shows in Inbox.
+        repository.deleteList(home.id, counted = emptyList())
+
+        assertNull("it no longer shows in Home", repository.deleteDone(home.id, listOf(dishes.id)))
+        assertEquals(1, repository.deleteDone(INBOX, listOf(dishes.id))!!.taskCount)
+        assertEquals(emptyList<Task>(), tasks())
+    }
+
+    @Test
+    fun deleteListDeletesOnlyTheTasksItsQuestionCounted() = runBlocking {
+        val home = addList("Home")
+        val work = addList("Work")
+        val dishes = add("Dishes", listId = home.id)
+        val bins = add("Bins", listId = home.id)
+        val counted = listOf(dishes.id, bins.id)
+        // After the question opened, sync brings a new task into Home and moves Bins to Work.
+        val milk = add("Milk", listId = home.id)
+        repository.changeTask(bins.id, TaskEdit(listId = work.id))
+
+        val undo = repository.deleteList(home.id, counted)!!
+
+        assertEquals("the list and Dishes", 1, undo.taskCount)
+        assertEquals(setOf(bins.id, milk.id), tasks().map { it.id }.toSet())
+        assertEquals("Milk stays, and shows in Inbox", INBOX, TaskOrder.listIdShown(tasks().single { it.id == milk.id }, lists().map { it.id }.toSet()))
+        assertEquals(work.id, row(bins.id).listId)
     }
 
     @Test
@@ -635,7 +685,7 @@ class TasksRepositoryTest {
         val home = addList()
         val dishes = add("Dishes", listId = home.id)
         val bins = add("Bins", listId = home.id)
-        val undo = repository.deleteList(home.id)!!
+        val undo = repository.deleteListWithItsTasks(home.id)!!
         // Before Undo, a restore brings Bins back, and an edit changes it.
         RecordWriter(database, database.tasks(), clock, TestIdSource()).restore(bins.id)
         repository.changeTask(bins.id, TaskEdit(title = "Bins out"))
@@ -734,7 +784,7 @@ class TasksRepositoryTest {
             { repository.changeTask(pills.id, TaskEdit(title = "Vitamins")) },
             { repository.tick(pills.id, MONDAY, Repeat.DAILY) },
             { repository.deleteTask(pills.id) },
-            { repository.deleteList(home.id) },
+            { repository.deleteListWithItsTasks(home.id) },
         ).forEach { write -> assertThrows(SQLException::class.java) { runBlocking { write() } } }
 
         assertEquals(tasksBefore, tasks())
@@ -790,10 +840,10 @@ class TasksRepositoryTest {
         val milk = checkNotNull(own.addTask(NewTask("Milk", INBOX, Due(MONDAY, null, 9 * 60))))
         own.tick(milk.id, MONDAY, Repeat.ONCE)
         moved.clear()
-        own.deleteDone(listOf(milk.id))
+        own.deleteDone(INBOX, listOf(milk.id))
         assertEquals("Delete done tasks", listOf(milk.id), moved)
         moved.clear()
-        own.deleteList(home.id)
+        own.deleteListWithItsTasks(home.id)
         assertEquals("a deleted list takes the entries of its tasks with it", listOf(pills.id), moved)
     }
 
@@ -805,7 +855,7 @@ class TasksRepositoryTest {
         own.renameList(home.id, "House")
         own.renameList(home.id, "House")
         assertEquals("a new list and a new name; the same name again writes nothing", 2, listWrites)
-        own.undo(checkNotNull(own.deleteList(home.id)))
+        own.undo(checkNotNull(own.deleteListWithItsTasks(home.id)))
         assertEquals("Undo that brought back only a list", 3, listWrites)
 
         val poking = TaskChange.Kind.entries.filter { TaskChange(it, emptyList()).pokesSync }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -76,6 +77,7 @@ class NotificationsViewModel(
     private val permission = MutableStateFlow(alarms.state())
     private val asking = MutableStateFlow(false)
     private val tapped = MutableStateFlow<TappedTask?>(null)
+    private val waitingTap = MutableStateFlow<String?>(null)
 
     /** What the screens show. */
     val state: StateFlow<NotificationsScreen> = combine(permission, asking, tapped) { state, open, tap ->
@@ -121,11 +123,24 @@ class NotificationsViewModel(
 
     /**
      * A tap on the notification of the task [id], or on the notice of
-     * `core/notify` in its place: the task's list, with its form open, or
-     * Today if it is deleted or there is none. A task whose list is gone
-     * shows in Inbox, so Inbox opens then. A read that fails opens Today.
+     * `core/notify` in its place. Only the id is kept: the task is looked
+     * up when the screens show, after the app lock ([showing]). Sync can
+     * move or change the task while the lock screen shows, and the form
+     * then opens as the task is at that moment.
      */
-    fun open(id: String) {
+    fun tapped(id: String) {
+        waitingTap.value = id
+    }
+
+    /**
+     * The screens show, after the app lock. A tap that waits opens: the
+     * task's list, with its form open, or Today if it is deleted or there
+     * is none. A task whose list is gone shows in Inbox, so Inbox opens
+     * then. A read that fails opens Today. With no tap waiting, nothing
+     * happens.
+     */
+    fun showing() {
+        val id = waitingTap.getAndUpdate { null } ?: return
         viewModelScope.launch(work) {
             tapped.value = try {
                 val task = repository.findTask(id)

@@ -151,7 +151,7 @@ class TasksBackupContentTest {
         val kept = repository.addTask(NewTask("Pills", home.id, Due(MONDAY, PILLS, 540)))!!
         val deleted = repository.addTask(NewTask("Gym", INBOX, null))!!
         repository.deleteTask(deleted.id)
-        repository.deleteList(old.id)
+        repository.deleteListWithItsTasks(old.id)
 
         val records = listed()
 
@@ -172,7 +172,7 @@ class TasksBackupContentTest {
         repository.addTask(NewTask("Pills", home.id, Due(MONDAY, PILLS, 540)))
         repository.deleteTask(repository.addTask(NewTask("Gym", INBOX, Due(day(2), GYM, 1_110)))!!.id)
         repository.addTask(NewTask("Call the bank", INBOX, Due(MONDAY)))!!.also { repository.tick(it.id, MONDAY, Repeat.ONCE) }
-        repository.deleteList(repository.addList("Old")!!.id)
+        repository.deleteListWithItsTasks(repository.addList("Old")!!.id)
         val other = otherDatabase()
 
         restore(TasksBackupContent(other, clock, TestIdSource()), listed())

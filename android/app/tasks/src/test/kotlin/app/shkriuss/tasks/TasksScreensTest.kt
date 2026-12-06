@@ -740,7 +740,7 @@ class TasksScreensTest {
         compose.waitUntil(5_000) { sync.pokes.get() == 3 }
         seed { tick(pills.id, TODAY, Repeat.ONCE) }
         compose.waitUntil(5_000) { sync.pokes.get() == 4 }
-        seed { deleteList(home.id) }
+        seed { deleteList(home.id, counted = listOf(pills.id)) }
         compose.waitUntil(5_000) { sync.pokes.get() == 5 }
 
         // The switch turns it off again. That a write then pokes nothing is checked without timing in DataAppSyncTest of core/sync-client.

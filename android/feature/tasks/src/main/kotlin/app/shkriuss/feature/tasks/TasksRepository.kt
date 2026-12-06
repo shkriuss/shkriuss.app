@@ -453,15 +453,19 @@ class TasksRepository(
     }
 
     /**
-     * Marks the list [id] and every task in it as deleted, open and done,
-     * in one transaction (the owner's decision 4). Their entries go. Null
-     * if the list was deleted or not stored.
+     * Marks the list [id] as deleted, and those of the tasks [counted]
+     * that are still in it, open and done, in one transaction (the owner's
+     * decision 4). [counted] are the tasks the question of **Delete list**
+     * counted. A task that came into the list since, by sync, stays, and
+     * shows in Inbox (docs/apps/tasks/spec.md, "A list", point 6). Their
+     * entries go. Null if the list was deleted or not stored.
      */
-    suspend fun deleteList(id: String): Undo? = withContext(NonCancellable) {
+    suspend fun deleteList(id: String, counted: Collection<String>): Undo? = withContext(NonCancellable) {
+        val askedFor = counted.toSet()
         val (list, deleted) = inTurn {
             database.withWriteTransaction<Pair<TaskListEntity, List<TaskEntity>>?> {
                 val list = listWriter.markDeleted(id) ?: return@withWriteTransaction null
-                list to tasks.liveIn(id).mapNotNull { taskWriter.markDeleted(it.record.id) }
+                list to tasks.liveIn(id).filter { it.record.id in askedFor }.mapNotNull { taskWriter.markDeleted(it.record.id) }
             }?.also { (_, deleted) -> if (deleted.isNotEmpty()) removeEntries(deleted.map { it.record.id }) }
         } ?: return@withContext null
         afterDelete(deleted)
@@ -469,14 +473,18 @@ class TasksRepository(
     }
 
     /**
-     * **Delete done tasks**: marks those of the tasks [ids] that are still
-     * done as deleted, in one transaction. Their entries go. Null if none
-     * of them was.
+     * **Delete done tasks** in the list [listId], or in Inbox for [INBOX]:
+     * marks those of the tasks [ids] that are still done, and still show
+     * in that list, as deleted, in one transaction. A task that sync moved
+     * to another list meanwhile stays. Their entries go. Null if none of
+     * them was.
      */
-    suspend fun deleteDone(ids: List<String>): Undo? = withContext(NonCancellable) {
+    suspend fun deleteDone(listId: String, ids: List<String>): Undo? = withContext(NonCancellable) {
         val deleted = deleteInTurn {
             ids.distinct().mapNotNull { id ->
-                tasks.find(id)?.takeIf { !it.record.isDeleted && it.doneAt != null }?.let { taskWriter.markDeleted(id) }
+                tasks.find(id)
+                    ?.takeIf { !it.record.isDeleted && it.doneAt != null && listShown(it.listId) == listId }
+                    ?.let { taskWriter.markDeleted(id) }
             }
         }
         if (deleted.isEmpty()) return@withContext null
@@ -564,8 +572,9 @@ class TasksRepository(
      * The list a task the form saves goes in: [listId] while it is
      * [INBOX] or a list that is not deleted, else Inbox. Called inside the
      * write transaction, so no delete of the list comes between the check
-     * and the write. Only a restore, or sync, can make a task whose list
-     * is gone (docs/apps/tasks/spec.md, "Data", point 2): a save that
+     * and the write. Only a restore, sync, or a list deleted while sync
+     * brought a task into it, can make a task whose list is gone
+     * (docs/apps/tasks/spec.md, "Data", point 2): a save that
      * comes just after its list was deleted, from a form opened before,
      * keeps the task, in Inbox.
      */
@@ -575,6 +584,13 @@ class TasksRepository(
         lists.find(listId)?.record?.isDeleted == false -> listId
         else -> INBOX
     }
+
+    /**
+     * The list that a task of [listId] shows in: its own while that list is
+     * not deleted, else Inbox, as on the screen (`TaskOrder.listIdShown`).
+     */
+    private suspend fun listShown(listId: String): String =
+        if (listId != INBOX && lists.find(listId)?.record?.isDeleted == false) listId else INBOX
 
     /** The task of [row] after [step]: back from its delete, or with the due day and done time it had before its tick. */
     private fun undone(row: TaskEntity, step: UndoStep): TaskEntity = when (step) {

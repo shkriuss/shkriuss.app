@@ -7,6 +7,15 @@ specification is
 
 ## Unreleased
 
+- **Delete list** now deletes only the tasks its question counted. A
+  task that sync brings into the list while Tasks asks stays, and shows
+  in Inbox. Before, it was deleted with the list.
+- **Delete done tasks** now leaves a done task that sync moved to
+  another list while Tasks asked. Before, it was deleted too.
+- A tap on a task's notification while the app lock is on now opens the
+  task as it is after you unlock. Before, if sync moved or changed the
+  task while the lock screen showed, its old list and an old form
+  opened.
 - When the app lock starts hiding the text of notifications and Android
   refuses to post one of them again, Tasks now goes on with the others,
   and removes the one it could not hide. Before, the others could keep

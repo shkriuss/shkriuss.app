@@ -19,6 +19,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
+/** **Delete list** as its question asks it on the screen: the list, and every task it shows now, open and done. */
+internal suspend fun TasksRepository.deleteListWithItsTasks(id: String): Undo? =
+    deleteList(id, liveTasks().filter { it.listId == id }.map { it.id })
+
 /** The zone of the spec's examples: Tbilisi, UTC+4, with no summer time. */
 internal val TBILISI: ZoneId = ZoneId.of("Asia/Tbilisi")
 
@@ -120,4 +124,13 @@ internal fun TasksDatabase.deleteOnlyTheList(listId: String, clock: TestClock) =
 /** Waits up to five seconds for a state that [condition] accepts, and returns it. */
 internal fun <T> StateFlow<T>.await(condition: (T) -> Boolean): T = runBlocking {
     withTimeout(5_000) { first(condition) }
+}
+
+/** Checks for a second that [condition] stays true: for what must not happen, such as a lookup that runs on another thread. */
+internal fun stays(condition: () -> Boolean) {
+    val end = System.currentTimeMillis() + 1_000
+    while (System.currentTimeMillis() < end) {
+        check(condition()) { "Changed while it had to stay as it was" }
+        Thread.sleep(5)
+    }
 }
