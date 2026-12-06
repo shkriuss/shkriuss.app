@@ -127,9 +127,9 @@ sealed interface BackupStep {
  * - A backup is checked right after it is written: the file is read again
  *   to its last byte, as in Water.
  * - After a restore, each task it took counts from that moment, and the
- *   notifications follow. `TasksBackupContent` hands the tasks it took to
- *   `TasksRepository.afterRestore` as soon as its transaction is written,
- *   inside [restore].
+ *   notifications follow. `TasksBackupContent` runs its transaction inside
+ *   `TasksRepository.restore`, which writes the entries of the tasks it
+ *   took in the same turn of the lock of the entries, inside [restore].
  * - A pending move of the file keys is finished here, in [keys], because
  *   Tasks stores no files (spec, "As in Water and Reminders", files).
  *

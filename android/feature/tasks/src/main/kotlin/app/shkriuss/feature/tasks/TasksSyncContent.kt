@@ -75,8 +75,9 @@ class SyncedTask(val row: TaskEntity) {
  * and a list never is: a list has no entries. Once a page is written,
  * [afterPage] gives what was kept to [afterFetch],
  * `TasksRepository.afterSync`, which follows only those still stored as
- * they came ([SyncedTask.isStoredAsItCame]), and calls back once their
- * entries are written: then they are forgotten. After the last page,
+ * they came ([SyncedTask.isStoredAsItCame]) and still kept here once it
+ * holds the lock of the entries, and calls back once their entries are
+ * written: then they are forgotten. After the last page,
  * [afterImport] does the same with what is left, and lets the
  * notifications follow also when nothing is. Sync makes its calls one at
  * a time, so [take], [afterPage] and [afterImport] never run together.
@@ -85,7 +86,7 @@ class TasksSyncContent(
     private val database: TasksDatabase,
     clock: Clock,
     ids: IdSource,
-    private val afterFetch: suspend (taken: List<SyncedTask>, written: () -> Unit) -> Unit,
+    private val afterFetch: suspend (taken: List<SyncedTask>, stillKept: (SyncedTask) -> Boolean, written: () -> Unit) -> Unit,
 ) : SyncContent {
     // takeFromSync keeps the record fields it is given; the clock and the ID source are never used for it.
     private val lists = RecordWriter(database, database.lists(), clock, ids)
@@ -214,11 +215,17 @@ class TasksSyncContent(
      * [afterFetch] says that the entries are written: a failure before,
      * as a database that cannot be read, keeps it for the next try, and a
      * failure after, of what lets the notifications follow, never writes
-     * the entries again later, over a snooze set in between.
+     * the entries again later, over a snooze set in between. Whether a
+     * task is still kept is asked again inside the lock: a write of the
+     * app's own between this list and the lock made this forget it.
      */
     private suspend fun follow() {
         val noted = synchronized(taken) { taken.values.toList() }
-        afterFetch(noted) { synchronized(taken) { noted.forEach { if (taken[it.id] === it) taken.remove(it.id) } } }
+        afterFetch(
+            noted,
+            // Read again once the repository holds the lock of the entries: a write of the app's own may have made this forget some.
+            { synced -> synchronized(taken) { taken[synced.id] === synced } },
+        ) { synchronized(taken) { noted.forEach { if (taken[it.id] === it) taken.remove(it.id) } } }
     }
 
     /** Tasks has no file keys to seal again. */

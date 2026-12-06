@@ -16,6 +16,7 @@ import kotlin.concurrent.thread
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -23,9 +24,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -720,7 +723,8 @@ class TasksRepositoryTest {
 
         // As the backup content hands them on. "Call the bank" was not taken.
         clock.setTo(monday(12, 0, 30))
-        repository.afterRestore(rows(pills.id, gym.id, dishes.id, pills.id))
+        val taken = rows(pills.id, gym.id, dishes.id, pills.id)
+        repository.restore { taken }
 
         assertEquals("no snooze and nothing on screen, counted from 12:00", TaskEntry.countingFrom(pillsNumber, monday(12)), book.storedOf(pills.id))
         assertEquals("a deleted one keeps no entry", TaskEntry(), book.storedOf(gym.id))
@@ -736,7 +740,8 @@ class TasksRepositoryTest {
         RecordWriter(database, database.tasks(), clock, TestIdSource()).update(bank.id) { it.copy(doneAt = 1_000L) }
         assertTrue("its entries are still there", !book.storedOf(bank.id).isEmpty)
 
-        repository.afterRestore(rows(bank.id))
+        val taken = rows(bank.id)
+        repository.restore { taken }
 
         assertEquals(TaskEntry(), book.storedOf(bank.id))
     }
@@ -747,7 +752,7 @@ class TasksRepositoryTest {
         val before = book.storedOf(pills.id)
         changes.clear()
 
-        repository.afterRestore(emptyList())
+        repository.restore { emptyList() }
 
         assertEquals(before, book.storedOf(pills.id))
         assertEquals(listOf(TaskChange(TaskChange.Kind.RESTORED, emptyList())), changes)
@@ -764,10 +769,49 @@ class TasksRepositoryTest {
         database.refuseReadsOf(TaskEntity.TABLE)
 
         clock.setTo(monday(12, 0, 30))
-        repository.afterRestore(taken)
+        repository.restore { taken }
 
         assertEquals("no snooze and nothing on screen, counted from 12:00", TaskEntry.countingFrom(pillsNumber, monday(12)), book.storedOf(pills.id))
         assertEquals(listOf(TaskChange(TaskChange.Kind.RESTORED, listOf(pills.id))), changes)
+    }
+
+    @Test
+    fun anEditThatComesDuringARestoreWaitsUntilTheRestoreHasWrittenItsEntries() = runBlocking {
+        val pills = add(due = Due(MONDAY, PILLS, 540))
+        val taken = rows(pills.id)
+        val test = this
+        var saving: Deferred<Task?>? = null
+
+        repository.restore {
+            // The restore's transaction is written. Before its entries, the user saves Pills with a new reminder time.
+            val save = test.async(Dispatchers.Default) {
+                repository.changeTask(pills.id, TaskEdit(due = dueEditOf(Due(MONDAY, PILLS, 600), datesChanged = false, reminderChanged = true)))
+            }
+            saving = save
+            // It waits for the restore, however long this gives it.
+            withTimeoutOrNull(500) { save.await() }
+            taken
+        }
+        checkNotNull(checkNotNull(saving).await())
+
+        val number = TaskReminders.numberOf(row(pills.id))
+        assertNotEquals("the save gave Pills a new reminder number", TaskReminders.numberOf(taken.single()), number)
+        assertEquals("the entries are those of the save, which came last", number, book.storedOf(pills.id).number)
+    }
+
+    @Test
+    fun anUndoTheDatabaseRefusesLeavesTheEntriesAsTheyWere() = runBlocking {
+        val pills = add(due = Due(MONDAY, PILLS, 540))
+        val tick = checkNotNull(tick(pills))
+        val entriesAfterTheTick = book.entries.value
+        assertFalse("the next date has its entries", book.storedOf(pills.id).isEmpty)
+        database.refuseWritesTo(TaskEntity.TABLE)
+
+        assertThrows(SQLException::class.java) { runBlocking { repository.undo(tick.undo) } }
+
+        assertEquals("the next date keeps its mark", entriesAfterTheTick, book.entries.value)
+        database.acceptWritesTo(TaskEntity.TABLE)
+        assertEquals("Undo counts once the database takes it", 1, repository.undo(tick.undo).size)
     }
 
     @Test
@@ -834,7 +878,8 @@ class TasksRepositoryTest {
         own.reopen(bank.id)
         own.tick(pills.id, MONDAY, Repeat.DAILY)
         own.deleteTask(bank.id)
-        own.afterRestore(rows(pills.id))
+        val restored = rows(pills.id)
+        own.restore { restored }
         assertEquals(listOf(pills.id, bank.id, bank.id, bank.id, bank.id, pills.id, bank.id, pills.id), moved)
 
         val milk = checkNotNull(own.addTask(NewTask("Milk", INBOX, Due(MONDAY, null, 9 * 60))))
@@ -876,7 +921,7 @@ class TasksRepositoryTest {
         listOf(done, deleted).forEach { syncWriter.takeFromSync(it) { _, _ -> 0 } }
 
         clock.setTo(monday(12, 0, 30))
-        repository.afterSync(listOf(SyncedTask(live), SyncedTask(done), SyncedTask(deleted)))
+        repository.afterSync(listOf(SyncedTask(live), SyncedTask(done), SyncedTask(deleted)), stillKept = { true })
 
         assertEquals("no snooze and nothing on screen, counted from 12:00", TaskEntry.countingFrom(checkNotNull(TaskReminders.numberOf(live)), monday(12)), book.storedOf(pills.id))
         assertEquals("a done one keeps no entry", TaskEntry(), book.storedOf(bank.id))
@@ -893,7 +938,7 @@ class TasksRepositoryTest {
 
         // The step after a page waits for the lock, which a handler or a press holds now.
         turns.lock()
-        val step = launch(Dispatchers.Default) { held.afterSync(listOf(SyncedTask(came))) }
+        val step = launch(Dispatchers.Default) { held.afterSync(listOf(SyncedTask(came)), stillKept = { true }) }
         Thread.sleep(200)
         // Meanwhile the user gives Pills a new time here. Its write and its entry do not wait for that lock.
         clock.setTo(monday(10))

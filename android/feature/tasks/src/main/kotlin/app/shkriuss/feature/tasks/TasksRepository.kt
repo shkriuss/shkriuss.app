@@ -501,6 +501,8 @@ class TasksRepository(
      * Undo may bring the count past the limits of the form. As in
      * [reopen], the reads, the entries and the write take their turn on
      * [turns] as one, so an Undo that does not count writes no entries.
+     * If the database refuses the write, the entries go back to what they
+     * were, so nothing changes (spec, "A write fails").
      */
     suspend fun undo(undo: Undo, now: ClockReading = time.reading()): List<Task> = withContext(NonCancellable) {
         val taskSteps = undo.steps.filter { it !is UndoStep.BringBackList }
@@ -508,12 +510,19 @@ class TasksRepository(
             val coming = taskSteps.mapNotNull { step ->
                 tasks.find(step.id)?.takeIf { it.changeNumber == step.changeNumber }?.let { undone(it, step) }
             }
+            val entriesBefore = coming.associate { it.record.id to book.storedOf(it.record.id) }
             writeEntries(now, coming)
-            database.withWriteTransaction<Pair<Boolean, List<TaskEntity>>> {
-                val back = undo.steps.filterIsInstance<UndoStep.BringBackList>().count { step ->
-                    lists.find(step.id)?.changeNumber == step.changeNumber && listWriter.restore(step.id) != null
+            try {
+                database.withWriteTransaction<Pair<Boolean, List<TaskEntity>>> {
+                    val back = undo.steps.filterIsInstance<UndoStep.BringBackList>().count { step ->
+                        lists.find(step.id)?.changeNumber == step.changeNumber && listWriter.restore(step.id) != null
+                    }
+                    (back > 0) to taskSteps.mapNotNull { step -> if (tasks.find(step.id)?.changeNumber == step.changeNumber) undoTask(step) else null }
                 }
-                (back > 0) to taskSteps.mapNotNull { step -> if (tasks.find(step.id)?.changeNumber == step.changeNumber) undoTask(step) else null }
+            } catch (refused: Exception) {
+                // The records stay as they were, and so do their entries: a repeating task keeps the mark of its next date.
+                book.update(entriesBefore.keys) { id, _ -> entriesBefore.getValue(id) }
+                throw refused
             }.also { (_, written) -> if (written.isNotEmpty()) entriesMoved(written.map { it.record.id }) }
         }
         if (done.isNotEmpty()) onChange(TaskChange(TaskChange.Kind.BROUGHT_BACK, done.map { it.record.id })) else if (listsBack) listsChanged()
@@ -521,22 +530,29 @@ class TasksRepository(
     }
 
     /**
-     * Runs after a restore, with the tasks it took, [taken]
-     * (docs/apps/tasks/spec.md, "Backup contents", point 3, and "Stopped
-     * between two writes"). The restore wrote them past this repository.
-     * Each one with a reminder counts from the current minute of [now],
-     * the moment after the restore, for the reminder number it has now:
-     * its snooze ends, and its notification goes. One that came back done
-     * or deleted, or with no reminder, loses its entries, as a tick or a
-     * delete does. Then the notifications follow, also when the restore
-     * took none. [taken] are the tasks as the restore wrote them, so this
-     * reads nothing from the database, and a database that refuses a read
-     * just after the restore cannot stop it half way. Like every write
-     * here, it runs to its end once it has begun.
+     * A restore (docs/apps/tasks/spec.md, "Backup contents", point 3, and
+     * "Stopped between two writes"). [write] is its transaction, which
+     * writes past this repository and gives the tasks it took. Then each
+     * one with a reminder counts from the current minute of [now], the
+     * moment after the restore, for the reminder number it has now: its
+     * snooze ends, and its notification goes. One that came back done or
+     * deleted, or with no reminder, loses its entries, as a tick or a
+     * delete does. The transaction and the entries take one turn on
+     * [turns], so no edit, alarm, press or step after a sync page comes
+     * between them and has its entries written over. Sync writes its rows
+     * without [turns], so a row can come between, with no entries of its
+     * own. If its reminder number is new, the entries written here count
+     * for nothing, and the `AlarmSource` gives it the current minute, as
+     * the step would. Then the notifications follow, also
+     * when the restore took none. The tasks are as the restore wrote
+     * them, so this reads nothing from the database, and a database that
+     * refuses a read just after the restore cannot stop it half way. Like
+     * every write here, it runs to its end once it has begun.
      */
-    suspend fun afterRestore(taken: List<TaskEntity>, now: ClockReading = time.reading()) = withContext(NonCancellable) {
-        val rows = taken.distinctBy { it.record.id }
-        if (rows.isNotEmpty()) inTurn { writeCounting(now, rows) }
+    suspend fun restore(now: () -> ClockReading = time::reading, write: suspend () -> List<TaskEntity>) = withContext(NonCancellable) {
+        val rows = inTurn {
+            write().distinctBy { it.record.id }.also { rows -> writeCounting(now(), rows) }
+        }
         onChange(TaskChange(TaskChange.Kind.RESTORED, rows.map { it.record.id }))
     }
 
@@ -547,7 +563,10 @@ class TasksRepository(
      * them past this repository. Each is followed only if it is still
      * stored as it came ([SyncedTask.isStoredAsItCame]), read while it
      * holds [turns], so that no write of the app's own, no handler and no
-     * press comes between the check and the entries. One with a reminder
+     * press comes between the check and the entries, and only while sync
+     * still keeps it then ([stillKept]): a write of the app's own that
+     * came after sync handed [taken] on, and before this took its turn,
+     * made sync forget it, and its entries stay. One with a reminder
      * counts from the current minute of [now], for the reminder number it
      * has: its snooze ends, and its notification goes. One that came done
      * or deleted, or with no reminder, loses its entries, as a tick or a
@@ -556,11 +575,16 @@ class TasksRepository(
      * here, it runs to its end once it has begun; a read of the database
      * that fails stops it before any entry is written.
      */
-    suspend fun afterSync(taken: List<SyncedTask>, now: ClockReading = time.reading(), written: () -> Unit = {}) =
+    suspend fun afterSync(
+        taken: List<SyncedTask>,
+        now: ClockReading = time.reading(),
+        stillKept: (SyncedTask) -> Boolean,
+        written: () -> Unit = {},
+    ) =
         withContext(NonCancellable) {
             val rows = taken.distinctBy { it.id }
             val ids = inTurn {
-                val still = rows.filter { it.isStoredAsItCame(tasks.find(it.id)) }.map { it.row }
+                val still = rows.filter { stillKept(it) && it.isStoredAsItCame(tasks.find(it.id)) }.map { it.row }
                 writeEntries(now, still)
                 written()
                 still.map { it.record.id }

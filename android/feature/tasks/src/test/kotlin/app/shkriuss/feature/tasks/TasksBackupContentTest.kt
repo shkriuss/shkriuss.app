@@ -225,11 +225,11 @@ class TasksBackupContentTest {
         val newList = TasksBackupCodec.encode(listRow("Work"))
         val handed = mutableListOf<List<TaskEntity>>()
 
-        restore(TasksBackupContent(database, clock, ids) { handed += it }, backup.map { if (it == stored) newer else it } + gone + newList)
+        restore(TasksBackupContent(database, clock, ids) { write -> handed += write() }, backup.map { if (it == stored) newer else it } + gone + newList)
 
         // "Kept" has the same updatedAt as the backup, so it is not taken. A newer edit and a new task are, deleted or not.
         // A list is no task: it is taken, and not handed on.
-        assertEquals("handed on once, after the transaction", 1, handed.size)
+        assertEquals("handed on once, by the transaction", 1, handed.size)
         val handedIds = handed.single().map { it.record.id }
         assertEquals(setOf(changed.id, gone.fields.id), handedIds.toSet())
         assertTrue(kept.id !in handedIds)
@@ -240,7 +240,7 @@ class TasksBackupContentTest {
     @Test
     fun aRestoreThatIsRefusedHandsOnNothing() {
         val handed = mutableListOf<List<TaskEntity>>()
-        val refusing = TasksBackupContent(database, clock, ids) { handed += it }
+        val refusing = TasksBackupContent(database, clock, ids) { write -> handed += write() }
         val good = TasksBackupCodec.encode(taskRow())
 
         assertThrows(UnreadableBackupException::class.java) { restore(refusing, listOf(good, BackupRecord("reminder", fields(2), good.content))) }

@@ -868,8 +868,8 @@ class TasksAlarmsTest {
         // What sync took: the step after a page, with a task and with none.
         val stored = runBlocking { checkNotNull(setup.services.database.tasks().find(pills.id)) }
         runBlocking {
-            setup.repository.afterSync(listOf(SyncedTask(stored.copy(changeNumber = 0))))
-            setup.repository.afterSync(emptyList())
+            setup.repository.afterSync(listOf(SyncedTask(stored.copy(changeNumber = 0))), stillKept = { true })
+            setup.repository.afterSync(emptyList(), stillKept = { true })
         }
         // A write of the app's own after them. Its poke comes last, so once it is in, a poke of the others would be too.
         runBlocking { setup.repository.deleteTask(pills.id) }
@@ -905,7 +905,7 @@ class TasksAlarmsTest {
         runBlocking {
             val writer = RecordWriter(setup.database, setup.database.tasks(), TestClock(), TestIdSource())
             setup.database.withWriteTransaction { listOf(newTime, done, deleted).forEach { row -> writer.takeFromSync(row) { _, _ -> 0 } } }
-            setup.repository.afterSync(listOf(SyncedTask(newTime), SyncedTask(done), SyncedTask(deleted)))
+            setup.repository.afterSync(listOf(SyncedTask(newTime), SyncedTask(done), SyncedTask(deleted)), stillKept = { true })
         }
 
         assertNull("a new time takes the notification away", setup.shown(pills))
