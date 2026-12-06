@@ -73,8 +73,10 @@ class RemindersSyncContentTest {
         )
 
         /** What the step after a fetch gives on; a test may make it fail. */
-        var afterFetch: suspend (List<SyncedReminder>, () -> Unit) -> Unit = { taken, written -> repository.afterSync(taken, written = written) }
-        val content = RemindersSyncContent(database, clock, TestIdSource()) { taken, written -> afterFetch(taken, written) }
+        var afterFetch: suspend (List<SyncedReminder>, (SyncedReminder) -> Boolean, () -> Unit) -> Unit = { taken, stillKept, written ->
+            repository.afterSync(taken, stillKept = stillKept, written = written)
+        }
+        val content = RemindersSyncContent(database, clock, TestIdSource()) { taken, stillKept, written -> afterFetch(taken, stillKept, written) }
         val client = SyncClient(database, content, SyncKeys.ofSealer(crypto.records), clock, temporary.newFolder())
         val call = CourierCall(1, server, epoch, SyncId(random.nextBytes(16)), crypto.records.keyIds().current)
 
@@ -340,11 +342,11 @@ class RemindersSyncContentTest {
         tablet.takeOne(stored.copy(record = stored.record.copy(updatedAt = stored.record.updatedAt + 1), minuteOfDay = 10 * 60))
 
         // The database refuses the read of the step after the page: the step does nothing, and fails nothing.
-        tablet.afterFetch = { _, _ -> throw SQLException("cannot read") }
+        tablet.afterFetch = { _, _, _ -> throw SQLException("cannot read") }
         tablet.content.afterPage()
         assertEquals(ReminderEntry(mark = monday(8), snoozeMillis = 11L), tablet.book.entryOf(pills.id))
 
-        tablet.afterFetch = { taken, written -> tablet.repository.afterSync(taken, written = written) }
+        tablet.afterFetch = { taken, stillKept, written -> tablet.repository.afterSync(taken, stillKept = stillKept, written = written) }
         clock.setTo(monday(9, 5))
         tablet.content.afterImport()
         assertEquals("the step after the last page follows what came", ReminderEntry(mark = monday(9, 5)), tablet.book.entryOf(pills.id))
@@ -371,6 +373,27 @@ class RemindersSyncContentTest {
     }
 
     @Test
+    fun aWriteOfThePhonesOwnAfterAPageIsHandedOnKeepsItsEntries() = runBlocking<Unit> {
+        val tablet = phone("tablet")
+        val pills = checkNotNull(tablet.repository.add("Pills", pills()))
+        val stored = checkNotNull(tablet.database.reminders().find(pills.id)).copy(changeNumber = 0)
+        tablet.takeOne(stored.copy(record = stored.record.copy(updatedAt = stored.record.updatedAt + 1), minuteOfDay = 10 * 60))
+        // Sync has handed on what it kept, and waits for the lock of the entries. Meanwhile the user deletes Pills, taps
+        // Undo, and snoozes it. Pills is stored as it came again.
+        tablet.afterFetch = { taken, stillKept, written ->
+            clock.setTo(monday(9, 5))
+            tablet.repository.bringBack(tablet.repository.delete(listOf(pills.id)).map { it.id })
+            tablet.book.update(pills.id) { it.copy(snoozeMillis = 11L) }
+            clock.setTo(monday(9, 30))
+            tablet.repository.afterSync(taken, stillKept = stillKept, written = written)
+        }
+
+        tablet.content.afterImport()
+
+        assertEquals("the entries of Undo, and the snooze", ReminderEntry(mark = monday(9, 5), snoozeMillis = 11L), tablet.book.entryOf(pills.id))
+    }
+
+    @Test
     fun aStepAfterAPageNeverThrowsForTheCommittedPage() = runBlocking<Unit> {
         val tablet = phone("tablet")
         val pills = checkNotNull(tablet.repository.add("Pills", pills()))
@@ -378,10 +401,10 @@ class RemindersSyncContentTest {
         tablet.takeOne(stored.copy(record = stored.record.copy(updatedAt = stored.record.updatedAt + 1), minuteOfDay = 10 * 60))
 
         // A failure that is not the database's, as when a notification cannot be taken away.
-        tablet.afterFetch = { _, _ -> error("the notification shade failed") }
+        tablet.afterFetch = { _, _, _ -> error("the notification shade failed") }
         tablet.content.afterPage()
 
-        tablet.afterFetch = { taken, written -> tablet.repository.afterSync(taken, written = written) }
+        tablet.afterFetch = { taken, stillKept, written -> tablet.repository.afterSync(taken, stillKept = stillKept, written = written) }
         clock.setTo(monday(9, 5))
         tablet.content.afterImport()
         assertEquals("what came before the failure is still followed", ReminderEntry(mark = monday(9, 5)), tablet.book.entryOf(pills.id))
@@ -394,8 +417,8 @@ class RemindersSyncContentTest {
         val stored = checkNotNull(tablet.database.reminders().find(pills.id)).copy(changeNumber = 0)
         tablet.takeOne(stored.copy(record = stored.record.copy(updatedAt = stored.record.updatedAt + 1), minuteOfDay = 10 * 60))
         // The entries are written, then what lets the notifications follow fails.
-        tablet.afterFetch = { taken, written ->
-            tablet.repository.afterSync(taken, written = written)
+        tablet.afterFetch = { taken, stillKept, written ->
+            tablet.repository.afterSync(taken, stillKept = stillKept, written = written)
             error("stopped")
         }
         clock.setTo(monday(9, 5))
@@ -403,7 +426,7 @@ class RemindersSyncContentTest {
         assertEquals(ReminderEntry(mark = monday(9, 5)), tablet.book.entryOf(pills.id))
 
         // A snooze is set in between. The next step after a fetch does not count the reminder from now again.
-        tablet.afterFetch = { taken, written -> tablet.repository.afterSync(taken, written = written) }
+        tablet.afterFetch = { taken, stillKept, written -> tablet.repository.afterSync(taken, stillKept = stillKept, written = written) }
         tablet.book.update(pills.id) { it.copy(snoozeMillis = 11L) }
         clock.setTo(monday(9, 30))
         tablet.content.afterImport()

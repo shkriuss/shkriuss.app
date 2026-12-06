@@ -107,7 +107,7 @@ class RemindersServices(
             crypto.backups,
             APP_NAME,
             // After a restore, the reminders it took count from that moment, and the notifications follow.
-            RemindersBackupContent(database, clock, ids, afterRestore = repository::afterRestore),
+            RemindersBackupContent(database, clock, ids) { write -> repository.restore(write = write) },
             // In the no-backup files folder, next to the keys, and not in the cache folder, which Android may empty
             // at any time (docs/architecture/backup-format.md, "Staging").
             File(context.noBackupFilesDir, STAGING_FOLDER),
@@ -127,7 +127,9 @@ class RemindersServices(
      * fetch the entries and the notifications follow what came
      * (docs/apps/reminders/spec.md, "Every phone reminds").
      */
-    private val syncContent = RemindersSyncContent(database, clock, ids) { taken, written -> repository.afterSync(taken, written = written) }
+    private val syncContent = RemindersSyncContent(database, clock, ids) { taken, stillKept, written ->
+        repository.afterSync(taken, stillKept = stillKept, written = written)
+    }
 
     private val syncClient = SyncClient(
         database,

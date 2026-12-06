@@ -283,29 +283,38 @@ class RemindersRepository(
     }
 
     /**
-     * Runs after a restore, with the reminders it took, [taken], as it
-     * wrote them (docs/apps/reminders/spec.md, "Backup contents", point
-     * 3). The restore wrote them past this repository. Each one that is
+     * A restore (docs/apps/reminders/spec.md, "Backup contents", point 3).
+     * [write] is its transaction, which writes past this repository and
+     * gives the reminders it took, as it wrote them. Then each one that is
      * not deleted counts from the current minute of [now], the moment
      * after the restore: its snooze ends, and its notification goes. One
-     * that came back deleted loses its entries, as a delete does. Then the
-     * notifications follow, also when the restore took none. It reads
-     * nothing from the database, so a database that refuses a read just
-     * after the restore cannot stop it half way. Like every write here, it
-     * runs to its end once it has begun.
+     * that came back deleted loses its entries, as a delete does. The
+     * transaction and the entries take one turn on [turns], so no alarm,
+     * press, step after a sync page or save of a new time that comes as
+     * the restore ends has its entries written over. Sync writes its rows
+     * without [turns], so a row can come between, with no entries of its
+     * own; the step after its page then follows it. Then the notifications
+     * follow, also when the restore took none. The reminders are as the
+     * restore wrote them, so this reads nothing from the database, and a
+     * database that refuses a read just after the restore cannot stop it
+     * half way. Like every write here, it runs to its end once it has
+     * begun.
      */
-    suspend fun afterRestore(taken: List<ReminderEntity>, now: ClockReading = time.reading()) =
-        withContext(NonCancellable) { afterRestoreWhole(taken.distinctBy { it.record.id }, now) }
+    suspend fun restore(now: () -> ClockReading = time::reading, write: suspend () -> List<ReminderEntity>) =
+        withContext(NonCancellable) { restoreWhole(now, write) }
 
-    private suspend fun afterRestoreWhole(taken: List<ReminderEntity>, now: ClockReading) {
-        val ids = taken.map { it.record.id }
-        if (taken.isNotEmpty()) {
-            val live = taken.filterNot { it.record.isDeleted }.mapTo(HashSet()) { it.record.id }
-            withContext(work) {
-                turns.withLock {
-                    book.update(ids) { id, _ -> if (id in live) ReminderEntry(mark = now.currentMinute) else ReminderEntry() }
+    private suspend fun restoreWhole(now: () -> ClockReading, write: suspend () -> List<ReminderEntity>) {
+        val ids = withContext(work) {
+            turns.withLock {
+                val taken = write().distinctBy { it.record.id }
+                val ids = taken.map { it.record.id }
+                if (taken.isNotEmpty()) {
+                    val live = taken.filterNot { it.record.isDeleted }.mapTo(HashSet()) { it.record.id }
+                    val mark = now().currentMinute
+                    book.update(ids) { id, _ -> if (id in live) ReminderEntry(mark = mark) else ReminderEntry() }
                     entriesMoved(ids)
                 }
+                ids
             }
         }
         onChange(ReminderChange(ReminderChange.Kind.RESTORED, ids))
@@ -318,7 +327,10 @@ class RemindersRepository(
      * wrote them past this repository. Each is followed only if it is
      * still stored as it came ([SyncedReminder.isStoredAsItCame]), read
      * while it holds [turns], so that no write of the app's own, no
-     * handler and no press comes between the check and the entries. One
+     * handler and no press comes between the check and the entries, and
+     * only while sync still keeps it then ([stillKept]): a write of the
+     * app's own that came after sync handed [taken] on, and before this
+     * took its turn, made sync forget it, and its entries stay. One
      * that counts from now gets the current minute of [now] as its mark:
      * its snooze ends, and its notification goes. One that came deleted
      * loses its entries, as a delete does. [written] runs once the entries
@@ -326,13 +338,22 @@ class RemindersRepository(
      * Like every write here, it runs to its end once it has begun; a read
      * of the database that fails stops it before any entry is written.
      */
-    suspend fun afterSync(taken: List<SyncedReminder>, now: ClockReading = time.reading(), written: () -> Unit = {}) =
-        withContext(NonCancellable) { afterSyncWhole(taken.distinctBy { it.id }, now, written) }
+    suspend fun afterSync(
+        taken: List<SyncedReminder>,
+        now: ClockReading = time.reading(),
+        stillKept: (SyncedReminder) -> Boolean,
+        written: () -> Unit = {},
+    ) = withContext(NonCancellable) { afterSyncWhole(taken.distinctBy { it.id }, now, stillKept, written) }
 
-    private suspend fun afterSyncWhole(taken: List<SyncedReminder>, now: ClockReading, written: () -> Unit) {
+    private suspend fun afterSyncWhole(
+        taken: List<SyncedReminder>,
+        now: ClockReading,
+        stillKept: (SyncedReminder) -> Boolean,
+        written: () -> Unit,
+    ) {
         val ids = withContext(work) {
             turns.withLock {
-                val still = taken.filter { it.isStoredAsItCame(reminders.find(it.id)) }
+                val still = taken.filter { stillKept(it) && it.isStoredAsItCame(reminders.find(it.id)) }
                 val counting = still.filter { !it.row.record.isDeleted && it.countsFromNow }.mapTo(HashSet()) { it.id }
                 val ids = still.filter { it.id in counting || it.row.record.isDeleted }.map { it.id }
                 if (ids.isNotEmpty()) {

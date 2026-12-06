@@ -7,6 +7,14 @@ year. Its specification is
 
 ## Unreleased
 
+- A restore now writes the reminders it took and what this phone
+  remembers of them in one step. Before, a new time saved here, or
+  brought by sync, between the two could count from the restore and not
+  from its own moment, so a time that had just passed could show at
+  once.
+- A snooze set after an **Undo**, while sync brings a change of the same
+  reminder from another phone, now stays. Before, the end of that sync
+  could end it.
 - When the app lock starts hiding the text of notifications and Android
   refuses to post one of them again, Reminders now goes on with the others,
   and removes the one it could not hide. Before, the others could keep
