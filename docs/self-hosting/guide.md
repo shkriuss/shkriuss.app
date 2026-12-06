@@ -144,9 +144,12 @@ It must be an account API token, not a user token.
 3. Name it `shkriuss.app sync deploy`.
 4. Add one permission: **Workers**, with the scope **Specified
    Workers**. Pick `shkriuss-sync`. Pick the role **Editor**. If
-   Cloudflare does not offer **Specified Workers**, stop here and
-   report it on the repository's issues. Do not pick **All Workers**:
-   that token could change every Worker of your account.
+   Cloudflare does not offer **Specified Workers**, pick **All
+   Workers** with **Editor** instead, but only in a Cloudflare account
+   that holds no other Worker, and keep it so: that token could change
+   every Worker of the account. As soon as Cloudflare offers
+   **Specified Workers**, make a new token with it and replace the
+   secret ([The environment](#7-the-environment), step 4).
 5. Add no other permission: no D1, no R2, no zone. The server reaches
    its database and its bucket by itself, once deployed.
 6. Leave **Client IP Address Filtering** empty. GitHub's runners have no
@@ -251,7 +254,7 @@ Open the failed run, and tap the failed step to see the message.
 | The Worker shkriuss-sync does not exist. ... | Make it ([The Worker and your account ID](#3-the-worker-and-your-account-id)). The name must be exactly `shkriuss-sync`. |
 | The token cannot reach the Worker shkriuss-sync. ... | The Worker `shkriuss-sync` does not exist yet ([The Worker and your account ID](#3-the-worker-and-your-account-id)), or the token is wrong: ended, for another account, a user token, made before the Worker was made again, or without Editor on `shkriuss-sync`. Make a new one ([The token](#6-the-token)) and replace the secret. |
 | Wrangler could not deploy the Worker shkriuss-sync. Its message is above. | Read Wrangler's message just above it. If it names D1, R2, a binding, "Authentication error" or code 10000, see the next row. Otherwise run the workflow again. |
-| A Wrangler error that names D1, R2, a binding, "Authentication error" or code 10000 | Check that the database and the bucket are named exactly `shkriuss-sync`, and that the database's ID is right. Cloudflare may want more than Editor on the Worker to deploy it with them. Do not widen the token on a guess: report it on the repository's issues, with the message and no secret. |
+| A Wrangler error that names D1, R2, a binding, "Authentication error" or code 10000 | Check that the database and the bucket are named exactly `shkriuss-sync`, and that the database's ID is right. Cloudflare says that Editor on the Worker is enough to deploy it with them, so do not widen the token. If the names and the ID are right, report it on the repository's issues, with the message and no secret. |
 | The self-test of this step fails: the sample ... | Nothing was deployed. The filter that keeps the server's address out of the log no longer works. Report it, with the message. |
 | The Worker built here is not the one the job Check the server tested. | Nothing was deployed. Run the workflow again. |
 | The live server did not answer info as the sync server within two minutes. | The new version may need longer. Run the workflow again. |
@@ -499,9 +502,9 @@ Not checked on a live server yet:
    set-up.
 2. Whether R2 asks for a payment method on the free plan, and the steps
    of a budget alert and of a spending limit.
-3. Whether every account offers the scope **Specified Workers**, and
-   whether Editor on the Worker is enough to deploy it with its database
-   and its bucket.
+3. Whether every account offers the scope **Specified Workers**.
+   Cloudflare says that Editor on the Worker is enough to deploy it with
+   its database and its bucket, but nobody has deployed it yet.
 4. The CPU time a request takes on the free plan. The server's limits
    may become lower once it is measured
    ([sync-protocol.md](../architecture/sync-protocol.md#open-questions),

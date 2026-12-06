@@ -132,7 +132,8 @@ How a record may be edited or replaced is in point 7 of
 | 0040 | [Minimum Android 15](0040-minimum-android-15.md) | Accepted |
 | 0041 | [The handover between apps](0041-the-handover-between-apps.md) | Accepted; "never Sync" in points 1 and 7 superseded by 0009 |
 | 0042 | [Wiping the content of deleted records](0042-wiping-the-content-of-deleted-records.md) | Accepted |
-| 0043 | [The sync server's tools, tests and deploy](0043-backend-tools-tests-and-deploy.md) | Accepted |
+| 0043 | [The sync server's tools, tests and deploy](0043-backend-tools-tests-and-deploy.md) | Accepted; point 4 extended by 0047 |
 | 0044 | [Sync's own tables in each data app](0044-sync-tables-in-each-data-app.md) | Accepted |
 | 0045 | [The Sync app runs through JobScheduler](0045-sync-runs-through-jobscheduler.md) | Accepted |
 | 0046 | [A file of a deleted note goes with the note's time](0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md) | Accepted |
+| 0047 | [A sync token for all Workers, in an account of its own](0047-sync-token-for-all-workers-in-its-own-account.md) | Accepted |

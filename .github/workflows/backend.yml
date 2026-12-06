@@ -125,7 +125,7 @@ jobs:
         run: |
           set -u
           if [ "$HAS_TOKEN" != true ] && [ -z "$SYNC_D1_DATABASE_ID" ]; then
-            echo "::notice::The sync server is not set up yet, so nothing was deployed (docs/development/backend.md#set-up-cloudflare)."
+            echo "::notice::The sync server is not set up yet, so nothing was deployed (docs/self-hosting/guide.md#deploy-your-server)."
             echo "### Not deployed: the sync server is not set up in the cloudflare environment yet." >> "$GITHUB_STEP_SUMMARY"
             echo "ready=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -266,11 +266,11 @@ jobs:
           rm -f "$auth"
           jq -r '.errors[]? | "Cloudflare error \(.code): \(.message)"' "$answer" 2> /dev/null || true
           if [ "$status" = 404 ] || jq -e '.errors | any(.code == 10007 or .code == 10090)' "$answer" > /dev/null 2>&1; then
-            echo "::error::The Worker $worker does not exist. Create it by hand in the Cloudflare dashboard (docs/development/backend.md#1-the-worker). This workflow never creates it."
+            echo "::error::The Worker $worker does not exist. Create it by hand in the Cloudflare dashboard (docs/self-hosting/guide.md#3-the-worker-and-your-account-id). This workflow never creates it."
             exit 1
           fi
           if [ "$status" = 401 ] || [ "$status" = 403 ]; then
-            echo "::error::The token cannot reach the Worker $worker. The Worker may not exist, or the token is not an account API token with Editor on it (docs/development/backend.md#set-up-cloudflare)."
+            echo "::error::The token cannot reach the Worker $worker. The Worker may not exist, or the token is not an account API token with Editor on it (docs/self-hosting/guide.md#6-the-token)."
             exit 1
           fi
           if [ "$status" != 200 ]; then
