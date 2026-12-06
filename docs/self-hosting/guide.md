@@ -358,10 +358,10 @@ self-hosting guide says what to do."
    500 MB holds, for example, 1,200 notes of the largest size, or
    millions of small items.
 3. To go on, your Cloudflare account needs the paid Workers plan,
-   which allows a larger database. It has a monthly fee. Past the
-   amounts it includes, Workers and D1 then bill for what the server
-   uses, with no limit of their own. There is no rate limit, so anyone
-   who has the address can then add to your bill.
+   which allows a database of up to 10 GB, and no more. It has a
+   monthly fee. Past the amounts it includes, Workers and D1 then bill
+   for what the server uses, with no limit of their own. There is no
+   rate limit, so anyone who has the address can then add to your bill.
 4. Before you move, set a spending limit for Workers. In the
    Cloudflare dashboard, open **Manage account**, **Billing**, then
    **Spend Management**. In the Workers row, tap **Edit the spending
@@ -374,12 +374,15 @@ self-hosting guide says what to do."
      shkriuss.app's own account, the hub site stops too.
    - The limit can lag a little behind the use.
    - It leaves out the monthly fee, D1 and R2. D1 is used only through
-     the server, so it stops with it.
+     the server, so its reads and writes stop with it. But what the
+     database stores past 5 GB bills each month, limit or not.
    - Also add a budget alert ([What it costs](#what-it-costs)).
 5. Then move your account to the paid Workers plan, and tap **Try
    again** in Sync.
 
-A new server does not help: it fills with the same items.
+A new server does not help: it fills with the same items. On the paid
+plan, a database that reaches 10 GB is full for good: this version has
+no way on ([Known limits](#known-limits)).
 
 ## A lost device
 
@@ -407,9 +410,11 @@ someone else took your server.
    until every app with sync on reads "Up to date." An app that reads
    "Sync is off in Water." takes no part. Then do it once more on each
    device, so that each has what the others sent. A device that does
-   not join the new server then holds nothing that the others lack,
-   unless a line under one of its apps says "records not sent". Those
-   records reached no other device: keep that device.
+   not join the new server then holds nothing that the others lack.
+   That is not so when a line under an app says "records not sent" or
+   "records skipped". Then first update the apps on every device and
+   tap **Sync now** on each again, and later join every device to the
+   new server.
 2. If one of your phones has joined the old server, open Sync on it,
    then **Settings**, **Close the server**, and confirm. Then open Sync
    on each other phone and tap **Sync now**, until it too says "This
@@ -507,3 +512,5 @@ Limits of this version:
    it yet.
 10. The name `shkriuss-sync` is fixed, so one Cloudflare account holds
     one server.
+11. A database that reaches 10 GB on the paid plan stays full. It never
+    shrinks, and a new server fills with the same items.
