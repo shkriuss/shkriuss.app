@@ -578,7 +578,7 @@ class TasksRepository(
     suspend fun afterSync(
         taken: List<SyncedTask>,
         now: ClockReading = time.reading(),
-        stillKept: (SyncedTask) -> Boolean = { true },
+        stillKept: (SyncedTask) -> Boolean,
         written: () -> Unit = {},
     ) =
         withContext(NonCancellable) {

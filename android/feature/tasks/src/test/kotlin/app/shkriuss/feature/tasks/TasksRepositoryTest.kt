@@ -921,7 +921,7 @@ class TasksRepositoryTest {
         listOf(done, deleted).forEach { syncWriter.takeFromSync(it) { _, _ -> 0 } }
 
         clock.setTo(monday(12, 0, 30))
-        repository.afterSync(listOf(SyncedTask(live), SyncedTask(done), SyncedTask(deleted)))
+        repository.afterSync(listOf(SyncedTask(live), SyncedTask(done), SyncedTask(deleted)), stillKept = { true })
 
         assertEquals("no snooze and nothing on screen, counted from 12:00", TaskEntry.countingFrom(checkNotNull(TaskReminders.numberOf(live)), monday(12)), book.storedOf(pills.id))
         assertEquals("a done one keeps no entry", TaskEntry(), book.storedOf(bank.id))
@@ -938,7 +938,7 @@ class TasksRepositoryTest {
 
         // The step after a page waits for the lock, which a handler or a press holds now.
         turns.lock()
-        val step = launch(Dispatchers.Default) { held.afterSync(listOf(SyncedTask(came))) }
+        val step = launch(Dispatchers.Default) { held.afterSync(listOf(SyncedTask(came)), stillKept = { true }) }
         Thread.sleep(200)
         // Meanwhile the user gives Pills a new time here. Its write and its entry do not wait for that lock.
         clock.setTo(monday(10))
