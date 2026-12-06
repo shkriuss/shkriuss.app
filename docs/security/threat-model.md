@@ -708,6 +708,15 @@ What a takeover can do:
    repaired, until the user makes a new one, as the
    [self-hosting guide](../self-hosting/guide.md#update-your-server)
    says after an advisory.
+8. **Keep the Cloudflare tokens.** A changed workflow on `main` can also
+   copy the secrets of shkriuss.app's own `cloudflare` environment: the
+   hub site's token and the owner's sync token. With them it can change
+   the hub site and the owner's sync server after `main` is repaired,
+   without the site's checks. After a takeover, the owner makes new
+   tokens ([site.md](../development/site.md#3-the-token),
+   [the self-hosting guide](../self-hosting/guide.md#6-the-token)),
+   replaces both secrets, deletes the old tokens and deploys the site
+   again.
 
 What limits it, and no more than this:
 
