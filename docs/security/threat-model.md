@@ -709,18 +709,21 @@ What a takeover can do:
    ([What the sync server can still learn](#the-sync-server)). It
    keeps working after `main` is repaired, until the user deletes it.
    After an advisory, the
-   [self-hosting guide](../self-hosting/guide.md#update-your-server)
-   has the user replace the token and delete the old one before
-   deploying again, so that the last deploy is the user's.
+   [self-hosting guide](../self-hosting/guide.md#after-a-takeover) has
+   the user delete the old token and its secret, bring the repaired
+   `main` into the fork, and only then add a new token and deploy. So
+   the changed workflow never sees the new token, and the last deploy
+   is the user's.
 8. **Keep the Cloudflare tokens.** A changed workflow on `main` can also
    copy the secrets of shkriuss.app's own `cloudflare` environment: the
    hub site's token and the owner's sync token. With them it can change
    the hub site and the owner's sync server after `main` is repaired,
-   without the site's checks. After a takeover, the owner makes new
-   tokens ([site.md](../development/site.md#3-the-token),
+   without the site's checks. After a takeover, once `main` is
+   repaired, the owner deletes the old tokens, makes new ones
+   ([site.md](../development/site.md#3-the-token),
    [the self-hosting guide](../self-hosting/guide.md#6-the-token)),
-   replaces both secrets, deletes the old tokens, and only then deploys
-   the site and the sync server again.
+   replaces both secrets, and only then deploys the site and the sync
+   server again.
 
 What limits it, and no more than this:
 

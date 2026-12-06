@@ -277,12 +277,8 @@ server.", this is what it means.
 1. Open shkriuss.app on GitHub, then **Security**, then **Advisories**.
    On a narrow screen, swipe the row of tabs sideways to find
    **Security**. If an advisory says that shkriuss.app's `main` or its
-   owner's account was taken over, do what it says first. Then, before
-   the next step, make a new token ([The token](#6-the-token)), replace
-   the secret ([The environment](#7-the-environment), step 4), and
-   delete the old token in **Account API tokens**. The deploy below then
-   replaces any server that the old token put in place, and nobody can
-   deploy again with it.
+   owner's account was taken over, do what it says first. Then follow
+   [After a takeover](#after-a-takeover) instead of the steps below.
 2. Open your fork on GitHub. If it is behind, it says so above the list
    of files. Tap **Sync fork**, then **Update branch**.
 3. Open **Actions**, then **Backend**. If no run started with the
@@ -300,13 +296,45 @@ could deploy a server of its own and copy the token. It reaches only
 your server's Worker. There it cannot open your items and files, but it
 sees the facts about them that the server sees
 ([Privacy](../user/privacy.md#sync-later)), and the attacker could keep
-using it after shkriuss.app is repaired. Step 1 ends that: it deletes
-the old token before the deploy that puts your server back.
+using it after shkriuss.app is repaired.
+[After a takeover](#after-a-takeover) ends that: the old token goes
+before your fork is repaired, and a new one comes only after.
 
 The server moves its tables forward by itself, on its first request
 after the deploy. An older version that finds tables of a newer one
 answers every request with an error. So do not roll back to undo an
 update.
+
+### After a takeover
+
+Your fork may still hold the changed workflow, and whoever changed it
+may hold your token. So the old token goes first, then your fork is
+repaired, and only then does a new token come in.
+
+1. In the Cloudflare dashboard, open **Manage account**, then **Account
+   API tokens**, and delete the token of your server. From then on,
+   nobody can deploy with it.
+2. In your fork, open **Settings**, then **Environments**, then
+   `cloudflare`. Under **Environment secrets**, delete
+   `CLOUDFLARE_SYNC_API_TOKEN`. Then no workflow of your fork has a
+   token to copy.
+3. Open your fork's page. Tap **Sync fork**, then **Update branch**.
+   Above the list of files, it must now say that it is up to date with
+   shkriuss.app. If it says that it is ahead, your fork holds changes
+   that shkriuss.app no longer has: stop here and report it on the
+   repository's issues. If **Backend** starts, it fails with "The
+   cloudflare environment has no secret CLOUDFLARE_SYNC_API_TOKEN.",
+   because the secret is gone.
+4. Look at the list of workflows. Only **Backend** may be on
+   ([step 2](#2-turn-on-backend-and-only-backend)).
+5. Make a new token ([The token](#6-the-token)) and add it as the
+   secret ([The environment](#7-the-environment), step 4).
+6. Open **Actions**, then **Backend**. Tap **Run workflow**, leave the
+   branch at `main` and tap **Run workflow**. Wait for **Deploy the
+   server** to finish. This deploy replaces any server that the old
+   token put in place.
+7. Then update the Sync app, as
+   [Install with Obtainium](../user/install.md#updates) says.
 
 ## What it costs
 
@@ -579,4 +607,4 @@ Limits of this version:
     token. A takeover of shkriuss.app's `main` can deploy a server of
     its own and copy the token. The token keeps working until you
     delete it, and that server stays until your next deploy
-    ([Update your server](#update-your-server), step 1).
+    ([After a takeover](#after-a-takeover)).
