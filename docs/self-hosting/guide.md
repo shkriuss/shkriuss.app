@@ -228,9 +228,10 @@ dashboard.
 The first phone that joins an empty server with its setup code owns
 it. If Sync says "This server belongs to another recovery key", and you
 never joined this server with another recovery key, someone else used
-your setup code. Then delete the server in the dashboard
-([Delete everything](#delete-everything), steps 2 to 4) and deploy a
-new one.
+your setup code. Then delete the server, its token included
+([Delete everything](#delete-everything), steps 2 to 5). Deploy a new
+one ([Deploy your server](#deploy-your-server), steps 3 to 8), with a
+new token and the new database's ID.
 
 ## When the deploy fails
 
@@ -327,8 +328,11 @@ Your server's address is not a secret. It is the Worker's name,
 `shkriuss-sync`, and your account's `workers.dev` subdomain, which
 every other Worker of your account shows too. Anyone who has the address
 can ask the server whether it is in use. They can also use up its
-requests for the day with requests that fail. Your data stays safe, and
-sync goes on the next day. There is no rate limit that you can turn on:
+requests for the day with requests that fail. Your data stays safe. On
+the free plan, sync goes on the next day. On the paid plan, such
+requests add to your bill instead
+([When the server is full](#when-the-server-is-full)). There is no rate
+limit that you can turn on:
 Cloudflare's rate-limiting rules work only on a domain of your own, and
 the server keeps its `workers.dev` address
 ([Known limits](#known-limits)).
@@ -346,7 +350,11 @@ self-hosting guide says what to do."
    500 MB holds, for example, 1,200 notes of the largest size, or
    millions of small items.
 3. To go on, move your Cloudflare account to the paid Workers plan,
-   which allows a larger database. Then tap **Try again** in Sync.
+   which allows a larger database. It has a monthly fee. Past the
+   amounts it includes, Workers and D1 then bill for what the server
+   uses, with no limit. There is no rate limit, so anyone who has the
+   address can then add to your bill. Add a budget alert first
+   ([What it costs](#what-it-costs)). Then tap **Try again** in Sync.
 
 A new server does not help: it fills with the same items.
 
@@ -451,7 +459,7 @@ Not checked on a live server yet:
 Limits of this version:
 
 6. There is no rate limit. Anyone who has the address can use up the
-   day's requests.
+   day's requests. On the paid plan, they add to your bill.
 7. Cloudflare Access cannot guard the server: the Sync app cannot send
    its token.
 8. The marks of deleted items stay on the server for good. So do the

@@ -326,7 +326,9 @@ Limits:
 7. One server at a time. To move, close the old one and join a new one
    ([Move to another server](../self-hosting/guide.md#move-to-another-server)).
 8. Anyone who knows your server's address can use up its requests for
-   the day. Your data stays safe, and sync goes on the next day.
+   the day. Your data stays safe, and sync goes on the next day. On
+   Cloudflare's paid plan, they add to your bill instead
+   ([When the server is full](../self-hosting/guide.md#when-the-server-is-full)).
 
 Not in this version:
 
