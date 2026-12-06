@@ -464,7 +464,8 @@ someone else took your server.
    `shkriuss-sync`, **Settings**, and delete the Worker.
 3. Open **Storage & databases**, **D1 SQL database**, `shkriuss-sync`,
    **Settings**, and delete the database. This removes the locked
-   items.
+   items. For 7 days, whoever controls your Cloudflare account can
+   still restore the database.
 4. Open **R2 object storage**, then the bucket `shkriuss-sync`,
    **Settings**. Tap **Empty Bucket** and confirm. When it is empty,
    tap **Delete Bucket** and confirm. This removes the locked files. A
