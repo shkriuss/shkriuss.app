@@ -13,6 +13,14 @@ Pages:
   happens when something goes wrong, permissions and TalkBack notes, and
   what is out of scope for version 1.
 
+For users:
+
+- The user guide: [sync.md](../../user/sync.md), with the known
+  problems.
+- The server: the [self-hosting guide](../../self-hosting/guide.md).
+- What Sync stores, and what leaves the phone:
+  [data-inventory.md](../../security/data-inventory.md#sync-appshkriusssync).
+
 How sync works:
 
 - The protocol, every call and every rule:

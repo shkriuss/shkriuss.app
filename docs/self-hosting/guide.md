@@ -171,6 +171,9 @@ environment that does not exist makes it, with no protection.
 6. Add one more variable. Name: `SYNC_D1_DATABASE_ID`. Value: the
    database's ID.
 
+If the secret or a variable is already there, as after a new database
+or a new token, open it and replace its value.
+
 ### 8. The first deploy
 
 1. In your fork, open **Actions**, then **Backend**. Tap **Run
@@ -239,17 +242,20 @@ Open the failed run, and tap the failed step to see the message.
 | The cloudflare environment needs the variable CLOUDFLARE_ACCOUNT_ID ... | Add it, or check that it is the account ID exactly ([The environment](#7-the-environment), step 5). |
 | The cloudflare environment needs the variable SYNC_D1_DATABASE_ID ... | Add it, or check that it is the database's ID exactly ([The environment](#7-the-environment), step 6). |
 | The Worker shkriuss-sync does not exist. ... | Make it ([The Worker and your account ID](#3-the-worker-and-your-account-id)). The name must be exactly `shkriuss-sync`. |
-| The token cannot reach the Worker shkriuss-sync. ... | The token is wrong: ended, for another account, a user token, or without Editor on `shkriuss-sync`. Make a new one ([The token](#6-the-token)) and replace the secret. |
+| The token cannot reach the Worker shkriuss-sync. ... | The Worker `shkriuss-sync` does not exist yet ([The Worker and your account ID](#3-the-worker-and-your-account-id)), or the token is wrong: ended, for another account, a user token, or without Editor on `shkriuss-sync`. Make a new one ([The token](#6-the-token)) and replace the secret. |
 | Wrangler could not deploy the Worker shkriuss-sync. Its message is above. | Read Wrangler's message just above it. If it names D1, R2, a binding, "Authentication error" or code 10000, see the next row. Otherwise run the workflow again. |
 | A Wrangler error that names D1, R2, a binding, "Authentication error" or code 10000 | Check that the database and the bucket are named exactly `shkriuss-sync`, and that the database's ID is right. Cloudflare may want more than Editor on the Worker to deploy it with them. Do not widen the token on a guess: report it on the repository's issues, with the message and no secret. |
 | The self-test of this step fails: the sample ... | Nothing was deployed. The filter that keeps the server's address out of the log no longer works. Report it, with the message. |
 | The Worker built here is not the one the job Check the server tested. | Nothing was deployed. Run the workflow again. |
 | The live server did not answer info as the sync server within two minutes. | The new version may need longer. Run the workflow again. |
 | A newer commit is on main. | Not an error. The newer commit's run deploys. |
+| Any other message | Run the workflow again. If it happens again, report it, with the message. |
 
 To stop the server at once, open the Worker in the Cloudflare
 dashboard. In **Deployments**, roll back to an older version. Or, under
 **Settings**, **Domains & Routes**, turn off the `workers.dev` address.
+Either lasts only until the next deploy. To keep the server stopped,
+also turn off **Backend** in your fork's **Actions**.
 
 ## Update your server
 
@@ -286,11 +292,12 @@ limits ([The limits](#the-limits)).
   you gave it, with no limit. In normal use it stays far below them.
   Notes, the only app with files, keeps at most 1 GB of files on a
   phone, and R2 is free up to 10 GB.
-- To hear of a bill before it grows, add a budget alert. In the
-  Cloudflare dashboard, open **Manage account**, **Billing**, then
-  **Billable Usage**, and add a budget alert of a small amount, such as
-  1 US dollar. Cloudflare then sends you an email when your usage costs
-  more. It only tells you. It stops nothing.
+- To hear of a bill before it grows, add a budget alert, once your
+  account has a payment method. In the Cloudflare dashboard, open
+  **Manage account**, **Billing**, then **Billable Usage**, and add a
+  budget alert of a small amount, such as 1 US dollar. Cloudflare then
+  sends you an email when your usage costs more. It only tells you. It
+  stops nothing.
 
 Cloudflare's own pages give its plans and prices. They can change.
 
@@ -308,7 +315,7 @@ how each request uses them.
 | 5,000,000 row reads a day in D1 | Nothing in normal use |
 | 500 MB in one D1 database | Then the server is full ([When the server is full](#when-the-server-is-full)) |
 | 10 GB in R2 | The files. Past it, R2 bills. |
-| 1,000,000 writes and 10,000,000 reads a month in R2 | One for each part of a file sent, or fetched. Past them, R2 bills. |
+| 1,000,000 writes and 10,000,000 reads a month in R2 | One write for each part of a file sent. One read for each part fetched, or asked about. Past them, R2 bills. |
 
 When a day's limit is used, Sync says "The server's limit for today is
 used. Sync goes on at 04:00." The time is midnight UTC, in your phone's
@@ -333,7 +340,7 @@ self-hosting guide says what to do."
    still fetch what the server has. Sync tries to send once a day, and
    when you tap **Try again**.
 2. The database keeps the newest version of every item you ever synced,
-   and a small mark for each deleted one. It never shrinks by itself.
+   and a mark for each deleted one. It never shrinks by itself.
    500 MB holds, for example, 1,200 notes of the largest size, or
    millions of small items.
 3. To go on, move your Cloudflare account to the paid Workers plan,
@@ -361,21 +368,27 @@ A new server does not help: it fills with the same items.
 For example to another Cloudflare account, or to start again after
 someone else took your server.
 
-1. On one phone, open Sync, then **Settings**, **Close the server**,
-   and confirm. Every phone then says "This server was closed. Nothing
-   on this phone changed." Your apps keep everything.
+1. If one of your phones has joined the old server, open Sync on it,
+   then **Settings**, **Close the server**, and confirm. Every phone
+   then says "This server was closed. Nothing on this phone changed."
+   Your apps keep everything.
 2. If the new server is to be in the same Cloudflare account, delete the
    old one first ([Delete everything](#delete-everything), steps 2 to
    4): the names are fixed, so one account holds one server.
-3. Deploy the new server ([Deploy your server](#deploy-your-server)).
-4. On one phone, tap **Join another server**, and join the new server
-   with a setup code ([Join your server](#join-your-server)).
+3. Deploy the new server ([Deploy your server](#deploy-your-server)),
+   from the same fork. In the environment, replace the database's ID,
+   and the token if it is for another account
+   ([The environment](#7-the-environment)).
+4. On one phone, tap **Join another server**, or **Join a server**, and
+   join the new server with a setup code
+   ([Join your server](#join-your-server)).
 5. On each other phone, tap **Join another server**, and join with a
    code from the first phone.
 6. Every app sees a new server and compares everything. The new server
    fills from your phones. This can take a day or more.
 7. If the old server is in another account, delete it now
-   ([Delete everything](#delete-everything), steps 2 to 6).
+   ([Delete everything](#delete-everything), steps 2 to 5). Keep your
+   fork and its environment: the new server needs them.
 
 ## Delete everything
 
@@ -400,7 +413,8 @@ someone else took your server.
    guide, such as [Water](../user/water.md#your-data).
 
 Closing alone leaves your locked items and files on the server. It
-removes only your devices, the codes and the server's key, and the
+removes only your devices, the codes and the public key of your recovery
+key, and the
 server refuses every request after it. Deleting the database and the
 bucket is what removes your data. That also works without closing
 first: your phones then cannot reach the server, and say so. Deleting is

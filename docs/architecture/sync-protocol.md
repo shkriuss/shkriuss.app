@@ -2434,10 +2434,12 @@ Not decided here. Each says what decides it.
     old key can answer that record with its own older copy under the
     new key. Nothing meets this while every app has data version 1. To
     decide before any app has data version 2.
-15. **A rate limit in the Worker.** Anyone who knows the address can
-    use up the day's requests ([The free plan](#the-free-plan), point
-    9). A limit in the Worker's own code, such as Cloudflare's
-    rate-limit binding, needs a change of the Worker's configuration
-    and a decision record. That binding counts in each Cloudflare
-    location on its own, so a flood from many places could still get
-    through.
+15. **A rate limit.** Anyone who knows the address can use up the
+    day's requests ([The free plan](#the-free-plan), point 9). A limit
+    in the Worker's own code, such as Cloudflare's rate-limit binding,
+    runs after Cloudflare has counted the request. It would spare D1's
+    rows and CPU time, not the day's requests, and it counts in each
+    Cloudflare location on its own. It needs a change of the Worker's
+    configuration and a decision record. Only a rule in front of the
+    Worker, on a domain of the user's own, holds requests back, and the
+    `workers.dev` address would still answer.

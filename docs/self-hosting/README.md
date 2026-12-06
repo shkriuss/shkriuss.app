@@ -1,7 +1,8 @@
 # Self-hosting
 
 How to run your own sync backend. Each user deploys it to their own
-Cloudflare account from this repository, from a phone browser.
+Cloudflare account from a fork of this repository, from a phone
+browser.
 
 - [Self-hosting guide](guide.md): deploy the server, join your phones,
   update it, what it costs and its limits, a full server, a lost

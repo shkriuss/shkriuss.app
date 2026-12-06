@@ -86,7 +86,9 @@ What Sync can say while you join:
 | "This phone's clock is off by 7 minutes. Set the time in Android's settings, then try again." | Set the right time in Android's settings. |
 | "Enter the 8 characters of the code." | Type the code again. Spaces and hyphens do not matter. |
 | "Delete the setup codes that Sync lists first." | Delete the secrets that Sync lists under "Setup codes", then tap their **Done**. |
-| "These words are for another recovery key." | Enter the 24 words that the app's own recovery key has. |
+| "These words are for another recovery key." | The app where you typed the words says this. Enter the 24 words of that app's own recovery key. |
+| "Sync cannot use Water: one of the two is signed otherwise or not up to date. Update both apps." | Update both apps, then try again. |
+| "Water does not keep the recovery key now." | Pick another app, or enter the words in one. |
 | "Water did not answer. Update Water, or open it once, then try again." | Do so, then tap **Try again**. |
 | "Install an app of shkriuss.app and set up its recovery key first." | Do so, then tap **Try again**. |
 | "Update both apps, Water and Sync." | Update both. |
