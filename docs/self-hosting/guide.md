@@ -143,15 +143,11 @@ It must be an account API token, not a user token.
    token.
 3. Name it `shkriuss.app sync deploy`.
 4. Add one permission: **Workers**, with the scope **Specified
-   Workers**. Pick `shkriuss-sync`. Pick the role **Editor**. If
-   Cloudflare does not offer **Specified Workers**, pick **All
-   Workers** with **Editor** instead, but only in a Cloudflare account
-   that holds no other Worker, and keep it so: that token could change
-   every Worker of the account. As soon as Cloudflare offers
-   **Specified Workers**, make a new token with it and replace the
-   secret ([The environment](#7-the-environment), step 4). Once a
-   deploy works with the new token, delete the old one in **Account
-   API tokens**: replacing the secret does not end it.
+   Workers**. Pick `shkriuss-sync`. Pick the role **Editor**. Cloudflare
+   offers this scope to every customer. If it is not there, stop here
+   and report it on the repository's issues. Do not pick **All
+   Workers**: that token could change every Worker of your account,
+   also one added later.
 5. Add no other permission: no D1, no R2, no zone. The server reaches
    its database and its bucket by itself, once deployed.
 6. Leave **Client IP Address Filtering** empty. GitHub's runners have no
@@ -159,8 +155,7 @@ It must be an account API token, not a user token.
 7. You may set an end date. Then make a new token before it ends, and
    replace the secret.
 8. Tap **Continue to summary**. Check that it shows only Editor on
-   `shkriuss-sync`, or, with the fallback of step 4, only Editor on all
-   Workers. Tap **Create Token**.
+   `shkriuss-sync`. Tap **Create Token**.
 9. Copy the token. Cloudflare shows it only once.
 
 ### 7. The environment
@@ -507,9 +502,10 @@ Not checked on a live server yet:
    set-up.
 2. Whether R2 asks for a payment method on the free plan, and the steps
    of a budget alert and of a spending limit.
-3. Whether every account offers the scope **Specified Workers**.
-   Cloudflare says that Editor on the Worker is enough to deploy it with
-   its database and its bucket, but nobody has deployed it yet.
+3. Whether the dashboard shows the scope **Specified Workers** as this
+   guide says. Cloudflare says that every customer has it, and that
+   Editor on the Worker is enough to deploy it with its database and its
+   bucket, but nobody has deployed it yet.
 4. The CPU time a request takes on the free plan. The server's limits
    may become lower once it is measured
    ([sync-protocol.md](../architecture/sync-protocol.md#open-questions),

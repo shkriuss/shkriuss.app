@@ -786,12 +786,9 @@ What stops it:
    ([ADR 0023](../adr/0023-hub-site-hosting-and-deploy.md)). The sync
    server's Worker holds only ciphertext, and no device trusts it.
 2. Each deploy token reaches one Worker, with no permission on the
-   domain's zone, on D1 or on R2. It does by its scope or, where
-   Cloudflare offers no scope for one Worker, because the sync server's
-   account holds no other Worker
+   domain's zone, on D1 or on R2
    ([site.md](../development/site.md#3-the-token),
-   [the self-hosting guide](../self-hosting/guide.md#6-the-token),
-   [ADR 0047](../adr/0047-sync-token-for-all-workers-in-its-own-account.md)).
+   [the self-hosting guide](../self-hosting/guide.md#6-the-token)).
 3. Apps are never downloaded from Cloudflare. Obtainium takes them from
    GitHub ([install.md](../user/install.md)).
 4. The fingerprint is also on GitHub. A changed site would not agree
