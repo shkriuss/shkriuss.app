@@ -707,10 +707,11 @@ What a takeover can do:
    Through it, the attacker cannot open records or files, but sees the
    metadata that any sync server sees
    ([What the sync server can still learn](#the-sync-server)). It
-   keeps working after `main` is repaired, until the user makes a new
-   one, as the
+   keeps working after `main` is repaired, until the user deletes it.
+   After an advisory, the
    [self-hosting guide](../self-hosting/guide.md#update-your-server)
-   says after an advisory.
+   has the user replace the token and delete the old one before
+   deploying again, so that the last deploy is the user's.
 8. **Keep the Cloudflare tokens.** A changed workflow on `main` can also
    copy the secrets of shkriuss.app's own `cloudflare` environment: the
    hub site's token and the owner's sync token. With them it can change
@@ -718,8 +719,8 @@ What a takeover can do:
    without the site's checks. After a takeover, the owner makes new
    tokens ([site.md](../development/site.md#3-the-token),
    [the self-hosting guide](../self-hosting/guide.md#6-the-token)),
-   replaces both secrets, deletes the old tokens and deploys the site
-   again.
+   replaces both secrets, deletes the old tokens, and only then deploys
+   the site and the sync server again.
 
 What limits it, and no more than this:
 

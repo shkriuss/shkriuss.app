@@ -277,11 +277,12 @@ server.", this is what it means.
 1. Open shkriuss.app on GitHub, then **Security**, then **Advisories**.
    On a narrow screen, swipe the row of tabs sideways to find
    **Security**. If an advisory says that shkriuss.app's `main` or its
-   owner's account was taken over, do what it says first. Then use a new
-   token in this update: make one ([The token](#6-the-token)), and
-   replace the secret before the next step
-   ([The environment](#7-the-environment), step 4). Once the deploy
-   works, delete the old token in **Account API tokens**.
+   owner's account was taken over, do what it says first. Then, before
+   the next step, make a new token ([The token](#6-the-token)), replace
+   the secret ([The environment](#7-the-environment), step 4), and
+   delete the old token in **Account API tokens**. The deploy below then
+   replaces any server that the old token put in place, and nobody can
+   deploy again with it.
 2. Open your fork on GitHub. If it is behind, it says so above the list
    of files. Tap **Sync fork**, then **Update branch**.
 3. Open **Actions**, then **Backend**. If no run started with the
@@ -295,11 +296,12 @@ server.", this is what it means.
 
 Each update runs shkriuss.app's newest Backend workflow with your
 token. If shkriuss.app's `main` were taken over, a changed workflow
-could copy the token. It reaches only your server's Worker. There it
-cannot open your items and files, but it sees the facts about them that
-the server sees ([Privacy](../user/privacy.md#sync-later)), and the
-attacker could keep it after shkriuss.app is repaired. A new token ends
-that.
+could deploy a server of its own and copy the token. It reaches only
+your server's Worker. There it cannot open your items and files, but it
+sees the facts about them that the server sees
+([Privacy](../user/privacy.md#sync-later)), and the attacker could keep
+using it after shkriuss.app is repaired. Step 1 ends that: it deletes
+the old token before the deploy that puts your server back.
 
 The server moves its tables forward by itself, on its first request
 after the deploy. An older version that finds tables of a newer one
@@ -571,5 +573,6 @@ Limits of this version:
     shrinks, and a new server fills with the same items.
 12. Each update runs shkriuss.app's newest Backend workflow with your
     token. A takeover of shkriuss.app's `main` can deploy a server of
-    its own and copy the token. The token keeps working until you make
-    a new one ([Update your server](#update-your-server), step 1).
+    its own and copy the token. The token keeps working until you
+    delete it, and that server stays until your next deploy
+    ([Update your server](#update-your-server), step 1).
