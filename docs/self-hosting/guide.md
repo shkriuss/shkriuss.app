@@ -141,7 +141,10 @@ It must be an account API token, not a user token.
    token.
 3. Name it `shkriuss.app sync deploy`.
 4. Add one permission: **Workers**, with the scope **Specified
-   Workers**. Pick `shkriuss-sync`. Pick the role **Editor**.
+   Workers**. Pick `shkriuss-sync`. Pick the role **Editor**. If
+   Cloudflare does not offer **Specified Workers**, stop here and
+   report it on the repository's issues. Do not pick **All Workers**:
+   that token could change every Worker of your account.
 5. Add no other permission: no D1, no R2, no zone. The server reaches
    its database and its bucket by itself, once deployed.
 6. Leave **Client IP Address Filtering** empty. GitHub's runners have no
@@ -378,28 +381,33 @@ A new server does not help: it fills with the same items.
 For example to another Cloudflare account, or to start again after
 someone else took your server.
 
-1. If one of your phones has joined the old server, open Sync on it,
+1. If your devices still sync with the old server, bring them all up
+   to date first. On each one, open Sync, tap **Sync now**, and wait
+   until every app reads "Up to date." Then do it once more on each,
+   so that each has what the others sent. A device that does not join
+   the new server then holds nothing that the others lack.
+2. If one of your phones has joined the old server, open Sync on it,
    then **Settings**, **Close the server**, and confirm. Every phone
    then says "This server was closed. Nothing on this phone changed."
    Your apps keep everything.
-2. If the new server is to be in the same Cloudflare account, delete the
+3. If the new server is to be in the same Cloudflare account, delete the
    old one first ([Delete everything](#delete-everything), steps 2 to
    5): the names are fixed, so one account holds one server. The old
    token was made for the old Worker, so it goes too.
-3. Deploy the new server from the same fork, or, for the owner, from
+4. Deploy the new server from the same fork, or, for the owner, from
    shkriuss.app itself
    ([Deploy your server](#deploy-your-server), steps 3 to 8), with a
    new token. In the environment, replace the token and the database's
    ID. In another account, also replace the account ID
    ([The environment](#7-the-environment)).
-4. On one phone, tap **Join another server**, or **Join a server**, and
+5. On one phone, tap **Join another server**, or **Join a server**, and
    join the new server with a setup code
    ([Join your server](#join-your-server)).
-5. On each other phone, tap **Join another server**, and join with a
+6. On each other phone, tap **Join another server**, and join with a
    code from the first phone.
-6. Every app sees a new server and compares everything. The new server
+7. Every app sees a new server and compares everything. The new server
    fills from your phones. This can take a day or more.
-7. If the old server is in another account, delete it now
+8. If the old server is in another account, delete it now
    ([Delete everything](#delete-everything), steps 2 to 5). Keep your
    fork and its environment: the new server needs them.
 
@@ -465,9 +473,9 @@ Limits of this version:
 8. The marks of deleted items stay on the server for good. So do the
    parts of a file that a phone sent before it was lost, if it never
    sent the file's item.
-9. A server cannot move to a new recovery key. After you make one, your
-   apps stop syncing with the server and say so. Moving to a new server
-   and joining it with the new key is the way out, but nobody has tried
-   it yet.
+9. Sync cannot move a server to a new recovery key. After you make
+   one, your apps stop syncing with the server and say so. Moving to a
+   new server and joining it with the new key is the way out, but
+   nobody has tried it yet.
 10. The name `shkriuss-sync` is fixed, so one Cloudflare account holds
     one server.
