@@ -340,8 +340,9 @@ how each request uses them.
 | 100,000 row writes a day in D1, for every database of the account together | About 49,000 changed items a day, when the server's database is the only one that writes. The first sync of an app with very many items takes days: Notes at its limits takes a little over three. It goes on by itself. |
 | 5,000,000 row reads a day in D1, for every database of the account together | Nothing in normal use |
 | 500 MB in one D1 database | Then the server is full ([When the server is full](#when-the-server-is-full)) |
-| 10 GB in R2 | The files. Past it, R2 bills. |
-| 1,000,000 writes and 10,000,000 reads a month in R2 | One write for each part of a file sent, and at least one for each file deleted: R2 counts the listing of its parts as a write. One read for each part fetched, or asked about. Past them, R2 bills. |
+| 5 GB in D1, for every database of the account together | Then the server is full too, even when its own database is smaller |
+| 10 GB in R2, for every bucket of the account together | The files. Past it, R2 bills. |
+| 1,000,000 writes and 10,000,000 reads a month in R2, for every bucket of the account together | One write for each part of a file sent, and at least one for each file deleted: R2 counts the listing of its parts as a write. One read for each part fetched, or asked about. Past them, R2 bills. |
 
 When a day's limit is used, Sync says "The server's limit for today is
 used. Sync goes on at 04:00." The time is midnight UTC, in your phone's
@@ -372,12 +373,19 @@ self-hosting guide says what to do."
    and a mark for each deleted one. It never shrinks by itself.
    500 MB holds, for example, 1,200 notes of the largest size, or
    millions of small items.
-3. To go on, your Cloudflare account needs the paid Workers plan,
+3. On the free plan, all D1 databases of your account together hold
+   at most 5 GB, and the server says it is full when they reach that
+   too. In the Cloudflare dashboard, open **Storage & databases**, then
+   **D1 SQL database**, and look at the size of each database. If
+   `shkriuss-sync` is under 500 MB, the others fill the account. Delete
+   what you no longer need there, and tap **Try again** in Sync. You do
+   not need the paid plan then.
+4. To go on, your Cloudflare account needs the paid Workers plan,
    which allows a database of up to 10 GB, and no more. It has a
    monthly fee. Past the amounts it includes, Workers and D1 then bill
    for what the server uses, with no limit of their own. There is no
    rate limit, so anyone who has the address can then add to your bill.
-4. Before you move, set a spending limit for Workers. In the
+5. Before you move, set a spending limit for Workers. In the
    Cloudflare dashboard, open **Manage account**, **Billing**, then
    **Spend Management**. In the Workers row, tap **Edit the spending
    limit**. Under **Monthly limit (USD)**, enter a small amount, such
@@ -393,7 +401,7 @@ self-hosting guide says what to do."
      the server, so its reads and writes stop with it. But what the
      database stores past 5 GB bills each month, limit or not.
    - Also add a budget alert ([What it costs](#what-it-costs)).
-5. Then move your account to the paid Workers plan, and tap **Try
+6. Then move your account to the paid Workers plan, and tap **Try
    again** in Sync.
 
 A new server does not help: it fills with the same items. On the paid
@@ -409,8 +417,9 @@ no way on ([Known limits](#known-limits)).
    them and gives them nothing.
 2. Then tap **Add a device**, **Show the code** and **Done**. A code
    that the lost phone showed works for 10 minutes, and the new code
-   ends it. Open **Devices** again, and remove any device that was
-   added meanwhile.
+   ends it. Wait a minute: Sync reads the list again only once it is a
+   minute old. Then open **Apps**, open **Devices** again, and remove
+   any device that was added meanwhile.
 3. If you have no device left that has joined, set up a new phone: an
    app of shkriuss.app with your 24 words, and the Sync app. Join with a
    setup code, as for the first phone
