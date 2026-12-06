@@ -37,6 +37,7 @@ class NoSecretsTest {
     private val recordId = "00112233-4455-4677-8899-aabbccddeeff"
     private val fileId = "0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff"
     private val plaintext = "PLAINTEXT-MARKER-7f3a-of-a-record-or-a-file"
+    private val deviceName = "NAME-MARKER-4c2e-of-a-device"
 
     private val shown = mutableListOf<String>()
 
@@ -273,9 +274,15 @@ class NoSecretsTest {
         show(app.open().setup.signDeviceWithWords(RecoveryKey.newRandom(), join))
         sync.sync.storeNameKey(signed)
         show(sync.sync.nameKeyState())
-        show(sync.sync.openName(device.deviceId, sync.sync.sealName(device.deviceId, "Pixel 9 Pro")))
+        secrets["the name of a device"] = listOf(deviceName) + forms(deviceName.toByteArray())
+        val sealedName = sync.sync.sealName(device.deviceId, deviceName)
+        show(sealedName)
+        // The name is the plaintext of its blob: what opens is checked here, and never shown.
+        assertEquals(deviceName, sync.sync.openName(device.deviceId, sealedName))
+        failing { sync.sync.openName(checkNotNull(DeviceId.ofHex("00112233445566778899aabbccddeeff")), sealedName) }
         failing { sync.sync.openName(device.deviceId, ByteArray(60)) }
         failing { sync.sync.sealName(device.deviceId, " ") }
+        failing { sync.sync.sealName(device.deviceId, " $deviceName") }
         failing { SignedJoin.readFrom(Bundle().also { signed.writeTo(it) }.apply { putByteArray("app.shkriuss.handover.SIGNATURE", ByteArray(64)) }) }
         failing { app.open().sync.storeNameKey(signed) }
 

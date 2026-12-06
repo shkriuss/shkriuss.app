@@ -1,5 +1,6 @@
 package app.shkriuss.core.sync
 
+import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -112,34 +113,60 @@ class ComparisonTest : SyncTest() {
 
     @Test
     fun aComparisonStoppedAtAnyCallGoesOnAndEnds() = runBlocking {
-        for (stopAt in 1..12) {
+        // Each stop point in turn, until a run reaches its end without being stopped.
+        var stopAt = 0
+        do {
+            stopAt++
             newServer()
-            val phone = device("phone$stopAt", on = false)
+            val name = "phone$stopAt"
+            InstrumentationRegistry.getInstrumentation().targetContext.deleteDatabase("$name.db")
+            var phone = device(name, on = false, databaseName = "$name.db")
             val tablet = device("tablet$stopAt")
             repeat(3) { tablet.addItem("Tablet $it") }
             tablet.runUntilQuiet()
             repeat(3) { phone.addItem("Phone $it") }
             phone.client.setOn(true)
 
-            // The run stops after a number of calls, as when Android ends it.
+            // The run stops after a number of calls, as when Android ends it. Each page is one call.
+            // So is each batch, its sending to the server, and the server's answer to it.
             var calls = 0
-            suspend fun step(action: suspend () -> Unit): Boolean {
+            suspend fun step(action: suspend () -> Boolean): Boolean {
                 if (++calls > stopAt) return false
-                action()
-                return true
+                return action()
             }
-            var go = step { phone.fetchAll(most = 1) }
+            var more = true
+            while (more) more = step { phone.fetchOne(most = 1) }
+            var go = calls <= stopAt
             while (go) {
-                val batch = phone.client.export(phone.call(), ExportRequest(true, 1, server.mostBytes)) as? ExportResult.Batch ?: break
-                val answer = server.send(LISTS.value, phone.deviceId, batch.bytes.copyOfRange(17, batch.bytes.size))
-                go = step { phone.client.exported(phone.call(), batch.token, answer) }
+                var batch: ExportResult.Batch? = null
+                var answer: ByteArray? = null
+                go = step {
+                    batch = phone.client.export(phone.call(), ExportRequest(true, 1, server.mostBytes)) as? ExportResult.Batch
+                    batch != null
+                } && step {
+                    val made = checkNotNull(batch)
+                    answer = server.send(LISTS.value, phone.deviceId, made.bytes.copyOfRange(17, made.bytes.size))
+                    true
+                } && step {
+                    phone.client.exported(phone.call(), checkNotNull(batch).token, checkNotNull(answer))
+                    true
+                }
             }
+            val stopped = calls > stopAt
 
+            // The app starts again: its database is read from its file, by a new client.
+            phone = reopened(phone)
             phone.runUntilQuiet()
             tablet.runUntilQuiet()
             assertEquals("stopped at $stopAt", 6, server.ids(LISTS.value).size)
             assertEquals("stopped at $stopAt", ComparisonState.NONE, phone.status().comparison)
             assertEquals("stopped at $stopAt", phone.records(), tablet.records())
-        }
+        } while (stopped && stopAt < MOST_STOPS)
+        assertTrue("every call was a stop point once", stopAt < MOST_STOPS)
+    }
+
+    private companion object {
+        /** More calls than a run of this test makes. */
+        const val MOST_STOPS = 40
     }
 }

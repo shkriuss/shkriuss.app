@@ -10,6 +10,7 @@ import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.data.systemSqliteDatabaseBuilder
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
 import java.io.ByteArrayOutputStream
@@ -88,6 +89,13 @@ class TestDevice(
     wipes: Boolean = true,
     /** A device that keeps its database, keys and files from another, as after an update of the app. */
     from: TestDevice? = null,
+    /**
+     * The name of a database file, in place of a database in memory, so
+     * that the device can be stopped and started again ([reopened]).
+     */
+    val databaseName: String? = from?.databaseName,
+    /** With [from]: the database is opened again from its file, as at a new start of the app, not shared. */
+    reopened: Boolean = false,
 ) {
     val random = Random(seed)
     private val keysApp: SoftwareKeysApp = from?.keysApp ?: SoftwareKeysApp(File(root, "keys"), LISTS).also {
@@ -97,9 +105,7 @@ class TestDevice(
     /** The keys sync uses. A test may give the device a second recovery key. */
     val keys: ManyKeys = from?.keys ?: ManyKeys(keysApp.crypto)
 
-    val database: ListsDatabase = from?.database ?: inMemoryTestDatabaseBuilder<ListsDatabase>(
-        InstrumentationRegistry.getInstrumentation().targetContext,
-    ).build()
+    val database: ListsDatabase = from?.takeUnless { reopened }?.database ?: databaseOf(databaseName)
 
     private val ids = SeededIds(random)
     val items = RecordWriter(database, database.items(), clock, ids)
@@ -134,6 +140,20 @@ class TestDevice(
     var epoch: SyncId = server.epoch
 
     fun close() = database.close()
+
+    /** One page of a fetch, as one call of the Sync app. Returns true while more pages wait. */
+    suspend fun fetchOne(most: Int = SyncFormat.MOST_RECORDS): Boolean {
+        while (true) {
+            val status = status()
+            val page = server.fetch(LISTS.value, deviceId, status.cursor, status.known, epoch, most)
+            if (page[0].toInt() == 0x0B) {
+                epoch = SyncId(page.copyOfRange(1, 17))
+                continue
+            }
+            client.import(call(), page)
+            return page[1 + 16 + 8 + 8].toInt() != 0
+        }
+    }
 
     // What the user does in Lists.
 
@@ -318,5 +338,15 @@ class TestDevice(
 
         /** The fields a record gets when a test makes one by hand. */
         fun fields(id: String, at: Long, deletedAt: Long? = null) = RecordFields(id, createdAt = at, updatedAt = at, deletedAt = deletedAt)
+    }
+}
+
+/** A database of Lists in the file [name], or in memory with no name. */
+private fun databaseOf(name: String?): ListsDatabase {
+    val context = InstrumentationRegistry.getInstrumentation().targetContext
+    return if (name == null) {
+        inMemoryTestDatabaseBuilder<ListsDatabase>(context).build()
+    } else {
+        systemSqliteDatabaseBuilder<ListsDatabase>(context, name).build()
     }
 }
