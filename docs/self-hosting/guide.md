@@ -452,19 +452,24 @@ someone else took your server.
    "skipped" or "did not match". Then join every device to the new
    server, so that each brings what it holds. Before that, if a line
    says "not sent" or "skipped", update the apps on every device and
-   tap **Sync now** on each again.
-2. If one of your phones has joined the old server, open Sync on it,
-   then **Settings**, **Close the server**, and confirm. Then open Sync
-   on each other phone and tap **Sync now**, until it too says "This
+   tap **Sync now** on each again. If someone else took the old server,
+   skip this step and join every device to the new server: such a
+   server can say "Up to date." while it holds things back.
+2. If someone else took the old server, do not close it: it can answer
+   as it likes, and tell one phone that it closed while it goes on
+   serving the others. Clear Sync's storage on every phone instead: in
+   Android's Settings, open **Apps**, then **Sync**, **Storage**, and
+   tap **Clear storage**. Your apps keep everything. Otherwise, if one
+   of your phones has joined the old server, open Sync on it, then
+   **Settings**, **Close the server**, and confirm. Then open Sync on
+   each other phone and tap **Sync now**, until it too says "This
    server was closed. Nothing on this phone changed." Your apps keep
    everything. If Sync says "Could not reach the server" instead, for
    example because the old server was deleted, the close cannot end.
    Then leave the old server on each phone: open Sync, **Devices**, tap
    this phone, then **Leave the server**, **Leave** and **Leave
-   anyway**. If Sync shows another problem instead, for example because
-   someone else took the server and it refuses, clear Sync's storage on
-   each phone: in Android's Settings, open **Apps**, then **Sync**,
-   **Storage**, and tap **Clear storage**. Your apps keep everything.
+   anyway**. If Sync shows another problem instead, clear Sync's
+   storage on that phone, as above.
 3. If the new server is to be in the same Cloudflare account, delete the
    old one first ([Delete everything](#delete-everything), steps 2 to
    5): the names are fixed, so one account holds one server. The old
