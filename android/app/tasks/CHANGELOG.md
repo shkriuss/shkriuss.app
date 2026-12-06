@@ -7,10 +7,10 @@ specification is
 
 ## Unreleased
 
-- A change you make to a task while a restore is ending, or one that
-  sync brings or an alarm makes then, now waits for the restore and
-  then counts. Before, the restore could write over its reminder: its
-  snooze ended and its notification went.
+- A restore now writes the reminders of the tasks it took in the same
+  step as the tasks. Before, a change made between the two, such as a
+  new reminder time, its notification or a snooze of it, could be
+  written over: the snooze ended and the notification went.
 - If Tasks cannot save an **Undo**, the next reminder of a repeating
   task now still comes. Before, it could show nothing.
 - A snooze set after an **Undo**, while sync brings a change of the same

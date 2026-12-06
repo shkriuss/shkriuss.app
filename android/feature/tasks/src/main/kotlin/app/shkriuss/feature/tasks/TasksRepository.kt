@@ -538,8 +538,12 @@ class TasksRepository(
      * snooze ends, and its notification goes. One that came back done or
      * deleted, or with no reminder, loses its entries, as a tick or a
      * delete does. The transaction and the entries take one turn on
-     * [turns], so no edit, sync, alarm or press comes between them and
-     * has its entries written over. Then the notifications follow, also
+     * [turns], so no edit, alarm, press or step after a sync page comes
+     * between them and has its entries written over. Sync writes its rows
+     * without [turns], so a row can come between, with no entries of its
+     * own. If its reminder number is new, the entries written here count
+     * for nothing, and the `AlarmSource` gives it the current minute, as
+     * the step would. Then the notifications follow, also
      * when the restore took none. The tasks are as the restore wrote
      * them, so this reads nothing from the database, and a database that
      * refuses a read just after the restore cannot stop it half way. Like
