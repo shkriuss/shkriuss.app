@@ -304,6 +304,9 @@ limits ([The limits](#the-limits)).
   budget alert of a small amount, such as 1 US dollar. Cloudflare then
   sends you an email when your usage costs more. It only tells you. It
   stops nothing.
+- On the paid Workers plan, also set a spending limit
+  ([When the server is full](#when-the-server-is-full)). It stops the
+  server, and does not only tell you.
 
 Cloudflare's own pages give its plans and prices. They can change.
 
@@ -333,9 +336,9 @@ every other Worker of your account shows too. Anyone who has the address
 can ask the server whether it is in use. They can also use up its
 requests for the day with requests that fail. Your data stays safe. On
 the free plan, sync goes on the next day. On the paid plan, such
-requests add to your bill instead
-([When the server is full](#when-the-server-is-full)). There is no rate
-limit that you can turn on:
+requests add to your bill instead, up to your spending limit, and then
+stop the server ([When the server is full](#when-the-server-is-full)).
+There is no rate limit that you can turn on:
 Cloudflare's rate-limiting rules work only on a domain of your own, and
 the server keeps its `workers.dev` address
 ([Known limits](#known-limits)).
@@ -352,12 +355,27 @@ self-hosting guide says what to do."
    and a mark for each deleted one. It never shrinks by itself.
    500 MB holds, for example, 1,200 notes of the largest size, or
    millions of small items.
-3. To go on, move your Cloudflare account to the paid Workers plan,
+3. To go on, your Cloudflare account needs the paid Workers plan,
    which allows a larger database. It has a monthly fee. Past the
    amounts it includes, Workers and D1 then bill for what the server
-   uses, with no limit. There is no rate limit, so anyone who has the
-   address can then add to your bill. Add a budget alert first
-   ([What it costs](#what-it-costs)). Then tap **Try again** in Sync.
+   uses, with no limit of their own. There is no rate limit, so anyone
+   who has the address can then add to your bill.
+4. Before you move, set a spending limit for Workers. In the
+   Cloudflare dashboard, open **Manage account**, **Billing**, then
+   **Spend Management**. In the Workers row, tap **Edit the spending
+   limit**. Under **Monthly limit (USD)**, enter a small amount, such
+   as 1 US dollar, and tap **Save limit**. Check that it is **On**.
+   - In normal use the server stays within the amounts the plan
+     includes, so it never reaches the limit.
+   - At the limit, Cloudflare stops every Worker of your account until
+     the next billing month, or until you raise the limit. In
+     shkriuss.app's own account, the hub site stops too.
+   - The limit can lag a little behind the use.
+   - It leaves out the monthly fee, D1 and R2. D1 is used only through
+     the server, so it stops with it.
+   - Also add a budget alert ([What it costs](#what-it-costs)).
+5. Then move your account to the paid Workers plan, and tap **Try
+   again** in Sync.
 
 A new server does not help: it fills with the same items.
 
@@ -452,7 +470,7 @@ Not checked on a live server yet:
    Only the token's scope and role are confirmed, from the hub site's
    set-up.
 2. Whether R2 asks for a payment method on the free plan, and the steps
-   of a budget alert.
+   of a budget alert and of a spending limit.
 3. Whether every account offers the scope **Specified Workers**, and
    whether Editor on the Worker is enough to deploy it with its database
    and its bucket.
@@ -467,7 +485,8 @@ Not checked on a live server yet:
 Limits of this version:
 
 6. There is no rate limit. Anyone who has the address can use up the
-   day's requests. On the paid plan, they add to your bill.
+   day's requests. On the paid plan, they add to your bill, up to your
+   spending limit.
 7. Cloudflare Access cannot guard the server: the Sync app cannot send
    its token.
 8. The marks of deleted items stay on the server for good. So do the

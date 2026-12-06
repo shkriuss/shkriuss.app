@@ -327,7 +327,8 @@ Limits:
    ([Move to another server](../self-hosting/guide.md#move-to-another-server)).
 8. Anyone who knows your server's address can use up its requests for
    the day. Your data stays safe, and sync goes on the next day. On
-   Cloudflare's paid plan, they add to your bill instead
+   Cloudflare's paid plan, they add to your bill instead, up to the
+   spending limit that the self-hosting guide asks for
    ([When the server is full](../self-hosting/guide.md#when-the-server-is-full)).
 
 Not in this version:
