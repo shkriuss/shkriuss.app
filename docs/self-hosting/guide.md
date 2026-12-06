@@ -411,10 +411,11 @@ someone else took your server.
    "Sync is off in Water." takes no part. Then do it once more on each
    device, so that each has what the others sent. A device that does
    not join the new server then holds nothing that the others lack.
-   That is not so when a line under an app says "records not sent" or
-   "records skipped". Then first update the apps on every device and
-   tap **Sync now** on each again, and later join every device to the
-   new server.
+   That is not so when a line under an app says "not sent",
+   "skipped" or "did not match". Then join every device to the new
+   server, so that each brings what it holds. Before that, if a line
+   says "not sent" or "skipped", update the apps on every device and
+   tap **Sync now** on each again.
 2. If one of your phones has joined the old server, open Sync on it,
    then **Settings**, **Close the server**, and confirm. Then open Sync
    on each other phone and tap **Sync now**, until it too says "This
