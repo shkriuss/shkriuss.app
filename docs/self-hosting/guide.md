@@ -369,9 +369,10 @@ self-hosting guide says what to do."
    as 1 US dollar, and tap **Save limit**. Check that it is **On**.
    - In normal use the server stays within the amounts the plan
      includes, so it never reaches the limit.
-   - At the limit, Cloudflare stops every Worker of your account until
-     the next billing month, or until you raise the limit. In
-     shkriuss.app's own account, the hub site stops too.
+   - At the limit, Cloudflare stops every Worker of your account that
+     runs code, until the next billing month, or until you raise the
+     limit. Static files that need no code stay up, such as the hub
+     site in shkriuss.app's own account.
    - The limit can lag a little behind the use.
    - It leaves out the monthly fee, D1 and R2. D1 is used only through
      the server, so its reads and writes stop with it. But what the
@@ -391,17 +392,21 @@ no way on ([Known limits](#known-limits)).
    that was added after you lost the phone: someone who can unlock the
    lost phone can add one. From then on the server takes nothing from
    them and gives them nothing.
-2. If you have no device left that has joined, set up a new phone: an
+2. Then tap **Add a device**, **Show the code** and **Done**. A code
+   that the lost phone showed works for 10 minutes, and the new code
+   ends it. Open **Devices** again, and remove any device that was
+   added meanwhile.
+3. If you have no device left that has joined, set up a new phone: an
    app of shkriuss.app with your 24 words, and the Sync app. Join with a
    setup code, as for the first phone
-   ([Join your server](#join-your-server)). Then remove the lost device
-   and the others that step 1 names.
-3. Removing does not take back keys. The lost phone still holds the keys
+   ([Join your server](#join-your-server)). Then do steps 1 and 2 on
+   it.
+4. Removing does not take back keys. The lost phone still holds the keys
    of its apps, behind its screen lock. Someone who can unlock it can
    read what its apps hold. The apps cannot move to a new recovery key
    yet, so there is no way to make those keys useless
    ([Known limits](#known-limits)).
-4. A removed device keeps its data and works as before, without sync.
+5. A removed device keeps its data and works as before, without sync.
 
 ## Move to another server
 
