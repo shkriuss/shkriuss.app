@@ -391,9 +391,10 @@ A new server does not help: it fills with the same items.
    setup code, as for the first phone
    ([Join your server](#join-your-server)). Then remove the lost device.
 3. Removing does not take back keys. The lost phone still holds the keys
-   of its apps, behind its screen lock. If someone can unlock it, or may
-   get its keys in another way, make a new recovery key
-   ([Known limits](#known-limits) says what that means for sync).
+   of its apps, behind its screen lock. Someone who can unlock it can
+   read what its apps hold. The apps cannot move to a new recovery key
+   yet, so there is no way to make those keys useless
+   ([Known limits](#known-limits)).
 4. A removed device keeps its data and works as before, without sync.
 
 ## Move to another server
@@ -406,11 +407,14 @@ someone else took your server.
    until every app with sync on reads "Up to date." An app that reads
    "Sync is off in Water." takes no part. Then do it once more on each
    device, so that each has what the others sent. A device that does
-   not join the new server then holds nothing that the others lack.
+   not join the new server then holds nothing that the others lack,
+   unless a line under one of its apps says "records not sent". Those
+   records reached no other device: keep that device.
 2. If one of your phones has joined the old server, open Sync on it,
-   then **Settings**, **Close the server**, and confirm. Every phone
-   then says "This server was closed. Nothing on this phone changed."
-   Your apps keep everything.
+   then **Settings**, **Close the server**, and confirm. Then open Sync
+   on each other phone and tap **Sync now**, until it too says "This
+   server was closed. Nothing on this phone changed." Your apps keep
+   everything.
 3. If the new server is to be in the same Cloudflare account, delete the
    old one first ([Delete everything](#delete-everything), steps 2 to
    5): the names are fixed, so one account holds one server. The old
@@ -425,7 +429,8 @@ someone else took your server.
    join the new server with a setup code
    ([Join your server](#join-your-server)).
 6. On each other phone, tap **Join another server**, and join with a
-   code from the first phone.
+   code from the first phone. A phone that says "The server does not
+   know this phone." shows **Join again** instead: tap that.
 7. Every app sees a new server and compares everything. The new server
    fills from your phones. This can take a day or more.
 8. If the old server is in another account, delete it now
@@ -495,9 +500,10 @@ Limits of this version:
 8. The marks of deleted items stay on the server for good. So do the
    parts of a file that a phone sent before it was lost, if it never
    sent the file's item.
-9. Sync cannot move a server to a new recovery key. After you make
-   one, your apps stop syncing with the server and say so. Moving to a
-   new server and joining it with the new key is the way out, but
-   nobody has tried it yet.
+9. The apps cannot move to a new recovery key yet, and Sync cannot
+   move a server to one. An app that is set up again with new words
+   stops syncing with the server and says so. Moving to a new server
+   and joining it with the new key is the way out, but nobody has tried
+   it yet.
 10. The name `shkriuss-sync` is fixed, so one Cloudflare account holds
     one server.

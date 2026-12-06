@@ -203,7 +203,7 @@ Server:
   dashboard. That removes your data from the server."
   ([Delete everything](../self-hosting/guide.md#delete-everything)).
   If the server did not answer, Sync sends the close again each time it
-  starts, until the server answers.
+  starts, until the server answers. Until then, sync goes on.
 
 About:
 
@@ -285,6 +285,9 @@ camera permission. The details are in
 Sync keeps no items of your apps. On the phone it keeps only where this
 phone stands with your server: the server's address, this phone's name
 and its key, and where each app stands. Its key never leaves the phone.
+While you join with a setup code, it also keeps that code, until the
+join ends or you cancel it. A join left for a day is cancelled at the
+next start.
 What it keeps, and what it sends to your server, is in the
 [data inventory](../security/data-inventory.md#sync-appshkriusssync).
 
@@ -294,7 +297,9 @@ shkriuss.app, to Google or to anyone else.
 To delete it:
 
 - In Sync, open **Devices**, tap this phone, then **Leave the server**.
-  It removes this phone from the server and deletes its keys.
+  It removes this phone from the server and deletes its keys. After
+  **Leave anyway**, the server keeps this phone in its list: remove it
+  on another device.
 - In Android's Settings, open **Apps**, then **Sync**, **Storage**, and
   tap **Clear storage**, or uninstall Sync. The server keeps this phone
   in its list until another device removes it.
