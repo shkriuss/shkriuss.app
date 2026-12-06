@@ -343,7 +343,7 @@ how each request uses them.
 | 5,000,000 row reads a day in D1, for every database of the account together | Nothing in normal use |
 | 500 MB in one D1 database | Then the server is full ([When the server is full](#when-the-server-is-full)) |
 | 5 GB in D1, for every database of the account together | Then the server is full too, even when its own database is smaller |
-| 10 GB in R2, for every bucket of the account together | The files. Past it, R2 bills. |
+| 10 GB-month of storage a month in R2, for every bucket of the account together | The files. R2 counts what is stored over the month: 10 GB kept all month, or 20 GB for half of it. Deleting files later does not take back what was counted. Past it, R2 bills. |
 | 1,000,000 writes and 10,000,000 reads a month in R2, for every bucket of the account together | One write for each part of a file sent, and at least one for each file deleted: R2 counts the listing of its parts as a write. One read for each part fetched, or asked about. Past them, R2 bills. |
 
 When a day's limit is used, Sync says "The server's limit for today is
