@@ -454,9 +454,13 @@ someone else took your server.
    "skipped" or "did not match". Then join every device to the new
    server, so that each brings what it holds. Before that, if a line
    says "not sent" or "skipped", update the apps on every device and
-   tap **Sync now** on each again. If someone else took the old server,
-   skip this step and join every device to the new server: such a
-   server can say "Up to date." while it holds things back.
+   tap **Sync now** on each again. Do not move while an app still says
+   "Update Water.": the old server may hold the only copy of what it
+   skipped. What stays skipped after that is damaged, not valid or
+   locked with another recovery key, and no app of this version takes
+   it, from the old server or the new one. If someone else took the
+   old server, skip this step and join every device to the new server:
+   such a server can say "Up to date." while it holds things back.
 2. If someone else took the old server, do not close it: it can answer
    as it likes, and tell one phone that it closed while it goes on
    serving the others. Clear Sync's storage on every phone instead: in
