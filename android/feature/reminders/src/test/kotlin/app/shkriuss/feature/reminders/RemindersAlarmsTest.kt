@@ -741,6 +741,52 @@ class RemindersAlarmsTest {
     }
 
     @Test
+    fun aReminderThatSyncDeletesAsARestoreThatTookItEndsKeepsNoEntries() {
+        val pills = savePills()
+        val took = runBlocking { checkNotNull(setup.services.database.reminders().find(pills.id)) }
+        setup.setClock(monday(12))
+        // Another phone deleted Pills. Sync writes it after the restore's transaction took Pills, and before its entries.
+        val deleted = took.copy(record = took.record.copy(updatedAt = setup.millisOf(monday(11)), deletedAt = setup.millisOf(monday(11))), changeNumber = 0)
+
+        runBlocking {
+            setup.repository.restore {
+                val database = setup.services.database
+                val writer = RecordWriter(database, database.reminders(), TestClock(), TestIdSource())
+                database.withWriteTransaction { writer.takeFromSync(deleted) { _, _ -> 0 } }
+                listOf(took)
+            }
+        }
+
+        assertEquals("a deleted reminder keeps no entries", ReminderEntry(), setup.entryOf(pills))
+    }
+
+    @Test
+    fun aReminderThatSyncDeletedBeforeAStopLosesItsEntriesAtTheNextStart() {
+        val pills = savePills()
+        val gym = setup.add("Gym", schedule(Repeat.DAILY, MONDAY.minusDays(1), 9), savedAt = day(-1, 9, 30))
+        // Android fires one alarm at a time: the two of 09:00.
+        setup.fireAt(monday(9))
+        setup.fireAt(monday(9))
+        setup.press(pills, SNOOZE, monday(9, 2))
+        val snoozed = setup.entryOf(pills)
+        // Another phone deleted Gym. Sync wrote it, and Reminders stopped before the step after the page.
+        val stored = runBlocking { checkNotNull(setup.services.database.reminders().find(gym.id)) }
+        val deleted = stored.copy(record = stored.record.copy(updatedAt = setup.millisOf(monday(9, 5)), deletedAt = setup.millisOf(monday(9, 5))), changeNumber = 0)
+        runBlocking {
+            val database = setup.services.database
+            val writer = RecordWriter(database, database.reminders(), TestClock(), TestIdSource())
+            database.withWriteTransaction { writer.takeFromSync(deleted) { _, _ -> 0 } }
+        }
+        assertTrue("the entries of Gym are still in the file", !setup.entryOf(gym).isEmpty)
+
+        setup.setClock(monday(9, 6))
+        setup.startTheApp()
+
+        assertEquals("Gym keeps no entries", ReminderEntry(), setup.entryOf(gym))
+        assertEquals("Pills keeps its snooze", snoozed, setup.entryOf(pills))
+    }
+
+    @Test
     fun aNotificationThatShowedAfterTheEntryWasResetStays() {
         val pills = savePills()
         setup.fireAt(monday(9))

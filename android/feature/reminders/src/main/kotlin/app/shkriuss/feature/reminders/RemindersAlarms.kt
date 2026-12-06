@@ -74,7 +74,11 @@ class RemindersAlarms(
      *
      * A reminder with no mark gets the current minute, and so does one
      * whose mark lies later than now: **the mark never stays later than
-     * now** (spec, "The mark", point 3). Both are written in one write.
+     * now** (spec, "The mark", point 3). The entries of a reminder that is
+     * deleted or not stored go (spec, "How Reminders uses core/notify",
+     * point 2): sync can delete one while a restore that took it writes
+     * its entries, and Reminders can stop between a page that deleted one
+     * and the step after it. All of it is written in one write.
      */
     override fun alarms(): List<Alarm> = runBlocking {
         turns.withLock {
@@ -83,7 +87,10 @@ class RemindersAlarms(
             val entries = book.entries.value
             val marks = reminders.associate { it.id to ReminderRule.markNow(entries[it.id]?.mark, now) }
             val moved = marks.filter { (id, mark) -> entries[id]?.mark != mark }
-            if (moved.isNotEmpty()) book.update(moved.keys) { id, entry -> entry.copy(mark = moved.getValue(id)) }
+            val dropped = entries.keys - marks.keys
+            if (moved.isNotEmpty() || dropped.isNotEmpty()) {
+                book.update(moved.keys + dropped) { id, entry -> moved[id]?.let { entry.copy(mark = it) } ?: ReminderEntry() }
+            }
             reminders.mapNotNull { reminder ->
                 ReminderRule.alarmOf(reminder.schedule, marks.getValue(reminder.id), entries[reminder.id]?.snoozeMillis, now)
                     ?.let { Alarm(AlarmId(reminder.id), it.atMillis) }
