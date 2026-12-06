@@ -1,0 +1,444 @@
+# Self-hosting guide
+
+How to run your own sync server, from a phone browser: deploy it, join
+your phones, keep it up to date, what it costs, and how to delete
+everything. The [Sync app](../user/sync.md) talks only to a server that
+you run. Nobody else runs one for you.
+
+The server is one Cloudflare Worker with a D1 database and an R2
+bucket, in your own Cloudflare account. It stores only data that your
+apps locked with your recovery key, and it can never open it
+([Privacy](../user/privacy.md#sync-later)).
+
+Nobody has followed these steps on a live Cloudflare account yet. The
+labels of the Cloudflare dashboard and of GitHub may differ from the
+ones here. [Known limits](#known-limits) lists what is not checked yet.
+
+## What you need
+
+- A Cloudflare account. The free plan is enough
+  ([What it costs](#what-it-costs)).
+- A GitHub account.
+- A phone or tablet browser. No computer.
+- The [Sync app](../user/sync.md), and one app of shkriuss.app that has
+  your recovery key ([Your recovery key](../user/recovery-key.md)). All
+  of them need Android 15 or newer.
+
+## Deploy your server
+
+You make the server's three parts in your Cloudflare account by hand. A
+workflow on GitHub then deploys the server's code into them. It runs in
+your own copy of the repository, with a token that only you hold.
+
+| What | Kind | Where |
+|---|---|---|
+| The Worker `shkriuss-sync` | Made by you, by hand | Cloudflare dashboard |
+| The D1 database `shkriuss-sync` | Made by you, by hand | Cloudflare dashboard |
+| The R2 bucket `shkriuss-sync` | Made by you, by hand | Cloudflare dashboard |
+| `CLOUDFLARE_SYNC_API_TOKEN` | Secret | Environment secret of the `cloudflare` environment of your fork |
+| `CLOUDFLARE_ACCOUNT_ID` | Not secret | Environment variable of the same environment |
+| `SYNC_D1_DATABASE_ID` | Not secret | Environment variable of the same environment |
+
+Never paste the token, or a setup code, into a chat, an issue, a pull
+request or a Claude session. The account ID and the database ID may
+appear in the public logs of your fork. That is fine: they do nothing
+without the token.
+
+The owner of shkriuss.app deploys from the repository itself and skips
+steps 1 and 2. That repository already has the account ID, the
+`workers.dev` subdomain and the environment with its rule for `main`,
+from the hub site's set-up
+([site.md](../development/site.md#set-up-cloudflare)). In step 7 the
+owner adds only the token and the database's ID.
+
+### 1. Fork the repository
+
+1. Sign in at `github.com`, and open `github.com/shkriuss/shkriuss.app`.
+2. Tap **Fork**. Leave the name as it is, and leave **Copy the main
+   branch only** ticked. Tap **Create fork**.
+
+Your fork is `github.com/YOUR-NAME/shkriuss.app`, with your GitHub name.
+It is public, as the repository is. Nothing secret goes into it: the
+token stays in the environment of step 7, and no log names the server's
+address.
+
+### 2. Turn on Backend, and only Backend
+
+A fork starts with its workflows off. Your server needs only
+**Backend**. The others would run the apps' checks for about 45 minutes
+at each update, and **Site** would fail each time, because your fork has
+no site to deploy.
+
+1. In your fork, tap **Actions**.
+2. Tap **I understand my workflows, go ahead and enable them**.
+3. In the list of workflows, tap **CI**. Open the **...** menu at the
+   top and tap **Disable workflow**.
+4. Do the same for **Site**, **Dependency graph**, **PR preview**,
+   **Protected paths** and **Release**.
+
+Only **Backend** stays on. If your browser does not show the list of
+workflows, ask it for the desktop site.
+
+### 3. The Worker and your account ID
+
+The token may only edit this one Worker, and cannot create it. So you
+make it first, empty.
+
+1. Open `dash.cloudflare.com` and sign in, or create an account.
+2. Open **Workers & Pages** from the menu.
+3. Tap **Create application**.
+4. Tap **Start with Hello World!**, then **Get started**. Do not pick an
+   option that connects a Git repository.
+5. Name the Worker `shkriuss-sync`. Exactly this name: the workflow
+   deploys only to it.
+6. Tap **Deploy**.
+7. If Cloudflare asks you to choose your `workers.dev` subdomain, choose
+   one. It becomes part of the server's address.
+8. Look at the browser's address bar. It reads `dash.cloudflare.com/`
+   followed by your account ID: 32 characters, digits and letters `a`
+   to `f`. Copy it for step 7.
+
+The server's address is
+`https://shkriuss-sync.YOUR-SUBDOMAIN.workers.dev`. It says "Hello
+World!" until the first deploy. To find it again: open **Workers &
+Pages**, then `shkriuss-sync`, **Settings**, **Domains & Routes**. It
+is the `workers.dev` entry. Keep it on: the deploy checks the server
+there, and the Sync app uses it.
+
+### 4. The database
+
+1. In the Cloudflare dashboard, open **Storage & databases**, then
+   **D1 SQL database**.
+2. Tap **Create database**.
+3. Name it `shkriuss-sync`. Leave the location to Cloudflare.
+4. Tap **Create**.
+5. Copy the database's ID for step 7: 36 characters, digits, letters
+   `a` to `f` and four hyphens. It is shown on the database's page.
+6. Leave **Read replication** off. A copy in another region that lags
+   behind would show a phone older data than it had seen.
+
+The server makes its own tables on its first request. You add nothing
+to the database.
+
+### 5. The bucket
+
+1. In the Cloudflare dashboard, open **R2 object storage**.
+2. If Cloudflare asks you to turn on R2 first, follow its steps. It may
+   ask for a payment method, also for the free plan
+   ([What it costs](#what-it-costs)).
+3. Tap **Create bucket**.
+4. Name it `shkriuss-sync`. Leave the location and the storage class as
+   they are.
+5. Tap **Create bucket**.
+
+### 6. The token
+
+It must be an account API token, not a user token.
+
+1. In the Cloudflare dashboard, open **Manage account**, then **Account
+   API tokens**.
+2. Tap **Create Token**. If Cloudflare offers templates, pick a custom
+   token.
+3. Name it `shkriuss.app sync deploy`.
+4. Add one permission: **Workers**, with the scope **Specified
+   Workers**. Pick `shkriuss-sync`. Pick the role **Editor**.
+5. Add no other permission: no D1, no R2, no zone. The server reaches
+   its database and its bucket by itself, once deployed.
+6. Leave **Client IP Address Filtering** empty. GitHub's runners have no
+   fixed address.
+7. You may set an end date. Then make a new token before it ends, and
+   replace the secret.
+8. Tap **Continue to summary**. Check that it shows only Editor on
+   `shkriuss-sync`. Tap **Create Token**.
+9. Copy the token. Cloudflare shows it only once.
+
+### 7. The environment
+
+Make the environment before the first deploy. A run that names an
+environment that does not exist makes it, with no protection.
+
+1. In your fork, open **Settings**, then **Environments**.
+2. If `cloudflare` is listed, tap it. Otherwise tap **New environment**,
+   type `cloudflare` and tap **Configure environment**.
+3. Under **Deployment branches and tags**, pick **Selected branches and
+   tags**. Tap **Add deployment branch or tag rule**, pick **Branch**,
+   type `main` and tap **Add rule**.
+4. Under **Environment secrets**, tap **Add environment secret**. Name:
+   `CLOUDFLARE_SYNC_API_TOKEN`. Value: the token. Tap **Add secret**.
+5. Under **Environment variables**, tap **Add environment variable**.
+   Name: `CLOUDFLARE_ACCOUNT_ID`. Value: the account ID. Tap **Add
+   variable**.
+6. Add one more variable. Name: `SYNC_D1_DATABASE_ID`. Value: the
+   database's ID.
+
+### 8. The first deploy
+
+1. In your fork, open **Actions**, then **Backend**. Tap **Run
+   workflow**, leave the branch at `main` and tap **Run workflow**.
+2. Wait for **Deploy the server** to finish. It takes a few minutes. Its
+   summary says "Deployed the sync server", names the version, and says
+   "The live server answers info as this version does." It does not
+   name the address, because the runs of a public repository are public.
+3. The log of the step **Deploy to the Cloudflare Worker** may warn:
+   "Skipping automatic provisioning for the following bindings because
+   Wrangler does not have permission to check whether the resource
+   exists", naming R2. That is expected: the token may not read R2.
+   Check in the dashboard that the bucket `shkriuss-sync` exists.
+
+If a step fails, see [When the deploy fails](#when-the-deploy-fails).
+Your server is ready. Now join your first phone.
+
+## Join your server
+
+The Sync app leads you through it, and its guide shows each step
+([Join a server](../user/sync.md#join-a-server)). This is what happens in
+the Cloudflare dashboard.
+
+The first phone joins with a setup code:
+
+1. In Sync, tap **Join a server**, type the server's address and tap
+   **Next**. Pick **A setup code in the Cloudflare dashboard**.
+2. Sync shows a code of 26 characters. Tap **Copy**.
+3. In the Cloudflare dashboard, open **Workers & Pages**, then
+   `shkriuss-sync`, **Settings**, **Variables and Secrets**. Tap
+   **Add**.
+4. Pick the type **Secret**. Name: `SETUP_CODE`. Value: the code, with
+   no spaces. Tap **Deploy**.
+5. Go back to Sync and tap **Continue**. Allow the join in an app with
+   your recovery key, as Sync asks.
+6. Sync says "This phone has joined. Now delete the secret SETUP_CODE
+   of your Worker in the Cloudflare dashboard, so that no one can use it
+   again." Open **Variables and Secrets** again, delete `SETUP_CODE`,
+   and tap **Deploy**.
+7. Tap **Done** in Sync.
+
+Delete the secret even though a used code does not work again. The
+server remembers a used code in its database, and a database put back
+to an earlier day forgets it. Until you tap **Done**, Sync reminds you
+under "Setup codes".
+
+Your other phones join with a code from a phone that has joined: on it,
+open Sync, **Devices**, **Add a device**. That needs nothing in the
+dashboard.
+
+The first phone that joins an empty server with its setup code owns
+it. If Sync says "This server belongs to another recovery key", and you
+never joined this server with another recovery key, someone else used
+your setup code. Then delete the server in the dashboard
+([Delete everything](#delete-everything), steps 2 to 4) and deploy a
+new one.
+
+## When the deploy fails
+
+Open the failed run, and tap the failed step to see the message.
+
+| Message | What to do |
+|---|---|
+| The sync server is not set up yet, so nothing was deployed. | Not an error. The environment has neither the token nor the database ID. Follow [Deploy your server](#deploy-your-server). |
+| The cloudflare environment has no secret CLOUDFLARE_SYNC_API_TOKEN. | Add it ([The environment](#7-the-environment), step 4). |
+| The cloudflare environment needs the variable CLOUDFLARE_ACCOUNT_ID ... | Add it, or check that it is the account ID exactly ([The environment](#7-the-environment), step 5). |
+| The cloudflare environment needs the variable SYNC_D1_DATABASE_ID ... | Add it, or check that it is the database's ID exactly ([The environment](#7-the-environment), step 6). |
+| The Worker shkriuss-sync does not exist. ... | Make it ([The Worker and your account ID](#3-the-worker-and-your-account-id)). The name must be exactly `shkriuss-sync`. |
+| The token cannot reach the Worker shkriuss-sync. ... | The token is wrong: ended, for another account, a user token, or without Editor on `shkriuss-sync`. Make a new one ([The token](#6-the-token)) and replace the secret. |
+| Wrangler could not deploy the Worker shkriuss-sync. Its message is above. | Read Wrangler's message just above it. If it names D1, R2, a binding, "Authentication error" or code 10000, see the next row. Otherwise run the workflow again. |
+| A Wrangler error that names D1, R2, a binding, "Authentication error" or code 10000 | Check that the database and the bucket are named exactly `shkriuss-sync`, and that the database's ID is right. Cloudflare may want more than Editor on the Worker to deploy it with them. Do not widen the token on a guess: report it on the repository's issues, with the message and no secret. |
+| The self-test of this step fails: the sample ... | Nothing was deployed. The filter that keeps the server's address out of the log no longer works. Report it, with the message. |
+| The Worker built here is not the one the job Check the server tested. | Nothing was deployed. Run the workflow again. |
+| The live server did not answer info as the sync server within two minutes. | The new version may need longer. Run the workflow again. |
+| A newer commit is on main. | Not an error. The newer commit's run deploys. |
+
+To stop the server at once, open the Worker in the Cloudflare
+dashboard. In **Deployments**, roll back to an older version. Or, under
+**Settings**, **Domains & Routes**, turn off the `workers.dev` address.
+
+## Update your server
+
+When shkriuss.app changes the server, your fork needs the change too.
+Update the server whenever you update the Sync app, and do it first: a
+new server keeps speaking to every Sync app that has been released, but
+a new Sync app may need a new server. When Sync says "Update your
+server.", this is what it means.
+
+1. Open your fork on GitHub. If it is behind, it says so above the list
+   of files. Tap **Sync fork**, then **Update branch**.
+2. Open **Actions**, then **Backend**. If no run started with the
+   update, tap **Run workflow**, leave the branch at `main` and tap
+   **Run workflow**.
+3. Wait for **Deploy the server** to finish, as after the first deploy.
+4. Look at the list of workflows. If the update brought a new one, turn
+   it off as in [step 2](#2-turn-on-backend-and-only-backend).
+5. Then update the Sync app, as
+   [Install with Obtainium](../user/install.md#updates) says.
+
+The server moves its tables forward by itself, on its first request
+after the deploy. An older version that finds tables of a newer one
+answers every request with an error. So roll back only to stop the
+server, not to undo an update.
+
+## What it costs
+
+Nothing, on Cloudflare's free plan, as long as the server keeps to its
+limits ([The limits](#the-limits)).
+
+- Workers and D1 stop at the limits of the free plan. They never bill
+  you.
+- R2 is different: past its free amounts it bills the payment method
+  you gave it, with no limit. In normal use it stays far below them.
+  Notes, the only app with files, keeps at most 1 GB of files on a
+  phone, and R2 is free up to 10 GB.
+- To hear of a bill before it grows, add a budget alert. In the
+  Cloudflare dashboard, open **Manage account**, **Billing**, then
+  **Billable Usage**, and add a budget alert of a small amount, such as
+  1 US dollar. Cloudflare then sends you an email when your usage costs
+  more. It only tells you. It stops nothing.
+
+Cloudflare's own pages give its plans and prices. They can change.
+
+## The limits
+
+The server is built for Cloudflare's free plan.
+[sync-protocol.md](../architecture/sync-protocol.md#the-free-plan) says
+how each request uses them.
+
+| Limit | What you notice |
+|---|---|
+| 100,000 requests a day, for every Worker of the account together | Three phones that sync every 15 minutes use under 300. A first sync of many files uses more. |
+| 10 ms of CPU time for a request | Nothing. Sync sends less at a time when the server runs out of time. |
+| 100,000 row writes a day in D1 | About 49,000 changed items a day. The first sync of an app with very many items takes days: Notes at its limits takes a little over three. It goes on by itself. |
+| 5,000,000 row reads a day in D1 | Nothing in normal use |
+| 500 MB in one D1 database | Then the server is full ([When the server is full](#when-the-server-is-full)) |
+| 10 GB in R2 | The files. Past it, R2 bills. |
+| 1,000,000 writes and 10,000,000 reads a month in R2 | One for each part of a file sent, or fetched. Past them, R2 bills. |
+
+When a day's limit is used, Sync says "The server's limit for today is
+used. Sync goes on at 04:00." The time is midnight UTC, in your phone's
+time. Nothing is lost: the changes wait in your apps.
+
+Your server's address is not a secret. It is the Worker's name,
+`shkriuss-sync`, and your account's `workers.dev` subdomain, which
+every other Worker of your account shows too. Anyone who has the address
+can ask the server whether it is in use. They can also use up its
+requests for the day with requests that fail. Your data stays safe, and
+sync goes on the next day. There is no rate limit that you can turn on:
+Cloudflare's rate-limiting rules work only on a domain of your own, and
+the server keeps its `workers.dev` address
+([Known limits](#known-limits)).
+
+## When the server is full
+
+Sync says "The server is full. Changes wait on this phone. The
+self-hosting guide says what to do."
+
+1. Nothing is lost. The changes wait on your phones, and your phones
+   still fetch what the server has. Sync tries to send once a day, and
+   when you tap **Try again**.
+2. The database keeps the newest version of every item you ever synced,
+   and a small mark for each deleted one. It never shrinks by itself.
+   500 MB holds, for example, 1,200 notes of the largest size, or
+   millions of small items.
+3. To go on, move your Cloudflare account to the paid Workers plan,
+   which allows a larger database. Then tap **Try again** in Sync.
+
+A new server does not help: it fills with the same items.
+
+## A lost device
+
+1. On another device, open Sync, then **Devices**. Tap the lost device,
+   then **Remove**. From then on the server takes nothing from it and
+   gives it nothing.
+2. If you have no device left that has joined, set up a new phone: an
+   app of shkriuss.app with your 24 words, and the Sync app. Join with a
+   setup code, as for the first phone
+   ([Join your server](#join-your-server)). Then remove the lost device.
+3. Removing does not take back keys. The lost phone still holds the keys
+   of its apps, behind its screen lock. If someone can unlock it, or may
+   get its keys in another way, make a new recovery key
+   ([Known limits](#known-limits) says what that means for sync).
+4. A removed device keeps its data and works as before, without sync.
+
+## Move to another server
+
+For example to another Cloudflare account, or to start again after
+someone else took your server.
+
+1. On one phone, open Sync, then **Settings**, **Close the server**,
+   and confirm. Every phone then says "This server was closed. Nothing
+   on this phone changed." Your apps keep everything.
+2. If the new server is to be in the same Cloudflare account, delete the
+   old one first ([Delete everything](#delete-everything), steps 2 to
+   4): the names are fixed, so one account holds one server.
+3. Deploy the new server ([Deploy your server](#deploy-your-server)).
+4. On one phone, tap **Join another server**, and join the new server
+   with a setup code ([Join your server](#join-your-server)).
+5. On each other phone, tap **Join another server**, and join with a
+   code from the first phone.
+6. Every app sees a new server and compares everything. The new server
+   fills from your phones. This can take a day or more.
+7. If the old server is in another account, delete it now
+   ([Delete everything](#delete-everything), steps 2 to 6).
+
+## Delete everything
+
+1. In Sync, open **Settings**, then **Close the server**, and confirm.
+   Every device stops syncing with it. Nothing on any phone is deleted.
+2. In the Cloudflare dashboard, open **Workers & Pages**, then
+   `shkriuss-sync`, **Settings**, and delete the Worker.
+3. Open **Storage & databases**, **D1 SQL database**, `shkriuss-sync`,
+   **Settings**, and delete the database. This removes the locked
+   items.
+4. Open **R2 object storage**, then the bucket `shkriuss-sync`,
+   **Settings**. Tap **Empty Bucket** and confirm. When it is empty,
+   tap **Delete Bucket** and confirm. This removes the locked files. A
+   bucket must be empty before it can be deleted.
+5. Open **Manage account**, **Account API tokens**, and delete the token
+   `shkriuss.app sync deploy`.
+6. On GitHub, delete the environment `cloudflare` of your fork, or the
+   whole fork: **Settings**, then **Delete this repository** at the
+   end.
+7. On each phone, clear Sync's storage, or uninstall it. Your apps keep
+   everything. To delete their data too, see "Your data" in each app's
+   guide, such as [Water](../user/water.md#your-data).
+
+Closing alone leaves your locked items and files on the server. It
+removes only your devices, the codes and the server's key, and the
+server refuses every request after it. Deleting the database and the
+bucket is what removes your data. That also works without closing
+first: your phones then cannot reach the server, and say so. Deleting is
+a request: whoever controls the server, Cloudflare included, could keep
+a copy.
+
+## Known limits
+
+Not checked on a live server yet:
+
+1. The labels of the Cloudflare dashboard and of GitHub on this page.
+   Only the token's scope and role are confirmed, from the hub site's
+   set-up.
+2. Whether R2 asks for a payment method on the free plan, and the steps
+   of a budget alert.
+3. Whether every account offers the scope **Specified Workers**, and
+   whether Editor on the Worker is enough to deploy it with its database
+   and its bucket.
+4. The CPU time a request takes on the free plan. The server's limits
+   may become lower once it is measured
+   ([sync-protocol.md](../architecture/sync-protocol.md#open-questions),
+   question 3).
+5. That Cloudflare answers a used-up day and a lack of CPU time as the
+   Sync app expects, and that the server knows a full database from
+   D1's own messages.
+
+Limits of this version:
+
+6. There is no rate limit. Anyone who has the address can use up the
+   day's requests.
+7. Cloudflare Access cannot guard the server: the Sync app cannot send
+   its token.
+8. The marks of deleted items stay on the server for good. So do the
+   parts of a file that a phone sent before it was lost, if it never
+   sent the file's item.
+9. A server cannot move to a new recovery key. After you make one, your
+   apps stop syncing with the server and say so. Moving to a new server
+   and joining it with the new key is the way out, but nobody has tried
+   it yet.
+10. The name `shkriuss-sync` is fixed, so one Cloudflare account holds
+    one server.

@@ -1829,8 +1829,12 @@ What that means:
    used.
 9. Anyone who knows the server's address can use up its requests of
    a day with requests that fail. The data is safe, and sync goes on
-   the next day. The self-hosting guide says how to turn on
-   Cloudflare's own rate limit.
+   the next day. Decided by the owner: this version has no rate limit.
+   Cloudflare's rate-limiting rules work only on a domain in the
+   user's own zone, and the server keeps its `workers.dev` address,
+   where the deploy checks it. The
+   [self-hosting guide](../self-hosting/guide.md#the-limits) says so
+   ([Open questions](#open-questions), question 15).
 
 ## When the Sync app runs
 
@@ -2305,7 +2309,7 @@ A stranger on the internet:
 | Finds the address and joins. | Needs a statement, so the words, and a code. |
 | Claims a new, empty server before the user does. | Needs the setup code, which is in the user's own dashboard. With the code: **does not fully fail.** They get an empty server. The user's own join is refused and says why, and the user deploys a new server. No data is there. |
 | Guesses a device code. | The statement is checked first. Then 5 tries in 10 minutes. |
-| Floods the server. | **Does not fail.** The day's requests are used and sync waits a day. The data is safe. Cloudflare's rate limit helps. |
+| Floods the server. | **Does not fail.** The day's requests are used and sync waits a day. The data is safe. No rate limit holds it back ([The free plan](#the-free-plan), point 9). |
 
 Someone who has the 24 words:
 
@@ -2430,3 +2434,10 @@ Not decided here. Each says what decides it.
     old key can answer that record with its own older copy under the
     new key. Nothing meets this while every app has data version 1. To
     decide before any app has data version 2.
+15. **A rate limit in the Worker.** Anyone who knows the address can
+    use up the day's requests ([The free plan](#the-free-plan), point
+    9). A limit in the Worker's own code, such as Cloudflare's
+    rate-limit binding, needs a change of the Worker's configuration
+    and a decision record. That binding counts in each Cloudflare
+    location on its own, so a flood from many places could still get
+    through.

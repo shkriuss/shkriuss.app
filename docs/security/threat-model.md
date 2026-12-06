@@ -647,8 +647,8 @@ The owner's GitHub and Cloudflare accounts:
    ([release.md](../development/release.md#restore-the-signing-key)).
    Cloudflare is reached only with the narrow deploy tokens, each for
    one Worker ([site.md](../development/site.md#3-the-token),
-   [backend.md](../development/backend.md#4-the-token)), never with the
-   account's Global API Key.
+   [the self-hosting guide](../self-hosting/guide.md#6-the-token)),
+   never with the account's Global API Key.
 
 The domain:
 
@@ -788,7 +788,7 @@ What stops it:
 2. Each deploy token reaches one Worker, with no permission on the
    domain's zone, on D1 or on R2
    ([site.md](../development/site.md#3-the-token),
-   [backend.md](../development/backend.md#4-the-token)).
+   [the self-hosting guide](../self-hosting/guide.md#6-the-token)).
 3. Apps are never downloaded from Cloudflare. Obtainium takes them from
    GitHub ([install.md](../user/install.md)).
 4. The fingerprint is also on GitHub. A changed site would not agree

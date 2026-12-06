@@ -1,8 +1,8 @@
 # User guides
 
 Guides for people who use the apps. Written for a phone screen first. The
-hub website shows every page listed here
-([site.md](../development/site.md)).
+hub website shows every page listed here, except the guide of an app that
+is not released yet ([site.md](../development/site.md)).
 
 One guide per app:
 
@@ -25,6 +25,11 @@ One guide per app:
   search, a note, its formatting and files, Settings, backup and
   restore, the two permissions, and the known problems of 1.0.0. On the
   hub website at `/notes/`.
+- [Sync](sync.md): keep the apps the same on your phones, through a
+  server of your own. Joining a server, Apps, Devices and Settings,
+  what stops sync and what to do, the three permissions, and the known
+  problems. Not released yet, so not on the hub website yet. The
+  server itself is in the [self-hosting guide](../self-hosting/guide.md).
 
 Pages:
 
@@ -56,4 +61,3 @@ Pages:
 What else belongs here:
 
 - A guide for each later app, before its first release.
-- How to set up sync.

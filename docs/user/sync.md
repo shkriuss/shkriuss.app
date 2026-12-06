@@ -1,0 +1,340 @@
+# Sync
+
+Sync keeps the apps of shkriuss.app the same on your phones and
+tablets, through a server that you run in your own Cloudflare account.
+It carries only what that server cannot read, and holds no data of its
+own. It is the only app of the suite with network access.
+
+## Install it
+
+Sync is not released yet. Once it is:
+
+1. Install it with Obtainium, as [Install with Obtainium](install.md)
+   says. In **Filter release titles by regular expression**, type
+   `^sync-v`.
+2. Check it with AppVerifier, as [Verify with AppVerifier](verify.md)
+   says. Its package name is `app.shkriuss.sync`.
+
+Sync needs Android 15 or newer.
+
+## Before you start
+
+1. Deploy your own sync server, as the
+   [self-hosting guide](../self-hosting/guide.md) says.
+2. Set up your recovery key in one app of shkriuss.app, such as Water
+   ([Your recovery key](recovery-key.md)). Use the same 24 words in
+   every app that syncs.
+
+Sync never sees your 24 words. An app that keeps your recovery key
+allows each phone to join.
+
+## Join a server
+
+Sync opens on these steps until this phone has joined a server.
+
+1. Tap **Join a server**.
+2. Type your server's address, such as `sync.example.workers.dev`, and
+   tap **Next**. Sync adds `https://` itself. It shows "Asking the
+   server" while it checks the address.
+3. Under **How to add this phone**, pick one:
+   - **A code from another device**, if another of your phones or
+     tablets has joined this server.
+   - **A setup code in the Cloudflare dashboard**, for your first
+     device, or when none of your devices has joined. A server that
+     has no device yet says "This server has no devices yet." and shows
+     only this one.
+4. With a code from another device: on that device, open Sync, then
+   **Devices**, then **Add a device**. Type its 8 characters in
+   **Code** here, and tap **Next**.
+
+   With a setup code: Sync shows a code of 26 characters. Tap **Copy**,
+   save the code as the secret `SETUP_CODE` of your Worker, as the
+   self-hosting guide says
+   ([Join your server](../self-hosting/guide.md#join-your-server)),
+   come back, and tap **Continue**.
+5. **Allow it in an app with your recovery key.** Tap the button of an
+   app that keeps your recovery key, such as **Continue in Water**.
+   Water opens on "Add this phone to sync", which asks "Add this phone
+   to your sync server at sync.example.workers.dev?". Tap **Allow**, and
+   confirm that it is you with your fingerprint or your phone's screen
+   lock. Water then goes back to Sync.
+
+   If no app keeps your recovery key, Sync says "No app on this phone
+   keeps your recovery key. Enter the words in one of your apps." Tap
+   **Enter the words in Water**, or in another app, and enter all 24
+   words there. That app uses them once to sign, and keeps nothing.
+6. Sync shows "Joining the server" while it joins.
+7. If you used a setup code, Sync says "This phone has joined. Now
+   delete the secret SETUP_CODE of your Worker in the Cloudflare
+   dashboard, so that no one can use it again." Delete it, then tap
+   **Done**.
+
+Then Sync opens on **Apps**. Now turn on **Sync with your server** in
+the Settings of each app that should sync, such as
+[Water](water.md#sync).
+
+What Sync can say while you join:
+
+| Sync says | What to do |
+|---|---|
+| "Enter only the address, such as sync.example.workers.dev." | Type only the server's address: no path, no `http://`, no IP address. |
+| "Could not reach the server. Check the address and that the phone is online." | Check both, then tap **Next** again. |
+| "The server's certificate is not one this phone trusts." | Check the address. A `workers.dev` address always has a certificate that Android trusts. |
+| "This address does not answer as a sync server." | Check the address. Check that the deploy of your server worked ([self-hosting guide](../self-hosting/guide.md#8-the-first-deploy)). |
+| "Update the Sync app." or "Update your server." | Update the one it names ([Update your server](../self-hosting/guide.md#update-your-server)). |
+| "This server was closed. Deploy a new server to sync again." | A closed server takes no phone again ([Move to another server](../self-hosting/guide.md#move-to-another-server)). |
+| "This phone's clock is off by 7 minutes. Set the time in Android's settings, then try again." | Set the right time in Android's settings. |
+| "Enter the 8 characters of the code." | Type the code again. Spaces and hyphens do not matter. |
+| "Delete the setup codes that Sync lists first." | Delete the secrets that Sync lists under "Setup codes", then tap their **Done**. |
+| "These words are for another recovery key." | Enter the 24 words that the app's own recovery key has. |
+| "Water did not answer. Update Water, or open it once, then try again." | Do so, then tap **Try again**. |
+| "Install an app of shkriuss.app and set up its recovery key first." | Do so, then tap **Try again**. |
+| "Update both apps, Water and Sync." | Update both. |
+| "The code is wrong, used or too old." | A code from another device works once, for 10 minutes: get a new one. A setup code: "Check the secret SETUP_CODE in the dashboard: this code, with no spaces." |
+| "This server belongs to another recovery key, with the short name 1a2b3c4d. Join with an app that keeps that key, or deploy a new server." | Your apps have another recovery key than the one this server was first joined with. |
+| "The server refused this phone. Try again later." | Try again later. |
+| "Could not reach the server." | Tap **Try again**. |
+
+The step that shows the setup code blocks screenshots. **Copy** puts the
+code on the clipboard, marked so that Android does not show it, and
+Sync takes it off again when you come back to Sync
+([Privacy](privacy.md#sync-later)).
+
+Until you tap **Done**, Sync lists each server whose secret you still
+have to delete, under "Setup codes": "Delete the secret SETUP_CODE of
+the Worker at sync.example.workers.dev in the Cloudflare dashboard, so
+that no one can use it."
+
+Sync has three places once this phone has joined, in a bar along the
+bottom of the screen: **Apps**, **Devices** and **Settings**. On a
+tablet, or a phone on its side, the bar is a rail along the side.
+**Back** from Devices or Settings goes to Apps.
+
+## Apps
+
+- At the top, when this phone last synced: "Synced today at 14:05.",
+  "Not synced yet.", or "Syncing" while Sync runs. When something stops
+  sync, it says so there instead, with its button
+  ([Problems](#problems)).
+- **Sync now** runs Sync at once.
+- A row for each app of shkriuss.app on this phone. Under its name, the
+  first line that applies:
+
+  | Line | What it means |
+  |---|---|
+  | "Update both apps, Water and Sync." | One of the two is too old for the other, or they are not signed alike. |
+  | "Open Water once, so that it can sync again." | Water did not answer. Opening it once lets Android start it again. |
+  | "Water did not answer." | Water gave Sync no answer. Open Water once, or update it. |
+  | "Sync is off in Water." | Turn on **Sync with your server** in Water's Settings. |
+  | "Water cannot use its keys now. Open Water." | Open Water, and follow what it says. |
+  | "Update Water." | Another phone sent data of a newer Water. |
+  | "Enter the new recovery key in Water.", "Water waits for the server to take its new recovery key." or "The server names an older recovery key than Water's." | The recovery key changed ([Known problems](#known-problems)). |
+  | "Fetching changes", "Sending changes", "Comparing everything", "Sending files: 120 MB of 1.2 GB" or "Fetching files: 20 MB of 75 MB" | Sync is serving Water now. |
+  | "Files wait for Wi-Fi." | Turn on **Files on mobile data** to move them now ([Settings](#settings)). |
+  | "Comparing everything. It goes on at 04:00." | The server's share of the day for comparing is used. |
+  | "Comparing everything." | Water checks each of its items against the server. |
+  | "Has changes to send." or "Has files to move." | They go at the next run. |
+  | "Up to date." | Nothing to do. |
+
+- A second line counts what did not go as planned, when there is any:
+  "12 records skipped" (locked with another recovery key, damaged,
+  made by a newer version of the app, or not valid), "3 records not
+  sent" (too large, or refused by the server) and "1 file did not
+  match" (a fetched file that was not what was sent).
+- Tap a row to see when that app last synced, with **Compare
+  everything**, **Open Water** and **Close**. **Compare everything**
+  asks "Compare everything in Water?": Water checks each of its records
+  against the server and sends what the server lacks. This can take a
+  day or more. Use it when an app seems to miss something.
+- With no app of shkriuss.app on this phone, Apps says "Install an app
+  of shkriuss.app and turn on Sync in its settings."
+
+A long transfer of files shows on its row, and goes on over as many runs
+as it needs.
+
+## Devices
+
+The devices that have joined your server: this phone first, then the
+others by name. Each row says when the device was added, and the day
+it was last seen, such as "Added 2 Oct 2026 · Last seen 14 Nov".
+
+- **Add a device** asks "Show a code to add a device?": anyone who has
+  your recovery words and sees the code in the next 10 minutes can add a
+  device. **Show the code** shows 8 characters: "On the new device, open
+  Sync, tap Join a server, and type this code. It works once, until
+  14:15." The code is not shown in screenshots. After its end, tap
+  **New code** for another.
+- Tap this phone for **Rename** and **Leave the server**. A name has 1
+  to 40 characters. Other devices see it; the server cannot read it.
+- Tap another device for **Remove**. It asks "Remove Pixel 6a?": the
+  device can no longer sync with this server, and what is on it stays on
+  it. If it is lost, see
+  [A lost device](../self-hosting/guide.md#a-lost-device).
+- **Leave the server** asks "Leave the server?": this phone stops
+  syncing, and its apps keep everything. To sync again, it joins as a
+  new device. If Sync cannot reach the server, it asks "Could not reach
+  the server. Leave anyway?". With **Leave anyway**, the server keeps
+  this phone in its list until another device removes it.
+
+A device whose name this phone cannot read shows as "A device with a
+name this phone cannot read". If the list cannot be read, Devices says
+"Could not read the list of devices.", with **Try again**.
+
+## Settings
+
+Network:
+
+- **Files on mobile data**: off at first. While it is off, files, and
+  the changes that add or change a file, move only on Wi-Fi and other
+  networks that are not metered. Other changes always go on any network.
+
+Server:
+
+- **Server**: the address of your server.
+- **Close the server**: asks "Close the server?". Every device stops
+  syncing with it, for good. Nothing on any phone is deleted. To sync
+  again, you deploy a new server. Once it is closed, Sync says "Now
+  delete the Worker, its database and its bucket in the Cloudflare
+  dashboard. That removes your data from the server."
+  ([Delete everything](../self-hosting/guide.md#delete-everything)).
+  If the server did not answer, Sync sends the close again each time it
+  starts, until the server answers.
+
+About:
+
+- **Version**, and **Licences**: the parts made by others that Sync
+  contains, each with its notice and its licence.
+
+The buttons that remove, leave or close, and the steps that show a
+code, ignore a tap that comes through another app's window.
+
+## When Sync runs
+
+1. About every 15 minutes while the phone has a network, soon after an
+   app has a change, and when you tap **Sync now**.
+2. Android decides when Sync really runs. A phone that sleeps, or a
+   Sync that you rarely open, can be hours behind. A change made on a
+   tablet reaches a phone at the phone's next run, not at once.
+3. Sync runs while your apps and the phone are locked, but not after a
+   restart before you first unlock the phone. If you force-stop Sync, it
+   does not run until you open it.
+4. Files move only on Wi-Fi and other networks that are not metered,
+   unless **Files on mobile data** is on. An item that comes with a
+   file, such as a note with a photo, waits with its file.
+5. Each run does what it can. A long first sync, or a large file, goes
+   on at the next runs by itself.
+6. Once a day Sync also asks every app where it stands, and reads the
+   list of devices.
+
+## Problems
+
+When something stops sync on this phone, the line at the top of Apps
+says so. Each app's own **Sync** line in its Settings says so too.
+
+| The line | What to do |
+|---|---|
+| "This server was closed. Nothing on this phone changed." | Tap **Join another server** to join a new one. |
+| "This phone was removed from the server. Its apps keep everything." | Another device removed it. Tap **Join again** to join as a new device. |
+| "The server does not know this phone." | Tap **Join again**. |
+| "Sync lost this phone's keys for the server. Join again, then remove the old entry of this phone on another device." | Tap **Join again**. Then, on another device, remove this phone's old entry in **Devices**. |
+| "Update the Sync app." or "Update your server." | Update the one it names, then tap **Try again**. |
+| "This phone's clock is off by 7 minutes. Set the time in Android's settings." | Set the right time, then tap **Try again**. |
+| "Sync has a fault: the server refused a request." | Tap **Try again**. If it stays, update your server and Sync. |
+| "The server's limit for today is used. Sync goes on at 04:00." | Nothing. The time is midnight UTC, in your phone's time ([The limits](../self-hosting/guide.md#the-limits)). |
+| "The server is full. Changes wait on this phone. The self-hosting guide says what to do." | See [When the server is full](../self-hosting/guide.md#when-the-server-is-full). |
+| "Could not reach the server since 14:05. Sync tries every 4 hours." | Check that the phone is online and that your server works. **Try again** tries at once. |
+| "The server was put back to an earlier time. Check the list of devices." | Someone put your server's database back to an earlier day. Tap **Devices**, and remove any device that should not be there. |
+
+Nothing is lost while sync stops. The changes wait in your apps.
+
+## TalkBack
+
+- The line at the top of Apps is one item. TalkBack reads a change of it
+  once, not at each step of a transfer.
+- Each row is one item, such as "Water, sending files, 120 megabytes of
+  1.2 gigabytes, 12 records skipped", or "Pixel 9 Pro, this phone,
+  added 16 November 2026". Its action is "Show details".
+- A code is read one character at a time. **Copy** says "Copy the setup
+  code".
+- The title of each join step, the section **Apps** and the sections of
+  Settings are headings.
+- Each **Done** beside a setup code line says its address, such as
+  "Done for sync.example.workers.dev".
+
+## Permissions
+
+Sync asks Android for three permissions, and no other:
+
+| Permission | What it is for | Who decides |
+|---|---|---|
+| Full network access | To talk to your own server, and to nothing else | Android, at install |
+| View network connections | To wait for a network, and to tell Wi-Fi from mobile data | Android, at install |
+| Run at start-up | To keep running every 15 minutes after a restart | Android, at install |
+
+Sync shows no notifications, sets no alarms, and has no storage or
+camera permission. The details are in
+[permissions.md](../security/permissions.md#sync-appshkriusssync).
+
+## Your data
+
+Sync keeps no items of your apps. On the phone it keeps only where this
+phone stands with your server: the server's address, this phone's name
+and its key, and where each app stands. Its key never leaves the phone.
+What it keeps, and what it sends to your server, is in the
+[data inventory](../security/data-inventory.md#sync-appshkriusssync).
+
+Sync talks only to the server you typed, over HTTPS. Nothing goes to
+shkriuss.app, to Google or to anyone else.
+
+To delete it:
+
+- In Sync, open **Devices**, tap this phone, then **Leave the server**.
+  It removes this phone from the server and deletes its keys.
+- In Android's Settings, open **Apps**, then **Sync**, **Storage**, and
+  tap **Clear storage**, or uninstall Sync. The server keeps this phone
+  in its list until another device removes it.
+- What is on your server goes when you delete it
+  ([Delete everything](../self-hosting/guide.md#delete-everything)).
+
+## Known problems
+
+Sync is not released yet. It has these known problems and limits.
+
+Not known yet:
+
+1. Whether Sync and an app of the suite work together on a real phone in
+   every case. The automatic tests run each app alone, not both on one
+   phone: two apps signed differently, an app that is stopped or that
+   was never opened.
+2. How often Android runs Sync on GrapheneOS when you rarely open it.
+3. Whether Cloudflare's answers to a used-up day and to a lack of CPU
+   time are the ones Sync expects. The server has not been deployed on a
+   live account yet
+   ([Known limits](../self-hosting/guide.md#known-limits)).
+
+Limits:
+
+4. Sync shows no notification when sync stops. Look at **Apps**, or at
+   the **Sync** line in each app's Settings.
+5. A new recovery key: Sync cannot move a server to it. After you make
+   one, your apps stop syncing with your server and say so
+   ([Known limits](../self-hosting/guide.md#known-limits)).
+6. If the key that locks the names of your devices is lost or damaged,
+   this phone has to join again.
+7. One server at a time. To move, close the old one and join a new one
+   ([Move to another server](../self-hosting/guide.md#move-to-another-server)).
+8. Anyone who knows your server's address can use up its requests for
+   the day. Your data stays safe, and sync goes on the next day.
+
+Not in this version:
+
+- Notifications, and work in the foreground.
+- A new recovery key for a server.
+- Several servers at once.
+- Settings for how often Sync runs, for charging only, to pause, or for
+  one app.
+- Cloudflare Access, a QR code, an app lock, and Android's own prompt
+  before a code or a removal.
+- Links that open the Cloudflare dashboard or the guide.
+- Widgets, tiles, shortcuts, a watch app, and other languages than
+  English.
