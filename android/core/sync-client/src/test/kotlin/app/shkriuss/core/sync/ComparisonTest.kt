@@ -127,7 +127,8 @@ class ComparisonTest : SyncTest() {
             repeat(3) { phone.addItem("Phone $it") }
             phone.client.setOn(true)
 
-            // The run stops after a number of calls, as when Android ends it: each page, and each batch's answer, is one.
+            // The run stops after a number of calls, as when Android ends it. Each page is one call.
+            // So is each batch, its sending to the server, and the server's answer to it.
             var calls = 0
             suspend fun step(action: suspend () -> Boolean): Boolean {
                 if (++calls > stopAt) return false
@@ -137,10 +138,17 @@ class ComparisonTest : SyncTest() {
             while (more) more = step { phone.fetchOne(most = 1) }
             var go = calls <= stopAt
             while (go) {
-                val batch = phone.client.export(phone.call(), ExportRequest(true, 1, server.mostBytes)) as? ExportResult.Batch ?: break
-                val answer = server.send(LISTS.value, phone.deviceId, batch.bytes.copyOfRange(17, batch.bytes.size))
+                var batch: ExportResult.Batch? = null
+                var answer: ByteArray? = null
                 go = step {
-                    phone.client.exported(phone.call(), batch.token, answer)
+                    batch = phone.client.export(phone.call(), ExportRequest(true, 1, server.mostBytes)) as? ExportResult.Batch
+                    batch != null
+                } && step {
+                    val made = checkNotNull(batch)
+                    answer = server.send(LISTS.value, phone.deviceId, made.bytes.copyOfRange(17, made.bytes.size))
+                    true
+                } && step {
+                    phone.client.exported(phone.call(), checkNotNull(batch).token, checkNotNull(answer))
                     true
                 }
             }
