@@ -419,7 +419,10 @@ no way on ([Known limits](#known-limits)).
    that the lost phone showed works for 10 minutes, and the new code
    ends it. Wait a minute: Sync reads the list again only once it is a
    minute old. Then open **Apps**, open **Devices** again, and remove
-   any device that was added meanwhile.
+   any device that was added meanwhile. If you removed one, do this
+   step again: such a device could have shown a code of its own, which
+   works even after it is removed, until a new code ends it. Stop when
+   the list shows no device that was added meanwhile.
 3. If you have no device left that has joined, set up a new phone: an
    app of shkriuss.app with your 24 words, and the Sync app. Join with a
    setup code, as for the first phone
