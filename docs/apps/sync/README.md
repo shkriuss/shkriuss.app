@@ -2,8 +2,10 @@
 
 Documents for Sync (`app.shkriuss.sync`): the one app of the suite with
 a network. It keeps the other apps the same on your phones and tablets,
-through a server in your own Cloudflare account, and carries only what
-that server cannot read.
+through a server in your own Cloudflare account. It carries your items
+and files locked, so that the server cannot read them; the server still
+sees some facts about them
+([privacy.md](../../user/privacy.md#sync-later)).
 
 Pages:
 

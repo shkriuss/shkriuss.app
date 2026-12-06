@@ -6,9 +6,11 @@ everything. The [Sync app](../user/sync.md) talks only to a server that
 you run. Nobody else runs one for you.
 
 The server is one Cloudflare Worker with a D1 database and an R2
-bucket, in your own Cloudflare account. It stores only data that your
-apps locked with your recovery key, and it can never open it
-([Privacy](../user/privacy.md#sync-later)).
+bucket, in your own Cloudflare account. Your items and files reach it
+locked with your recovery key, and it can never open them. It can still
+see some facts about them, such as which apps you sync, how many items
+there are, how large each is and when it changed
+([Privacy](../user/privacy.md#sync-later) lists them).
 
 Nobody has followed these steps on a live Cloudflare account yet. The
 labels of the Cloudflare dashboard and of GitHub may differ from the
@@ -401,9 +403,10 @@ someone else took your server.
 
 1. If your devices still sync with the old server, bring them all up
    to date first. On each one, open Sync, tap **Sync now**, and wait
-   until every app reads "Up to date." Then do it once more on each,
-   so that each has what the others sent. A device that does not join
-   the new server then holds nothing that the others lack.
+   until every app with sync on reads "Up to date." An app that reads
+   "Sync is off in Water." takes no part. Then do it once more on each
+   device, so that each has what the others sent. A device that does
+   not join the new server then holds nothing that the others lack.
 2. If one of your phones has joined the old server, open Sync on it,
    then **Settings**, **Close the server**, and confirm. Every phone
    then says "This server was closed. Nothing on this phone changed."

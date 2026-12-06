@@ -2,8 +2,11 @@
 
 Sync keeps the apps of shkriuss.app the same on your phones and
 tablets, through a server that you run in your own Cloudflare account.
-It carries only what that server cannot read, and holds no data of its
-own. It is the only app of the suite with network access.
+It carries your items and files locked, so that the server cannot read
+them, and holds no data of its own. The server can still see some
+facts about them, such as which apps you sync and how large each item
+is ([Privacy](privacy.md#sync-later)). Sync is the only app of the
+suite with network access.
 
 ## Install it
 
