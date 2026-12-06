@@ -253,10 +253,11 @@ Open the failed run, and tap the failed step to see the message.
 | Any other message | Run the workflow again. If it happens again, report it, with the message. |
 
 To stop the server at once, open the Worker in the Cloudflare
-dashboard. In **Deployments**, roll back to an older version. Or, under
-**Settings**, **Domains & Routes**, turn off the `workers.dev` address.
-Either lasts only until the next deploy. To keep the server stopped,
-also turn off **Backend** in your fork's **Actions**.
+dashboard, then **Settings**, **Domains & Routes**, and turn off the
+`workers.dev` address. This lasts only until the next deploy. To keep
+the server stopped, also turn off **Backend** in your fork's
+**Actions**. Rolling back to an older version does not stop it: an
+older version still serves sync.
 
 ## Update your server
 
@@ -279,8 +280,8 @@ server.", this is what it means.
 
 The server moves its tables forward by itself, on its first request
 after the deploy. An older version that finds tables of a newer one
-answers every request with an error. So roll back only to stop the
-server, not to undo an update.
+answers every request with an error. So do not roll back to undo an
+update.
 
 ## What it costs
 
@@ -377,7 +378,8 @@ someone else took your server.
    old one first ([Delete everything](#delete-everything), steps 2 to
    5): the names are fixed, so one account holds one server. The old
    token was made for the old Worker, so it goes too.
-3. Deploy the new server from the same fork
+3. Deploy the new server from the same fork, or, for the owner, from
+   shkriuss.app itself
    ([Deploy your server](#deploy-your-server), steps 3 to 8), with a
    new token. In the environment, replace the token and the database's
    ID. In another account, also replace the account ID
@@ -410,7 +412,9 @@ someone else took your server.
    `shkriuss.app sync deploy`.
 6. On GitHub, delete the environment `cloudflare` of your fork, or the
    whole fork: **Settings**, then **Delete this repository** at the
-   end.
+   end. In shkriuss.app itself, delete only the secret
+   `CLOUDFLARE_SYNC_API_TOKEN` and the variable `SYNC_D1_DATABASE_ID`:
+   the environment also holds the hub site's token and account ID.
 7. On each phone, clear Sync's storage, or uninstall it. Your apps keep
    everything. To delete their data too, see "Your data" in each app's
    guide, such as [Water](../user/water.md#your-data).
