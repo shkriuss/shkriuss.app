@@ -274,16 +274,30 @@ new server keeps speaking to every Sync app that has been released, but
 a new Sync app may need a new server. When Sync says "Update your
 server.", this is what it means.
 
-1. Open your fork on GitHub. If it is behind, it says so above the list
+1. Open shkriuss.app on GitHub, then **Security**, then **Advisories**.
+   On a narrow screen, swipe the row of tabs sideways to find
+   **Security**. If an advisory says that shkriuss.app's `main` or its
+   owner's account was taken over, do what it says first. Then use a new
+   token in this update: make one ([The token](#6-the-token)), and
+   replace the secret before the next step
+   ([The environment](#7-the-environment), step 4). Once the deploy
+   works, delete the old token in **Account API tokens**.
+2. Open your fork on GitHub. If it is behind, it says so above the list
    of files. Tap **Sync fork**, then **Update branch**.
-2. Open **Actions**, then **Backend**. If no run started with the
+3. Open **Actions**, then **Backend**. If no run started with the
    update, tap **Run workflow**, leave the branch at `main` and tap
    **Run workflow**.
-3. Wait for **Deploy the server** to finish, as after the first deploy.
-4. Look at the list of workflows. If the update brought a new one, turn
+4. Wait for **Deploy the server** to finish, as after the first deploy.
+5. Look at the list of workflows. If the update brought a new one, turn
    it off as in [step 2](#2-turn-on-backend-and-only-backend).
-5. Then update the Sync app, as
+6. Then update the Sync app, as
    [Install with Obtainium](../user/install.md#updates) says.
+
+Each update runs shkriuss.app's newest Backend workflow with your
+token. If shkriuss.app's `main` were taken over, a changed workflow
+could copy the token. It reaches only your server's Worker, which holds
+only ciphertext, but the attacker could keep it after shkriuss.app is
+repaired. A new token ends that.
 
 The server moves its tables forward by itself, on its first request
 after the deploy. An older version that finds tables of a newer one
@@ -536,3 +550,7 @@ Limits of this version:
     one server.
 11. A database that reaches 10 GB on the paid plan stays full. It never
     shrinks, and a new server fills with the same items.
+12. Each update runs shkriuss.app's newest Backend workflow with your
+    token. A takeover of shkriuss.app's `main` can deploy a server of
+    its own and copy the token. The token keeps working until you make
+    a new one ([Update your server](#update-your-server), step 1).
