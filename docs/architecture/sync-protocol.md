@@ -1787,7 +1787,7 @@ were read).
 | 5,000,000 row reads a day in D1 | A few for each request, and one or two for each record sent or fetched |
 | 500 MB in one D1 database | The latest sealed version of every record |
 | 10 GB in R2 | The chunks of every file |
-| 1,000,000 writes a month in R2 | One for each chunk sent |
+| 1,000,000 writes a month in R2 | One for each chunk sent, and at least one listing for each file whose chunks are deleted: R2 counts a listing with the writes |
 | 10,000,000 reads a month in R2 | One for each chunk fetched or asked for |
 
 What that means:

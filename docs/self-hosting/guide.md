@@ -327,7 +327,7 @@ how each request uses them.
 | 5,000,000 row reads a day in D1, for every database of the account together | Nothing in normal use |
 | 500 MB in one D1 database | Then the server is full ([When the server is full](#when-the-server-is-full)) |
 | 10 GB in R2 | The files. Past it, R2 bills. |
-| 1,000,000 writes and 10,000,000 reads a month in R2 | One write for each part of a file sent. One read for each part fetched, or asked about. Past them, R2 bills. |
+| 1,000,000 writes and 10,000,000 reads a month in R2 | One write for each part of a file sent, and at least one for each file deleted: R2 counts the listing of its parts as a write. One read for each part fetched, or asked about. Past them, R2 bills. |
 
 When a day's limit is used, Sync says "The server's limit for today is
 used. Sync goes on at 04:00." The time is midnight UTC, in your phone's
@@ -433,7 +433,10 @@ someone else took your server.
    example because the old server was deleted, the close cannot end.
    Then leave the old server on each phone: open Sync, **Devices**, tap
    this phone, then **Leave the server**, **Leave** and **Leave
-   anyway**.
+   anyway**. If Sync shows another problem instead, for example because
+   someone else took the server and it refuses, clear Sync's storage on
+   each phone: in Android's Settings, open **Apps**, then **Sync**,
+   **Storage**, and tap **Clear storage**. Your apps keep everything.
 3. If the new server is to be in the same Cloudflare account, delete the
    old one first ([Delete everything](#delete-everything), steps 2 to
    5): the names are fixed, so one account holds one server. The old
@@ -450,9 +453,9 @@ someone else took your server.
    join the new server with a setup code
    ([Join your server](#join-your-server)).
 6. On each other phone, tap **Join another server**, or **Join a
-   server** on a phone that left, and join with a code from the first
-   phone. A phone that says "The server does not know this phone."
-   shows **Join again** instead: tap that.
+   server** on a phone that left or was cleared, and join with a code
+   from the first phone. A phone that says "The server does not know
+   this phone." shows **Join again** instead: tap that.
 7. Every app sees a new server and compares everything. The new server
    fills from your phones. This can take a day or more.
 8. If the old server is in another account, delete it now
