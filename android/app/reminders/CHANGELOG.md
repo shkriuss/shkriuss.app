@@ -7,6 +7,10 @@ year. Its specification is
 
 ## Unreleased
 
+- If sync deletes a reminder just as a restore ends, or Reminders stops
+  just after sync deleted one, Reminders now removes what this phone
+  remembered of its time the next time it sets its alarms. Before, it
+  stayed in Reminders' private storage, with no title.
 - A restore now writes the reminders it took and what this phone
   remembers of them in one step. Before, a new time saved between the
   two could count from the restore and not from its save, so a time

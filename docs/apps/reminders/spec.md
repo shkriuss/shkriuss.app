@@ -337,8 +337,9 @@ As [Water does](../water/spec.md#how-water-uses-corenotify), except:
    delete, a new time, a restore or a press and the removal of the
    notification.
 2. The `AlarmSource` names one alarm per upcoming reminder, at the time
-   of [the rule](#the-rule), and writes the mark of a reminder it sees
-   first.
+   of [the rule](#the-rule), writes the mark of a reminder it sees
+   first, and drops the entries of a reminder that is deleted or not
+   stored.
 3. `notify.sync()` follows every write: a save, a delete, an Undo,
    Delete all, a button, a restore. The handler, a press, and the work
    on the phone-only file after each write take turns on one lock, as
@@ -600,7 +601,7 @@ As in [Water](../water/spec.md#if-something-goes-wrong), and:
    once, late; a snooze set on this phone, which still shows at its
    end; and the notification of its old time, which stays on screen.
    One that came deleted loses its notification at the next start, by
-   the review; its entries stay in the file, unused.
+   the review, and its entries when Reminders next sets its alarms.
 2. **A page that fails** rolls back, and the entries stay as they were.
    The Sync app sends the page again.
 3. **A restore while sync is on.** As in Water, and the entries follow

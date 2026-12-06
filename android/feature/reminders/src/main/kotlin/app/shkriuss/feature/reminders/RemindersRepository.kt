@@ -296,8 +296,8 @@ class RemindersRepository(
      * reminder, its entries make sync forget the row, and they stand: they
      * count from the moment after the restore, about when the step after
      * the page would count from. One that sync deleted keeps the restore's
-     * mark, which nothing reads while it is deleted. Then the notifications
-     * follow, also when the restore took none. The reminders are as the
+     * mark only until the `AlarmSource` next runs, which drops it. Then the
+     * notifications follow, also when the restore took none. The reminders are as the
      * restore wrote them, so this reads nothing from the database, and a
      * database that refuses a read just after the restore cannot stop it
      * half way. Like every write here, it runs to its end once it has
