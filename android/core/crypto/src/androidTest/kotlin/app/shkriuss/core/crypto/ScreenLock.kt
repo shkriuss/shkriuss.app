@@ -1,9 +1,9 @@
 package app.shkriuss.core.crypto
 
 import android.app.KeyguardManager
-import android.os.SystemClock
 import app.shkriuss.core.testing.TestDevice
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 
 /**
  * The emulator's screen lock, set and removed as the shell user with
@@ -16,7 +16,7 @@ internal object ScreenLock {
     private const val FIRST_PIN = "1357"
     private const val SECOND_PIN = "2468"
     private const val TIMEOUT_MILLIS = 30_000L
-    private const val BOUNCER_MILLIS = 1_500L
+    private const val PIN_SCREEN_TIMEOUT_MILLIS = 15_000L
 
     private var pin: String? = null
 
@@ -73,13 +73,20 @@ internal object ScreenLock {
         assertTrue("The emulator did not lock", TestDevice.waitUntil(TIMEOUT_MILLIS) { keyguard.isDeviceLocked })
     }
 
-    /** Turns the screen on and types the PIN. */
+    /**
+     * Turns the screen on, waits until the lock screen asks for the PIN,
+     * and types it as [PinScreen] says. Its field takes the keys with no
+     * keyboard app, so it need not have the focus: a lost key shows in the
+     * count of dots, and the PIN is typed again.
+     */
     fun unlockPhone() {
         TestDevice.shell("input keyevent KEYCODE_WAKEUP")
         TestDevice.shell("wm dismiss-keyguard")
-        SystemClock.sleep(BOUNCER_MILLIS)
-        TestDevice.shell("input text $currentPin")
-        TestDevice.shell("input keyevent KEYCODE_ENTER")
+        val ready = TestDevice.waitUntil(PIN_SCREEN_TIMEOUT_MILLIS) { !keyguard.isDeviceLocked || PinScreen.isReady(needsFocus = false) }
+        if (keyguard.isDeviceLocked) {
+            if (!ready) fail("Nothing typed: the lock screen asked for no PIN. Window in front: ${PinScreen.windowInFront()}")
+            PinScreen.type(currentPin)?.let { fail("The lock screen: $it") }
+        }
         assertTrue("The emulator did not unlock", TestDevice.waitUntil(TIMEOUT_MILLIS) { !keyguard.isDeviceLocked })
     }
 }

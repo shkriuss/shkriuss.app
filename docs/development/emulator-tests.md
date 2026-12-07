@@ -116,11 +116,14 @@ How the tests reach what an app cannot:
 - **The screen lock.** `ScreenLock` runs Android's `locksettings` command
   as the shell user. The lock is a PIN.
 - **Locking and unlocking the emulator.** A key press turns the screen
-  off. To unlock, the test wakes the screen and types the PIN.
+  off. To unlock, the test wakes the screen, waits until the lock screen
+  asks for the PIN, and types it as for the system prompt below. Its
+  field needs no focus: it takes the keys with no keyboard app.
 - **The system prompt.** `SystemPrompt` opens an empty screen of the test
   APK, shows Android's `BiometricPrompt` with the step's `CryptoObject`,
-  waits until the PIN screen is in front, and types the PIN. The emulator
-  has no fingerprint enrolled, so Android asks for the PIN at once.
+  waits until the PIN screen is in front, and types the PIN with
+  `PinScreen`. The emulator has no fingerprint enrolled, so Android asks
+  for the PIN at once.
   - It types nothing until the PIN screen is ready. In a text field
     (Android 15), that is once the field has the focus and is empty. Keys
     typed earlier can be lost. With no field, it types only when a number
