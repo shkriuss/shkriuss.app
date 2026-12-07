@@ -972,6 +972,7 @@ class JoinViewModelTest {
         forgetServer(sync.store, sync.keys.sync.crypto.sync, sync.scheduler)
         sync.idle()
         assertEquals(JoinStep.START, model.screen.step)
+        assertFalse("Join a server works at once", model.screen.busy)
     }
 
     @Test
@@ -1105,8 +1106,47 @@ class JoinViewModelTest {
         model.start()
         assertEquals(JoinStep.START, model.screen.step)
 
+        // The cancel has written the state, so step 1 shows, and still deletes the keys: Join a server still does nothing.
+        var during: JoinScreen? = null
+        sync.scheduler.onCancel = {
+            sync.idle()
+            model.start()
+            during = model.screen
+        }
         while (queued.isNotEmpty()) queued.removeFirst().run()
         sync.idle()
+        assertEquals(JoinStep.START, during?.step)
+        assertTrue(during!!.busy)
+        assertFalse(model.screen.busy)
+        model.start()
+        assertEquals(JoinStep.ADDRESS, model.screen.step)
+        assertEquals("sync.example.workers.dev", model.screen.address)
+    }
+
+    @Test
+    fun joinAServerWaitsUntilJoinAgainHasForgottenTheServerAlsoWhenTheChecksAtStartEndMeanwhile() {
+        sync.joined()
+        sync.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        // Sync starts again, and Join again is tapped before the checks at start end.
+        val start = sync.newStart()
+        val queued = ArrayDeque<Runnable>()
+        val model = JoinViewModel(start, sync.parts, Executor { queued += it }.asCoroutineDispatcher())
+        model.joinAgain(keepAddress = true)
+
+        // The checks end while the cancel still deletes the keys: the steps open at step 1, and Join a server does nothing.
+        // Once: the checks at start cancel the jobs too.
+        var during: JoinScreen? = null
+        sync.scheduler.onCancel = {
+            sync.scheduler.onCancel = {}
+            sync.started(start)
+            sync.idle()
+            model.start()
+            during = model.screen
+        }
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(JoinStep.START, during?.step)
+        assertTrue(during!!.busy)
         assertFalse(model.screen.busy)
         model.start()
         assertEquals(JoinStep.ADDRESS, model.screen.step)

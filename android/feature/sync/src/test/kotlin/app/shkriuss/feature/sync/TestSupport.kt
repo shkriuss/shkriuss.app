@@ -158,6 +158,9 @@ internal class FakeScheduler : Scheduler {
     /** Runs at each [runSoon], before it is counted: a test makes a stop come just then. */
     var onRunSoon: () -> Unit = {}
 
+    /** Runs at each [cancel], before it is counted: a test taps while a forget has written the state and still deletes the keys. */
+    var onCancel: () -> Unit = {}
+
     override fun schedulePeriodic() {
         periodic++
     }
@@ -170,6 +173,7 @@ internal class FakeScheduler : Scheduler {
     }
 
     override fun cancel() {
+        onCancel()
         cancels++
         events += "cancel"
     }
