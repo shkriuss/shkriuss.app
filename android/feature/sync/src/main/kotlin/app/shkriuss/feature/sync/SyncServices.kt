@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlin.coroutines.CoroutineContext
@@ -84,8 +85,12 @@ class SyncServices(
      * phone checks its keys, sends a close that got no answer again and
      * asks for its periodic work again, a phone that is not joined has its
      * jobs cancelled, and a phone stopped for a version reads `info` again.
+     *
+     * Returns the job of the checks. It ends only once every waiter of
+     * [awaitStart] was told, so a test that waits for it can then run what
+     * a screen was told to do on the main thread.
      */
-    fun start() {
+    fun start(): Job =
         scope.launch {
             try {
                 startChecks()
@@ -97,7 +102,6 @@ class SyncServices(
                 started.complete(Unit)
             }
         }
-    }
 
     private val started = CompletableDeferred<Unit>()
 

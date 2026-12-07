@@ -10,8 +10,12 @@ import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestClock
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -69,6 +73,20 @@ class SyncServicesTest {
         val atOnce = services.cancelJoin("", Dispatchers.Unconfined)
         assertTrue(atOnce.done.isCompleted)
         assertNull(services.joinCancel())
+    }
+
+    @Test
+    fun theJobOfTheStartEndsOnlyOnceEveryWaiterWasTold() {
+        // A waiter on a thread that is slow to take the news, as a screen's main thread can be.
+        val told = AtomicBoolean(false)
+        val slow = Executor { news ->
+            Thread.sleep(SLOW_MILLIS)
+            told.set(true)
+            news.run()
+        }.asCoroutineDispatcher()
+        CoroutineScope(slow).launch(start = CoroutineStart.UNDISPATCHED) { services.awaitStart() }
+        runBlocking { services.start().join() }
+        assertTrue(told.get())
     }
 
     @Test
@@ -398,5 +416,9 @@ class SyncServicesTest {
         services.startChecks()
         assertEquals(SyncState(), store.now())
         assertEquals("no periodic job for a server the phone left", 0, scheduler.periodic)
+    }
+
+    private companion object {
+        const val SLOW_MILLIS = 300L
     }
 }
