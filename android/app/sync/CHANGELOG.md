@@ -53,6 +53,8 @@ Not released yet.
   of theirs but where each one stands.
 - After **Join again**, **Join a server** waits until Sync has deleted
   this phone's old keys, so step 2 opens with the address filled in.
-  Back does nothing meanwhile.
+  Back does nothing meanwhile. This holds also when Sync is closed and
+  opened again meanwhile, and **Join again** goes on when Sync is closed
+  at once.
 - Water is the first app that syncs through Sync. Sync carries Water's
   sealed records; Water says in its Settings where sync stands.

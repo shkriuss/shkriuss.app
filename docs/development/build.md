@@ -981,7 +981,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 373 tests. They use real keys
+- `feature/sync` has 16 test classes with 379 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -1076,7 +1076,8 @@ second build must write the same mapping file, or the release stops. See
     cancel of the jobs of a phone that is not joined, a
     close that got no answer, which goes again until the server answers,
     and goes with its server at a Leave or a new address, a Leave while a
-    close is on its way, which waits for it, the periodic
+    close is on its way, which waits for it, a cancel of the join, which
+    goes once and is forgotten before its answer comes, the periodic
     work, asked for only while the phone is still joined as the start
     read it,
     a day-old join that a new one replaced meanwhile, which stays, the
@@ -1111,7 +1112,9 @@ second build must write the same mapping file, or the release stops. See
     - Each step and its lines, and **Try again** at steps 3, 5, 6 and 7.
     - Back. It cancels the join at step 1, also while `info` is on its
       way and when Sync is left at once. Step 1 waits for that cancel,
-      and keeps nothing of the join it left.
+      also on a screen made meanwhile, and keeps nothing of the join it
+      left. A cancel that could not be saved says so, also on a screen
+      made meanwhile.
     - Back does nothing while a step's work goes, as at steps 3, 5 and
       6, or while a data app is asked.
     - A new address, or a closed server, leaves nothing of the join
@@ -1136,7 +1139,9 @@ second build must write the same mapping file, or the release stops. See
       time step 6 opens again, and shows its line at step 7.
     - Step 5 with eight codes waiting, and a device code lost with the
       app, which is typed again.
-    - **Join again**, also twice, which forgets the server once.
+    - **Join again**, also twice, which forgets the server once, also
+      when Sync is left at once. A screen made meanwhile waits for it,
+      with the address.
     - The text of the screen, which holds no code.
   - `AppsViewModelTest`: Apps.
     - The first line of a row in the spec's order, and its counts.
@@ -1209,7 +1214,8 @@ second build must write the same mapping file, or the release stops. See
       while a window of the system takes the focus for a moment. The clip
       of another app stays.
     - Back does nothing while a step waits for its answer, also while
-      step 1 waits for **Join again** to delete the keys. Step 3 after
+      step 1 waits for **Join again** to delete the keys. Sync opened
+      again meanwhile waits too. Step 3 after
       a restart asks the server again. Lines are read politely, and each
       **Done** names its address.
     - The questions and dialogs that go when the phone stops: Close,
