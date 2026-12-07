@@ -647,8 +647,8 @@ The owner's GitHub and Cloudflare accounts:
    ([release.md](../development/release.md#restore-the-signing-key)).
    Cloudflare is reached only with the narrow deploy tokens, each for
    one Worker ([site.md](../development/site.md#3-the-token),
-   [backend.md](../development/backend.md#4-the-token)), never with the
-   account's Global API Key.
+   [the self-hosting guide](../self-hosting/guide.md#6-the-token)),
+   never with the account's Global API Key.
 
 The domain:
 
@@ -700,6 +700,47 @@ What a takeover can do:
      afterwards
      ([release.md](../development/release.md#restore-the-signing-key)).
      While they are there, a workflow in signing-ceremony can read them.
+7. **Reach each self-hoster's server.** A fork runs the Backend
+   workflow of `main` at each update, with the fork's own `cloudflare`
+   environment. A changed workflow can deploy a server of its own and
+   copy the fork's deploy token. The token deploys only that Worker.
+   Through it, the attacker cannot open records or files, but sees the
+   metadata that any sync server sees
+   ([What the sync server can still learn](#the-sync-server)). The
+   Worker can also read, change or delete any other database, bucket or
+   KV store of the user's Cloudflare account whose name or ID the
+   attacker knows. Cloudflare needs no permission on a resource to
+   bind it
+   ([Bindings](https://developers.cloudflare.com/workers/authorization/#bindings)).
+   The server it deploys can also write into the server's database,
+   for example a device of the attacker's, which the server accepts
+   after any later deploy. The token keeps working after `main` is
+   repaired, until the user deletes it. After an advisory, the
+   [self-hosting guide](../self-hosting/guide.md#after-a-takeover) has
+   the user delete the old token, the server's Worker and the token's
+   secret, bring the repaired `main` into the fork, cancel every run
+   that has not finished, and only then move to a new server, with a
+   new token and a new database. So the changed workflow never sees
+   the new token, and nothing that its server wrote stays in use. The
+   guide also has the user check the account's other storage, which
+   the attacker's server could have changed or deleted.
+8. **Keep the Cloudflare tokens.** A changed workflow on `main` can also
+   copy the secrets of shkriuss.app's own `cloudflare` environment: the
+   hub site's token and the owner's sync token. With them it can change
+   the hub site and the owner's sync server after `main` is repaired,
+   without the site's checks. After a takeover, once `main` is
+   repaired, the owner deletes the old tokens, then both Workers,
+   `shkriuss-hub` and `shkriuss-sync`: a Worker that the attacker
+   deployed can run on a schedule and answer at other addresses, so
+   turning off an address is not enough. The owner then cancels every
+   run that has not finished. Only then does the owner make the hub's
+   Worker again ([site.md](../development/site.md#1-the-worker)), make
+   a new site token ([site.md](../development/site.md#3-the-token)),
+   replace its secret, deploy the site, and attach the domain again
+   ([site.md](../development/site.md#6-your-domain)). The sync server
+   moves to a new one, as for a server that someone else took
+   ([the self-hosting guide](../self-hosting/guide.md#move-to-another-server)),
+   because its database may hold what the attacker's server wrote.
 
 What limits it, and no more than this:
 
@@ -785,10 +826,15 @@ What stops it:
 1. The site's Worker serves static files only, with no code of ours
    ([ADR 0023](../adr/0023-hub-site-hosting-and-deploy.md)). The sync
    server's Worker holds only ciphertext, and no device trusts it.
-2. Each deploy token reaches one Worker, with no permission on the
+2. Each deploy token deploys one Worker, with no permission on the
    domain's zone, on D1 or on R2
    ([site.md](../development/site.md#3-the-token),
-   [backend.md](../development/backend.md#4-the-token)).
+   [the self-hosting guide](../self-hosting/guide.md#6-the-token)).
+   Cloudflare still lets it bind that Worker to any database or bucket
+   of the account
+   ([Bindings](https://developers.cloudflare.com/workers/authorization/#bindings)).
+   So the site's token can also read, change or delete the sync
+   server's database and bucket, which hold ciphertext and metadata.
 3. Apps are never downloaded from Cloudflare. Obtainium takes them from
    GitHub ([install.md](../user/install.md)).
 4. The fingerprint is also on GitHub. A changed site would not agree

@@ -732,5 +732,3 @@ Choices this page made without a decision by the owner on that point.
    force-stopped or never opened**
    ([sync-protocol.md](../../architecture/sync-protocol.md#assumptions),
    points 8 and 1).
-7. **The pages for users**: a user guide for Sync and the self-hosting
-   guide, with Sync's screens.

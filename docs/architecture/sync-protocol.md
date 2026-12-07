@@ -1786,8 +1786,8 @@ were read).
 | 100,000 row writes a day in D1 | Two for each stored record, three for each batch, one for each page that is fetched |
 | 5,000,000 row reads a day in D1 | A few for each request, and one or two for each record sent or fetched |
 | 500 MB in one D1 database | The latest sealed version of every record |
-| 10 GB in R2 | The chunks of every file |
-| 1,000,000 writes a month in R2 | One for each chunk sent |
+| 10 GB-month of storage a month in R2 | The chunks of every file, counted over the month: 10 GB kept all month, or more for less of it |
+| 1,000,000 writes a month in R2 | One for each chunk sent, and at least one listing for each file whose chunks are deleted: R2 counts a listing with the writes |
 | 10,000,000 reads a month in R2 | One for each chunk fetched or asked for |
 
 What that means:
@@ -1829,8 +1829,12 @@ What that means:
    used.
 9. Anyone who knows the server's address can use up its requests of
    a day with requests that fail. The data is safe, and sync goes on
-   the next day. The self-hosting guide says how to turn on
-   Cloudflare's own rate limit.
+   the next day. Decided by the owner: this version has no rate limit.
+   Cloudflare's rate-limiting rules work only on a domain in the
+   user's own zone, and the server keeps its `workers.dev` address,
+   where the deploy checks it. The
+   [self-hosting guide](../self-hosting/guide.md#the-limits) says so
+   ([Open questions](#open-questions), question 15).
 
 ## When the Sync app runs
 
@@ -2305,7 +2309,7 @@ A stranger on the internet:
 | Finds the address and joins. | Needs a statement, so the words, and a code. |
 | Claims a new, empty server before the user does. | Needs the setup code, which is in the user's own dashboard. With the code: **does not fully fail.** They get an empty server. The user's own join is refused and says why, and the user deploys a new server. No data is there. |
 | Guesses a device code. | The statement is checked first. Then 5 tries in 10 minutes. |
-| Floods the server. | **Does not fail.** The day's requests are used and sync waits a day. The data is safe. Cloudflare's rate limit helps. |
+| Floods the server. | **Does not fail.** The day's requests are used and sync waits a day. The data is safe. No rate limit holds it back ([The free plan](#the-free-plan), point 9). |
 
 Someone who has the 24 words:
 
@@ -2426,7 +2430,16 @@ Not decided here. Each says what decides it.
     Notes, the apps with more than one record type that sync.
 14. **A newer data version across a new recovery key.** The comparison
     that follows the last fetch under the old key clears the stop
-    "Update <app>". So an app that met a newer data version under the
-    old key can answer that record with its own older copy under the
-    new key. Nothing meets this while every app has data version 1. To
-    decide before any app has data version 2.
+    that asks to update the app. So an app that met a newer data
+    version under the old key can answer that record with its own older
+    copy under the new key. Nothing meets this while every app has
+    data version 1. To decide before any app has data version 2.
+15. **A rate limit.** Anyone who knows the address can use up the
+    day's requests ([The free plan](#the-free-plan), point 9). A limit
+    in the Worker's own code, such as Cloudflare's rate-limit binding,
+    runs after Cloudflare has counted the request. It would spare D1's
+    rows and CPU time, not the day's requests, and it counts in each
+    Cloudflare location on its own. It needs a change of the Worker's
+    configuration and a decision record. Only a rule in front of the
+    Worker, on a domain of the user's own, holds requests back, and the
+    `workers.dev` address would still answer.

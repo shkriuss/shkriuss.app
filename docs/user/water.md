@@ -232,7 +232,8 @@ settings, the times of past reminders, and your recovery key.
 Sync keeps Water the same on your phones, through a sync server of your
 own and the Sync app of shkriuss.app. The Sync app is not released yet.
 
-1. Install the Sync app, open it and join your server.
+1. Install the Sync app, open it and join your server
+   ([Sync](sync.md#join-a-server)).
 2. In Water, open **Settings** and turn on **Sync with your server**.
    If Water has no recovery key yet, it asks you to create one or to
    enter your 24 words first. Every phone that syncs needs the same 24
