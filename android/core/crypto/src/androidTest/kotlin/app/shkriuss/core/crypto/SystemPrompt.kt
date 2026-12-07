@@ -56,41 +56,55 @@ internal object SystemPrompt {
         val cancel = CancellationSignal()
         TestDevice.instrumentation.runOnMainSync { show(screen, cryptoObject, cancel, answers) }
         val pinScreenReady = TestDevice.waitUntil(PIN_SCREEN_TIMEOUT_MILLIS) { pinScreenIsReady() }
-        if (!pinScreenReady) TestDevice.note("No PIN screen was ready before typing. Window in front: ${windowInFront()}")
-        val answer = typePin(pin)
-            ?: answers.poll(ANSWER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            ?: "no answer. PIN screen ready: $pinScreenReady. Window in front: ${windowInFront()}"
+        val answer = if (!pinScreenReady) {
+            "nothing typed: no PIN screen was ready. Window in front: ${windowInFront()}"
+        } else {
+            typePin(pin)
+                ?: answers.poll(ANSWER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+                ?: "no answer. Window in front: ${windowInFront()}"
+        }
         if (answer != SUCCEEDED) closeAfterFailure(cancel)
         assertEquals("The system prompt", SUCCEEDED, answer)
         TestDevice.waitUntil(CLOSE_TIMEOUT_MILLIS) { !pinScreenIsShown() }
     }
 
     /**
-     * Types [pin] and presses Enter. In a text field, Enter is pressed only
-     * when the field holds as many characters as the PIN. Otherwise the
-     * field is emptied and the PIN typed again, [TYPE_TRIES] times at most.
-     * Returns null once Enter was pressed, or why it was not.
+     * Types [pin] and presses Enter, once the PIN screen is ready. In a
+     * text field, which is empty then, Enter is pressed only when the field
+     * holds as many characters as the PIN. Otherwise the field is emptied
+     * and the PIN typed again, [TYPE_TRIES] times at most. A field that
+     * cannot be emptied stops it: a new PIN after what is left could reach
+     * the right length with the wrong digits. Returns null once Enter was
+     * pressed, or why it was not.
      */
     private fun typePin(pin: String): String? {
-        val hasField = pinField() != null
-        var held: Int? = null
-        repeat(if (hasField) TYPE_TRIES else 1) {
+        if (pinField() == null) {
             TestDevice.shell("input text $pin")
-            if (!hasField || TestDevice.waitUntil(TYPE_TIMEOUT_MILLIS) { pinFieldLength() == pin.length }) {
+            TestDevice.shell("input keyevent KEYCODE_ENTER")
+            return null
+        }
+        repeat(TYPE_TRIES) {
+            TestDevice.shell("input text $pin")
+            if (TestDevice.waitUntil(TYPE_TIMEOUT_MILLIS) { pinFieldLength() == pin.length }) {
                 TestDevice.shell("input keyevent KEYCODE_ENTER")
                 return null
             }
-            held = pinFieldLength()
-            clearPinField(pin)
+            val held = pinFieldLength()
+            if (!clearPinField(pin)) {
+                return "Enter was not pressed: the PIN field held $held characters, not ${pin.length}, and could not be emptied"
+            }
         }
-        return "Enter was not pressed: after $TYPE_TRIES tries the PIN field held $held characters, not ${pin.length}"
+        return "Enter was not pressed: after $TYPE_TRIES tries the PIN field never held ${pin.length} characters"
     }
 
-    /** Empties the PIN field: the cursor goes to the end, and every character is deleted. */
-    private fun clearPinField(pin: String) {
+    /**
+     * Empties the PIN field: the cursor goes to the end, and every
+     * character is deleted. False if the field is not empty in time.
+     */
+    private fun clearPinField(pin: String): Boolean {
         val deletes = List((pinFieldLength() ?: 0) + pin.length) { "KEYCODE_DEL" }.joinToString(" ")
         TestDevice.shell("input keyevent KEYCODE_MOVE_END $deletes")
-        TestDevice.waitUntil(TYPE_TIMEOUT_MILLIS) { pinFieldLength() == 0 }
+        return TestDevice.waitUntil(TYPE_TIMEOUT_MILLIS) { pinFieldLength() == 0 }
     }
 
     /** Cancels a prompt that did not succeed, and waits until it has gone. */

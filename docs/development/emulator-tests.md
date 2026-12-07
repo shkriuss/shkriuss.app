@@ -121,13 +121,15 @@ How the tests reach what an app cannot:
   APK, shows Android's `BiometricPrompt` with the step's `CryptoObject`,
   waits until the PIN screen is in front, and types the PIN. The emulator
   has no fingerprint enrolled, so Android asks for the PIN at once.
-  - In a text field (Android 15), it types only once the field has the
-    focus and is empty. Keys typed earlier can be lost.
+  - It types nothing until the PIN screen is ready. In a text field
+    (Android 15), that is once the field has the focus and is empty. Keys
+    typed earlier can be lost.
   - It presses Enter only when the field holds as many characters as the
     PIN. Otherwise it empties the field and types again, three times at
-    most. So a wrong PIN is never tried.
-  - A prompt that got no answer is cancelled, so that it does not stay in
-    front of the next one.
+    most. If the field cannot be emptied, it stops. So a wrong PIN is
+    never tried.
+  - A prompt that did not succeed is cancelled, so that it does not stay
+    in front of the next one.
 
 ### What the tests showed
 
