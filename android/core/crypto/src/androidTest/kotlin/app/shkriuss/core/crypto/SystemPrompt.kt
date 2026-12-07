@@ -43,9 +43,11 @@ internal object SystemPrompt {
     /**
      * Shows the prompt for [cryptoObject], types the PIN of the screen
      * lock and returns when Android says the prompt succeeded. Fails the
-     * test if Android says anything else, or nothing. A prompt that did not
-     * succeed is cancelled, so that it does not stay in front of the next
-     * one.
+     * test if Android says anything else, or nothing. If the PIN is not
+     * typed or Enter is not pressed, Android's own answer is the reason
+     * given, when it came: it tells a fault from a slow emulator. A prompt
+     * that did not succeed is cancelled, so that it does not stay in front
+     * of the next one.
      */
     fun answer(cryptoObject: BiometricPrompt.CryptoObject) {
         val pin = ScreenLock.currentPin
@@ -55,11 +57,11 @@ internal object SystemPrompt {
         val answers = LinkedBlockingQueue<String>()
         val cancel = CancellationSignal()
         TestDevice.instrumentation.runOnMainSync { show(screen, cryptoObject, cancel, answers) }
-        val pinScreenReady = TestDevice.waitUntil(PIN_SCREEN_TIMEOUT_MILLIS) { pinScreenIsReady() }
-        val answer = if (!pinScreenReady) {
+        val pinScreenReady = TestDevice.waitUntil(PIN_SCREEN_TIMEOUT_MILLIS) { answers.isNotEmpty() || pinScreenIsReady() }
+        val answer = answers.poll() ?: if (!pinScreenReady) {
             "nothing typed: no PIN screen was ready. Window in front: ${windowInFront()}"
         } else {
-            typePin(pin)
+            typePin(pin)?.let { answers.poll() ?: it }
                 ?: answers.poll(ANSWER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 ?: "no answer. Window in front: ${windowInFront()}"
         }
@@ -74,11 +76,14 @@ internal object SystemPrompt {
      * holds as many characters as the PIN. Otherwise the field is emptied
      * and the PIN typed again, [TYPE_TRIES] times at most. A field that
      * cannot be emptied stops it: a new PIN after what is left could reach
-     * the right length with the wrong digits. Returns null once Enter was
+     * the right length with the wrong digits. With no text field, only a
+     * number pad in front gets the PIN: a field missed in one read of the
+     * window must not get it unchecked. Returns null once Enter was
      * pressed, or why it was not.
      */
     private fun typePin(pin: String): String? {
         if (pinField() == null) {
+            if (!pinPadIsShown()) return "nothing typed: no PIN field and no number pad in front. Window in front: ${windowInFront()}"
             TestDevice.shell("input text $pin")
             TestDevice.shell("input keyevent KEYCODE_ENTER")
             return null
@@ -155,8 +160,13 @@ internal object SystemPrompt {
      */
     private fun pinScreenIsShown(): Boolean {
         val nodes = systemNodes() ?: return false
-        return nodes.any { it.isEditable || it.isPassword } || nodes.count { it.className?.toString() == BUTTON } >= PIN_PAD_BUTTONS
+        return nodes.any { it.isEditable || it.isPassword } || isPinPad(nodes)
     }
+
+    /** True while the window in front is Android 17's number pad. */
+    private fun pinPadIsShown(): Boolean = systemNodes()?.let(::isPinPad) ?: false
+
+    private fun isPinPad(nodes: List<AccessibilityNodeInfo>): Boolean = nodes.count { it.className?.toString() == BUTTON } >= PIN_PAD_BUTTONS
 
     /**
      * True once the PIN screen is in front and can take the PIN. A text

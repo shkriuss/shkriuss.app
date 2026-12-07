@@ -123,11 +123,14 @@ How the tests reach what an app cannot:
   has no fingerprint enrolled, so Android asks for the PIN at once.
   - It types nothing until the PIN screen is ready. In a text field
     (Android 15), that is once the field has the focus and is empty. Keys
-    typed earlier can be lost.
+    typed earlier can be lost. With no field, it types only when a number
+    pad (Android 17) is in front.
   - It presses Enter only when the field holds as many characters as the
     PIN. Otherwise it empties the field and types again, three times at
     most. If the field cannot be emptied, it stops. So a wrong PIN is
     never tried.
+  - When it types nothing or does not press Enter, the test fails with
+    Android's own answer, if one came, and otherwise with the reason.
   - A prompt that did not succeed is cancelled, so that it does not stay
     in front of the next one.
 
