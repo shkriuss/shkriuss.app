@@ -1228,6 +1228,28 @@ class JoinViewModelTest {
     }
 
     @Test
+    fun aScreenMadeWhileTheCancelOfBackGoesSaysWhenItCouldNotBeSaved() {
+        val queued = ArrayDeque<Runnable>()
+        val store = ViewModelStore()
+        val model = heldModel(store, queued)
+        model.toHowQueued(queued)
+        assertTrue(model.back())
+        // Back to step 1: the cancel waits on the work thread, Sync is closed and opened again, and the cancel cannot save.
+        assertTrue(model.back())
+        store.clear()
+        val again = model()
+        sync.idle()
+        assertTrue("Join a server waits", again.screen.busy)
+        sync.preferences.failWrites = true
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(JoinStep.START, again.screen.step)
+        assertEquals(JoinLine.NotSaved, again.screen.line)
+        assertFalse(again.screen.busy)
+        assertEquals(Stage.JOINING, sync.store.now().stage)
+    }
+
+    @Test
     fun backToStep1SaysWhenTheCancelCouldNotBeSaved() {
         val model = model()
         model.toHow()

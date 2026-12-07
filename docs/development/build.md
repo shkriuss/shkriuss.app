@@ -981,7 +981,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 378 tests. They use real keys
+- `feature/sync` has 16 test classes with 379 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -1113,7 +1113,8 @@ second build must write the same mapping file, or the release stops. See
     - Back. It cancels the join at step 1, also while `info` is on its
       way and when Sync is left at once. Step 1 waits for that cancel,
       also on a screen made meanwhile, and keeps nothing of the join it
-      left. A cancel that could not be saved says so.
+      left. A cancel that could not be saved says so, also on a screen
+      made meanwhile.
     - Back does nothing while a step's work goes, as at steps 3, 5 and
       6, or while a data app is asked.
     - A new address, or a closed server, leaves nothing of the join
