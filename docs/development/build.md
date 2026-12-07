@@ -1208,7 +1208,8 @@ second build must write the same mapping file, or the release stops. See
       a turn of the screen, unless the user had left Sync before it, and
       while a window of the system takes the focus for a moment. The clip
       of another app stays.
-    - Back does nothing while a step waits for its answer. Step 3 after
+    - Back does nothing while a step waits for its answer, also while
+      step 1 waits for **Join again** to delete the keys. Step 3 after
       a restart asks the server again. Lines are read politely, and each
       **Done** names its address.
     - The questions and dialogs that go when the phone stops: Close,

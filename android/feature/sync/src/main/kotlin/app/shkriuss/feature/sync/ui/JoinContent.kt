@@ -53,8 +53,9 @@ import app.shkriuss.feature.sync.ServerAddress
 @Composable
 internal fun JoinContent(model: JoinViewModel, format: SyncFormat, sign: (DeviceJoinRequest) -> Unit) {
     val screen by model.state.collectAsState()
-    // Back from step 1 leaves the app. While a step's work goes, Back does nothing, and the step stays.
-    BackHandler(enabled = screen.step != JoinStep.START) { model.back() }
+    // Back from step 1 leaves the app. While a step's work goes, Back does nothing, and the step stays:
+    // also step 1 while it waits for a cancel, as after Join again.
+    BackHandler(enabled = screen.step != JoinStep.START || screen.busy) { model.back() }
     // After `0A` for an older key, the same data app is asked again, by itself.
     LaunchedEffect(screen.askAgain) {
         val app = screen.askAgain ?: return@LaunchedEffect

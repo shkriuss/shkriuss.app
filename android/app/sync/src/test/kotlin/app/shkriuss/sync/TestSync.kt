@@ -48,6 +48,8 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 
@@ -194,6 +196,10 @@ class ScreenCouriers : Couriers {
 class CountingScheduler : Scheduler {
     var soon = 0
 
+    /** While set, [cancel] waits for it, at most 10 seconds: a test holds a forget between its state write and the deletion of the keys. */
+    @Volatile
+    var holdCancel: CountDownLatch? = null
+
     override fun schedulePeriodic() = Unit
 
     override fun runSoon(asked: Boolean): Boolean {
@@ -201,7 +207,9 @@ class CountingScheduler : Scheduler {
         return true
     }
 
-    override fun cancel() = Unit
+    override fun cancel() {
+        holdCancel?.await(10, TimeUnit.SECONDS)
+    }
 }
 
 /**

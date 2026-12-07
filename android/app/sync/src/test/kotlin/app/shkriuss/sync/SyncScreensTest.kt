@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
@@ -41,6 +42,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import java.time.Duration
+import java.util.concurrent.CountDownLatch
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
@@ -559,6 +561,29 @@ class SyncScreensTest {
         compose.waitForText(R.string.sync_join_intro)
         assertEquals(Stage.NOT_JOINED, test.store.now().stage)
         // Join a server waits until Join again has deleted the keys too.
+        compose.waitFor(hasText(words(R.string.sync_join_a_server)) and isEnabled())
+        compose.tap(R.string.sync_join_a_server)
+        compose.waitForText("sync.example.workers.dev")
+    }
+
+    @Test
+    fun whileJoinAgainDeletesTheKeysStep1WaitsAndBackDoesNothing() {
+        test.joined()
+        test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        start()
+        val hold = CountDownLatch(1)
+        test.scheduler.holdCancel = hold
+        try {
+            compose.tap(R.string.sync_join_again)
+            // The server's values are gone, so step 1 shows. The keys are not deleted yet: the step waits.
+            compose.waitFor(hasText(words(R.string.sync_join_a_server)) and isNotEnabled())
+            assertTrue("Sync takes the Back key, so it does not leave", onActivity { (it as androidx.activity.ComponentActivity).onBackPressedDispatcher.hasEnabledCallbacks() })
+            Espresso.pressBackUnconditionally()
+            compose.waitForIdle()
+            assertEquals(Lifecycle.State.RESUMED, scenario!!.state)
+        } finally {
+            hold.countDown()
+        }
         compose.waitFor(hasText(words(R.string.sync_join_a_server)) and isEnabled())
         compose.tap(R.string.sync_join_a_server)
         compose.waitForText("sync.example.workers.dev")
