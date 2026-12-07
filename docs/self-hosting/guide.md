@@ -324,11 +324,12 @@ again.
 1. In the Cloudflare dashboard, open **Manage account**, then **Account
    API tokens**, and delete the token of your server. From then on,
    nobody can deploy with it.
-2. Stop your server at once: open `shkriuss-sync` in the dashboard,
-   then **Settings**, **Domains & Routes**, and turn off the
-   `workers.dev` address
-   ([When the deploy fails](#when-the-deploy-fails)). A server that the
-   old token put in place stops answering your phones.
+2. Delete your server's Worker at once: in the dashboard, open
+   **Workers & Pages**, then `shkriuss-sync`, **Settings**, and delete
+   the Worker. Turning off its address is not enough: a Worker that the
+   old token put in place can also run on a schedule, or answer at
+   other addresses. Your phones then cannot reach the server, and say
+   so.
 3. In your fork, open **Settings**, then **Environments**, then
    `cloudflare`. Under **Environment secrets**, delete
    `CLOUDFLARE_SYNC_API_TOKEN`. Then no workflow of your fork has a
@@ -350,9 +351,9 @@ again.
    [Install with Obtainium](../user/install.md#updates) says.
 8. Move to a new server, as for a server that someone else took:
    [Move to another server](#move-to-another-server), from step 2.
-   There you clear Sync on every phone, delete the old server, and
-   deploy a new one with a new token and a new database. Your phones
-   keep everything, and the new server fills from them.
+   There you clear Sync on every phone, delete the rest of the old
+   server, and deploy a new one with a new token and a new database.
+   Your phones keep everything, and the new server fills from them.
 9. If your Cloudflare account stores anything else, such as another
    database or bucket, check it. The attacker's server could have read,
    changed or deleted it. Restore it from your own copies where you
