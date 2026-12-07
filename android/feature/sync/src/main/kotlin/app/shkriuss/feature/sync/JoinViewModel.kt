@@ -267,11 +267,12 @@ class JoinViewModel(
         open(now, now)
     }
 
+    /** Step 1 opens anew. During [joinAgain] it stays busy until the keys are deleted too, and [joinAgain] then opens it again. */
     private fun restart() {
         moves++
         forgetTheJoin()
         asking = null
-        screen.value = JoinScreen(address = fillIn, deleteSetupCode = store.now().deleteSetupCode)
+        screen.value = JoinScreen(address = fillIn, busy = joiningAgain, deleteSetupCode = store.now().deleteSetupCode)
     }
 
     /**

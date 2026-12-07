@@ -1105,8 +1105,17 @@ class JoinViewModelTest {
         model.start()
         assertEquals(JoinStep.START, model.screen.step)
 
+        // The cancel has written the state, so step 1 shows, and still deletes the keys: Join a server still does nothing.
+        var during: JoinScreen? = null
+        sync.scheduler.onCancel = {
+            sync.idle()
+            model.start()
+            during = model.screen
+        }
         while (queued.isNotEmpty()) queued.removeFirst().run()
         sync.idle()
+        assertEquals(JoinStep.START, during?.step)
+        assertTrue(during!!.busy)
         assertFalse(model.screen.busy)
         model.start()
         assertEquals(JoinStep.ADDRESS, model.screen.step)
