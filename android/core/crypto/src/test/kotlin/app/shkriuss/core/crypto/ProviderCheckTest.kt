@@ -1,10 +1,11 @@
 package app.shkriuss.core.crypto
 
+import java.io.ByteArrayInputStream
 import java.security.Provider
 import java.security.Security
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
@@ -33,7 +34,12 @@ class ProviderCheckTest {
         val app = TestApp(temporary.newFolder())
         val crypto = app.open()
         val key = TestKeys.vectorRecoveryKey()
-        val words = key.words().joinToString(" ")
+        val wordList = key.words()
+        val words = wordList.joinToString(" ")
+        val notInTheList = (listOf("notaword") + wordList.drop(1)).joinToString(" ")
+        val notTogether = (wordList.dropLast(1) + wrongChecksum(wordList.last())).joinToString(" ")
+        assertTrue(RecoveryWords.parse(notInTheList) is RecoveryWordsResult.WordNotInList)
+        assertTrue(RecoveryWords.parse(notTogether) is RecoveryWordsResult.DoNotBelongTogether)
         crypto.setup.storeDerivedKeys(key)
         val fileKey = crypto.files.newFileKey()
         val id = "00112233-4455-4677-8899-aabbccddeeff"
@@ -50,6 +56,12 @@ class ProviderCheckTest {
             "read a backup's key ID" to { crypto.backups.keyId() },
             "create a recovery key" to { crypto.setup.createRecoveryKey() },
             "read the words" to { RecoveryWords.parse(words) },
+            "read a word that is not in the list" to { RecoveryWords.parse(notInTheList) },
+            "read words that do not belong together" to { RecoveryWords.parse(notTogether) },
+            "show the words" to { key.words() },
+            "check words at their positions" to { key.hasWordsAt(mapOf(1 to wordList.first())) },
+            "hash a stream" to { StreamHash.of(ByteArrayInputStream(ByteArray(4))) },
+            "name a device" to { DeviceId.ofPublicKey(ByteArray(P256.PUBLIC_KEY_BYTES)) },
             "store derived keys" to { crypto.setup.storeDerivedKeys(key) },
             "read the app lock state" to { crypto.appLock.state() },
             "read the status" to { crypto.status() },
@@ -67,16 +79,21 @@ class ProviderCheckTest {
 
     @Test
     fun withoutTheProviderEverythingWorksAgain() {
+        val words = TestKeys.vectorRecoveryKey().words().joinToString(" ")
         Security.addProvider(FakePlayServicesProvider())
         try {
-            RecoveryWords.parse(TestKeys.vectorRecoveryKey().words().joinToString(" "))
+            RecoveryWords.parse(words)
             fail("worked next to a Play services provider")
         } catch (_: PlayServicesProviderException) {
             // Refused.
         }
         Security.removeProvider("GmsCore_OpenSSL")
 
-        assertNotNull(TestKeys.vectorRecoveryKey().words())
-        assertEquals("b19d376f", TestKeys.vectorRecoveryKey().keyId.toString())
+        val accepted = RecoveryWords.parse(words) as RecoveryWordsResult.Accepted
+        assertEquals("b19d376f", accepted.recoveryKey.keyId.toString())
+        assertEquals(words, accepted.recoveryKey.words().joinToString(" "))
     }
+
+    /** The word next to [last] in the list: the same first three bits, so only the checksum is wrong. */
+    private fun wrongChecksum(last: String): String = RecoveryWords.list[RecoveryWords.list.indexOf(last) xor 1]
 }

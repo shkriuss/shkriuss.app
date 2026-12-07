@@ -67,6 +67,7 @@ class DeviceId private constructor(private val bytes: ByteArray) {
 
         /** The device ID of the 65-byte public key [publicKey]. Throws [IllegalArgumentException] for any other length. */
         fun ofPublicKey(publicKey: ByteArray): DeviceId {
+            TinkSetup.ready()
             require(publicKey.size == P256.PUBLIC_KEY_BYTES) { "A public key is 65 bytes" }
             return DeviceId(MessageDigest.getInstance("SHA-256").digest(publicKey).copyOf(BYTES))
         }

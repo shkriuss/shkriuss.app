@@ -319,15 +319,18 @@ class SyncKeysTest {
 
     @Test
     fun aSetupCodeIs26CharactersOfTheCodeAlphabet() {
+        // The alphabet as sync-protocol.md, "Setup code", gives it, not the generator's own constant: the letters A to Z
+        // without I and O, and the digits 2 to 9.
+        val protocol = (('A'..'Z') - setOf('I', 'O') + ('2'..'9')).toSet()
+        assertEquals(32, protocol.size)
         val codes = (1..200).map { sync().newSetupCode() }
         codes.forEach { code ->
             assertEquals(26, code.length)
-            assertTrue(code.all { it in SyncKeys.CODE_ALPHABET })
+            assertTrue(code, code.all { it in protocol })
         }
         assertEquals(200, codes.toSet().size)
-        assertEquals("every letter and digit comes up", SyncKeys.CODE_ALPHABET.toSet(), codes.joinToString("").toSet())
+        assertEquals("every letter and digit comes up", protocol, codes.joinToString("").toSet())
         assertEquals(32, SyncKeys.CODE_ALPHABET.length)
-        assertFalse(SyncKeys.CODE_ALPHABET.any { it == 'I' || it == 'O' || it == '0' || it == '1' })
     }
 
     @Test
