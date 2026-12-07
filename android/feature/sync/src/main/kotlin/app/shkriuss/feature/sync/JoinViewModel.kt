@@ -242,7 +242,7 @@ class JoinViewModel(
         }
     }
 
-    /** The step the stored state [now] says, as "Stopped between two writes" asks. */
+    /** The step the stored state [now] says, as "Stopped between two writes" asks. Step 1 is busy while [joinAgain] runs. */
     private fun opening(now: SyncState): JoinScreen {
         val base = JoinScreen(deleteSetupCode = now.deleteSetupCode)
         val shown = now.address?.let(ServerAddress::shown).orEmpty()
@@ -257,7 +257,7 @@ class JoinViewModel(
                 }
             }
             Stage.ENROL_SENT -> base.copy(step = JoinStep.JOINING, address = shown, busy = true, canGoBack = false)
-            else -> base.copy(address = fillIn)
+            else -> base.copy(address = fillIn, busy = joiningAgain)
         }
     }
 
