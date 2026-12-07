@@ -77,16 +77,15 @@ internal object ScreenLock {
      * Turns the screen on, waits until the lock screen's PIN view is ready,
      * and types the PIN as [PinScreen] says. The view takes keys only while
      * it has the focus and is enabled, and Enter is pressed only once it
-     * holds as many dots as the PIN. The lock screen never gets the PIN
-     * unchecked.
+     * holds as many dots as the PIN.
      */
     fun unlockPhone() {
         TestDevice.shell("input keyevent KEYCODE_WAKEUP")
         TestDevice.shell("wm dismiss-keyguard")
-        val ready = TestDevice.waitUntil(PIN_SCREEN_TIMEOUT_MILLIS) { !keyguard.isDeviceLocked || PinScreen.isReady(lockScreen = true) }
+        val ready = TestDevice.waitUntil(PIN_SCREEN_TIMEOUT_MILLIS) { !keyguard.isDeviceLocked || PinScreen.isReady() }
         if (keyguard.isDeviceLocked) {
             if (!ready) fail("Nothing typed: no PIN view of the lock screen was ready. Window in front: ${PinScreen.windowInFront()}")
-            PinScreen.type(currentPin, lockScreen = true)?.let { fail("The lock screen: $it") }
+            PinScreen.type(currentPin)?.let { fail("The lock screen: $it") }
         }
         assertTrue("The emulator did not unlock", TestDevice.waitUntil(TIMEOUT_MILLIS) { !keyguard.isDeviceLocked })
     }

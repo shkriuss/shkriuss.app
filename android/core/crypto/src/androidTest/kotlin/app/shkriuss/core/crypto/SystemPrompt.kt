@@ -20,7 +20,7 @@ import org.junit.Assert.assertTrue
  *
  * The PIN is typed as [PinScreen] says. Android 15 asks for it in a text
  * field, which a keyboard app serves: keys typed before the field has the
- * focus can be lost.
+ * focus can be lost. Android 17 asks for it on a number pad.
  */
 internal object SystemPrompt {
     private const val SUCCEEDED = "succeeded"
@@ -50,11 +50,11 @@ internal object SystemPrompt {
         val answers = LinkedBlockingQueue<String>()
         val cancel = CancellationSignal()
         TestDevice.instrumentation.runOnMainSync { show(screen, cryptoObject, cancel, answers) }
-        val pinScreenReady = TestDevice.waitUntil(PIN_SCREEN_TIMEOUT_MILLIS) { answers.isNotEmpty() || PinScreen.isReady(lockScreen = false) }
+        val pinScreenReady = TestDevice.waitUntil(PIN_SCREEN_TIMEOUT_MILLIS) { answers.isNotEmpty() || PinScreen.isReady() }
         val answer = answers.poll() ?: if (!pinScreenReady) {
             "nothing typed: no PIN screen was ready. Window in front: ${PinScreen.windowInFront()}"
         } else {
-            PinScreen.type(pin, lockScreen = false)?.let { answers.poll() ?: it }
+            PinScreen.type(pin)?.let { answers.poll() ?: it }
                 ?: answers.poll(ANSWER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 ?: "no answer. Window in front: ${PinScreen.windowInFront()}"
         }

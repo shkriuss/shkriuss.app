@@ -118,10 +118,8 @@ How the tests reach what an app cannot:
 - **Locking and unlocking the emulator.** A key press turns the screen
   off. To unlock, the test wakes the screen, waits until the lock screen's
   PIN view is ready, and types the PIN as for the system prompt below.
-  - Android 17 marks that view as a password, not as editable. On the
-    lock screen it counts as the PIN field all the same.
-  - The lock screen always needs a field. It never gets the PIN on a
-    number pad alone, so the dots are always counted there.
+  - Android 17 marks that view as a password, not as editable. It counts
+    as the PIN field all the same, and its dots are counted.
 - **The system prompt.** `SystemPrompt` opens an empty screen of the test
   APK, shows Android's `BiometricPrompt` with the step's `CryptoObject`,
   waits until the PIN screen is in front, and types the PIN with
@@ -132,10 +130,12 @@ How the tests reach what an app cannot:
     keys only to the view with the focus, so keys typed earlier are lost.
     With no field, it types only when a number pad (Android 17) of ten
     buttons is in front.
-  - It presses Enter only when the field holds as many characters as the
-    PIN. Otherwise it empties the field and types again, three times at
-    most. If the field cannot be emptied, it stops. So a wrong PIN is
-    never tried.
+  - It presses Enter only when the screen counts as many digits as the
+    PIN. A field counts its dots. A number pad shows no dots to the test,
+    but for each digit added or deleted it sends an accessibility event
+    with the count, which the test reads. Otherwise it deletes what was
+    typed and types again, three times at most. If what was typed cannot
+    be deleted, it stops. So a wrong PIN is never tried.
   - When it types nothing or does not press Enter, the test fails with
     Android's own answer, if one came, and otherwise with the reason.
   - A prompt that did not succeed is cancelled, so that it does not stay
@@ -218,9 +218,10 @@ the Keystore.
      A later revision may fix it. The tests can stay as they are.
 4. **Android 17's system prompt asks for the PIN on a number pad**, not
    in a text field. `PinScreen` waits for either before it types. The
-   pad has ten buttons, and the count of typed digits cannot be checked
-   there. Android 17's lock screen has a number pad too, but also a PIN
-   view marked as a password, which `PinScreen` reads as the field.
+   pad has ten buttons, and its dots are not in what the test can read.
+   So the test counts the digits from the pad's accessibility events.
+   Android 17's lock screen has a number pad too, but also a PIN view
+   marked as a password, which `PinScreen` reads as the field.
 
 ## The tests of `core/notify`
 
