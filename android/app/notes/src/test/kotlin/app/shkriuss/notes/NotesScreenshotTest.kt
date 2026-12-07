@@ -223,8 +223,9 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         openNote("Trip")
         compose.runAction(rowMatcher("plan.pdf"), words(R.string.notes_remove))
         compose.waitForText(words(R.string.notes_file_removed))
-        // The message can show before the file leaves the list.
+        // The message can show before the file leaves the note's files, and before the row of the note in the list stops counting it.
         compose.waitForGone(rowMatcher("plan.pdf"))
+        compose.waitForGone(hasText(oneFile(), substring = true))
         captureWindows("FileRemovedSnackbar")
     }
 
@@ -1187,6 +1188,11 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         fun configs(): List<ScreenshotConfig> = ScreenshotConfig.all()
     }
 }
+
+/** "1 file", as the row of a note with one file counts it. */
+private fun oneFile(): String =
+    androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        .resources.getQuantityString(R.plurals.notes_file_count, 1, "1")
 
 /** "A note has at most 100,000 characters." */
 private fun androidx.compose.ui.test.junit4.ComposeTestRule.textTooLong(): String =
