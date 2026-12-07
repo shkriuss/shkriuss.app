@@ -200,11 +200,14 @@ and refuses `core/testing` outside its tests. Both are in
 Compiler warnings are errors in every module and in `build-logic` itself.
 KSP's warnings, which include Room's, are errors too.
 
-KSP runs inside the Gradle daemon. When the KSP tasks of several modules
-run at once, one of them can write no files. That module's tests then
-stop at "`NotesDatabase_Impl` does not exist", or the name of another
-database. So the Room plugin lets one KSP task of the whole build run at
-a time, through a shared Gradle build service with one place.
+KSP runs inside the Gradle daemon. Now and then a module's KSP task
+writes no files, and that module's tests then stop at
+"`NotesDatabase_Impl` does not exist", or the name of another database.
+The likely cause is the KSP tasks of several modules running at once. It
+was seen that way, but never made to happen on demand. So the Room
+plugin lets one KSP task of the whole build run at a time, through a
+shared Gradle build service with one place. If the fault shows again
+with this limit, running KSP at once is not its cause.
 `KspOneAtATimeTest` in `build-logic` shows that the KSP tasks of every
 module share that place, and that other tasks do not take it. It also
 applies the real plugins to a sample module, with Gradle TestKit, and

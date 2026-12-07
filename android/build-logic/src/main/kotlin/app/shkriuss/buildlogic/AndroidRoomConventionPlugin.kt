@@ -138,9 +138,10 @@ class AndroidRoomConventionPlugin : Plugin<Project> {
 
 /**
  * Lets one KSP task of the whole build run at a time. KSP runs inside the
- * Gradle daemon. When the KSP tasks of several modules run at once, one
- * of them can write no files, and the module's tests then stop at
- * "_Impl does not exist" (docs/development/build.md, "Convention plugins").
+ * Gradle daemon. Now and then a module's KSP task writes no files, and
+ * the module's tests then stop at "_Impl does not exist". KSP tasks of
+ * several modules at once are the likely cause, never shown on demand
+ * (docs/development/build.md, "Convention plugins").
  */
 internal fun Project.limitKspAtOnce() {
     val slot = gradle.sharedServices.registerIfAbsent(KSP_SERVICE, KspRuns::class.java) {
