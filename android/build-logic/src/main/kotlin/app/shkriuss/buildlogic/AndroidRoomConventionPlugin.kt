@@ -9,6 +9,8 @@ import com.google.devtools.ksp.gradle.KspExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.file.DuplicatesStrategy
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
 import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.compile.JavaCompile
 import org.gradle.kotlin.dsl.configure
@@ -24,7 +26,8 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
  * unit-test plugin.
  *
  * - Room's compiler runs through KSP. Its warnings are errors, like the
- *   Kotlin compiler's.
+ *   Kotlin compiler's. One KSP task of the whole build runs at a time
+ *   ([limitKspAtOnce]).
  * - The schema of every database version is committed in the module's
  *   `schemas/` folder. `checkRoomSchemas`, part of `check`, fails when the
  *   code produces a schema that is not committed as it is
@@ -48,6 +51,7 @@ class AndroidRoomConventionPlugin : Plugin<Project> {
             extensions.configure<KspExtension> {
                 allWarningsAsErrors = true
             }
+            limitKspAtOnce()
 
             registerSchemaTasks()
             registerDaoRulesCheck()
@@ -131,3 +135,22 @@ class AndroidRoomConventionPlugin : Plugin<Project> {
         const val ROOM_COPY_TASK = "copyRoomSchemas"
     }
 }
+
+/**
+ * Lets one KSP task of the whole build run at a time. KSP runs inside the
+ * Gradle daemon. When the KSP tasks of several modules run at once, one
+ * of them can write no files, and the module's tests then stop at
+ * "_Impl does not exist" (docs/development/build.md, "Convention plugins").
+ */
+internal fun Project.limitKspAtOnce() {
+    val slot = gradle.sharedServices.registerIfAbsent(KSP_SERVICE, KspRuns::class.java) {
+        maxParallelUsages.set(1)
+    }
+    tasks.withType<KspAATask>().configureEach { usesService(slot) }
+}
+
+/** The name of the build service whose one place the KSP tasks share. */
+internal const val KSP_SERVICE = "kspOneAtATime"
+
+/** The place of [limitKspAtOnce]. It holds nothing: Gradle counts its users. */
+internal abstract class KspRuns : BuildService<BuildServiceParameters.None>
