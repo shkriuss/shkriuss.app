@@ -116,18 +116,22 @@ How the tests reach what an app cannot:
 - **The screen lock.** `ScreenLock` runs Android's `locksettings` command
   as the shell user. The lock is a PIN.
 - **Locking and unlocking the emulator.** A key press turns the screen
-  off. To unlock, the test wakes the screen, waits until the lock screen
-  asks for the PIN, and types it as for the system prompt below. Its
-  field needs no focus: it takes the keys with no keyboard app.
+  off. To unlock, the test wakes the screen, waits until the lock screen's
+  PIN view is ready, and types the PIN as for the system prompt below.
+  - Android 17 marks that view as a password, not as editable. On the
+    lock screen it counts as the PIN field all the same.
+  - The lock screen always needs a field. It never gets the PIN on a
+    number pad alone, so the dots are always counted there.
 - **The system prompt.** `SystemPrompt` opens an empty screen of the test
   APK, shows Android's `BiometricPrompt` with the step's `CryptoObject`,
   waits until the PIN screen is in front, and types the PIN with
   `PinScreen`. The emulator has no fingerprint enrolled, so Android asks
   for the PIN at once.
-  - It types nothing until the PIN screen is ready. In a text field
-    (Android 15), that is once the field has the focus and is empty. Keys
-    typed earlier can be lost. With no field, it types only when a number
-    pad (Android 17) is in front: ten buttons, or a key for each digit.
+  - It types nothing until the PIN screen is ready. In a field, that is
+    once the field has the focus, is enabled and is empty. Android gives
+    keys only to the view with the focus, so keys typed earlier are lost.
+    With no field, it types only when a number pad (Android 17) of ten
+    buttons is in front.
   - It presses Enter only when the field holds as many characters as the
     PIN. Otherwise it empties the field and types again, three times at
     most. If the field cannot be emptied, it stops. So a wrong PIN is
@@ -212,10 +216,11 @@ the Keystore.
    - It is a fault of the emulator image, revision 6 of
      `system-images;android-37.0;default;x86_64`, with emulator 37.2.13.
      A later revision may fix it. The tests can stay as they are.
-4. **Android 17 asks for the PIN on a number pad**, not in a text
-   field. `PinScreen` waits for either before it types. The prompt's pad
-   has ten buttons. The lock screen's keys are not buttons, so a key
-   that shows each digit also makes a pad.
+4. **Android 17's system prompt asks for the PIN on a number pad**, not
+   in a text field. `PinScreen` waits for either before it types. The
+   pad has ten buttons, and the count of typed digits cannot be checked
+   there. Android 17's lock screen has a number pad too, but also a PIN
+   view marked as a password, which `PinScreen` reads as the field.
 
 ## The tests of `core/notify`
 

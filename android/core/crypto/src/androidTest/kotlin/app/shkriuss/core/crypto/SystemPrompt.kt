@@ -50,11 +50,11 @@ internal object SystemPrompt {
         val answers = LinkedBlockingQueue<String>()
         val cancel = CancellationSignal()
         TestDevice.instrumentation.runOnMainSync { show(screen, cryptoObject, cancel, answers) }
-        val pinScreenReady = TestDevice.waitUntil(PIN_SCREEN_TIMEOUT_MILLIS) { answers.isNotEmpty() || PinScreen.isReady(needsFocus = true) }
+        val pinScreenReady = TestDevice.waitUntil(PIN_SCREEN_TIMEOUT_MILLIS) { answers.isNotEmpty() || PinScreen.isReady(lockScreen = false) }
         val answer = answers.poll() ?: if (!pinScreenReady) {
             "nothing typed: no PIN screen was ready. Window in front: ${PinScreen.windowInFront()}"
         } else {
-            PinScreen.type(pin)?.let { answers.poll() ?: it }
+            PinScreen.type(pin, lockScreen = false)?.let { answers.poll() ?: it }
                 ?: answers.poll(ANSWER_TIMEOUT_SECONDS, TimeUnit.SECONDS)
                 ?: "no answer. Window in front: ${PinScreen.windowInFront()}"
         }
