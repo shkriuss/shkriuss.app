@@ -711,26 +711,30 @@ What a takeover can do:
    store of the user's Cloudflare account whose name or ID the attacker
    knows. Cloudflare needs no permission on a resource to bind it
    ([Bindings](https://developers.cloudflare.com/workers/authorization/#bindings)).
-   The token keeps working after `main` is repaired, until the user
-   deletes it. After an advisory, the
+   The server it deploys can also write into the server's database,
+   for example a device of the attacker's, which the server accepts
+   after any later deploy. The token keeps working after `main` is
+   repaired, until the user deletes it. After an advisory, the
    [self-hosting guide](../self-hosting/guide.md#after-a-takeover) has
    the user delete the old token and its secret, turn off the server's
    `workers.dev` address, bring the repaired `main` into the fork,
-   cancel every run that has not finished, and only then add a new
-   token and deploy. So the changed workflow never sees the new token,
-   and the last deploy is the user's.
+   cancel every run that has not finished, and only then move to a new
+   server, with a new token and a new database. So the changed workflow
+   never sees the new token, and nothing that its server wrote stays in
+   use.
 8. **Keep the Cloudflare tokens.** A changed workflow on `main` can also
    copy the secrets of shkriuss.app's own `cloudflare` environment: the
    hub site's token and the owner's sync token. With them it can change
    the hub site and the owner's sync server after `main` is repaired,
    without the site's checks. After a takeover, once `main` is
    repaired, the owner deletes the old tokens, turns off the sync
-   server's `workers.dev` address, cancels every run that has not
-   finished, makes new tokens
-   ([site.md](../development/site.md#3-the-token),
-   [the self-hosting guide](../self-hosting/guide.md#6-the-token)),
-   replaces both secrets, and only then deploys the site and the sync
-   server again.
+   server's `workers.dev` address, and cancels every run that has not
+   finished. Only then does the owner make a new site token
+   ([site.md](../development/site.md#3-the-token)), replace its secret
+   and deploy the site again. The sync server moves to a new one, as
+   for a server that someone else took
+   ([the self-hosting guide](../self-hosting/guide.md#move-to-another-server)),
+   because its database may hold what the attacker's server wrote.
 
 What limits it, and no more than this:
 

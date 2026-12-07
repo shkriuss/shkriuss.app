@@ -303,7 +303,8 @@ stores, such as another database or bucket, if the attacker knows its
 name or ID. The attacker could keep using the token after shkriuss.app
 is repaired.
 [After a takeover](#after-a-takeover) ends that: the old token goes
-before your fork is repaired, and a new one comes only after.
+before your fork is repaired, and a new server with a new token comes
+only after.
 
 The server moves its tables forward by itself, on its first request
 after the deploy. An older version that finds tables of a newer one
@@ -314,7 +315,11 @@ update.
 
 Your fork may still hold the changed workflow, and whoever changed it
 may hold your token. So the old token goes first, then your fork is
-repaired, and only then does a new token come in.
+repaired, and only then does a new token come in. Your server's
+database may also hold what the attacker's server wrote into it, such
+as a device of its own, which your server would accept after a new
+deploy. So you move to a new server instead of deploying the old one
+again.
 
 1. In the Cloudflare dashboard, open **Manage account**, then **Account
    API tokens**, and delete the token of your server. From then on,
@@ -323,8 +328,7 @@ repaired, and only then does a new token come in.
    then **Settings**, **Domains & Routes**, and turn off the
    `workers.dev` address
    ([When the deploy fails](#when-the-deploy-fails)). A server that the
-   old token put in place stops answering your phones. Your deploy in
-   step 8 turns the address on again.
+   old token put in place stops answering your phones.
 3. In your fork, open **Settings**, then **Environments**, then
    `cloudflare`. Under **Environment secrets**, delete
    `CLOUDFLARE_SYNC_API_TOKEN`. Then no workflow of your fork has a
@@ -342,14 +346,13 @@ repaired, and only then does a new token come in.
    workflow, and tap **Cancel workflow**. Wait until none is left. A run
    that the changed workflow started earlier reads the secret only when
    its job starts, so it could still read the new one.
-7. Make a new token ([The token](#6-the-token)) and add it as the
-   secret ([The environment](#7-the-environment), step 4).
-8. Open **Actions**, then **Backend**. Tap **Run workflow**, leave the
-   branch at `main` and tap **Run workflow**. Wait for **Deploy the
-   server** to finish. This deploy replaces any server that the old
-   token put in place.
-9. Then update the Sync app, as
+7. Update the Sync app on every phone, as
    [Install with Obtainium](../user/install.md#updates) says.
+8. Move to a new server, as for a server that someone else took:
+   [Move to another server](#move-to-another-server), from step 2.
+   There you clear Sync on every phone, delete the old server, and
+   deploy a new one with a new token and a new database. Your phones
+   keep everything, and the new server fills from them.
 
 ## What it costs
 
@@ -625,6 +628,7 @@ Limits of this version:
     or bucket, if the attacker knows its name or ID. Cloudflare needs
     no permission on a database or bucket to give a Worker access to it
     ([Bindings](https://developers.cloudflare.com/workers/authorization/#bindings)).
-    The token keeps working until you
-    delete it, and that server stays until your next deploy
-    ([After a takeover](#after-a-takeover)).
+    The token keeps working until you delete it. That server can also
+    write into your database, for example a device of its own, which
+    your server would accept after a new deploy. So after a takeover
+    you move to a new server ([After a takeover](#after-a-takeover)).
