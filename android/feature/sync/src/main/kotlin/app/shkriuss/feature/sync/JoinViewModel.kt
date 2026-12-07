@@ -8,7 +8,6 @@ import app.shkriuss.core.crypto.SignedJoin
 import app.shkriuss.core.security.SignDeviceAnswer
 import app.shkriuss.core.security.SigningApps
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -168,8 +167,11 @@ class JoinViewModel(
     /** Counts each move to another step: an answer that comes after a move changes nothing on the screen. */
     private var moves = 0L
 
-    /** The address that step 2 shows after **Join again**. */
+    /** The address that step 2 shows after **Join again** or Back to step 1. */
     private var fillIn = ""
+
+    /** A cancel of the join goes, [joinAgain] or Back to step 1: step 1 waits for it. Before `init`, which may set it. */
+    private var waitingForCancel = false
 
     /** The steps opened, once the checks at start ended. */
     private var opened = false
@@ -182,6 +184,8 @@ class JoinViewModel(
     private var waiting: Pair<String, SignDeviceAnswer>? = null
 
     init {
+        // A cancel that a screen left since asked for: step 1 waits for it here too.
+        services.joinCancel()?.let { waitFor(it) }
         val first = store.now()
         // Until the checks at start ended, a join shows where it was, and its buttons do nothing.
         screen.value = opening(first).let { if (first.stage == Stage.NOT_JOINED) it else it.copy(busy = true) }
@@ -213,6 +217,11 @@ class JoinViewModel(
     private fun open(seen: SyncState, now: SyncState) {
         moves++
         val atStart = services.takeEnrolAtStart()
+        // The join is being cancelled: what the start found of it is not shown.
+        if (waitingForCancel) {
+            screen.value = opening(now)
+            return
+        }
         // The checks at start may have ended before these steps were made: the join as they found it is the one opened.
         val first = if (seen.stage != Stage.ENROL_SENT && atStart != null) atStart.sent else seen
         if (first.stage == Stage.ENROL_SENT && now.stage == Stage.JOINED) {
@@ -242,9 +251,10 @@ class JoinViewModel(
         }
     }
 
-    /** The step the stored state [now] says, as "Stopped between two writes" asks. Step 1 is busy while [joinAgain] runs. */
+    /** The step the stored state [now] says, as "Stopped between two writes" asks. Step 1 while a cancel goes, busy. */
     private fun opening(now: SyncState): JoinScreen {
         val base = JoinScreen(deleteSetupCode = now.deleteSetupCode)
+        if (waitingForCancel) return base.copy(address = fillIn, busy = true)
         val shown = now.address?.let(ServerAddress::shown).orEmpty()
         return when (now.stage) {
             Stage.JOINING -> when (now.codeKind) {
@@ -257,7 +267,7 @@ class JoinViewModel(
                 }
             }
             Stage.ENROL_SENT -> base.copy(step = JoinStep.JOINING, address = shown, busy = true, canGoBack = false)
-            else -> base.copy(address = fillIn, busy = joiningAgain)
+            else -> base.copy(address = fillIn)
         }
     }
 
@@ -267,12 +277,32 @@ class JoinViewModel(
         open(now, now)
     }
 
-    /** Step 1 opens anew. During [joinAgain] it stays busy until the keys are deleted too, and [joinAgain] then opens it again. */
+    /** Step 1 opens anew. While a cancel goes it stays busy until the keys are deleted too, and [waitFor] then opens it again. */
     private fun restart() {
         moves++
         forgetTheJoin()
         asking = null
-        screen.value = JoinScreen(address = fillIn, busy = joiningAgain, deleteSetupCode = store.now().deleteSetupCode)
+        screen.value = JoinScreen(address = fillIn, busy = waitingForCancel, deleteSetupCode = store.now().deleteSetupCode)
+    }
+
+    /**
+     * Step 1 waits, busy, with the address of [cancel], until it has ended,
+     * also one that a screen left since asked for. Then it opens anew, or
+     * says Sync could not save. [onDone] gets whether it saved.
+     */
+    private fun waitFor(cancel: JoinCancel, onDone: (Boolean) -> Unit = {}) {
+        waitingForCancel = true
+        fillIn = cancel.address
+        restart()
+        viewModelScope.launch {
+            val saved = try {
+                cancel.done.await()
+            } finally {
+                waitingForCancel = false
+            }
+            if (saved) restart() else showLine(JoinLine.NotSaved)
+            onDone(saved)
+        }
     }
 
     /**
@@ -302,13 +332,11 @@ class JoinViewModel(
      * the main thread if the step did not move meanwhile. The step's line
      * goes, unless [keepLine].
      */
-    private fun <T> busyWith(call: () -> T, keepLine: Boolean = false, outlivesTheScreen: Boolean = false, then: (T) -> Unit) {
+    private fun <T> busyWith(call: () -> T, keepLine: Boolean = false, then: (T) -> Unit) {
         val at = moves
         screen.update { it.copy(busy = true, line = if (keepLine) it.line else null, canTryAgain = false) }
-        // With [outlivesTheScreen], the call is on the scope of Sync's services: it goes also when Sync is left at once.
-        val outliving = if (outlivesTheScreen) services.scope.async(work) { call() } else null
         viewModelScope.launch {
-            val result = if (outliving != null) outliving.await() else withContext(work) { call() }
+            val result = withContext(work) { call() }
             if (at != moves) return@launch
             screen.update { it.copy(busy = false) }
             then(result)
@@ -321,11 +349,11 @@ class JoinViewModel(
 
     // Step 1.
 
-    /** **Join a server**. It does nothing while the cancel of a join left at step 2 goes. */
+    /** **Join a server**. It does nothing while a cancel of the join goes. */
     fun start() {
         if (screen.value.step != JoinStep.START || screen.value.busy) return
         moveTo(JoinStep.ADDRESS)
-        // Only Join again fills in the address: a later Leave opens step 1 with none.
+        // Only Join again and Back to step 1 fill in the address: a later Leave opens step 1 with none.
         fillIn = ""
     }
 
@@ -717,12 +745,10 @@ class JoinViewModel(
             JoinStep.ADDRESS -> {
                 // At the press, also while `info` is on its way: its answer then starts no join, also once Sync is left.
                 join.leaveAddressCheck()
-                // Nothing of the join goes on to the next, such as its setup code or a key ID after `0A`. The field keeps what was typed.
-                restart()
-                screen.update { it.copy(address = now.address) }
-                // A join that `info` started already is cancelled, also when Sync is left at once.
+                // A join that `info` started already is cancelled, also when Sync is left at once. Nothing of it goes on
+                // to the next, such as its setup code or a key ID after `0A`. The field keeps what was typed.
                 // Step 1 waits for the cancel, so that it cannot take a join started after it.
-                busyWith({ join.cancel() }, outlivesTheScreen = true) { saved -> if (!saved) showLine(JoinLine.NotSaved) }
+                waitFor(services.cancelJoin(now.address, work))
             }
             JoinStep.HOW -> moveTo(JoinStep.ADDRESS)
             JoinStep.DEVICE_CODE -> toStep3()
@@ -757,25 +783,14 @@ class JoinViewModel(
      * Step 1 can show as soon as the server's values are gone, while the
      * keys are still deleted. Until that ends, the steps are busy and
      * **Join a server** does nothing: step 1 then opens anew, and would
-     * take back a step 2 that a tap opened meanwhile.
+     * take back a step 2 that a tap opened meanwhile. The cancel goes on
+     * Sync's services: also when Sync is closed at once, and a screen
+     * opened since waits for it too.
      */
     fun joinAgain(keepAddress: Boolean, onDone: (Boolean) -> Unit = {}) {
         // A second press while the first one goes does nothing: it could cancel a join started after the first.
-        if (joiningAgain) return
-        joiningAgain = true
-        fillIn = if (keepAddress) store.now().address?.let(ServerAddress::shown).orEmpty() else ""
-        screen.update { it.copy(busy = true) }
-        viewModelScope.launch {
-            val saved = try {
-                withContext(work) { join.cancel() }
-            } finally {
-                joiningAgain = false
-            }
-            if (saved) restart() else screen.update { it.copy(busy = false) }
-            onDone(saved)
-        }
+        if (waitingForCancel) return
+        val address = if (keepAddress) store.now().address?.let(ServerAddress::shown).orEmpty() else ""
+        waitFor(services.cancelJoin(address, work), onDone)
     }
-
-    /** **Join again** goes. */
-    private var joiningAgain = false
 }

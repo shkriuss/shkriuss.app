@@ -1154,6 +1154,94 @@ class JoinViewModelTest {
     }
 
     @Test
+    fun aScreenMadeWhileJoinAgainDeletesTheKeysWaitsAtStep1WithTheAddress() {
+        sync.joined()
+        sync.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        val queued = ArrayDeque<Runnable>()
+        val store = ViewModelStore()
+        val model = heldModel(store, queued)
+        model.joinAgain(keepAddress = true)
+
+        // The cancel has written the state and still deletes the keys when Sync is closed and opened again.
+        var again: JoinViewModel? = null
+        var during: JoinScreen? = null
+        sync.scheduler.onCancel = {
+            sync.scheduler.onCancel = {}
+            store.clear()
+            val made = model()
+            again = made
+            sync.idle()
+            made.start()
+            during = made.screen
+        }
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        val waiting = during!!
+        assertEquals(JoinStep.START, waiting.step)
+        assertTrue("Join a server waits", waiting.busy)
+        assertEquals("sync.example.workers.dev", waiting.address)
+        val opened = again!!
+        assertFalse(opened.screen.busy)
+        opened.start()
+        assertEquals(JoinStep.ADDRESS, opened.screen.step)
+        assertEquals("sync.example.workers.dev", opened.screen.address)
+    }
+
+    @Test
+    fun joinAgainGoesAlsoWhenSyncIsLeftAtOnce() {
+        sync.joined()
+        sync.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        val queued = ArrayDeque<Runnable>()
+        val store = ViewModelStore()
+        val model = heldModel(store, queued)
+        model.joinAgain(keepAddress = true)
+        // The user leaves Sync before the work thread runs the cancel: the screen's models are cleared.
+        store.clear()
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(Stage.NOT_JOINED, sync.store.now().stage)
+        assertEquals(NameKeyState.MISSING, sync.keys.sync.crypto.sync.nameKeyState())
+    }
+
+    @Test
+    fun aScreenMadeWhileTheCancelOfBackGoesWaitsAtStep1() {
+        val queued = ArrayDeque<Runnable>()
+        val store = ViewModelStore()
+        val model = heldModel(store, queued)
+        model.toHowQueued(queued)
+        assertTrue(model.back())
+        // Back to step 1: the cancel waits on the work thread, and Sync is closed and opened again meanwhile.
+        assertTrue(model.back())
+        store.clear()
+        val again = model()
+        sync.idle()
+        assertEquals(JoinStep.START, again.screen.step)
+        assertTrue("Join a server waits", again.screen.busy)
+        assertEquals("sync.example.workers.dev", again.screen.address)
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        sync.idle()
+        assertEquals(Stage.NOT_JOINED, sync.store.now().stage)
+        assertFalse(again.screen.busy)
+        again.start()
+        assertEquals(JoinStep.ADDRESS, again.screen.step)
+        assertEquals("the field keeps what was typed", "sync.example.workers.dev", again.screen.address)
+    }
+
+    @Test
+    fun backToStep1SaysWhenTheCancelCouldNotBeSaved() {
+        val model = model()
+        model.toHow()
+        assertTrue(model.back())
+        sync.preferences.failWrites = true
+        assertTrue(model.back())
+        sync.idle()
+        assertEquals(JoinStep.START, model.screen.step)
+        assertEquals(JoinLine.NotSaved, model.screen.line)
+        assertFalse(model.screen.busy)
+        assertEquals(Stage.JOINING, sync.store.now().stage)
+    }
+
+    @Test
     fun theStartsAnswerToASentEnrolIsShownWithoutAskingAgain() {
         val model = model()
         model.toHow()

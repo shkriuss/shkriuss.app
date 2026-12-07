@@ -590,6 +590,28 @@ class SyncScreensTest {
     }
 
     @Test
+    fun aScreenOpenedAgainWhileJoinAgainDeletesTheKeysWaitsToo() {
+        test.joined()
+        test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.REMOVED) }
+        start()
+        val hold = CountDownLatch(1)
+        test.scheduler.holdCancel = hold
+        try {
+            compose.tap(R.string.sync_join_again)
+            compose.waitFor(hasText(words(R.string.sync_join_a_server)) and isNotEnabled())
+            // Sync is closed and opened again while the keys are still deleted. Not with start(): it waits for the cancel.
+            scenario!!.close()
+            scenario = ActivityScenario.launch(SyncActivity::class.java)
+            compose.waitFor(hasText(words(R.string.sync_join_a_server)) and isNotEnabled())
+        } finally {
+            hold.countDown()
+        }
+        compose.waitFor(hasText(words(R.string.sync_join_a_server)) and isEnabled())
+        compose.tap(R.string.sync_join_a_server)
+        compose.waitForText("sync.example.workers.dev")
+    }
+
+    @Test
     fun okReadsTheDialogOfAClose() {
         test.joined()
         test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.CLOSED, closing = true) }

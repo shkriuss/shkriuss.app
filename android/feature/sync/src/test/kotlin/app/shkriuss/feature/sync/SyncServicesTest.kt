@@ -10,7 +10,9 @@ import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestClock
 import java.util.concurrent.Executor
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -46,6 +48,28 @@ class SyncServicesTest {
     private val water = AppName.of("water")
 
     private fun call(method: String, version: Int = Courier.VERSION) = services.answer(water, method, Bundle().apply { putInt(Courier.VERSION_KEY, version) })
+
+    @Test
+    fun aCancelOfTheJoinGoesOnceAndIsForgottenBeforeItsAnswerComes() {
+        store.update { joinedState(keys, server, clock) }
+        val queued = ArrayDeque<Runnable>()
+        val work = Executor { queued += it }.asCoroutineDispatcher()
+        val first = services.cancelJoin("sync.example.workers.dev", work)
+        assertTrue("a second press gets the cancel that goes", services.cancelJoin("", work) === first)
+        assertTrue("a screen made since finds it", services.joinCancel() === first)
+        var atTheAnswer: JoinCancel? = first
+        first.done.invokeOnCompletion { atTheAnswer = services.joinCancel() }
+        while (queued.isNotEmpty()) queued.removeFirst().run()
+        assertTrue(runBlocking { first.done.await() })
+        assertNull("forgotten before the answer comes", atTheAnswer)
+        assertEquals("one cancel", 1, scheduler.cancels)
+        assertEquals(Stage.NOT_JOINED, store.now().stage)
+
+        // Also when the cancel runs at once, on the thread that asks for it.
+        val atOnce = services.cancelJoin("", Dispatchers.Unconfined)
+        assertTrue(atOnce.done.isCompleted)
+        assertNull(services.joinCancel())
+    }
 
     @Test
     fun aJoinedPhoneAsksForItsPeriodicWorkAtEachStart() {

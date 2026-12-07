@@ -300,6 +300,36 @@ class SyncServices(
         }
     }
 
+    private val cancelLock = Any()
+
+    /** The cancel of the join that goes, until it has ended. */
+    private var going: JoinCancel? = null
+
+    /**
+     * Cancels the join, on this scope: it goes also when the screen that
+     * asked is left at once, and a screen made since finds it with
+     * [joinCancel]. Step 2 then shows [address]. One at a time: while one
+     * goes, this gives that one. It is forgotten before its answer comes.
+     */
+    fun cancelJoin(address: String, work: CoroutineContext): JoinCancel {
+        val cancel = synchronized(cancelLock) {
+            going?.let { return it }
+            val done = scope.async(work, start = CoroutineStart.LAZY) {
+                try {
+                    join.cancel()
+                } finally {
+                    synchronized(cancelLock) { going = null }
+                }
+            }
+            JoinCancel(address, done).also { going = it }
+        }
+        cancel.done.start()
+        return cancel
+    }
+
+    /** The cancel of the join that goes, also one that a screen left since asked for. Null when none goes. */
+    fun joinCancel(): JoinCancel? = synchronized(cancelLock) { going }
+
     /**
      * At `stop` 4 or 6 of [madeIn], while the phone is still in it: `info`
      * again. When it names version 1, the stop ends and the periodic work
@@ -474,6 +504,13 @@ enum class CompareResult {
     /** The app took it, and Android refused the run: "Could not start a run. Try again." */
     RUN_REFUSED,
 }
+
+/**
+ * A cancel of the join, **Join again** or Back to step 1, that goes on
+ * Sync's services: [address] is what step 2 shows after it, and [done]
+ * is false if Sync could not save.
+ */
+class JoinCancel(val address: String, val done: Deferred<Boolean>)
 
 /**
  * The check at start of a join whose `enrol` was sent: the join as it was
