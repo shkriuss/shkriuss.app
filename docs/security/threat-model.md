@@ -707,9 +707,10 @@ What a takeover can do:
    Through it, the attacker cannot open records or files, but sees the
    metadata that any sync server sees
    ([What the sync server can still learn](#the-sync-server)). The
-   Worker can also be given access to any other database, bucket or KV
-   store of the user's Cloudflare account whose name or ID the attacker
-   knows. Cloudflare needs no permission on a resource to bind it
+   Worker can also read, change or delete any other database, bucket or
+   KV store of the user's Cloudflare account whose name or ID the
+   attacker knows. Cloudflare needs no permission on a resource to
+   bind it
    ([Bindings](https://developers.cloudflare.com/workers/authorization/#bindings)).
    The server it deploys can also write into the server's database,
    for example a device of the attacker's, which the server accepts
@@ -721,7 +722,8 @@ What a takeover can do:
    cancel every run that has not finished, and only then move to a new
    server, with a new token and a new database. So the changed workflow
    never sees the new token, and nothing that its server wrote stays in
-   use.
+   use. The guide also has the user check the account's other storage,
+   which the attacker's server could have changed or deleted.
 8. **Keep the Cloudflare tokens.** A changed workflow on `main` can also
    copy the secrets of shkriuss.app's own `cloudflare` environment: the
    hub site's token and the owner's sync token. With them it can change
@@ -827,8 +829,8 @@ What stops it:
    Cloudflare still lets it bind that Worker to any database or bucket
    of the account
    ([Bindings](https://developers.cloudflare.com/workers/authorization/#bindings)).
-   So the site's token reaches the sync server's database and bucket
-   too, which hold ciphertext and metadata.
+   So the site's token can also read, change or delete the sync
+   server's database and bucket, which hold ciphertext and metadata.
 3. Apps are never downloaded from Cloudflare. Obtainium takes them from
    GitHub ([install.md](../user/install.md)).
 4. The fingerprint is also on GitHub. A changed site would not agree

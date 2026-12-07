@@ -298,7 +298,7 @@ could deploy a server of its own and copy the token. The token deploys
 only your server's Worker. There the attacker cannot open your items
 and files, but sees the facts about them that the server sees
 ([Privacy](../user/privacy.md#sync-later)). The deployed server can
-also be given access to anything else that your Cloudflare account
+also read, change or delete anything else that your Cloudflare account
 stores, such as another database or bucket, if the attacker knows its
 name or ID. The attacker could keep using the token after shkriuss.app
 is repaired.
@@ -353,6 +353,10 @@ again.
    There you clear Sync on every phone, delete the old server, and
    deploy a new one with a new token and a new database. Your phones
    keep everything, and the new server fills from them.
+9. If your Cloudflare account stores anything else, such as another
+   database or bucket, check it. The attacker's server could have read,
+   changed or deleted it. Restore it from your own copies where you
+   need to.
 
 ## What it costs
 
@@ -364,7 +368,8 @@ limits ([The limits](#the-limits)).
 - R2 is different: past its free amounts it bills the payment method
   you gave it, with no limit. In normal use it stays far below them.
   Notes, the only app with files, keeps at most 1 GB of files on a
-  phone, and R2 is free up to 10 GB.
+  phone. R2's free storage is 10 GB-month a month: 10 GB kept all
+  month, or more for less of it ([The limits](#the-limits)).
 - To hear of a bill before it grows, add a budget alert, once your
   account has a payment method. In the Cloudflare dashboard, open
   **Manage account**, **Billing**, then **Billable Usage**, and add a
@@ -623,10 +628,11 @@ Limits of this version:
     shrinks, and a new server fills with the same items.
 12. Each update runs shkriuss.app's newest Backend workflow with your
     token. A takeover of shkriuss.app's `main` can deploy a server of
-    its own and copy the token. That server can also read anything
-    else that your Cloudflare account stores, such as another database
-    or bucket, if the attacker knows its name or ID. Cloudflare needs
-    no permission on a database or bucket to give a Worker access to it
+    its own and copy the token. That server can also read, change or
+    delete anything else that your Cloudflare account stores, such as
+    another database or bucket, if the attacker knows its name or ID.
+    Cloudflare needs no permission on a database or bucket to give a
+    Worker access to it
     ([Bindings](https://developers.cloudflare.com/workers/authorization/#bindings)).
     The token keeps working until you delete it. That server can also
     write into your database, for example a device of its own, which
