@@ -16,13 +16,16 @@ internal object PinScreen {
     private const val SYSTEM_UI = "com.android.systemui"
     private const val BUTTON = "android.widget.Button"
     private const val PIN_PAD_BUTTONS = 10
+    private const val DIGITS = 10
+    private const val LABELS = 40
+    private const val LABEL_CHARS = 20
     private const val TYPE_TIMEOUT_MILLIS = 3_000L
     private const val TYPE_TRIES = 3
 
     /**
      * True while the window in front belongs to the system and asks for
      * the PIN. Android 15 shows a field to type into. Android 17
-     * shows a number pad: ten buttons or more, and no field.
+     * shows a number pad, and no field (see [isPad]).
      */
     fun isShown(): Boolean {
         val nodes = systemNodes() ?: return false
@@ -32,11 +35,12 @@ internal object PinScreen {
     /**
      * True once the PIN screen is in front and can take the PIN. A text
      * field must also be empty and, with [needsFocus], have the focus:
-     * keys typed before that can be lost.
+     * keys typed before that can be lost. With no field, the number pad
+     * must be in front.
      */
     fun isReady(needsFocus: Boolean): Boolean {
         if (!isShown()) return false
-        val field = field() ?: return true
+        val field = field() ?: return padIsShown()
         return (field.isFocused || !needsFocus) && fieldLength() == 0
     }
 
@@ -72,13 +76,22 @@ internal object PinScreen {
         return "Enter was not pressed: after $TYPE_TRIES tries the PIN field never held ${pin.length} characters"
     }
 
-    /** The window in front and how many views of each kind it holds, to say what was there when no PIN screen was found. */
+    /**
+     * The window in front, how many views of each kind it holds, and the
+     * short labels it shows, to say what was there when no PIN screen was
+     * found. The emulator holds no one's data.
+     */
     fun windowInFront(): String {
         val root = TestDevice.instrumentation.uiAutomation.rootInActiveWindow ?: return "none"
         val nodes = mutableListOf<AccessibilityNodeInfo>()
         collect(root, nodes)
         val kinds = nodes.groupingBy { it.className?.toString()?.substringAfterLast('.') ?: "unknown" }.eachCount()
-        return "${root.packageName}: ${kinds.toSortedMap().map { (kind, count) -> "$count $kind" }.joinToString(", ")}"
+        val labels = nodes.mapNotNull { node ->
+            val label = (node.text ?: node.contentDescription)?.toString()?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            "${node.className?.toString()?.substringAfterLast('.')} '${label.take(LABEL_CHARS)}'"
+        }
+        return "${root.packageName}: ${kinds.toSortedMap().map { (kind, count) -> "$count $kind" }.joinToString(", ")}. " +
+            "Labels: ${labels.take(LABELS).joinToString(", ")}"
     }
 
     /**
@@ -94,7 +107,19 @@ internal object PinScreen {
     /** True while the window in front is Android 17's number pad. */
     private fun padIsShown(): Boolean = systemNodes()?.let(::isPad) ?: false
 
-    private fun isPad(nodes: List<AccessibilityNodeInfo>): Boolean = nodes.count { it.className?.toString() == BUTTON } >= PIN_PAD_BUTTONS
+    /**
+     * True when [nodes] hold a number pad: ten buttons or more, as the
+     * system prompt shows, or a key for each of the ten digits, as Android
+     * 17's lock screen shows, whose keys are not buttons.
+     */
+    private fun isPad(nodes: List<AccessibilityNodeInfo>): Boolean {
+        if (nodes.count { it.className?.toString() == BUTTON } >= PIN_PAD_BUTTONS) return true
+        val keys = nodes.flatMap { node -> listOfNotNull(node.text, node.contentDescription).mapNotNull { digitOf(it.toString().trim()) } }
+        return keys.toSet().size == DIGITS
+    }
+
+    /** The digit a key shows: a label that starts with it and holds no other digit, such as "2" or "2 ABC". */
+    private fun digitOf(label: String): Char? = label.firstOrNull()?.takeIf { it.isDigit() && label.drop(1).none(Char::isDigit) }
 
     /**
      * The text field that takes the PIN on Android 15. Null for Android

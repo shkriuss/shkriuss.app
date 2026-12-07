@@ -127,7 +127,7 @@ How the tests reach what an app cannot:
   - It types nothing until the PIN screen is ready. In a text field
     (Android 15), that is once the field has the focus and is empty. Keys
     typed earlier can be lost. With no field, it types only when a number
-    pad (Android 17) is in front.
+    pad (Android 17) is in front: ten buttons, or a key for each digit.
   - It presses Enter only when the field holds as many characters as the
     PIN. Otherwise it empties the field and types again, three times at
     most. If the field cannot be emptied, it stops. So a wrong PIN is
@@ -213,7 +213,9 @@ the Keystore.
      `system-images;android-37.0;default;x86_64`, with emulator 37.2.13.
      A later revision may fix it. The tests can stay as they are.
 4. **Android 17 asks for the PIN on a number pad**, not in a text
-   field. `SystemPrompt` waits for either before it types.
+   field. `PinScreen` waits for either before it types. The prompt's pad
+   has ten buttons. The lock screen's keys are not buttons, so a key
+   that shows each digit also makes a pad.
 
 ## The tests of `core/notify`
 
