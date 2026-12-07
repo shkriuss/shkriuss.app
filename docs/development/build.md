@@ -187,7 +187,7 @@ too.
 | `shkriuss.android.screenshot-test` | Roborazzi. Applies the unit-test plugin too. |
 | `shkriuss.android.instrumented-test` | Tests on an emulator, in `src/androidTest/`: the project's own test runner, JUnit 4 and `core/testing`. Tests in `src/sharedTest/` run on the JVM and on the emulator ([emulator-tests.md](emulator-tests.md), [ADR 0028](../adr/0028-instrumented-tests-own-runner-and-shell-steps.md)). The [instrumented test suite check](#instrumented-test-suite-check). |
 | `shkriuss.android.test-fixtures` | Test helpers that the tests of other modules may use, in `src/testFixtures/` ([Test fixtures](#test-fixtures), [ADR 0029](../adr/0029-test-fixtures-for-the-keystore-stand-in.md)). |
-| `shkriuss.android.room` | Room 3 on the system SQLite: KSP, Room's Gradle plugin, the runtime, the driver and the test library. The schema check and record tasks ([Room schemas](#room-schemas)) and the [DAO rules check](#dao-rules-check). |
+| `shkriuss.android.room` | Room 3 on the system SQLite: KSP, Room's Gradle plugin, the runtime, the driver and the test library. The schema check and record tasks ([Room schemas](#room-schemas)) and the [DAO rules check](#dao-rules-check). One KSP task of the whole build runs at a time. |
 
 Every module refuses the bundled SQLite driver, `androidx.sqlite:sqlite-bundled`.
 Resolving it fails the build, with a message that names hard rule 2. The
@@ -199,6 +199,19 @@ and refuses `core/testing` outside its tests. Both are in
 
 Compiler warnings are errors in every module and in `build-logic` itself.
 KSP's warnings, which include Room's, are errors too.
+
+KSP runs inside the Gradle daemon. Now and then a module's KSP task
+writes no files, and that module's tests then stop at
+"`NotesDatabase_Impl` does not exist", or the name of another database.
+The likely cause is the KSP tasks of several modules running at once. It
+was seen that way, but never made to happen on demand. So the Room
+plugin lets one KSP task of the whole build run at a time, through a
+shared Gradle build service with one place. If the fault shows again
+with this limit, running KSP at once is not its cause.
+`KspOneAtATimeTest` in `build-logic` shows that the KSP tasks of every
+module share that place, and that other tasks do not take it. It also
+applies the real plugins to a sample module, with Gradle TestKit, and
+shows that the Room plugin puts each KSP task of the module in the place.
 
 ## Build types
 
