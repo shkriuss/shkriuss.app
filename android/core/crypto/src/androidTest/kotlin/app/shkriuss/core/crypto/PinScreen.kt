@@ -10,68 +10,49 @@ import app.shkriuss.core.testing.TestDevice
  *
  * A wrong PIN is never tried (see [ScreenLock]). Keys typed while a PIN
  * field is still being set up can be lost. So Enter is pressed only once
- * the field holds as many characters as the PIN.
+ * the field holds as many characters as the PIN. A window with no such
+ * field never gets the PIN.
  */
 internal object PinScreen {
     private const val SYSTEM_UI = "com.android.systemui"
-    private const val BUTTON = "android.widget.Button"
-    private const val PIN_PAD_BUTTONS = 10
     private const val LABELS = 40
     private const val LABEL_CHARS = 20
     private const val TYPE_TIMEOUT_MILLIS = 3_000L
     private const val TYPE_TRIES = 3
 
+    /** True while the window in front belongs to the system and has a PIN field ([field]). */
+    fun isShown(): Boolean = field() != null
+
     /**
-     * True while the window in front belongs to the system and asks for
-     * the PIN. Android 15 shows a field to type into. Android 17's system
-     * prompt shows a number pad, and no field (see [isPad]).
+     * True once the PIN field is in front and can take the PIN: it is
+     * empty, enabled and has the focus. Android gives keys only to the
+     * view with the focus, and the lock screen's PIN view takes them only
+     * while it is enabled. Keys typed before that are lost.
      */
-    fun isShown(): Boolean {
-        val nodes = systemNodes() ?: return false
-        return nodes.any { it.isEditable || it.isPassword } || isPad(nodes)
+    fun isReady(): Boolean {
+        val field = field() ?: return false
+        return field.isFocused && field.isEnabled && fieldLength() == 0
     }
 
     /**
-     * True once the PIN screen is in front and can take the PIN. A field
-     * must be empty, enabled and have the focus: Android gives keys only to
-     * the view with the focus, and the lock screen's PIN view takes them
-     * only while it is enabled. Keys typed before that are lost. With no
-     * field, the system prompt's number pad must be in front. The lock
-     * screen ([lockScreen]) always needs a field ([field]).
+     * Types [pin] and presses Enter, once the PIN field is ready, and so
+     * empty. Enter is pressed only when the field holds as many characters
+     * as the PIN. Otherwise the field is emptied and the PIN typed again,
+     * [TYPE_TRIES] times at most. A field that cannot be emptied stops it:
+     * a new PIN after what is left could reach the right length with the
+     * wrong digits. With no field, nothing is typed: the count could not be
+     * checked. Returns null once Enter was pressed, or why it was not.
      */
-    fun isReady(lockScreen: Boolean): Boolean {
-        if (!isShown()) return false
-        val field = field(lockScreen) ?: return !lockScreen && padIsShown()
-        return field.isFocused && field.isEnabled && fieldLength(lockScreen) == 0
-    }
-
-    /**
-     * Types [pin] and presses Enter, once the PIN screen is ready. In a
-     * field, which is empty then, Enter is pressed only when the field
-     * holds as many characters as the PIN. Otherwise the field is emptied
-     * and the PIN typed again, [TYPE_TRIES] times at most. A field that
-     * cannot be emptied stops it: a new PIN after what is left could reach
-     * the right length with the wrong digits. With no field, only the
-     * system prompt's number pad gets the PIN: a field missed in one read
-     * of the window must not get it unchecked, and the lock screen
-     * ([lockScreen]) never gets it unchecked. Returns null once Enter was
-     * pressed, or why it was not.
-     */
-    fun type(pin: String, lockScreen: Boolean): String? {
-        if (field(lockScreen) == null) {
-            if (lockScreen || !padIsShown()) return "nothing typed: no PIN field and no number pad in front. Window in front: ${windowInFront()}"
-            TestDevice.shell("input text $pin")
-            TestDevice.shell("input keyevent KEYCODE_ENTER")
-            return null
-        }
+    fun type(pin: String): String? {
+        if (field() == null) return "nothing typed: no PIN field in front. Window in front: ${windowInFront()}"
         repeat(TYPE_TRIES) {
             TestDevice.shell("input text $pin")
-            if (TestDevice.waitUntil(TYPE_TIMEOUT_MILLIS) { fieldLength(lockScreen) == pin.length }) {
+            if (TestDevice.waitUntil(TYPE_TIMEOUT_MILLIS) { fieldLength() == pin.length }) {
                 TestDevice.shell("input keyevent KEYCODE_ENTER")
                 return null
             }
-            val held = fieldLength(lockScreen)
-            if (!clearField(pin, lockScreen)) {
+            val held = fieldLength()
+            if (!clearField(pin)) {
                 return "Enter was not pressed: the PIN field held $held characters, not ${pin.length}, and could not be emptied. ${fieldInFront()}"
             }
         }
@@ -97,11 +78,11 @@ internal object PinScreen {
     }
 
     /**
-     * What the first editable or password view of the window in front
-     * says of itself, to show why it did not count as a ready PIN field.
+     * What the PIN field ([field]) of the window in front says of itself,
+     * to show why it was not ready or did not hold the PIN.
      */
     private fun fieldInFront(): String {
-        val field = systemNodes()?.firstOrNull { it.isEditable || it.isPassword } ?: return "No editable or password view"
+        val field = field() ?: return "No editable or password view"
         val marks = listOf(
             "editable" to field.isEditable,
             "password" to field.isPassword,
@@ -116,27 +97,22 @@ internal object PinScreen {
      * Empties the PIN field: the cursor goes to the end, and every
      * character is deleted. False if the field is not empty in time.
      */
-    private fun clearField(pin: String, lockScreen: Boolean): Boolean {
-        val deletes = List((fieldLength(lockScreen) ?: 0) + pin.length) { "KEYCODE_DEL" }.joinToString(" ")
+    private fun clearField(pin: String): Boolean {
+        val deletes = List((fieldLength() ?: 0) + pin.length) { "KEYCODE_DEL" }.joinToString(" ")
         TestDevice.shell("input keyevent KEYCODE_MOVE_END $deletes")
-        return TestDevice.waitUntil(TYPE_TIMEOUT_MILLIS) { fieldLength(lockScreen) == 0 }
+        return TestDevice.waitUntil(TYPE_TIMEOUT_MILLIS) { fieldLength() == 0 }
     }
 
-    /** True while the window in front is the number pad of Android 17's system prompt. */
-    private fun padIsShown(): Boolean = systemNodes()?.let(::isPad) ?: false
-
-    /** True when [nodes] hold a number pad: ten buttons or more, as Android 17's system prompt shows. */
-    private fun isPad(nodes: List<AccessibilityNodeInfo>): Boolean = nodes.count { it.className?.toString() == BUTTON } >= PIN_PAD_BUTTONS
-
     /**
-     * The field that takes the PIN: an editable view, as Android 15 shows.
-     * Android 17's lock screen marks its PIN view as a password but not as
-     * editable, so with [lockScreen] such a view counts too. Null for the
-     * system prompt's number pad, or when no system window is in front.
+     * The field that takes the PIN: the first editable view, as the system
+     * prompt and Android 15's lock screen show. Android 17's lock screen
+     * marks its PIN view as a password but not as editable, so a password
+     * view counts too. Null when no system window is in front, or it has
+     * no such view.
      */
-    private fun field(lockScreen: Boolean): AccessibilityNodeInfo? {
+    private fun field(): AccessibilityNodeInfo? {
         val nodes = systemNodes() ?: return null
-        return nodes.firstOrNull { it.isEditable } ?: nodes.firstOrNull { lockScreen && it.isPassword }
+        return nodes.firstOrNull { it.isEditable } ?: nodes.firstOrNull { it.isPassword }
     }
 
     /**
@@ -145,8 +121,8 @@ internal object PinScreen {
      * when there is no PIN field. A field that shows no dots never holds
      * the PIN's length, so Enter is not pressed.
      */
-    private fun fieldLength(lockScreen: Boolean): Int? {
-        val field = field(lockScreen) ?: return null
+    private fun fieldLength(): Int? {
+        val field = field() ?: return null
         return if (field.isShowingHintText) 0 else field.text?.length ?: 0
     }
 
