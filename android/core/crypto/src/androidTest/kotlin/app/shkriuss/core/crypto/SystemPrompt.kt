@@ -18,9 +18,9 @@ import org.junit.Assert.assertTrue
  * device credential. The emulator has no fingerprint enrolled, so Android
  * asks for the PIN, and the test types it as the shell user.
  *
- * The PIN is typed as [PinScreen] says. Android asks for it in a text
+ * The PIN is typed as [PinScreen] says. Android 15 asks for it in a text
  * field, which a keyboard app serves: keys typed before the field has the
- * focus can be lost.
+ * focus can be lost. Android 17 asks for it on a number pad.
  */
 internal object SystemPrompt {
     private const val SUCCEEDED = "succeeded"
@@ -52,7 +52,7 @@ internal object SystemPrompt {
         TestDevice.instrumentation.runOnMainSync { show(screen, cryptoObject, cancel, answers) }
         val pinScreenReady = TestDevice.waitUntil(PIN_SCREEN_TIMEOUT_MILLIS) { answers.isNotEmpty() || PinScreen.isReady() }
         val answer = answers.poll() ?: if (!pinScreenReady) {
-            "nothing typed: no PIN field was ready. Window in front: ${PinScreen.windowInFront()}"
+            "nothing typed: no PIN screen was ready. Window in front: ${PinScreen.windowInFront()}"
         } else {
             PinScreen.type(pin)?.let { answers.poll() ?: it }
                 ?: answers.poll(ANSWER_TIMEOUT_SECONDS, TimeUnit.SECONDS)

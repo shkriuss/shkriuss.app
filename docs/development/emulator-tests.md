@@ -122,18 +122,20 @@ How the tests reach what an app cannot:
     as the PIN field all the same, and its dots are counted.
 - **The system prompt.** `SystemPrompt` opens an empty screen of the test
   APK, shows Android's `BiometricPrompt` with the step's `CryptoObject`,
-  waits until the PIN field is in front, and types the PIN with
+  waits until the PIN screen is in front, and types the PIN with
   `PinScreen`. The emulator has no fingerprint enrolled, so Android asks
-  for the PIN at once, in a text field, on Android 15 and 17.
-  - It types nothing until the PIN field is ready: it has the focus, is
-    enabled and is empty. Android gives keys only to the view with the
-    focus, so keys typed earlier are lost.
-  - A window with no PIN field never gets the PIN. So the typed digits
-    are always counted, also on the lock screen.
-  - It presses Enter only when the field holds as many characters as the
-    PIN. Otherwise it empties the field and types again, three times at
-    most. If the field cannot be emptied, it stops. So a wrong PIN is
-    never tried.
+  for the PIN at once.
+  - It types nothing until the PIN screen is ready. In a field, that is
+    once the field has the focus, is enabled and is empty. Android gives
+    keys only to the view with the focus, so keys typed earlier are lost.
+    With no field, it types only when a number pad (Android 17) of ten
+    buttons is in front.
+  - It presses Enter only when the screen counts as many digits as the
+    PIN. A field counts its dots. A number pad shows no dots to the test,
+    but for each digit added or deleted it sends an accessibility event
+    with the count, which the test reads. Otherwise it deletes what was
+    typed and types again, three times at most. If what was typed cannot
+    be deleted, it stops. So a wrong PIN is never tried.
   - When it types nothing or does not press Enter, the test fails with
     Android's own answer, if one came, and otherwise with the reason.
   - A prompt that did not succeed is cancelled, so that it does not stay
@@ -182,7 +184,7 @@ minute. A whole job takes four to five minutes.
 
 #### What the job and the tests work around
 
-Three faults of the runner and the emulator images. None of them is about
+Four faults of the runner and the emulator images. None of them is about
 the Keystore.
 
 1. **Where the emulator's files are.** On GitHub's runner `avdmanager`
@@ -214,6 +216,12 @@ the Keystore.
    - It is a fault of the emulator image, revision 6 of
      `system-images;android-37.0;default;x86_64`, with emulator 37.2.13.
      A later revision may fix it. The tests can stay as they are.
+4. **Android 17's system prompt asks for the PIN on a number pad**, not
+   in a text field. `PinScreen` waits for either before it types. The
+   pad has ten buttons, and its dots are not in what the test can read.
+   So the test counts the digits from the pad's accessibility events.
+   Android 17's lock screen has a number pad too, but also a PIN view
+   marked as a password, which `PinScreen` reads as the field.
 
 ## The tests of `core/notify`
 
