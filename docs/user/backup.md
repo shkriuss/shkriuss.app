@@ -89,9 +89,10 @@ What the file shows to anyone who has it, without the words:
    how many are not in this backup.
 
 **The app checks every backup by itself.** Right after it has written
-the file, it reads the file again and checks it, from the first byte to
-the last. A backup that cannot be restored is then found on the day you
-make it. You do not have to ask for the check.
+the file, it reads the file again, from the first byte to the last. It
+checks that the file is whole, that it is a backup of this app, and that
+your recovery key opens it. You do not have to ask for the check. What
+each record holds is checked only when you restore, as below.
 
 | The app says | What it means | What to do |
 |---|---|---|
@@ -140,15 +141,22 @@ notifications yet, the reminder line on **Today** says so and offers
 
 After a restore in Reminders, each reminder the restore took counts from
 that moment: a time that passed before the restore does not show late.
+On the night the clocks go back, after a restore between 02:00 and
+03:00, a reminder whose time in that hour already went by once can show
+at once as "Missed"
+([Reminders' known problems](reminders-app.md#known-problems), point 8).
 Its snooze ends, and its notification goes. If this phone does not
 allow Reminders' notifications yet, **Upcoming** says so and offers
 **Allow**.
 
 After a restore in Tasks, each task the restore took counts from that
 moment, as in Reminders: a reminder time that passed before the restore
-does not show late. Its snooze ends, and its notification goes. If this
-phone does not allow Tasks' notifications yet, **Today** says so and
-offers **Allow**.
+does not show late. On the night the clocks go back, after a restore
+between 02:00 and 03:00, a task whose time in that hour already went by
+once can remind at once as "Missed"
+([Tasks' known problems](tasks.md#known-problems), point 7). Its snooze
+ends, and its notification goes. If this phone does not allow Tasks'
+notifications yet, **Today** says so and offers **Allow**.
 
 After a restore in Notes, the files of the backup move in. A file of a
 note that is deleted is deleted for good, as at every start of Notes.

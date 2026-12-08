@@ -85,10 +85,12 @@ class Backups(
     }
 
     /**
-     * Reads the backup in the document [from] to its end and checks
-     * everything a restore checks. It stores nothing, changes nothing and
-     * never calls the app's [BackupContent]. So a backup that cannot be
-     * restored is found on the day it is made.
+     * Reads the backup in the document [from] to its end and checks it as
+     * a restore does: that it is whole, of this app, opened by a key that
+     * is here, and of a form and data version this app reads. It stores
+     * nothing, changes nothing and never calls the app's [BackupContent].
+     * So what each record holds is checked only at a restore, by the
+     * app's [BackupContent.restore].
      *
      * [progress] is told the bytes of the document read so far, out of its
      * length when its provider tells it.

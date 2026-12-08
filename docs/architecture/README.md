@@ -16,9 +16,9 @@ Pages:
   device joins, the courier interface between a data app and the Sync
   app, every call of the server, the rules for conflicts, and the
   attacks that were considered. The server is built, and so is what
-  each data app does (`core/sync-client`). No app uses it yet. The Sync
-  app and the content provider of each data app are designed, not
-  built.
+  each data app does (`core/sync-client`), with the courier provider of
+  Water, Reminders, Tasks and Notes. The Sync app is built and not
+  released yet.
 
 - [Notifications and alarms](notifications.md): how `core/notify` sets
   exact alarms, keeps them right after a reboot, an update and a change

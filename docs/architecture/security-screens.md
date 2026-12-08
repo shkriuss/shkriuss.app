@@ -698,8 +698,10 @@ guide says so.
 
 1. A system picker or the share sheet is another app's screen, so the
    app has left the screen. There is no exemption for the app's own
-   pickers. Whoever holds the phone in the picker does not get back in
-   without the prompt.
+   pickers. With "When it leaves the screen", whoever holds the phone in
+   the picker does not get back in without the prompt. With a chosen
+   time, they get back in without it until that time has passed, as on
+   every way back (`AppLockWatcher.cameBack`).
 2. On the way back, if the app must lock, the lock screen comes first.
 3. The picker's result reaches the screen's ViewModel as usual. While
    locked, the gate keeps the screen's saved state, with the keys of its

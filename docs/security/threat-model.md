@@ -1334,9 +1334,12 @@ Status: **Met for what is built.**
   ([sync-protocol.md](../architecture/sync-protocol.md#keys-and-identity)).
   Open until the Sync app is released.
 - MASWE-0018, components: met for what is built. Nothing is exported
-  except the launcher screen and the two parts of the handover. Those
-  two have no permission: each checks the caller's certificate first,
-  and gives a refused caller nothing. The Sync app exports its screen,
+  except the launcher screen, the two parts of the handover and, in
+  Water, Reminders, Tasks and Notes, the courier provider of
+  `core/sync-client`, which answers only the Sync app. The two parts
+  of the handover and the courier providers have no permission: each
+  checks the caller's certificate first, and gives a refused caller
+  nothing. The Sync app exports its screen,
   its courier provider, which checks its caller in the same way, and
   its job service, which only Android can bind
   ([permissions.md](permissions.md#sync-appshkriusssync)). Open: Catalog still exports the receiver of
@@ -1773,8 +1776,8 @@ Status: **Partly met.**
     [Tasks' spec](../apps/tasks/spec.md#as-in-water-and-reminders),
     [Notes' spec](../apps/notes/spec.md#backup-contents)). The
     app reads every backup again right after it is written and checks
-    it, so a backup that cannot be restored is found on the day it is
-    made.
+    that it is whole and that the recovery key opens it. What each
+    record holds is checked only at a restore.
   - Clearing an app's data in Android's settings deletes everything of
     that app, keys included.
   - Deleting from the sync server: one action in the Sync app closes

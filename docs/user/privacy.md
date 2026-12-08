@@ -18,8 +18,10 @@ every app is in [Permissions](../security/permissions.md).
   the internet, and the build of each app fails if it asks for that
   permission.
 - **Your data stays on your phone**, in each app's own storage, which
-  Android encrypts with your screen lock. It leaves the phone only when
-  you make a backup, or, later, when you set up sync.
+  Android encrypts with your screen lock. It leaves the app only when
+  you make a backup, when you save a copy of a file in Notes, which is
+  not locked ([Copies of files that you save](#copies-of-files-that-you-save)),
+  or, later, when you set up sync.
 
 ## What each app stores
 
