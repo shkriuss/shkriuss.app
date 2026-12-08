@@ -15,6 +15,7 @@ object StreamHash {
 
     /** The SHA-256 of everything [input] holds, read to its end. The caller closes [input]. */
     fun of(input: InputStream): ByteArray {
+        TinkSetup.ready()
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(64 * 1024)
         while (true) {

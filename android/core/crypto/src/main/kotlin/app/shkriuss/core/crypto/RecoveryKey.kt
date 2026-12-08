@@ -27,6 +27,7 @@ class RecoveryKey internal constructor(internal val prfKey: HkdfPrfKey) {
      * them or put them on the clipboard.
      */
     fun words(): List<String> {
+        TinkSetup.ready()
         val bytes = prfKey.keyBytes.toByteArray(InsecureSecretKeyAccess.get())
         try {
             return Bip39.encode(bytes)
@@ -116,6 +117,7 @@ object RecoveryWords {
      * words do not belong together.
      */
     fun parse(text: String): RecoveryWordsResult {
+        TinkSetup.ready()
         val typed = text.trim().split(WHITE_SPACE).filter { it.isNotEmpty() }.map { normalise(it) }
         val numbers = typed.map { Bip39.numberOf(it) }
         val unknown = numbers.indexOfFirst { it == null }

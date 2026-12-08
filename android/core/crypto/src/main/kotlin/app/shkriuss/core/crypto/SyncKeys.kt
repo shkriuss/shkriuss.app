@@ -77,8 +77,9 @@ class SyncKeys internal constructor(private val vault: KeyVault) {
         pathAndQuery: String,
         signedBody: ByteArray,
     ): ByteArray {
-        val bytes = SignedRequest.bytes(serverId, key.deviceId, time, method, pathAndQuery, signedBody)
         return sync {
+            // Inside the check for the Play services provider: the signed bytes hold a SHA-256 of the body.
+            val bytes = SignedRequest.bytes(serverId, key.deviceId, time, method, pathAndQuery, signedBody)
             val ref = DeviceKeyRef(key.number)
             val der = try {
                 // The key under this alias must still be this key, not one made under the same number later.

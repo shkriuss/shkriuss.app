@@ -204,11 +204,6 @@ internal class SoftwareHardwareKeys : HardwareKeys {
         if (deviceKeys.remove(key.alias) != null) deletedDeviceKeys += key.number
     }
 
-    /** Puts a device key with a known key pair under the number [number], for the vectors. */
-    fun putDeviceKey(number: Int, pair: KeyPair) {
-        deviceKeys[DeviceKeyRef(number).alias] = pair
-    }
-
     /** Loses the device key [number], as if Android had deleted it. */
     fun loseDeviceKey(number: Int) {
         deviceKeys.remove(DeviceKeyRef(number).alias)
