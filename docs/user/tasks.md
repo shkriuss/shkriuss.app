@@ -222,7 +222,8 @@ Who else can see a reminder:
   setting allows it.
 - A task's title and buttons reach another app only if you gave that
   app notification access. Such an app can pass them on to a watch. It
-  can also press the buttons, without the phone's unlock.
+  can also press the buttons, without the phone's unlock, while the
+  reminder shows.
 - With the app lock on, a reminder shows only "Task reminders" and "The
   app lock hides this notification. Open the app to see it.", without
   its title and without buttons. Unless you turn on **Show the text in
@@ -451,7 +452,7 @@ Limits of reminders:
    hour already went by once.
 8. A task's title and buttons reach apps you gave notification access.
    Such an app can pass them on to a watch, and can press the buttons
-   without the phone's unlock. Tasks does not mark its reminders "local
+   without the phone's unlock while the reminder shows. Tasks does not mark its reminders "local
    only". Whether it should is not decided yet.
 9. With the app lock off, the lock screen shows a task's title if your
    phone's setting allows it.

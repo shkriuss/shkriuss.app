@@ -279,6 +279,24 @@ class RemindersAlarmsTest {
     }
 
     @Test
+    fun aSecondSnoozeBeforeAndroidRemovedTheNotificationOnlyRemovesIt() {
+        val pills = savePills()
+        setup.fireAt(monday(9))
+        val again = setup.device.keepButton(pills.id, SNOOZE)
+        val stillShowing = setup.device.stillShowing(pills.id)
+
+        setup.press(pills, SNOOZE, monday(9, 2))
+        // Android removes it only a moment after Reminders asks, and the second press comes in that moment.
+        stillShowing()
+        setup.setClock(monday(9, 5))
+        again()
+
+        assertNull("the second press asks for the removal too", setup.shown(pills))
+        assertEquals(listOf(setup.millisOf(monday(9, 12))), setup.waiting())
+        assertEquals(setup.millisOf(monday(9, 12)), setup.entryOf(pills).snoozeMillis)
+    }
+
+    @Test
     fun doneRemovesTheNotificationAndTheNextComesTomorrow() {
         val pills = savePills()
         setup.fireAt(monday(9))

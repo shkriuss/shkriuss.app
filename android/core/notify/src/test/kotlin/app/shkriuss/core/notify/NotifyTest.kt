@@ -990,6 +990,8 @@ class NotifyTest {
     fun anOldButtonKeepsItsOwnTimeAndValueAfterTheNextNotificationWithTheSameKey() {
         context.notify = newNotifyWithButtons()
         context.notify.start()
+        // As the apps do: a press of an older button leaves the notification that shows.
+        onPress = { press, _ -> presses += press }
         val notifications = context.notify.notifications
         notifications.show(withButtons())
         // What a late press sends, or what an app with notification access kept: the pending intent of the old button.
@@ -1067,6 +1069,33 @@ class NotifyTest {
 
         assertEquals("nor when the state of the app lock cannot be read", emptyList<ButtonPress>(), presses)
         assertEquals("the notification stays", 1, shownBy.size())
+    }
+
+    @Test
+    fun aButtonKeptFromANotificationThatWasSwipedAwayDoesNothing() {
+        context.notify = newNotifyWithButtons()
+        context.notify.start()
+        val notifications = context.notify.notifications
+        notifications.show(withButtons())
+        // An app with notification access keeps the pending intent of the button.
+        val kept = actionsOf(shownBy.getNotification("next", 0))[0].actionIntent
+
+        // The user swipes it away.
+        notificationManager.cancel("next", 0)
+        kept.send()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("the handler is not called", emptyList<ButtonPress>(), presses)
+        assertEquals(0, shownBy.size())
+
+        // The next notification with the same key shows. The kept button reaches the app with its old time, so the app can tell it is old.
+        notifications.show(
+            ShkNotification("next", reminders, "Water the plants", null, android.R.drawable.ic_dialog_info, open, start + 2 * HOUR, listOf(drank, later)),
+        )
+        kept.send()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals(listOf(ButtonPress("next", "drank", start + HOUR, 250)), presses)
     }
 
     @Test

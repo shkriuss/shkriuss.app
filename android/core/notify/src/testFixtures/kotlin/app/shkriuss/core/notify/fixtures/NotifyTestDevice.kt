@@ -114,6 +114,27 @@ class NotifyTestDevice(private val context: Context) {
         }
     }
 
+    /** The user swipes the notification [key] away. */
+    fun swipe(key: String) {
+        checkNotNull(notification(key)) { "No notification $key is shown" }
+        notifications.cancel(key, 0)
+        idle()
+    }
+
+    /**
+     * Android removes a notification only a moment after the app asks it
+     * to, and a second press can still come in that moment. Robolectric
+     * removes it at once. The answer puts the notification [key] that
+     * shows now back on screen, as it still is in that moment.
+     */
+    fun stillShowing(key: String): () -> Unit {
+        val shown = checkNotNull(notification(key)) { "No notification $key is shown" }
+        return {
+            notifications.notify(key, 0, shown)
+            idle()
+        }
+    }
+
     /** The times of the alarms that wait at Android, soonest first. */
     fun waitingAlarms(): List<Long> = shadowOf(alarms).scheduledAlarms.map { it.triggerAtMs }.sorted()
 

@@ -229,9 +229,11 @@ class WaterReminders(
     /**
      * A press of **Drank** or **Later** (spec, "Buttons on a reminder").
      * It works once, and only while its reminder is the one showing, on
-     * the day it showed: Android removes a reminder at midnight, and a
-     * press that comes after that, for example from a watch, only takes
-     * it. A press on an older one only removes it, and never a newer one.
+     * the day it showed. Android removes a reminder at midnight, and then
+     * no press of it comes: `core/notify` drops a press once its
+     * notification is gone. A press of one still on screen after midnight
+     * only takes it. A press on an older one only removes it, and never a
+     * newer one.
      *
      * **Drank** takes its reminder only once the drink is stored: the
      * repository then calls [afterChange], which removes it. So a save

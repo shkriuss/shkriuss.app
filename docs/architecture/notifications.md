@@ -340,7 +340,11 @@ are in [ADR 0034](../adr/0034-notification-buttons.md).
    notification's key, the button's action, the notification's time and
    the button's value. No text.
 5. `ButtonReceiver` hands the press to the app's `ButtonHandler` on the
-   one worker thread, after any alarm handler that is running.
+   one worker thread, after any alarm handler that is running. It does
+   so only while a notification with the press's key is on screen. A
+   press that comes once it is gone, because the user swiped it away or
+   the app or Android removed it, does nothing. Only an app with
+   notification access can send one then.
 6. Android does not remove a notification when one of its buttons is
    pressed. The app does: it removes it, and calls `notify.sync()` if the
    press changed an alarm.
@@ -458,7 +462,7 @@ Unit tests, on the JVM. They are in `core/notify/src/test/`:
 |---|---|
 | `AlarmSyncTest` | The rules of "How alarms are kept right", with a clock the test moves and a stand-in for Android's alarms: what is registered, that an alarm fires once and not before its time, changed and removed reminders, a reminder that repeats, a reboot, a missed alarm, the clock set forward and back, a new time zone, more than 100 alarms, a handler that fails (the notice, and the sync after it), an app that cannot name its alarms, and that a change in the app does not set the other alarms again. |
 | `AlarmManagerSchedulerTest` | What is asked of `AlarmManager`: exact, on the wall clock, waking the device, one alarm for each id, a broadcast that only this app can send and that carries only the id. |
-| `NotifyTest` | `Notify` as an app uses it, on Robolectric's Android: the channels, a notification when an alarm fires, the four states and the settings pages, and that the alarms are registered again after each of the four broadcasts. The broadcasts reach the receivers through the module's manifest. The hidden form while the app lock is on, also when `hidesText` fails, and the shown notifications posted again in it with the same key and tap target and no new alert, also at the next start, also when a post, a removal, a step or the timer fails. The buttons: their labels, the unlock, their pending intents and what a press carries, a press through the receiver, at most three, none in the hidden form. An old button keeps its own time and value after the next notification with the same key, and a button that was kept does nothing while the text is hidden. The end of a notification, kept in the hidden form, also when it is a millisecond away. The notice when a handler fails, and that the next alarm still comes. |
+| `NotifyTest` | `Notify` as an app uses it, on Robolectric's Android: the channels, a notification when an alarm fires, the four states and the settings pages, and that the alarms are registered again after each of the four broadcasts. The broadcasts reach the receivers through the module's manifest. The hidden form while the app lock is on, also when `hidesText` fails, and the shown notifications posted again in it with the same key and tap target and no new alert, also at the next start, also when a post, a removal, a step or the timer fails. The buttons: their labels, the unlock, their pending intents and what a press carries, a press through the receiver, at most three, none in the hidden form. An old button keeps its own time and value after the next notification with the same key, and a button that was kept does nothing while the text is hidden, or once its notification was swiped away. The end of a notification, kept in the hidden form, also when it is a millisecond away. The notice when a handler fails, and that the next alarm still comes. |
 | `ManifestTest` | The module's manifest: the three permissions and no other, three receivers, not exported, nothing that runs before the first unlock, exactly the four broadcasts, and no intent filter on the receivers of alarms and buttons. |
 | `NotifyBoundaryTest` | No other module under `android/` names `AlarmManager` or a notification class of Android or AndroidX. It reads source, like `CryptoBoundaryTest` ([build.md](../development/build.md#unit-tests)). |
 
@@ -469,7 +473,9 @@ The module's test fixtures hold `NotifyTestDevice`, for the unit tests
 of an app with reminders, on Robolectric's Android. It reads what a
 notification shows and which alarms wait, and does what the user and
 Android do: allow notifications or not, turn a channel off, press a
-button, fire an alarm, forget the alarms at a reboot, send a broadcast.
+button, swipe a notification away, keep one on screen for the moment
+before Android removes it, fire an alarm, forget the alarms at a reboot,
+send a broadcast.
 So an app's tests check its reminders without naming Android's alarm and
 notification classes, which `NotifyBoundaryTest` forbids also in tests.
 The APK rules check fails an app that holds one of its classes

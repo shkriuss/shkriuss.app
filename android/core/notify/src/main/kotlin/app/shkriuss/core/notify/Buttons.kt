@@ -47,7 +47,8 @@ data class ButtonPress(
  * What an app does when a button on one of its notifications is pressed
  * (ADR 0034). Android's own notification list has asked for the phone's
  * unlock first. An app with notification access can press a button
- * without it. No press comes while the app lock hides the text.
+ * without it. No press comes while the app lock hides the text, nor once
+ * no notification with its key is on screen.
  */
 fun interface ButtonHandler {
     /**

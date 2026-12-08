@@ -7,6 +7,10 @@ specification is
 
 ## Unreleased
 
+- A button of a reminder that you swiped away no longer works, if
+  another app kept it, such as an app that passes notifications on to a
+  watch. Before, it could still mark the task done, move it to its next
+  date or snooze its reminder.
 - A restore now writes the reminders of the tasks it took in the same
   step as the tasks. Before, a change made between the two, such as a
   new reminder time, its notification or a snooze of it, could be

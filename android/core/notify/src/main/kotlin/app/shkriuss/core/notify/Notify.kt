@@ -183,10 +183,17 @@ class Notify(
      * notification access kept, does nothing: the handler is not called
      * and the notification stays. The same holds if the state of the app
      * lock cannot be read.
+     *
+     * A button works only while its notification is on screen (ADR 0034,
+     * point 5). A press that comes once no notification with its key is
+     * there, because the user swiped it away or the app or Android
+     * removed it, does nothing. Only an app with notification access can
+     * send one then.
      */
     internal fun buttonPressed(press: ButtonPress, done: () -> Unit) = worker.execute {
         try {
             if (notifications.mustHide()) return@execute
+            if (!notifications.isOnScreen(press.key)) return@execute
             val handler = buttons
             if (handler == null) notifications.cancel(press.key) else handler.onButton(press, notifications)
         } catch (_: Exception) {

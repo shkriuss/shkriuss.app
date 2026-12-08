@@ -198,7 +198,8 @@ Who else can see a reminder:
   setting allows it.
 - A reminder's title and buttons reach another app only if you gave that
   app notification access. Such an app can pass them on to a watch. It
-  can also press the buttons, without the phone's unlock.
+  can also press the buttons, without the phone's unlock, while the
+  reminder shows.
 - With the app lock on, a reminder shows only "Reminders" and "The app
   lock hides this notification. Open the app to see it.", without its
   title and without buttons. Unless you turn on **Show the text in
