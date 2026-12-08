@@ -325,6 +325,25 @@ class TasksAlarmsTest {
         assertEquals("the file holds the snooze", setup.millisOf(monday(14, 13)), setup.entryOf(bank).snoozeMillis)
     }
 
+    @Test
+    fun anOldSnoozeLeavesTheNotificationOfTheNextDate() {
+        val pills = savePills()
+        setup.fireAt(monday(9))
+        val mondaysSnooze = setup.device.keepButton(pills.id, SNOOZE)
+        // The tick in the app moves Pills to Tuesday, where it shows at 09:00 with the same key.
+        runBlocking { setup.repository.tick(pills.id, MONDAY, Repeat.DAILY) }
+        setup.fireAt(day(1, 9))
+        val entry = setup.entryOf(pills)
+        val waiting = setup.waiting()
+
+        setup.setClock(day(1, 9, 3))
+        mondaysSnooze()
+
+        assertEquals("Tuesday's stays", setup.millisOf(day(1, 9)), shownOf(pills).atMillis)
+        assertEquals(entry, setup.entryOf(pills))
+        assertEquals(waiting, setup.waiting())
+    }
+
     // Done.
 
     @Test
@@ -446,6 +465,22 @@ class TasksAlarmsTest {
 
         assertEquals("Tuesday's stays", setup.millisOf(day(1, 9)), shownOf(pills).atMillis)
         assertEquals(day(1), setup.find(pills)?.due?.day)
+    }
+
+    @Test
+    fun anOldDoneLeavesTheSnoozedNotification() {
+        val bank = saveCallTheBank()
+        setup.fireAt(monday(14))
+        val done = setup.device.keepButton(bank.id, DONE)
+        // The snoozed reminder shows at 14:12 with the same key and the same reminder number.
+        setup.press(bank, SNOOZE, monday(14, 2))
+        setup.fireAt(monday(14, 12))
+
+        setup.setClock(monday(14, 13))
+        done()
+
+        assertTrue("Call the bank stays open", setup.find(bank)?.isOpen == true)
+        assertEquals("the snoozed one stays", setup.millisOf(monday(14, 12)), shownOf(bank).atMillis)
     }
 
     @Test
