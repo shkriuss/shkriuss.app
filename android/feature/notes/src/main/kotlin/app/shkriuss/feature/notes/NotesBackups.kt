@@ -226,9 +226,10 @@ class NotesBackups(
     fun suggestedName(): String = BackupDocuments.fileName(NotesServices.APP_NAME, clock.nowMillis(), zone())
 
     /**
-     * Writes a backup into the document [to], and then reads it again and
-     * checks everything a restore checks, so that a backup that cannot be
-     * restored is found on the day it is made. First the deleted records
+     * Writes a backup into the document [to], and then reads it again to
+     * its end and checks it, as `Backups.check` does: that it is whole and
+     * that the recovery key opens it. What each record holds is checked
+     * only at a restore. First the deleted records
      * are wiped, and the move of the file keys goes on. [show] gets the
      * steps on the way, "Writing the backup" and "Checking the backup",
      * with their percent. Returns how it ended.

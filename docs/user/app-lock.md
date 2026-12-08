@@ -124,8 +124,9 @@ starts.
 2. Answer the prompt. The file you picked is still there, and the app
    goes on.
 
-So nobody who finds your phone in the file picker can get back into the
-app without the prompt.
+With **When it leaves the screen**, nobody who finds your phone in the
+file picker can get back into the app without the prompt. With a time,
+they can until that time has passed.
 
 ## The app lock screen asks first
 

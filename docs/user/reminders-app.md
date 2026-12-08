@@ -393,9 +393,9 @@ Limits of reminders:
    reminders "local only". Whether it should is not decided yet.
 7. With the app lock off, the lock screen shows a reminder's title if
    your phone's setting allows it.
-8. On the night the clocks go back, a reminder you save or restore
-   between 02:00 and 03:00 can show at once as "Missed", if its time in
-   that hour already went by once.
+8. On the night the clocks go back, a reminder you save or restore in
+   the hour that repeats (02:00 to 03:00 in Central Europe) can show at
+   once as "Missed", if its time in that hour already went by once.
 9. With Android's notification history on, a reminder's title stays
    there for 24 hours, also after you delete the reminder. Turn the
    history off in Android's notification settings if you do not want

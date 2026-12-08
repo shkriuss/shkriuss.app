@@ -446,8 +446,9 @@ Limits of reminders:
 6. After you set the clock back, or move to a time zone further west, a
    reminder that showed can show again.
 7. On the night the clocks go back, a task you restore, bring back with
-   **Undo** or open again between 02:00 and 03:00 can remind at once as
-   "Missed", if its time in that hour already went by once.
+   **Undo** or open again in the hour that repeats (02:00 to 03:00 in
+   Central Europe) can remind at once as "Missed", if its time in that
+   hour already went by once.
 8. A task's title and buttons reach apps you gave notification access.
    Such an app can pass them on to a watch, and can press the buttons
    without the phone's unlock. Tasks does not mark its reminders "local

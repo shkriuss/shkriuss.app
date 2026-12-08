@@ -204,10 +204,11 @@ class WaterBackups(
     fun suggestedName(): String = BackupDocuments.fileName(WaterServices.APP_NAME, clock.nowMillis(), zone())
 
     /**
-     * Writes a backup into the document [to], and then reads it again and
-     * checks everything a restore checks, so that a backup that cannot be
-     * restored is found on the day it is made. [checking] runs between the
-     * two, so the screen can say so. Returns how it ended.
+     * Writes a backup into the document [to], and then reads it again to
+     * its end and checks it, as `Backups.check` does: that it is whole and
+     * that the recovery key opens it. What each record holds is checked
+     * only at a restore. [checking] runs between the two, so the screen
+     * can say so. Returns how it ended.
      */
     suspend fun write(to: Uri, checking: () -> Unit): BackupStep {
         val export = try {

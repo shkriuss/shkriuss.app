@@ -447,7 +447,7 @@ These are not choices of the suite. The page for users is
 | Private Space, locked | Android stops every app in it. They cannot run and cannot show notifications. When it is unlocked, its apps are told as after a reboot. |
 | A secondary profile | Its apps run only while the profile is running. After a reboot it is not running until the user switches to it and unlocks it. "End session" stops it. While it runs in the background, alarms fire, and the notification belongs to that profile. |
 | An alarm for the next few seconds | Android fires no alarm sooner than 5 seconds after it was set. An alarm for an earlier moment, or for the past, fires then. Two alarms that become due together can arrive in either order ([emulator-tests.md](../development/emulator-tests.md#what-the-notify-tests-showed)). |
-| Deep sleep | The alarm wakes the device. Android limits how many such alarms one app may fire in an hour while the device sleeps deeply. Reminders stay far below that. |
+| Deep sleep | The alarm wakes the device. Android limits how many such alarms one app may fire in an hour while the device sleeps deeply. Up to 100 alarms of one app can wait, so many reminders close together can reach that limit. Android then fires the rest late, and each app does with them what it does with a missed reminder ([rule 3](#rules-for-the-apps-alarmsource)). |
 | "Force stop" | See the table above. |
 
 ## Tests
