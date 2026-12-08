@@ -183,7 +183,7 @@ reminders you need, and unlock it once.
 | No reminders after you tapped **Force stop** on the app's info page | Android removed the app's alarms and keeps the app stopped. | Open the app once. It sets its reminders again. |
 | A reminder with no sound | Do Not Disturb is on, or the phone is muted, or you made this kind of notification silent. | Check Do Not Disturb. Then press and hold the notification and tap the gear to see its settings. |
 | A reminder at the wrong hour after travel | The phone had not yet changed its time zone. | Nothing. When the phone changes its time zone, the app moves its reminders to the new local time. |
-| Some of many reminders close together come late | The phone was in deep sleep: it lay still, with its screen off, for a while. Android then lets one app wake the phone only a few times an hour. | Nothing. A held reminder comes later. Reminders and Tasks show it late; Water skips it. |
+| Some of many reminders close together come late | The phone was in deep sleep: it lay still, with its screen off, for a while. Android then lets one app wake the phone only a limited number of times an hour. | Nothing. A held reminder comes later. Reminders and Tasks show it late; Water skips it. |
 
 The apps need no exception from battery saving. They do not run in the
 background: Android itself wakes the app at the minute of a reminder.

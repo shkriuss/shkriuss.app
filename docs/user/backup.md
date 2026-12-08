@@ -141,9 +141,9 @@ notifications yet, the reminder line on **Today** says so and offers
 
 After a restore in Reminders, each reminder the restore took counts from
 that moment: a time that passed before the restore does not show late.
-On the night the clocks go back, after a restore between 02:00 and
-03:00, a reminder whose time in that hour already went by once can show
-at once as "Missed"
+On the night the clocks go back, after a restore in the hour that
+repeats (02:00 to 03:00 in Central Europe), a reminder whose time in
+that hour already went by once can show at once as "Missed"
 ([Reminders' known problems](reminders-app.md#known-problems), point 8).
 Its snooze ends, and its notification goes. If this phone does not
 allow Reminders' notifications yet, **Upcoming** says so and offers
@@ -152,8 +152,9 @@ allow Reminders' notifications yet, **Upcoming** says so and offers
 After a restore in Tasks, each task the restore took counts from that
 moment, as in Reminders: a reminder time that passed before the restore
 does not show late. On the night the clocks go back, after a restore
-between 02:00 and 03:00, a task whose time in that hour already went by
-once can remind at once as "Missed"
+in the hour that repeats (02:00 to 03:00 in Central Europe), a task
+whose time in that hour already went by once can remind at once as
+"Missed"
 ([Tasks' known problems](tasks.md#known-problems), point 7). Its snooze
 ends, and its notification goes. If this phone does not allow Tasks'
 notifications yet, **Today** says so and offers **Allow**.
