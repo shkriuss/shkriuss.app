@@ -7,6 +7,9 @@ year. Its specification is
 
 ## Unreleased
 
+- A button of a reminder that you swiped away no longer works, if
+  another app kept it, such as an app that passes notifications on to a
+  watch. Before, it could still mark the reminder done or snooze it.
 - If sync deletes a reminder just as a restore ends, or Reminders stops
   just after sync deleted one, Reminders now removes what this phone
   remembered of its time the next time it sets its alarms. Before, it

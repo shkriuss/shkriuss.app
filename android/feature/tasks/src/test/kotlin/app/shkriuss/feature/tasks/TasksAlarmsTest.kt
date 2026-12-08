@@ -368,6 +368,30 @@ class TasksAlarmsTest {
     }
 
     @Test
+    fun doneFromANotificationThatWasSwipedAwayLeavesTheTask() {
+        val bank = saveCallTheBank()
+        val pills = savePills()
+        setup.fireAt(monday(9))
+        setup.fireAt(monday(14))
+        val entries = setup.entryOf(bank) to setup.entryOf(pills)
+        val waiting = setup.waiting()
+        // An app with notification access keeps the buttons.
+        val bankDone = setup.device.keepButton(bank.id, DONE)
+        val pillsDone = setup.device.keepButton(pills.id, DONE)
+
+        setup.device.swipe(bank.id)
+        setup.device.swipe(pills.id)
+        setup.setClock(monday(14, 5))
+        bankDone()
+        pillsDone()
+
+        assertTrue("Call the bank stays open", setup.find(bank)?.isOpen == true)
+        assertEquals("Pills is still due on Monday", MONDAY, setup.find(pills)?.due?.day)
+        assertEquals(entries, setup.entryOf(bank) to setup.entryOf(pills))
+        assertEquals(waiting, setup.waiting())
+    }
+
+    @Test
     fun doneAfterTheReminderWasTurnedOffIsNotCurrent() {
         val bank = saveCallTheBank()
         setup.fireAt(monday(14))

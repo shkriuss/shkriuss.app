@@ -7,6 +7,9 @@ get reminders during the hours you choose. Its specification is
 
 ## Unreleased
 
+- A button of a reminder that you swiped away no longer works, if
+  another app kept it, such as an app that passes notifications on to a
+  watch. Before, it could still add a drink or put the reminder off.
 - When the app lock starts hiding the text of notifications and Android
   refuses to post one of them again, Water now goes on with the others,
   and removes the one it could not hide. Before, the others could keep

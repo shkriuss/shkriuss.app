@@ -525,7 +525,7 @@ second build must write the same mapping file, or the release stops. See
   section headers as headings, the loading state as "in progress", and
   the loading and error states to try as polite live regions.
 
-- `core/notify` has five test classes with 119 tests
+- `core/notify` has five test classes with 120 tests
   ([notifications.md](../architecture/notifications.md#tests)). Its
   test fixtures, `NotifyTestDevice`, let the tests of an app with
   reminders read and change what Robolectric's Android holds of its
@@ -777,7 +777,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 16 test classes with 327 tests: the dates of each
+- `feature/tasks` has 16 test classes with 328 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -1315,7 +1315,7 @@ Test helpers that the tests of other modules may use
    and changes what Robolectric's Android holds of an app's alarms and
    notifications: what a notification shows, which alarms wait, whether
    notifications are allowed, a channel turned off, an alarm that fires,
-   a press of a button, a reboot. Only `core/notify` may name Android's
+   a press of a button, a notification swiped away, a reboot. Only `core/notify` may name Android's
    alarm and notification classes, also in tests (`NotifyBoundaryTest`),
    so the tests of an app with reminders use it. It needs Robolectric,
    which it takes as compile only: the tests that use it bring

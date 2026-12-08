@@ -114,6 +114,13 @@ class NotifyTestDevice(private val context: Context) {
         }
     }
 
+    /** The user swipes the notification [key] away. */
+    fun swipe(key: String) {
+        checkNotNull(notification(key)) { "No notification $key is shown" }
+        notifications.cancel(key, 0)
+        idle()
+    }
+
     /** The times of the alarms that wait at Android, soonest first. */
     fun waitingAlarms(): List<Long> = shadowOf(alarms).scheduledAlarms.map { it.triggerAtMs }.sorted()
 

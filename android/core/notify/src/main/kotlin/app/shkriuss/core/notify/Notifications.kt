@@ -312,6 +312,13 @@ class Notifications internal constructor(
             )
         }
 
+    /**
+     * True if a notification with [key] is on screen now. Not once the
+     * user swiped it away, or the app or Android removed it.
+     */
+    internal fun isOnScreen(key: String): Boolean =
+        manager.activeNotifications.any { it.tag == key && it.id == NOTIFICATION_ID }
+
     /** The value of each button, by its action, as [show] kept them. None in the hidden form. */
     private fun buttonValuesOf(extras: Bundle): Map<String, Long> {
         val actions = extras.getStringArray(EXTRA_BUTTON_ACTIONS) ?: return emptyMap()

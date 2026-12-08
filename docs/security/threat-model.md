@@ -376,7 +376,8 @@ What does not:
    - A button that such an app kept from an older reminder keeps the
      time of that reminder, and the app refuses it.
    - A button that such an app kept does nothing while the app lock
-     hides the text.
+     hides the text, or once its notification is gone: swiped away, or
+     removed by the app or by Android.
 
    A reminder of Reminders or of Tasks shows its title, which is the
    user's own text. With the app lock on, a reminder shows its hidden
