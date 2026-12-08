@@ -17,7 +17,8 @@ import org.robolectric.RobolectricTestRunner
  * The calls as a whole: what is refused, what an app with sync off gives,
  * and a stop inside a call's transaction, which writes nothing, so that
  * the call can be made again ("What the tests must cover",
- * `core/sync-client` point 3).
+ * `core/sync-client` point 3), and a stop after a commit, which the next
+ * call finishes, also after the app started again.
  */
 @RunWith(RobolectricTestRunner::class)
 class CallsTest : SyncTest() {
@@ -171,7 +172,7 @@ class CallsTest : SyncTest() {
     @Test
     fun aStopBeforeTheAlarmsAreSetAgainIsFinishedByTheNextCall() = runBlocking {
         val tablet = device("tablet")
-        val phone = device("phone")
+        var phone = device("phone", databaseName = "phone.db")
         tablet.addItem("Milk")
         tablet.runUntilQuiet()
         val before = phone.content.afterImports
@@ -183,10 +184,15 @@ class CallsTest : SyncTest() {
             // Expected: the app stopped after the import's commit, before it set its alarms again.
         }
         assertEquals(before, phone.content.afterImports)
+
+        // Android ends Lists there. It starts again: its database is read from its file, by a new client and a new app,
+        // whose count starts at 0. What is still to do after the import is in the database, not in the old client.
+        phone = reopened(phone)
+        assertEquals(0, phone.content.afterImports)
         phone.status()
-        assertEquals(before + 1, phone.content.afterImports)
+        assertEquals(1, phone.content.afterImports)
         phone.status()
-        assertEquals("once", before + 1, phone.content.afterImports)
+        assertEquals("once", 1, phone.content.afterImports)
     }
 
     private suspend fun refuseWrites(device: TestDevice, table: String) {

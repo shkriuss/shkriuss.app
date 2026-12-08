@@ -1,6 +1,9 @@
 package app.shkriuss.core.crypto
 
 import app.shkriuss.core.testing.TestDevice
+import com.google.crypto.tink.subtle.EcdsaVerifyJce
+import com.google.crypto.tink.subtle.EllipticCurves
+import com.google.crypto.tink.subtle.Enums
 import java.io.File
 
 /**
@@ -29,6 +32,21 @@ internal class DeviceApp {
     /** The aliases of this app's hardware keys of one kind. */
     fun aliasesOf(kind: HardwareKeyKind): Set<String> =
         hardware.aliases().filter { HardwareKeyRef.ofAlias(it)?.kind == kind }.toSet()
+
+    /**
+     * Signs with the device key [key], and checks the signature against
+     * [publicKey], read from the key before: the key still signs as the
+     * server knows it. Throws if it does not.
+     */
+    fun assertSigns(key: DeviceKeyRef, publicKey: ByteArray) {
+        val data = "the bytes of a request".toByteArray()
+        val signature = P256.derToRaw(hardware.sign(key, data))
+        EcdsaVerifyJce(
+            EllipticCurves.getEcPublicKey(EllipticCurves.CurveType.NIST_P256, EllipticCurves.PointFormatType.UNCOMPRESSED, publicKey),
+            Enums.HashType.SHA256,
+            EllipticCurves.EcdsaEncoding.IEEE_P1363,
+        ).verify(signature, data)
+    }
 
     /**
      * Leaves the emulator as a test expects to find it: no screen lock, no

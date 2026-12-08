@@ -11,13 +11,16 @@ import org.junit.Test
 
 /**
  * The Unlocked key ("Hardware keys" in crypto-design.md). It wraps
- * `backup` and `file-key`, and is refused while the phone is locked.
+ * `backup` and `file-key`, and is refused while the phone is locked. The
+ * Background key and the Sync app's device key work then ("The device
+ * key", point 1: sync goes on while the phone is locked).
  */
 class UnlockedKeyTest {
     private val app = DeviceApp()
     private val hardware = app.hardware
     private val background = HardwareKeyRef(HardwareKeyKind.BACKGROUND, 1)
     private val unlocked = HardwareKeyRef(HardwareKeyKind.UNLOCKED, 1)
+    private val device = DeviceKeyRef(1)
     private val plaintext = "a keyset".toByteArray()
     private val associatedData = "associated data".toByteArray()
     private val recoveryKey = TestKeys.vectorRecoveryKey()
@@ -50,10 +53,12 @@ class UnlockedKeyTest {
     }
 
     @Test
-    fun whileThePhoneIsLockedTheUnlockedKeyIsRefusedAndTheBackgroundKeyWorks() {
+    fun whileThePhoneIsLockedTheUnlockedKeyIsRefusedAndTheBackgroundAndDeviceKeysWork() {
         ScreenLock.set()
         hardware.make(unlocked)
         hardware.make(background)
+        hardware.make(device)
+        val devicePublicKey = hardware.publicKey(device)
         val underUnlocked = hardware.encrypt(unlocked, plaintext, associatedData)
         val underBackground = hardware.encrypt(background, plaintext, associatedData)
 
@@ -66,6 +71,8 @@ class UnlockedKeyTest {
         // Not usable now, but not gone.
         assertTrue(hardware.exists(unlocked))
         assertArrayEquals(plaintext, hardware.decrypt(background, underBackground, associatedData))
+        // The device key has the settings of a Background key: the Sync app signs its requests while the phone is locked.
+        app.assertSigns(device, devicePublicKey)
 
         ScreenLock.unlockPhone()
 

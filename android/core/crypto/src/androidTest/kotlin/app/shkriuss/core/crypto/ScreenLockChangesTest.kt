@@ -17,6 +17,10 @@ import org.junit.Test
  *
  * The keys that need no prompt are also used after each step. Using a key
  * that needs the prompt is in [SystemPromptTest].
+ *
+ * The Sync app's device key has the settings of a Background key ("The
+ * device key", point 1). It is there after each step too, and signs as
+ * the server knows it, with the public key it had at the start.
  */
 class ScreenLockChangesTest {
     private val app = DeviceApp()
@@ -28,6 +32,7 @@ class ScreenLockChangesTest {
     private val unlocked = HardwareKeyRef(HardwareKeyKind.UNLOCKED, 1)
     private val lock = HardwareKeyRef(HardwareKeyKind.LOCK, 1)
     private val recoveryGuard = HardwareKeyRef(HardwareKeyKind.RECOVERY_GUARD, 1)
+    private val device = DeviceKeyRef(1)
 
     /** The keys that need no prompt. */
     private val withoutPrompt = listOf(background, unlocked)
@@ -44,6 +49,9 @@ class ScreenLockChangesTest {
         // No screen lock yet. The keys that need no prompt are made.
         withoutPrompt.forEach { hardware.make(it) }
         val blobs = withoutPrompt.associateWith { hardware.encrypt(it, plaintext, associatedData) }
+        hardware.make(device)
+        val devicePublicKey = hardware.publicKey(device)
+        assertDeviceKeySigns(devicePublicKey)
 
         // The screen lock is set. The keys that need the prompt can now be made.
         ScreenLock.set()
@@ -51,11 +59,13 @@ class ScreenLockChangesTest {
         withPrompt.forEach { hardware.make(it) }
         assertAllAreThere(withoutPrompt + withPrompt)
         assertAllOpen(blobs)
+        assertDeviceKeySigns(devicePublicKey)
 
         // The screen lock is changed: every key stays.
         ScreenLock.change()
         assertAllAreThere(withoutPrompt + withPrompt)
         assertAllOpen(blobs)
+        assertDeviceKeySigns(devicePublicKey)
         withPrompt.forEach { hardware.startCipher(it, null) }
 
         // The screen lock is removed: the keys that need the prompt are deleted, the others stay.
@@ -68,12 +78,14 @@ class ScreenLockChangesTest {
         }
         assertAllAreThere(withoutPrompt)
         assertAllOpen(blobs)
+        assertDeviceKeySigns(devicePublicKey)
 
         // The screen lock is set again: the deleted keys do not come back, and new ones can be made.
         ScreenLock.set()
         withPrompt.forEach { assertFalse(hardware.exists(it)) }
         assertAllAreThere(withoutPrompt)
         assertAllOpen(blobs)
+        assertDeviceKeySigns(devicePublicKey)
         val newKeys = withPrompt.map { HardwareKeyRef(it.kind, 2) }
         newKeys.forEach { hardware.make(it) }
         assertAllAreThere(newKeys)
@@ -82,6 +94,12 @@ class ScreenLockChangesTest {
     private fun assertAllAreThere(keys: List<HardwareKeyRef>) {
         keys.forEach { assertTrue("${it.alias} is gone", hardware.exists(it)) }
         assertEquals(keys.map { it.alias }.toSet(), hardware.aliases().intersect(keys.map { it.alias }.toSet()))
+    }
+
+    /** The device key is there, and signs with the public key [publicKey] it had at the start. */
+    private fun assertDeviceKeySigns(publicKey: ByteArray) {
+        assertTrue("${device.alias} is gone", hardware.exists(device))
+        app.assertSigns(device, publicKey)
     }
 
     private fun assertAllOpen(blobs: Map<HardwareKeyRef, ByteArray>) {

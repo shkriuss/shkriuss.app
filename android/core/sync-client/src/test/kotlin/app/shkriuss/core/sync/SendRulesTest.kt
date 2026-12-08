@@ -13,7 +13,8 @@ import org.robolectric.RobolectricTestRunner
  * The send rules (docs/architecture/sync-protocol.md, "Sending", and
  * "What the tests must cover", `core/sync-client` point 4): **Just taken**,
  * **To send**, every reason to hold a record back, each refusal, the
- * cursor's two moves, and a stop between a batch and its `exported`.
+ * cursor's two moves, and a stop between a batch and its `exported`,
+ * after which the app starts again.
  */
 @RunWith(RobolectricTestRunner::class)
 class SendRulesTest : SyncTest() {
@@ -36,12 +37,15 @@ class SendRulesTest : SyncTest() {
 
     @Test
     fun aRecordStaysInToSendUntilTheServerStoredItAndAStopBeforeExportedLosesNothing() = runBlocking {
-        val phone = device("phone")
+        var phone = device("phone", databaseName = "phone.db")
         val milk = phone.addItem("Milk")
 
         // The Sync app sends the batch, and stops before it hands the answer back.
         val batch = phone.client.export(phone.call(), ExportRequest(false, 100, server.mostBytes)) as ExportResult.Batch
         server.send(LISTS.value, phone.deviceId, batch.bytes.copyOfRange(17, batch.bytes.size))
+
+        // Android ends Lists there. It starts again: its database is read from its file, by a new client.
+        phone = reopened(phone)
         assertTrue("still to send", phone.status().hasOrdinaryChanges)
 
         // At the next run the record goes again, is refused because the server's copy is newer than the cursor,
