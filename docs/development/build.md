@@ -478,10 +478,12 @@ second build must write the same mapping file, or the release stops. See
     sealed again, often at the same millisecond; runs that stop after
     any call, pages that come twice or late, batches that lose their
     answer, comparisons, and a server put back to an earlier day. Every
-    device must end with the same records and streams, and one more run
-    must send nothing. The 30 histories run twice: in an app that wipes
-    deleted records, and in one that does not. Each history has a seed,
-    which repeats it.
+    device must end with the same records: each record the history made,
+    and no other, in the version of its newest write. Each file's stream
+    must hold the bytes it was made with, and one more run must send
+    nothing. The 30 histories run twice: in an app that wipes deleted
+    records, and in one that does not. Each history has a seed, which
+    repeats it.
   - `SyncOrderTest` puts every step of the order for ties against each
     other. `LayoutsTest` checks the byte layouts, and refuses pages and
     answers that break them.
@@ -490,6 +492,10 @@ second build must write the same mapping file, or the release stops. See
     the calls that are refused, a stop inside a call's transaction,
     made with an SQLite trigger, and the app's steps after each page and
     after the last.
+  - A stop between a batch and its `exported`, a stop before the app's
+    step after the last page, and a comparison stopped at each call
+    each end with the app started again: its database is opened again
+    from its file, by a new client (`SyncTest.reopened`).
   - `SyncSqlTest` checks that the SQL of `SyncStore` writes only the
     `sync_` tables
     ([ADR 0044](../adr/0044-sync-tables-in-each-data-app.md)).
