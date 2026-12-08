@@ -372,8 +372,9 @@ phone's time zone and format.
    not started yet start only while Notes is on the screen and the gate
    is open, because no new file key is made otherwise. They wait in the
    view model until then.
-6. With the app lock on, the picker locks Notes. The picked files wait in
-   the view model until the gate is open again
+6. With the app lock on and set to lock when Notes leaves the screen,
+   the picker locks Notes. The picked files wait in the view model until
+   the gate is open again
    ([security-screens.md](../../architecture/security-screens.md#pickers-and-the-share-sheet)).
    If Android stopped Notes meanwhile, the read can fail: "Could not read
    ticket.jpg. Pick it again."
