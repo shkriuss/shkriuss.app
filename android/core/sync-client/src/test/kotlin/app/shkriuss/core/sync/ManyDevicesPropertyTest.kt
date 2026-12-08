@@ -1,5 +1,6 @@
 package app.shkriuss.core.sync
 
+import app.shkriuss.core.data.RecordFields
 import kotlin.random.Random
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -16,8 +17,8 @@ import org.robolectric.RobolectricTestRunner
  * points, pages come twice or late, batches lose their answer, the user
  * asks for comparisons, and the server is put back to an earlier day. Once
  * every device has run to the end, every device holds the same records:
- * each record the history made, and no other, with each file's stream
- * the bytes it was made with. One more run sends nothing. The histories
+ * each record the history made, and no other, in the version of its
+ * newest write, with each file's stream the bytes it was made with. One more run sends nothing. The histories
  * run in an app that wipes, as Notes, and in one that does not, as Water,
  * Reminders and Tasks.
  *
@@ -71,16 +72,35 @@ class ManyDevicesPropertyTest : SyncTest() {
         devices.forEach { checkStreams(seed, it, made) }
     }
 
-    /** What a history made: the ID of every item and file, and the SHA-256 of each file's bytes. */
+    /**
+     * What a history made: the ID of every item and file, the SHA-256 of
+     * each file's bytes, and the newest `updatedAt` that a write gave each
+     * record.
+     */
     private class Made {
         val items = mutableSetOf<String>()
         val files = mutableMapOf<String, String>()
+        val newest = mutableMapOf<String, Long>()
+
+        /** Notes a write. A wipe and a new seal keep `updatedAt`, so they need not be noted. */
+        fun wrote(record: RecordFields?) {
+            if (record != null) newest[record.id] = maxOf(newest[record.id] ?: Long.MIN_VALUE, record.updatedAt)
+        }
     }
 
-    /** The device holds every record the history made, live or deleted, and no other. */
+    /**
+     * The device holds every record the history made, live or deleted, and
+     * no other, each in the version of its newest write: the later
+     * `updatedAt` wins ("Conflict rules", point 1), so ties do not matter.
+     */
     private suspend fun checkMade(seed: Int, device: TestDevice, made: Made) {
-        assertEquals("seed $seed, ${device.name}: the items made", made.items, device.database.items().all().map { it.record.id }.toSet())
-        assertEquals("seed $seed, ${device.name}: the files made", made.files.keys, device.database.attachments().all().map { it.record.id }.toSet())
+        val items = device.database.items().all().map { it.record }
+        val files = device.database.attachments().all().map { it.record }
+        assertEquals("seed $seed, ${device.name}: the items made", made.items, items.map { it.id }.toSet())
+        assertEquals("seed $seed, ${device.name}: the files made", made.files.keys, files.map { it.id }.toSet())
+        (items + files).forEach {
+            assertEquals("seed $seed, ${device.name}: the newest write of ${it.id}", made.newest[it.id], it.updatedAt)
+        }
     }
 
     /** Every file that is not deleted has its stream on the device, with the bytes it was made with. */
@@ -100,19 +120,24 @@ class ManyDevicesPropertyTest : SyncTest() {
         val item = items.randomOrNull(random)
         val file = files.randomOrNull(random)
         when (random.nextInt(11)) {
-            0, 1 -> made.items += device.addItem("Item ${random.nextInt(1_000)}").record.id
-            2, 3 -> item?.let { device.editItem(it.record.id, "Edit ${random.nextInt(1_000)}") }
-            4 -> item?.let { device.deleteItem(it.record.id) }
+            0, 1 -> device.addItem("Item ${random.nextInt(1_000)}").record.let {
+                made.items += it.id
+                made.wrote(it)
+            }
+            2, 3 -> item?.let { made.wrote(device.editItem(it.record.id, "Edit ${random.nextInt(1_000)}")?.record) }
+            4 -> item?.let { made.wrote(device.deleteItem(it.record.id)?.record) }
             // Undo, while the item is deleted and not wiped.
-            5 -> item?.takeIf { it.record.deletedAt != null && it.title.isNotEmpty() }?.let { device.restoreItem(it.record.id) }
+            5 -> item?.takeIf { it.record.deletedAt != null && it.title.isNotEmpty() }?.let { made.wrote(device.restoreItem(it.record.id)?.record) }
             6 -> if (wipes) item?.let { device.wipeItem(it.record.id) }
             7 -> {
                 // The name is drawn before the bytes: the order of the draws is part of each seed's history.
                 val name = "file ${random.nextInt(1_000)}"
                 val bytes = random.nextBytes(random.nextInt(1, 3_000))
-                made.files[device.addFile(name, bytes).record.id] = TestDevice.sha256(bytes)
+                val added = device.addFile(name, bytes).record
+                made.files[added.id] = TestDevice.sha256(bytes)
+                made.wrote(added)
             }
-            8 -> file?.let { device.deleteFile(it.record.id) }
+            8 -> file?.let { made.wrote(device.deleteFile(it.record.id)?.record) }
             9 -> if (wipes) file?.let { device.wipeFile(it.record.id) }
             else -> file?.takeIf { it.keyId != null }?.let { device.sealFileAgain(it.record.id) }
         }
