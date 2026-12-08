@@ -280,6 +280,24 @@ class TasksAlarmsTest {
     }
 
     @Test
+    fun aSecondSnoozeBeforeAndroidRemovedTheNotificationOnlyRemovesIt() {
+        val bank = saveCallTheBank()
+        setup.fireAt(monday(14))
+        val again = setup.device.keepButton(bank.id, SNOOZE)
+        val stillShowing = setup.device.stillShowing(bank.id)
+
+        setup.press(bank, SNOOZE, monday(14, 2))
+        // Android removes it only a moment after Tasks asks, and the second press comes in that moment.
+        stillShowing()
+        setup.setClock(monday(14, 3))
+        again()
+
+        assertNull("the second press asks for the removal too", setup.shown(bank))
+        assertEquals(listOf(setup.millisOf(monday(14, 12))), setup.waiting())
+        assertEquals(setup.millisOf(monday(14, 12)), setup.entryOf(bank).snoozeMillis)
+    }
+
+    @Test
     fun aSnoozeOfAReminderFromAnotherDaySaysItsDate() {
         val bank = saveCallTheBank()
         setup.fireAt(monday(14))

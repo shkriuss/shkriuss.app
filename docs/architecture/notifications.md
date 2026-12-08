@@ -473,7 +473,9 @@ The module's test fixtures hold `NotifyTestDevice`, for the unit tests
 of an app with reminders, on Robolectric's Android. It reads what a
 notification shows and which alarms wait, and does what the user and
 Android do: allow notifications or not, turn a channel off, press a
-button, swipe a notification away, fire an alarm, forget the alarms at a reboot, send a broadcast.
+button, swipe a notification away, keep one on screen for the moment
+before Android removes it, fire an alarm, forget the alarms at a reboot,
+send a broadcast.
 So an app's tests check its reminders without naming Android's alarm and
 notification classes, which `NotifyBoundaryTest` forbids also in tests.
 The APK rules check fails an app that holds one of its classes
