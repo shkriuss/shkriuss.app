@@ -591,6 +591,9 @@ class TasksSyncContentTest {
         assertNull("another length", phone.content.read(1, BackupRecord(TaskEntity.TABLE, fields, ByteArray(39))))
         assertNull("a list's name with no text", phone.content.read(1, BackupRecord(TaskListEntity.TABLE, fields, ByteArray(2))))
         assertNull("a time no record holds", phone.content.read(1, BackupRecord(TaskEntity.TABLE, fields.copy(updatedAt = -1), task(1, 540).content)))
+        val version1 = fields.copy(id = "0f8fad5b-d9cb-169f-a165-70867728950e")
+        assertNull("a task whose ID is not a version 4 UUID", phone.content.read(1, BackupRecord(TaskEntity.TABLE, version1, task(1, 540).content)))
+        assertNull("a list whose ID is not a version 4 UUID", phone.content.read(1, BackupRecord(TaskListEntity.TABLE, version1, list.content)))
     }
 }
 

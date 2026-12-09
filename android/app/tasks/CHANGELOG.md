@@ -7,6 +7,10 @@ specification is
 
 ## Unreleased
 
+- A backup or a synced change with a list or a task whose ID is not of
+  the form Tasks makes is now refused, as any record Tasks cannot read.
+  Before, such a list was taken, and saving a task into it closed the
+  app.
 - After **Delete list**, Inbox, Lists and Today no longer show the
   list's tasks for a moment as if they were in Inbox. Each screen now
   reads the tasks and the lists at the same moment.

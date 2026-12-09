@@ -327,6 +327,17 @@ class TasksBackupContentTest {
     }
 
     @Test
+    fun aRecordWhoseOwnIdIsNotAVersion4UuidStopsTheRestore() {
+        // A version 1 UUID, one with the variant bits of another variant, and one in upper case.
+        listOf("0f8fad5b-d9cb-169f-a165-70867728950e", "0f8fad5b-d9cb-469f-7165-70867728950e", "0F8FAD5B-D9CB-469F-A165-70867728950E")
+            .map { RecordFields(it, 1_000, 1_001, null) }
+            .forEach { notV4 ->
+                assertRefused(listOf(TasksBackupCodec.encode(listRow(fields = notV4))))
+                assertRefused(listOf(TasksBackupCodec.encode(taskRow(fields = notV4))))
+            }
+    }
+
+    @Test
     fun aNameOrATitleOutsideItsLimitsStopsTheRestore() {
         listOf("", " Pills", "Pills ", "Two\nlines", "x".repeat(201))
             .forEach { assertRefused(listOf(TasksBackupCodec.encode(taskRow(title = it)))) }

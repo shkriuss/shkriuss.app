@@ -473,7 +473,8 @@ at 14:05 in Tbilisi:
    for a repeat other than every week, a `repeatFrom` missing or out of
    place, a due day that is not a date of its repeat, a reminder without
    a due day, and a `listId` that is neither zero nor a version 4 UUID;
-   a record time outside its limits
+   a record ID that is not a version 4 UUID, which `takeFromBackup` does
+   not check; a record time outside its limits
    ([data.md](../../architecture/data.md#records-from-a-backup)); an ID
    that is there twice in one type; or a File entry.
 3. After a restore, each task it took counts from that moment: its
