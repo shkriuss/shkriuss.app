@@ -132,10 +132,11 @@ internal class TasksBackupChecks(dataVersion: Int) : BackupChecker {
 /**
  * Thrown by [TasksBackupContent.restore], and by the check of a backup
  * through [TasksBackupChecks], when a backup holds something this version
- * of Tasks cannot read: another record type, a content of another
- * length, a name or title that is not UTF-8 or breaks its limits, a value
- * or a record time outside its limits, a record ID that is there twice in
- * one type, or a file. It is the third failure of
+ * of Tasks cannot read: another record type, a record ID that is not a
+ * version 4 UUID, a content of another length, a name or title that is
+ * not UTF-8 or breaks its limits, a value or a record time outside its
+ * limits, a record ID that is there twice in one type, or a file. It is
+ * the third failure of
  * docs/architecture/backup-format.md, "The answers". The message names
  * what was wrong, never what a record holds.
  */
