@@ -36,16 +36,19 @@ interface BackupContent {
      * and nothing that writes. A check of a backup, after a backup and
      * before the question of a restore, calls it once the backup's
      * Manifest is read, and only for a data version that is not above
-     * [dataVersion]. It refuses by throwing, as [restore] does, and may
-     * do so here already, for example for a data version it does not
-     * read. What it throws passes through the check.
+     * [dataVersion]. So does a restore that finds another backup in the
+     * file, before the app asks again. It refuses by throwing, as
+     * [restore] does, and may do so here already, for example for a data
+     * version it does not read. What it throws passes through.
      */
     fun checker(dataVersion: Int): BackupChecker
 
     /**
      * Takes a backup into the app. It is called only with a backup that
-     * was read to its end and passed every check, the app's own
-     * [checker] too.
+     * was read to its end and passed every check of `core/backup`. The
+     * app's own [checker] saw the file before the question, not this read
+     * of it. So make each of those checks here again, before anything is
+     * written, and refuse by throwing as [checker] does.
      *
      * Write the records in one database transaction, through
      * `RecordWriter.takeFromBackup`. After it, move in the files whose
@@ -117,9 +120,9 @@ class BackupRecord(val type: String, val fields: RecordFields, val content: Byte
 }
 
 /**
- * A backup that was read to its end and passed every check. Its records
- * and files are put aside in the app's own storage until [BackupContent.restore]
- * returns.
+ * A backup that was read to its end and passed every check of
+ * `core/backup`. Its records and files are put aside in the app's own
+ * storage until [BackupContent.restore] returns.
  */
 interface CheckedBackup {
     /** The data version of the app that made the backup. Never above the app's own. */

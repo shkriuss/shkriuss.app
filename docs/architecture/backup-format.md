@@ -658,18 +658,21 @@ For sync:
 
 | What | Who writes it | What it does |
 |---|---|---|
-| `BackupContent` | Each app, once | `dataVersion`: the app's data version. `list(into)`: lists every record and then every file into a `BackupSink`, and says how many files it left out. `checker(dataVersion)`: gives the app's own checks for a check. `restore(from)`: takes a `CheckedBackup` into the app. |
+| `BackupContent` | Each app, once | `dataVersion`: the app's data version. `list(into)`: lists every record and then every file into a `BackupSink`, and says how many files it left out. `checker(dataVersion)`: gives the app's own checks for a check, and for a restore that finds another backup in the file before the app asks again. `restore(from)`: takes a `CheckedBackup` into the app, and makes the app's own checks again before it writes. |
 | `BackupChecker` | Each app, once | The checks of the app's `restore` before it writes, and nothing that writes: `record(record)`, `file(id, length)` and `end()`, in the order of the backup. Each refuses by throwing, as `restore` does. |
 | `BackupSink` | `core/backup` | Where an app lists: `record(...)`, `file(id, length, content)`, `filesLeftOut(count)`, and `fileBytes(total)`, the bytes of all its files, for the progress |
 | `BackupRecord` | `core/backup` | One record on its way: type name, the four fields (`RecordFields` of `core/data`), content |
-| `CheckedBackup`, `CheckedFile` | `core/backup` | A backup that passed every check, as the app gets it: its data version, when it was made, the counts, every record, and every file. A file can be opened or moved into the app's file store. |
+| `CheckedBackup`, `CheckedFile` | `core/backup` | A backup that passed every check of `core/backup`, as the app gets it: its data version, when it was made, the counts, every record, and every file. A file can be opened or moved into the app's file store. |
 | `Backups` | `core/backup` | Made with the app's `BackupContent`, its `BackupCrypto`, its app name, its staging folder and a clock. `export(to)` writes a backup to a URI and says how many records, files and left-out files there were, how many records of each type name are not deleted, and when it was made (`madeAt`). `ExportResult.Written.isThe` tells whether a backup read back is that one. `check(from)` checks one, and gives a `BackupSummary` with the same counts. `restore(from)` restores one. Each of the three can tell a `progress` how far it has come (`BackupProgress`: the bytes done, and the total when it is known). `start()` empties the staging folder at app start. |
 | `ExportResult`, `CheckResult`, `RestoreResult`, `BackupAnswer` | `core/backup` | What the three functions give back: a result, or one of the answers of this page |
 | `BackupDocuments` | `core/backup` | The two intents for the system file picker, the result of the picker, and the suggested file name |
 | `RecordWriter.takeFromBackup` | `core/data` | The only way a record of a backup is written ([ADR 0027](../adr/0027-record-fields-and-stamping.md), point 8). It answers with a `BackupTake`. |
 
 1. An app's code is called for a restore only with a backup that passed
-   every check. A check calls only the app's checks, never its restore.
+   every check of `core/backup`. The app's own checks saw the file before
+   the question, not the read of the restore, so its restore makes them
+   again before it writes. A check calls only the app's checks, never its
+   restore.
 2. `core` never depends on a feature. So `core/backup` knows no table and
    no record type of any app.
 3. No screen is part of `core/backup`. The screens are the app's. The
