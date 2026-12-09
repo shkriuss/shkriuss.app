@@ -31,6 +31,8 @@ class ExportTest {
 
         override suspend fun list(into: BackupSink) = listing(into)
 
+        override fun checker(dataVersion: Int): BackupChecker = error("not checked in this test")
+
         override suspend fun restore(from: CheckedBackup) = error("not restored in this test")
     }
 

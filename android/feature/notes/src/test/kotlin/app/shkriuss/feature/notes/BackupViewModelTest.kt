@@ -1,10 +1,13 @@
 package app.shkriuss.feature.notes
 
 import android.net.Uri
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.feature.notes.data.NoteEntity
 import java.io.File
 import java.io.FileNotFoundException
 import java.time.LocalDateTime
@@ -271,6 +274,18 @@ class BackupViewModelTest {
         assertEquals(BackupStep.WrittenNotChecked(leftOut = 1), state.step)
     }
 
+    @Test
+    fun aBackupOfARecordNotesCannotRestoreIsNamedAtOnce() {
+        giveKeys()
+        phone.note("Kept")
+        // A stored note whose creation time is outside what a record can hold. The backup takes it as it is.
+        runBlocking { phone.database.useWriterConnection { it.executeSQL("UPDATE ${NoteEntity.TABLE} SET createdAt = -1") } }
+
+        write(document)
+
+        assertEquals("Notes' own checks refuse the backup it just wrote", BackupStep.WrittenNotUsable, state.step)
+    }
+
     // Restoring a backup.
 
     @Test
@@ -358,9 +373,8 @@ class BackupViewModelTest {
         writeBackup(phone.keys, HandMadeContent(listOf(BackupRecord("note", fieldsOf(kept, later = 99), ByteArray(3)))), phone.clock, document)
 
         look(document)
-        restore()
 
-        assertEquals(BackupStep.Unreadable, state.step)
+        assertEquals("the check finds it, before the question", BackupStep.Unreadable, state.step)
         assertEquals("Kept", phone.notes().single().title)
     }
 

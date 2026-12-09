@@ -1777,8 +1777,8 @@ Status: **Partly met.**
     [Tasks' spec](../apps/tasks/spec.md#as-in-water-and-reminders),
     [Notes' spec](../apps/notes/spec.md#backup-contents)). The
     app reads every backup again right after it is written and checks
-    that it is whole and that the recovery key opens it. What each
-    record holds is checked only at a restore.
+    everything a restore checks, so a backup that cannot be restored is
+    found on the day it is made.
   - Clearing an app's data in Android's settings deletes everything of
     that app, keys included.
   - Deleting from the sync server: one action in the Sync app closes

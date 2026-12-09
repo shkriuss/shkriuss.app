@@ -69,11 +69,21 @@ internal class BackupEngine(
         }
     }
 
-    /** Checks the backup in [input] as a restore would, and changes nothing. */
-    suspend fun check(input: InputStream): CheckResult = try {
-        CheckResult.Good(read(input, NoSink))
-    } catch (refused: BackupRefused) {
-        CheckResult.Refused(refused.answer)
+    /**
+     * Checks the backup in [input] as a restore would, the app's own
+     * checks of what each record and file holds too, and changes nothing.
+     * What those checks throw passes through, as at a restore, but only
+     * once the whole file was read and found good.
+     */
+    suspend fun check(input: InputStream): CheckResult {
+        val sink = CheckingSink(content)
+        val summary = try {
+            read(input, sink)
+        } catch (refused: BackupRefused) {
+            return CheckResult.Refused(refused.answer)
+        }
+        sink.finish()
+        return CheckResult.Good(summary)
     }
 
     /**
@@ -81,7 +91,9 @@ internal class BackupEngine(
      * put aside first. Only then does the app's own code get it. With
      * [shown], it does so only if the backup is still the one [shown]
      * describes. Otherwise nothing changes, and the answer is
-     * [RestoreResult.Changed] with what the file holds now.
+     * [RestoreResult.Changed] with what the file holds now, once the app's
+     * own checks took all of it, as at a [check]. What they throw passes
+     * through.
      */
     suspend fun restore(input: InputStream, shown: BackupSummary? = null): RestoreResult {
         val staged = StagingOnDemand(staging)
@@ -91,12 +103,28 @@ internal class BackupEngine(
             } catch (refused: BackupRefused) {
                 return RestoreResult.Refused(refused.answer)
             }
-            if (shown != null && summary != shown) return RestoreResult.Changed(summary)
+            if (shown != null && summary != shown) {
+                // The app asks again about this backup, so it must have passed the whole check.
+                checkWithTheApp(staged.finish().checked(summary))
+                return RestoreResult.Changed(summary)
+            }
             content.restore(staged.finish().checked(summary))
             return RestoreResult.Restored(summary)
         } finally {
             staged.delete()
         }
+    }
+
+    /**
+     * Gives a backup that was read whole and put aside to the app's own
+     * checks, in the order of the file, as [check] does while it reads.
+     * What they throw passes through. They write nothing.
+     */
+    private suspend fun checkWithTheApp(backup: CheckedBackup) {
+        val checker = content.checker(backup.dataVersion)
+        backup.forEachRecord { checker.record(it) }
+        backup.forEachFile { checker.file(it.id, it.length) }
+        checker.end()
     }
 
     /**

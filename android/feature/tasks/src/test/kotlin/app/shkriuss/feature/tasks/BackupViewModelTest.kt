@@ -1,6 +1,8 @@
 package app.shkriuss.feature.tasks
 
 import android.net.Uri
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
@@ -309,6 +311,18 @@ class BackupViewModelTest {
         write(document)
 
         assertEquals(BackupStep.WrittenNotUsable, state.step)
+    }
+
+    @Test
+    fun aBackupOfARecordTasksCannotRestoreIsNamedAtOnce() {
+        giveKeys()
+        twoTasksAndADeletedOne()
+        // A stored task whose creation time is outside what a record can hold. The backup takes it as it is.
+        runBlocking { setup.database.useWriterConnection { it.executeSQL("UPDATE ${TaskEntity.TABLE} SET createdAt = -1") } }
+
+        write(document)
+
+        assertEquals("Tasks' own checks refuse the backup it just wrote", BackupStep.WrittenNotUsable, state.step)
     }
 
     // Restoring a backup.
@@ -633,10 +647,8 @@ class BackupViewModelTest {
         writeBackup(crypto, TasksServices.APP_NAME, OtherContent(dataVersion = 1, records), setup.clock, document)
 
         look(document)
-        assertEquals("the file itself is whole, and holds no task", monday(14, 5) to 0L, asked())
-        restore()
 
-        assertEquals(BackupStep.Unreadable, state.step)
+        assertEquals("the check finds it, before the question", BackupStep.Unreadable, state.step)
         assertEquals(before, everything())
         assertEquals(alarms, setup.waiting())
     }

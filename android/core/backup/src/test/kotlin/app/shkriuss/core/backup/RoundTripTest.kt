@@ -1,6 +1,7 @@
 package app.shkriuss.core.backup
 
 import app.shkriuss.core.testing.TestClock
+import app.shkriuss.core.testing.TestIdSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -129,7 +130,13 @@ class RoundTripTest {
 
         val summary = BackupSummary(dataVersion = 1, madeAt = TestClock.START_MILLIS + 60_000, records = 2, files = 1, notDeleted = mapOf("note" to 1L, "file" to 1L))
         assertEquals(CheckResult.Good(summary), checked)
-        assertEquals("the check never calls the app", 0, second.app.restores)
+        assertEquals("the check never restores", 0, second.app.restores)
+        val (one, two) = TestIdSource.idNumber(1) to TestIdSource.idNumber(2)
+        assertEquals(
+            "the app's checks get every record and file of the backup, then its end",
+            listOf("checker 1", "record $one", "record $two", "file $two 5000", "end"),
+            second.app.checked,
+        )
         assertEquals(emptyMap<String, String>(), second.app.snapshot())
         assertEquals(emptyList<String>(), second.stagingFolder.list().orEmpty().toList())
     }

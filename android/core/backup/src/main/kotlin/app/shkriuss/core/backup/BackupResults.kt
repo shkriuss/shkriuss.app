@@ -112,8 +112,9 @@ sealed class RestoreResult {
 
     /**
      * The document no longer holds the backup the app asked about: it now
-     * holds [backup], which passed every check. Nothing in the app
-     * changed. The app asks again, with what [backup] says.
+     * holds [backup], which passed every check, the app's own checks too.
+     * Nothing in the app changed. The app asks again, with what [backup]
+     * says.
      */
     data class Changed(val backup: BackupSummary) : RestoreResult()
 }

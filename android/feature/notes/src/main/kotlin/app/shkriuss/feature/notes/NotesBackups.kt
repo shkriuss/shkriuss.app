@@ -226,10 +226,9 @@ class NotesBackups(
     fun suggestedName(): String = BackupDocuments.fileName(NotesServices.APP_NAME, clock.nowMillis(), zone())
 
     /**
-     * Writes a backup into the document [to], and then reads it again to
-     * its end and checks it, as `Backups.check` does: that it is whole and
-     * that the recovery key opens it. What each record holds is checked
-     * only at a restore. First the deleted records
+     * Writes a backup into the document [to], and then reads it again and
+     * checks everything a restore checks, so that a backup that cannot be
+     * restored is found on the day it is made. First the deleted records
      * are wiped, and the move of the file keys goes on. [show] gets the
      * steps on the way, "Writing the backup" and "Checking the backup",
      * with their percent. Returns how it ended.
@@ -291,6 +290,9 @@ class NotesBackups(
             }
             is CheckResult.Refused -> BackupStep.WrittenNotUsable
         }
+    } catch (_: UnreadableBackupException) {
+        // Notes's own checks refuse what it wrote: it cannot be restored.
+        BackupStep.WrittenNotUsable
     } catch (_: IOException) {
         // Not every storage app lets a file be read right after it was written.
         BackupStep.WrittenNotChecked(export.filesLeftOut)
@@ -299,13 +301,16 @@ class NotesBackups(
     /**
      * Checks the document [picked] before a restore, with [show] told
      * "Checking the backup" and its percent. A good one gives the question,
-     * with what the backup says about itself.
+     * with what the backup says about itself. One that holds something
+     * Notes cannot read is refused here already, before the question.
      */
     suspend fun look(picked: Uri, show: (BackupStep) -> Unit): BackupStep = try {
         when (val checked = backups.check(picked) { show(BackupStep.Checking(percentOf(it))) }) {
             is CheckResult.Good -> questionOf(checked.backup)
             is CheckResult.Refused -> BackupStep.Refused(refusalOf(checked.answer))
         }
+    } catch (_: UnreadableBackupException) {
+        BackupStep.Unreadable
     } catch (_: IOException) {
         BackupStep.NotRead
     }

@@ -31,8 +31,24 @@ interface BackupContent {
     suspend fun list(into: BackupSink)
 
     /**
+     * Gives the app's own checks of a backup with the data version
+     * [dataVersion]: every check that [restore] makes before it writes,
+     * and nothing that writes. A check of a backup, after a backup and
+     * before the question of a restore, calls it once the backup's
+     * Manifest is read, and only for a data version that is not above
+     * [dataVersion]. So does a restore that finds another backup in the
+     * file, before the app asks again. It refuses by throwing, as
+     * [restore] does, and may do so here already, for example for a data
+     * version it does not read. What it throws passes through.
+     */
+    fun checker(dataVersion: Int): BackupChecker
+
+    /**
      * Takes a backup into the app. It is called only with a backup that
-     * was read to its end and passed every check.
+     * was read to its end and passed every check of `core/backup`. The
+     * app's own [checker] saw the file before the question, not this read
+     * of it. So make each of those checks here again, before anything is
+     * written, and refuse by throwing as [checker] does.
      *
      * Write the records in one database transaction, through
      * `RecordWriter.takeFromBackup`. After it, move in the files whose
@@ -40,6 +56,25 @@ interface BackupContent {
      * [dataVersion] is an older backup, which the app must still read.
      */
     suspend fun restore(from: CheckedBackup)
+}
+
+/**
+ * The app's own checks of what one backup holds, while a check reads it
+ * (docs/architecture/backup-format.md, "Checking a backup"). They are the
+ * checks of the app's [BackupContent.restore] before it writes, so a
+ * backup that the check takes, the app's restore takes too. They store
+ * nothing and change nothing in the app. Each refuses by throwing, as
+ * the restore does.
+ */
+interface BackupChecker {
+    /** Checks one record. The records come in the order of the backup, before the first file. */
+    fun record(record: BackupRecord)
+
+    /** Checks one file: the ID [id] of its record, and the length of its stream, [length] bytes. */
+    fun file(id: String, length: Long)
+
+    /** Checks what can only be checked once every record and file was seen. Called last. */
+    fun end()
 }
 
 /** Where an app lists its records and files while a backup is written. */
@@ -85,9 +120,9 @@ class BackupRecord(val type: String, val fields: RecordFields, val content: Byte
 }
 
 /**
- * A backup that was read to its end and passed every check. Its records
- * and files are put aside in the app's own storage until [BackupContent.restore]
- * returns.
+ * A backup that was read to its end and passed every check of
+ * `core/backup`. Its records and files are put aside in the app's own
+ * storage until [BackupContent.restore] returns.
  */
 interface CheckedBackup {
     /** The data version of the app that made the backup. Never above the app's own. */

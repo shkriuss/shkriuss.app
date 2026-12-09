@@ -24,6 +24,7 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.backup.BackupChecker
 import app.shkriuss.core.backup.BackupContent
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
@@ -329,6 +330,8 @@ fun writeABackupOf(
 /** What a backup of another writer holds: [records], with the data version [dataVersion]. It is only written, never restored. */
 class OtherContent(override val dataVersion: Int, private val records: List<BackupRecord> = emptyList()) : BackupContent {
     override suspend fun list(into: BackupSink) = records.forEach { into.record(it) }
+
+    override fun checker(dataVersion: Int): BackupChecker = error("Only written, never checked")
 
     override suspend fun restore(from: CheckedBackup) = error("Only written, never restored")
 }

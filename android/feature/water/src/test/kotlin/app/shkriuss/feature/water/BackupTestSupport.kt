@@ -1,6 +1,7 @@
 package app.shkriuss.feature.water
 
 import android.net.Uri
+import app.shkriuss.core.backup.BackupChecker
 import app.shkriuss.core.backup.BackupContent
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
@@ -53,6 +54,8 @@ internal fun writeBackup(crypto: ShkCrypto, appName: AppName, content: BackupCon
 /** What an app lists into a backup that Water does not know: [records] of its own types, with data version [dataVersion]. */
 internal class OtherContent(override val dataVersion: Int, private val records: List<BackupRecord>) : BackupContent {
     override suspend fun list(into: BackupSink) = records.forEach { into.record(it) }
+
+    override fun checker(dataVersion: Int): BackupChecker = error("Only written, never checked")
 
     override suspend fun restore(from: CheckedBackup) = error("Only written, never restored")
 }

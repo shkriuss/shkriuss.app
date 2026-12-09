@@ -90,14 +90,15 @@ What the file shows to anyone who has it, without the words:
 
 **The app checks every backup by itself.** Right after it has written
 the file, it reads the file again, from the first byte to the last. It
-checks that the file is whole, that it is a backup of this app, and that
-your recovery key opens it. You do not have to ask for the check. What
-each record holds is checked only when you restore, as below.
+checks that the file is whole, that it is a backup of this app, that
+your recovery key opens it, and that the app can read every record in
+it. A backup that cannot be restored is then found on the day you make
+it. You do not have to ask for the check.
 
 | The app says | What it means | What to do |
 |---|---|---|
 | Backup written | The file is written and passed the check. | Nothing. |
-| This backup cannot be used | The file was written, but the app could not read it back as a whole backup. | Make the backup again, in another place. Delete the file that cannot be used. |
+| This backup cannot be used | The file was written, but the app could not read it back as a whole backup that it can restore. | Make the backup again, in another place. Delete the file that cannot be used. |
 | Backup written, not checked | The file is written. The storage app did not let the app read it again, or it gave back another file, such as an older copy. | To check it: tap **Restore a backup**, pick the file, and tap **Cancel** when the app asks. |
 | The backup could not be written | Writing failed, for example because the storage is full. | Make room, or choose another place, and try again. If an unfinished file stays, delete it. It is never taken for a backup. |
 | No backup was made | The app cannot use its keys now. | Open **Recovery key** in the app's settings, then try again. If an unfinished file stays, delete it. It is never taken for a backup. |
@@ -106,11 +107,8 @@ each record holds is checked only when you restore, as below.
 
 To check an older backup file: tap **Restore a backup**, pick the file,
 and read what the app says. If it asks "Restore this backup?", the file
-is whole and your recovery key opens it. Tap **Cancel**, and nothing
-changes. The app reads every record for the question, but checks what
-each one holds only when you tap **Restore**. So a whole file can still
-be refused then, with "The app cannot read
-this backup".
+is whole, your recovery key opens it, and the app can read every record
+in it. Tap **Cancel**, and nothing changes.
 
 ## Restore a backup
 
@@ -130,7 +128,8 @@ this backup".
 7. Tap **Restore**. The app takes the records and files, and says
    **Backup restored**. If the file changed since the question, for
    example because a storage app synced a newer backup into it, the app
-   changes nothing and asks again, with what the file holds now.
+   changes nothing. It checks that file as in step 5, then asks again,
+   with what the file holds now.
 
 A restore needs free room on the phone for about the size of the backup.
 

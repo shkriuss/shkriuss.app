@@ -3,6 +3,8 @@ package app.shkriuss.feature.notes
 import android.net.Uri
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
+import app.shkriuss.core.backup.BackupSummary
+import app.shkriuss.core.backup.ExportResult
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.testing.TestClock
@@ -12,6 +14,7 @@ import app.shkriuss.feature.notes.data.NoteEntity
 import java.io.File
 import java.io.InputStream
 import java.io.RandomAccessFile
+import java.time.LocalDateTime
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -73,6 +76,16 @@ class NotesBackupContentTest {
             is BackupStep.Question -> phone.services.backups.restore(from, question) {}
             else -> question
         }
+    }
+
+    /**
+     * Restores [from] on [phone] without the check before it, as if the
+     * check had taken it: the question holds what the writer said it
+     * wrote ([written]). It shows what the restore refuses by itself.
+     */
+    private fun restoreWithoutTheCheck(phone: NotesPhone, written: ExportResult.Written, from: Uri = document): BackupStep = runBlocking {
+        val backup = BackupSummary(NotesBackupContent.DATA_VERSION, written.madeAt, written.records, written.files, written.notDeleted)
+        phone.services.backups.restore(from, BackupStep.Question(LocalDateTime.MIN, notes = 0, files = 0, backup = backup)) {}
     }
 
     private fun later() = clock.advanceBy(60_000)
@@ -302,7 +315,7 @@ class NotesBackupContentTest {
     }
 
     @Test
-    fun aRestoreRefusesABackupWhoseRecordsAndFilesDoNotFitAndNothingChanges() {
+    fun theCheckAndARestoreRefuseABackupWhoseRecordsAndFilesDoNotFitAndNothingChanges() {
         val phone = phone().also { it.giveKeys() }
         val kept = phone.note("Kept")
         val stream = ByteArray(StreamLength.of(2_400).toInt())
@@ -328,8 +341,9 @@ class NotesBackupContentTest {
         val before = phone.notes() to phone.files()
 
         cases.forEach { (why, content) ->
-            writeBackup(phone.keys, content, clock, document)
-            assertEquals(why, BackupStep.Unreadable, restore(phone))
+            val written = writeBackup(phone.keys, content, clock, document)
+            assertEquals("$why: the check refuses it, before the question", BackupStep.Unreadable, runBlocking { phone.services.backups.look(document) {} })
+            assertEquals("$why: a restore refuses it too", BackupStep.Unreadable, restoreWithoutTheCheck(phone, written))
             assertEquals("$why: nothing changes", before, phone.notes() to phone.files())
             assertFalse("$why: no stream moves in", phone.store.has(TICKET))
         }

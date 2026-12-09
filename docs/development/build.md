@@ -412,7 +412,7 @@ second build must write the same mapping file, or the release stops. See
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
-- `core/backup` has 11 test classes with 86 tests. They are the items of
+- `core/backup` has 12 test classes with 91 tests. They are the items of
   "What the tests must cover" in
   [backup-format.md](../architecture/backup-format.md#what-the-tests-must-cover).
   - They use real keys: `SoftwareKeysApp` from the
@@ -454,6 +454,12 @@ second build must write the same mapping file, or the release stops. See
     read, out of its length.
   - `ExportTest` also checks the progress of writing: the bytes of the
     files out of the total the app gave, and no total without one.
+  - `AppChecksTest` checks that a check gives the app's own checks the
+    data version, every record and every file, then the end, and never
+    restores. What the app's checks refuse, at any step, passes through
+    and changes nothing. A file that is also cut is damaged or changed.
+    A restore that finds another backup in the file gives it to the
+    app's checks before the app asks again.
   - No test opens the picker itself. That is checked by hand with the
     first app, Water
     ([emulator-tests.md](emulator-tests.md#what-an-emulator-cannot-check)).
@@ -616,7 +622,7 @@ second build must write the same mapping file, or the release stops. See
   - `AppLockGateTest` and `AppLockActivitiesTest` wait for the state
     they read
     ([Tests that wait for a background thread](#tests-that-wait-for-a-background-thread)).
-- `feature/water` has 14 test classes with 259 tests: the units, the
+- `feature/water` has 14 test classes with 260 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the
@@ -650,13 +656,16 @@ second build must write the same mapping file, or the release stops. See
   - `WaterBackupContentTest` also writes a whole backup through `Backups`
     of `core/backup`, to a document behind `TestDocuments` of
     `core/testing`, and restores it on a second app with the same
-    recovery key.
+    recovery key. Every case that a restore refuses, Water's checks for
+    the check of a backup refuse too, and every restore it takes passes
+    them first.
   - `BackupViewModelTest` runs a backup and a restore
     through `BackupViewModel`, with real keys from `SoftwareKeysApp` and
     documents behind `TestDocuments`. It checks the rows of Settings
     with no key, a setup that stopped and a key; the count of drinks,
     without deleted drinks, goals and settings; a file that fails its
-    check and one that cannot be read again; each of the six answers and
+    check, one that holds something Water cannot read, and one that
+    cannot be read again; each of the six answers and
     the three failures, also a restore that the database refuses;
     Cancel at the question; a restore on the same phone, which cannot
     undo a deletion; a restore from another phone; that the reminders
@@ -704,7 +713,7 @@ second build must write the same mapping file, or the release stops. See
     back as the picker would.
   - `WaterScreenshotTest`: the screenshots of every screen, sheet and
     dialog.
-- `feature/reminders` has 15 test classes with 270 tests: the occurrences
+- `feature/reminders` has 15 test classes with 271 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -745,7 +754,8 @@ second build must write the same mapping file, or the release stops. See
     key, as Water's does. It checks that a restore hands on the
     reminders it took, as it wrote them, and only those, once its
     transaction is written. `RemindersRepositoryTest` checks that what
-    follows then reads nothing from the database.
+    follows then reads nothing from the database. Its checks for the
+    check of a backup are tested as Water's are.
   - `BackupViewModelTest` is a copy of Water's, with a second phone
     (`AnotherPhone`) that makes the backups to restore. It also checks
     the example of the spec, a restore on Monday at 12:00, and that a
@@ -780,7 +790,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 16 test classes with 331 tests: the dates of each
+- `feature/tasks` has 16 test classes with 332 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -806,7 +816,8 @@ second build must write the same mapping file, or the release stops. See
     same recovery key, as Reminders' does. It checks that a restore
     hands on the tasks it took, as it wrote them, and only those, once
     its transaction is written. `TasksRepositoryTest` checks that what
-    follows then reads nothing from the database.
+    follows then reads nothing from the database. Its checks for the
+    check of a backup are tested as Water's are.
   - `BackupViewModelTest` is a copy of Reminders', with a second phone
     (`AnotherPhone`) that makes the backups to restore. It also checks
     that a task the restore took counts from that moment, loses its
@@ -873,7 +884,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 16 test classes with 308 tests: the limits of every
+- `feature/notes` has 16 test classes with 309 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -928,7 +939,8 @@ second build must write the same mapping file, or the release stops. See
     keys and its staging, so that a test can restore on a second phone
     with the same recovery key.
   - `NotesBackupContentTest` checks the bytes of the spec's example and
-    of the wiped forms, every limit and rule that a restore refuses, a
+    of the wiped forms, every limit and rule that a restore refuses,
+    also at the check before the question, a
     whole backup that comes back on another phone byte for byte, the
     files that are left out, the wipe before a backup and a backup that
     stops when the folder of the streams cannot be listed, which streams
@@ -944,8 +956,9 @@ second build must write the same mapping file, or the release stops. See
     record needs, and the move of the file keys.
   - `BackupViewModelTest`: the rows of Settings, going on after the
     recovery key with the move of the file keys done first, a backup and
-    what stops one before it is written, the question, a restore, a
-    restore that the database refuses, and the answers.
+    what stops one before it is written, a backup that holds something
+    Notes cannot read, the question, a restore, a restore that the
+    database refuses, and the answers.
   - `LicencesTest` is a copy of Tasks'.
   - `NotesSyncContentTest` sends a phone's notes and files through
     `core/sync-client` to another phone, on the real `NotesServices`: a

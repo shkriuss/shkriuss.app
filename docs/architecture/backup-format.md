@@ -385,14 +385,26 @@ cannot be in a backup made here.
 ## Checking a backup
 
 A backup can be checked without restoring it. The check reads a document
-and does everything a restore does before it changes the app:
+and checks everything a restore checks before it changes the app:
 
 1. It reads the backup header and gives the same answers.
 2. It reads the Manifest. A higher data version than the app's stops the
    check there, as it stops a restore.
 3. It decrypts the whole stream, to its end, and checks every rule of
    the body.
-4. It stores nothing, changes nothing and never calls the app's code.
+4. It gives every record, and the ID and the length of every file, to
+   the app's own checks (`BackupContent.checker`). They are the checks
+   that the app's restore makes before it writes, for example of the
+   data version, the record types, what each record holds, and IDs that
+   are there twice. They write nothing. The check never reads a file's
+   stream for them.
+5. It stores nothing and changes nothing. It never calls the app's
+   restore.
+
+What the app's checks refuse is the third failure of
+[The answers](#the-answers), as at a restore. The check gives it only
+once the whole file was read and found good. So a file that is also cut
+or changed is "damaged or changed", as at a restore.
 
 A good backup gives back its data version, when it was made, and how many
 records and files it holds. It also gives back, for each type name, how
@@ -420,7 +432,8 @@ When a screen calls the check (the owner's decision):
    showed: the same time it was made and the same counts. If the file
    holds another backup by then, for example because a storage app
    synced a newer one, nothing changes and the app asks again with what
-   the file holds now.
+   the file holds now. That backup has passed the whole check first, the
+   app's own checks too.
 3. There is no item to check a file on its own. To check an older file,
    the user starts a restore and cancels at the question.
 
@@ -430,8 +443,11 @@ Water's screens are the first
 What the check cannot know:
 
 - Whether the document will still be there later.
-- Whether the app's own code can take every record. That is what the
-  tests of each app are for.
+- Whether the app's database has room for the records, and its file
+  store for the files.
+- Whether the app's restore takes everything its checks took. That is
+  what the tests of each app are for: each case that the restore
+  refuses, the checks refuse too.
 - How many files were left out when the backup was made. The file does
   not say it ([Files that are left out](#files-that-are-left-out)).
 
@@ -515,7 +531,9 @@ from the answers and from each other:
    changed".
 2. Staging that cannot be written, for example because the phone has no
    room.
-3. The app's own code that fails while it takes the records.
+3. The app's own code that fails while it takes the records. A check
+   runs the app's own checks of the records too. What they refuse comes
+   out only once the whole file was read and found good.
 
 No answer and no failure holds a record's content, a file's bytes or a
 key.
@@ -640,17 +658,21 @@ For sync:
 
 | What | Who writes it | What it does |
 |---|---|---|
-| `BackupContent` | Each app, once | `dataVersion`: the app's data version. `list(into)`: lists every record and then every file into a `BackupSink`, and says how many files it left out. `restore(from)`: takes a `CheckedBackup` into the app. |
+| `BackupContent` | Each app, once | `dataVersion`: the app's data version. `list(into)`: lists every record and then every file into a `BackupSink`, and says how many files it left out. `checker(dataVersion)`: gives the app's own checks for a check, and for a restore that finds another backup in the file before the app asks again. `restore(from)`: takes a `CheckedBackup` into the app, and makes the app's own checks again before it writes. |
+| `BackupChecker` | Each app, once | The checks of the app's `restore` before it writes, and nothing that writes: `record(record)`, `file(id, length)` and `end()`, in the order of the backup. Each refuses by throwing, as `restore` does. |
 | `BackupSink` | `core/backup` | Where an app lists: `record(...)`, `file(id, length, content)`, `filesLeftOut(count)`, and `fileBytes(total)`, the bytes of all its files, for the progress |
 | `BackupRecord` | `core/backup` | One record on its way: type name, the four fields (`RecordFields` of `core/data`), content |
-| `CheckedBackup`, `CheckedFile` | `core/backup` | A backup that passed every check, as the app gets it: its data version, when it was made, the counts, every record, and every file. A file can be opened or moved into the app's file store. |
+| `CheckedBackup`, `CheckedFile` | `core/backup` | A backup that passed every check of `core/backup`, as the app gets it: its data version, when it was made, the counts, every record, and every file. A file can be opened or moved into the app's file store. |
 | `Backups` | `core/backup` | Made with the app's `BackupContent`, its `BackupCrypto`, its app name, its staging folder and a clock. `export(to)` writes a backup to a URI and says how many records, files and left-out files there were, how many records of each type name are not deleted, and when it was made (`madeAt`). `ExportResult.Written.isThe` tells whether a backup read back is that one. `check(from)` checks one, and gives a `BackupSummary` with the same counts. `restore(from)` restores one. Each of the three can tell a `progress` how far it has come (`BackupProgress`: the bytes done, and the total when it is known). `start()` empties the staging folder at app start. |
 | `ExportResult`, `CheckResult`, `RestoreResult`, `BackupAnswer` | `core/backup` | What the three functions give back: a result, or one of the answers of this page |
 | `BackupDocuments` | `core/backup` | The two intents for the system file picker, the result of the picker, and the suggested file name |
 | `RecordWriter.takeFromBackup` | `core/data` | The only way a record of a backup is written ([ADR 0027](../adr/0027-record-fields-and-stamping.md), point 8). It answers with a `BackupTake`. |
 
 1. An app's code is called for a restore only with a backup that passed
-   every check.
+   every check of `core/backup`. The app's own checks saw the file before
+   the question, not the read of the restore, so its restore makes them
+   again before it writes. A check calls only the app's checks, never its
+   restore.
 2. `core` never depends on a feature. So `core/backup` knows no table and
    no record type of any app.
 3. No screen is part of `core/backup`. The screens are the app's. The
@@ -843,7 +865,12 @@ Unit tests in `core/backup`, on the JVM, with real keys and a fake app.
 7. Every rule of "What a reader refuses in the body", through real
    encryption.
 8. The check gives, for every file of items 2 to 7, the answer a restore
-   gives, and leaves the app and the staging folder as they were.
+   gives, and leaves the app and the staging folder as they were. It
+   gives the app's checks every record and file, then the end, and
+   never a backup from a newer version. What they refuse, at any step,
+   passes through, and changes nothing; a file that is also cut is
+   "damaged or changed". Each app's own tests show that its checks
+   refuse every case its restore refuses.
 9. Nothing changes on any failure: the app is as before and the staging
    folder is empty. A backup whose writing failed never restores. The
    call at app start empties what was left.
@@ -946,6 +973,8 @@ still object to each one.
 14. A check or a restore reads the document once, from start to end.
 15. A restore writes records first and moves files after.
 16. A reader does not check that IDs differ or that a file has a record.
+    Where it matters to an app, its own checks do, at a check as at a
+    restore.
 
 ## Open questions
 

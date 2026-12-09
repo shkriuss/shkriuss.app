@@ -2,6 +2,7 @@ package app.shkriuss.feature.tasks
 
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
+import app.shkriuss.core.backup.BackupChecker
 import app.shkriuss.core.backup.BackupContent
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
@@ -9,6 +10,7 @@ import app.shkriuss.core.backup.CheckedBackup
 import app.shkriuss.core.data.BackupTake
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.timesAreWithinLimits
 import app.shkriuss.feature.tasks.data.TaskEntity
@@ -28,7 +30,8 @@ import java.util.UUID
  * one snapshot. Reading takes them in one write transaction through
  * `RecordWriter.takeFromBackup`, and stops with
  * [UnreadableBackupException] at the first thing this version cannot
- * read. Then the transaction rolls back and nothing changes.
+ * read. Then the transaction rolls back and nothing changes. The check of
+ * a backup runs the same checks and writes nothing ([checker]).
  *
  * The phone-only entries are no part of it. After a restore, each task it
  * took counts from that moment (spec, "Backup contents", point 3): the
@@ -60,30 +63,27 @@ class TasksBackupContent(
         into.filesLeftOut(0)
     }
 
+    override fun checker(dataVersion: Int): BackupChecker = TasksBackupChecks(dataVersion)
+
     override suspend fun restore(from: CheckedBackup) {
-        if (from.dataVersion != DATA_VERSION) throw UnreadableBackupException("data version ${from.dataVersion}")
+        val checks = TasksBackupChecks(from.dataVersion)
         if (from.fileCount != 0L) throw UnreadableBackupException("the backup holds files")
-        restoring { takeAll(from) }
+        restoring { takeAll(from, checks) }
     }
 
-    /** The restore's transaction. Returns every task it took, as it wrote it. */
-    private suspend fun takeAll(from: CheckedBackup): List<TaskEntity> {
+    /** The restore's transaction, through [checks]. Returns every task it took, as it wrote it. */
+    private suspend fun takeAll(from: CheckedBackup, checks: TasksBackupChecks): List<TaskEntity> {
         val taken = mutableListOf<TaskEntity>()
-        val seen = mapOf(TaskListEntity.TABLE to mutableSetOf<String>(), TaskEntity.TABLE to mutableSetOf())
         database.withWriteTransaction {
             from.forEachRecord { record ->
-                // Tasks writes each record once. Of two with one ID in one type only one would stay, though the question counted both.
-                val ofItsType = seen[record.type] ?: throw UnreadableBackupException("a record of the type ${record.type}")
-                if (!ofItsType.add(record.fields.id)) throw UnreadableBackupException("a record ID is there twice")
-                when (record.type) {
-                    TaskListEntity.TABLE -> lists.takeFromBackup(TasksBackupCodec.decodeList(record))
-                    else -> {
-                        val task = TasksBackupCodec.decodeTask(record)
-                        if (tasks.takeFromBackup(task) == BackupTake.TAKEN) taken += task
-                    }
+                when (val row = checks.take(record)) {
+                    is TaskListEntity -> lists.takeFromBackup(row)
+                    is TaskEntity -> if (tasks.takeFromBackup(row) == BackupTake.TAKEN) taken += row
+                    else -> error("take gives only the two record types")
                 }
             }
-            from.forEachFile { throw UnreadableBackupException("the backup holds files") }
+            from.forEachFile { checks.file(it.id, it.length) }
+            checks.end()
         }
         return taken
     }
@@ -96,11 +96,46 @@ class TasksBackupContent(
 }
 
 /**
- * Thrown by [TasksBackupContent.restore] when a backup holds something
- * this version of Tasks cannot read: another record type, a content of
- * another length, a name or title that is not UTF-8 or breaks its limits,
- * a value or a record time outside its limits, a record ID that is there
- * twice in one type, or a file. It is the third failure of
+ * Every check of a restore of Tasks before it writes, for a backup with
+ * the data version [dataVersion]. A restore takes each record through
+ * [take], and the check of a backup uses the same checks
+ * ([TasksBackupContent.checker]), so a backup the check takes, the
+ * restore takes too. Each refuses with [UnreadableBackupException].
+ */
+internal class TasksBackupChecks(dataVersion: Int) : BackupChecker {
+    private val seen = mapOf(TaskListEntity.TABLE to mutableSetOf<String>(), TaskEntity.TABLE to mutableSetOf())
+
+    init {
+        if (dataVersion != TasksBackupContent.DATA_VERSION) throw UnreadableBackupException("data version $dataVersion")
+    }
+
+    /** Checks [record] and returns the list or the task it holds, as [TasksBackupCodec] decodes it. */
+    fun take(record: BackupRecord): Record<*> {
+        // Tasks writes each record once. Of two with one ID in one type only one would stay, though the question counted both.
+        val ofItsType = seen[record.type] ?: throw UnreadableBackupException("a record of the type ${record.type}")
+        if (!ofItsType.add(record.fields.id)) throw UnreadableBackupException("a record ID is there twice")
+        return when (record.type) {
+            TaskListEntity.TABLE -> TasksBackupCodec.decodeList(record)
+            else -> TasksBackupCodec.decodeTask(record)
+        }
+    }
+
+    override fun record(record: BackupRecord) {
+        take(record)
+    }
+
+    override fun file(id: String, length: Long) = throw UnreadableBackupException("the backup holds files")
+
+    override fun end() = Unit
+}
+
+/**
+ * Thrown by [TasksBackupContent.restore], and by the check of a backup
+ * through [TasksBackupChecks], when a backup holds something this version
+ * of Tasks cannot read: another record type, a content of another
+ * length, a name or title that is not UTF-8 or breaks its limits, a value
+ * or a record time outside its limits, a record ID that is there twice in
+ * one type, or a file. It is the third failure of
  * docs/architecture/backup-format.md, "The answers". The message names
  * what was wrong, never what a record holds.
  */
