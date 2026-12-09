@@ -217,7 +217,7 @@ internal class Device(private val temporary: TemporaryFolder, dataVersion: Int =
 
     fun check(file: ByteArray): CheckResult = runBlocking { engine.check(ByteArrayInputStream(file)) }
 
-    fun restore(file: ByteArray): RestoreResult = runBlocking { engine.restore(ByteArrayInputStream(file)) }
+    fun restore(file: ByteArray, shown: BackupSummary? = null): RestoreResult = runBlocking { engine.restore(ByteArrayInputStream(file), shown) }
 
     /**
      * The answer for a file that must be refused. A check and a restore

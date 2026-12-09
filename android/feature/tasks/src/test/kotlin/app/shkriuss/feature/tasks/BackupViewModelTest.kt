@@ -1,6 +1,8 @@
 package app.shkriuss.feature.tasks
 
 import android.net.Uri
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
@@ -312,18 +314,15 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun aFileThatHoldsSomethingTasksCannotReadIsNamedAtOnce() {
+    fun aBackupOfARecordTasksCannotRestoreIsNamedAtOnce() {
         giveKeys()
         twoTasksAndADeletedOne()
-        val other = TestDocuments.uri("other.shkbackup")
-        writeBackup(crypto, TasksServices.APP_NAME, OtherContent(dataVersion = 1, listOf(otherRecord("reminder", 1))), setup.clock, other)
-        val unreadable = TestDocuments.file("other.shkbackup").readBytes()
-        // Between the write and the check, the file comes to hold a whole backup with a record Tasks cannot read.
-        TestDocuments.onOpen = { mode -> if (mode == "r") TestDocuments.file("tasks-2026-11-16.shkbackup").writeBytes(unreadable) }
+        // A stored task whose creation time is outside what a record can hold. The backup takes it as it is.
+        runBlocking { setup.database.useWriterConnection { it.executeSQL("UPDATE ${TaskEntity.TABLE} SET createdAt = -1") } }
 
         write(document)
 
-        assertEquals("Tasks' own checks run at the check after a backup", BackupStep.WrittenNotUsable, state.step)
+        assertEquals("Tasks' own checks refuse the backup it just wrote", BackupStep.WrittenNotUsable, state.step)
     }
 
     // Restoring a backup.

@@ -128,7 +128,8 @@ in it. Tap **Cancel**, and nothing changes.
 7. Tap **Restore**. The app takes the records and files, and says
    **Backup restored**. If the file changed since the question, for
    example because a storage app synced a newer backup into it, the app
-   changes nothing and asks again, with what the file holds now.
+   changes nothing. It checks that file as in step 5, then asks again,
+   with what the file holds now.
 
 A restore needs free room on the phone for about the size of the backup.
 

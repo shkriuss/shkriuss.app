@@ -11,7 +11,9 @@ import org.junit.rules.TemporaryFolder
  * A check gives what a backup holds to the app's own checks
  * (`BackupContent.checker`), and what they refuse passes through, as at a
  * restore. So a backup that the app cannot restore is found by the check
- * (item 8 of "What the tests must cover" in backup-format.md).
+ * (item 8 of "What the tests must cover" in backup-format.md). A restore
+ * that finds another backup in the file does the same before the app asks
+ * again.
  */
 class AppChecksTest {
     @get:Rule
@@ -76,6 +78,32 @@ class AppChecksTest {
         assertTrue(device.check(file) is CheckResult.Good)
 
         assertEquals("an older backup", steps, device.app.checked)
+    }
+
+    @Test
+    fun anotherBackupFoundAtTheRestorePassesTheAppsChecksBeforeTheQuestionComesAgain() {
+        for (step in steps + "none") {
+            val (file, device) = backupOfTwoRecordsAndAFile()
+            val now = (device.check(file) as CheckResult.Good).backup
+            device.app.checked.clear()
+            // The question showed an older backup. A storage app put this one into the document before Restore.
+            val shown = now.copy(madeAt = now.madeAt - 60_000)
+            device.app.cannotRead = step
+
+            val answer = runCatching { device.restore(file, shown) }
+
+            if (step == "none") {
+                assertEquals("the app asks again", RestoreResult.Changed(now), answer.getOrNull())
+                assertEquals("its checks took all of it first", steps, device.app.checked)
+            } else {
+                val thrown = answer.exceptionOrNull()
+                assertTrue("$step: ${thrown ?: answer.getOrNull()}", thrown is CannotReadException)
+                assertEquals("$step: the checks are not called after they refused", steps.takeWhile { it != step } + step, device.app.checked)
+            }
+            assertEquals("$step: nothing was restored", 0, device.app.restores)
+            assertEquals("$step: the app is as it was", emptyMap<String, String>(), device.app.snapshot())
+            assertEquals("$step: nothing is left in staging", emptyList<String>(), device.stagingFolder.list().orEmpty().toList())
+        }
     }
 
     @Test

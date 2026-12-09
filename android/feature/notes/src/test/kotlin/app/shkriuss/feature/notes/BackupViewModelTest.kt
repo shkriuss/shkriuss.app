@@ -1,10 +1,13 @@
 package app.shkriuss.feature.notes
 
 import android.net.Uri
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.feature.notes.data.NoteEntity
 import java.io.File
 import java.io.FileNotFoundException
 import java.time.LocalDateTime
@@ -272,18 +275,15 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun aFileThatHoldsSomethingNotesCannotReadIsNamedAtOnce() {
+    fun aBackupOfARecordNotesCannotRestoreIsNamedAtOnce() {
         giveKeys()
-        val kept = phone.note("Kept")
-        val other = TestDocuments.uri("other.shkbackup")
-        writeBackup(phone.keys, HandMadeContent(listOf(BackupRecord("note", fieldsOf(kept, later = 99), ByteArray(3)))), phone.clock, other)
-        val unreadable = TestDocuments.file("other.shkbackup").readBytes()
-        // Between the write and the check, the file comes to hold a whole backup with a record Notes cannot read.
-        TestDocuments.onOpen = { mode -> if (mode == "r") TestDocuments.file("notes-2026-11-24.shkbackup").writeBytes(unreadable) }
+        phone.note("Kept")
+        // A stored note whose creation time is outside what a record can hold. The backup takes it as it is.
+        runBlocking { phone.database.useWriterConnection { it.executeSQL("UPDATE ${NoteEntity.TABLE} SET createdAt = -1") } }
 
         write(document)
 
-        assertEquals("Notes' own checks run at the check after a backup", BackupStep.WrittenNotUsable, state.step)
+        assertEquals("Notes' own checks refuse the backup it just wrote", BackupStep.WrittenNotUsable, state.step)
     }
 
     // Restoring a backup.

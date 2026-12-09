@@ -432,7 +432,8 @@ When a screen calls the check (the owner's decision):
    showed: the same time it was made and the same counts. If the file
    holds another backup by then, for example because a storage app
    synced a newer one, nothing changes and the app asks again with what
-   the file holds now.
+   the file holds now. That backup has passed the whole check first, the
+   app's own checks too.
 3. There is no item to check a file on its own. To check an older file,
    the user starts a restore and cancels at the question.
 
@@ -530,9 +531,9 @@ from the answers and from each other:
    changed".
 2. Staging that cannot be written, for example because the phone has no
    room.
-3. The app's own code that refuses or fails while it checks or takes
-   the records. A check gives it only once the whole file was read and
-   found good.
+3. The app's own code that fails while it takes the records. A check
+   runs the app's own checks of the records too. What they refuse comes
+   out only once the whole file was read and found good.
 
 No answer and no failure holds a record's content, a file's bytes or a
 key.

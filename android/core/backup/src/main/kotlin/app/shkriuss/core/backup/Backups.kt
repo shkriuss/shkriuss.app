@@ -111,11 +111,14 @@ class Backups(
      * whole document was read and checked. If the document now holds
      * another backup, for example because a storage app synced a newer
      * file between the question and the restore, nothing changes and the
-     * answer is [RestoreResult.Changed], so the app can ask again.
+     * answer is [RestoreResult.Changed], so the app can ask again. That
+     * backup has passed everything [check] checks, the app's own checks
+     * ([BackupContent.checker]) too.
      *
      * A read of the document that fails throws its [IOException]. Staging
      * that cannot be written throws [BackupStagingException]. What the
-     * app's own [BackupContent.restore] throws passes through.
+     * app's own [BackupContent.checker] and [BackupContent.restore] throw
+     * passes through.
      *
      * [progress] is told the bytes of the document read so far, out of its
      * length when its provider tells it. When all of it is read, the app's

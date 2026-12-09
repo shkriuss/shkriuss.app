@@ -1,6 +1,8 @@
 package app.shkriuss.feature.reminders
 
 import android.net.Uri
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
@@ -296,18 +298,15 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun aFileThatHoldsSomethingRemindersCannotReadIsNamedAtOnce() {
+    fun aBackupOfARecordRemindersCannotRestoreIsNamedAtOnce() {
         giveKeys()
         twoRemindersAndADeletedOne()
-        val other = TestDocuments.uri("other.shkbackup")
-        writeBackup(crypto, RemindersServices.APP_NAME, OtherContent(dataVersion = 1, listOf(otherRecord("task", 1))), setup.clock, other)
-        val unreadable = TestDocuments.file("other.shkbackup").readBytes()
-        // Between the write and the check, the file comes to hold a whole backup with a record Reminders cannot read.
-        TestDocuments.onOpen = { mode -> if (mode == "r") TestDocuments.file("reminders-2026-11-16.shkbackup").writeBytes(unreadable) }
+        // A stored reminder whose creation time is outside what a record can hold. The backup takes it as it is.
+        runBlocking { setup.database.useWriterConnection { it.executeSQL("UPDATE ${ReminderEntity.TABLE} SET createdAt = -1") } }
 
         write(document)
 
-        assertEquals("Reminders' own checks run at the check after a backup", BackupStep.WrittenNotUsable, state.step)
+        assertEquals("Reminders' own checks refuse the backup it just wrote", BackupStep.WrittenNotUsable, state.step)
     }
 
     // Restoring a backup.
