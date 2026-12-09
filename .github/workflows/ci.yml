@@ -908,11 +908,17 @@ jobs:
       # A module has instrumented tests if it has a folder src/androidTest.
       # Folder names come from the pull request, so they are matched
       # against a fixed pattern before they become a task name.
-      - name: Build the test APKs
+      # The tests of an app module run inside the app, so the app's debug
+      # APK is built too. So is Reminders: the tests with two apps need a
+      # data app on another signing key, and the next step signs it again
+      # (docs/development/emulator-tests.md, "Between two apps").
+      - name: Build the test APKs and the apps they need
         working-directory: android
         run: |
           set -u
           tasks=()
+          tests=0
+          apps=(reminders)
           while IFS= read -r -d '' folder; do
             module="${folder#./}"
             module="${module%/src/androidTest}"
@@ -921,11 +927,22 @@ jobs:
               exit 1
             fi
             tasks+=(":${module//\//:}:assembleDebugAndroidTest")
+            tests=$((tests + 1))
+            if [ "$module" = "app/reminders" ]; then
+              # Its tests would run inside it, and Android takes them only
+              # from a test APK signed like the app.
+              echo "::error::Reminders is signed again with another key, so it cannot have instrumented tests."
+              exit 1
+            fi
+            if [[ "$module" =~ ^app/([a-z][a-z0-9-]*)$ ]]; then apps+=("${BASH_REMATCH[1]}"); fi
           done < <(find . -type d -path '*/src/androidTest' -not -path '*/build/*' -print0 | sort -z)
-          if [ "${#tasks[@]}" -eq 0 ]; then
+          if [ "$tests" -eq 0 ]; then
             echo "::error::No module has instrumented tests."
             exit 1
           fi
+          for app in "${apps[@]}"; do
+            tasks+=(":app:$app:assembleDebug")
+          done
 
           ./gradlew --no-daemon --console=plain "${tasks[@]}"
 
@@ -935,11 +952,68 @@ jobs:
             number=$((number + 1))
             cp "$apk" "$RUNNER_TEMP/test-apks/$number.apk"
           done < <(find . -type f -path '*/build/outputs/apk/androidTest/debug/*.apk' -print0 | sort -z)
-          if [ "$number" -ne "${#tasks[@]}" ]; then
-            echo "::error::Expected ${#tasks[@]} test APKs and found $number."
+          if [ "$number" -ne "$tests" ]; then
+            echo "::error::Expected $tests test APKs and found $number."
             exit 1
           fi
-          echo "Built $number test APKs."
+
+          mkdir "$RUNNER_TEMP/app-apks"
+          for app in "${apps[@]}"; do
+            built=(app/"$app"/build/outputs/apk/debug/*.apk)
+            if [ "${#built[@]}" -ne 1 ] || [ ! -f "${built[0]}" ]; then
+              echo "::error::Expected one debug APK of app/$app."
+              exit 1
+            fi
+            cp "${built[0]}" "$RUNNER_TEMP/app-apks/$app.apk"
+          done
+          echo "Built $number test APKs, and the debug APKs of ${apps[*]}."
+
+      # Every APK above is signed with this runner's debug key. Reminders is
+      # signed again with a key made for this run alone, as the preview
+      # workflow makes its own, so that it counts as an app on another
+      # signing key. The key store is deleted when the step ends. Without
+      # v4 signing, no .idsig file is written, and adb installs as usual.
+      - name: Sign Reminders with a key made for this run
+        run: |
+          set -u
+          build_tools="$ANDROID_HOME/build-tools/36.0.0"
+          apks="$RUNNER_TEMP/app-apks"
+          # The SHA-256 of an APK's one signing certificate, as apksigner reports it.
+          certificate() {
+            "$build_tools/apksigner" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: \([0-9a-f]\{64\}\)$/\1/p'
+          }
+
+          key_store="$RUNNER_TEMP/other-key.p12"
+          trap 'rm -f "$key_store"' EXIT
+          OTHER_KEY_PASSWORD="$(openssl rand -hex 32)"
+          export OTHER_KEY_PASSWORD
+          keytool -genkeypair -noprompt \
+            -storetype PKCS12 -keystore "$key_store" -storepass:env OTHER_KEY_PASSWORD \
+            -alias other -keyalg RSA -keysize 2048 -validity 1 \
+            -dname "CN=shkriuss.app emulator tests, O=Throwaway key"
+          "$build_tools/apksigner" sign \
+            --ks "$key_store" --ks-pass env:OTHER_KEY_PASSWORD --ks-key-alias other \
+            --v4-signing-enabled false \
+            --out "$apks/reminders-other-key.apk" "$apks/reminders.apk"
+          mv "$apks/reminders-other-key.apk" "$apks/reminders.apk"
+          "$build_tools/zipalign" -c -P 16 4 "$apks/reminders.apk"
+
+          sync_certificate="$(certificate "$apks/sync.apk")"
+          water_certificate="$(certificate "$apks/water.apk")"
+          reminders_certificate="$(certificate "$apks/reminders.apk")"
+          if [ -z "$sync_certificate" ] || [ -z "$water_certificate" ] || [ -z "$reminders_certificate" ]; then
+            echo "::error::apksigner did not report the certificate of Sync, Water or Reminders."
+            exit 1
+          fi
+          if [ "$water_certificate" != "$sync_certificate" ]; then
+            echo "::error::Water is not signed like Sync."
+            exit 1
+          fi
+          if [ "$reminders_certificate" = "$sync_certificate" ]; then
+            echo "::error::Reminders is still signed like Sync."
+            exit 1
+          fi
+          echo "Sync and Water are signed with the certificate $sync_certificate, Reminders with $reminders_certificate."
 
       # The emulator keeps running after this step, until the job ends.
       - name: Start the emulator
@@ -1042,6 +1116,12 @@ jobs:
           done
           echo "The verdict rule passed its self-test."
 
+          # The apps first: the tests of an app module run inside its app.
+          # Nothing opens an app: Sync's first test needs a Water that has
+          # never run.
+          for apk in "$RUNNER_TEMP"/app-apks/*.apk; do
+            "$adb" install -r "$apk" > /dev/null
+          done
           for apk in "$RUNNER_TEMP"/test-apks/*.apk; do
             "$adb" install -r -t "$apk" > /dev/null
           done
@@ -1150,7 +1230,8 @@ jobs:
           overwrite: true
 
       # As in the job "Check": the reason why Gradle could not verify a
-      # downloaded file, if the step "Build the test APKs" failed for that.
+      # downloaded file, if the step "Build the test APKs and the apps they
+      # need" failed for that.
       - name: Upload the dependency verification report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

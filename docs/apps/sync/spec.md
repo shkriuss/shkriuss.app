@@ -713,10 +713,12 @@ Choices this page made without a decision by the owner on that point.
    connection ([sync-protocol.md](../../architecture/sync-protocol.md#what-the-tests-must-cover)).
    Built: the ends of pipes between two processes, a closed pipe that
    ends a blocked read or write, and a courier provider that answers
-   no caller but Sync, in `core/sync-client`. Open: the tests with two
-   apps installed, Sync and a data app, signed alike or not, stopped
-   or never opened, and the connection. The emulator job installs each
-   module's test APK alone.
+   no caller but Sync, in `core/sync-client`; and with two apps
+   installed, Sync and a data app, signed alike or not, a data app
+   never opened or force-stopped, and a Sync force-stopped
+   ([emulator-tests.md](../../development/emulator-tests.md#between-two-apps)).
+   Open: the rest of that page's list, among them a Sync never opened, a
+   locked phone, and the connection.
 2. **A new recovery key**: its screens and Sync's two steps
    ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
    question 2).

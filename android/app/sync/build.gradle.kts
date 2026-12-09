@@ -2,6 +2,10 @@ plugins {
     id("shkriuss.android.application")
     id("shkriuss.android.compose")
     id("shkriuss.android.screenshot-test")
+    // Tests on the emulator that run inside Sync and call the data apps
+    // that the job "Emulator" installs beside it
+    // (docs/development/emulator-tests.md, "Between two apps").
+    id("shkriuss.android.instrumented-test")
 }
 
 android {

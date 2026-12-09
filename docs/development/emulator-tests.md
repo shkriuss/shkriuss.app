@@ -1,10 +1,11 @@
 # Emulator tests
 
 Tests that need a real Android run on an emulator in GitHub Actions. They
-are called instrumented tests. Four modules have them: `core/crypto`,
+are called instrumented tests. Six modules have them: `core/crypto`,
 for the hardware keys, `core/notify`, for alarms and notifications,
-`core/sync-client`, for the courier interface between two processes, and
-`feature/notes`, for Notes at its limits on a real Android heap.
+`core/sync-client`, for the courier interface between two processes,
+`feature/notes`, for Notes at its limits on a real Android heap, and the
+apps Sync and Water, for the courier interface between two apps.
 
 Emulator tests run only in GitHub Actions. The cloud environment has no
 KVM, so it cannot run an emulator ([cloud-environment.md](cloud-environment.md)).
@@ -27,7 +28,7 @@ the tests compile.
 ## How a module gets instrumented tests
 
 1. Apply the plugin `shkriuss.android.instrumented-test` in the module's
-   build file, after `shkriuss.android.unit-test`.
+   build file, after its other plugins.
 2. Write JUnit 4 tests in `src/androidTest/kotlin/`, in the module's own
    package.
 3. List every test class in a JUnit suite named `InstrumentedTests` in
@@ -36,7 +37,8 @@ the tests compile.
    ([build.md](build.md#instrumented-test-suite-check)). The same goes
    for a test class in `src/sharedTest/`.
 4. Reach the emulator through `TestDevice` in `core/testing`:
-   - `TestDevice.context`: the context of the test APK.
+   - `TestDevice.context`: the context of the test APK, or in an app
+     module, of the app itself.
    - `TestDevice.instrumentation`: to start a screen, or to run something
      on the main thread.
    - `TestDevice.shell("...")`: runs a command as the shell user, as
@@ -52,11 +54,13 @@ the tests compile.
    fails for a module with the plugin whose suite is elsewhere, or that
    has no tests.
 
-Today only library modules have instrumented tests: `core/crypto`,
-`core/notify`, `core/sync-client` and `feature/notes`. A library's test APK
-holds the library and its tests, and is its own app on the emulator. An
-app module would need its app APK installed too. The job does not do that
-yet.
+A library's test APK holds the library and its tests, and is its own app
+on the emulator. An app's test APK holds only the tests. They run inside
+the app, as the app: Android gives each call they make the app's own
+package name and certificate. So the job also builds the debug APK of
+each app module with instrumented tests, and installs it before the test
+APKs. Two apps have them, Sync and Water
+([Between two apps](#between-two-apps)).
 
 ## What the runner writes
 
@@ -306,7 +310,7 @@ crashed".
   outside.
 - The fix is in the job, and the owner asked for it: before each test
   APK after the first, the job waits until Android answers again
-  ([ci.md](ci.md#job-emulator), step 8). The wait has a limit, and the
+  ([ci.md](ci.md#job-emulator), step 9). The wait has a limit, and the
   log says when Android started again.
 - No test is left out or changed for it.
 
@@ -423,10 +427,32 @@ pipes never block, so its tests cannot show these.
    a data app. The test APK's app class is a `CourierHost`, as a data
    app's is, and fails the test if the provider ever reaches it.
 
-The tests with two apps installed, the Sync app and a data app, signed
-alike or not, stopped or never opened, are not built: the job installs
-each module's test APK alone
-([Sync's spec](../apps/sync/spec.md#open), item 1).
+### Between two apps
+
+Beside the test APKs, the job installs three apps from their debug APKs:
+
+| App | Signed with |
+|---|---|
+| Sync | The runner's debug key, as every APK of the job. |
+| Water | The same key, so it is signed like Sync. |
+| Reminders | A key that the job makes for its run alone, and deletes once Reminders is signed. So Reminders is signed otherwise, as an app on another signing key is. |
+
+The job opens none of them. Sync's tests run inside Sync, and Water's
+inside Water, so Android makes every call as that app. Robolectric
+fakes the calling package, the certificates, Android's lookup of a
+provider and the start of another app's process. Here Android does each
+of them.
+
+| Test class | What it checks |
+|---|---|
+| `NeverOpenedDataAppTest`, in Sync. It runs first. | Android holds Water stopped, and says that it was never opened. Sync's `status` call starts it, and Water answers that sync is off in it. After `am force-stop`, Android holds Water stopped again, and Water answers the next call. |
+| `DataAppsOnAndroidTest`, in Sync | Sync finds Water among the apps that passed the check, and Reminders among those signed otherwise. The check of Sync's own provider takes Water and refuses Reminders. Reminders declares its courier provider, and Sync sees it. Yet past Sync's own check, Reminders gives Sync no answer, where Water answers the same call. With its own check, Sync does not call Reminders at all. |
+| `SyncAppOnAndroidTest`, in Water | Water finds Sync signed like it. Sync takes `poke`, and answers `state`: it has not joined a server. After `am force-stop`, Sync answers `state` again. |
+
+These run on AOSP only. GrapheneOS may hold a stopped app otherwise. The
+design works either way
+([sync-protocol.md](../architecture/sync-protocol.md#assumptions),
+point 1).
 
 ## What an emulator cannot check
 
@@ -497,10 +523,19 @@ The owner's decisions:
   above. Today the restart is tested with Robolectric. Alarms that
   fire, and a change of the time and the time zone, are tested on the
   emulator.
-- The courier interface with two apps installed: the Sync app and a
-  data app, each from its own APK, signed alike or not, stopped or never
-  opened. The job installs only test APKs, and changing it is the
-  owner's ([Sync's spec](../apps/sync/spec.md#open), item 1).
+- The courier interface between two apps, where
+  [Between two apps](#between-two-apps) stops
+  ([Sync's spec](../apps/sync/spec.md#open), item 1):
+  - a caller with a signing lineage, a preview beside a real app,
+    Catalog, and an app that is no app of the suite;
+  - a data app signed otherwise that calls Sync's own provider;
+  - a Sync that was never opened: Sync's own tests run before Water's,
+    and start it;
+  - a locked phone;
+  - the connection to the server: cleartext, a certificate authority
+    that the user added, and a redirect
+    ([sync-protocol.md](../architecture/sync-protocol.md#what-the-tests-must-cover),
+    point 3).
 - The other instrumented tests the plan names: Compose accessibility
   checks (plan section 11). Compose's test rule for instrumented tests
   expects the AndroidX runner, so the work that adds them decides about

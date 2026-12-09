@@ -20,7 +20,11 @@ object TestDevice {
     val instrumentation: Instrumentation
         get() = checkNotNull(attached) { "TestDevice works only in a test run by InstrumentedTestRunner" }
 
-    /** The context of the test APK. In a library module, the module's code runs inside it. */
+    /**
+     * The context of the app under test. In a library module, that is the
+     * test APK, and the module's code runs inside it. In an app module, it
+     * is the app itself: the tests run inside the app, as the app.
+     */
     val context: Context get() = instrumentation.targetContext
 
     internal fun attach(instrumentation: Instrumentation, reporter: (String) -> Unit) {
