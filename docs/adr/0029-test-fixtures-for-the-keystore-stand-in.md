@@ -51,7 +51,9 @@
    APK of `core/crypto` holds the stand-in, as it did before, because a
    test that runs on the JVM and on the emulator uses it. Only CI
    installs that APK, on an emulator.
-6. The fixtures add no library.
+6. The fixtures add no library. They compile against Tink, which
+   `core/crypto` already uses, and show no Tink type to the tests that
+   use them.
 
 ## Options rejected
 

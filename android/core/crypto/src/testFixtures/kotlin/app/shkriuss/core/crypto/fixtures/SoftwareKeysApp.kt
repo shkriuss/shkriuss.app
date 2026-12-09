@@ -5,6 +5,9 @@ import app.shkriuss.core.crypto.HardwareKeyKind
 import app.shkriuss.core.crypto.HardwareKeyRef
 import app.shkriuss.core.crypto.KeyVault
 import app.shkriuss.core.crypto.KeysetFiles
+import app.shkriuss.core.crypto.KeysetName
+import app.shkriuss.core.crypto.RecoveryKey
+import app.shkriuss.core.crypto.RecoveryKeyDeriver
 import app.shkriuss.core.crypto.ShkCrypto
 import java.io.File
 
@@ -24,9 +27,10 @@ import java.io.File
  */
 class SoftwareKeysApp(folder: File, appName: AppName) {
     private val hardware = SoftwareHardwareKeys()
+    private val vault = KeyVault(appName, KeysetFiles(folder), hardware)
 
     /** The app's cryptography, with its keyset files in the folder given. It is started. */
-    val crypto: ShkCrypto = ShkCrypto(KeyVault(appName, KeysetFiles(folder), hardware)).also { it.start() }
+    val crypto: ShkCrypto = ShkCrypto(vault).also { it.start() }
 
     /**
      * True for a locked phone. The keysets under the Unlocked key, `backup`
@@ -77,5 +81,27 @@ class SoftwareKeysApp(folder: File, appName: AppName) {
      */
     fun invalidateLockKeys() {
         hardware.invalidated += hardware.existing().filter { HardwareKeyRef.ofAlias(it)?.kind == HardwareKeyKind.LOCK }
+    }
+
+    /**
+     * Gives the app the keys of [new] beside those of [old], as an app is
+     * after a new recovery key ("A new recovery key" in crypto-design.md):
+     * each derived keyset holds both keys, and the key of [new] is the
+     * primary. The flow that does this is not built yet, so the tests of
+     * sync after a new recovery key stand on this. It writes the keysets
+     * as a setup does, `record` last, and only for an app without the app
+     * lock whose keys come from [old].
+     *
+     * The same [crypto] reads the new keysets at its next use, as the app
+     * on a phone will.
+     */
+    fun takeNewRecoveryKey(old: RecoveryKey, new: RecoveryKey) {
+        require(crypto.records.keyIds().current == old.keyId) { "The app's keys do not come from the old recovery key" }
+        val derived = RecoveryKeyDeriver.derive(RecoveryKeyDeriver.recoveryKeyset(listOf(old, new), primary = new), vault.app)
+        vault.locked {
+            vault.wrapAndStore(KeysetName.FILE_KEY, derived.fileKey, vault.keyFor(HardwareKeyKind.UNLOCKED))
+            vault.wrapAndStore(KeysetName.BACKUP, derived.backup, vault.keyFor(HardwareKeyKind.UNLOCKED))
+            vault.wrapAndStore(KeysetName.RECORD, derived.record, vault.keyFor(HardwareKeyKind.BACKGROUND))
+        }
     }
 }

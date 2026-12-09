@@ -39,7 +39,8 @@ class SeededIds(private val random: Random) : IdSource {
  * recovery key: each recovery key has an app of its own with real keys,
  * [current] names the one that seals, and a blob opens with the one whose
  * key ID it names. The key rotation itself is not built yet, so the tests
- * of "A new recovery key" stand on this.
+ * of "A new recovery key" stand on this. One test syncs through the
+ * app's own keyset instead ([TestDevice.appKeys]).
  */
 class ManyKeys(first: ShkCrypto) : SyncKeys {
     private val held = linkedMapOf(first.records.keyIds().current to first)
@@ -96,14 +97,25 @@ class TestDevice(
     val databaseName: String? = from?.databaseName,
     /** With [from]: the database is opened again from its file, as at a new start of the app, not shared. */
     reopened: Boolean = false,
+    /**
+     * True for a device that syncs through its app's own `record` keyset,
+     * with [SyncKeys.ofSealer], as the apps do, in place of [keys].
+     */
+    val appKeys: Boolean = from?.appKeys ?: false,
 ) {
     val random = Random(seed)
     private val keysApp: SoftwareKeysApp = from?.keysApp ?: SoftwareKeysApp(File(root, "keys"), LISTS).also {
         it.crypto.setup.storeDerivedKeys(recoveryKey)
     }
 
-    /** The keys sync uses. A test may give the device a second recovery key. */
+    /** The keys sync uses, unless [appKeys]. A test may give the device a second recovery key. */
     val keys: ManyKeys = from?.keys ?: ManyKeys(keysApp.crypto)
+
+    /** The keys the client seals and opens with: the app's own keyset with [appKeys], else [keys]. */
+    val syncKeys: SyncKeys = from?.syncKeys ?: if (appKeys) SyncKeys.ofSealer(keysApp.crypto.records) else keys
+
+    /** The key ID that seals now. */
+    val currentKeyId: KeyId get() = if (appKeys) syncKeys.keyIds().current else keys.current
 
     val database: ListsDatabase = from?.takeUnless { reopened }?.database ?: databaseOf(databaseName)
 
@@ -111,14 +123,14 @@ class TestDevice(
     val items = RecordWriter(database, database.items(), clock, ids)
     val attachments = RecordWriter(database, database.attachments(), clock, ids)
     val streamFolder = File(root, "streams")
-    val content = ListsContent(database, items, attachments, streamFolder, dataVersion, wipes) { keys.current }
+    val content = ListsContent(database, items, attachments, streamFolder, dataVersion, wipes) { currentKeyId }
     val fetchFolder = File(root, "fetch")
 
     /** How many more bytes of fetched streams fit on this device's disk. A write past them fails, as on a full phone. */
     @Volatile
     var roomForFetches: Long = Long.MAX_VALUE
 
-    val client = SyncClient(database, content, keys, clock, fetchFolder) { part -> FullDiskStream(FileOutputStream(part, true)) }
+    val client = SyncClient(database, content, syncKeys, clock, fetchFolder) { part -> FullDiskStream(FileOutputStream(part, true)) }
 
     /** Writes into [out] only as many bytes as [roomForFetches] leaves, and then fails. */
     private inner class FullDiskStream(private val out: FileOutputStream) : OutputStream() {
@@ -140,6 +152,15 @@ class TestDevice(
     var epoch: SyncId = server.epoch
 
     fun close() = database.close()
+
+    /**
+     * Gives the app the keys of [new] beside those of [old], with [new] as
+     * the primary, as after a new recovery key. Only with [appKeys].
+     */
+    fun takeNewRecoveryKey(old: RecoveryKey, new: RecoveryKey) {
+        check(appKeys) { "Only a device that syncs through its app's own keyset" }
+        keysApp.takeNewRecoveryKey(old, new)
+    }
 
     /** One page of a fetch, as one call of the Sync app. Returns true while more pages wait. */
     suspend fun fetchOne(most: Int = SyncFormat.MOST_RECORDS): Boolean {
@@ -173,7 +194,7 @@ class TestDevice(
         val id = attachments.reserveId()
         streamFolder.mkdirs()
         content.streamFile(id).writeBytes(bytes)
-        val key = keys.current.value
+        val key = currentKeyId.value
         val file = attachments.create(id) { fields, number ->
             AttachmentEntity(fields, number, name, bytes.size.toLong(), key, "key-${random.nextInt(1_000_000)}")
         }
@@ -185,12 +206,12 @@ class TestDevice(
 
     suspend fun wipeFile(id: String) = attachments.wipe(id) { it.copy(name = "", size = 0, keyId = null, keyBytes = "") }
 
-    suspend fun sealFileAgain(id: String, keyId: KeyId = keys.current) =
+    suspend fun sealFileAgain(id: String, keyId: KeyId = currentKeyId) =
         attachments.sealFileKeyAgain(id) { it.copy(keyId = keyId.value, keyBytes = "key-${random.nextInt(1_000_000)}") }
 
     /** Seals [record] as this device's Lists would, with the stream part [stream]. */
     internal fun seal(record: SyncRecord, stream: StreamPart? = null, version: Int = content.dataVersion): ByteArray =
-        keys.seal(record.id, SealedPlaintext.encode(version, record.entry, stream))
+        syncKeys.seal(record.id, SealedPlaintext.encode(version, record.entry, stream))
 
     /** The batch this device's app would give now, sent to the server with [answer] in place of the server's own. */
     suspend fun exportAndAnswer(answer: (batch: ByteArray) -> ByteArray): ExportedResult? {

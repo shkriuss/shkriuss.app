@@ -14,4 +14,7 @@ dependencies {
     // implementation dependency, so no other module can call it, and no
     // Tink type is part of what this module shows to others.
     implementation(libs.tink.android)
+    // The test fixtures build keysets that hold two recovery keys, so they
+    // compile against Tink too. No Tink type is in what they show either.
+    testFixturesImplementation(libs.tink.android)
 }
