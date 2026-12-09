@@ -1,5 +1,6 @@
 package app.shkriuss.feature.tasks
 
+import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
@@ -245,6 +246,18 @@ class TasksRepository(
 
     /** The tasks that are not deleted, in no order. */
     fun tasks(): Flow<List<Task>> = tasks.observeLive().map { rows -> rows.map(::taskOf) }
+
+    /**
+     * The tasks and the lists that are not deleted, read again after each
+     * write of either, both in one read transaction. A write of both, such
+     * as **Delete list**, a restore or what sync brings, is seen whole: a
+     * screen never shows a task of a list that the same write deleted,
+     * as if it were in Inbox, for a moment.
+     */
+    fun tasksAndLists(): Flow<TasksAndLists> =
+        database.invalidationTracker.createFlow(TaskEntity.TABLE, TaskListEntity.TABLE).map {
+            database.withReadTransaction { TasksAndLists(tasks.live().map(::taskOf), lists.live().map(::taskListOf)) }
+        }
 
     /** The phone-only entries, by task `id`, as written. They change after every write, and when an alarm or a button changes them. */
     val entries: StateFlow<Map<String, TaskEntry>> = book.entries

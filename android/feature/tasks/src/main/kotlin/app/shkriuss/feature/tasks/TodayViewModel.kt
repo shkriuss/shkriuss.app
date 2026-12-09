@@ -60,7 +60,7 @@ class TodayViewModel(
 
     /** What the screen shows. */
     val state: StateFlow<TodayScreen> =
-        combine(repository.tasks(), repository.lists(), now.reading, snackbar, repository.entries) { tasks, lists, reading, shown, entries ->
+        combine(repository.tasksAndLists(), now.reading, snackbar, repository.entries) { (tasks, lists), reading, shown, entries ->
             val sections = TaskOrder.today(tasks, lists, reading.today)
             TodayScreen(
                 loaded = true,

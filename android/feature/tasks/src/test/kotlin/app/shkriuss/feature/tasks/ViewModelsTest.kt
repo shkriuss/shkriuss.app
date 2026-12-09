@@ -20,6 +20,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -469,6 +470,45 @@ class ViewModelsTest {
         model.open(INBOX)
         assertEquals(listOf(milk.id), model.state.await { it.listId == INBOX && it.open.isNotEmpty() }.open.map { it.task.id })
         assertTrue(dishes.id !in model.state.value.open.map { it.task.id })
+    }
+
+    @Test
+    fun afterDeleteListNoScreenShowsItsTasksOutsideTheListForAMoment() {
+        val inbox = list()
+        inbox.open(INBOX)
+        val lists = lists()
+        val today = today()
+        val inboxStates = CopyOnWriteArrayList<ListScreen>()
+        val listsStates = CopyOnWriteArrayList<ListsScreen>()
+        val todayStates = CopyOnWriteArrayList<TodayScreen>()
+        val recording = CoroutineScope(Dispatchers.Unconfined)
+        recording.launch { inbox.state.collect { inboxStates += it } }
+        recording.launch { lists.state.collect { listsStates += it } }
+        recording.launch { today.state.collect { todayStates += it } }
+        val deleted = mutableSetOf<String>()
+
+        // Each screen reads the tasks and the lists again after the delete. Read apart, the lists may come first.
+        try {
+            repeat(20) { round ->
+                val home = addList("List $round")
+                val task = add("Task $round", Due(MONDAY), home.id)
+                lists.state.await { screen -> screen.rows.any { it.listId == home.id && it.openCount == 1 } }
+                today.state.await { screen -> screen.dueToday.any { it.task.id == task.id && it.listName == home.name } }
+                deleted += task.id
+
+                runBlocking { checkNotNull(repository.deleteList(home.id, listOf(task.id))) }
+
+                lists.state.await { screen -> screen.loaded && screen.rows.none { it.listId == home.id } }
+                today.state.await { screen -> screen.loaded && screen.dueToday.none { it.task.id == task.id } }
+                inbox.state.await { screen -> screen.listId == INBOX }
+            }
+        } finally {
+            recording.cancel()
+        }
+
+        assertTrue("Inbox showed a task of a deleted list", inboxStates.none { screen -> screen.open.any { it.task.id in deleted } })
+        assertTrue("Lists counted a task of a deleted list in Inbox", listsStates.none { screen -> screen.rows.any { it.list == null && it.openCount > 0 } })
+        assertTrue("Today showed a task of a deleted list in Inbox", todayStates.none { screen -> screen.dueToday.any { it.task.id in deleted && it.listName == null } })
     }
 
     @Test

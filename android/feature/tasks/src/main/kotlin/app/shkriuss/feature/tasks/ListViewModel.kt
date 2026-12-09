@@ -113,13 +113,12 @@ class ListViewModel(
 
     /** What the screen shows. */
     val state: StateFlow<ListScreen> = combine(
-        repository.tasks(),
-        // Before each read of the lists reaches the state, a deleted open list closes ([closeIfGone]).
-        repository.lists().onEach(::closeIfGone),
+        // Before each read reaches the state, a deleted open list closes ([closeIfGone]).
+        repository.tasksAndLists().onEach { closeIfGone(it.lists) },
         now.reading,
         openId,
         combine(question, snackbar, ::Pair),
-    ) { tasks, lists, reading, listId, (openQuestion, shownSnackbar) ->
+    ) { (tasks, lists), reading, listId, (openQuestion, shownSnackbar) ->
         val list = lists.firstOrNull { it.id == listId }
         // A list that is deleted closes: here, by Delete list, or by a restore.
         val shownId = listId?.takeIf { it == INBOX || list != null }
@@ -153,8 +152,9 @@ class ListViewModel(
     /**
      * A list deleted anywhere, here, by Undo on another screen, or by a
      * restore, closes with its question, and stays closed should it come
-     * back: the screen is on Lists again. It runs on each read of [lists],
-     * before the state takes it, so no read can show the list again first.
+     * back: the screen is on Lists again. It runs on each read of the
+     * tasks and [lists], before the state takes it, so no read can show
+     * the list again first.
      *
      * An open list that the last read held and this one leaves out is
      * deleted: it closes at once. That holds also for a list the screen
