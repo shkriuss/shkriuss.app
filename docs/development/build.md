@@ -679,8 +679,8 @@ second build must write the same mapping file, or the release stops. See
     has a name, a
     notice and a licence text, and that each licence text has the
     SHA-256 that [third-party.md](third-party.md) records.
-- `app/water` has seven test classes. Most of their tests are
-  screenshots.
+- `app/water` has seven test classes on the JVM, and one on the
+  emulator. Most of their tests are screenshots.
   - `EveryScreenIsBehindTheAppLockTest` also locks the app over each
     sheet and dialog, with the dialogs of backup and restore and the
     progress dialog, held open by the test. It covers the Licences list
@@ -713,6 +713,9 @@ second build must write the same mapping file, or the release stops. See
     back as the picker would.
   - `WaterScreenshotTest`: the screenshots of every screen, sheet and
     dialog.
+  - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the
+    Sync app installed beside it
+    ([emulator-tests.md](emulator-tests.md#between-two-apps)).
 - `feature/reminders` has 15 test classes with 271 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
@@ -1231,8 +1234,9 @@ second build must write the same mapping file, or the release stops. See
   - `SyncModelsTest`: the mark of a relaunch for a new configuration,
     which lives through it in memory and not into a new process, so that
     a new process of Sync takes a copied setup code back.
-- `app/sync` has three test classes. They start the real activity on
-  Sync's preferences file, with a server, data apps and a scheduler in
+- `app/sync` has three test classes on the JVM, and two on the
+  emulator. Those on the JVM start the real activity on Sync's
+  preferences file, with a server, data apps and a scheduler in
   memory (`TestSync`), and keys on the stand-in for the Keystore:
   - `SyncManifestTest` names everything Sync's merged manifest lets
     another app reach, its three permissions, the removals, and the only
@@ -1288,13 +1292,18 @@ second build must write the same mapping file, or the release stops. See
       the notice of a part. On a tablet, each pane is captured to its end.
     - A run that moves files has no screenshot: a row shows it only while
       a run goes.
+  - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
+    emulator, inside Sync, with Water and Reminders installed beside it
+    ([emulator-tests.md](emulator-tests.md#between-two-apps)).
 
 ### Instrumented tests
 
 Tests that need a real Android run on an emulator, in the job "Emulator"
 of CI. Today those are the tests of the hardware keys in `core/crypto`,
-the tests of the alarms in `core/notify`, and the test of Notes at its
-limits in `feature/notes`. They cannot run in a cloud
+the tests of the alarms in `core/notify`, the tests of the courier
+interface in `core/sync-client`, the test of Notes at its limits in
+`feature/notes`, and the tests of the courier interface between two
+apps in `app/sync` and `app/water`. They cannot run in a cloud
 session, which has no emulator. What they are, how they run and what
 they found is in [emulator-tests.md](emulator-tests.md).
 
@@ -1417,9 +1426,8 @@ Why the helper lives in `core/testing`:
 - `core/testing` names `core/security`, the test fixtures of
   `core/crypto`, Activity Compose and the Compose test library as
   `compileOnly`. An app's unit tests bring all of them at run time. The
-  tests on an emulator of `core/crypto`, `core/notify` and
-  `feature/notes`, which use `core/testing` too, get none of them from
-  it.
+  tests on an emulator, which use `core/testing` too, get none of them
+  from it.
 - Activity Compose comes before the Compose test library in its build
   file on purpose. In the other order Gradle reads the metadata of old
   AndroidX versions that `androidx.test:core` 1.5.0 asks for, which no

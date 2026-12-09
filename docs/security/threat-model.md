@@ -417,8 +417,11 @@ What does not:
 
 Open:
 
-- The courier interface with two apps installed, tested only with
-  Robolectric and on one app's own emulator test APK
+- The courier interface between two apps, where the emulator tests
+  stop: a caller with a signing lineage, a preview beside a real app,
+  Catalog, an app that is no app of the suite, and a data app signed
+  otherwise that calls Sync's own provider. The tests run on AOSP, not
+  on GrapheneOS
   ([emulator-tests.md](../development/emulator-tests.md#open)).
 
 ### A network attacker

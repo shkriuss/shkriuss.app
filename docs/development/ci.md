@@ -332,8 +332,10 @@ Two jobs side by side, one for each Android version: "Emulator (Android
 15)", the minimum, and "(Android 17)", the newest. Each runs the
 instrumented tests of every module that has a folder `src/androidTest/`.
 Today that is `core/crypto`, with the tests of the hardware keys,
-`core/notify`, with the tests of the alarms, and `feature/notes`, with
-the tests of Notes at its limits
+`core/notify`, with the tests of the alarms, `core/sync-client`, with the
+tests of the courier interface between two processes, `feature/notes`,
+with the tests of Notes at its limits, and the apps Sync and Water, with
+the tests of the courier interface between two apps
 ([emulator-tests.md](emulator-tests.md)). One version that fails does not
 stop the others.
 
@@ -350,15 +352,25 @@ Each job waits for "Gradle wrapper". Then:
    emulator is too slow to use.
 5. It restores Gradle's downloads. It never saves them.
 6. It builds the test APK of each module with instrumented tests:
-   `./gradlew :<module>:assembleDebugAndroidTest`. Gradle does nothing
-   else in this job. It does not start the emulator.
-7. It makes an emulator with `avdmanager` and starts it with `emulator`,
+   `./gradlew :<module>:assembleDebugAndroidTest`. The tests of an app
+   module run inside the app, so it also builds that app's debug APK:
+   `./gradlew :app:<name>:assembleDebug`. It builds Reminders' debug APK
+   too. Gradle does nothing else in this job. It does not start the
+   emulator.
+7. It signs Reminders again, with a key that it makes for this run with
+   `keytool` and deletes at the end of the step. So Reminders is signed
+   otherwise than Sync, as an app on another signing key is
+   ([emulator-tests.md](emulator-tests.md#between-two-apps)). It fails
+   unless Water is signed like Sync and Reminders is not, as `apksigner`
+   reports their certificates.
+8. It makes an emulator with `avdmanager` and starts it with `emulator`,
    with no window, no sound and no saved state. Both tools are told the
    same folder for the emulator's files. It waits until Android has
    started, turns the animations off, keeps the screen on and unlocks
    it.
-8. It installs each test APK with `adb` and runs it with
-   `am instrument -w`. The project's own runner writes one line per test
+9. It installs the apps with `adb`, then each test APK, and runs each
+   test APK with `am instrument -w`. It opens no app. The project's own
+   runner writes one line per test
    ([ADR 0028](../adr/0028-instrumented-tests-own-runner-and-shell-steps.md)).
    - Before each test APK after the first, it waits until Android
      answers again: 10 seconds, and then until a broadcast and the
@@ -370,14 +382,15 @@ Each job waits for "Gradle wrapper". Then:
    - The log says how long the job waited. If Android started again, the
      line is a warning that shows on the run's page, so a restart is
      never hidden.
-9. `am instrument` ends without an error also when a test fails. So only
-   the runner's last line counts. The job fails unless the last line
-   that is not empty is `INSTRUMENTED_TESTS_PASSED` and no other line
-   is. Before it installs anything, it tests that rule on samples of
-   output: four that must pass, one of them with a NUL byte, and six that
-   must fail, among them the word inside a failure message. It also fails if an installed test APK
-   does not use the project's runner.
-10. If anything failed, it prints the crashes from Android's log and the
+10. `am instrument` ends without an error also when a test fails. So
+    only the runner's last line counts. The job fails unless the last
+    line that is not empty is `INSTRUMENTED_TESTS_PASSED` and no other
+    line is. Before it installs anything, it tests that rule on samples
+    of output: four that must pass, one of them with a NUL byte, and six
+    that must fail, among them the word inside a failure message. It
+    also fails if an installed test APK does not use the project's
+    runner.
+11. If anything failed, it prints the crashes from Android's log and the
     warnings from the emulator's own log, to read in the browser. It
     also uploads `emulator-logs-android-<version>`: the test output, the
     emulator's own log, Android's whole log and a picture of the screen.
@@ -390,11 +403,13 @@ actions. The Android Gradle Plugin's Managed Devices are not used either:
 they need artifacts that are not in the verification metadata (ADR 0028).
 
 A job takes seven to twelve minutes: the runners differ in speed. About
-four to five minutes go to the SDK packages, the test APKs and the
-start of the emulator, and about one and a half to the tests of
-`core/crypto` and `core/notify`. The rest goes to the tests of Notes at
-its limits, which write and read hundreds of megabytes: one and a half
-minutes on a fast runner and four on a slow one
+four to five minutes go to the SDK packages, the test APKs and the apps
+they need, and the start of the emulator, and about one and a half to
+the tests of `core/crypto` and `core/notify`. The tests of
+`core/sync-client` and those between two apps take under a minute
+together. The rest goes to the tests of Notes at its limits, which
+write and read hundreds of megabytes: one and a half minutes on a fast
+runner and four on a slow one
 ([emulator-tests.md](emulator-tests.md#the-tests-of-notes-at-its-limits)).
 
 ### When CI fails
