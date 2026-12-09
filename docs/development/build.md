@@ -460,7 +460,7 @@ second build must write the same mapping file, or the release stops. See
   - `RoundTripTest` also checks the counts of records that are not
     deleted, per type name: the same when a backup is written and when
     it is checked.
-- `core/sync-client` has 19 test classes with 147 tests. They are the
+- `core/sync-client` has 19 test classes with 148 tests. They are the
   items for `core/sync-client` of "What the tests must cover" in
   [sync-protocol.md](../architecture/sync-protocol.md#what-the-tests-must-cover),
   the layouts that the Sync app reads from a data app and a data app
@@ -488,7 +488,10 @@ second build must write the same mapping file, or the release stops. See
     other. `LayoutsTest` checks the byte layouts, and refuses pages and
     answers that break them.
   - `SendRulesTest`, `ComparisonTest`, `SkipsTest`, `StreamsTest` and
-    `NewRecoveryKeyTest` take the rules one by one. `CallsTest` checks
+    `NewRecoveryKeyTest` take the rules one by one. One case of
+    `NewRecoveryKeyTest` syncs through the app's own `record` keyset
+    with both recovery keys in it, and `SyncKeys.ofSealer`, as the apps
+    do. The others hold the keys of each recovery key apart. `CallsTest` checks
     the calls that are refused, a stop inside a call's transaction,
     made with an SQLite trigger, and the app's steps after each page and
     after the last.
@@ -1307,7 +1310,13 @@ Test helpers that the tests of other modules may use
    - `SoftwareHardwareKeys`, the stand-in for the Android Keystore.
    - `SoftwareKeysApp`, which builds a real `ShkCrypto` on the stand-in
      and a folder. A test gives it a recovery key, and then encrypts and
-     decrypts as an app does.
+     decrypts as an app does. It can also take a new recovery key beside
+     the one it holds, as an app will after a new recovery key, which is
+     not built yet.
+
+   For that, the fixtures of `core/crypto` compile against Tink, which
+   `core/crypto` already uses. They need nothing that the build does not
+   already download.
 
    The fixtures of `core/notify` are one package,
    `app.shkriuss.core.notify.fixtures`, with one class,

@@ -1317,9 +1317,9 @@ Status: **Partly met.**
     ([crypto-design.md](crypto-design.md#a-phone-with-no-screen-lock)).
   - MASWE-0020 and 0022: as AUTH-2.
   - MASWE-0001: as STORAGE-1.
-- Open: a new recovery key and the keys of sync are designed and not
-  built ([crypto-design.md](crypto-design.md#sync-keys),
-  [A new recovery key](crypto-design.md#a-new-recovery-key)).
+- Open: a new recovery key is designed and not built
+  ([A new recovery key](crypto-design.md#a-new-recovery-key)). The keys
+  of sync are built ([crypto-design.md](crypto-design.md#sync-keys)).
 
 ### Authentication
 

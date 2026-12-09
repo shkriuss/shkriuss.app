@@ -40,7 +40,8 @@ abstract class SyncTest {
     /**
      * A new device with Lists, sync on. Unless [join] is false, it has run
      * once, so its first comparison of everything is over and what it
-     * writes from now on is "ordinary".
+     * writes from now on is "ordinary". With [appKeys] it syncs through
+     * its app's own keyset ([TestDevice.appKeys]).
      */
     suspend fun device(
         name: String,
@@ -51,8 +52,20 @@ abstract class SyncTest {
         join: Boolean = true,
         seed: Int = devices.size + 1,
         databaseName: String? = null,
+        appKeys: Boolean = false,
     ): TestDevice {
-        val device = TestDevice(name, temporary.newFolder(name), key, server, clock, seed, dataVersion, wipes, databaseName = databaseName)
+        val device = TestDevice(
+            name,
+            temporary.newFolder(name),
+            key,
+            server,
+            clock,
+            seed,
+            dataVersion,
+            wipes,
+            databaseName = databaseName,
+            appKeys = appKeys,
+        )
         devices += device
         if (on) device.client.setOn(true)
         if (on && join) device.run()

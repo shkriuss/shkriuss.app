@@ -1,6 +1,7 @@
 package app.shkriuss.core.sync
 
 import app.shkriuss.core.crypto.KeyId
+import app.shkriuss.core.crypto.RecordKeyIds
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
@@ -18,6 +19,10 @@ import org.robolectric.RobolectricTestRunner
  * key", and "What the tests must cover", `core/sync-client` point 9): P,
  * the app's current key, S, the key it syncs with, and C, the server's,
  * in every combination. S never moves to an older key.
+ *
+ * Most tests hold the keys of each recovery key apart ([ManyKeys]). One
+ * syncs through the app's own `record` keyset with both keys in it, as
+ * the apps do.
  */
 @RunWith(RobolectricTestRunner::class)
 class NewRecoveryKeyTest : SyncTest() {
@@ -66,6 +71,44 @@ class NewRecoveryKeyTest : SyncTest() {
 
         phone.runUntilQuiet()
         assertFalse(phone.status().wantsFetch)
+        assertEquals("every record is sealed with the new key", setOf(newKeyId), keyIdsOnTheServer())
+        assertTrue("the file keys were sealed again", phone.database.attachments().all().all { it.keyId == newKeyId.value })
+
+        // A device that has only the new words can open all of it.
+        val laptop = device("laptop", key = newKey)
+        laptop.runUntilQuiet()
+        assertEquals(phone.records(), laptop.records())
+        assertEquals(phone.storedStreams(), laptop.storedStreams())
+    }
+
+    @Test
+    fun throughTheAppsOwnKeysetTheAppWaitsTakesOldRecordsThenSealsEverythingWithTheNewKey() = runBlocking {
+        val phone = device("phone", appKeys = true)
+        val tablet = device("tablet")
+        tablet.addItem("Bread")
+        tablet.addFile("photo.jpg", ByteArray(800) { 4 })
+        tablet.runUntilQuiet()
+        phone.runUntilQuiet()
+        val firstKeyId = oldKeyId
+        val newKeyId = newKey.keyId
+        phone.takeNewRecoveryKey(recoveryKey, newKey)
+
+        // P is the new key, and S and C the old one: the app waits for the server.
+        assertEquals(SendBlock.WAITS_FOR_THE_SERVER, phone.status().sendBlock)
+        assertEquals(RecordKeyIds(newKeyId, setOf(firstKeyId, newKeyId)), phone.syncKeys.keyIds())
+        phone.addItem("Milk")
+        assertEquals(ExportResult.NothingToSend, phone.client.export(phone.call(), ExportRequest(false, 100, server.mostBytes)))
+
+        // It still takes what is sealed with S, and opens it with the old key in its keyset.
+        val tea = tablet.addItem("Tea")
+        tablet.runUntilQuiet()
+        phone.fetchAll()
+        assertEquals("Tea", phone.database.items().find(tea.record.id)?.title)
+
+        // The server takes the statement: C is the new key.
+        server.keyId = newKeyId
+        phone.runUntilQuiet()
+        assertEquals(SendBlock.NONE, phone.status().sendBlock)
         assertEquals("every record is sealed with the new key", setOf(newKeyId), keyIdsOnTheServer())
         assertTrue("the file keys were sealed again", phone.database.attachments().all().all { it.keyId == newKeyId.value })
 
