@@ -85,12 +85,16 @@ class Backups(
     }
 
     /**
-     * Reads the backup in the document [from] to its end and checks it as
-     * a restore does: that it is whole, of this app, opened by a key that
-     * is here, and of a form and data version this app reads. It stores
-     * nothing, changes nothing and never calls the app's [BackupContent].
-     * So what each record holds is checked only at a restore, by the
-     * app's [BackupContent.restore].
+     * Reads the backup in the document [from] to its end and checks
+     * everything a restore checks: that it is whole, of this app, opened
+     * by a key that is here, of a form and data version this app reads,
+     * and that the app's own checks ([BackupContent.checker]) take every
+     * record and file in it. It stores nothing and changes nothing. So a
+     * backup that cannot be restored is found on the day it is made.
+     *
+     * A read of the document that fails throws its [IOException]. What
+     * the app's own checks throw passes through, as at a restore, once
+     * the whole document was read and found good.
      *
      * [progress] is told the bytes of the document read so far, out of its
      * length when its provider tells it.

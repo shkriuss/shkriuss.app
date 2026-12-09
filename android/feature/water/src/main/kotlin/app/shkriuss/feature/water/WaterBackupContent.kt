@@ -2,6 +2,7 @@ package app.shkriuss.feature.water
 
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
+import app.shkriuss.core.backup.BackupChecker
 import app.shkriuss.core.backup.BackupContent
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
@@ -26,7 +27,8 @@ import java.nio.ByteBuffer
  * once, as one snapshot. Reading takes them in one write transaction
  * through `RecordWriter.takeFromBackup`, and stops with
  * [UnreadableBackupException] at the first thing this version cannot
- * read. Then the transaction rolls back and nothing changes.
+ * read. Then the transaction rolls back and nothing changes. The check of
+ * a backup runs the same checks and writes nothing ([checker]).
  *
  * `WaterBackups` uses it with `Backups` of `core/backup`, and lets the
  * reminders follow the restored data after a restore.
@@ -51,22 +53,22 @@ class WaterBackupContent(private val database: WaterDatabase, clock: Clock, ids:
         into.filesLeftOut(0)
     }
 
+    override fun checker(dataVersion: Int): BackupChecker = WaterBackupChecks(dataVersion)
+
     override suspend fun restore(from: CheckedBackup) {
-        if (from.dataVersion != DATA_VERSION) throw UnreadableBackupException("data version ${from.dataVersion}")
+        val checks = WaterBackupChecks(from.dataVersion)
         if (from.fileCount != 0L) throw UnreadableBackupException("the backup holds files")
-        val seen = mutableSetOf<Pair<String, String>>()
         database.withWriteTransaction {
             from.forEachRecord { record ->
-                // Water writes each record once. Of two with one ID only one would stay, though the question counted both.
-                if (!seen.add(record.type to record.fields.id)) throw UnreadableBackupException("a record ID is there twice")
-                when (val decoded = WaterBackupCodec.decode(record)) {
+                when (val decoded = checks.take(record)) {
                     is IntakeEntity -> drinks.takeFromBackup(decoded)
                     is GoalEntity -> goals.takeFromBackup(decoded)
                     is SettingsEntity -> settings.takeFromBackup(decoded)
                     else -> error("decode gives only the three record types")
                 }
             }
-            from.forEachFile { throw UnreadableBackupException("the backup holds files") }
+            from.forEachFile { checks.file(it.id, it.length) }
+            checks.end()
         }
     }
 
@@ -78,11 +80,41 @@ class WaterBackupContent(private val database: WaterDatabase, clock: Clock, ids:
 }
 
 /**
- * Thrown by [WaterBackupContent.restore] when a backup holds something this
+ * Every check of a restore of Water before it writes, for a backup with
+ * the data version [dataVersion]. A restore takes each record through
+ * [take], and the check of a backup uses the same checks
+ * ([WaterBackupContent.checker]), so a backup the check takes, the
+ * restore takes too. Each refuses with [UnreadableBackupException].
+ */
+internal class WaterBackupChecks(dataVersion: Int) : BackupChecker {
+    private val seen = mutableSetOf<Pair<String, String>>()
+
+    init {
+        if (dataVersion != WaterBackupContent.DATA_VERSION) throw UnreadableBackupException("data version $dataVersion")
+    }
+
+    /** Checks [record] and returns the row it holds, as [WaterBackupCodec.decode] gives it. */
+    fun take(record: BackupRecord): Record<*> {
+        // Water writes each record once. Of two with one ID only one would stay, though the question counted both.
+        if (!seen.add(record.type to record.fields.id)) throw UnreadableBackupException("a record ID is there twice")
+        return WaterBackupCodec.decode(record)
+    }
+
+    override fun record(record: BackupRecord) {
+        take(record)
+    }
+
+    override fun file(id: String, length: Long) = throw UnreadableBackupException("the backup holds files")
+
+    override fun end() = Unit
+}
+
+/**
+ * Thrown by [WaterBackupContent.restore], and by the check of a backup
+ * through [WaterBackupChecks], when a backup holds something this
  * version of Water cannot read: another record type, a content of another
  * length, a value or a record time outside its limits, a record ID that
- * is there twice in one type, or a file. It is
- * the third failure of
+ * is there twice in one type, or a file. It is the third failure of
  * docs/architecture/backup-format.md, "The answers". The message names
  * what was wrong, never what a record holds.
  */

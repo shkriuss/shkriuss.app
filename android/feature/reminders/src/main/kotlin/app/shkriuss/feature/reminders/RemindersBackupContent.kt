@@ -2,6 +2,7 @@ package app.shkriuss.feature.reminders
 
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
+import app.shkriuss.core.backup.BackupChecker
 import app.shkriuss.core.backup.BackupContent
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
@@ -26,7 +27,8 @@ import java.nio.charset.CodingErrorAction
  * snapshot. Reading takes them in one write transaction through
  * `RecordWriter.takeFromBackup`, and stops with
  * [UnreadableBackupException] at the first thing this version cannot
- * read. Then the transaction rolls back and nothing changes.
+ * read. Then the transaction rolls back and nothing changes. The check of
+ * a backup runs the same checks and writes nothing ([checker]).
  *
  * The phone-only entries are no part of it. After a restore, each
  * reminder it took counts from that moment (spec, "Backup contents",
@@ -56,24 +58,24 @@ class RemindersBackupContent(
         into.filesLeftOut(0)
     }
 
+    override fun checker(dataVersion: Int): BackupChecker = RemindersBackupChecks(dataVersion)
+
     override suspend fun restore(from: CheckedBackup) {
-        if (from.dataVersion != DATA_VERSION) throw UnreadableBackupException("data version ${from.dataVersion}")
+        val checks = RemindersBackupChecks(from.dataVersion)
         if (from.fileCount != 0L) throw UnreadableBackupException("the backup holds files")
-        restoring { takeAll(from) }
+        restoring { takeAll(from, checks) }
     }
 
-    /** The restore's transaction. Returns every reminder it took, as it wrote it. */
-    private suspend fun takeAll(from: CheckedBackup): List<ReminderEntity> {
+    /** The restore's transaction, through [checks]. Returns every reminder it took, as it wrote it. */
+    private suspend fun takeAll(from: CheckedBackup, checks: RemindersBackupChecks): List<ReminderEntity> {
         val taken = mutableListOf<ReminderEntity>()
-        val seen = mutableSetOf<String>()
         database.withWriteTransaction {
             from.forEachRecord { record ->
-                // Reminders writes each reminder once. Of two with one ID only one would stay, though the question counted both.
-                if (!seen.add(record.fields.id)) throw UnreadableBackupException("a record ID is there twice")
-                val reminder = RemindersBackupCodec.decode(record)
+                val reminder = checks.take(record)
                 if (reminders.takeFromBackup(reminder) == BackupTake.TAKEN) taken += reminder
             }
-            from.forEachFile { throw UnreadableBackupException("the backup holds files") }
+            from.forEachFile { checks.file(it.id, it.length) }
+            checks.end()
         }
         return taken
     }
@@ -86,13 +88,44 @@ class RemindersBackupContent(
 }
 
 /**
- * Thrown by [RemindersBackupContent.restore] when a backup holds something
- * this version of Reminders cannot read: another record type, a content
- * of another length, a title that is not UTF-8 or breaks its limits, a
- * value or a record time outside its limits, a record ID that is there
- * twice, or a file. It is the third
- * failure of docs/architecture/backup-format.md, "The answers". The
- * message names what was wrong, never what a record holds.
+ * Every check of a restore of Reminders before it writes, for a backup
+ * with the data version [dataVersion]. A restore takes each record through
+ * [take], and the check of a backup uses the same checks
+ * ([RemindersBackupContent.checker]), so a backup the check takes, the
+ * restore takes too. Each refuses with [UnreadableBackupException].
+ */
+internal class RemindersBackupChecks(dataVersion: Int) : BackupChecker {
+    private val seen = mutableSetOf<String>()
+
+    init {
+        if (dataVersion != RemindersBackupContent.DATA_VERSION) throw UnreadableBackupException("data version $dataVersion")
+    }
+
+    /** Checks [record] and returns the reminder it holds, as [RemindersBackupCodec.decode] gives it. */
+    fun take(record: BackupRecord): ReminderEntity {
+        // Reminders writes each reminder once. Of two with one ID only one would stay, though the question counted both.
+        if (!seen.add(record.fields.id)) throw UnreadableBackupException("a record ID is there twice")
+        return RemindersBackupCodec.decode(record)
+    }
+
+    override fun record(record: BackupRecord) {
+        take(record)
+    }
+
+    override fun file(id: String, length: Long) = throw UnreadableBackupException("the backup holds files")
+
+    override fun end() = Unit
+}
+
+/**
+ * Thrown by [RemindersBackupContent.restore], and by the check of a backup
+ * through [RemindersBackupChecks], when a backup holds something this
+ * version of Reminders cannot read: another record type, a content of
+ * another length, a title that is not UTF-8 or breaks its limits, a value
+ * or a record time outside its limits, a record ID that is there twice,
+ * or a file. It is the third failure of
+ * docs/architecture/backup-format.md, "The answers". The message names
+ * what was wrong, never what a record holds.
  */
 class UnreadableBackupException(reason: String) : Exception("Reminders cannot read this backup: $reason")
 

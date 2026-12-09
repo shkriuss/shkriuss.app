@@ -293,6 +293,21 @@ class BackupViewModelTest {
         assertEquals(BackupStep.WrittenNotUsable, state.step)
     }
 
+    @Test
+    fun aFileThatHoldsSomethingWaterCannotReadIsNamedAtOnce() {
+        giveKeys()
+        twoDrinksAndMore()
+        val other = TestDocuments.uri("other.shkbackup")
+        writeBackup(crypto, WaterServices.APP_NAME, OtherContent(dataVersion = 1, listOf(otherRecord("note", 1))), clock, other)
+        val unreadable = TestDocuments.file("other.shkbackup").readBytes()
+        // Between the write and the check, the file comes to hold a whole backup with a record Water cannot read.
+        TestDocuments.onOpen = { mode -> if (mode == "r") TestDocuments.file("water-2026-11-13.shkbackup").writeBytes(unreadable) }
+
+        write(document)
+
+        assertEquals("Water's own checks run at the check after a backup", BackupStep.WrittenNotUsable, state.step)
+    }
+
     // Restoring a backup.
 
     @Test
@@ -508,10 +523,8 @@ class BackupViewModelTest {
         writeBackup(crypto, WaterServices.APP_NAME, OtherContent(dataVersion = 1, records), clock, document)
 
         look(document)
-        assertEquals("the file itself is whole, and holds no drink", at(14, 5) to 0L, asked())
-        restore()
 
-        assertEquals(BackupStep.Unreadable, state.step)
+        assertEquals("the check finds it, before the question", BackupStep.Unreadable, state.step)
         assertEquals(before, everything())
     }
 

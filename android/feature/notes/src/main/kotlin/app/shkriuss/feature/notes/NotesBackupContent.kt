@@ -3,6 +3,7 @@ package app.shkriuss.feature.notes
 import android.database.SQLException
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
+import app.shkriuss.core.backup.BackupChecker
 import app.shkriuss.core.backup.BackupContent
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
@@ -60,6 +61,9 @@ import kotlinx.coroutines.sync.withLock
  * stream of a file did not move in, the sweep still runs, and then
  * [restore] throws [FilesNotMovedInException] if that file is still not
  * deleted: a file that the sweep deleted with its note needs no stream.
+ *
+ * The check of a backup runs the same checks of the records and the File
+ * entries as the restore, and writes nothing ([checker]).
  */
 class NotesBackupContent(
     private val database: NotesDatabase,
@@ -114,9 +118,11 @@ class NotesBackupContent(
         } while (page.size == pageSize)
     }
 
+    override fun checker(dataVersion: Int): BackupChecker = NotesBackupChecks(dataVersion)
+
     override suspend fun restore(from: CheckedBackup) {
-        if (from.dataVersion != DATA_VERSION) throw UnreadableBackupException("data version ${from.dataVersion}")
-        val moveIn = database.withWriteTransaction { takeRecords(from) }
+        val checks = NotesBackupChecks(from.dataVersion)
+        val moveIn = database.withWriteTransaction { takeRecords(from, checks) }
         val notMovedIn = moveStreamsIn(from, moveIn)
         afterRestore()
         // A file that the sweep deleted with its note needs no stream, and a second restore would bring none.
@@ -135,49 +141,30 @@ class NotesBackupContent(
         true
     }
 
-    /** What a restore knows of one file of the backup, to check its File entry. */
-    private class BackupFile(val size: Long, val wiped: Boolean, val take: BackupTake)
-
     /**
-     * Takes every record of [from] and checks every File entry, inside the
-     * restore's transaction. Returns the size of each file whose stream may
-     * move in: its record was taken or the same, and it is not deleted
-     * after the transaction.
+     * Takes every record of [from] and checks every File entry through
+     * [checks], inside the restore's transaction. Returns the size of each
+     * file whose stream may move in: its record was taken or the same, and
+     * it is not deleted after the transaction.
      */
-    private suspend fun takeRecords(from: CheckedBackup): Map<String, Long> {
-        val noteIds = HashSet<String>()
-        val backupFiles = HashMap<String, BackupFile>()
-        val notesOfFiles = HashSet<String>()
+    private suspend fun takeRecords(from: CheckedBackup, checks: NotesBackupChecks): Map<String, Long> {
+        val fileTakes = HashMap<String, BackupTake>()
         from.forEachRecord { record ->
-            // takeFromBackup does not check the form of an ID. A file's ID names its stream on the phone.
-            if (!NoteRules.isId(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
-            when (record.type) {
-                NoteEntity.TABLE -> {
-                    if (!noteIds.add(record.fields.id)) throw UnreadableBackupException("a note ID is there twice")
-                    notes.takeFromBackup(NotesBackupCodec.decodeNote(record))
-                }
-                AttachmentEntity.TABLE -> {
-                    if (record.fields.id in backupFiles) throw UnreadableBackupException("a file ID is there twice")
-                    val row = NotesBackupCodec.decodeFile(record)
-                    backupFiles[record.fields.id] = BackupFile(row.size, NoteRules.isWiped(row), files.takeFromBackup(row))
-                    notesOfFiles += row.noteId
-                }
-                else -> throw UnreadableBackupException("a record of the type ${record.type}")
+            when (val row = checks.take(record)) {
+                is NoteEntity -> notes.takeFromBackup(row)
+                is AttachmentEntity -> fileTakes[record.fields.id] = files.takeFromBackup(row)
+                else -> error("take gives only the two record types")
             }
         }
-        // A note is never purged, so every file's note is in the backup, deleted or not.
-        if (!noteIds.containsAll(notesOfFiles)) throw UnreadableBackupException("a file whose note is not in the backup")
-
-        val staged = HashSet<String>()
+        val staged = ArrayList<String>()
         from.forEachFile { file ->
-            val backupFile = backupFiles[file.id] ?: throw UnreadableBackupException("a file entry with no file record")
-            if (backupFile.wiped) throw UnreadableBackupException("a file entry of a wiped file")
-            if (!staged.add(file.id)) throw UnreadableBackupException("a file entry that is there twice")
-            if (file.length != StreamLength.of(backupFile.size)) throw UnreadableBackupException("a file entry of another length")
+            checks.file(file.id, file.length)
+            staged += file.id
         }
+        checks.end()
         return staged.mapNotNull { id ->
             val stored = database.attachments().find(id)
-            val mayMove = backupFiles.getValue(id).take != BackupTake.STORED_IS_NEWER && stored != null && !stored.record.isDeleted
+            val mayMove = fileTakes.getValue(id) != BackupTake.STORED_IS_NEWER && stored != null && !stored.record.isDeleted
             if (mayMove) id to stored.size else null
         }.toMap()
     }
@@ -219,13 +206,79 @@ class NotesBackupContent(
 }
 
 /**
- * Thrown by [NotesBackupContent.restore] when a backup holds something
- * this version of Notes cannot read: another record type, a content of
- * another length, a title, text or name that is not UTF-8 or breaks its
- * limits, a value or a record time outside its limits, the wiped form
- * included, a record ID that is not a version 4 UUID or is there twice in
- * one type, a file whose note is not in the backup, or a File entry that
- * does not fit its file. It is the third failure of
+ * Every check of a restore of Notes before it writes, for a backup with
+ * the data version [dataVersion]: of each record, of the records as a
+ * whole, and of each File entry. A restore takes each record through
+ * [take], and the check of a backup uses the same checks
+ * ([NotesBackupContent.checker]), so a backup the check takes, the
+ * restore takes too. Each refuses with [UnreadableBackupException].
+ */
+internal class NotesBackupChecks(dataVersion: Int) : BackupChecker {
+    private val noteIds = HashSet<String>()
+    private val notesOfFiles = HashSet<String>()
+    private val backupFiles = HashMap<String, BackupFile>()
+    private val fileEntries = HashSet<String>()
+    private var recordsChecked = false
+
+    /** What the checks know of one file record of the backup, to check its File entry. */
+    private class BackupFile(val size: Long, val wiped: Boolean)
+
+    init {
+        if (dataVersion != NotesBackupContent.DATA_VERSION) throw UnreadableBackupException("data version $dataVersion")
+    }
+
+    /** Checks [record] and returns the note or the file it holds, as [NotesBackupCodec] decodes it. */
+    fun take(record: BackupRecord): Record<*> {
+        // takeFromBackup does not check the form of an ID. A file's ID names its stream on the phone.
+        if (!NoteRules.isId(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
+        return when (record.type) {
+            NoteEntity.TABLE -> {
+                if (!noteIds.add(record.fields.id)) throw UnreadableBackupException("a note ID is there twice")
+                NotesBackupCodec.decodeNote(record)
+            }
+            AttachmentEntity.TABLE -> {
+                if (record.fields.id in backupFiles) throw UnreadableBackupException("a file ID is there twice")
+                val row = NotesBackupCodec.decodeFile(record)
+                backupFiles[record.fields.id] = BackupFile(row.size, NoteRules.isWiped(row))
+                notesOfFiles += row.noteId
+                row
+            }
+            else -> throw UnreadableBackupException("a record of the type ${record.type}")
+        }
+    }
+
+    override fun record(record: BackupRecord) {
+        take(record)
+    }
+
+    override fun file(id: String, length: Long) {
+        recordsAsAWhole()
+        val backupFile = backupFiles[id] ?: throw UnreadableBackupException("a file entry with no file record")
+        if (backupFile.wiped) throw UnreadableBackupException("a file entry of a wiped file")
+        if (!fileEntries.add(id)) throw UnreadableBackupException("a file entry that is there twice")
+        if (length != StreamLength.of(backupFile.size)) throw UnreadableBackupException("a file entry of another length")
+    }
+
+    override fun end() = recordsAsAWhole()
+
+    /** Checks the records as a whole, once: after the last record, before the first File entry. */
+    private fun recordsAsAWhole() {
+        if (recordsChecked) return
+        recordsChecked = true
+        // A note is never purged, so every file's note is in the backup, deleted or not.
+        if (!noteIds.containsAll(notesOfFiles)) throw UnreadableBackupException("a file whose note is not in the backup")
+    }
+}
+
+/**
+ * Thrown by [NotesBackupContent.restore], and by the check of a backup
+ * through [NotesBackupChecks], when a backup holds something this version
+ * of Notes cannot read: another record type, a content of another
+ * length, a title, text or name that is not UTF-8 or breaks its limits, a
+ * value or a record time outside its limits, the wiped form included, a
+ * record ID that is not a version 4 UUID or is there twice in one type, a
+ * file whose note is not in the backup, or a File entry that does not fit
+ * its file. It is the third failure of
  * docs/architecture/backup-format.md, "The answers". The message names
  * what was wrong, never what a record holds.
  */

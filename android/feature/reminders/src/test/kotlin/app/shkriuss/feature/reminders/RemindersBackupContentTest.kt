@@ -86,8 +86,22 @@ class RemindersBackupContentTest {
         return sink.records
     }
 
-    private fun restore(into: RemindersBackupContent, records: List<BackupRecord>, files: Int = 0) =
+    /**
+     * Runs Reminders's checks of a backup ([RemindersBackupContent.checker]) over [records]
+     * and [files] files, as the check of a backup does before the question.
+     */
+    private fun check(of: RemindersBackupContent, records: List<BackupRecord>, files: Int = 0) {
+        val checks = of.checker(RemindersBackupContent.DATA_VERSION)
+        records.forEach { checks.record(it) }
+        repeat(files) { checks.file(TestIdSource.idNumber(900L + it), 0) }
+        checks.end()
+    }
+
+    /** Restores [records], once the check of a backup took them: what a restore takes, the check takes too. */
+    private fun restore(into: RemindersBackupContent, records: List<BackupRecord>, files: Int = 0) {
+        check(into, records, files)
         runBlocking { into.restore(ListedBackup(records, files)) }
+    }
 
     // The content.
 
@@ -196,7 +210,9 @@ class RemindersBackupContentTest {
         val refusing = RemindersBackupContent(database, clock, ids) { write -> handed += write() }
         val good = RemindersBackupCodec.encode(row())
 
-        assertThrows(UnreadableBackupException::class.java) { restore(refusing, listOf(good, BackupRecord("task", fields(2), good.content))) }
+        assertThrows(UnreadableBackupException::class.java) {
+            runBlocking { refusing.restore(ListedBackup(listOf(good, BackupRecord("task", fields(2), good.content)), 0)) }
+        }
 
         assertEquals(emptyList<List<ReminderEntity>>(), handed)
     }
@@ -284,13 +300,17 @@ class RemindersBackupContentTest {
             override val dataVersion = 2
         }
         assertThrows(UnreadableBackupException::class.java) { runBlocking { content.restore(backup) } }
+        assertThrows("the check refuses it too", UnreadableBackupException::class.java) { content.checker(2) }
     }
 
-    /** The restore fails with [UnreadableBackupException], and the database is as it was. */
+    /** The check of a backup and the restore both fail with [UnreadableBackupException], and the database is as it was. */
     private fun assertRefused(records: List<BackupRecord>, files: Int = 0) {
         runBlocking { repository.add("Already here", pills()) }
         val before = everything(database)
-        assertThrows(UnreadableBackupException::class.java) { restore(content, records, files) }
+        assertThrows("the check refuses it", UnreadableBackupException::class.java) { check(content, records, files) }
+        assertThrows("the restore refuses it", UnreadableBackupException::class.java) {
+            runBlocking { content.restore(ListedBackup(records, files)) }
+        }
         assertEquals("nothing changed", before, everything(database))
     }
 

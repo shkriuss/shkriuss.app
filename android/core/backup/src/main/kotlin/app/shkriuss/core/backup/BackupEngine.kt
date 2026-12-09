@@ -69,11 +69,21 @@ internal class BackupEngine(
         }
     }
 
-    /** Checks the backup in [input] as a restore would, and changes nothing. */
-    suspend fun check(input: InputStream): CheckResult = try {
-        CheckResult.Good(read(input, NoSink))
-    } catch (refused: BackupRefused) {
-        CheckResult.Refused(refused.answer)
+    /**
+     * Checks the backup in [input] as a restore would, the app's own
+     * checks of what each record and file holds too, and changes nothing.
+     * What those checks throw passes through, as at a restore, but only
+     * once the whole file was read and found good.
+     */
+    suspend fun check(input: InputStream): CheckResult {
+        val sink = CheckingSink(content)
+        val summary = try {
+            read(input, sink)
+        } catch (refused: BackupRefused) {
+            return CheckResult.Refused(refused.answer)
+        }
+        sink.finish()
+        return CheckResult.Good(summary)
     }
 
     /**

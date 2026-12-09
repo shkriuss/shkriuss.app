@@ -7,6 +7,12 @@ specification is
 
 ## Unreleased
 
+- The check of a backup, right after it is written and before a
+  restore, now also reads what each record holds. A backup with
+  something this version of Tasks cannot read is found then: "This
+  backup cannot be used" after a backup, and "Tasks cannot read this
+  backup" before the question of a restore. Before, it was found only
+  after you tapped **Restore**.
 - A button of a reminder that you swiped away no longer works, if
   another app kept it, such as an app that passes notifications on to a
   watch. Before, it could still mark the task done, move it to its next

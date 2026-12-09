@@ -271,6 +271,21 @@ class BackupViewModelTest {
         assertEquals(BackupStep.WrittenNotChecked(leftOut = 1), state.step)
     }
 
+    @Test
+    fun aFileThatHoldsSomethingNotesCannotReadIsNamedAtOnce() {
+        giveKeys()
+        val kept = phone.note("Kept")
+        val other = TestDocuments.uri("other.shkbackup")
+        writeBackup(phone.keys, HandMadeContent(listOf(BackupRecord("note", fieldsOf(kept, later = 99), ByteArray(3)))), phone.clock, other)
+        val unreadable = TestDocuments.file("other.shkbackup").readBytes()
+        // Between the write and the check, the file comes to hold a whole backup with a record Notes cannot read.
+        TestDocuments.onOpen = { mode -> if (mode == "r") TestDocuments.file("notes-2026-11-24.shkbackup").writeBytes(unreadable) }
+
+        write(document)
+
+        assertEquals("Notes' own checks run at the check after a backup", BackupStep.WrittenNotUsable, state.step)
+    }
+
     // Restoring a backup.
 
     @Test
@@ -358,9 +373,8 @@ class BackupViewModelTest {
         writeBackup(phone.keys, HandMadeContent(listOf(BackupRecord("note", fieldsOf(kept, later = 99), ByteArray(3)))), phone.clock, document)
 
         look(document)
-        restore()
 
-        assertEquals(BackupStep.Unreadable, state.step)
+        assertEquals("the check finds it, before the question", BackupStep.Unreadable, state.step)
         assertEquals("Kept", phone.notes().single().title)
     }
 

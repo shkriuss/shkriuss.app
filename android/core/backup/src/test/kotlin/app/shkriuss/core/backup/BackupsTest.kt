@@ -13,6 +13,7 @@ import android.os.ParcelFileDescriptor
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.testing.TestClock
+import app.shkriuss.core.testing.TestIdSource
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -93,7 +94,13 @@ class BackupsTest {
         assertTrue("the file read back is the one just written", (written as ExportResult.Written).isThe(summary))
         assertFalse("one made a millisecond later is not", written.isThe(summary.copy(madeAt = summary.madeAt + 1)))
         assertFalse("nor one with another count", written.isThe(summary.copy(notDeleted = mapOf("note" to 1L))))
-        assertEquals("the check never calls the app", 0, app.restores)
+        assertEquals("the check never restores", 0, app.restores)
+        val (one, two) = TestIdSource.idNumber(1) to TestIdSource.idNumber(2)
+        assertEquals(
+            "the app's checks get every record and file of the backup, then its end",
+            listOf("checker 1", "record $one", "record $two", "file $two 4000", "end"),
+            app.checked,
+        )
 
         app.records.clear()
         fileOf("water-2026-11-12.shkbackup").let { assertTrue(it.length() > 0) }

@@ -637,7 +637,6 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         val backup = writeABackupOf(OtherContent(dataVersion = 1, listOf(otherRecord("note"))))
         openSettings()
         pick(R.string.water_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.tap(R.string.water_restore)
         compose.waitForText(words(R.string.water_unreadable_title))
         captureWindows("RestoreUnreadable")
     }

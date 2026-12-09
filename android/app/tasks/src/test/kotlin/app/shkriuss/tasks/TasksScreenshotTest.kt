@@ -930,7 +930,6 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         val backup = writeABackupOf(OtherContent(dataVersion = 1, listOf(otherRecord("note"))))
         openSettings()
         pick(R.string.tasks_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
-        compose.tap(R.string.tasks_restore)
         compose.waitForText(words(R.string.tasks_unreadable_title))
         captureWindows("RestoreUnreadable")
     }

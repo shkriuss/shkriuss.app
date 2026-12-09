@@ -77,8 +77,22 @@ class WaterBackupContentTest {
         return sink.records
     }
 
-    private fun restore(into: WaterBackupContent, records: List<BackupRecord>, files: Int = 0) =
+    /**
+     * Runs Water's checks of a backup ([WaterBackupContent.checker]) over [records]
+     * and [files] files, as the check of a backup does before the question.
+     */
+    private fun check(of: WaterBackupContent, records: List<BackupRecord>, files: Int = 0) {
+        val checks = of.checker(WaterBackupContent.DATA_VERSION)
+        records.forEach { checks.record(it) }
+        repeat(files) { checks.file(TestIdSource.idNumber(900L + it), 0) }
+        checks.end()
+    }
+
+    /** Restores [records], once the check of a backup took them: what a restore takes, the check takes too. */
+    private fun restore(into: WaterBackupContent, records: List<BackupRecord>, files: Int = 0) {
+        check(into, records, files)
         runBlocking { into.restore(ListedBackup(records, files)) }
+    }
 
     // The content of each type.
 
@@ -290,11 +304,14 @@ class WaterBackupContentTest {
         assertRefused(listOf(drink), files = 1)
     }
 
-    /** The restore fails with [UnreadableBackupException], and the database is as it was. */
+    /** The check of a backup and the restore both fail with [UnreadableBackupException], and the database is as it was. */
     private fun assertRefused(records: List<BackupRecord>, files: Int = 0) {
         runBlocking { repository.addDrink(THE_DAY, 300, 150) }
         val before = everything(database)
-        assertThrows(UnreadableBackupException::class.java) { restore(content, records, files) }
+        assertThrows("the check refuses it", UnreadableBackupException::class.java) { check(content, records, files) }
+        assertThrows("the restore refuses it", UnreadableBackupException::class.java) {
+            runBlocking { content.restore(ListedBackup(records, files)) }
+        }
         assertEquals("nothing changed", before, everything(database))
     }
 

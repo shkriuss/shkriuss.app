@@ -104,6 +104,7 @@ class WrongKeyAndVersionTest {
         older.giveKeys(recoveryKey)
 
         assertEquals(BackupAnswer.NewerVersion, older.answerOf(file))
+        assertEquals("the app's checks never get it", emptyList<String>(), older.app.checked)
     }
 
     @Test

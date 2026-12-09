@@ -7,6 +7,12 @@ again with search. Its specification is
 
 ## Unreleased
 
+- The check of a backup, right after it is written and before a
+  restore, now also reads what each record holds. A backup with
+  something this version of Notes cannot read is found then: "This
+  backup cannot be used" after a backup, and "Notes cannot read this
+  backup" before the question of a restore. Before, it was found only
+  after you tapped **Restore**.
 - When sync brings in a file at the moment Notes locks or leaves the
   screen, an open note reads the state of that file, which loads the
   key of your files, only once Notes is unlocked and on the screen

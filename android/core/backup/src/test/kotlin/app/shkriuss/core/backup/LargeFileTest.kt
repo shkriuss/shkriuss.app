@@ -45,6 +45,8 @@ class LargeFileTest {
             into.file(fileId, size, source(size))
         }
 
+        override fun checker(dataVersion: Int): BackupChecker = TakesEverything
+
         override suspend fun restore(from: CheckedBackup) = error("not restored in this test")
     }
 

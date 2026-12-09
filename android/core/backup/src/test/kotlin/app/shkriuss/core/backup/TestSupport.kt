@@ -88,6 +88,16 @@ internal class FakeApp(private val fileStore: File, override val dataVersion: In
     /** Thrown by [list] after the records, or by [restore] after the first record, to stop in the middle. */
     var failure: Exception? = null
 
+    /**
+     * What the app's checks ([checker]) were given, in order:
+     * "checker <data version>", "record <id>", "file <id> <length>" and
+     * "end".
+     */
+    val checked = mutableListOf<String>()
+
+    /** The step of [checked] at which the app's checks throw [CannotReadException], as for something this app cannot read. */
+    var cannotRead: String? = null
+
     fun add(vararg added: BackupRecord) = added.forEach { records[it.fields.id] = it }
 
     /** Stores the stream of the file with the ID of record [number]. */
@@ -103,6 +113,22 @@ internal class FakeApp(private val fileStore: File, override val dataVersion: In
             file.inputStream().use { into.file(id, file.length(), it) }
         }
         if (filesLeftOut > 0) into.filesLeftOut(filesLeftOut)
+    }
+
+    override fun checker(dataVersion: Int): BackupChecker {
+        checkStep("checker $dataVersion")
+        return object : BackupChecker {
+            override fun record(record: BackupRecord) = checkStep("record ${record.fields.id}")
+
+            override fun file(id: String, length: Long) = checkStep("file $id $length")
+
+            override fun end() = checkStep("end")
+        }
+    }
+
+    private fun checkStep(step: String) {
+        checked += step
+        if (step == cannotRead) throw CannotReadException()
     }
 
     override suspend fun restore(from: CheckedBackup) {
@@ -133,6 +159,18 @@ internal class FakeApp(private val fileStore: File, override val dataVersion: In
         val ofFiles = fileIds().associate { "file $it" to sha256(File(fileStore, it).readBytes()) }
         return (ofRecords + ofFiles).toSortedMap()
     }
+}
+
+/** What the checks of [FakeApp] throw for a record the app cannot read. */
+internal class CannotReadException : Exception("The app cannot read a record")
+
+/** App's checks that take everything, for an app of a test that has no checks of its own. */
+internal object TakesEverything : BackupChecker {
+    override fun record(record: BackupRecord) = Unit
+
+    override fun file(id: String, length: Long) = Unit
+
+    override fun end() = Unit
 }
 
 /**
@@ -194,7 +232,7 @@ internal class Device(private val temporary: TemporaryFolder, dataVersion: Int =
         check(checked is CheckResult.Refused) { "The check took the file: $checked" }
         check(restored is RestoreResult.Refused) { "The restore took the file: $restored" }
         assertEquals("a check and a restore give the same answer", checked.answer, restored.answer)
-        assertEquals("the app's code is not called", restoresBefore, app.restores)
+        assertEquals("the app's restore is not called", restoresBefore, app.restores)
         assertEquals("the app is as it was", before, app.snapshot())
         assertEquals("nothing is left in staging", emptyList<String>(), stagingFolder.list().orEmpty().toList())
         return restored.answer

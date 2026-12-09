@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import app.shkriuss.core.backup.BackupChecker
 import app.shkriuss.core.backup.BackupContent
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
@@ -163,13 +164,14 @@ internal class NoSyncApp : SyncApp {
 internal fun picked(name: String, size: Int, type: String = "image/jpeg"): TestPick =
     TestPick(name = name, type = type, bytes = ByteArray(size) { (it % 251).toByte() })
 
-/** Writes a backup of [content] into [to], with the backup keys of [keys]. */
-internal fun writeBackup(keys: SoftwareKeysApp, content: BackupContent, clock: TestClock, to: Uri) {
+/** Writes a backup of [content] into [to], with the backup keys of [keys]. Returns what the writer says it wrote. */
+internal fun writeBackup(keys: SoftwareKeysApp, content: BackupContent, clock: TestClock, to: Uri): ExportResult.Written {
     val staging = File(context.cacheDir, "staging-of-another-phone").apply { mkdirs() }
     val written = runBlocking {
         Backups(context.contentResolver, keys.crypto.backups, NotesServices.APP_NAME, content, staging, clock, Dispatchers.Unconfined).export(to)
     }
     assertTrue("the backup was written: $written", written is ExportResult.Written)
+    return written as ExportResult.Written
 }
 
 /**
@@ -186,6 +188,8 @@ internal class HandMadeContent(
         records.forEach { into.record(it) }
         files.forEach { (id, bytes) -> into.file(id, bytes.size.toLong(), ByteArrayInputStream(bytes)) }
     }
+
+    override fun checker(dataVersion: Int): BackupChecker = error("Only written, never checked")
 
     override suspend fun restore(from: CheckedBackup) = error("Only written, never restored")
 }

@@ -295,6 +295,21 @@ class BackupViewModelTest {
         assertEquals(BackupStep.WrittenNotUsable, state.step)
     }
 
+    @Test
+    fun aFileThatHoldsSomethingRemindersCannotReadIsNamedAtOnce() {
+        giveKeys()
+        twoRemindersAndADeletedOne()
+        val other = TestDocuments.uri("other.shkbackup")
+        writeBackup(crypto, RemindersServices.APP_NAME, OtherContent(dataVersion = 1, listOf(otherRecord("task", 1))), setup.clock, other)
+        val unreadable = TestDocuments.file("other.shkbackup").readBytes()
+        // Between the write and the check, the file comes to hold a whole backup with a record Reminders cannot read.
+        TestDocuments.onOpen = { mode -> if (mode == "r") TestDocuments.file("reminders-2026-11-16.shkbackup").writeBytes(unreadable) }
+
+        write(document)
+
+        assertEquals("Reminders' own checks run at the check after a backup", BackupStep.WrittenNotUsable, state.step)
+    }
+
     // Restoring a backup.
 
     @Test
@@ -568,10 +583,8 @@ class BackupViewModelTest {
         writeBackup(crypto, RemindersServices.APP_NAME, OtherContent(dataVersion = 1, records), setup.clock, document)
 
         look(document)
-        assertEquals("the file itself is whole, and holds no reminder", monday(14, 5) to 0L, asked())
-        restore()
 
-        assertEquals(BackupStep.Unreadable, state.step)
+        assertEquals("the check finds it, before the question", BackupStep.Unreadable, state.step)
         assertEquals(before, everything())
         assertEquals(alarms, setup.waiting())
     }

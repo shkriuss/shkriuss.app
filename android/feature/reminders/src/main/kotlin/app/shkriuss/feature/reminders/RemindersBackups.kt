@@ -207,11 +207,10 @@ class RemindersBackups(
     fun suggestedName(): String = BackupDocuments.fileName(RemindersServices.APP_NAME, clock.nowMillis(), zone())
 
     /**
-     * Writes a backup into the document [to], and then reads it again to
-     * its end and checks it, as `Backups.check` does: that it is whole and
-     * that the recovery key opens it. What each record holds is checked
-     * only at a restore. [checking] runs between the two, so the screen
-     * can say so. Returns how it ended.
+     * Writes a backup into the document [to], and then reads it again and
+     * checks everything a restore checks, so that a backup that cannot be
+     * restored is found on the day it is made. [checking] runs between the
+     * two, so the screen can say so. Returns how it ended.
      */
     suspend fun write(to: Uri, checking: () -> Unit): BackupStep {
         val export = try {
@@ -238,17 +237,27 @@ class RemindersBackups(
                 if (export.isThe(checked.backup)) BackupStep.Written(remindersOf(checked.backup)) else BackupStep.WrittenNotChecked
             is CheckResult.Refused -> BackupStep.WrittenNotUsable
         }
+    } catch (_: UnreadableBackupException) {
+        // Reminders's own checks refuse what it wrote: it cannot be restored.
+        BackupStep.WrittenNotUsable
     } catch (_: IOException) {
         // Not every storage app lets a file be read right after it was written.
         BackupStep.WrittenNotChecked
     }
 
-    /** Checks the document [picked] before a restore. A good one gives the question, with what the backup says about itself. */
+    /**
+     * Checks the document [picked] before a restore. A good one gives the
+     * question, with what the backup says about itself. One that holds
+     * something Reminders cannot read is refused here already, before the
+     * question.
+     */
     suspend fun look(picked: Uri): BackupStep = try {
         when (val checked = backups.check(picked)) {
             is CheckResult.Good -> questionOf(checked.backup)
             is CheckResult.Refused -> BackupStep.Refused(refusalOf(checked.answer))
         }
+    } catch (_: UnreadableBackupException) {
+        BackupStep.Unreadable
     } catch (_: IOException) {
         BackupStep.NotRead
     }

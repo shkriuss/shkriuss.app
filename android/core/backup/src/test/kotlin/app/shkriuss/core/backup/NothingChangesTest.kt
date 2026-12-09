@@ -133,6 +133,8 @@ class NothingChangesTest {
 
             override suspend fun list(into: BackupSink) = error("not listed in this test")
 
+            override fun checker(dataVersion: Int): BackupChecker = error("not checked in this test")
+
             override suspend fun restore(from: CheckedBackup) {
                 seen += "staged while the app runs: ${staged(device).size}"
                 repeat(2) {
