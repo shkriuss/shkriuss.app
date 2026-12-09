@@ -51,6 +51,10 @@ interface TaskListDao : RecordDao<TaskListEntity> {
     @Query("SELECT * FROM task_list WHERE deletedAt IS NULL")
     fun observeLive(): Flow<List<TaskListEntity>>
 
+    /** The lists that are not deleted, once. */
+    @Query("SELECT * FROM task_list WHERE deletedAt IS NULL")
+    suspend fun live(): List<TaskListEntity>
+
     /** How many lists are not deleted, for the limit of 100. */
     @Query("SELECT COUNT(*) FROM task_list WHERE deletedAt IS NULL")
     suspend fun liveCount(): Int

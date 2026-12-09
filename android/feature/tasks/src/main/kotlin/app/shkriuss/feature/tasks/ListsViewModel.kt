@@ -40,7 +40,7 @@ class ListsViewModel(
     locale: () -> Locale = Locale::getDefault,
 ) : ViewModel() {
     /** What the screen shows. */
-    val state: StateFlow<ListsScreen> = combine(repository.tasks(), repository.lists(), now.reading) { tasks, lists, _ ->
+    val state: StateFlow<ListsScreen> = combine(repository.tasksAndLists(), now.reading) { (tasks, lists), _ ->
         ListsScreen(loaded = true, rows = TaskOrder.lists(tasks, lists, locale()))
     }.onReadFailure { ListsScreen(loaded = true, failed = true) }
         .stateIn(viewModelScope + work, SharingStarted.Eagerly, ListsScreen(loaded = false))

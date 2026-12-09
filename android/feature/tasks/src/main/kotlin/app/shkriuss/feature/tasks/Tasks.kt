@@ -63,6 +63,18 @@ data class TaskList(
     val createdAt: Long,
 )
 
+/**
+ * The tasks and the lists that are not deleted, both read at one moment,
+ * so that a screen that puts each task in its list never shows a mix of
+ * two moments. Both in no order.
+ */
+data class TasksAndLists(
+    /** The tasks. */
+    val tasks: List<Task>,
+    /** The lists. */
+    val lists: List<TaskList>,
+)
+
 /** What a new task holds, from the form. */
 data class NewTask(
     /** The title, as stored: within its limits, on one line, without spaces at either end. */

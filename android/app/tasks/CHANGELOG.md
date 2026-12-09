@@ -7,6 +7,9 @@ specification is
 
 ## Unreleased
 
+- After **Delete list**, Inbox, Lists and Today no longer show the
+  list's tasks for a moment as if they were in Inbox. Each screen now
+  reads the tasks and the lists at the same moment.
 - The check of a backup, right after it is written and before a
   restore, now also reads what each record holds. A backup with
   something this version of Tasks cannot read is found then: "This
