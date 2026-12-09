@@ -62,9 +62,13 @@
      instrumentation, the context, and commands as the shell user.
 2. The emulator is started by shell steps in the job "Emulator" of
    `ci.yml`, with the SDK's own tools: `sdkmanager`, `avdmanager`,
-   `emulator` and `adb`. Gradle only builds the test APK
-   (`assembleDebugAndroidTest`). The job installs the APK and runs it with
-   `am instrument`. This is point 5 of the plan in emulator-tests.md.
+   `emulator` and `adb`. Gradle only builds the APKs: each module's test
+   APK (`assembleDebugAndroidTest`) and, for the tests between two apps,
+   the debug APKs of Sync, Water and Reminders. The job signs Reminders
+   again with a key that it makes for the run
+   ([emulator-tests.md](../development/emulator-tests.md#between-two-apps)),
+   installs the APKs and runs the tests with `am instrument`. This is
+   point 5 of the plan in emulator-tests.md.
 3. Only AOSP system images are used: the package
    `system-images;android-<level>;default;x86_64`. The job refuses any
    other image name (hard rule 3).

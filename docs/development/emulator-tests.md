@@ -471,7 +471,7 @@ These points stay unproven until they are checked on a device:
 | A Keystore that fails for a moment | A test cannot make the real Keystore fail. What `getKey` and `aliases` answer then stays read from Android's source. The rules for it are tested with the stand-in (`HardwareKeyRulesTest`). |
 | A loss of power while a keyset file is replaced | A test cannot cut the power. |
 | The time before the first unlock after a restart | No test runs then. |
-| The app lock in a real app | Water has it, and has no emulator tests. Its rules are unit tests with Robolectric. What a real phone does with the screen-off broadcast, the recent apps, the system pickers and the prompt's PIN view needs a real phone. |
+| The app lock in a real app | Water has it, but its emulator tests open none of its screens. Its rules are unit tests with Robolectric. What a real phone does with the screen-off broadcast, the recent apps, the system pickers and the prompt's PIN view needs a real phone. |
 
 For `core/notify`, these points stay unproven until they are checked on
 a device:
@@ -484,7 +484,7 @@ a device:
 | A secondary user profile and Private Space | The images are plain AOSP with one user. |
 | Deep sleep with the screen off for a long time | The job keeps the emulator awake, and a run takes minutes. |
 | A channel the user turned off, Do Not Disturb, an app with restricted battery use | No test changes these settings on the emulator. The state for a channel that is off is tested with Robolectric. |
-| The dialog for the notification permission | Water asks for it, but Water has no emulator tests. The test of `core/notify` answers through `UiAutomation`. Robolectric shows no question either. |
+| The dialog for the notification permission | Water asks for it, but its emulator tests open none of its screens. The test of `core/notify` answers through `UiAutomation`. Robolectric shows no question either. |
 | A press of a button on the screen, and the unlock it asks for | `ButtonsOnAndroidTest` sends the button's pending intent, as Android does after the unlock. No test taps the notification shade or unlocks the phone. |
 | GrapheneOS | The images are plain AOSP. |
 

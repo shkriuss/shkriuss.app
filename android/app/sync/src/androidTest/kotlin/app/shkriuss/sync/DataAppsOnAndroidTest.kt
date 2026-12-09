@@ -4,6 +4,7 @@ import android.content.pm.PackageManager
 import app.shkriuss.core.security.courierApps
 import app.shkriuss.core.security.courierPeer
 import app.shkriuss.core.sync.Courier
+import app.shkriuss.core.sync.ResolverCaller
 import app.shkriuss.core.testing.TestDevice
 import app.shkriuss.feature.sync.AndroidCouriers
 import app.shkriuss.feature.sync.CourierAnswer
@@ -14,6 +15,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Sync and two data apps, each from its own APK, on a real Android
@@ -58,8 +60,15 @@ class DataAppsOnAndroidTest {
         val call = DataApps.callContext()
         assertTrue("Water gave Sync no answer", unchecked.status(water, call) is CourierAnswer.Done)
         assertEquals(CourierAnswer.NoAnswer, unchecked.status(reminders, call))
-        // With its own check, Sync does not call Reminders at all.
-        assertEquals(CourierAnswer.NoAnswer, AndroidCouriers(context).status(reminders, call))
+        // With its own check, Sync does not call Reminders at all. Each call runs in a thread of its own.
+        val called = CopyOnWriteArrayList<String>()
+        val resolver = ResolverCaller(context)
+        val checked = AndroidCouriers(context, caller = { packageName, method, extras ->
+            called += packageName
+            resolver.call(packageName, method, extras)
+        })
+        assertEquals(CourierAnswer.NoAnswer, checked.status(reminders, call))
+        assertFalse("Sync called Reminders: $called", REMINDERS in called)
     }
 
     private fun declaresItsCourier(packageName: String): Boolean {

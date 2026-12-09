@@ -679,8 +679,8 @@ second build must write the same mapping file, or the release stops. See
     has a name, a
     notice and a licence text, and that each licence text has the
     SHA-256 that [third-party.md](third-party.md) records.
-- `app/water` has seven test classes. Most of their tests are
-  screenshots.
+- `app/water` has seven test classes on the JVM, and one on the
+  emulator. Most of their tests are screenshots.
   - `EveryScreenIsBehindTheAppLockTest` also locks the app over each
     sheet and dialog, with the dialogs of backup and restore and the
     progress dialog, held open by the test. It covers the Licences list
@@ -1234,8 +1234,9 @@ second build must write the same mapping file, or the release stops. See
   - `SyncModelsTest`: the mark of a relaunch for a new configuration,
     which lives through it in memory and not into a new process, so that
     a new process of Sync takes a copied setup code back.
-- `app/sync` has three test classes. They start the real activity on
-  Sync's preferences file, with a server, data apps and a scheduler in
+- `app/sync` has three test classes on the JVM, and two on the
+  emulator. Those on the JVM start the real activity on Sync's
+  preferences file, with a server, data apps and a scheduler in
   memory (`TestSync`), and keys on the stand-in for the Keystore:
   - `SyncManifestTest` names everything Sync's merged manifest lets
     another app reach, its three permissions, the removals, and the only
