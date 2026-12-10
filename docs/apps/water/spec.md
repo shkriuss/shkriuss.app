@@ -200,7 +200,8 @@ Rules:
 2. On today, the time cannot be later than now. The time row then says
    "That time has not come yet." and Save does nothing.
 3. The day of a drink cannot be changed. To move a drink to another day,
-   delete it and add it on that day.
+   add it on that day first, then delete it. Deleting first can take
+   that day out of History, which starts at the first day with a drink.
 4. Save with no change closes the sheet and writes nothing.
 
 On every width the sheet is a bottom sheet. From 600dp it is no wider
@@ -1494,7 +1495,7 @@ first that applies:
 - Reminders before the first unlock after a restart
   ([ADR 0010](../../adr/0010-exact-alarms-and-reminder-storage.md),
   point 5).
-- Moving a drink to another day. Delete it and add it again.
+- Moving a drink to another day. Add it on that day, then delete it.
 - UK fluid ounces, litres or cups as units.
 - An undo button in the notification.
 - In Water, for sync: **Compare everything**, the counts of skipped

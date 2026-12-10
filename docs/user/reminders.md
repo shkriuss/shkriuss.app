@@ -136,7 +136,8 @@ from version 15.
    A stopped app cannot remind you, and none of its notifications are
    shown.
 2. When you unlock the Private Space, the app sets its reminders again.
-   A reminder that was missed shows then, late.
+   A reminder whose time passed while it was locked is up to each app:
+   Water skips it; Reminders and Tasks show it then, late.
 3. When the Private Space is locked again, its notifications are
    hidden.
 

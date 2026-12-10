@@ -1,6 +1,9 @@
 # 0030 How core/notify keeps alarms, and what it adds to an app
 
-- Status: Accepted
+- Status: Accepted. Point 7 extended by
+  [0034](0034-notification-buttons.md): a third receiver, for the
+  buttons. The minimum in point 9 superseded by
+  [0040](0040-minimum-android-15.md): the minimum is Android 15.
 - Date: 2026-11-13
 - Source: Phase 1, step 6 ([PROMPTS.md](../development/PROMPTS.md)),
   [pull request 26](https://github.com/shkriuss/shkriuss.app/pull/26).
@@ -62,6 +65,9 @@
 7. **Two receivers, in the module's manifest, not exported, not
    `directBootAware`.** They reach the app's `Notify` through the app
    class, which implements `NotifyHost`.
+   - Extended by [0034](0034-notification-buttons.md): a third
+     receiver, for the buttons on a notification, also not exported and
+     not `directBootAware`.
 8. **After one "no" the app does not ask for the notification
    permission again.** The screen says that reminders will not appear,
    and offers Android's settings page. `core/notify` keeps one flag for
@@ -69,6 +75,8 @@
 9. **No library.** Notifications are built with Android's own
    `Notification.Builder`. The minimum is Android 13, so nothing from
    AndroidX is needed.
+   - Superseded by [0040](0040-minimum-android-15.md): the minimum is
+     Android 15 (API 35). Still nothing from AndroidX is needed.
 10. **One lint check is suppressed on one function.** Decided by the
     owner.
     - Android Lint 32.5.1, which comes with the Android Gradle Plugin

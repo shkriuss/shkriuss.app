@@ -72,8 +72,9 @@ Good to know:
 - An amount must be from 1 to 3,000 ml (1 to 101 fl oz).
 - On today, a time later than now is refused: "That time has not come
   yet."
-- A drink's day cannot be changed. To move it, delete it and add it on
-  the other day.
+- A drink's day cannot be changed. To move it, first add it on the
+  other day, then delete it. History opens only the days from your first
+  drink to today, so a drink cannot go on a day before your first one.
 
 ## History
 
@@ -233,13 +234,17 @@ settings, the times of past reminders, and your recovery key.
 Sync keeps Water the same on your phones, through a sync server of your
 own and the Sync app of shkriuss.app. The Sync app is not released yet.
 
-1. Install the Sync app, open it and join your server
-   ([Sync](sync.md#join-a-server)).
-2. In Water, open **Settings** and turn on **Sync with your server**.
+1. Set up your recovery key in Water, or in another app of the suite
+   on this phone ([Your recovery key](recovery-key.md)). If a phone of
+   yours syncs already, enter its 24 words. Sync can join only once an
+   app on the phone has the key.
+2. Install the Sync app, open it and join your server
+   ([Sync](sync.md#before-you-start)).
+3. In Water, open **Settings** and turn on **Sync with your server**.
    If Water has no recovery key yet, it asks you to create one or to
    enter your 24 words first. Every phone that syncs needs the same 24
    words.
-3. Do the same on your other phones.
+4. Do the same on your other phones.
 
 - Your drinks, goals and settings sync, deleted drinks too. The reminder
   settings sync, so each phone with reminders on reminds you. **Drank**

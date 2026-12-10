@@ -67,8 +67,12 @@ every rule. The code follows that page exactly.
 9. The interface is HTTPS with bodies of bytes in fixed layouts, under
    the path `/v1/`. Every request but one is signed by the device's
    key, over its method, its path, the time, the device, the server
-   and the hash of its body. Every call can be sent twice without
-   harm.
+   and the hash of the signed part of its body: the whole body, but
+   for `files/send`, whose chunks are left out
+   ([Signed requests](../architecture/sync-protocol.md#signed-requests)).
+   Every call can be sent twice without harm, but for the two
+   exceptions of the protocol's
+   [rule 7](../architecture/sync-protocol.md#rules).
 10. The server keeps one counter for each app. It keeps the latest blob
     of each record, with the number of its last write. A device
     fetches what is above its cursor.
