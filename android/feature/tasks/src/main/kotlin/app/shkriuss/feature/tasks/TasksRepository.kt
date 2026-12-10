@@ -570,6 +570,54 @@ class TasksRepository(
     }
 
     /**
+     * Gives each list and task that is not deleted, and whose own ID is
+     * not a version 4 UUID, a copy with a new ID, and marks the old one
+     * deleted, in one transaction (docs/apps/tasks/spec.md, "Backup
+     * contents", point 5). Tasks 1.0.0 did not check a record's own ID, so
+     * it could take such a record from a backup that Tasks did not make.
+     * No restore and no phone takes one now, so it made every backup fail
+     * its check, and a save into such a list failed the limits of the
+     * table. A copy keeps all but its record fields. A record that breaks
+     * a limit of this version is not copied, so that no start can fail on
+     * it. No task names such a list: no version took a `listId` that is
+     * not a version 4 UUID. The
+     * old tasks' entries go, as after a delete, and each copy counts from
+     * the current minute of [now], as after a restore. Then the
+     * notifications follow. A start runs it, and on a phone that never
+     * took such a record it finds nothing and writes nothing. Returns how
+     * many records it copied.
+     */
+    suspend fun copyRecordsWithOtherIds(now: () -> ClockReading = time::reading): Int = withContext(NonCancellable) {
+        val copied = inTurn {
+            database.withWriteTransaction<CopiedRecords> {
+                val newLists = lists.liveWithOtherIds().filter { TaskRules.isStored(it) }.map { old ->
+                    listWriter.markDeleted(old.record.id)
+                    listWriter.create { fields, number -> old.withRecord(fields, number) }
+                }
+                val oldTasks = tasks.liveWithOtherIds().filter { TaskRules.isStored(it) }
+                val newTasks = oldTasks.map { old ->
+                    taskWriter.markDeleted(old.record.id)
+                    taskWriter.create { fields, number -> old.withRecord(fields, number) }
+                }
+                CopiedRecords(newLists.size, oldTasks.map { it.record.id }, newTasks)
+            }.also { copied ->
+                if (copied.oldTaskIds.isNotEmpty()) removeEntries(copied.oldTaskIds)
+                writeCounting(now(), copied.newTasks)
+            }
+        }
+        if (copied.oldTaskIds.isNotEmpty()) {
+            onChange(TaskChange(TaskChange.Kind.DELETED, copied.oldTaskIds))
+            onChange(TaskChange(TaskChange.Kind.RESTORED, copied.newTasks.map { it.record.id }))
+        } else if (copied.lists > 0) {
+            listsChanged()
+        }
+        copied.lists + copied.newTasks.size
+    }
+
+    /** What [copyRecordsWithOtherIds] wrote: how many lists, and the old and new tasks. */
+    private class CopiedRecords(val lists: Int, val oldTaskIds: List<String>, val newTasks: List<TaskEntity>)
+
+    /**
      * Runs after each page of a fetch of sync, and after its last page,
      * with the tasks that the entries must follow, [taken], as sync took
      * them (docs/apps/tasks/spec.md, "Every phone reminds"). Sync wrote

@@ -1,11 +1,14 @@
 package app.shkriuss.feature.tasks
 
+import android.database.SQLException
 import android.net.Uri
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
+import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
@@ -22,6 +25,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -740,5 +744,72 @@ class BackupViewModelTest {
         setup.services.start()
 
         assertFalse(crypto.setup.fileKeyMoveIsPending())
+    }
+
+    /** Stores "Pills" as Tasks 1.0.0 took it from a backup that Tasks did not make: it did not check a record's own ID. */
+    private fun aTaskThatTasks100TookWithAnotherKindOfId() = runBlocking {
+        val version1 = RecordFields(VERSION_1_ID, 1_000, 2_000, null)
+        RecordWriter(setup.database, setup.database.tasks(), setup.clock, TestIdSource())
+            .takeFromBackup(TaskEntity(version1, 0, INBOX, "Pills", null, Repeat.ONCE.code, Weekdays.NONE, null, null, null))
+    }
+
+    /** The IDs of the stored tasks that are not deleted. */
+    private fun liveTaskIds(): List<String> = runBlocking { setup.database.tasks().all() }.filter { it.record.deletedAt == null }.map { it.record.id }
+
+    /** Waits, up to five seconds, until the copy of a start is stored: the start copies on the database's thread, and does not wait for it. */
+    private fun waitForTheCopy() {
+        val until = System.nanoTime() + 5_000_000_000L
+        while (VERSION_1_ID in liveTaskIds()) {
+            check(System.nanoTime() < until) { "The start did not copy the task within five seconds" }
+            Thread.sleep(10)
+        }
+    }
+
+    @Test
+    fun theStartOfTheAppCopiesATaskThatTasks100TookWithAnotherKindOfIdSoABackupPassesItsCheck() {
+        giveKeys()
+        aTaskThatTasks100TookWithAnotherKindOfId()
+        write(document)
+        assertEquals("no phone could restore it", BackupStep.WrittenNotUsable, state.step)
+        model.close()
+
+        setup.services.start()
+        waitForTheCopy()
+        write(document)
+
+        assertEquals(BackupStep.Written(tasks = 1), state.step)
+    }
+
+    @Test
+    fun aStartWhoseCopyTheDatabaseRefusesFailsNothingAndTheNextStartCopies() {
+        aTaskThatTasks100TookWithAnotherKindOfId()
+        // An error that reaches no handler would stop the app.
+        val uncaught = CopyOnWriteArrayList<Throwable>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, error -> uncaught += error }
+        try {
+            setup.database.refuseWritesTo(TaskEntity.TABLE)
+
+            setup.services.start()
+
+            // The copy of the start has its turn first. This one waits for it, and the database refuses it too.
+            assertThrows(SQLException::class.java) { runBlocking { repository.copyRecordsWithOtherIds() } }
+            assertEquals("nothing was written", listOf(VERSION_1_ID), liveTaskIds())
+            setup.database.acceptWritesTo(TaskEntity.TABLE)
+
+            setup.startTheApp()
+            setup.services.start()
+
+            waitForTheCopy()
+            assertTrue("the next start copies it under a version 4 ID", TaskRules.isId(liveTaskIds().single()))
+            assertEquals("no start failed", emptyList<Throwable>(), uncaught.toList())
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+    }
+
+    private companion object {
+        /** A version 1 UUID, as a backup that Tasks did not make may hold. */
+        const val VERSION_1_ID = "0f8fad5b-d9cb-169f-a165-70867728950e"
     }
 }

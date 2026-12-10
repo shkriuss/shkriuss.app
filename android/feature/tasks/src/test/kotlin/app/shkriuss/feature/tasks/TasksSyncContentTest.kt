@@ -8,6 +8,7 @@ import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.sync.CourierCall
 import app.shkriuss.core.sync.ExportRequest
 import app.shkriuss.core.sync.ExportResult
@@ -563,6 +564,27 @@ class TasksSyncContentTest {
         assertEquals(2L, phone.content.find(home.id)?.changeNumber)
         assertNull(phone.content.find("33333333-3333-4333-8333-000000000001"))
         assertFalse("Tasks wipes nothing", phone.content.wipes)
+    }
+
+    @Test
+    fun theOldRecordsThatTheCopyMarkedDeletedAreNeverSentAndTheCopiesAre() = runBlocking<Unit> {
+        val phone = syncingPhone("phone")
+        // As Tasks 1.0.0 took them from a backup, before Tasks had sync: it did not check a record's own ID.
+        val version1 = "0f8fad5b-d9cb-169f-a165-70867728950e"
+        val fields = RecordFields(version1, 1_000, 1_001, null)
+        RecordWriter(phone.database, phone.database.lists(), clock, TestIdSource()).takeFromBackup(TaskListEntity(fields, 0, "Home"))
+        RecordWriter(phone.database, phone.database.tasks(), clock, TestIdSource())
+            .takeFromBackup(TaskEntity(fields, 0, INBOX, "Pills", 20_408, Repeat.DAILY.code, Weekdays.NONE, 20_408, 540, null))
+        assertEquals(2, phone.repository.copyRecordsWithOtherIds())
+
+        assertNull("no phone can take the old ones, so sync finds none", phone.content.find(version1))
+        val batch = batchOf(phone)
+        val tablet = phone("tablet")
+        tablet.client.setOn(true)
+        val taken = tablet.take(batch)
+
+        assertEquals("the copies", 2, (taken as ImportResult.Taken).records)
+        assertEquals(phone.records().filterNot { version1 in it }, tablet.records())
     }
 
     @Test

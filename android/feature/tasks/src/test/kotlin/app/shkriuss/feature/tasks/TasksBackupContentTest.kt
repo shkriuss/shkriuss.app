@@ -11,6 +11,7 @@ import app.shkriuss.core.backup.ExportResult
 import app.shkriuss.core.backup.RestoreResult
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
@@ -22,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -335,6 +337,24 @@ class TasksBackupContentTest {
                 assertRefused(listOf(TasksBackupCodec.encode(listRow(fields = notV4))))
                 assertRefused(listOf(TasksBackupCodec.encode(taskRow(fields = notV4))))
             }
+    }
+
+    @Test
+    fun aRecordThatTasks100TookWithAnotherKindOfIdSpoilsEachBackupUntilItIsCopied() = runBlocking {
+        // As Tasks 1.0.0 took them from a backup that Tasks did not make: it did not check a record's own ID.
+        val version1 = "0f8fad5b-d9cb-169f-a165-70867728950e"
+        RecordWriter(database, database.lists(), clock, TestIdSource()).takeFromBackup(listRow(fields = RecordFields(version1, 1_000, 1_001, null)))
+        RecordWriter(database, database.tasks(), clock, TestIdSource()).takeFromBackup(taskRow(fields = RecordFields(version1, 1_000, 1_001, null)))
+        assertThrows("one that is not deleted stays in, and the check refuses it", UnreadableBackupException::class.java) { check(content, listed()) }
+
+        assertEquals(2, repository.copyRecordsWithOtherIds())
+
+        val records = listed()
+        assertEquals("the old ones, deleted now, are left out", listOf("task_list", "task"), records.map { it.type })
+        assertFalse(records.any { it.fields.id == version1 })
+        val other = otherDatabase()
+        restore(TasksBackupContent(other, clock, TestIdSource()), records)
+        assertEquals("the copies come back", everything(database).filterNot { version1 in it }, everything(other))
     }
 
     @Test

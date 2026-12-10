@@ -1757,7 +1757,11 @@ version. Not on a device, and not on the server.
 
 1. A deleted record stays as a row with `deletedAt` set, and goes to
    the server and to every device like any other record. In an app
-   that wipes, its content is gone and the row is small.
+   that wipes, its content is gone and the row is small. One exception:
+   Tasks keeps a deleted record whose own ID is not a version 4 UUID on
+   the device only. No device and no restore takes such a record, so no
+   copy of it can come back
+   ([Tasks' spec](../apps/tasks/spec.md#backup-contents), point 5).
 2. Why never: the marker is the only proof that a record was deleted.
    Without it, any older copy brings the record back: a device that
    was offline for a year, a backup made before the deletion, or a

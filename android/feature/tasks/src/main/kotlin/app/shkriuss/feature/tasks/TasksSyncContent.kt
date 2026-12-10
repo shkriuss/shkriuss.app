@@ -106,8 +106,16 @@ class TasksSyncContent(
         return changed.sortedBy { it.changeNumber }.take(limit)
     }
 
+    /**
+     * The record with [id], deleted or not. A deleted record whose own ID
+     * is not a version 4 UUID counts as not stored ([TaskRules.isLeftOut]):
+     * no phone can take it, so it never goes into a batch. Its change
+     * still counts in [changesSince], and sync drops it from **To send**
+     * when it finds no record.
+     */
     override suspend fun find(id: String): SyncRecord? =
-        database.tasks().find(id)?.let(::syncRecordOf) ?: database.lists().find(id)?.let(::syncRecordOf)
+        database.tasks().find(id)?.takeUnless { TaskRules.isLeftOut(it.record) }?.let(::syncRecordOf)
+            ?: database.lists().find(id)?.takeUnless { TaskRules.isLeftOut(it.record) }?.let(::syncRecordOf)
 
     /**
      * A record that came, read as a restore reads it: the same types, the
