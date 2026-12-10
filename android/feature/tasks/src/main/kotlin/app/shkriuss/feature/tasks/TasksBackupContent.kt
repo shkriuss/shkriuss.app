@@ -28,7 +28,8 @@ import java.util.UUID
  *
  * Writing lists every list and every task, deleted ones too, each once, as
  * one snapshot, but for a deleted record whose own ID is not a version 4
- * UUID, which no restore takes ([TaskRules.isLeftOut]). Reading takes them in one write transaction through
+ * UUID, which only the restore of Tasks 1.0.0 takes
+ * ([TaskRules.isLeftOut]). Reading takes them in one write transaction through
  * `RecordWriter.takeFromBackup`, and stops with
  * [UnreadableBackupException] at the first thing this version cannot
  * read. Then the transaction rolls back and nothing changes. The check of

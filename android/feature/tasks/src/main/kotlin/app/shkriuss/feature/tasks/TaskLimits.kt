@@ -111,8 +111,9 @@ object TaskRules {
 
     /**
      * True if a backup and sync leave the record of [fields] out: a
-     * deleted record whose own ID is not a version 4 UUID. No restore and
-     * no phone takes it, so it would only spoil a backup. The copy of a
+     * deleted record whose own ID is not a version 4 UUID. No phone takes
+     * it from sync, and of the restores only that of Tasks 1.0.0 does,
+     * so it would only spoil a backup. The copy of a
      * record that Tasks 1.0.0 took leaves one behind
      * (`TasksRepository.copyRecordsWithOtherIds`). One that is not
      * deleted stays in, so a backup that holds it fails its check rather

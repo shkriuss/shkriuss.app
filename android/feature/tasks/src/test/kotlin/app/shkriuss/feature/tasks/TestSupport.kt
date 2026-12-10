@@ -1,6 +1,7 @@
 package app.shkriuss.feature.tasks
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.platform.app.InstrumentationRegistry
@@ -81,6 +82,20 @@ internal fun memoryDatabase(): TasksDatabase = inMemoryTestDatabaseBuilder<Tasks
 /** A book in a preferences file of its own, empty at the start. */
 internal fun emptyBook(name: String = TaskBook.FILE): TaskBook =
     TaskBook(context.getSharedPreferences(name, Context.MODE_PRIVATE).also { check(it.edit().clear().commit()) })
+
+/**
+ * [inner], with [afterCommit] run right after each commit of an editor: the
+ * write is in the file by then. A test takes a step between two writes
+ * there, or throws, as when the app stops at that moment.
+ */
+internal class HookedPreferences(private val inner: SharedPreferences, private val afterCommit: () -> Unit) : SharedPreferences by inner {
+    override fun edit(): SharedPreferences.Editor = HookedEditor(inner.edit(), afterCommit)
+}
+
+/** [inner], with [afterCommit] run right after [commit]. */
+private class HookedEditor(private val inner: SharedPreferences.Editor, private val afterCommit: () -> Unit) : SharedPreferences.Editor by inner {
+    override fun commit(): Boolean = inner.commit().also { afterCommit() }
+}
 
 /**
  * Makes every write to [table] that SQLite would do fail from now on, as

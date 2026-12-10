@@ -2,6 +2,7 @@ package app.shkriuss.feature.tasks
 
 import android.content.ComponentName
 import android.content.Intent
+import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.notify.Alarm
 import app.shkriuss.core.notify.AlarmId
@@ -837,6 +838,74 @@ class TasksAlarmsTest {
         assertNotNull("a notification whose showing counts stays", setup.shown(bank))
     }
 
+    // The copy of a task under a new ID at a start (spec, "Backup contents", point 5).
+
+    /**
+     * Stores "Pills", every day from Monday, due Monday at 09:00, under an
+     * ID that is not a version 4 UUID, as Tasks 1.0.0 took it from a
+     * backup that Tasks did not make. This phone's entry for it is what
+     * [entry] makes of its reminder number.
+     */
+    private fun pillsThatVersion1Took(entry: (number: Long) -> TaskEntry) {
+        val monday = MONDAY.toEpochDay().toInt()
+        val row = TaskEntity(RecordFields(VERSION_1_ID, 1_000, 2_000, null), 0, INBOX, "Pills", monday, Repeat.DAILY.code, Weekdays.NONE, monday, 9 * 60, null)
+        runBlocking { RecordWriter(setup.database, setup.database.tasks(), setup.clock, TestIdSource()).takeFromBackup(row) }
+        TaskBook.of(setup.app).update(listOf(VERSION_1_ID)) { _, _ -> entry(checkNotNull(TaskReminders.numberOf(row))) }
+    }
+
+    /** Tasks starts and copies the task, as `TasksServices.start()` has it done. Gives the copy. */
+    private fun copyAtAStart(): Task {
+        setup.startTheApp()
+        runBlocking { setup.repository.copyRecordsWithOtherIds() }
+        return runBlocking { setup.repository.liveTasks() }.single()
+    }
+
+    @Test
+    fun aReminderThatTasksMissedBeforeTheCopyShowsLateUnderTheNewId() {
+        // Dealt with up to 08:00. Tasks did not run again until this start, after 09:00.
+        pillsThatVersion1Took { number -> TaskEntry.countingFrom(number, monday(8)) }
+        setup.setClock(monday(12, 0, 30))
+
+        val copy = copyAtAStart()
+
+        assertTrue("the copy has a version 4 ID", TaskRules.isId(copy.id))
+        assertEquals("the one alarm is the reminder that the old task still had to show", listOf(setup.millisOf(monday(9))), setup.waiting())
+        setup.device.fireTheAlarm()
+        assertEquals("Missed: 09:00", shownOf(copy).text)
+        assertEquals("nothing shows under the old ID", 1, setup.device.shownCount())
+        assertEquals("shown once", emptyList<Long>(), setup.waiting())
+    }
+
+    @Test
+    fun aSnoozeThatRunsAtTheCopyEndsWithItsNotificationUnderTheNewId() {
+        // Shown at 09:00, and snoozed at 09:01 until 09:11.
+        pillsThatVersion1Took { number -> TaskEntry(number, monday(9), snoozeMillis = setup.millisOf(monday(9, 11))) }
+        setup.setClock(monday(9, 5))
+
+        val copy = copyAtAStart()
+
+        assertEquals(listOf(setup.millisOf(monday(9, 11))), setup.waiting())
+        setup.fireAt(monday(9, 11))
+        assertEquals("Snoozed. It was due at 09:00.", shownOf(copy).text)
+        assertEquals(1, setup.device.shownCount())
+    }
+
+    @Test
+    fun aNotificationOnScreenAtTheCopyGoesWithTheOldTaskAndTheCopyShowsNothingMore() {
+        pillsThatVersion1Took { number -> TaskEntry.countingFrom(number, monday(8)) }
+        setup.setClock(monday(8, 30))
+        setup.startTheApp()
+        setup.fireAt(monday(9))
+        assertNotNull("the old task's reminder shows", setup.device.shown(VERSION_1_ID))
+
+        setup.setClock(monday(9, 5))
+        val copy = copyAtAStart()
+
+        assertEquals("the notification is named by the old ID, and goes", 0, setup.device.shownCount())
+        assertEquals("the reminder of 09:00 was shown, so no alarm waits", emptyList<Long>(), setup.waiting())
+        assertEquals(TaskEntry(numberOf(copy), mark = monday(9)), setup.entryOf(copy))
+    }
+
     // The handler.
 
     @Test
@@ -992,5 +1061,10 @@ class TasksAlarmsTest {
         assertEquals(TaskEntry(), setup.entryOf(gym))
         assertEquals(TaskEntry(), setup.entryOf(plants))
         assertTrue("the alarm of the new time waits", setup.millisOf(monday(9, 30)) in setup.waiting())
+    }
+
+    private companion object {
+        /** A version 1 UUID, as a backup that Tasks did not make may hold. */
+        const val VERSION_1_ID = "0f8fad5b-d9cb-169f-a165-70867728950e"
     }
 }

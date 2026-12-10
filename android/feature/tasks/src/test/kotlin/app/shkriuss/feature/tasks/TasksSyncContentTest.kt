@@ -1,7 +1,6 @@
 package app.shkriuss.feature.tasks
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.database.SQLException
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.backup.BackupRecord
@@ -588,6 +587,20 @@ class TasksSyncContentTest {
     }
 
     @Test
+    fun aDeletedRecordThatNoPhoneCanTakeLeavesToSendSoNothingWaitsForSync() = runBlocking<Unit> {
+        val phone = syncingPhone("phone")
+        // Deleted already when Tasks 1.0.0 took it. The copy at a start leaves the same behind for one that was not.
+        val fields = RecordFields("0f8fad5b-d9cb-169f-a165-70867728950e", 1_000, 1_001, 1_001)
+        RecordWriter(phone.database, phone.database.lists(), clock, TestIdSource()).takeFromBackup(TaskListEntity(fields, 0, "Home"))
+        assertTrue("its change is still to be looked at", phone.client.status(phone.call).hasOrdinaryChanges)
+
+        val sent = phone.client.export(phone.call, ExportRequest(comparison = false, mostRecords = 100, mostBytes = 524_288))
+
+        assertEquals("sync finds no record to send", ExportResult.NothingToSend, sent)
+        assertFalse("it left To send, so the Sync app is not asked to run for it again", phone.client.status(phone.call).hasOrdinaryChanges)
+    }
+
+    @Test
     fun aRecordThatARestoreWouldRefuseIsNotValid() {
         val phone = phone("phone")
         val fields = RecordFields("33333333-3333-4333-8333-000000000002", 100, 100, null)
@@ -617,14 +630,4 @@ class TasksSyncContentTest {
         assertNull("a task whose ID is not a version 4 UUID", phone.content.read(1, BackupRecord(TaskEntity.TABLE, version1, task(1, 540).content)))
         assertNull("a list whose ID is not a version 4 UUID", phone.content.read(1, BackupRecord(TaskListEntity.TABLE, version1, list.content)))
     }
-}
-
-/** [inner], with [afterCommit] run right after each commit of an editor. */
-private class HookedPreferences(private val inner: SharedPreferences, private val afterCommit: () -> Unit) : SharedPreferences by inner {
-    override fun edit(): SharedPreferences.Editor = HookedEditor(inner.edit(), afterCommit)
-}
-
-/** [inner], with [afterCommit] run right after [commit]. */
-private class HookedEditor(private val inner: SharedPreferences.Editor, private val afterCommit: () -> Unit) : SharedPreferences.Editor by inner {
-    override fun commit(): Boolean = inner.commit().also { afterCommit() }
 }

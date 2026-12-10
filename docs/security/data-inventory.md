@@ -437,6 +437,9 @@ words of them in its own dictionary
    - Encrypted with the backup key of the recovery key: when it was
      made, Tasks' data version, every record of `task_list` and `task`,
      deleted ones too, with their names and titles, and their counts.
+     One kind is left out: a deleted record whose own ID is not a
+     version 4 UUID
+     ([spec.md](../apps/tasks/spec.md#backup-contents), point 5).
    - Not in it: keys, the recovery key, the three preferences files,
      change numbers.
    - Its size shows roughly how many lists and tasks it holds, and how
@@ -487,10 +490,13 @@ Three more things leave Tasks' storage. They stay inside the phone:
    ([permissions.md](permissions.md#apps-that-use-coresync-client)).
    - What goes: each record of `task_list` and `task`, deleted ones too,
      with their names and titles, sealed with Tasks' record key, which
-     comes from the recovery key. In the clear beside it: its record ID,
-     and the number of records in a batch. Its length is in the clear
-     too: it is the length of its name or title in bytes plus a fixed
-     number of bytes, so it gives away how long each name and title is
+     comes from the recovery key. One kind never goes: a deleted record
+     whose own ID is not a version 4 UUID
+     ([spec.md](../apps/tasks/spec.md#backup-contents), point 5). In the
+     clear beside a record: its record ID, and the number of records in
+     a batch. Its length is in the clear too: it is the length of its
+     name or title in bytes plus a fixed number of bytes, so it gives
+     away how long each name and title is
      ([threat-model.md](threat-model.md#the-sync-server), point 1). Also
      Tasks' sync status, as Water's. Never a key, the recovery key, a
      record in the clear, or the entries of the preferences file
