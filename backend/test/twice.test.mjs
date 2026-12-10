@@ -184,7 +184,7 @@ test("closing the server twice: the second is 06, and nothing changes", () =>
     await twice(server, request, { secondAnswer: 0x06 });
   }));
 
-test("a new device code is the one exception: each one replaces the one before", () =>
+test("a new device code is one exception: each one replaces the one before", () =>
   withServer(async (server) => {
     const setup = await serverInUse(server);
     const request = await replayable(server, setup.serverId, setup.device, "POST", "/v1/enrol-code");

@@ -855,7 +855,7 @@ The bytes that are signed:
    it puts the bytes above together itself, with the hash that it
    computes from the signed part of the body. No hash is sent.
 3. A request that is caught and sent again within those 5 minutes
-   does no harm (rule 7), but for an `enrol` with a wrong device code.
+   does no harm, but for the two exceptions of rule 7.
 4. The Worker never hashes a file chunk. The chunk's hash is in the
    signed part, and R2 checks it when it stores the chunk.
 
@@ -2273,7 +2273,7 @@ Someone on the network:
 |---|---|
 | Reads the traffic. | HTTPS. Inside it is only ciphertext. |
 | Has a false certificate for the server's name. | They see and can do what the server can, and no more: the lines for the server below apply. |
-| Catches a request and sends it again. | Within 5 minutes it does no harm (rule 7), but an `enrol` with a wrong device code costs another of its 5 tries. After that the time is refused. |
+| Catches a request and sends it again. | Within 5 minutes it does no harm, but for the two exceptions of rule 7: a sent-again `enrol-code` voids the device code shown, and an `enrol` with a wrong device code costs another of its 5 tries. A device code alone joins nothing. After that the time is refused. |
 | Sends the Sync app to another host, or to cleartext. | No redirect is followed, and cleartext is off. |
 
 The server, or whoever took over the Cloudflare account:
