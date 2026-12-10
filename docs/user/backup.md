@@ -18,7 +18,9 @@ buttons in their settings.
   make your first backup ([Recovery key](recovery-key.md)).
 - A place for the file. It can be the phone's storage, a USB stick, or
   any storage app that shows up in Android's file picker.
-- For a restore: the same app, and the same 24 words.
+- For a restore: the same app, and the recovery key the backup was
+  made with: its 24 words, or an app of the suite on this phone that
+  already holds it.
 
 The apps ask for no storage permission. They can only reach the one file
 you pick.
@@ -35,7 +37,8 @@ you pick.
    storage was cleared, the app needs the 24 words, or its keys from
    another app of the suite that keeps your recovery key on that phone
    ([Get the keys from another app](recovery-key.md#get-the-keys-from-another-app)).
-   If you lose the words and the phone, the backup is lost too
+   If you lose the words and every phone whose apps hold your recovery
+   key, the backup is lost too
    ([Recovery key](recovery-key.md#what-it-is)).
 4. Inside are the app's records and its files. Records you deleted are
    inside too, marked as deleted, so that a restore does not bring them
@@ -116,8 +119,10 @@ in it. Tap **Cancel**, and nothing changes.
 2. Open the app's settings and tap **Restore a backup**.
 3. If the app has no recovery key yet, it says "Enter your recovery key
    first". Tap **Enter the words** and type the 24 words the backup was
-   made with. A new recovery key cannot open an old backup. When that is
-   done, the app goes on by itself.
+   made with. Or, if another app of the suite on this phone keeps that
+   recovery key, tap **Get the keys from** that app, for example **Get
+   the keys from Water**. A new recovery key cannot open an old backup.
+   When that is done, the app goes on by itself.
 4. Android's file picker opens. Choose the backup file.
 5. The app reads and checks the whole file first: "Checking the
    backup". Until the whole file has passed, nothing in the app changes.

@@ -238,11 +238,16 @@ Sync keeps Notes the same on your phones, through a sync server of your
 own and the Sync app of shkriuss.app. The Sync app is not released yet.
 It works as [in Water](water.md#sync).
 
-1. Install the Sync app, open it and join your server.
-2. In Notes, open **Settings** and turn on **Sync with your server**. If
+1. Set up your recovery key in Notes, or in another app of the suite
+   on this phone ([Your recovery key](recovery-key.md)). If a phone of
+   yours syncs already, enter its 24 words. Sync can join only once an
+   app on the phone has the key.
+2. Install the Sync app, open it and join your server
+   ([Sync](sync.md#before-you-start)).
+3. In Notes, open **Settings** and turn on **Sync with your server**. If
    Notes has no recovery key yet, it asks you to create one or to enter
    your 24 words first. Every phone that syncs needs the same 24 words.
-3. Do the same on your other phones.
+4. Do the same on your other phones.
 
 - Your notes and their files sync. Notes locks each note with your
   recovery key before the Sync app takes it, and each file stays

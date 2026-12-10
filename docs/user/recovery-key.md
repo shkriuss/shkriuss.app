@@ -47,6 +47,10 @@ app up with no words to type
 4. If setting up the key stopped half way, the app says "Finish your
    recovery key" instead, with **Open the security screen**.
 
+The Sync app has no recovery key of its own. To join a server, an app
+of the suite on the phone must have your recovery key first
+([Sync](sync.md#before-you-start)).
+
 ## One key for every app
 
 Use the same recovery key in every app of the suite. Each app is set up
@@ -112,8 +116,9 @@ What this means:
    every language of the apps.
 2. **Whoever has the words can read your backups and your synced data.**
    Keep the paper where nobody else can find it.
-3. **If you lose the words and your phone, nobody can help.** Not the
-   people who make the apps. There is no password reset.
+3. **If you lose the words and every phone whose apps hold your
+   recovery key, nobody can help.** Not the people who make the apps.
+   There is no password reset.
 4. The words look like a cryptocurrency wallet phrase. They are not one,
    and they hold no money. Never type them into a wallet or a website.
 5. A phone can keep a copy behind your fingerprint or your PIN, so that it

@@ -1,6 +1,8 @@
 // Every call can be sent twice without harm: the second time leaves the
-// server as the first did, though the answer can differ. The one
-// exception is a new device code (sync-protocol.md, Rules, point 7).
+// server as the first did, though the answer can differ. There are two
+// exceptions: a new device code replaces the one before, and an `enrol`
+// with a wrong device code costs a try each time it is sent
+// (sync-protocol.md, Rules, point 7).
 // Each request here is sent twice byte for byte, with the same signature,
 // as a request caught on the network and sent again within 5 minutes.
 // Tests points 10 and 11 of "What the tests must cover".
@@ -10,11 +12,13 @@ import { test } from "node:test";
 import {
   DONE,
   SETUP,
+  WRONG_CODE,
   Writer,
   ascii,
   batchBody,
   enrolBody,
   hex,
+  join,
   joinAnother,
   newAccount,
   newDevice,
@@ -24,6 +28,7 @@ import {
   sealedRecord,
   serverInUse,
   sha256,
+  signed,
   statementBytes,
   withServer,
 } from "./harness.mjs";
@@ -179,7 +184,7 @@ test("closing the server twice: the second is 06, and nothing changes", () =>
     await twice(server, request, { secondAnswer: 0x06 });
   }));
 
-test("a new device code is the one exception: each one replaces the one before", () =>
+test("a new device code is one exception: each one replaces the one before", () =>
   withServer(async (server) => {
     const setup = await serverInUse(server);
     const request = await replayable(server, setup.serverId, setup.device, "POST", "/v1/enrol-code");
@@ -190,4 +195,40 @@ test("a new device code is the one exception: each one replaces the one before",
     assert.notDeepEqual(second.bytes.subarray(1, 9), first.bytes.subarray(1, 9));
     const rows = await server.sql("SELECT count(*) AS n FROM device_code");
     assert.deepEqual(rows, [{ n: 1 }]);
+  }));
+
+test("a wrong device code is the other exception: each send costs a try", () =>
+  withServer(async (server) => {
+    const setup = await serverInUse(server);
+    const code = await signed(server, setup.serverId, setup.device, "POST", "/v1/enrol-code");
+    assert.equal(code.answer, DONE);
+    const right = code.reader.take(8);
+    const tries = async () => (await server.sql("SELECT tries FROM device_code"))[0].tries;
+    assert.equal(await tries(), 5);
+
+    const device = await newDevice();
+    const statement = statementBytes({
+      type: 0x01,
+      serverId: setup.serverId,
+      keyId: setup.account.keyId,
+      time: server.now,
+      body: device.publicKey,
+    });
+    const body = enrolBody({
+      kind: 0x01,
+      code: ascii("22222222"),
+      statement,
+      signature: setup.account.sign(statement),
+      accountPublicKey: setup.account.publicKey,
+    });
+    const request = await replayable(server, setup.serverId, device, "POST", "/v1/enrol", body);
+    for (const left of [4, 3]) {
+      const answer = await request();
+      assert.deepEqual([...answer.bytes], [WRONG_CODE]);
+      assert.equal(answer.rowWrites, 1, "the try is counted, and nothing else is stored");
+      assert.equal(await tries(), left, "each send costs one try");
+    }
+
+    const joined = await join(server, setup.serverId, setup.account, device, { kind: 0x01, code: right });
+    assert.equal(joined.answer, DONE, "the right code still joins");
   }));

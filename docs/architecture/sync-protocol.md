@@ -73,8 +73,10 @@ The page ends with what the tests must cover, every
    two signatures of this page are in
    [crypto-design.md](../security/crypto-design.md#sync-keys).
 7. Every call can be sent twice without harm. The second time leaves
-   the server as the first did, though the answer can differ. The one
-   exception is a new device code, which replaces the one before.
+   the server as the first did, though the answer can differ. There
+   are two exceptions. A new device code replaces the one before. An
+   [`enrol`](#enrol) with a wrong device code costs one of that code's
+   tries each time it is sent ([Joining](#joining), step 5.6).
 8. Numbers that take more than one byte are big-endian. Times are
    milliseconds since 1970-01-01T00:00:00Z, as signed 64-bit numbers.
    An ID is 16 bytes. Hex is lower case.
@@ -853,7 +855,7 @@ The bytes that are signed:
    it puts the bytes above together itself, with the hash that it
    computes from the signed part of the body. No hash is sent.
 3. A request that is caught and sent again within those 5 minutes
-   does no harm (rule 7).
+   does no harm, but for the two exceptions of rule 7.
 4. The Worker never hashes a file chunk. The chunk's hash is in the
    signed part, and R2 checks it when it stores the chunk.
 
@@ -2142,7 +2144,8 @@ The server:
 9. The order of the checks of `enrol`: nothing is stored before the
    check of the code, and a device that is in already gets `00`.
 10. The row writes of each call, asserted from D1's own count.
-11. Every call sent twice does no harm (rule 7).
+11. Every call sent twice does no harm, and the two exceptions of
+    rule 7 do only what that rule says.
 12. A closed server.
 13. The test vectors of
     [crypto-design.md](../security/crypto-design.md#sync-keys): a
@@ -2270,7 +2273,7 @@ Someone on the network:
 |---|---|
 | Reads the traffic. | HTTPS. Inside it is only ciphertext. |
 | Has a false certificate for the server's name. | They see and can do what the server can, and no more: the lines for the server below apply. |
-| Catches a request and sends it again. | Within 5 minutes it does no harm (rule 7). After that the time is refused. |
+| Catches a request and sends it again. | Within 5 minutes it does no harm, but for the two exceptions of rule 7: a sent-again `enrol-code` voids the device code shown, and an `enrol` with a wrong device code costs another of its 5 tries. A device code alone joins nothing. After that the time is refused. |
 | Sends the Sync app to another host, or to cleartext. | No redirect is followed, and cleartext is off. |
 
 The server, or whoever took over the Cloudflare account:
