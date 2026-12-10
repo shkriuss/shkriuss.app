@@ -489,9 +489,10 @@ twice without harm, but for the two exceptions of
 voids the one before, and an `enrol` with a wrong device code costs one
 of that code's tries each time it is sent. After a stop, Sync sends
 neither call again on its own: at `stage` 2 the next start asks `heads`
-instead of sending `enrol`, and `enrol-code` goes only at a press of
-**Show the code** or **New code**. So after a stop Sync does the step
-again.
+instead of sending `enrol`, and `enrol-code` goes only at a press in the
+dialogs of [Devices](#devices), point 3: **Show the code**, **New code**
+or **Try again**. Every other step, Sync does again after a stop, as the
+table says.
 
 | Action | Writes, in order | If Sync stops in between |
 |---|---|---|
