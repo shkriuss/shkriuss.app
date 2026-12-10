@@ -98,7 +98,14 @@ object TaskRules {
             (row.doneAt == null || RecordTimes.allows(row.doneAt))
 
     /** True if [listId] is [INBOX], or 36 characters, lower case, a version 4 UUID. */
-    fun isListId(listId: String): Boolean = listId == INBOX || UUID_V4.matches(listId)
+    fun isListId(listId: String): Boolean = listId == INBOX || isId(listId)
+
+    /**
+     * True if [id] is 36 characters, lower case, a version 4 UUID, as the
+     * `id` of every record is (docs/architecture/data.md, "Record
+     * fields"). A list's ID is the `listId` of its tasks, which must be one.
+     */
+    fun isId(id: String): Boolean = UUID_V4.matches(id)
 
     /** The due day, the repeat, its days, the day it counts from and the reminder time, and the rules that join them. */
     private fun whenIsStored(row: TaskEntity): Boolean {

@@ -132,10 +132,11 @@ internal class TasksBackupChecks(dataVersion: Int) : BackupChecker {
 /**
  * Thrown by [TasksBackupContent.restore], and by the check of a backup
  * through [TasksBackupChecks], when a backup holds something this version
- * of Tasks cannot read: another record type, a content of another
- * length, a name or title that is not UTF-8 or breaks its limits, a value
- * or a record time outside its limits, a record ID that is there twice in
- * one type, or a file. It is the third failure of
+ * of Tasks cannot read: another record type, a record ID that is not a
+ * version 4 UUID, a content of another length, a name or title that is
+ * not UTF-8 or breaks its limits, a value or a record time outside its
+ * limits, a record ID that is there twice in one type, or a file. It is
+ * the third failure of
  * docs/architecture/backup-format.md, "The answers". The message names
  * what was wrong, never what a record holds.
  */
@@ -219,12 +220,13 @@ object TasksBackupCodec {
     /**
      * The list a `task_list` record holds, with the record fields of the
      * backup and change number 0, which `takeFromBackup` replaces. Throws
-     * [UnreadableBackupException] for another type, another length, a name
-     * outside its limits, or a `createdAt`, `updatedAt` or `deletedAt` that
-     * no record can hold.
+     * [UnreadableBackupException] for another type, an ID that is not a
+     * version 4 UUID, another length, a name outside its limits, or a
+     * `createdAt`, `updatedAt` or `deletedAt` that no record can hold.
      */
     fun decodeList(record: BackupRecord): TaskListEntity {
         if (record.type != TaskListEntity.TABLE) throw UnreadableBackupException("a record of the type ${record.type}")
+        checkId(record)
         val bytes = record.content
         if (bytes.size < LIST_FIXED_LENGTH) throw lengthProblem(TaskListEntity.TABLE, bytes.size)
         val nameLength = ByteBuffer.wrap(bytes).short.toInt() and SHORT_MASK
@@ -240,13 +242,15 @@ object TasksBackupCodec {
     /**
      * The task a `task` record holds, with the record fields of the backup
      * and change number 0, which `takeFromBackup` replaces. Throws
-     * [UnreadableBackupException] for another type, another length, a
-     * title or a value outside its limits, the rules that join two values
-     * included (`TaskRules.isStored`), or a `createdAt`, `updatedAt` or
-     * `deletedAt` that no record can hold.
+     * [UnreadableBackupException] for another type, an ID that is not a
+     * version 4 UUID, another length, a title or a value outside its
+     * limits, the rules that join two values included
+     * (`TaskRules.isStored`), or a `createdAt`, `updatedAt` or `deletedAt`
+     * that no record can hold.
      */
     fun decodeTask(record: BackupRecord): TaskEntity {
         if (record.type != TaskEntity.TABLE) throw UnreadableBackupException("a record of the type ${record.type}")
+        checkId(record)
         val bytes = record.content
         if (bytes.size < TASK_FIXED_LENGTH) throw lengthProblem(TaskEntity.TABLE, bytes.size)
         val content = ByteBuffer.wrap(bytes)
@@ -307,6 +311,15 @@ object TasksBackupCodec {
             .toString()
     } catch (_: CharacterCodingException) {
         null
+    }
+
+    /**
+     * Refuses a record whose own ID is not a version 4 UUID. The container
+     * and `takeFromBackup` take any 16 bytes, and a list with another ID
+     * could never take a task.
+     */
+    private fun checkId(record: BackupRecord) {
+        if (!TaskRules.isId(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
     }
 
     private fun lengthProblem(type: String, size: Int): UnreadableBackupException {
