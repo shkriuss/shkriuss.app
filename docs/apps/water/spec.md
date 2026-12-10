@@ -1658,3 +1658,10 @@ What is left, with what decides it.
     could bring one in, and one of the two would not sync
     ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
     question 13).
+11. **A record stored with an ID that is not a version 4 UUID.** Kept as
+    a known limit by the owner. Water makes no such ID, but Water 1.0.2
+    and older take one from a backup made with the user's own keys.
+    While a phone holds such a record, deleted or not, each backup it
+    makes says "This backup cannot be used", a backup that holds the
+    record cannot be restored, and other devices skip the record in sync
+    ([Reading data version 1](#reading-data-version-1), point 5).

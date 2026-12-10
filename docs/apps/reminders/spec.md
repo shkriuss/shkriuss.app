@@ -736,3 +736,11 @@ Choices this page made without a decision by the owner on that point.
 5. **Many missed reminders at once.** Android caps how many
    notifications one app shows. Whether some are lost after a long time
    off is not checked.
+6. **A reminder stored with an ID that is not a version 4 UUID.** Kept
+   as a known limit by the owner, as
+   [Water's open item 11](../water/spec.md#open). Reminders 1.0.1 and
+   older take one from a backup made with the user's own keys. While a
+   phone holds it, deleted or not, each backup it makes says "This
+   backup cannot be used", a backup that holds it cannot be restored,
+   and other devices skip it in sync
+   ([Backup contents](#backup-contents), point 2).
