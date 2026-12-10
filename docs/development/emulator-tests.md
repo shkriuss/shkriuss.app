@@ -445,9 +445,24 @@ of them.
 
 | Test class | What it checks |
 |---|---|
-| `NeverOpenedDataAppTest`, in Sync. It runs first. | Android holds Water stopped, and says that it was never opened. Sync's `status` call starts it, and Water answers that sync is off in it. After `am force-stop`, Android holds Water stopped again, and Water answers the next call. |
+| `NeverOpenedDataAppTest`, in Sync. It runs first. | Android holds Water stopped, and says that it was never opened. Sync's `status` call starts it, and Water answers that sync is off in it. After `am force-stop`, Android holds Water stopped again, and Water answers again. |
 | `DataAppsOnAndroidTest`, in Sync | Sync finds Water among the apps that passed the check, and Reminders among those signed otherwise. The check of Sync's own provider takes Water and refuses Reminders. Reminders declares its courier provider, and Sync sees it. Yet past Sync's own check, Reminders gives Sync no answer, where Water answers the same call. With its own check, Sync does not call Reminders at all. |
-| `SyncAppOnAndroidTest`, in Water | Water finds Sync signed like it. Sync takes `poke`, and answers `state`: it has not joined a server. After `am force-stop`, Sync answers `state` again. |
+| `SyncAppOnAndroidTest`, in Water | Water finds Sync signed like it. Sync takes `poke`, and answers `state`: it has not joined a server. After `am force-stop`, Sync answers `state` again. A call over Water's old connection, right after the stop, gets no answer, and a later call starts Sync. |
+
+A call right after a force-stop can get no answer. Android keeps a
+caller's connection to a provider for a second after a call. When the
+provider's process ends, Android tells the caller's main thread. Only
+after that does a call ask for a new connection, which starts the app
+again. A call that still takes the old connection goes to the process
+that Android is stopping, and Android's `ContentResolver.call` returns
+null. The apps count that as no answer: a data app says that the Sync
+app is not running, and the Sync app leaves the data app for this run
+([sync-protocol.md](../architecture/sync-protocol.md#what-the-sync-app-answers),
+and [What a data app answers](../architecture/sync-protocol.md#what-a-data-app-answers),
+point 5). So after `am force-stop`, these tests call again for up to
+five seconds while a call gets no answer. One test of
+`SyncAppOnAndroidTest` holds Water's main thread still while it stops
+Sync, so that its next call must take the old connection.
 
 These run on AOSP only. GrapheneOS may hold a stopped app otherwise. The
 design works either way
