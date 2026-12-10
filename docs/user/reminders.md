@@ -115,10 +115,9 @@ its reminders, so:
    makes no sound and does not light the screen.
 2. When you unlock the phone, the app sets its reminders again. You do
    not need to open the app.
-3. A reminder whose time passed while the phone was off or locked shows
-   then, late. Each app decides whether a late reminder is still
-   useful. Water skips it; Reminders and Tasks show it
-   ([below](#what-reminders-does)).
+3. A reminder whose time passed while the phone was off or locked is up
+   to each app: Water skips it; Reminders and Tasks show it then, late
+   ([below](#what-water-does-in-these-cases)).
 
 What to do: if the phone restarts, for example after a system update at
 night, unlock it once.
