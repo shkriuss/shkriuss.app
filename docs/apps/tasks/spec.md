@@ -501,8 +501,12 @@ at 14:05 in Tbilisi:
    [the tables](#data) is not copied, so that no start fails on it. A
    backup and sync leave out a deleted record whose own ID is not a
    version 4 UUID. One that is not deleted stays in, so the check of a
-   backup that holds it refuses it. On a phone that never took such a
-   record, the start finds none and writes nothing.
+   backup that holds it refuses it. A backup made before the copy holds
+   it too, and stays refused. Each phone that holds such a record makes
+   its own copy, with its own new ID: two phones that both hold it end
+   with two copies once sync or a restore brings one phone's copy to
+   the other. On a phone that never took such a record, the start finds
+   none and writes nothing.
 
 ## Sync
 

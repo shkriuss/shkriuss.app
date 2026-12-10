@@ -15,8 +15,9 @@ specification is
   backup with an ID that is not of the form Tasks makes gets a copy with
   a new ID, and the old one is deleted. The copy keeps its name, or its
   title, dates and reminder, and sorts as a new one. Before, saving a
-  task into such a list closed the app, and a backup that held it could
-  not be restored by this version.
+  task into such a list closed the app. A backup made after the copy
+  can be restored. One that version 1.0.0 made, and that holds such a
+  list or task, is refused, as the item above says: make a new backup.
 - After **Delete list**, Inbox, Lists and Today no longer show the
   list's tasks for a moment as if they were in Inbox. Each screen now
   reads the tasks and the lists at the same moment.

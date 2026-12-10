@@ -904,6 +904,27 @@ class TasksRepositoryTest {
     }
 
     @Test
+    fun aCopyTheDatabaseRefusesChangesNothingAndTheNextOneCopies() = runBlocking {
+        val oldPills = oldTask(UPPER_CASE_ID)
+        takenByVersion1(oldList(VERSION_1_ID))
+        takenByVersion1(oldPills)
+        book.update(listOf(UPPER_CASE_ID)) { _, _ -> TaskEntry.countingFrom(checkNotNull(TaskReminders.numberOf(oldPills)), monday(8)) }
+        val before = database.lists().all() + database.tasks().all()
+        val entriesBefore = book.entries.value
+        changes.clear()
+        // The list is copied first. The write of the task is the one that is refused.
+        database.refuseWritesTo(TaskEntity.TABLE)
+
+        assertThrows(SQLException::class.java) { runBlocking { repository.copyRecordsWithOtherIds() } }
+
+        assertEquals("the copy of the list is rolled back with the rest", before, database.lists().all() + database.tasks().all())
+        assertEquals(entriesBefore, book.entries.value)
+        assertEquals(emptyList<TaskChange>(), changes)
+        database.acceptWritesTo(TaskEntity.TABLE)
+        assertEquals("the next one copies both", 2, repository.copyRecordsWithOtherIds())
+    }
+
+    @Test
     fun theQueryOfTheDatabaseFindsExactlyTheIdsThatAreNotAVersion4Uuid() = runBlocking {
         val ids = listOf(
             "00000000-0000-4000-8000-000000000001",
