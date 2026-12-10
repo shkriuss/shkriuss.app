@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
+import android.hardware.biometrics.BiometricPrompt
+import android.os.CancellationSignal
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -20,6 +22,9 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowBiometricPrompt
 
 /** The app name of the tests. Keys are derived for it as for Water. */
 internal val testAppName: AppName = AppName.of("water")
@@ -59,6 +64,39 @@ internal class QueuedDispatcher : CoroutineDispatcher() {
     fun runAll() {
         while (tasks.isNotEmpty()) tasks.removeFirst().run()
         shadowOf(Looper.getMainLooper()).idle()
+    }
+}
+
+/**
+ * Robolectric's system prompt that also keeps the key the app gave it, so
+ * that a test can check that Android's prompt gets the key of the step. A
+ * test names it in its `@Config(shadows = …)`.
+ */
+@Implements(BiometricPrompt::class)
+class KeyRecordingBiometricPrompt : ShadowBiometricPrompt() {
+    /** The key the prompt was asked with, or null if it was asked without one. */
+    var cryptoObject: BiometricPrompt.CryptoObject? = null
+        private set
+
+    @Implementation
+    override fun authenticate(
+        cancel: CancellationSignal,
+        executor: Executor,
+        callback: BiometricPrompt.AuthenticationCallback,
+    ) {
+        cryptoObject = null
+        super.authenticate(cancel, executor, callback)
+    }
+
+    @Implementation
+    override fun authenticate(
+        crypto: BiometricPrompt.CryptoObject,
+        cancel: CancellationSignal,
+        executor: Executor,
+        callback: BiometricPrompt.AuthenticationCallback,
+    ) {
+        cryptoObject = crypto
+        super.authenticate(crypto, cancel, executor, callback)
     }
 }
 

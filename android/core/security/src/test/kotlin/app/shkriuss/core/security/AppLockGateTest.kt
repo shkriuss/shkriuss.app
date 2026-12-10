@@ -31,6 +31,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -42,6 +43,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowBiometricPrompt
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.annotation.GraphicsMode
 
 /**
@@ -57,7 +59,7 @@ import org.robolectric.annotation.GraphicsMode
  * thread fails the test now and then.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(application = TestHostApp::class)
+@Config(application = TestHostApp::class, shadows = [KeyRecordingBiometricPrompt::class])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AppLockGateTest {
     private val compose = createAndroidComposeRule<ComponentActivity>()
@@ -125,6 +127,12 @@ class AppLockGateTest {
         return checkNotNull(model.state.value.prompt)
     }
 
+    /** Waits until the lock screen has asked Android for its prompt, and gives Android's prompt, with the key it got. */
+    private fun androidPrompt(): KeyRecordingBiometricPrompt {
+        waitFor("Android shows the system prompt") { ShadowBiometricPrompt.getCurrentPrompt() != null }
+        return Shadow.extract(ShadowBiometricPrompt.getCurrentPrompt())
+    }
+
     /** Waits until a prompt that succeeded has unlocked the app: the lock screen is gone, and the screen is back. */
     private fun waitForTheLockScreenToGo() {
         waitFor("the lock screen goes after the prompt") { compose.onAllNodes(hasText("Unlock")).fetchSemanticsNodes().isEmpty() }
@@ -177,10 +185,10 @@ class AppLockGateTest {
         compose.onNodeWithText("Tap").performClick()
 
         leaveAndComeBack()
-        assertNotNull("the prompt holds the key of the app lock", waitForThePrompt().step)
+        val step = checkNotNull(waitForThePrompt().step) { "the prompt holds the key of the app lock" }
 
-        // Android's own prompt answers, through the call with the key, as in an app.
-        waitFor("Android shows the system prompt") { ShadowBiometricPrompt.getCurrentPrompt() != null }
+        // Android's own prompt gets that key and answers, through the call with the key, as in an app.
+        assertSame("Android's prompt has the key of the step", step.cryptoObject, androidPrompt().cryptoObject)
         compose.runOnUiThread { ShadowBiometricPrompt.authenticateCurrentSessionSuccessfully() }
         waitForTheLockScreenToGo()
 
@@ -220,7 +228,7 @@ class AppLockGateTest {
         assertEquals("not one frame of the screen", drawsBefore, drawn)
 
         // Android's own prompt answers, through the keyless call: this is the only way back in.
-        waitFor("Android shows the system prompt") { ShadowBiometricPrompt.getCurrentPrompt() != null }
+        assertNull("Android's prompt has no key", androidPrompt().cryptoObject)
         compose.runOnUiThread { ShadowBiometricPrompt.authenticateCurrentSessionSuccessfully() }
         waitForTheLockScreenToGo()
 
