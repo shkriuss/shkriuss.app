@@ -1,6 +1,8 @@
 package app.shkriuss.feature.tasks
 
+import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordTimes
+import app.shkriuss.core.data.isDeleted
 import app.shkriuss.feature.tasks.data.TaskEntity
 import app.shkriuss.feature.tasks.data.TaskListEntity
 import java.time.LocalDate
@@ -106,6 +108,17 @@ object TaskRules {
      * fields"). A list's ID is the `listId` of its tasks, which must be one.
      */
     fun isId(id: String): Boolean = UUID_V4.matches(id)
+
+    /**
+     * True if a backup and sync leave the record of [fields] out: a
+     * deleted record whose own ID is not a version 4 UUID. No restore and
+     * no phone takes it, so it would only spoil a backup. The copy of a
+     * record that Tasks 1.0.0 took leaves one behind
+     * (`TasksRepository.copyRecordsWithOtherIds`). One that is not
+     * deleted stays in, so a backup that holds it fails its check rather
+     * than leave it out.
+     */
+    fun isLeftOut(fields: RecordFields): Boolean = fields.isDeleted && !isId(fields.id)
 
     /** The due day, the repeat, its days, the day it counts from and the reminder time, and the rules that join them. */
     private fun whenIsStored(row: TaskEntity): Boolean {

@@ -27,7 +27,8 @@ import java.util.UUID
  * `task`, named after their tables, and no files.
  *
  * Writing lists every list and every task, deleted ones too, each once, as
- * one snapshot. Reading takes them in one write transaction through
+ * one snapshot, but for a deleted record whose own ID is not a version 4
+ * UUID, which no restore takes ([TaskRules.isLeftOut]). Reading takes them in one write transaction through
  * `RecordWriter.takeFromBackup`, and stops with
  * [UnreadableBackupException] at the first thing this version cannot
  * read. Then the transaction rolls back and nothing changes. The check of
@@ -56,7 +57,8 @@ class TasksBackupContent(
     override suspend fun list(into: BackupSink) {
         // One snapshot: every row is read in one read transaction, and only then given to the backup.
         val records = database.withReadTransaction {
-            database.lists().all().map(TasksBackupCodec::encode) + database.tasks().all().map(TasksBackupCodec::encode)
+            database.lists().all().filterNot { TaskRules.isLeftOut(it.record) }.map(TasksBackupCodec::encode) +
+                database.tasks().all().filterNot { TaskRules.isLeftOut(it.record) }.map(TasksBackupCodec::encode)
         }
         records.forEach { into.record(it) }
         // Tasks stores no files, so it leaves none out. filesLeftOut(0) adds nothing to the count.

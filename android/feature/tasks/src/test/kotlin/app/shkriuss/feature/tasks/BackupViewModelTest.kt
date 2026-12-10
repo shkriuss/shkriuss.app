@@ -6,6 +6,8 @@ import androidx.room3.useWriterConnection
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
+import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
@@ -740,5 +742,24 @@ class BackupViewModelTest {
         setup.services.start()
 
         assertFalse(crypto.setup.fileKeyMoveIsPending())
+    }
+
+    @Test
+    fun theStartOfTheAppCopiesATaskThatTasks100TookWithAnotherKindOfIdSoABackupPassesItsCheck() {
+        giveKeys()
+        // As Tasks 1.0.0 took it from a backup that Tasks did not make: it did not check a record's own ID.
+        val version1 = RecordFields("0f8fad5b-d9cb-169f-a165-70867728950e", 1_000, 2_000, null)
+        runBlocking {
+            RecordWriter(setup.database, setup.database.tasks(), setup.clock, TestIdSource())
+                .takeFromBackup(TaskEntity(version1, 0, INBOX, "Pills", null, Repeat.ONCE.code, Weekdays.NONE, null, null, null))
+        }
+        write(document)
+        assertEquals("no phone could restore it", BackupStep.WrittenNotUsable, state.step)
+        model.close()
+
+        setup.services.start()
+        write(document)
+
+        assertEquals(BackupStep.Written(tasks = 1), state.step)
     }
 }

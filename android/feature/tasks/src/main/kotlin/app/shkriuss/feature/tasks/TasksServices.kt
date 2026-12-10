@@ -3,6 +3,7 @@ package app.shkriuss.feature.tasks
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.database.SQLException
 import app.shkriuss.core.backup.Backups
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
@@ -153,11 +154,20 @@ class TasksServices(
      * which empties what a restore left behind when the app stopped in the
      * middle of it. Then, off the main thread, it finishes a pending move
      * of the file keys, which Tasks may do because it stores no files
-     * (docs/apps/tasks/spec.md, "As in Water and Reminders", files).
+     * (docs/apps/tasks/spec.md, "As in Water and Reminders", files), and
+     * copies each list and task whose own ID is not a version 4 UUID under
+     * a new one (spec, "Backup contents", point 5).
      */
     fun start() {
         backups.start()
         scope.launch { backups.keys() }
+        scope.launch {
+            try {
+                repository.copyRecordsWithOtherIds()
+            } catch (_: SQLException) {
+                // Nothing was written. The next start tries again.
+            }
+        }
     }
 
     companion object {

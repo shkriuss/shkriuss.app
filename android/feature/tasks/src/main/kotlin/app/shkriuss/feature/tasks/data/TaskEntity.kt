@@ -79,6 +79,15 @@ interface TaskDao : RecordDao<TaskEntity> {
     @Query("SELECT COUNT(*) FROM task WHERE deletedAt IS NULL")
     suspend fun liveCount(): Int
 
+    /**
+     * The tasks that are not deleted and whose own ID is not a version 4
+     * UUID, which Tasks 1.0.0 could take from a backup. A start gives
+     * each a copy with a new ID (`TasksRepository.copyRecordsWithOtherIds`),
+     * in the order of their change numbers.
+     */
+    @Query("SELECT * FROM task WHERE " + TasksSql.LIVE_WITH_OTHER_ID + " ORDER BY changeNumber")
+    suspend fun liveWithOtherIds(): List<TaskEntity>
+
     /** Every stored task, deleted ones included, for a backup. */
     @Query("SELECT * FROM task ORDER BY changeNumber")
     suspend fun all(): List<TaskEntity>

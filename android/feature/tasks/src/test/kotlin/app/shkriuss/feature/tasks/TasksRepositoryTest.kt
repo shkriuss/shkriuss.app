@@ -2,6 +2,7 @@ package app.shkriuss.feature.tasks
 
 import android.database.SQLException
 import app.shkriuss.core.data.Clock
+import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.systemSqliteDatabaseBuilder
 import app.shkriuss.core.testing.TestIdSource
@@ -799,6 +800,142 @@ class TasksRepositoryTest {
         assertEquals("the entries are those of the save, which came last", number, book.storedOf(pills.id).number)
     }
 
+    // Records that Tasks 1.0.0 took with another kind of ID (spec, "Backup contents", point 5).
+
+    /** Stores [row] as Tasks 1.0.0 took it from a backup: it did not check a record's own ID. */
+    private fun takenByVersion1(row: TaskListEntity) = runBlocking { RecordWriter(database, database.lists(), clock, TestIdSource()).takeFromBackup(row) }
+
+    /** Stores [row] as Tasks 1.0.0 took it from a backup: it did not check a record's own ID. */
+    private fun takenByVersion1(row: TaskEntity) = runBlocking { RecordWriter(database, database.tasks(), clock, TestIdSource()).takeFromBackup(row) }
+
+    /** A list with the own ID [id], as a backup holds it. */
+    private fun oldList(id: String, name: String = "Home") = TaskListEntity(RecordFields(id, 1_000, 2_000, null), 0, name)
+
+    /** "Pills" with the own ID [id], every day from Monday, due Monday at 09:00, in Inbox, as a backup holds it. */
+    private fun oldTask(id: String, title: String = "Pills") =
+        TaskEntity(RecordFields(id, 1_000, 2_000, null), 0, INBOX, title, MONDAY_DAY, Repeat.DAILY.code, Weekdays.NONE, MONDAY_DAY, 540, null)
+
+    /** The stored tasks that are not deleted, done ones too, in the order they were written. */
+    private fun liveRows(): List<TaskEntity> = runBlocking { database.tasks().all().filter { it.record.deletedAt == null } }
+
+    @Test
+    fun aListAndTasksWithAnotherKindOfIdAreCopiedUnderNewIdsAndTheOldOnesMarkedDeleted() = runBlocking {
+        val dishes = add("Dishes")
+        val oldPills = oldTask(UPPER_CASE_ID)
+        val oldBank = TaskEntity(RecordFields(OTHER_VARIANT_ID, 1_000, 2_000, null), 0, INBOX, "Call the bank", MONDAY_DAY, Repeat.ONCE.code, Weekdays.NONE, null, 600, 1_500L)
+        takenByVersion1(oldList(VERSION_1_ID))
+        takenByVersion1(oldPills)
+        takenByVersion1(oldBank)
+        val pillsNumber = checkNotNull(TaskReminders.numberOf(oldPills))
+        book.update(listOf(UPPER_CASE_ID)) { _, _ -> TaskEntry.countingFrom(pillsNumber, monday(8)) }
+        assertThrows("a save into the old list fails the limits of the table", IllegalArgumentException::class.java) {
+            runBlocking { repository.addTask(NewTask("Sweep", VERSION_1_ID, null)) }
+        }
+        val dishesBefore = row(dishes.id)
+        changes.clear()
+
+        clock.setTo(monday(12, 0, 30))
+        assertEquals("one list and two tasks", 3, repository.copyRecordsWithOtherIds())
+
+        val home = lists().single()
+        assertEquals("Home", home.name)
+        assertTrue("a version 4 ID", TaskRules.isId(home.id))
+        assertNotNull("the old list is marked deleted", listRow(VERSION_1_ID).record.deletedAt)
+        val (pills, bank) = liveRows().filter { it.record.id != dishes.id }
+        assertEquals("all but the record fields", oldPills.copy(record = pills.record, changeNumber = pills.changeNumber), pills)
+        assertEquals("all but the record fields", oldBank.copy(record = bank.record, changeNumber = bank.changeNumber), bank)
+        listOf(home.id, pills.record.id, bank.record.id).forEach { id ->
+            assertTrue("a version 4 ID", TaskRules.isId(id))
+            assertFalse("a new one", id in listOf(VERSION_1_ID, UPPER_CASE_ID, OTHER_VARIANT_ID))
+        }
+        assertEquals("stamped as a new record", RecordFields(pills.record.id, clock.nowMillis, clock.nowMillis, null), pills.record)
+        listOf(UPPER_CASE_ID, OTHER_VARIANT_ID).forEach { assertNotNull("the old task is marked deleted", row(it).record.deletedAt) }
+        assertEquals("the old task's entries go", TaskEntry(), book.storedOf(UPPER_CASE_ID))
+        assertEquals("the copy counts from 12:00", TaskEntry.countingFrom(pillsNumber, monday(12)), book.storedOf(pills.record.id))
+        assertEquals("a done copy keeps no entry", TaskEntry(), book.storedOf(bank.record.id))
+        assertEquals(
+            "the notifications of the old ones go, and the copies' follow",
+            listOf(
+                TaskChange(TaskChange.Kind.DELETED, listOf(UPPER_CASE_ID, OTHER_VARIANT_ID)),
+                TaskChange(TaskChange.Kind.RESTORED, listOf(pills.record.id, bank.record.id)),
+            ),
+            changes,
+        )
+        assertEquals("a record with a version 4 ID stays as it was", dishesBefore, row(dishes.id))
+        changeNumbersAreRight()
+        assertEquals("a save into the copy works", home.id, repository.addTask(NewTask("Sweep", home.id, null))?.listId)
+    }
+
+    @Test
+    fun theCopyFindsNothingTheNextTimeAndOnAPhoneThatNeverTookSuchARecord() = runBlocking {
+        val home = addList()
+        add("Pills", Due(MONDAY, PILLS, 540), home.id)
+        changes.clear()
+        assertEquals(0, repository.copyRecordsWithOtherIds())
+        takenByVersion1(oldTask(VERSION_1_ID))
+        assertEquals(1, repository.copyRecordsWithOtherIds())
+        val before = database.lists().all() + database.tasks().all()
+        val entriesBefore = book.entries.value
+        changes.clear()
+
+        assertEquals(0, repository.copyRecordsWithOtherIds())
+
+        assertEquals("nothing is written", before, database.lists().all() + database.tasks().all())
+        assertEquals(entriesBefore, book.entries.value)
+        assertEquals(emptyList<TaskChange>(), changes)
+    }
+
+    @Test
+    fun aListAloneOnlyPokesSyncAndARecordOutsideTheLimitsIsNotCopied() = runBlocking {
+        var listWrites = 0
+        val own = TasksRepository(database, clock, TestIdSource(), time, book, work = Dispatchers.Unconfined, onChange = { changes += it }, listsChanged = { listWrites++ })
+        takenByVersion1(oldList(VERSION_1_ID))
+        // Outside the limits of this version, a space at the end: copying it would fail at every start.
+        takenByVersion1(oldList(OTHER_VARIANT_ID, "Work "))
+        takenByVersion1(oldTask(UPPER_CASE_ID, "Pills "))
+
+        assertEquals(1, own.copyRecordsWithOtherIds())
+
+        assertEquals(listOf("Home", "Work "), lists().map { it.name }.sorted())
+        assertNull("the list that was not copied is not deleted", listRow(OTHER_VARIANT_ID).record.deletedAt)
+        assertNull("nor the task", row(UPPER_CASE_ID).record.deletedAt)
+        assertEquals("only a list was copied: sync is poked once", 1, listWrites)
+        assertEquals("and no task changed", emptyList<TaskChange>(), changes)
+    }
+
+    @Test
+    fun theQueryOfTheDatabaseFindsExactlyTheIdsThatAreNotAVersion4Uuid() = runBlocking {
+        val ids = listOf(
+            "00000000-0000-4000-8000-000000000001",
+            "f47ac10b-58cc-4372-9567-0e02b2c3d479",
+            "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+            "f47ac10b-58cc-4372-b567-0e02b2c3d479",
+            INBOX,
+            VERSION_1_ID,
+            OTHER_VARIANT_ID,
+            UPPER_CASE_ID,
+            "f47ac10b-58cc-4372-a567-0E02b2c3d479",
+            "f47ac10b-58cc-4372-c567-0e02b2c3d479",
+            "f47ac10b-58cc-4372-a567-0e02b2c3d47",
+            "f47ac10b-58cc-4372-a567-0e02b2c3d4790",
+            "f47ac10b58cc4372a5670e02b2c3d479",
+            "f47ac10b-58cc-4372-a567-0e02b2c3d47g",
+            "home",
+        )
+        ids.forEach { id ->
+            takenByVersion1(oldList(id))
+            takenByVersion1(oldTask(id))
+        }
+        // A deleted one is not looked at.
+        takenByVersion1(TaskListEntity(RecordFields("old", 1_000, 2_000, 2_000), 0, "Old"))
+        takenByVersion1(oldTask("old").let { it.copy(record = it.record.copy(deletedAt = 2_000)) })
+        val others = ids.filterNot(TaskRules::isId)
+        assertEquals("the first four are version 4 UUIDs", ids.drop(4), others)
+
+        assertEquals(others, database.lists().liveWithOtherIds().map { it.record.id })
+        assertEquals(others, database.tasks().liveWithOtherIds().map { it.record.id })
+    }
+
     @Test
     fun anUndoTheDatabaseRefusesLeavesTheEntriesAsTheyWere() = runBlocking {
         val pills = add(due = Due(MONDAY, PILLS, 540))
@@ -955,6 +1092,18 @@ class TasksRepositoryTest {
     private companion object {
         /** The file of the database of the test that needs two connections. */
         const val FILE_DATABASE = "tasks-test.db"
+
+        /** A version 1 UUID, as a backup that Tasks did not make may hold. */
+        const val VERSION_1_ID = "0f8fad5b-d9cb-169f-a165-70867728950e"
+
+        /** A version 4 UUID with the variant bits of another variant. */
+        const val OTHER_VARIANT_ID = "0f8fad5b-d9cb-469f-7165-70867728950e"
+
+        /** A version 4 UUID in upper case. */
+        const val UPPER_CASE_ID = "0F8FAD5B-D9CB-469F-A165-70867728950E"
+
+        /** Monday as the days since 1970 that the table stores. */
+        val MONDAY_DAY: Int = MONDAY.toEpochDay().toInt()
     }
 }
 
