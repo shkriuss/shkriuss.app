@@ -177,7 +177,12 @@ class AppLockGateTest {
         compose.onNodeWithText("Tap").performClick()
 
         leaveAndComeBack()
-        answerTheLockScreen(PromptOutcome.SUCCEEDED)
+        assertNotNull("the prompt holds the key of the app lock", waitForThePrompt().step)
+
+        // Android's own prompt answers, through the call with the key, as in an app.
+        waitFor("Android shows the system prompt") { ShadowBiometricPrompt.getCurrentPrompt() != null }
+        compose.runOnUiThread { ShadowBiometricPrompt.authenticateCurrentSessionSuccessfully() }
+        waitForTheLockScreenToGo()
 
         compose.onNodeWithText("A secret record, tapped 2 times").assertExists()
         assertFalse(app.crypto.appLock.isLocked())

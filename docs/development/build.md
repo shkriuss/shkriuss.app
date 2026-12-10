@@ -581,8 +581,9 @@ second build must write the same mapping file, or the release stops. See
   - `AppLockGateTest` draws a screen in `AppLockGate`, with real drawing
     (`GraphicsMode.NATIVE`), so that it can count the frames of the
     screen while the app is locked. It delivers a picker's result with
-    Robolectric while the app is locked, and answers the system prompt
-    with no key through Robolectric's `ShadowBiometricPrompt`. `AppLockGateWithoutAWatcherTest`
+    Robolectric while the app is locked, and answers the system prompt,
+    with the key and with no key, through Robolectric's
+    `ShadowBiometricPrompt`. `AppLockGateWithoutAWatcherTest`
     uses an app class that never starts its watcher.
   - `AppLockViewModelsTest` runs the lock screen, the app lock screen and
     turning the app lock on through their ViewModels, with real keys, as
