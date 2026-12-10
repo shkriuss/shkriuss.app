@@ -270,6 +270,18 @@ class WaterBackupContentTest {
     }
 
     @Test
+    fun aRecordWhoseOwnIdIsNotAVersion4UuidStopsTheRestore() {
+        // A version 1 UUID, one with the variant bits of another variant, and one in upper case.
+        listOf("0f8fad5b-d9cb-169f-a165-70867728950e", "0f8fad5b-d9cb-469f-7165-70867728950e", "0F8FAD5B-D9CB-469F-A165-70867728950E")
+            .map { RecordFields(it, 1_000, 1_001, null) }
+            .forEach { notV4 ->
+                assertRefused(listOf(WaterBackupCodec.encode(IntakeEntity(notV4, 0, 250, THE_DAY.asWaterDay(), 600))))
+                assertRefused(listOf(WaterBackupCodec.encode(GoalEntity(notV4, 0, 2_000, THE_DAY.asWaterDay()))))
+                assertRefused(listOf(WaterBackupCodec.encode(SettingsEntity(notV4, 0, 0, 150, 250, 500, false, 60, 480, 1_320))))
+            }
+    }
+
+    @Test
     fun aDrinkWithTheLastTimeARecordCanHoldStaysDeletedWhenTheSameBackupIsRestoredAgain() = runBlocking {
         val last = RecordFields(TestIdSource.idNumber(101), createdAt = 1_000, updatedAt = RecordTimes.LAST_MILLIS, deletedAt = null)
         val backup = listOf(WaterBackupCodec.encode(IntakeEntity(last, 0, 250, THE_DAY.asWaterDay(), 600)))

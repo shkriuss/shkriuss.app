@@ -468,5 +468,7 @@ class RemindersSyncContentTest {
         assertNull("another type", phone.content.read(1, BackupRecord("task", fields, reminder(1, 540).content)))
         assertNull("another length", phone.content.read(1, BackupRecord("reminder", fields, ByteArray(11))))
         assertNull("a time no record holds", phone.content.read(1, BackupRecord("reminder", fields.copy(updatedAt = -1), reminder(1, 540).content)))
+        val version1 = fields.copy(id = "0f8fad5b-d9cb-169f-a165-70867728950e")
+        assertNull("an ID that is not a version 4 UUID", phone.content.read(1, BackupRecord("reminder", version1, reminder(1, 540).content)))
     }
 }

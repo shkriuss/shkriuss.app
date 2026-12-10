@@ -7,6 +7,9 @@ year. Its specification is
 
 ## Unreleased
 
+- A backup or a synced change with a reminder whose ID is not of the
+  form Reminders makes is now refused, as any record Reminders cannot
+  read. Before, such a reminder was taken.
 - The check of a backup, right after it is written and before a
   restore, now also reads what each record holds. A backup with
   something this version of Reminders cannot read is found then: "This
