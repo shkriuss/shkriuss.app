@@ -22,7 +22,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Filter
 import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowBiometricPrompt
 
@@ -69,8 +69,10 @@ internal class QueuedDispatcher : CoroutineDispatcher() {
 
 /**
  * Robolectric's system prompt that also keeps the key the app gave it, so
- * that a test can check that Android's prompt gets the key of the step. A
- * test names it in its `@Config(shadows = …)`.
+ * that a test can check that Android's prompt gets the key of the step. As
+ * in Robolectric's own shadow, Android's `authenticate` runs first, with its
+ * checks of the call, and only then is the key kept. A test names it in its
+ * `@Config(shadows = …)`.
  */
 @Implements(BiometricPrompt::class)
 class KeyRecordingBiometricPrompt : ShadowBiometricPrompt() {
@@ -78,7 +80,7 @@ class KeyRecordingBiometricPrompt : ShadowBiometricPrompt() {
     var cryptoObject: BiometricPrompt.CryptoObject? = null
         private set
 
-    @Implementation
+    @Filter(order = Filter.Order.AFTER)
     override fun authenticate(
         cancel: CancellationSignal,
         executor: Executor,
@@ -88,7 +90,7 @@ class KeyRecordingBiometricPrompt : ShadowBiometricPrompt() {
         super.authenticate(cancel, executor, callback)
     }
 
-    @Implementation
+    @Filter(order = Filter.Order.AFTER)
     override fun authenticate(
         crypto: BiometricPrompt.CryptoObject,
         cancel: CancellationSignal,
