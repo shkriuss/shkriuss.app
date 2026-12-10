@@ -491,8 +491,8 @@ of that code's tries each time it is sent. After a stop, Sync sends
 neither call again on its own: at `stage` 2 the next start asks `heads`
 instead of sending `enrol`, and `enrol-code` goes only at a press in the
 dialogs of [Devices](#devices), point 3: **Show the code**, **New code**
-or **Try again**. Every other step, Sync does again after a stop, as the
-table says.
+or **Try again**. For every other step, the table says what Sync does
+after a stop.
 
 | Action | Writes, in order | If Sync stops in between |
 |---|---|---|
