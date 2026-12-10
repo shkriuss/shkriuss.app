@@ -152,5 +152,7 @@ class WaterSyncContentTest {
         assertNull("another type", phone.content.read(1, BackupRecord("cup", fields, ByteArray(12))))
         assertNull("another length", phone.content.read(1, BackupRecord("intake", fields, ByteArray(11))))
         assertNull("a time no record holds", phone.content.read(1, BackupRecord("intake", fields.copy(updatedAt = -1), drink(250).content)))
+        val version1 = fields.copy(id = "0f8fad5b-d9cb-169f-a165-70867728950e")
+        assertNull("an ID that is not a version 4 UUID", phone.content.read(1, BackupRecord("intake", version1, drink(250).content)))
     }
 }

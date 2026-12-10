@@ -112,9 +112,10 @@ internal class WaterBackupChecks(dataVersion: Int) : BackupChecker {
 /**
  * Thrown by [WaterBackupContent.restore], and by the check of a backup
  * through [WaterBackupChecks], when a backup holds something this
- * version of Water cannot read: another record type, a content of another
- * length, a value or a record time outside its limits, a record ID that
- * is there twice in one type, or a file. It is the third failure of
+ * version of Water cannot read: another record type, a record ID that is
+ * not a version 4 UUID, a content of another length, a value or a record
+ * time outside its limits, a record ID that is there twice in one type,
+ * or a file. It is the third failure of
  * docs/architecture/backup-format.md, "The answers". The message names
  * what was wrong, never what a record holds.
  */
@@ -170,8 +171,8 @@ object WaterBackupCodec {
      * The row a backup record holds, with the record fields of the backup
      * and change number 0, which `takeFromBackup` replaces. Throws
      * [UnreadableBackupException] for another type, another length, a
-     * value outside its limits, or a `createdAt`, `updatedAt` or
-     * `deletedAt` that no record can hold.
+     * value outside its limits, a `createdAt`, `updatedAt` or `deletedAt`
+     * that no record can hold, or an ID that is not a version 4 UUID.
      */
     fun decode(record: BackupRecord): Record<*> {
         val row = when (record.type) {
@@ -181,8 +182,16 @@ object WaterBackupCodec {
             else -> throw UnreadableBackupException("a record of the type ${record.type}")
         }
         within(record.fields.timesAreWithinLimits, record.type, "createdAt, updatedAt or deletedAt")
+        if (!isId(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
         return row
     }
+
+    /**
+     * True if [id] is 36 characters, lower case, a version 4 UUID, as the
+     * `id` of every record is (docs/architecture/data.md, "Record
+     * fields"). `takeFromBackup` does not check it.
+     */
+    private fun isId(id: String): Boolean = UUID_V4.matches(id)
 
     private fun contentOf(record: BackupRecord, length: Int): ByteBuffer {
         if (record.content.size != length) {
@@ -235,4 +244,7 @@ object WaterBackupCodec {
 
     /** `takeFromBackup` ignores the change number that comes with a record. */
     private const val NO_CHANGE_NUMBER = 0L
+
+    /** A version 4 UUID in its 36-character lower-case form, as `IdSource.RandomUuid` makes them. */
+    private val UUID_V4 = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 }

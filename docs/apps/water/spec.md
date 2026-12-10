@@ -1173,8 +1173,10 @@ so that nothing changes, when it meets:
 3. a value outside its limits in the tables above, a day among them,
 4. a `createdAt`, `updatedAt` or `deletedAt` that no record can hold
    ([data.md](../../architecture/data.md#record-fields)),
-5. a second record with the same ID in one type,
-6. a File entry. Water has no files.
+5. a record ID that is not a version 4 UUID, which `takeFromBackup`
+   does not check,
+6. a second record with the same ID in one type,
+7. a File entry. Water has no files.
 
 This is the third failure of
 [backup-format.md](../../architecture/backup-format.md#the-answers): "the
@@ -1656,3 +1658,10 @@ What is left, with what decides it.
     could bring one in, and one of the two would not sync
     ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
     question 13).
+11. **A record stored with an ID that is not a version 4 UUID.** Kept as
+    a known limit by the owner. Water makes no such ID, but Water 1.0.2
+    and older take one from a backup made with the user's own keys.
+    While a phone holds such a record, deleted or not, each backup it
+    makes says "This backup cannot be used", a backup that holds the
+    record cannot be restored, and other devices skip the record in sync
+    ([Reading data version 1](#reading-data-version-1), point 5).

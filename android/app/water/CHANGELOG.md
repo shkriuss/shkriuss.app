@@ -7,6 +7,9 @@ get reminders during the hours you choose. Its specification is
 
 ## Unreleased
 
+- A backup or a synced change with a record whose ID is not of the form
+  Water makes is now refused, as any record Water cannot read. Before,
+  such a record was taken.
 - The check of a backup, right after it is written and before a
   restore, now also reads what each record holds. A backup with
   something this version of Water cannot read is found then: "This

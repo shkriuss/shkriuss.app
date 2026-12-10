@@ -487,7 +487,9 @@ and Fri at 18:30 from 2026-11-16:
    length other than 12 + n, a title that is not UTF-8 or breaks the
    limits of [the table](#table-reminder), a `day` outside 0 to
    2932896, any other value outside its limits, days for a repeat other
-   than every week, an ID that is there twice, or a File entry.
+   than every week, a record ID that is not a version 4 UUID, which
+   `takeFromBackup` does not check, an ID that is there twice, or a File
+   entry.
 3. After a restore, each reminder it took counts from that moment: its
    snooze ends and its notification goes. `notify.sync()` follows in the
    same step, as in [Water](../water/spec.md#after-a-restore).
@@ -734,3 +736,11 @@ Choices this page made without a decision by the owner on that point.
 5. **Many missed reminders at once.** Android caps how many
    notifications one app shows. Whether some are lost after a long time
    off is not checked.
+6. **A reminder stored with an ID that is not a version 4 UUID.** Kept
+   as a known limit by the owner, as
+   [Water's open item 11](../water/spec.md#open). Reminders 1.0.1 and
+   older take one from a backup made with the user's own keys. While a
+   phone holds it, deleted or not, each backup it makes says "This
+   backup cannot be used", a backup that holds it cannot be restored,
+   and other devices skip it in sync
+   ([Backup contents](#backup-contents), point 2).

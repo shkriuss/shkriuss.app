@@ -120,10 +120,10 @@ internal class RemindersBackupChecks(dataVersion: Int) : BackupChecker {
 /**
  * Thrown by [RemindersBackupContent.restore], and by the check of a backup
  * through [RemindersBackupChecks], when a backup holds something this
- * version of Reminders cannot read: another record type, a content of
- * another length, a title that is not UTF-8 or breaks its limits, a value
- * or a record time outside its limits, a record ID that is there twice,
- * or a file. It is the third failure of
+ * version of Reminders cannot read: another record type, a record ID
+ * that is not a version 4 UUID, a content of another length, a title that
+ * is not UTF-8 or breaks its limits, a value or a record time outside its
+ * limits, a record ID that is there twice, or a file. It is the third failure of
  * docs/architecture/backup-format.md, "The answers". The message names
  * what was wrong, never what a record holds.
  */
@@ -167,13 +167,14 @@ object RemindersBackupCodec {
     /**
      * The row a backup record holds, with the record fields of the backup
      * and change number 0, which `takeFromBackup` replaces. Throws
-     * [UnreadableBackupException] for another type, another length, a
-     * title or a value outside its limits, days for a repeat other than
-     * every week, or a `createdAt`, `updatedAt` or `deletedAt` that no
-     * record can hold.
+     * [UnreadableBackupException] for another type, an ID that is not a
+     * version 4 UUID, another length, a title or a value outside its
+     * limits, days for a repeat other than every week, or a `createdAt`,
+     * `updatedAt` or `deletedAt` that no record can hold.
      */
     fun decode(record: BackupRecord): ReminderEntity {
         if (record.type != ReminderEntity.TABLE) throw UnreadableBackupException("a record of the type ${record.type}")
+        if (!isId(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
         val content = ByteBuffer.wrap(record.content)
         if (record.content.size < FIXED_LENGTH) throw lengthProblem(record.content.size)
         val repeat = content.get().toInt() and BYTE_MASK
@@ -212,6 +213,13 @@ object RemindersBackupCodec {
         null
     }
 
+    /**
+     * True if [id] is 36 characters, lower case, a version 4 UUID, as the
+     * `id` of every record is (docs/architecture/data.md, "Record
+     * fields"). `takeFromBackup` does not check it.
+     */
+    private fun isId(id: String): Boolean = UUID_V4.matches(id)
+
     private fun lengthProblem(size: Int) = UnreadableBackupException("a reminder record of $size bytes, not 12 and its title")
 
     private fun within(ok: Boolean, column: String) {
@@ -223,4 +231,7 @@ object RemindersBackupCodec {
 
     /** `takeFromBackup` ignores the change number that comes with a record. */
     private const val NO_CHANGE_NUMBER = 0L
+
+    /** A version 4 UUID in its 36-character lower-case form, as `IdSource.RandomUuid` makes them. */
+    private val UUID_V4 = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 }
