@@ -484,8 +484,14 @@ bound ([`info`](../../architecture/sync-protocol.md#info)).
 
 Sync writes to its preferences file, the Keystore, its keyset file, the
 server and the data apps. The server and the data apps take every call
-twice without harm ([rule 7](../../architecture/sync-protocol.md#rules)),
-so after a stop Sync does the step again.
+twice without harm, but for the two exceptions of
+[rule 7](../../architecture/sync-protocol.md#rules): a new device code
+voids the one before, and an `enrol` with a wrong device code costs one
+of that code's tries each time it is sent. After a stop, Sync sends
+neither call again on its own: at `stage` 2 the next start asks `heads`
+instead of sending `enrol`, and `enrol-code` goes only at a press of
+**Show the code** or **New code**. So after a stop Sync does the step
+again.
 
 | Action | Writes, in order | If Sync stops in between |
 |---|---|---|
