@@ -896,8 +896,9 @@ something is down.
    or asks for in one page, down to one record, and tries again. It
    grows again after a day.
 3. Anything else: the next periodic run tries again. After three
-   failed runs in a row, the Sync app tries only every 4 hours until
-   one works. The user can always ask for a run.
+   failed runs in a row, the Sync app tries only every 4 hours, until
+   any request to the server passes, also one outside a run, such as a
+   read of the list of devices. The user can always ask for a run.
 
 The Sync app takes HTTP status 429, Cloudflare's answer for the day's
 requests of the free plan, as the first, and 503, its answer for a
