@@ -279,7 +279,8 @@ for every app:
    exception: Tasks leaves out a deleted record whose own ID is not a
    version 4 UUID. Only the restore of Tasks 1.0.0 takes such a record,
    and no later version does
-   ([Tasks' spec](../apps/tasks/spec.md#backup-contents), point 5).
+   ([Tasks' spec](../apps/tasks/spec.md#backup-contents), point 5;
+   [ADR 0047](../adr/0047-tasks-leaves-out-a-deleted-record-with-another-kind-of-id.md)).
 2. For each record: its type name, its four fields and its content.
 3. A file's record holds the wrapped file key in its content, exactly as
    it is in the row.

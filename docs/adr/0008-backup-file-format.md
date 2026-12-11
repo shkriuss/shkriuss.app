@@ -1,6 +1,8 @@
 # 0008 Backup file format
 
-- Status: Accepted
+- Status: Accepted. Point 18 narrowed by
+  [0047](0047-tasks-leaves-out-a-deleted-record-with-another-kind-of-id.md):
+  Tasks leaves one kind of deleted record out of its backups.
 - Date: 2026-11-10
 - Source: [plan](../plan/PLAN.md) sections 2 (decisions 3 and 12), 5 and 6,
   and the owner's review of
