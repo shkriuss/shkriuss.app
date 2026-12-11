@@ -11,10 +11,12 @@
     { "path": "reminders/index.html", "source": "docs/user/reminders-app.md", "nav": "Reminders" },
     { "path": "tasks/index.html", "source": "docs/user/tasks.md", "nav": "Tasks" },
     { "path": "notes/index.html", "source": "docs/user/notes.md", "nav": "Notes" },
+    { "path": "sync/index.html", "source": "docs/user/sync.md", "nav": "Sync" },
     { "path": "recovery-key/index.html", "source": "docs/user/recovery-key.md" },
     { "path": "app-lock/index.html", "source": "docs/user/app-lock.md" },
     { "path": "backup/index.html", "source": "docs/user/backup.md" },
     { "path": "notifications/index.html", "source": "docs/user/reminders.md" },
+    { "path": "self-hosting/index.html", "source": "docs/self-hosting/guide.md" },
     { "path": "404.html", "source": "site/404.md" }
   ],
   "links": [

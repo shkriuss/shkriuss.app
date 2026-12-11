@@ -10,8 +10,6 @@ suite with network access.
 
 ## Install it
 
-Sync is not released yet. Once it is:
-
 1. Install it with Obtainium, as [Install with Obtainium](install.md)
    says. In **Filter release titles by regular expression**, type
    `^sync-v`.
@@ -324,7 +322,7 @@ To delete it:
 
 ## Known problems
 
-Sync is not released yet. It has these known problems and limits.
+Version 1.0.0 has these known problems and limits.
 
 Not known yet:
 

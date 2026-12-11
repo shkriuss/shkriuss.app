@@ -17,7 +17,7 @@ does not. It ends with the OWASP MASVS controls and every open question.
   fourth. The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
-  and is not released. Water, Reminders, Tasks and Notes sync, each
+  and released. Water, Reminders, Tasks and Notes sync, each
   with the courier provider; their next releases bring it. The handover between
   apps is built. What each app stores is in the
   [data inventory](data-inventory.md).
@@ -105,7 +105,7 @@ same: "Whoever has the words can read your backups and your synced data"
 3. For sync, each device gets a signing key that cannot leave it, in
    the Sync app ([crypto-design.md](crypto-design.md#sync-keys)).
    `core/crypto` makes it, and the Sync app signs each request with it
-   (`android/feature/sync`). The Sync app is not released yet.
+   (`android/feature/sync`).
 
 ### The signing key
 
@@ -457,7 +457,7 @@ What does not:
 2. A user who installs from somewhere else and skips the check with
    AppVerifier.
 
-Decided, and built in the Sync app, which is not released yet: it uses
+Decided, and built in the Sync app: it uses
 HTTPS only, trusts only the certificate authorities built into Android,
 follows no redirect, and does not pin the server. Everything it sends is sealed and every request is signed, so a
 false certificate gives an attacker what the server has, and no more
@@ -1404,7 +1404,7 @@ Status: **Partly met.**
 **MASVS-NETWORK-1: The app secures all network traffic according to the
 current best practices.**
 Status: **Does not apply to data apps. Decided and built for the Sync
-app, which is not released.**
+app.**
 
 - Data apps have no network permission
   ([ADR 0005](../adr/0005-no-network-permission-in-data-apps.md)). They

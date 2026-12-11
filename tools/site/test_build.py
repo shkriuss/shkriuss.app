@@ -541,6 +541,19 @@ class RealSiteTest(unittest.TestCase):
         self.assertIn('href="/notes/', files["backup/index.html"].decode())
         self.assertIn("app.shkriuss.notes", files["verify/index.html"].decode())
 
+    def test_the_guides_of_sync_are_on_the_site(self):
+        config = json.loads((build.ROOT / build.CONFIG).read_text(encoding="utf-8"))
+        files = build.Site(build.ROOT, config).build()
+        sync = files["sync/index.html"].decode()
+        hosting = files["self-hosting/index.html"].decode()
+        for name in ("self-hosting", "recovery-key", "privacy"):
+            with self.subTest(name=name):
+                self.assertIn(f"{name}/index.html", files)
+                self.assertIn(f'href="/{name}/', sync)
+        self.assertIn('href="/sync/', hosting)
+        self.assertIn('href="/sync/"', files["apps/index.html"].decode())
+        self.assertIn('href="/sync/', files["water/index.html"].decode())
+
 
 if __name__ == "__main__":
     unittest.main()

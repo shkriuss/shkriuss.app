@@ -8,7 +8,13 @@ specification is [docs/apps/sync/spec.md](../../../docs/apps/sync/spec.md).
 
 ## Unreleased
 
-Not released yet.
+## 1.0.0 (2026-12-11)
+
+Released as `sync-v1.0.0`.
+
+The first release of Sync. How to use it:
+[Sync](../../../docs/user/sync.md). How to run its server:
+[the self-hosting guide](../../../docs/self-hosting/guide.md).
 
 - Sync's screens:
   - the join steps, before this phone has joined: the server's address,
