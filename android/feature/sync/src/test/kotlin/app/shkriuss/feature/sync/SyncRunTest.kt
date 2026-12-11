@@ -392,6 +392,21 @@ class SyncRunTest {
     }
 
     @Test
+    fun aRunThatFailsAfterARequestPassedStillCountsAsAFailedRun() {
+        joined()
+        run()
+        // Each run is the first of a new day, so `info` passes; then `heads` gets no answer.
+        repeat(3) {
+            clock.advanceBy(SyncRun.DAY_MILLIS)
+            server.answerNext("/v1/heads", HttpResult.NoAnswer)
+            assertEquals(RunEnd.ENDED, run())
+        }
+        assertEquals(3, store.now().failedRuns)
+        assertNotNull("the 4-hour wait starts", store.now().retryAt)
+        assertEquals(SyncProblem.CANNOT_REACH, problemOf(store.now(), clock.nowMillis))
+    }
+
+    @Test
     fun aRunGoesAgainOnceTheFourHourWaitIsOver() {
         joined()
         run()

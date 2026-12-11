@@ -15,7 +15,8 @@ import java.text.Collator
  * device this phone knows was removed and that is in again is removed
  * again, which means the server was put back. A device whose removal the
  * server never confirmed (`removing`) is removed again too, with no
- * put-back: its request may never have arrived. Devices the list shows as
+ * put-back: its request may never have arrived. So is one the list does
+ * not name, which the server answers `00` too. Devices the list shows as
  * removed join the IDs this phone remembers, up to 10,000 with the ones
  * still being removed.
  */
@@ -49,24 +50,25 @@ internal class DeviceList(private val store: SyncStateStore, private val server:
         // read before it no longer counts (putBackSeen); the write below sets `devicesAt` again.
         if (inAgain.isNotEmpty()) store.update { if (it.isJoinedWith(session)) it.copy(putBack = true, devicesAt = null) else it }
         var latest = revision ?: state.revision
-        (inAgain + stillIn).forEach {
+        // A waiting removal of a device the list does not name: the server may be put back to before that device joined.
+        // It is sent too, and its `00` keeps the ID, so a later copy of the server that holds the device is a put-back.
+        val notNamed = state.removing.filter { id -> devices.none { it.id.hex == id } }.mapNotNull(SyncId::ofHex)
+        ((inAgain + stillIn).map { it.id } + notNamed).forEach {
             beforeRequest()
             // The highest revision of these removals: one put back between two of them is still found at the next `heads`.
-            latest = maxOf(latest, SyncRun.valueOf(server.removeDevice(session, it.id)))
+            latest = maxOf(latest, SyncRun.valueOf(server.removeDevice(session, it)))
             passed(session)
         }
-        // Each removal above was answered `00`: the server confirmed it.
-        val newlyRemoved = (devices.filter { it.removed && it.id.hex != thisPhone } + stillIn).map { it.id.hex }
-        // A waiting removal of a device the list does not name has nothing left to remove.
-        val notNamed = state.removing.filter { id -> devices.none { it.id.hex == id } }.toSet()
-        if ((state.removed + newlyRemoved + (state.removing - notNamed)).size > SyncState.MOST_REMOVED) throw EndRun(Reason.Fault)
+        // Each removal above was answered `00`: the server confirmed it. So every waiting removal the list read is here.
+        val newlyRemoved = (devices.filter { it.removed && it.id.hex != thisPhone } + stillIn).map { it.id.hex } + notNamed.map { it.hex }
+        if ((state.removed + newlyRemoved).size > SyncState.MOST_REMOVED) throw EndRun(Reason.Fault)
         var full = false
         val at = clock.nowMillis()
         var wrote = false
         store.update {
             // From the state as it is now: an ID that Remove added meanwhile stays, and counts against the limit too.
             val removed = it.removed + newlyRemoved
-            val removing = it.removing - removed - notNamed
+            val removing = it.removing - removed
             when {
                 !it.isJoinedWith(session) -> it
                 removed.size + removing.size > SyncState.MOST_REMOVED -> it.also { full = true }
@@ -206,8 +208,8 @@ class SyncDevices(
                 val revision = SyncRun.valueOf(server.removeDevice(session, id))
                 store.update {
                     if (it.isJoinedWith(session)) {
-                        // Only while it still waits: a list meanwhile confirmed it, or dropped it as a device the server
-                        // does not name, and the IDs that Sync keeps stay within their limit.
+                        // Only while it still waits: a list may have confirmed it meanwhile. Whatever else took it out,
+                        // the IDs that Sync keeps stay within their limit.
                         val removed = if (id.hex in it.removing) it.removed + id.hex else it.removed
                         it.copy(removed = removed, removing = it.removing - id.hex, revision = keptRevision(it, revision))
                     } else {
@@ -376,7 +378,7 @@ class SyncDevices(
         } catch (end: EndRun) {
             if (end.reason == Reason.Unreachable) return DeviceAnswer.Unreachable
             try {
-                problems.write(end.reason, countsAsFailedRun = false, session = session)
+                problems.write(end.reason, failedRunsBefore = null, session = session)
             } catch (_: CouldNotSaveException) {
                 // Apps shows the problem at the next request.
             }

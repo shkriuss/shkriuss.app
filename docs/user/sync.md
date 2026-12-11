@@ -257,7 +257,7 @@ Apps.
 | "Sync has a fault: the server refused a request." | Tap **Try again**. If it stays, update your server and Sync. |
 | "The server's limit for today is used. Sync goes on at 04:00." | Nothing. The time is midnight UTC, in your phone's time ([The limits](../self-hosting/guide.md#the-limits)). |
 | "The server is full. Changes wait on this phone. The self-hosting guide says what to do." | See [When the server is full](../self-hosting/guide.md#when-the-server-is-full). |
-| "Could not reach the server since 14:05. Sync tries every 4 hours." | Check that the phone is online and that your server works. **Try again** tries at once. The line goes as soon as a request reaches the server. |
+| "Could not reach the server since 14:05. Sync tries every 4 hours." | Check that the phone is online and that your server works. **Try again** tries at once. The line goes as soon as a request reaches the server, but a run that then fails still counts. |
 | "The server was put back to an earlier time. Check the list of devices." | Someone put your server's database back to an earlier day. Tap **Devices**, and remove any device that should not be there. |
 
 Nothing is lost while sync stops. The changes wait in your apps.

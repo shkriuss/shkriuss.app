@@ -337,7 +337,7 @@ The device line on Apps shows the first that applies, as the protocol's
 | A fault (`04` twice, an answer that breaks its layout or a limit, except `info`'s three limits, or more removed devices than Sync keeps). `fault` is set. | "Sync has a fault: the server refused a request." | **Try again** | A request passes, which clears `fault`. The next run tries. |
 | The day's limit (`07 02`, or Cloudflare's) | "The server's limit for today is used. Sync goes on at 04:00." | | 00:00 UTC |
 | Full (`08`) | "The server is full. Changes wait on this phone. The self-hosting guide says what to do." | **Try again** | A batch is stored. Fetching goes on. Sending is tried once a day, and on **Try again**, **Sync now** and **Compare**. |
-| Three failed runs in a row | "Could not reach the server since 14:05. Sync tries every 4 hours.", or with no sync yet "Could not reach the server. Sync tries every 4 hours." | **Try again** | A request passes, in a run or on Devices, which also ends the 4-hour wait |
+| Three failed runs in a row | "Could not reach the server since 14:05. Sync tries every 4 hours.", or with no sync yet "Could not reach the server. Sync tries every 4 hours." | **Try again** | A request passes, in a run or on Devices, which also ends the 4-hour wait. A run that then fails still counts, from the count it started with. |
 | Put back ([`heads`](../../architecture/sync-protocol.md#heads), point 5) | "The server was put back to an earlier time. Check the list of devices." | **Devices** | Devices shows a list read after the put-back was found |
 
 1. Another epoch (`0B`) is no problem: every data app compares
@@ -426,7 +426,7 @@ fixes what a run does, in which order. Here is the rest.
 | `setupCode` | The setup code of this join | 26 characters of the code alphabet. From join step 5 until the join ends or is cancelled. |
 | `deleteSetupCode` | The addresses of the servers whose Workers hold a setup code this phone showed, each until its **Done** | 0 to 8 addresses, each as `address` and each once. One is added when a setup code first shows for it. Neither a value of the join nor of the server: a cancel, the one-day rule, another server, Leave and Join again leave them. With 8 waiting, step 5 makes no code: "Delete the setup codes that Sync lists first." |
 | `removed` | IDs of devices the server answered or listed as removed | 0 to 10,000 IDs, each once, never this phone's. None is ever dropped. |
-| `removing` | IDs of devices this phone removed whose removal the server has not confirmed | Each once, never this phone's, never also in `removed`. With `removed`, at most 10,000. An ID moves to `removed` at the `00` of its removal, or when a list shows it removed. It goes when a list no longer names it. |
+| `removing` | IDs of devices this phone removed whose removal the server has not confirmed | Each once, never this phone's, never also in `removed`. With `removed`, at most 10,000. An ID moves to `removed` at the `00` of its removal, or when a list shows it removed. A list that does not name it sends its removal again, and that `00` moves it to `removed` too, as the server answers so for a device it does not know. |
 | `filesOnMobile` | The setting | True or false. False at first. |
 | `head.<app>`, `known.<app>`, `good.<app>` | The app's cursor and Known when a run last served it, and when a run last ended well | `<app>` an app name. 0 to 9,223,372,036,854,775,807. A time. |
 | `on.<app>`, `work.<app>`, `poked.<app>` | Its last `status`: sync on, work to do. A poke waits. | True or false |
@@ -523,7 +523,7 @@ after a stop.
 | Leave | The list of devices, with its writes; `devices/remove` of this phone; `stage` 0 and the server's values gone; then the keys | Before `stage` 0, the next request gets `03`. After it, the next start deletes the keys that no state names. |
 | Close | `closing`; `account/delete`; `stage` 4, `stop` 3; the dialog of a close; `closing` gone at **OK** | At `stage` 3 with `closing` set, the next start sends `account/delete` again, also when that start, or **Try again**, ends a version stop. Its `00`, or a `06` to it or to the next request, ends the close, and the dialog shows until **OK**. |
 | A run, for one app | `poked` cleared; the protocol's steps; `head`, `known`, `good`, `on`, `work` of the app; at the end of a run that worked, `syncedAt` | The next run serves it again. |
-| The list of devices | `putBack`, and `devicesAt` gone, when an ID of `removed` is in again; `devices/remove` for each, and for each ID of `removing` that is in; `removed`, `removing`, `revision`, `devicesAt` | The next read does it again. The put-back line stays, also when the answer to a removal was lost. |
+| The list of devices | `putBack`, and `devicesAt` gone, when an ID of `removed` is in again; `devices/remove` for each, and for each ID of `removing` that is in or that the list does not name; `removed`, `removing`, `revision`, `devicesAt` | The next read does it again. The put-back line stays, also when the answer to a removal was lost. |
 
 ### A write fails
 

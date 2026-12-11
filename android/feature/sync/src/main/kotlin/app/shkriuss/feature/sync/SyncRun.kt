@@ -160,7 +160,8 @@ class SyncRun(
      */
     private fun ended(reason: Reason, session: Session?, joined: SyncState) {
         try {
-            problems.write(reason, countsAsFailedRun = true, session = session, onlyIf = { it.isSameDeviceAs(joined) })
+            // From the count the run started with: a request that passed before the failure does not make it the first.
+            problems.write(reason, failedRunsBefore = joined.failedRuns, session = session, onlyIf = { it.isSameDeviceAs(joined) })
         } catch (_: CouldNotSaveException) {
             // The next run meets the same answer.
         }

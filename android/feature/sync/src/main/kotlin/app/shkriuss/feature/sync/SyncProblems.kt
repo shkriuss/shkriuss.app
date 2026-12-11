@@ -149,8 +149,14 @@ class ProblemWriter(private val store: SyncStateStore, private val keys: SyncKey
         }
     }
 
-    /** Writes what [reason] says. [countsAsFailedRun] is true in a run, where a server that cannot be reached counts. */
-    internal fun write(reason: Reason, countsAsFailedRun: Boolean, session: Session?, onlyIf: (SyncState) -> Boolean = { true }) {
+    /**
+     * Writes what [reason] says. [failedRunsBefore] is the count of failed
+     * runs that a run started with: a server that cannot be reached adds
+     * one to it, also when a request of the run passed and cleared the
+     * line meanwhile (spec, Problems). Null outside a run, where it does
+     * not count.
+     */
+    internal fun write(reason: Reason, failedRunsBefore: Int?, session: Session?, onlyIf: (SyncState) -> Boolean = { true }) {
         if (reason is Reason.Stopped) {
             stop(reason.stop, session, onlyIf)
             return
@@ -163,8 +169,8 @@ class ProblemWriter(private val store: SyncStateStore, private val keys: SyncKey
                 is Reason.ClockOff -> it.copy(clockOff = reason.serverTime - now)
                 Reason.Full -> it.copy(full = true, fullAt = now)
                 is Reason.Wait -> it.withDayWait(reason.kind, now)
-                Reason.Unreachable -> if (countsAsFailedRun) {
-                    val failed = minOf(it.failedRuns + 1, SyncState.MOST_FAILED_RUNS)
+                Reason.Unreachable -> if (failedRunsBefore != null) {
+                    val failed = minOf(failedRunsBefore + 1, SyncState.MOST_FAILED_RUNS)
                     it.copy(failedRuns = failed, retryAt = if (failed == SyncState.MOST_FAILED_RUNS) now + SyncRun.RETRY_WAIT_MILLIS else null)
                 } else {
                     it

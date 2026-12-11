@@ -141,8 +141,10 @@ Sync keeps none of your items. In its own storage, it keeps:
   each last synced and what stops sync.
 
 Android's backup is off for Sync too. **Leave the server** deletes what
-Sync keeps of the server, and its keys. Clearing Sync's storage, or
-uninstalling it, deletes everything ([Sync](sync.md#your-data)).
+Sync keeps of the server, and its keys. It keeps the setting, and the
+address of each server whose setup code you still have to delete.
+Clearing Sync's storage, or uninstalling it, deletes everything
+([Sync](sync.md#your-data)).
 
 ### Later apps
 
@@ -208,7 +210,7 @@ title.
   such as a reminder's title, offers the usual copy and paste: what you
   copy goes to the clipboard. Sync puts a setup code there only when you
   tap **Copy** ([Sync and your server](#sync-and-your-server), point 7).
-- The apps share nothing with other apps, with three exceptions, all
+- The apps share nothing with other apps, with five exceptions, all
   only for apps of the suite signed exactly like themselves. Any other
   app gets nothing.
   - An app of the suite that keeps your recovery key can give another
@@ -227,6 +229,11 @@ title.
     app, each locked with your recovery key, and takes locked records
     from it. Today Water, Reminders, Tasks and Notes can. Notes hands
     over its files too, still locked.
+  - The Sync app tells such an app whether this phone has joined a
+    server, when that app last synced, what stops sync, and whether
+    that app's files wait for a network that is not metered. While
+    **Files on mobile data** is off, that last point also tells it
+    whether the phone's network is metered now.
 - The apps write no logs of what you enter.
 
 ## Sync and your server

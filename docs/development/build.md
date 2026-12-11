@@ -1022,7 +1022,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 403 tests. They use real keys
+- `feature/sync` has 16 test classes with 406 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -1042,7 +1042,8 @@ second build must write the same mapping file, or the release stops. See
     limits, which reads `info` first, a stored time later than now, which
     counts as long ago, and waits too far ahead, which are over, three
     failed runs and the 4-hour wait, a run once it is over, and a request
-    that passes, also in a run that Android stops, which ends both, a
+    that passes, also in a run that Android stops, which ends both, but
+    not the count of a run that then fails, a
     removed phone, which deletes its device key and the name key, halving for CPU
     time, also on a file request, also when one record is the limit,
     eight times to take 256 file items down to one, but not for
@@ -1114,10 +1115,12 @@ second build must write the same mapping file, or the release stops. See
     that is not joined, a Remove with every removed ID that Sync keeps,
     confirmed or not, a removal that gets no answer, which waits apart
     from the confirmed ones and is no put-back, a removed device in
-    again, which is, a list that confirms a waiting removal or drops one
-    it does not name, a Remove confirmed while the list was on its way,
-    which is no put-back, a Remove whose ID a list dropped meanwhile,
-    which stays within the limit, a device request that ends the failed
+    again, which is, a list that confirms a waiting removal or sends
+    again one it does not name, also when that answer is lost, and a
+    later copy of the server that brings that device back, which is a
+    put-back, a Remove confirmed while the list was on its way,
+    which is no put-back, a Remove whose ID no longer waits when its
+    answer comes, which stays within the limit, a device request that ends the failed
     runs and their wait,
     a list that finds one removed device too many after a Remove
     meanwhile, also one that waits, a revision that a device action wrote while the list was
