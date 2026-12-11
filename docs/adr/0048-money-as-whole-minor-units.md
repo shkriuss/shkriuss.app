@@ -9,7 +9,8 @@
   whole minor units, never floating point; currencies; no network price
   data. The owner decided on 2026-12-11 that each entry of Budget has
   its own currency, and that nothing is converted. Claude proposed the
-  details with the specification.
+  details in
+  [pull request 201](https://github.com/shkriuss/shkriuss.app/pull/201).
 
 ## Context
 
