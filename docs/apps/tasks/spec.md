@@ -406,6 +406,7 @@ current minute.
 | **Done** on a notification twice, or on an old one | Not current: it only removes its own notification, never a newer one. |
 | **Done** after the task's reminder was turned off, or its time changed | Not current: the task's reminder number is not the one it carries. |
 | **Snooze 10 min** twice | As in Reminders: the snooze stays at its first end. |
+| **Done** or **Snooze 10 min** on the old task's notification, handled after the copy of a task under a new ID ([Backup contents](#backup-contents), point 5) | Not current: the old task is deleted. It only removes its notification. The copy is not ticked or snoozed. |
 | **Undo** after the records changed again | It acts only on the records of its own snackbar, and only on those whose `changeNumber` is still the one the action's write gave them. Every write gives a record a new one ([data.md](../../architecture/data.md#the-change-number)), also when `updatedAt` stays at its last value. A record changed since then, by an edit, a tick or a restore, stays as it is. |
 | A dialog's **Delete** twice | One delete. The dialog closes at the first. |
 | A tap on the notification of a deleted task | Today opens. |
@@ -745,6 +746,8 @@ For the records that Tasks 1.0.0 took, two more:
     shows late, once, and a running snooze ends with its notification,
     under the new ID. A notification already on screen still goes
     ([Reminders of a task](#reminders-of-a-task), the table of changes).
+    A **Done** or **Snooze 10 min** on it that Tasks handles after the
+    copy only removes it ([A press twice or late](#a-press-twice-or-late)).
 
 ## Assumptions
 

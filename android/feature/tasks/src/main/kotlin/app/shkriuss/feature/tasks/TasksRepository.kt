@@ -198,11 +198,14 @@ data class TaskEdit(
  * and the phone-only [book] (docs/apps/tasks/spec.md, "Stopped between
  * two writes"). The database comes first and is the truth; then the
  * entries; then [onChange], so that the notifications follow
- * (its notification goes, then `notify.sync()`). One exception: an action
+ * (its notification goes, then `notify.sync()`). Two exceptions. An action
  * that brings a task back to a reminder, **Undo** or opening a done task
  * again, writes the entries first, for the reminder number the task will
  * have. If Tasks stops before the database write, the task does not have
- * that number, so the entries count for nothing.
+ * that number, so the entries count for nothing. And the copy of records
+ * at a start ([copyRecordsWithOtherIds]) writes its copies' entries before
+ * its transaction ends. If Tasks stops before that end, no copy is stored,
+ * so those entries count for nothing, and the old tasks keep theirs.
  *
  * "Now" is the current minute of the moment the action was asked for: the
  * caller reads the clock once, before the write. The work on the book

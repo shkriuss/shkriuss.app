@@ -906,6 +906,30 @@ class TasksAlarmsTest {
         assertEquals(TaskEntry(numberOf(copy), mark = monday(9)), setup.entryOf(copy))
     }
 
+    @Test
+    fun aDoneOrSnoozeOnTheOldTasksNotificationThatTasksHandlesAfterTheCopyIsNotCurrent() {
+        pillsThatVersion1Took { number -> TaskEntry.countingFrom(number, monday(8)) }
+        setup.setClock(monday(8, 30))
+        setup.startTheApp()
+        setup.fireAt(monday(9))
+        val shown = setup.millisOf(monday(9))
+
+        // The press starts Tasks. `core/notify` takes it while the old
+        // notification is still on screen, and the copy at that start
+        // takes its turn on the lock first.
+        setup.setClock(monday(9, 5))
+        val copy = copyAtAStart()
+        val notifications = setup.app.notify.notifications
+        setup.alarms.onButton(ButtonPress(VERSION_1_ID, TasksAlarms.DONE, shown, numberOf(copy)), notifications)
+        setup.alarms.onButton(ButtonPress(VERSION_1_ID, TasksAlarms.SNOOZE, shown, TasksAlarms.SNOOZE_MINUTES.toLong()), notifications)
+
+        assertTrue("the copy is not ticked", setup.find(copy)?.isOpen == true)
+        assertEquals("the copy is still due on Monday", MONDAY, setup.find(copy)?.due?.day)
+        assertEquals("the copy is not snoozed", TaskEntry(numberOf(copy), mark = monday(9)), setup.entryOf(copy))
+        assertEquals("nothing shows", 0, setup.device.shownCount())
+        assertEquals("no alarm waits", emptyList<Long>(), setup.waiting())
+    }
+
     // The handler.
 
     @Test
