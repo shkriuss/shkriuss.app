@@ -849,7 +849,8 @@ class TasksRepositoryTest {
             assertTrue("a version 4 ID", TaskRules.isId(id))
             assertFalse("a new one", id in listOf(VERSION_1_ID, UPPER_CASE_ID, OTHER_VARIANT_ID))
         }
-        assertEquals("stamped as a new record", RecordFields(pills.record.id, clock.nowMillis, clock.nowMillis, null), pills.record)
+        assertEquals("a new ID and updatedAt, and the old task's createdAt", RecordFields(pills.record.id, 1_000, clock.nowMillis, null), pills.record)
+        assertEquals("the same for the list", RecordFields(home.id, 1_000, clock.nowMillis, null), listRow(home.id).record)
         listOf(UPPER_CASE_ID, OTHER_VARIANT_ID).forEach { assertNotNull("the old task is marked deleted", row(it).record.deletedAt) }
         assertEquals("the old task's entries go", TaskEntry(), book.storedOf(UPPER_CASE_ID))
         assertEquals("the copy takes the old task's mark", TaskEntry.countingFrom(pillsNumber, monday(8)), book.storedOf(pills.record.id))
@@ -870,6 +871,27 @@ class TasksRepositoryTest {
         assertEquals("a record with a version 4 ID stays as it was", dishesBefore, row(dishes.id))
         changeNumbersAreRight()
         assertEquals("a save into the copy works", home.id, repository.addTask(NewTask("Sweep", home.id, null))?.listId)
+    }
+
+    @Test
+    fun aCopyKeepsItsPlaceAmongTasksWithNoDueDayAndAmongListsOfOneName() = runBlocking {
+        val dishes = add("Dishes")
+        val newerHome = addList("Home")
+        // Both made before "Dishes" and the newer "Home", at 1_000.
+        takenByVersion1(row(dishes.id).copy(record = RecordFields(UPPER_CASE_ID, 1_000, 2_000, null), changeNumber = 0, title = "Pills"))
+        takenByVersion1(oldList(VERSION_1_ID))
+        clock.setTo(monday(12, 0, 30))
+
+        assertEquals(2, repository.copyRecordsWithOtherIds())
+
+        val pills = tasks().single { it.title == "Pills" }
+        val home = lists().single { it.id != newerHome.id }
+        assertEquals(
+            "the oldest first, among tasks with no due day",
+            listOf(pills.id, dishes.id),
+            TaskOrder.inList(tasks(), lists(), INBOX).open.map { it.task.id },
+        )
+        assertEquals("the oldest first, among lists of one name", listOf(home.id, newerHome.id), TaskOrder.byName(lists()).map { it.id })
     }
 
     @Test

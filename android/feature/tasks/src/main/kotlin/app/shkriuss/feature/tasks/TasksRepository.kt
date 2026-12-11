@@ -585,7 +585,9 @@ class TasksRepository(
      * it could take such a record from a backup that Tasks did not make.
      * No restore and no phone takes one now, so it made every backup fail
      * its check, and a save into such a list failed the limits of the
-     * table. A copy keeps all but its record fields. A record that breaks
+     * table. A copy has a new ID, `updatedAt` and change number, and keeps
+     * all the rest, `createdAt` too ([RecordWriter.createCopy]), so it
+     * keeps its place where a screen sorts by age. A record that breaks
      * a limit of this version is not copied, so that no start can fail on
      * it. No task names such a list: no version took a `listId` that is
      * not a version 4 UUID.
@@ -608,13 +610,11 @@ class TasksRepository(
         val copied = inTurn {
             database.withWriteTransaction<CopiedRecords> {
                 val newLists = lists.liveWithOtherIds().filter { TaskRules.isStored(it) }.map { old ->
-                    listWriter.markDeleted(old.record.id)
-                    listWriter.create { fields, number -> old.withRecord(fields, number) }
+                    checkNotNull(listWriter.createCopy(old.record.id)).also { listWriter.markDeleted(old.record.id) }
                 }
                 val oldTasks = tasks.liveWithOtherIds().filter { TaskRules.isStored(it) }
                 val newTasks = oldTasks.map { old ->
-                    taskWriter.markDeleted(old.record.id)
-                    taskWriter.create { fields, number -> old.withRecord(fields, number) }
+                    checkNotNull(taskWriter.createCopy(old.record.id)).also { taskWriter.markDeleted(old.record.id) }
                 }
                 CopiedRecords(newLists.size, oldTasks.map { it.record.id }, newTasks).also { giveEntries(now(), it) }
             }.also { copied -> if (copied.oldTaskIds.isNotEmpty()) removeEntries(copied.oldTaskIds) }

@@ -45,6 +45,9 @@ class SyncTaken(val answer: SyncTake, val changeNumber: Long) {
  *
  * - [create] gives the record a new ID, and sets `createdAt` and
  *   `updatedAt` to now.
+ * - [createCopy] stores a copy of a stored record under a new ID. It
+ *   keeps the `createdAt` of the record it copies, and sets `updatedAt`
+ *   to now.
  * - [update], [markDeleted] and [restore] move `updatedAt` forward.
  * - Deleting only marks: [markDeleted] sets `deletedAt`, and the row stays.
  * - Every one of them takes the next change number from [ChangeCounter],
@@ -122,6 +125,33 @@ class RecordWriter<T : Record<T>>(
         requireTime(at)
         check(dao.find(reservedId) == null) { "A record with the reserved ID is stored already" }
         insertNew(reservedId, build, at)
+    }
+
+    /**
+     * Stores a copy of the record with [id] under a new ID from this
+     * writer's [IdSource]. It is for a record that must take a new ID and
+     * keep its place where an app sorts by age: Tasks copies a list or a
+     * task whose own ID is not a version 4 UUID this way.
+     *
+     * The copy keeps the content and the `createdAt` of the stored
+     * record: unlike [create], it does not set `createdAt` to now. Its
+     * `updatedAt` is now, or that `createdAt` if the clock is behind it,
+     * and its `deletedAt` is null. It gets a new change number. The record
+     * it copies stays as it is: a caller that wants it gone marks it
+     * deleted in the same transaction.
+     *
+     * Returns the copy, or null if there is no record with [id] or it is
+     * deleted: then nothing was written.
+     */
+    suspend fun createCopy(id: String): T? = database.withWriteTransaction {
+        val current = dao.find(id)
+        if (current == null || current.record.isDeleted) return@withWriteTransaction null
+        val createdAt = current.record.createdAt
+        val updatedAt = maxOf(clock.nowMillis(), createdAt)
+        val fields = RecordFields(id = ids.newId(), createdAt = createdAt, updatedAt = updatedAt, deletedAt = null)
+        val copy = current.withRecord(fields, nextChangeNumber())
+        dao.rawInsert(copy)
+        copy
     }
 
     /**

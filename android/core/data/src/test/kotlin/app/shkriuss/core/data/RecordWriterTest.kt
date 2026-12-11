@@ -707,6 +707,64 @@ class RecordWriterTest {
     }
 
     @Test
+    fun aCopyHasANewIdAndChangeNumberAndKeepsTheContentAndCreatedAtOfTheRecordItCopies() = runBlocking {
+        val note = createNote("Milk", pinned = true)
+        clock.advanceBy(1_000)
+        val edited = checkNotNull(notes.update(note.record.id) { it.copy(title = "Oat milk") })
+        clock.advanceBy(5_000)
+
+        val copy = checkNotNull(notes.createCopy(note.record.id))
+
+        val expected = RecordFields(id = TestIdSource.idNumber(2), createdAt = note.record.createdAt, updatedAt = clock.nowMillis, deletedAt = null)
+        assertEquals(expected, copy.record)
+        assertEquals(3L, copy.changeNumber)
+        assertEquals("the content of the stored record", edited.copy(record = expected, changeNumber = 3), copy)
+        assertEquals(copy, database.notes().find(copy.record.id))
+        assertEquals("the record it copies stays as it is", edited, database.notes().find(note.record.id))
+    }
+
+    @Test
+    fun aCopyIsNeverUpdatedBeforeItWasCreated() = runBlocking {
+        val note = createNote("Milk")
+        clock.advanceBy(-60_000)
+
+        val copy = checkNotNull(notes.createCopy(note.record.id))
+
+        assertEquals("the clock is behind its createdAt", note.record.createdAt, copy.record.createdAt)
+        assertEquals(note.record.createdAt, copy.record.updatedAt)
+    }
+
+    @Test
+    fun aCopyOfAMissingOrADeletedRecordWritesNothing() = runBlocking {
+        val note = createNote("Milk")
+        val deleted = checkNotNull(notes.markDeleted(note.record.id))
+
+        assertNull(notes.createCopy("missing"))
+        assertNull(notes.createCopy(note.record.id))
+
+        assertEquals(listOf(deleted), database.notes().all())
+        val next = createNote("Bread")
+        assertEquals("the copies that wrote nothing took no change number", 3L, next.changeNumber)
+        assertEquals("and no ID", TestIdSource.idNumber(2), next.record.id)
+    }
+
+    @Test
+    fun aCopyRollsBackWithItsTransaction() = runBlocking {
+        val note = createNote("Milk")
+
+        val failure = runCatching {
+            database.withWriteTransaction {
+                notes.createCopy(note.record.id)
+                error("Stop the transaction")
+            }
+        }
+
+        assertTrue(failure.isFailure)
+        assertEquals(listOf(note), database.notes().all())
+        assertEquals("its change number is free again", 2L, createNote("Bread").changeNumber)
+    }
+
+    @Test
     fun takeFromSyncStoresARecordThatIsNotStoredWithItsOwnFieldsAndANewChangeNumber() = runBlocking {
         createNote("Already here")
         val fields = RecordFields(id = TestIdSource.idNumber(77), createdAt = 1_000, updatedAt = 2_000, deletedAt = null)
