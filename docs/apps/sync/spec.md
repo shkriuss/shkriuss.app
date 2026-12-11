@@ -333,7 +333,7 @@ The device line on Apps shows the first that applies, as the protocol's
 | Not a device (`02`) | "The server does not know this phone." | **Join again** | The same |
 | The device key or the name key is gone, or the stored `stop` cannot be read | "Sync lost this phone's keys for the server. Join again, then remove the old entry of this phone on another device." | **Join again** | The same |
 | Version (`01`): the server's lowest version is above 1 (`stop` 4), or its highest below 1 (`stop` 6) | "Update the Sync app." or "Update your server." | **Try again**, for the server | Sync is updated, or `info` names version 1 |
-| The clock (`05`) | "This phone's clock is off by 7 minutes. Set the time in Android's settings." | **Try again** | A request passes. Each run tries once. |
+| The clock (`05`) | "This phone's clock is off by 7 minutes. Set the time in Android's settings." | **Try again** | A request passes. An `info` that passes ends it only when its clock is within 5 minutes of the phone's, as `info` is not signed. Each run tries once. |
 | A fault (`04` twice, an answer that breaks its layout or a limit, except `info`'s three limits, or more removed devices than Sync keeps). `fault` is set. | "Sync has a fault: the server refused a request." | **Try again** | A request passes, which clears `fault`. The next run tries. |
 | The day's limit (`07 02`, or Cloudflare's) | "The server's limit for today is used. Sync goes on at 04:00." | | 00:00 UTC |
 | Full (`08`) | "The server is full. Changes wait on this phone. The self-hosting guide says what to do." | **Try again** | A batch is stored. Fetching goes on. Sending is tried once a day, and on **Try again**, **Sync now** and **Compare**. |

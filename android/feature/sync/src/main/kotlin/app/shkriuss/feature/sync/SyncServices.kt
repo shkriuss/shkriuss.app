@@ -361,15 +361,18 @@ class SyncServices(
         // `info` is not signed: only a clock of its own within 5 minutes of the phone's ends the clock line.
         val clockRight = abs(info.clock - clock.nowMillis()) <= SyncJoin.CLOCK_MARGIN_MILLIS
         var joined: SyncState? = null
+        var stopped = false
         store.update {
             when {
                 !same(it) -> it
                 // `info` passed: the fault and the failed runs no longer hold (spec, Problems).
-                stop != null -> it.copy(stop = stop).afterPassedRequest(clockRight)
+                stop != null -> it.copy(stop = stop).afterPassedRequest(clockRight).also { stopped = true }
                 else -> it.copy(stage = Stage.JOINED, stop = null, limits = info.limits, infoAt = clock.nowMillis()).afterPassedRequest(clockRight)
                     .also { now -> joined = now }
             }
         }
+        // A closed server ends the join: the name key goes, as at any such stop.
+        if (stopped) problems.deleteNameKeyWhileStopped()
         val rejoined = joined ?: return
         // A close that this stop cut off goes again now, as at a start that finds the phone joined.
         if (rejoined.closing) devices.closeAgain(rejoined)

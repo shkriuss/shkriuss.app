@@ -131,15 +131,22 @@ class ProblemWriter(private val store: SyncStateStore, private val keys: SyncKey
                 // The next start deletes every device key that the state does not keep.
             }
         }
-        // Only while the phone is still stopped: a new join started since gets its own name key, at its step 6.
-        if (stop.endsTheJoin && store.now().stage == Stage.STOPPED) {
-            try {
-                keys.deleteNameKey()
-            } catch (_: BlobException) {
-                // The next start deletes a name key that a stopped phone no longer needs.
-            }
-        }
+        deleteNameKeyWhileStopped()
         return true
+    }
+
+    /**
+     * Deletes the name key while the phone stays stopped for a stop that
+     * only joining again ends: also one that the version check wrote over
+     * a version stop. A new join started since gets its own, at its step 6.
+     */
+    internal fun deleteNameKeyWhileStopped() {
+        if (store.now().let { it.stage != Stage.STOPPED || it.stop?.endsTheJoin != true }) return
+        try {
+            keys.deleteNameKey()
+        } catch (_: BlobException) {
+            // The next start deletes a name key that a stopped phone no longer needs.
+        }
     }
 
     /** Writes what [reason] says. [countsAsFailedRun] is true in a run, where a server that cannot be reached counts. */

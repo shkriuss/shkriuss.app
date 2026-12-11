@@ -208,6 +208,73 @@ class SyncDevicesTest {
     }
 
     @Test
+    fun aListThatFindsAWaitingRemovalAfterARemoveMeanwhileIsAFault() {
+        joined()
+        // As above, but the Remove meanwhile gets no answer: its ID waits, and counts against the limit too.
+        store.update { it.copy(removed = (1 until SyncState.MOST_REMOVED).map { number -> "%032x".format(number) }.toSet()) }
+        server.devices += FakeDevice(SyncId.ofHex("%032x".format(1))!!, ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))
+        server.devices += FakeDevice(syncId(0x77), ByteArray(65), removed = true, addedAt = 2, sealedName = ByteArray(60))
+        var acted = false
+        server.onRequest = { path ->
+            if (path == "/v1/devices/remove" && !acted) {
+                acted = true
+                store.update { it.copy(removing = it.removing + syncId(0x78).hex) }
+            }
+        }
+        assertEquals(DeviceAnswer.Problem, devices.list(UNREADABLE))
+        assertTrue("more removed devices than Sync keeps", store.now().fault)
+    }
+
+    @Test
+    fun aRemoveConfirmedWhileTheListWasOnItsWayIsNoPutBack() {
+        joined()
+        val gone = FakeDevice(syncId(0x7a), ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))
+        server.devices += gone
+        // The server made the list before a Remove reached it, and the Remove's `00` is written before the list comes.
+        server.onRequest = { path ->
+            if (path == "/v1/devices") {
+                server.onRequest = {}
+                store.update { it.copy(removed = it.removed + gone.id.hex) }
+            }
+        }
+        assertTrue(devices.list(UNREADABLE) is DeviceAnswer.Done)
+        assertFalse("a list made before the removal is no put-back", store.now().putBack)
+        assertTrue(gone.removed)
+        assertEquals(setOf(gone.id.hex), store.now().removed)
+    }
+
+    @Test
+    fun aRemoveWhoseIdAListDroppedMeanwhileStaysWithinTheLimit() {
+        joined()
+        server.devices += FakeDevice(syncId(0x7b), ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))
+        store.update { it.copy(removed = (1 until SyncState.MOST_REMOVED).map { number -> "%032x".format(number) }.toSet()) }
+        // While the Remove is on its way, a list no longer names the device, and finds one more removed.
+        server.onRequest = { path ->
+            if (path == "/v1/devices/remove") {
+                server.onRequest = {}
+                store.update { it.copy(removing = it.removing - syncId(0x7b).hex, removed = it.removed + syncId(0x7c).hex) }
+            }
+        }
+        assertEquals(DeviceAnswer.Done(Unit), devices.remove(syncId(0x7b), store.now()))
+        assertEquals(SyncState.MOST_REMOVED, store.now().removed.size + store.now().removing.size)
+        assertFalse(syncId(0x7b).hex in store.now().removed)
+    }
+
+    @Test
+    fun aDeviceRequestThatPassesEndsTheFailedRunsAndTheirWait() {
+        joined()
+        store.update { it.copy(failedRuns = 3, retryAt = clock.nowMillis + 60_000) }
+        assertTrue(devices.list(UNREADABLE) is DeviceAnswer.Done)
+        assertEquals(0, store.now().failedRuns)
+        assertNull(store.now().retryAt)
+
+        store.update { it.copy(failedRuns = 3, retryAt = clock.nowMillis + 60_000) }
+        assertEquals(DeviceAnswer.Done(Unit), devices.rename("Tablet", store.now()))
+        assertEquals(0, store.now().failedRuns)
+        assertNull(store.now().retryAt)
+    }
+
+    @Test
     fun aRevisionThatADeviceActionWroteWhileTheListWasReadStays() {
         joined()
         server.devices += FakeDevice(syncId(0x79), ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))

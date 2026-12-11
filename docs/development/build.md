@@ -1022,7 +1022,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 398 tests. They use real keys
+- `feature/sync` has 16 test classes with 403 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -1115,9 +1115,12 @@ second build must write the same mapping file, or the release stops. See
     confirmed or not, a removal that gets no answer, which waits apart
     from the confirmed ones and is no put-back, a removed device in
     again, which is, a list that confirms a waiting removal or drops one
-    it does not name,
+    it does not name, a Remove confirmed while the list was on its way,
+    which is no put-back, a Remove whose ID a list dropped meanwhile,
+    which stays within the limit, a device request that ends the failed
+    runs and their wait,
     a list that finds one removed device too many after a Remove
-    meanwhile, a revision that a device action wrote while the list was
+    meanwhile, also one that waits, a revision that a device action wrote while the list was
     read, which stays,
     a Remove after a Leave, which marks and sends nothing,
     an action that answers a lower revision, which keeps the higher one,
@@ -1140,8 +1143,9 @@ second build must write the same mapping file, or the release stops. See
     check of **Try again**, which leaves a join started since, the key of
     a removed
     phone and lost keys found before a Leave, a stop that ends the join,
-    which deletes the name key, also at the next start, and a version
-    stop, which keeps it, `poke` and `state`, also
+    which deletes the name key, also at the next start and when the
+    version check finds the server closed, and a version stop, which
+    keeps it, `poke` and `state`, also
     from an app whose name is too long, which get nothing, the
     problems in their order, and answers that come after a Leave, also
     of a second Leave, which write nothing. Also a keeper's answer older

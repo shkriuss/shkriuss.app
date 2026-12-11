@@ -312,9 +312,10 @@ To delete it:
   It removes this phone from the server and deletes its keys. After
   **Leave anyway**, the server keeps this phone in its list: remove it
   on another device. While sync is stopped, Devices offers no **Leave
-  the server**: tap **Join again** or **Join another server** on Apps,
-  which forgets the server and deletes this phone's keys, or clear
-  Sync's storage.
+  the server**. Tap **Join again** or **Join another server** on Apps,
+  which forgets the server and deletes this phone's keys. While Sync or
+  the server needs an update, Apps offers neither: clear Sync's
+  storage.
 - In Android's Settings, open **Apps**, then **Sync**, **Storage**, and
   tap **Clear storage**, or uninstall Sync. The server keeps this phone
   in its list until another device removes it.

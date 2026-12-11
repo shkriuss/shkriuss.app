@@ -34,13 +34,16 @@ internal class DeviceList(private val store: SyncStateStore, private val server:
      */
     fun read(session: Session, revision: Long?, before: Long = store.now().revision, beforeRequest: () -> Unit = {}): List<ListedDevice> {
         beforeRequest()
+        // Only a removal confirmed before the list was asked for: the server may have made the list before a later one.
+        val removedBefore = store.now().removed
         val devices = SyncRun.valueOf(server.devices(session))
         passed(session)
         val state = store.now()
         val thisPhone = state.deviceId?.hex
-        val inAgain = devices.filter { !it.removed && it.id.hex in state.removed }
-        // A removal the server never confirmed: its request may not have arrived, so a device that is in is no put-back.
-        val stillIn = devices.filter { !it.removed && it.id.hex in state.removing }
+        val inAgain = devices.filter { !it.removed && it.id.hex in removedBefore }
+        // A removal the server never confirmed, or confirmed only while the list was on its way: it may not have
+        // reached the server before the list was made, so a device that is in is no put-back.
+        val stillIn = devices.filter { !it.removed && it.id.hex !in removedBefore && (it.id.hex in state.removing || it.id.hex in state.removed) }
         // The put-back is kept before the removals that answer it: if the answer to one is lost, the next list finds the
         // device removed, and nothing else would show that the server was put back. As when `heads` finds one, a list
         // read before it no longer counts (putBackSeen); the write below sets `devicesAt` again.
@@ -203,7 +206,10 @@ class SyncDevices(
                 val revision = SyncRun.valueOf(server.removeDevice(session, id))
                 store.update {
                     if (it.isJoinedWith(session)) {
-                        it.copy(removed = it.removed + id.hex, removing = it.removing - id.hex, revision = keptRevision(it, revision))
+                        // Only while it still waits: a list meanwhile confirmed it, or dropped it as a device the server
+                        // does not name, and the IDs that Sync keeps stay within their limit.
+                        val removed = if (id.hex in it.removing) it.removed + id.hex else it.removed
+                        it.copy(removed = removed, removing = it.removing - id.hex, revision = keptRevision(it, revision))
                     } else {
                         it
                     }

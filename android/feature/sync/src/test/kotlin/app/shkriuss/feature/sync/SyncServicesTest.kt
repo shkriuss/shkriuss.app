@@ -243,6 +243,15 @@ class SyncServicesTest {
     }
 
     @Test
+    fun aVersionCheckThatFindsTheServerClosedDeletesTheNameKey() {
+        store.update { joinedState(keys, server, clock).copy(stage = Stage.STOPPED, stop = Stop.UPDATE_SERVER) }
+        server.serverState = ServerState.CLOSED
+        services.startChecks()
+        assertEquals(Stop.CLOSED, store.now().stop)
+        assertEquals(NameKeyState.MISSING, keys.sync.crypto.sync.nameKeyState())
+    }
+
+    @Test
     fun aStartDeletesANameKeyThatAStoppedPhoneNoLongerNeeds() {
         // The deletion at the stop failed, so the name key is still there.
         store.update { joinedState(keys, server, clock).copy(stage = Stage.STOPPED, stop = Stop.CLOSED) }
