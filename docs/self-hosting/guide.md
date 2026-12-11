@@ -26,6 +26,12 @@ ones here. [Known limits](#known-limits) lists what is not checked yet.
   your recovery key ([Your recovery key](../user/recovery-key.md)). All
   of them need Android 15 or newer.
 
+Sync can join a server only once Water, Reminders, Tasks or Notes has a
+newer version than the one out now: Water 1.0.2, Reminders 1.0.1, Tasks
+1.0.0 and Notes 1.0.0 cannot allow a join. Wait for one of them before
+you deploy a server ([Known problems of Sync](../user/sync.md#known-problems),
+point 11).
+
 ## Deploy your server
 
 You make the server's three parts in your Cloudflare account by hand. A

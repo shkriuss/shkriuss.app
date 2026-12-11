@@ -17,8 +17,8 @@ Pages:
   app, every call of the server, the rules for conflicts, and the
   attacks that were considered. The server is built, and so is what
   each data app does (`core/sync-client`), with the courier provider of
-  Water, Reminders, Tasks and Notes. The Sync app is built and not
-  released yet.
+  Water, Reminders, Tasks and Notes. The Sync app is built and
+  released.
 
 - [Notifications and alarms](notifications.md): how `core/notify` sets
   exact alarms, keeps them right after a reboot, an update and a change

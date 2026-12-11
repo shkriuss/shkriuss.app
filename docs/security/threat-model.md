@@ -856,6 +856,13 @@ What does not:
 3. It can do to the owner's sync server what any server can do: read
    and keep its ciphertext, hold records back, or delete everything.
    The devices keep their own copies.
+4. The site serves the self-hosting guide. A changed site can tell a new
+   self-hoster to fork another repository, or to make a token with a
+   wider scope. That gives the reach of a takeover of the owner's
+   GitHub account over the servers deployed from it
+   ([The owner's GitHub account](#the-owners-github-account), point 7).
+   The guide is also on GitHub, and each page of the site links to its
+   source there, but nothing tells the reader to compare the two.
 
 #### The domain
 
@@ -874,7 +881,9 @@ What stops it:
 What does not:
 
 1. Whoever controls the domain can point it at a site of their own, with
-   a wrong fingerprint.
+   a wrong fingerprint, or with a self-hosting guide that points to
+   another repository or asks for a wider token, as for
+   [the Cloudflare account](#the-cloudflare-account), point 4.
 2. No CAA record is set. Any certificate authority may issue a
    certificate for the domain. Open.
 

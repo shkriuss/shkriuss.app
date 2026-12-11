@@ -651,9 +651,8 @@ The parts below come with `core/security`, in every data app.
    prompt. They are only the calling app's own keys. The Sync app gets
    only the signed statement, the account public key and the key that
    seals the names of devices.
-8. Catalog removes both parts and the `<queries>`. Sync, which is not
-   built yet, will remove both parts and keep the `<queries>`: it is
-   never a keeper, but it must see the data apps, to ask a keeper for
+8. Catalog removes both parts and the `<queries>`. Sync removes both
+   parts and keeps the `<queries>`: it is never a keeper, but it must see the data apps, to ask a keeper for
    its statement and to find the apps it carries for
    ([sync-protocol.md](../architecture/sync-protocol.md#the-courier-interface),
    [ADR 0009](../adr/0009-sync-protocol-and-server.md), point 17).
