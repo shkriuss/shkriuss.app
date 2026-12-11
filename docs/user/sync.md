@@ -20,6 +20,11 @@ Sync needs Android 15 or newer.
 
 ## Before you start
 
+Sync can join a server only once Water, Reminders, Tasks or Notes has a
+newer version than the one out now: Water 1.0.2, Reminders 1.0.1, Tasks
+1.0.0 and Notes 1.0.0 cannot allow a join. Wait for one of them before
+you deploy a server ([Known problems](#known-problems), point 11).
+
 1. Deploy your own sync server, as the
    [self-hosting guide](../self-hosting/guide.md) says.
 2. Set up your recovery key in one app of shkriuss.app, such as Water
@@ -363,8 +368,11 @@ Limits:
 11. Water 1.0.2, Reminders 1.0.1, Tasks 1.0.0 and Notes 1.0.0 cannot
     sync, and cannot allow a phone to join a server. Sync can join only
     once one of them has a newer version. Until then, step 5 of
-    [Join a server](#join-a-server) says "Water did not answer. Update
-    Water, or open it once, then try again." for each of them.
+    [Join a server](#join-a-server) says "Install an app of
+    shkriuss.app and set up its recovery key first.", and "Water did
+    not answer. Update Water, or open it once, then try again." for
+    each of them. **Try again**, opening the app, and setting up the
+    recovery key again do not help.
 
 Not in this version:
 

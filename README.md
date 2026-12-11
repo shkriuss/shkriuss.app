@@ -14,7 +14,8 @@ Every app has an ID of the form `app.shkriuss.<name>`.
   attach, encrypts every file, and finds them again with search.
 - Sync 1.0.0 keeps the apps the same on your phones and tablets,
   through a server in your own Cloudflare account. It is the only app
-  with network access.
+  with network access. The versions of the apps above cannot sync yet:
+  their next versions can.
 - Catalog 0.3.0 is a gallery of the design components and shared screens
   for development.
 
