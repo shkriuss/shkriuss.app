@@ -1,6 +1,6 @@
 # 0009 Sync protocol and server
 
-- Status: Accepted.
+- Status: Accepted. Point 25 narrowed by
   [0047](0047-tasks-leaves-out-a-deleted-record-with-another-kind-of-id.md):
   Tasks never sends one kind of deleted record through sync.
 - Date: 2026-11-10

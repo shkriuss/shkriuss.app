@@ -97,8 +97,8 @@ How a record may be edited or replaced is in point 7 of
 | 0005 | [No network permission in data apps, separate Sync app](0005-no-network-permission-in-data-apps.md) | Accepted; detail in sync-protocol.md; WorkManager in point 14 superseded by 0045 |
 | 0006 | [Tink and the key hierarchy](0006-tink-and-key-hierarchy.md) | Accepted; detail in crypto-design.md; its sentence on Android 13 and 14 superseded by 0040 |
 | 0007 | [Recovery key instead of passwords](0007-recovery-key-instead-of-passwords.md) | Accepted; detail in crypto-design.md; "signature-protected" in point 12 superseded by 0041 |
-| 0008 | [Backup file format](0008-backup-file-format.md) | Accepted; detail in backup-format.md; one kind of deleted Tasks record left out by 0047 |
-| 0009 | [Sync protocol and server](0009-sync-protocol-and-server.md) | Accepted; detail in sync-protocol.md; one kind of deleted Tasks record not sent, by 0047 |
+| 0008 | [Backup file format](0008-backup-file-format.md) | Accepted; detail in backup-format.md; point 18 narrowed by 0047: one kind of deleted Tasks record left out |
+| 0009 | [Sync protocol and server](0009-sync-protocol-and-server.md) | Accepted; detail in sync-protocol.md; point 25 narrowed by 0047: one kind of deleted Tasks record not sent |
 | 0010 | [Exact alarms and reminder storage](0010-exact-alarms-and-reminder-storage.md) | Accepted |
 | 0011 | [No native code, Grammar exception](0011-no-native-code-grammar-exception.md) | Accepted; its sentence on the GrapheneOS checklist superseded by 0039 |
 | 0012 | [No DI framework](0012-no-di-framework.md) | Accepted |

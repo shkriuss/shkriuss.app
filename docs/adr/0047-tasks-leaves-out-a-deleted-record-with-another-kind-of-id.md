@@ -24,8 +24,11 @@
   never purged in this version
   ([0009](0009-sync-protocol-and-server.md), point 23).
 - Every backup holds every record, deleted ones too
-  ([backup-format.md](../architecture/backup-format.md#what-an-app-puts-in),
-  point 1). A deleted record goes to every device like any other
+  ([0008](0008-backup-file-format.md), point 18;
+  [backup-format.md](../architecture/backup-format.md#what-an-app-puts-in),
+  point 1). Every record syncs
+  ([0009](0009-sync-protocol-and-server.md), point 25), and a deleted
+  record goes to every device like any other
   ([sync-protocol.md](../architecture/sync-protocol.md#deletion-markers),
   point 1). The marker is there so that an older copy of the record
   cannot bring it back.
@@ -38,7 +41,7 @@
   ([Backup contents](../apps/tasks/spec.md#backup-contents), point 2).
 - On a phone that holds such a record, every new backup holds it too, so
   its check says "This backup cannot be used". A task saved into such a
-  list breaks the limits of its table.
+  list breaks the limits of its table, and Tasks crashes and closes.
 - So, at each start, Tasks gives each such list and task that is not
   deleted a copy with a new ID, and marks the old one deleted
   ([Backup contents](../apps/tasks/spec.md#backup-contents), point 5).
