@@ -24,6 +24,9 @@ object DataApps {
     /** How long Android may take to note that an app was stopped. */
     const val STOP_MILLIS = 10_000L
 
+    /** How long a data app may take to answer after a call that got no answer. */
+    const val ANSWER_MILLIS = 5_000L
+
     /** The data app [packageName] as Sync finds it: among the apps that passed the check, or those signed otherwise. */
     fun found(packageName: String): CourierApp {
         val apps = courierApps(TestDevice.context)

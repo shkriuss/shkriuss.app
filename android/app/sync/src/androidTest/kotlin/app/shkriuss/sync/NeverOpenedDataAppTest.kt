@@ -1,5 +1,6 @@
 package app.shkriuss.sync
 
+import app.shkriuss.core.security.CourierApp
 import app.shkriuss.core.sync.SyncStatus
 import app.shkriuss.core.testing.TestDevice
 import app.shkriuss.feature.sync.AndroidCouriers
@@ -37,7 +38,26 @@ class NeverOpenedDataAppTest {
 
         TestDevice.shell("am force-stop $WATER")
         assertTrue("Android did not stop Water", TestDevice.waitUntil(DataApps.STOP_MILLIS) { packages.isPackageStopped(WATER) })
-        assertAnswersThatSyncIsOff(couriers.status(water, DataApps.callContext()), "A Water that was force-stopped")
+        assertAnswersThatSyncIsOff(statusOnceWaterAnswers(water), "A Water that was force-stopped")
+    }
+
+    /**
+     * Water's `status`, asked again for up to [DataApps.ANSWER_MILLIS]
+     * while a call gets no answer. Android keeps Sync's connection to
+     * Water's provider for a second after a call. A call that still takes
+     * that connection right after a force-stop goes to the process that
+     * Android is stopping, and gets no answer. Once Android has told Sync
+     * that the provider died, a call asks for a new connection, which
+     * starts Water (docs/development/emulator-tests.md, "Between two
+     * apps").
+     */
+    private fun statusOnceWaterAnswers(water: CourierApp): CourierAnswer<SyncStatus> {
+        var answer: CourierAnswer<SyncStatus> = CourierAnswer.NoAnswer
+        TestDevice.waitUntil(DataApps.ANSWER_MILLIS) {
+            answer = couriers.status(water, DataApps.callContext())
+            answer != CourierAnswer.NoAnswer
+        }
+        return answer
     }
 
     /** Water was never set up for sync, so its `status` says that sync is off in it. */
