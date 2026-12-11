@@ -18,6 +18,8 @@ Folders:
   specification.
 - [sync/](sync/README.md): Sync, the one app with a network, with its
   specification.
+- [budget/](budget/README.md): Budget, spending and income in
+  categories and currencies, with its specification.
 
 What else belongs here:
 
