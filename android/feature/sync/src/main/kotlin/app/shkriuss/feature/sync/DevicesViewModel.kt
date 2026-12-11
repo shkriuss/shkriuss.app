@@ -72,6 +72,8 @@ data class DevicesScreen(
     val busy: Boolean = false,
     /** "Could not reach the server. Leave anyway? …", with **Leave anyway** and **Cancel**. */
     val leaveAnyway: Boolean = false,
+    /** A removal the server has not confirmed waits: Leave anyway would drop it, and its question says so. */
+    val removalsWait: Boolean = false,
     val message: DevicesMessage? = null,
 )
 
@@ -343,7 +345,7 @@ class DevicesViewModel(
             if (join != joins) return@launch
             screen.update {
                 when (answer) {
-                    DeviceAnswer.Unreachable -> it.copy(busy = false, leaveAnyway = true)
+                    DeviceAnswer.Unreachable -> it.copy(busy = false, leaveAnyway = true, removalsWait = services.store.now().removing.isNotEmpty())
                     DeviceAnswer.NotSaved -> it.copy(busy = false, message = DevicesMessage.NOT_SAVED)
                     else -> it.copy(busy = false)
                 }

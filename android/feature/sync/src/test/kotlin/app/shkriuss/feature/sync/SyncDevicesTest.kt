@@ -73,11 +73,103 @@ class SyncDevicesTest {
         server.devices += lost
         server.unreachable = true
         assertEquals(DeviceAnswer.Unreachable, devices.remove(syncId(8), store.now()))
-        assertTrue(syncId(8).hex in store.now().removed)
+        assertEquals(setOf(syncId(8).hex), store.now().removing)
+        assertTrue("an unconfirmed removal is not a removed device", store.now().removed.isEmpty())
         server.unreachable = false
-        devices.list(UNREADABLE)
+        assertTrue(devices.list(UNREADABLE) is DeviceAnswer.Done)
         assertTrue("the next read of the list removes it", lost.removed)
+        assertFalse("a removal that may never have arrived is no put-back", store.now().putBack)
+        assertEquals(setOf(syncId(8).hex), store.now().removed)
+        assertTrue(store.now().removing.isEmpty())
+    }
+
+    @Test
+    fun aRemoveThatPassesMovesTheIdToTheRemovedOnes() {
+        joined()
+        server.devices += FakeDevice(syncId(8), ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))
+        assertEquals(DeviceAnswer.Done(Unit), devices.remove(syncId(8), store.now()))
+        assertEquals(setOf(syncId(8).hex), store.now().removed)
+        assertTrue(store.now().removing.isEmpty())
+    }
+
+    @Test
+    fun aRemovedDeviceThatIsInAgainStillMeansAPutBack() {
+        joined()
+        val back = FakeDevice(syncId(8), ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))
+        server.devices += back
+        assertEquals(DeviceAnswer.Done(Unit), devices.remove(syncId(8), store.now()))
+        // The server is put back to a time before the removal.
+        back.removed = false
+        assertTrue(devices.list(UNREADABLE) is DeviceAnswer.Done)
         assertTrue(store.now().putBack)
+        assertTrue("removed again", back.removed)
+    }
+
+    @Test
+    fun aListMovesAWaitingRemovalThatItShowsAsRemovedAndSendsOneItDoesNotName() {
+        joined()
+        server.devices += FakeDevice(syncId(8), ByteArray(65), removed = true, addedAt = 2, sealedName = ByteArray(60))
+        store.update { it.copy(removing = setOf(syncId(8).hex, syncId(9).hex)) }
+        server.requests.clear()
+        assertTrue(devices.list(UNREADABLE) is DeviceAnswer.Done)
+        assertEquals("both are remembered as removed", setOf(syncId(8).hex, syncId(9).hex), store.now().removed)
+        assertTrue(store.now().removing.isEmpty())
+        assertFalse(store.now().putBack)
+        assertEquals("only the one the list does not name is sent", listOf(syncId(9).hex), removalsSent())
+    }
+
+    @Test
+    fun aRemovalThatTheListDoesNotNameAndThatGetsNoAnswerStaysWaiting() {
+        joined()
+        store.update { it.copy(removing = setOf(syncId(9).hex)) }
+        server.answerNext("/v1/devices/remove", HttpResult.NoAnswer)
+        assertEquals(DeviceAnswer.Unreachable, devices.list(UNREADABLE))
+        assertEquals(setOf(syncId(9).hex), store.now().removing)
+        assertTrue(store.now().removed.isEmpty())
+    }
+
+    @Test
+    fun aDeviceThatALaterCopyOfTheServerBringsBackIsAPutBack() {
+        joined()
+        // The Remove got no answer, and the server was put back to before that device joined.
+        store.update { it.copy(removing = setOf(syncId(9).hex)) }
+        assertTrue(devices.list(UNREADABLE) is DeviceAnswer.Done)
+        assertFalse(store.now().putBack)
+        // Later the server is restored to a copy that holds the device.
+        val back = FakeDevice(syncId(9), ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))
+        server.devices += back
+        assertTrue(devices.list(UNREADABLE) is DeviceAnswer.Done)
+        assertTrue(store.now().putBack)
+        assertTrue("removed again", back.removed)
+    }
+
+    /** The IDs of the removals sent so far, in order. */
+    private fun removalsSent(): List<String> =
+        server.requests.zip(server.paths()).filter { it.second == "/v1/devices/remove" }.map { SyncId(it.first.body!!).hex }
+
+    @Test
+    fun aWaitingRemovalWhoseAnswerIsLostAgainStaysWaiting() {
+        joined()
+        val lost = FakeDevice(syncId(8), ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))
+        server.devices += lost
+        store.update { it.copy(removing = setOf(syncId(8).hex)) }
+        server.answerNext("/v1/devices/remove", HttpResult.NoAnswer)
+        assertEquals(DeviceAnswer.Unreachable, devices.list(UNREADABLE))
+        assertEquals(setOf(syncId(8).hex), store.now().removing)
+        assertFalse(store.now().putBack)
+    }
+
+    @Test
+    fun aRemoveWithEveryIdThatSyncKeepsConfirmedOrNotIsAFault() {
+        joined()
+        store.update {
+            it.copy(
+                removed = (1..SyncState.MOST_REMOVED / 2).map { number -> "%032x".format(number) }.toSet(),
+                removing = (SyncState.MOST_REMOVED / 2 + 1..SyncState.MOST_REMOVED).map { number -> "%032x".format(number) }.toSet(),
+            )
+        }
+        assertEquals(DeviceAnswer.Problem, devices.remove(syncId(0x77), store.now()))
+        assertTrue(store.now().fault)
     }
 
     @Test
@@ -142,6 +234,73 @@ class SyncDevicesTest {
         }
         assertEquals(DeviceAnswer.Problem, devices.list(UNREADABLE))
         assertTrue("more removed devices than Sync keeps", store.now().fault)
+    }
+
+    @Test
+    fun aListThatFindsAWaitingRemovalAfterARemoveMeanwhileIsAFault() {
+        joined()
+        // As above, but the Remove meanwhile gets no answer: its ID waits, and counts against the limit too.
+        store.update { it.copy(removed = (1 until SyncState.MOST_REMOVED).map { number -> "%032x".format(number) }.toSet()) }
+        server.devices += FakeDevice(SyncId.ofHex("%032x".format(1))!!, ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))
+        server.devices += FakeDevice(syncId(0x77), ByteArray(65), removed = true, addedAt = 2, sealedName = ByteArray(60))
+        var acted = false
+        server.onRequest = { path ->
+            if (path == "/v1/devices/remove" && !acted) {
+                acted = true
+                store.update { it.copy(removing = it.removing + syncId(0x78).hex) }
+            }
+        }
+        assertEquals(DeviceAnswer.Problem, devices.list(UNREADABLE))
+        assertTrue("more removed devices than Sync keeps", store.now().fault)
+    }
+
+    @Test
+    fun aRemoveConfirmedWhileTheListWasOnItsWayIsNoPutBack() {
+        joined()
+        val gone = FakeDevice(syncId(0x7a), ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))
+        server.devices += gone
+        // The server made the list before a Remove reached it, and the Remove's `00` is written before the list comes.
+        server.onRequest = { path ->
+            if (path == "/v1/devices") {
+                server.onRequest = {}
+                store.update { it.copy(removed = it.removed + gone.id.hex) }
+            }
+        }
+        assertTrue(devices.list(UNREADABLE) is DeviceAnswer.Done)
+        assertFalse("a list made before the removal is no put-back", store.now().putBack)
+        assertTrue(gone.removed)
+        assertEquals(setOf(gone.id.hex), store.now().removed)
+    }
+
+    @Test
+    fun aRemoveWhoseIdNoLongerWaitsWhenItsAnswerComesStaysWithinTheLimit() {
+        joined()
+        server.devices += FakeDevice(syncId(0x7b), ByteArray(65), removed = false, addedAt = 2, sealedName = ByteArray(60))
+        store.update { it.copy(removed = (1 until SyncState.MOST_REMOVED).map { number -> "%032x".format(number) }.toSet()) }
+        // While the Remove is on its way, its ID stops waiting, and one more device is removed.
+        server.onRequest = { path ->
+            if (path == "/v1/devices/remove") {
+                server.onRequest = {}
+                store.update { it.copy(removing = it.removing - syncId(0x7b).hex, removed = it.removed + syncId(0x7c).hex) }
+            }
+        }
+        assertEquals(DeviceAnswer.Done(Unit), devices.remove(syncId(0x7b), store.now()))
+        assertEquals(SyncState.MOST_REMOVED, store.now().removed.size + store.now().removing.size)
+        assertFalse(syncId(0x7b).hex in store.now().removed)
+    }
+
+    @Test
+    fun aDeviceRequestThatPassesEndsTheFailedRunsAndTheirWait() {
+        joined()
+        store.update { it.copy(failedRuns = 3, retryAt = clock.nowMillis + 60_000) }
+        assertTrue(devices.list(UNREADABLE) is DeviceAnswer.Done)
+        assertEquals(0, store.now().failedRuns)
+        assertNull(store.now().retryAt)
+
+        store.update { it.copy(failedRuns = 3, retryAt = clock.nowMillis + 60_000) }
+        assertEquals(DeviceAnswer.Done(Unit), devices.rename("Tablet", store.now()))
+        assertEquals(0, store.now().failedRuns)
+        assertNull(store.now().retryAt)
     }
 
     @Test
@@ -239,7 +398,7 @@ class SyncDevicesTest {
         server.answerNext("/v1/devices/remove", HttpResult.NoAnswer)
         assertEquals(DeviceAnswer.Unreachable, devices.leave(anyway = false, madeIn = store.now()))
         assertEquals(Stage.JOINED, store.now().stage)
-        assertTrue("the removal is still kept", syncId(8).hex in store.now().removed)
+        assertTrue("the removal is still kept", syncId(8).hex in store.now().removing)
         assertFalse("this phone did not leave", server.devices.single { it.id == state.deviceId }.removed)
     }
 

@@ -105,9 +105,12 @@ interface Scheduler {
 class ProblemWriter(private val store: SyncStateStore, private val keys: SyncKeys, private val scheduler: Scheduler, private val clock: Clock) {
     /**
      * Sync stops for [stop]. A removed phone's device key, the one of
-     * [session], is deleted after the state no longer needs it. False when
-     * the phone was no longer joined with [session], or the state no longer
-     * passes [onlyIf], and nothing changed.
+     * [session], is deleted after the state no longer needs it. A stop that
+     * only joining again ends also deletes the name key
+     * (docs/security/crypto-design.md, "The name key", point 5): only a
+     * version stop keeps it, for the day `info` names version 1 again. False
+     * when the phone was no longer joined with [session], or the state no
+     * longer passes [onlyIf], and nothing changed.
      */
     fun stop(stop: Stop, session: Session? = null, onlyIf: (SyncState) -> Boolean = { true }): Boolean {
         var stopped = false
@@ -128,11 +131,32 @@ class ProblemWriter(private val store: SyncStateStore, private val keys: SyncKey
                 // The next start deletes every device key that the state does not keep.
             }
         }
+        deleteNameKeyWhileStopped()
         return true
     }
 
-    /** Writes what [reason] says. [countsAsFailedRun] is true in a run, where a server that cannot be reached counts. */
-    internal fun write(reason: Reason, countsAsFailedRun: Boolean, session: Session?, onlyIf: (SyncState) -> Boolean = { true }) {
+    /**
+     * Deletes the name key while the phone stays stopped for a stop that
+     * only joining again ends: also one that the version check wrote over
+     * a version stop. A new join started since gets its own, at its step 6.
+     */
+    internal fun deleteNameKeyWhileStopped() {
+        if (store.now().let { it.stage != Stage.STOPPED || it.stop?.endsTheJoin != true }) return
+        try {
+            keys.deleteNameKey()
+        } catch (_: BlobException) {
+            // The next start deletes a name key that a stopped phone no longer needs.
+        }
+    }
+
+    /**
+     * Writes what [reason] says. [failedRunsBefore] is the count of failed
+     * runs that a run started with: a server that cannot be reached adds
+     * one to it, also when a request of the run passed and cleared the
+     * line meanwhile (spec, Problems). Null outside a run, where it does
+     * not count.
+     */
+    internal fun write(reason: Reason, failedRunsBefore: Int?, session: Session?, onlyIf: (SyncState) -> Boolean = { true }) {
         if (reason is Reason.Stopped) {
             stop(reason.stop, session, onlyIf)
             return
@@ -145,8 +169,8 @@ class ProblemWriter(private val store: SyncStateStore, private val keys: SyncKey
                 is Reason.ClockOff -> it.copy(clockOff = reason.serverTime - now)
                 Reason.Full -> it.copy(full = true, fullAt = now)
                 is Reason.Wait -> it.withDayWait(reason.kind, now)
-                Reason.Unreachable -> if (countsAsFailedRun) {
-                    val failed = minOf(it.failedRuns + 1, SyncState.MOST_FAILED_RUNS)
+                Reason.Unreachable -> if (failedRunsBefore != null) {
+                    val failed = minOf(failedRunsBefore + 1, SyncState.MOST_FAILED_RUNS)
                     it.copy(failedRuns = failed, retryAt = if (failed == SyncState.MOST_FAILED_RUNS) now + SyncRun.RETRY_WAIT_MILLIS else null)
                 } else {
                     it

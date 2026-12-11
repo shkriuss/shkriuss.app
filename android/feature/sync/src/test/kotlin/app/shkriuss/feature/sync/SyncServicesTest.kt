@@ -227,6 +227,46 @@ class SyncServicesTest {
     }
 
     @Test
+    fun aStopThatOnlyAJoinEndsDeletesTheNameKeyAndAVersionStopKeepsIt() {
+        val sync = keys.sync.crypto.sync
+        val problems = ProblemWriter(store, sync, scheduler, clock)
+        listOf(Stop.NOT_A_DEVICE, Stop.REMOVED, Stop.CLOSED, Stop.KEYS_GONE).forEach { stop ->
+            store.update { joinedState(keys, server, clock) }
+            assertTrue(problems.stop(stop))
+            assertEquals("$stop", NameKeyState.MISSING, sync.nameKeyState())
+        }
+        listOf(Stop.UPDATE_SYNC, Stop.UPDATE_SERVER).forEach { stop ->
+            store.update { joinedState(keys, server, clock) }
+            assertTrue(problems.stop(stop))
+            assertEquals("$stop", NameKeyState.STORED, sync.nameKeyState())
+        }
+    }
+
+    @Test
+    fun aVersionCheckThatFindsTheServerClosedDeletesTheNameKey() {
+        store.update { joinedState(keys, server, clock).copy(stage = Stage.STOPPED, stop = Stop.UPDATE_SERVER) }
+        server.serverState = ServerState.CLOSED
+        services.startChecks()
+        assertEquals(Stop.CLOSED, store.now().stop)
+        assertEquals(NameKeyState.MISSING, keys.sync.crypto.sync.nameKeyState())
+    }
+
+    @Test
+    fun aStartDeletesANameKeyThatAStoppedPhoneNoLongerNeeds() {
+        // The deletion at the stop failed, so the name key is still there.
+        store.update { joinedState(keys, server, clock).copy(stage = Stage.STOPPED, stop = Stop.CLOSED) }
+        services.startChecks()
+        assertEquals(NameKeyState.MISSING, keys.sync.crypto.sync.nameKeyState())
+
+        store.update { joinedState(keys, server, clock).copy(stage = Stage.STOPPED, stop = Stop.UPDATE_SYNC) }
+        server.lowest = 2
+        server.highest = 2
+        services.startChecks()
+        assertEquals(Stop.UPDATE_SYNC, store.now().stop)
+        assertEquals("a version stop keeps it", NameKeyState.STORED, keys.sync.crypto.sync.nameKeyState())
+    }
+
+    @Test
     fun aNameKeyOfAnEarlierServerGoesAtTheStartOfANewJoin() {
         // The name key of the server before, whose deletion failed when another server was chosen.
         joinedState(keys, server, clock)
@@ -277,6 +317,16 @@ class SyncServicesTest {
         assertEquals(Stage.JOINED, store.now().stage)
         assertFalse(store.now().fault)
         assertNull(store.now().clockOff)
+    }
+
+    @Test
+    fun aVersionCheckWhoseServerClockIsOffKeepsTheClock() {
+        store.update { joinedState(keys, server, clock).copy(stage = Stage.STOPPED, stop = Stop.UPDATE_SERVER, fault = true, clockOff = 7 * 60_000L) }
+        server.clockOffset = 7 * 60_000L
+        services.startChecks()
+        assertEquals(Stage.JOINED, store.now().stage)
+        assertFalse(store.now().fault)
+        assertEquals("info is not signed: its clock alone does not end the line", 7 * 60_000L, store.now().clockOff)
     }
 
     @Test

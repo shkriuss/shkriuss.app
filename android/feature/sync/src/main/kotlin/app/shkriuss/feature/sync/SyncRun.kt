@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 /** Whether the phone's network is metered now. Tests pass their own. */
 fun interface NetworkState {
@@ -159,7 +160,8 @@ class SyncRun(
      */
     private fun ended(reason: Reason, session: Session?, joined: SyncState) {
         try {
-            problems.write(reason, countsAsFailedRun = true, session = session, onlyIf = { it.isSameDeviceAs(joined) })
+            // From the count the run started with: a request that passed before the failure does not make it the first.
+            problems.write(reason, failedRunsBefore = joined.failedRuns, session = session, onlyIf = { it.isSameDeviceAs(joined) })
         } catch (_: CouldNotSaveException) {
             // The next run meets the same answer.
         }
@@ -281,7 +283,8 @@ class SyncRun(
                 info.lowest > ServerInfo.VERSION -> throw EndRun(Reason.Stopped(Stop.UPDATE_SYNC))
                 info.highest < ServerInfo.VERSION -> throw EndRun(Reason.Stopped(Stop.UPDATE_SERVER))
             }
-            passed()
+            // `info` is not signed: only a clock of its own within 5 minutes of the phone's ends the clock line.
+            passed(clockRight = abs(info.clock - clock.nowMillis()) <= SyncJoin.CLOCK_MARGIN_MILLIS)
             write { it.copy(limits = info.limits, infoAt = clock.nowMillis()) }
         }
 
@@ -322,10 +325,10 @@ class SyncRun(
             }
         }
 
-        /** A request passed: the clock and the fault no longer hold. */
-        private fun passed() {
+        /** A request passed: the clock, the fault and the failed runs no longer hold (spec, Problems). */
+        private fun passed(clockRight: Boolean = true) {
             val state = store.now()
-            if (state.fault || state.clockOff != null) write { it.copy(fault = false, clockOff = null) }
+            if (state.afterPassedRequest(clockRight) != state) write { it.afterPassedRequest(clockRight) }
         }
 
         private fun serve(app: CourierApp) {
@@ -832,6 +835,8 @@ class SyncRun(
                                 done += chunk.size - skip
                                 here += chunk.size - skip
                             }
+                            // The count moves after each request's chunks are written, not only before the next request.
+                            progress.value = RunProgress(app.name.value, RunStep.FETCHING_FILES, done, total)
                         }
                         true
                     }

@@ -818,8 +818,10 @@ the Sync app has one.
    Sync app stores it: `core/crypto` refuses to store a name key in any
    other app, where it would take the place of that app's own `record`.
 5. A new name key takes the place of the old one. A damaged one is
-   first copied to the set-aside folder. When the phone leaves or
-   stops, the name key and its Background key are deleted.
+   first copied to the set-aside folder. When the phone leaves, or
+   stops for any reason but a version, the name key and its Background
+   key are deleted. A stop for a version keeps them, for the day the
+   versions match again.
 
 ### The handover format, version 2
 

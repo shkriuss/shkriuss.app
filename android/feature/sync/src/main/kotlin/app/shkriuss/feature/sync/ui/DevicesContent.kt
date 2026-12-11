@@ -155,7 +155,7 @@ internal fun DevicesContent(model: DevicesViewModel, format: SyncFormat, joined:
     if (screen.leaveAnyway && joined) {
         ShkDialog(
             title = stringResource(R.string.sync_leave_anyway_question),
-            text = stringResource(R.string.sync_leave_anyway_text),
+            text = stringResource(if (screen.removalsWait) R.string.sync_leave_anyway_text_removals else R.string.sync_leave_anyway_text),
             confirmAction = ShkDialogAction(stringResource(R.string.sync_leave_anyway), onClick = { model.leave(anyway = true) }, destructive = true),
             dismissAction = ShkDialogAction(stringResource(R.string.sync_cancel), onClick = {}),
             onDismissRequest = model::stayJoined,

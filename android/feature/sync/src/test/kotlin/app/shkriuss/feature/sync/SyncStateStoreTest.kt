@@ -36,6 +36,7 @@ class SyncStateStoreTest {
         setupCode = "ABCDEFGHJKLMNPQRSTUVWXYZ23",
         deleteSetupCode = listOf("https://b.example.org", "https://a.example.org"),
         removed = setOf(syncId(4).hex, syncId(5).hex),
+        removing = setOf(syncId(6).hex),
         filesOnMobile = true,
         apps = mapOf("water" to AppSync(head = 12, known = 14, goodAt = 7, on = true, work = true, poked = true), "notes" to AppSync(head = 3)),
         infoAt = 8,
@@ -138,6 +139,27 @@ class SyncStateStoreTest {
         assertEquals(emptySet<String>(), SyncStateStore(preferences).now().removed)
         assertThrows(IllegalArgumentException::class.java) { SyncState(removed = (0 until 10_001).map { "%032x".format(it) }.toSet()) }
         assertTrue(SyncState(removed = (0 until 10_000).map { "%032x".format(it) }.toSet()).removed.size == 10_000)
+    }
+
+    @Test
+    fun aWaitingRemovalIsNeverThisPhoneNorAlsoConfirmedAndBothTogetherHoldAt10000() {
+        val ids = (0 until 10_000).map { "%032x".format(it) }
+        assertThrows(IllegalArgumentException::class.java) { SyncState(deviceId = syncId(3), removing = setOf(syncId(3).hex)) }
+        assertThrows(IllegalArgumentException::class.java) { SyncState(removed = setOf(syncId(4).hex), removing = setOf(syncId(4).hex)) }
+        assertThrows(IllegalArgumentException::class.java) { SyncState(removed = ids.toSet(), removing = setOf(syncId(4).hex)) }
+        assertEquals(10_000, SyncState(removed = ids.take(5_000).toSet(), removing = ids.drop(5_000).toSet()).let { it.removed.size + it.removing.size })
+
+        preferences.values["deviceId"] = syncId(3).hex
+        preferences.values["removing"] = "${syncId(3).hex} ${syncId(4).hex}"
+        assertEquals("a list that names this phone counts as missing", emptySet<String>(), SyncStateStore(preferences).now().removing)
+        preferences.values["removed"] = syncId(4).hex
+        preferences.values["removing"] = "${syncId(4).hex} ${syncId(5).hex}"
+        SyncStateStore(preferences).now().let {
+            assertEquals("a confirmed removal counts once, as confirmed", setOf(syncId(4).hex), it.removed)
+            assertEquals(setOf(syncId(5).hex), it.removing)
+        }
+        preferences.values["removed"] = ids.joinToString(" ")
+        assertEquals("more than both may hold counts as missing", emptySet<String>(), SyncStateStore(preferences).now().removing)
     }
 
     @Test

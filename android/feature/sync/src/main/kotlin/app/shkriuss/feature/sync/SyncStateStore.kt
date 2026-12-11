@@ -81,6 +81,7 @@ class SyncStateStore(private val preferences: SharedPreferences) {
         private const val SETUP_CODE = "setupCode"
         private const val DELETE_SETUP_CODE = "deleteSetupCode"
         private const val REMOVED = "removed"
+        private const val REMOVING = "removing"
         private const val FILES_ON_MOBILE = "filesOnMobile"
         private const val INFO_AT = "infoAt"
         private const val STATUS_AT = "statusAt"
@@ -125,6 +126,13 @@ class SyncStateStore(private val preferences: SharedPreferences) {
                 stage != Stage.STOPPED -> stop = null
             }
             val deviceId = values.text(DEVICE_ID)?.let(SyncId::ofHex)
+            val removed = values.list(REMOVED)?.takeIf { list ->
+                list.size <= SyncState.MOST_REMOVED && list.all { SyncState.HEX_ID.matches(it) } && deviceId?.hex !in list
+            }?.toSet().orEmpty()
+            // A waiting removal that is confirmed already counts once, as confirmed; more than both may hold count as missing.
+            val removing = values.list(REMOVING)?.takeIf { list ->
+                list.all { SyncState.HEX_ID.matches(it) } && deviceId?.hex !in list
+            }?.toSet()?.minus(removed)?.takeIf { removed.size + it.size <= SyncState.MOST_REMOVED }.orEmpty()
             val dayWait = values.int(DAY_WAIT)?.let { code -> DayWait.entries.firstOrNull { it.code == code } }
             val dayWaitUntil = values.time(DAY_WAIT_UNTIL)
             val apps = mutableMapOf<String, AppSync>()
@@ -159,9 +167,8 @@ class SyncStateStore(private val preferences: SharedPreferences) {
                 deleteSetupCode = values.list(DELETE_SETUP_CODE)?.takeIf { list ->
                     list.size <= SyncState.MOST_SETUP_CODES && list.distinct() == list && list.all(SyncAddress::isValid)
                 }.orEmpty(),
-                removed = values.list(REMOVED)?.takeIf { list ->
-                    list.size <= SyncState.MOST_REMOVED && list.all { SyncState.HEX_ID.matches(it) } && deviceId?.hex !in list
-                }?.toSet().orEmpty(),
+                removed = removed,
+                removing = removing,
                 filesOnMobile = values.boolean(FILES_ON_MOBILE),
                 apps = apps,
                 infoAt = values.time(INFO_AT),
@@ -223,6 +230,7 @@ class SyncStateStore(private val preferences: SharedPreferences) {
             put(SETUP_CODE, before.setupCode, after.setupCode)
             put(DELETE_SETUP_CODE, before.deleteSetupCode.listText(), after.deleteSetupCode.listText())
             put(REMOVED, before.removed.sorted().listText(), after.removed.sorted().listText())
+            put(REMOVING, before.removing.sorted().listText(), after.removing.sorted().listText())
             put(FILES_ON_MOBILE, before.filesOnMobile, after.filesOnMobile)
             put(INFO_AT, before.infoAt, after.infoAt)
             put(STATUS_AT, before.statusAt, after.statusAt)

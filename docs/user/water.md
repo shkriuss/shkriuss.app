@@ -251,7 +251,7 @@ own and the Sync app of shkriuss.app. The Sync app is not released yet.
   on one phone does not take away a reminder that shows on another.
 - Water seals each record with your recovery key before the Sync app
   takes it. The server never sees an amount or the time of a drink. It
-  can see when a record changes, as [Privacy](privacy.md#sync-later)
+  can see when a record changes, as [Privacy](privacy.md#sync-and-your-server)
   says.
 - Use the same 24 words on every phone. If Water asks for a recovery
   key when you turn on sync, tap **I already have one** and enter the
@@ -333,7 +333,7 @@ To delete them everywhere:
 
 1. Close the server from the Sync app.
 2. In your Cloudflare account, delete the server's Worker, its
-   database and its bucket ([Privacy](privacy.md#sync-later), point 6).
+   database and its bucket ([Privacy](privacy.md#sync-and-your-server), point 6).
 3. On each phone, clear Water's storage as above.
 4. Delete the backup files you made, where you put them.
 

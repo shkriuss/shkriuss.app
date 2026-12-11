@@ -2,6 +2,7 @@ package app.shkriuss.feature.sync
 
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.KeyId
+import app.shkriuss.core.crypto.NameKeyState
 import app.shkriuss.core.crypto.RequestMethod
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.security.CourierApp
@@ -301,6 +302,7 @@ class SyncRunTest {
         run()
         assertEquals(Stop.REMOVED, store.now().stop)
         assertNull(keys.sync.crypto.sync.deviceKey(alias))
+        assertEquals(NameKeyState.MISSING, keys.sync.crypto.sync.nameKeyState())
         assertEquals(SyncProblem.REMOVED, problemOf(store.now(), clock.nowMillis))
     }
 
@@ -370,6 +372,75 @@ class SyncRunTest {
         assertEquals(RunEnd.WORKED, run(asked = true))
         assertEquals(0, store.now().failedRuns)
         assertNull(store.now().retryAt)
+    }
+
+    @Test
+    fun aRunThatAndroidStopsAfterItsRequestsPassedEndsTheWaitOfFailedRuns() {
+        joined()
+        run()
+        server.unreachable = true
+        repeat(3) { run() }
+        assertNotNull(store.now().retryAt)
+        server.unreachable = false
+        storeOnServer("water", 1)
+        var stopped = false
+        water.onStatus = { stopped = true }
+        assertEquals(RunEnd.ENDED, runBlocking { run.run(asked = true) { stopped } })
+        assertEquals("heads passed", 0, store.now().failedRuns)
+        assertNull(store.now().retryAt)
+        assertNull("no line says the server cannot be reached", problemOf(store.now(), clock.nowMillis))
+    }
+
+    @Test
+    fun aRunThatFailsAfterARequestPassedStillCountsAsAFailedRun() {
+        joined()
+        run()
+        // Each run is the first of a new day, so `info` passes; then `heads` gets no answer.
+        repeat(3) {
+            clock.advanceBy(SyncRun.DAY_MILLIS)
+            server.answerNext("/v1/heads", HttpResult.NoAnswer)
+            assertEquals(RunEnd.ENDED, run())
+        }
+        assertEquals(3, store.now().failedRuns)
+        assertNotNull("the 4-hour wait starts", store.now().retryAt)
+        assertEquals(SyncProblem.CANNOT_REACH, problemOf(store.now(), clock.nowMillis))
+    }
+
+    @Test
+    fun aRunGoesAgainOnceTheFourHourWaitIsOver() {
+        joined()
+        run()
+        server.unreachable = true
+        repeat(3) { run() }
+        assertEquals(clock.nowMillis + SyncRun.RETRY_WAIT_MILLIS, store.now().retryAt)
+        server.unreachable = false
+        clock.advanceBy(SyncRun.RETRY_WAIT_MILLIS)
+        server.requests.clear()
+        assertEquals(RunEnd.WORKED, run())
+        assertTrue(server.paths().contains("/v1/heads"))
+        assertEquals(0, store.now().failedRuns)
+    }
+
+    @Test
+    fun aRunWithNoLimitsReadsInfoFirst() {
+        joined()
+        store.update { it.copy(limits = null) }
+        server.requests.clear()
+        run()
+        assertEquals("/v1/info", server.paths().first())
+        assertNotNull(store.now().limits)
+    }
+
+    @Test
+    fun infoWhoseClockIsOffKeepsTheClockLine() {
+        joined()
+        store.update { it.copy(clockOff = 7 * 60_000L) }
+        server.clockOffset = 7 * 60_000L
+        clock.advanceBy(SyncRun.DAY_MILLIS)
+        server.answerNext("/v1/heads", HttpResult.NoAnswer)
+        assertEquals(RunEnd.ENDED, run())
+        assertTrue("info was read", server.paths().contains("/v1/info"))
+        assertEquals("info is not signed: its clock alone does not end the line", 7 * 60_000L, store.now().clockOff)
     }
 
     @Test
@@ -639,6 +710,82 @@ class SyncRunTest {
         store.update { state -> state.copy(filesOnMobile = true).withApp("water") { it.copy(poked = true) } }
         run()
         assertEquals(listOf(hex(fileId)), water.finished)
+    }
+
+    @Test
+    fun noChunkIsSentOnMobileDataWithTheSettingOffAlsoForSyncNow() {
+        joined()
+        run()
+        val bytes = ByteArray(10) { 5 }
+        val fileId = id(0x52)
+        water.stored[hex(fileId)] = bytes
+        water.streams = listOf(ListedStream(StreamWork.SEND, uuid(fileId), sha256(bytes), bytes.size.toLong(), 0, 0))
+        metered = true
+        server.requests.clear()
+        store.update { state -> state.withApp("water") { it.copy(poked = true) } }
+        run()
+        store.update { state -> state.withApp("water") { it.copy(poked = true) } }
+        run(asked = true)
+        assertFalse("/v1/files/send" in server.paths())
+        assertEquals(emptyList<Pair<String, Boolean>>(), water.sent)
+    }
+
+    @Test
+    fun aNetworkThatTurnsMeteredDuringAFetchStopsTheChunksAndTheRunGoesOn() {
+        joined()
+        run()
+        val bytes = ByteArray(SyncRun.CHUNK_BYTES + 100) { (it % 13).toByte() }
+        val fileId = id(0x53)
+        val hash = sha256(bytes)
+        server.chunks["water/${hex(fileId)}/${hex(hash)}/0"] = bytes.copyOf(SyncRun.CHUNK_BYTES)
+        server.chunks["water/${hex(fileId)}/${hex(hash)}/1"] = bytes.copyOfRange(SyncRun.CHUNK_BYTES, bytes.size)
+        water.streams = listOf(ListedStream(StreamWork.FETCH, uuid(fileId), hash, bytes.size.toLong(), 0, 0))
+        server.onRequest = { path -> if (path == "/v1/files/fetch") metered = true }
+        store.update { state -> state.withApp("water") { it.copy(poked = true) } }
+        server.requests.clear()
+        assertEquals(RunEnd.WORKED, run())
+        assertEquals("one chunk request", 1, server.paths().count { it == "/v1/files/fetch" })
+        assertEquals(emptyList<String>(), water.finished)
+        assertEquals(SyncRun.CHUNK_BYTES, water.written.getValue(hex(fileId)).size())
+    }
+
+    @Test
+    fun theFetchCountMovesOnceTheChunksOfARequestAreWritten() {
+        joined()
+        run()
+        val bytes = ByteArray(5_000) { (it % 7).toByte() }
+        val fileId = id(0x54)
+        val hash = sha256(bytes)
+        server.chunks["water/${hex(fileId)}/${hex(hash)}/0"] = bytes
+        water.streams = listOf(ListedStream(StreamWork.FETCH, uuid(fileId), hash, bytes.size.toLong(), 0, 0))
+        val seen = mutableListOf<RunProgress?>()
+        server.onRequest = { path -> if (path == "/v1/files/fetch") seen += run.now.value }
+        water.onFinish = { seen += run.now.value }
+        store.update { state -> state.withApp("water") { it.copy(poked = true) } }
+        run()
+        assertEquals(
+            listOf(RunProgress("water", RunStep.FETCHING_FILES, 0, 5_000), RunProgress("water", RunStep.FETCHING_FILES, 5_000, 5_000)),
+            seen,
+        )
+    }
+
+    @Test
+    fun theSendCountMovesAfterEachChunkRequest() {
+        joined()
+        run()
+        val bytes = ByteArray(SyncRun.CHUNK_BYTES + 100) { (it % 251).toByte() }
+        val fileId = id(0x55)
+        water.stored[hex(fileId)] = bytes
+        water.streams = listOf(ListedStream(StreamWork.SEND, uuid(fileId), sha256(bytes), bytes.size.toLong(), 0, 0))
+        val seen = mutableListOf<RunProgress?>()
+        server.onRequest = { path -> if (path == "/v1/files/send") seen += run.now.value }
+        store.update { state -> state.withApp("water") { it.copy(poked = true) } }
+        run()
+        val total = bytes.size.toLong()
+        assertEquals(
+            listOf(RunProgress("water", RunStep.SENDING_FILES, 0, total), RunProgress("water", RunStep.SENDING_FILES, SyncRun.CHUNK_BYTES.toLong(), total)),
+            seen,
+        )
     }
 
     @Test

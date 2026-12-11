@@ -37,6 +37,10 @@ enum class Stop(internal val code: Int) {
 
     /** The server's highest version is below 1. */
     UPDATE_SERVER(6),
+    ;
+
+    /** Only joining again ends this stop, so the phone needs no key of the join: every stop but the two of the version. */
+    val endsTheJoin: Boolean get() = this != UPDATE_SYNC && this != UPDATE_SERVER
 }
 
 /** Which code a join uses: `codeKind`. */
@@ -145,8 +149,14 @@ data class SyncState(
     val setupCode: String? = null,
     /** The addresses whose Workers hold a setup code this phone showed, in the order they were added. */
     val deleteSetupCode: List<String> = emptyList(),
-    /** The device IDs seen as removed, as 32 hex digits. */
+    /** The device IDs seen as removed, as 32 hex digits: the server answered or listed each one as removed. */
     val removed: Set<String> = emptySet(),
+    /**
+     * The device IDs this phone removed whose removal the server has not
+     * confirmed, as when its answer did not come. The next list sends each
+     * again. Only [removed] counts for a put-back.
+     */
+    val removing: Set<String> = emptySet(),
     val filesOnMobile: Boolean = false,
     /** What Sync last learned of each data app, by app name. */
     val apps: Map<String, AppSync> = emptyMap(),
@@ -182,6 +192,8 @@ data class SyncState(
         require(deleteSetupCode.size <= MOST_SETUP_CODES && deleteSetupCode.distinct() == deleteSetupCode) { "At most 8 addresses, each once" }
         require(deleteSetupCode.all(SyncAddress::isValid)) { "Not a server address" }
         require(removed.size <= MOST_REMOVED && removed.all { HEX_ID.matches(it) } && deviceId?.hex !in removed) { "Not removed device IDs" }
+        require(removing.all { HEX_ID.matches(it) } && deviceId?.hex !in removing && removing.none { it in removed }) { "Not device IDs being removed" }
+        require(removed.size + removing.size <= MOST_REMOVED) { "At most 10,000 removed devices, confirmed or not" }
         require(apps.keys.all { APP_NAME.matches(it) }) { "Not an app name" }
         require(failedRuns in 0..MOST_FAILED_RUNS) { "At most three failed runs are counted" }
         require((dayWait != null) == (dayWaitUntil != null)) { "A day wait has its end" }
@@ -228,3 +240,13 @@ data class SyncState(
 
 /** True for a time a stored value may hold. */
 internal fun isTime(value: Long): Boolean = SyncState.isTime(value)
+
+/**
+ * This state after a request to the server passed (docs/apps/sync/
+ * spec.md, "Problems"): the fault, the clock and the failed runs no longer
+ * hold, and the 4-hour wait ends. [clockRight] is false for an `info`, which
+ * is not signed, whose own clock is more than 5 minutes off the phone's:
+ * it then leaves the clock line as it is.
+ */
+internal fun SyncState.afterPassedRequest(clockRight: Boolean = true): SyncState =
+    copy(fault = false, clockOff = if (clockRight) null else clockOff, failedRuns = 0, retryAt = null)

@@ -20,7 +20,9 @@ change to this page first, agreed with the owner.
 
 Sync keeps the apps of shkriuss.app the same on your phones and tablets,
 through a server that you run in your own Cloudflare account. It carries
-only what that server cannot read, and holds no data of its own.
+your items and files locked, so that the server cannot read them, and
+holds no data of its own. The server still sees some facts about them,
+such as which apps sync and how large each item is.
 
 ## At a glance
 
@@ -81,9 +83,10 @@ sync.example.workers.dev in the Cloudflare dashboard, so that no one can
 use it." Only its **Done** takes the address out.
 
 1. **Sync.** "Sync keeps your apps the same on your phones and tablets,
-   through a server in your own Cloudflare account. The server gets only
-   what it cannot read. Set up the server first: the self-hosting guide
-   says how." The button **Join a server**.
+   through a server in your own Cloudflare account. Your items and files
+   are locked, so that the server cannot read them. It still sees some
+   facts, such as their sizes. Set up the server first: the self-hosting
+   guide says how." The button **Join a server**.
 2. **Server address.** One field, "Server address", hint
    `sync.example.workers.dev`, which asks the keyboard not to learn.
    **Next** checks the address ([Limits](#limits-and-defaults)), then
@@ -168,6 +171,12 @@ use it." Only its **Done** takes the address out.
    Sync more than 10 minutes after it signed goes back to step 6, and
    nothing is sent.
 
+   An `enrol` whose answer was lost may have joined the phone. After
+   Back from step 7, a cancel of the join does not ask the server, so
+   the server may keep this phone in its list. Remove it on another
+   device. For a first device, whose setup code is then used up, save a
+   new setup code.
+
 8. **Delete the setup code.** "This phone has joined. Now delete the
    secret SETUP_CODE of your Worker in the Cloudflare dashboard, so that
    no one can use it again." **Done** takes this server's address out of
@@ -203,7 +212,7 @@ use it." Only its **Done** takes the address out.
    | It cannot sync now | "Water cannot use its keys now. Open Water." |
    | `status` byte 58 is `01`, `02`, `03` or `04` | "Update Water.", "Enter the new recovery key in Water.", "Water waits for the server to take its new recovery key.", "The server names an older recovery key than Water's." |
    | A run serves it now | "Fetching changes", "Sending changes", "Comparing everything", or "Sending files: 120 MB of 1.2 GB" and "Fetching files: 20 MB of 75 MB" with a `ShkProgressBar` of the share |
-   | Its streams wait for an unmetered network | "Files wait for Wi-Fi." |
+   | Its streams wait for an unmetered network | "Files wait for Wi-Fi." Byte 56 of `status` also counts streams to delete, which go on any network, so the line shows when only deletions wait too. |
    | A comparison waits for the next day (`07 01`) | "Comparing everything. It goes on at 04:00." |
    | A comparison runs | "Comparing everything." |
    | It has changes or files to move | "Has changes to send." or "Has files to move." |
@@ -263,8 +272,9 @@ data app's `streams` say at the next run.
    `enrol-code` gets no answer: "Could not get a code. Try again.", with
    **Try again** and **Cancel**. Any other answer closes the dialog, and
    Apps shows its [problem](#problems).
-4. A tap on a row: a dialog with the row's text. For this phone,
-   **Rename** and **Leave the server**. For another, **Remove**, which
+4. A tap on a row: a dialog with the row's text. While the phone is
+   joined: for this phone, **Rename** and **Leave the server**; for
+   another, **Remove**, which
    asks "Remove Pixel 6a?", "It can no longer sync with this server.
    What is on it stays on it. If it is lost, read A lost device in the
    self-hosting guide.", with **Remove** and **Cancel**.
@@ -281,7 +291,10 @@ data app's `streams` say at the next run.
    so that a lost phone does not stay in the account. If
    the server cannot be reached: "Could not reach the server. Leave
    anyway? The server keeps this phone in its list until another device
-   removes it.", with **Leave anyway** and **Cancel**.
+   removes it.", with **Leave anyway** and **Cancel**. While a removal
+   of another device waits in `removing`, the question adds: "A device
+   you removed while the server could not be reached stays in it too.
+   Remove it again on another device."
 
 ### Settings
 
@@ -320,11 +333,11 @@ The device line on Apps shows the first that applies, as the protocol's
 | Not a device (`02`) | "The server does not know this phone." | **Join again** | The same |
 | The device key or the name key is gone, or the stored `stop` cannot be read | "Sync lost this phone's keys for the server. Join again, then remove the old entry of this phone on another device." | **Join again** | The same |
 | Version (`01`): the server's lowest version is above 1 (`stop` 4), or its highest below 1 (`stop` 6) | "Update the Sync app." or "Update your server." | **Try again**, for the server | Sync is updated, or `info` names version 1 |
-| The clock (`05`) | "This phone's clock is off by 7 minutes. Set the time in Android's settings." | **Try again** | A request passes. Each run tries once. |
+| The clock (`05`) | "This phone's clock is off by 7 minutes. Set the time in Android's settings." | **Try again** | A request passes. An `info` that passes ends it only when its clock is within 5 minutes of the phone's, as `info` is not signed. Each run tries once. |
 | A fault (`04` twice, an answer that breaks its layout or a limit, except `info`'s three limits, or more removed devices than Sync keeps). `fault` is set. | "Sync has a fault: the server refused a request." | **Try again** | A request passes, which clears `fault`. The next run tries. |
 | The day's limit (`07 02`, or Cloudflare's) | "The server's limit for today is used. Sync goes on at 04:00." | | 00:00 UTC |
-| Full (`08`) | "The server is full. Changes wait on this phone. The self-hosting guide says what to do." | **Try again** | A batch is stored. Fetching goes on. Sending is tried once a day and on **Try again**. |
-| Three failed runs in a row | "Could not reach the server since 14:05. Sync tries every 4 hours.", or with no sync yet "Could not reach the server. Sync tries every 4 hours." | **Try again** | A run works |
+| Full (`08`) | "The server is full. Changes wait on this phone. The self-hosting guide says what to do." | **Try again** | A batch is stored. Fetching goes on. Sending is tried once a day, and on **Try again**, **Sync now** and **Compare**. |
+| Three failed runs in a row | "Could not reach the server since 14:05. Sync tries every 4 hours.", or with no sync yet "Could not reach the server. Sync tries every 4 hours." | **Try again** | A request passes, in a run or on Devices, which also ends the 4-hour wait. A run that then fails still counts, from the count it started with. |
 | Put back ([`heads`](../../architecture/sync-protocol.md#heads), point 5) | "The server was put back to an earlier time. Check the list of devices." | **Devices** | Devices shows a list read after the put-back was found |
 
 1. Another epoch (`0B`) is no problem: every data app compares
@@ -358,7 +371,8 @@ fixes what a run does, in which order. Here is the rest.
    request of **Sync now** takes the place of a poke's.
 3. One run at a time. The run clears `poked.<app>` when it starts on
    that app, before `status`. A poke that comes later marks the app
-   again, and the run serves it again before it ends.
+   again, and the run serves it again before it ends, in at most three
+   passes. A poke left after the third makes the job run again.
 4. Only `files/send` and `files/fetch` wait for an unmetered network,
    unless **Files on mobile data** is on. Sync checks before each. If
    the network turns metered during a run, the run moves no more chunks
@@ -368,8 +382,9 @@ fixes what a run does, in which order. Here is the rest.
 5. After `07 02` and Cloudflare's day limit, no request until 00:00
    UTC. After `07 01`, only batches of a comparison wait until then;
    ordinary batches still go.
-   After three failed runs, one every 4 hours. **Sync now** skips the
-   4-hour wait, not 00:00 UTC, and follows **Files on mobile data**.
+   After three failed runs, one every 4 hours. **Sync now**, **Try
+   again** and **Compare** skip the 4-hour wait, not 00:00 UTC, and
+   follow **Files on mobile data**.
 6. `info` is read when the phone joins, after `0C`, in the first run of
    a day, and at `stop` 4 or 6 at every start of Sync (also the first
    after an update) and on **Try again**. When it names version 1, the
@@ -389,7 +404,7 @@ fixes what a run does, in which order. Here is the rest.
 | What | Where | Limits |
 |---|---|---|
 | The device key | Sync's Android Keystore, alias `shk.device.<number>` ([crypto-design.md](../../security/crypto-design.md#the-device-key)) | At most one. From join step 6 until the phone leaves, is removed, or starts another join. |
-| The name key | `shk-keys/record`, wrapped by Sync's Background key ([The name key](../../security/crypto-design.md#the-name-key)) | From the keeper's answer on |
+| The name key | `shk-keys/record`, wrapped by Sync's Background key ([The name key](../../security/crypto-design.md#the-name-key)) | From the keeper's answer until the phone leaves, stops for good, or starts another join. A stop for a version keeps it. |
 | JobScheduler's jobs | Android's own storage of jobs | The two jobs, their conditions and whether the user asked for the run. No ID, name or address. |
 | State | One preferences file, `app.shkriuss.sync`, in Sync's private storage | The table below |
 
@@ -410,7 +425,8 @@ fixes what a run does, in which order. Here is the rest.
 | `codeKind` | 1 a device code, 2 a setup code, as chosen at step 3 | 1 or 2, from step 3 until the join ends. A device code itself is never stored. |
 | `setupCode` | The setup code of this join | 26 characters of the code alphabet. From join step 5 until the join ends or is cancelled. |
 | `deleteSetupCode` | The addresses of the servers whose Workers hold a setup code this phone showed, each until its **Done** | 0 to 8 addresses, each as `address` and each once. One is added when a setup code first shows for it. Neither a value of the join nor of the server: a cancel, the one-day rule, another server, Leave and Join again leave them. With 8 waiting, step 5 makes no code: "Delete the setup codes that Sync lists first." |
-| `removed` | IDs of devices seen as removed | 0 to 10,000 IDs, each once, never this phone's. None is ever dropped. |
+| `removed` | IDs of devices the server answered or listed as removed | 0 to 10,000 IDs, each once, never this phone's. None is ever dropped. |
+| `removing` | IDs of devices this phone removed whose removal the server has not confirmed | Each once, never this phone's, never also in `removed`. With `removed`, at most 10,000. An ID moves to `removed` at the `00` of its removal, or when a list shows it removed. A list that does not name it sends its removal again, and that `00` moves it to `removed` too, as the server answers so for a device it does not know. |
 | `filesOnMobile` | The setting | True or false. False at first. |
 | `head.<app>`, `known.<app>`, `good.<app>` | The app's cursor and Known when a run last served it, and when a run last ended well | `<app>` an app name. 0 to 9,223,372,036,854,775,807. A time. |
 | `on.<app>`, `work.<app>`, `poked.<app>` | Its last `status`: sync on, work to do. A poke waits. | True or false |
@@ -446,7 +462,7 @@ fixes what a run does, in which order. Here is the rest.
 | Setup code | 26 characters of the same letters and digits |
 | Device name | 1 to 40 code points, one line, no space at either end. At first Android's model name, cut to 40 code points, or "Android device". |
 | The list of devices | At most 1,000. A longer answer is a fault. |
-| Removed devices remembered | Every one, up to 10,000. A server that shows more counts as a fault, so no removed device is ever forgotten. |
+| Removed devices remembered | Every one, up to 10,000 with the ones still being removed. A server that shows more counts as a fault, so no removed device is ever forgotten. |
 | Records and bytes in one request | `info`'s limits, halved for each lack of CPU time, down to one record. One halving is undone a day later. |
 | Retries | After three failed runs, every 4 hours |
 | Files on mobile data | Off |
@@ -503,11 +519,11 @@ after a stop.
 | The keeper's answer | The name key; `stage` 2 and `name`; `enrol` | Before `stage` 2: a setup code goes back to step 6, a device code to step 4, to be typed again. At `stage` 2 Sync asks `heads` with that key. `00`: the writes of "`enrol` gives `00`", with the epoch and key ID of `heads`. `02`: back to the same step as before `stage` 2. `03`: the key is deleted, back to step 6. `05`: the clock line of step 2, and the join stays at `stage` 2. `06`: the join is cancelled, and step 2 says the server was closed; no more requests go to it. |
 | `enrol` gives `00` | `stage` 3, `epoch`, `keyId`, `setupCode` gone; the periodic work | As `stage` 2 above. At `stage` 3, the next start asks for the periodic work again. |
 | Rename | `devices/name`; `name`, `revision` | The next list takes the name from the server. |
-| Remove a device | The ID into `removed`, before the request; `devices/remove`; `revision` | The ID is kept either way. If the request did not reach the server, the next read of the list finds the device in and removes it again. |
+| Remove a device | The ID into `removing`, before the request; `devices/remove`; the ID into `removed` and `revision` | The ID is kept either way. If the request did not reach the server, the next read of the list finds the device in and removes it again, with no put-back line. |
 | Leave | The list of devices, with its writes; `devices/remove` of this phone; `stage` 0 and the server's values gone; then the keys | Before `stage` 0, the next request gets `03`. After it, the next start deletes the keys that no state names. |
 | Close | `closing`; `account/delete`; `stage` 4, `stop` 3; the dialog of a close; `closing` gone at **OK** | At `stage` 3 with `closing` set, the next start sends `account/delete` again, also when that start, or **Try again**, ends a version stop. Its `00`, or a `06` to it or to the next request, ends the close, and the dialog shows until **OK**. |
 | A run, for one app | `poked` cleared; the protocol's steps; `head`, `known`, `good`, `on`, `work` of the app; at the end of a run that worked, `syncedAt` | The next run serves it again. |
-| The list of devices | `putBack`, and `devicesAt` gone, when a removed ID is in again; `devices/remove` for each; `removed`, `revision`, `devicesAt` | The next read does it again. The put-back line stays, also when the answer to a removal was lost. |
+| The list of devices | `putBack`, and `devicesAt` gone, when an ID of `removed` is in again; `devices/remove` for each, and for each ID of `removing` that is in or that the list does not name; `removed`, `removing`, `revision`, `devicesAt` | The next read does it again. The put-back line stays, also when the answer to a removal was lost. |
 
 ### A write fails
 
@@ -517,7 +533,7 @@ after a stop.
 | Making the device key | "Sync could not make a key for this phone. Try again." StrongBox first, then without ([Hardware keys](../../security/crypto-design.md#hardware-keys)). |
 | A courier call fails or gets no answer | That app is left for this run ([sync-protocol.md](../../architecture/sync-protocol.md#what-a-data-app-answers), point 5). Its row says so. |
 | A data app refuses a page | Nothing is written there, its cursor stays, and the next run fetches again. |
-| A request to the server | [Problems](#problems). Rename, Remove and Close say "Could not reach the server. Try again." Rename and Close change nothing. A Remove keeps the ID in `removed`, so the next read of the list removes that device. **Show the code** as in [Devices](#devices), point 3. |
+| A request to the server | [Problems](#problems). Rename, Remove and Close say "Could not reach the server. Try again." Rename and Close change nothing. A Remove keeps the ID in `removing`, so the next read of the list removes that device. **Show the code** as in [Devices](#devices), point 3. |
 | Asking JobScheduler for a run | "Could not start a run. Try again." under **Sync now** |
 
 ### A press twice or late
@@ -705,7 +721,8 @@ Choices this page made without a decision by the owner on that point.
 9. The first name, and "Android device".
 10. The `User-Agent` `shkriuss-sync/1`.
 11. **Leave anyway** when the server cannot be reached.
-12. A full server: sending tried once a day and on **Try again**.
+12. A full server: sending tried once a day, and on **Try again**,
+    **Sync now** and **Compare**.
 13. Room's `MultiInstanceInvalidationService` removed from the
     manifest, as Water removes the receiver of
     `androidx.profileinstaller`.

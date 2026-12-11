@@ -1022,7 +1022,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 380 tests. They use real keys
+- `feature/sync` has 16 test classes with 406 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -1037,10 +1037,14 @@ second build must write the same mapping file, or the release stops. See
     refusal `01` and the fetch before the
     next batch, a full server, the day's limits, also a wait of every
     request that a later `07 01` does not end, every answer that stops
-    sync, the fault and the clock, which `info` and each file request
-    clear too, a stored time later than now, which counts as long ago,
-    and waits too far ahead, which are over, three failed runs and the
-    4-hour wait, halving for CPU
+    sync, the fault and the clock, which each file request clears too,
+    and `info` only when its clock is within 5 minutes, a run with no
+    limits, which reads `info` first, a stored time later than now, which
+    counts as long ago, and waits too far ahead, which are over, three
+    failed runs and the 4-hour wait, a run once it is over, and a request
+    that passes, also in a run that Android stops, which ends both, but
+    not the count of a run that then fails, a
+    removed phone, which deletes its device key and the name key, halving for CPU
     time, also on a file request, also when one record is the limit,
     eight times to take 256 file items down to one, but not for
     `heads`, and
@@ -1056,7 +1060,10 @@ second build must write the same mapping file, or the release stops. See
     Rename writes while `heads` is on its way, which is no put-back and
     stays, lost keys, an app that gives no answer, or answers `import` with another
     cursor, more chunks on the server than a stream has, streams sent,
-    fetched, deleted and kept off a metered network, a fetched stream
+    fetched, deleted and kept off a metered network, also at **Sync
+    now**, a network that turns metered during a fetch, which stops the
+    chunks while the run goes on, the counts of a transfer, which move
+    after each chunk request, a fetched stream
     whose bytes are all here, finished on any network, only the chunks the
     server lacks, the order of ordinary and comparison batches, no batch
     after a `05` for each app that got one, a full server that takes no
@@ -1106,8 +1113,17 @@ second build must write the same mapping file, or the release stops. See
     clock, also when a removal after the list fails, and each removal
     that passes, also when a later one fails, also on a phone
     that is not joined, a Remove with every removed ID that Sync keeps,
+    confirmed or not, a removal that gets no answer, which waits apart
+    from the confirmed ones and is no put-back, a removed device in
+    again, which is, a list that confirms a waiting removal or sends
+    again one it does not name, also when that answer is lost, and a
+    later copy of the server that brings that device back, which is a
+    put-back, a Remove confirmed while the list was on its way,
+    which is no put-back, a Remove whose ID no longer waits when its
+    answer comes, which stays within the limit, a device request that ends the failed
+    runs and their wait,
     a list that finds one removed device too many after a Remove
-    meanwhile, a revision that a device action wrote while the list was
+    meanwhile, also one that waits, a revision that a device action wrote while the list was
     read, which stays,
     a Remove after a Leave, which marks and sends nothing,
     an action that answers a lower revision, which keeps the higher one,
@@ -1124,11 +1140,15 @@ second build must write the same mapping file, or the release stops. See
     read it,
     a day-old join that a new one replaced meanwhile, which stays, the
     name key of an earlier server at a new join, a version check that
-    passes, which clears the fault and the clock, a version stop whose
+    passes, which clears the fault, and the clock when the server's is
+    within 5 minutes, a version stop whose
     device key is gone, which becomes the stop for lost keys, the version
     check of **Try again**, which leaves a join started since, the key of
     a removed
-    phone and lost keys found before a Leave, `poke` and `state`, also
+    phone and lost keys found before a Leave, a stop that ends the join,
+    which deletes the name key, also at the next start and when the
+    version check finds the server closed, and a version stop, which
+    keeps it, `poke` and `state`, also
     from an app whose name is too long, which get nothing, the
     problems in their order, and answers that come after a Leave, also
     of a second Leave, which write nothing. Also a keeper's answer older
@@ -1212,7 +1232,8 @@ second build must write the same mapping file, or the release stops. See
       that **Cancel** left on its way is not sent twice, and is not shown
       for a new join. A problem answer closes the dialog.
     - Rename, which takes no typing and stays open while **Save** goes.
-      Remove, also twice, which removes once. Leave.
+      A name with a line break. Remove, also twice, which removes once.
+      Leave, and **Leave anyway**, which says when a removal waits.
     - A Leave waits for a removal confirmed before it, also on a
       screen made since.
     - Rename, Remove, Leave and a code request go only in the join they
@@ -1249,7 +1270,9 @@ second build must write the same mapping file, or the release stops. See
       sections of Apps and Settings are headings.
     - The steps that block screenshots, ignore a tap through another
       app's window and keep their code from accessibility services that
-      are not accessibility tools, until they are left.
+      are not accessibility tools, until they are left. A code is one
+      item, read one character at a time, at step 5 and in the dialog of
+      a code.
     - A copied setup code. It leaves the clipboard when the user comes
       back, also from an app beside Sync in a split screen, once Sync's
       window has focus, also when an earlier Sync copied it. It stays at
@@ -1264,11 +1287,13 @@ second build must write the same mapping file, or the release stops. See
     - The questions and dialogs that go when the phone stops: Close,
       Remove, Leave, **Add a device**, Compare, **Leave anyway**, Rename
       and the code shown. The dialog of a device once sync stopped offers
-      only **Close**. The question of a close ignores a covered tap.
+      only **Close**. The questions of Remove, Leave, **Leave anyway**, a
+      code and a close ignore a covered tap.
     - Rename with the name the server holds, after a stop during a
       rename.
     - A row of Apps and of Devices, each one item with "Show details",
-      and the device line, read politely.
+      and the device line, read politely. A row that moves files is read
+      in words, and its bar is no item.
     - Each problem with its button.
     - Devices with **Try again** after a first read that failed.
     - Back, a join with a device code that ends on Apps, and Apps, which
@@ -1283,18 +1308,22 @@ second build must write the same mapping file, or the release stops. See
   - `SyncScreenshotTest`: the screens in the four standard
     configurations.
     - Each join step, step 3 after a restart that could not reach the
-      server, step 6 with no app that has keys, and step 7 while it joins.
-    - Apps with its rows and with two problems, the dialog of an app, and
-      the question before **Compare everything**.
-    - Devices, also while its list is read and after a read that failed,
-      and the dialog of each kind of row, also once sync stopped.
-    - Rename, also with its line, the questions before a code, Remove and
-      Leave, **Leave anyway**, and the code while it is asked for, shown,
+      server, step 5 after a wrong setup code and with eight codes
+      waiting, step 6 with no app that has keys, and step 7 while it
+      joins and after the server refused twice.
+    - Apps with its rows and with two problems, the day's limit and a
+      put-back server, a run that fetches files, held at its request,
+      the dialog of an app, and the question before **Compare
+      everything**.
+    - Devices, also while its list is read, after a read that failed and
+      with a list kept after a second read failed, and the dialog of each
+      kind of row, also once sync stopped.
+    - Rename, also with its line and with a name too long, the questions
+      before a code, Remove and Leave, **Leave anyway**, also with a
+      removal that waits, and the code while it is asked for, shown,
       ended and not got.
     - Settings, the question and the dialog of a close, and Licences with
       the notice of a part. On a tablet, each pane is captured to its end.
-    - A run that moves files has no screenshot: a row shows it only while
-      a run goes.
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).

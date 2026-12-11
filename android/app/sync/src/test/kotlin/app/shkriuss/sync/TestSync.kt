@@ -117,6 +117,9 @@ class ScreenServer(private val clock: TestClock) : Transport {
     val devices = mutableListOf<ListedOnServer>()
     val paths = mutableListOf<String>()
 
+    /** A refusal the server gives to each request for a path, by its code alone, such as 9 to `enrol`. */
+    val refusals = mutableMapOf<String, Int>()
+
     /** The path whose next answer waits until [release]: a screen shows what it does while an answer is on its way. */
     @Volatile
     private var holding: String? = null
@@ -142,6 +145,7 @@ class ScreenServer(private val clock: TestClock) : Transport {
             gate.await(10, java.util.concurrent.TimeUnit.SECONDS)
         }
         if (unreachable) return HttpResult.NoAnswer
+        refusals[path]?.let { code -> return HttpResult.Answer(200, Bytes().u8(code).done()) }
         val now = clock.nowMillis
         val answer = when (path) {
             "/v1/info" -> Bytes().u8(0).u8(1).u8(1).bytes(serverId.toBytes()).i64(now + clockOffset).u8(serverState).i32(100).i32(524_288).i32(256).done()
@@ -159,10 +163,18 @@ class ScreenServer(private val clock: TestClock) : Transport {
     }
 }
 
-/** The data apps the screens list, each with what it answers to `status`. Only `status` and `compare` answer. */
+/**
+ * The data apps the screens list, each with what it answers to `status`.
+ * Only `status` and `compare` answer, and for an app in [streams] also
+ * `export` (no batch), `streams` and `writeStream`, so that a run a test
+ * starts fetches its files.
+ */
 class ScreenCouriers : Couriers {
     val answers = linkedMapOf<CourierApp, CourierAnswer<SyncStatus>>()
     var signedOtherwise = listOf<CourierApp>()
+
+    /** The files that an app lists to fetch. */
+    val streams = mutableMapOf<CourierApp, List<ListedStream>>()
 
     override fun find() = CourierApps(answers.keys.toList(), signedOtherwise)
 
@@ -173,19 +185,22 @@ class ScreenCouriers : Couriers {
 
     override fun compare(app: CourierApp, context: CourierContext): CourierAnswer<Unit> = CourierAnswer.Done(Unit)
 
-    override fun export(app: CourierApp, context: CourierContext, comparison: Boolean, mostRecords: Int, mostBytes: Int): CourierAnswer<ExportedBatch?> = CourierAnswer.NoAnswer
+    override fun export(app: CourierApp, context: CourierContext, comparison: Boolean, mostRecords: Int, mostBytes: Int): CourierAnswer<ExportedBatch?> =
+        if (app in streams) CourierAnswer.Done(null) else CourierAnswer.NoAnswer
 
     override fun exported(app: CourierApp, context: CourierContext, token: Long, answer: ByteArray): CourierAnswer<ExportedResult> = CourierAnswer.NoAnswer
 
     override fun import(app: CourierApp, context: CourierContext, page: ByteArray): CourierAnswer<Imported> = CourierAnswer.NoAnswer
 
-    override fun streams(app: CourierApp, context: CourierContext): CourierAnswer<List<ListedStream>> = CourierAnswer.NoAnswer
+    override fun streams(app: CourierApp, context: CourierContext): CourierAnswer<List<ListedStream>> =
+        streams[app]?.let { CourierAnswer.Done(it) } ?: CourierAnswer.NoAnswer
 
     override fun readStream(app: CourierApp, context: CourierContext, fileId: ByteArray): CourierAnswer<InputStream?> = CourierAnswer.NoAnswer
 
     override fun streamSent(app: CourierApp, context: CourierContext, fileId: ByteArray, hash: ByteArray, fits: Boolean): CourierAnswer<Unit> = CourierAnswer.NoAnswer
 
-    override fun writeStream(app: CourierApp, context: CourierContext, fileId: ByteArray, bytesHere: Long): CourierAnswer<OutputStream?> = CourierAnswer.NoAnswer
+    override fun writeStream(app: CourierApp, context: CourierContext, fileId: ByteArray, bytesHere: Long): CourierAnswer<OutputStream?> =
+        if (app in streams) CourierAnswer.Done(OutputStream.nullOutputStream()) else CourierAnswer.NoAnswer
 
     override fun finishStream(app: CourierApp, context: CourierContext, fileId: ByteArray): CourierAnswer<StreamFinish> = CourierAnswer.NoAnswer
 

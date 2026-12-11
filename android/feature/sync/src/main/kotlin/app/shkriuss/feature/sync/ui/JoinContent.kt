@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -151,6 +152,8 @@ private fun HowStep(screen: JoinScreen, model: JoinViewModel, format: SyncFormat
 
 @Composable
 private fun DeviceCodeStep(screen: JoinScreen, model: JoinViewModel, format: SyncFormat) {
+    // A code screen: the typed device code stays out of screenshots and the recent-apps preview (spec, Assumptions, 3).
+    BlockScreenshots()
     IgnoreObscuredTaps()
     Step(stringResource(R.string.sync_device_code_title), onBack = if (screen.backOffered) ({ model.back() }) else null) {
         ShkTextField(
@@ -199,7 +202,7 @@ private fun SetupCodeStep(screen: JoinScreen, model: JoinViewModel, format: Sync
             BusyLine(stringResource(R.string.sync_making_the_code))
         }
         joinLineText(screen.line, format)?.let { ErrorLine(it) }
-        if (screen.line == JoinLine.WrongSetupCode) ShkText(stringResource(R.string.sync_check_setup_code))
+        if (screen.line == JoinLine.WrongSetupCode) NoteLine(stringResource(R.string.sync_check_setup_code), secondary = false, padded = false)
         if (screen.canTryAgain) ShkTextButton(stringResource(R.string.sync_try_again), onClick = model::tryAgain)
         ShkFilledButton(
             text = stringResource(R.string.sync_continue),
@@ -244,22 +247,16 @@ private fun AllowStep(screen: JoinScreen, model: JoinViewModel, format: SyncForm
                     }
                 }
                 apps.withKeys.isNotEmpty() -> {
-                    ShkText(stringResource(R.string.sync_no_keeper), modifier = Modifier.padding(top = ShkSpacing.Medium))
+                    NoteLine(stringResource(R.string.sync_no_keeper), secondary = false)
                     apps.withKeys.forEach { app ->
                         SignButton(stringResource(R.string.sync_enter_words_in, app.label), stringResource(R.string.sync_key_id, app.keyId)) {
                             model.sign(app.packageName)?.let(sign)
                         }
                     }
                 }
-                else -> ShkText(stringResource(R.string.sync_no_app_with_keys), modifier = Modifier.padding(top = ShkSpacing.Medium))
+                else -> NoteLine(stringResource(R.string.sync_no_app_with_keys), secondary = false)
             }
-            apps.silent.forEach { app ->
-                ShkText(
-                    stringResource(R.string.sync_app_did_not_answer_join, app.label),
-                    color = ShkTheme.colors.textSecondary,
-                    modifier = Modifier.padding(top = ShkSpacing.Medium),
-                )
-            }
+            apps.silent.forEach { app -> NoteLine(stringResource(R.string.sync_app_did_not_answer_join, app.label), secondary = true) }
         } else if (screen.busy) {
             BusyLine(stringResource(R.string.sync_making_the_key))
         }
@@ -312,6 +309,22 @@ private fun BusyLine(text: String) {
         modifier = Modifier
             .padding(top = ShkSpacing.Small)
             .semantics { liveRegion = LiveRegionMode.Polite },
+    )
+}
+
+/**
+ * A line that says what the step found, such as that no app keeps the
+ * recovery key, in the secondary colour when [secondary], with a gap above
+ * it when [padded]. TalkBack reads it when it shows, once and politely
+ * (docs/apps/sync/spec.md, "TalkBack", point 4), as it reads the line that
+ * says the step waits.
+ */
+@Composable
+private fun NoteLine(text: String, secondary: Boolean, padded: Boolean = true) {
+    ShkText(
+        text,
+        color = if (secondary) ShkTheme.colors.textSecondary else Color.Unspecified,
+        modifier = (if (padded) Modifier.padding(top = ShkSpacing.Medium) else Modifier).semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
 

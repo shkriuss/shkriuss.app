@@ -507,7 +507,8 @@ class SyncJoin(
      * join started meanwhile keeps its device key, and a keeper's answer
      * being taken keeps its name key. A join before `stage` 2 has no name
      * key of its own: one found then is an earlier server's whose deletion
-     * failed. A key that cannot go now goes at the next start.
+     * failed. A phone stopped for good, but for a version stop, needs no
+     * name key either. A key that cannot go now goes at the next start.
      */
     internal fun cleanUpKeys() {
         synchronized(keyWork) {
@@ -516,7 +517,8 @@ class SyncJoin(
             val removed = state.stage == Stage.STOPPED && state.stop == Stop.REMOVED
             keys.deleteOtherDeviceKeys(state.deviceAlias.takeIf { state.stage != Stage.NOT_JOINED && !removed })
             try {
-                if ((state.stage == Stage.NOT_JOINED || state.stage == Stage.JOINING) && keys.nameKeyState() != NameKeyState.MISSING) keys.deleteNameKey()
+                val needsNoNameKey = state.stage == Stage.NOT_JOINED || state.stage == Stage.JOINING || state.stop?.endsTheJoin == true
+                if (needsNoNameKey && keys.nameKeyState() != NameKeyState.MISSING) keys.deleteNameKey()
             } catch (_: BlobException) {
                 // The next start tries again.
             }

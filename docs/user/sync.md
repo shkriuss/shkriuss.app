@@ -5,7 +5,7 @@ tablets, through a server that you run in your own Cloudflare account.
 It carries your items and files locked, so that the server cannot read
 them, and holds no data of its own. The server can still see some
 facts about them, such as which apps you sync and how large each item
-is ([Privacy](privacy.md#sync-later)). Sync is the only app of the
+is ([Privacy](privacy.md#sync-and-your-server)). Sync is the only app of the
 suite with network access.
 
 ## Install it
@@ -99,11 +99,13 @@ What Sync can say while you join:
 | "This server belongs to another recovery key, with the short name 1a2b3c4d. Join with an app that keeps that key, or deploy a new server." | Your apps have another recovery key than the one this server was first joined with. |
 | "The server refused this phone. Try again later." | Try again later. |
 | "Could not reach the server." | Tap **Try again**. |
+| "Sync could not make a key for this phone. Try again." | Tap **Try again**. If it stays, restart the phone. |
+| "Sync could not save. Try again." | Free some storage on the phone, then tap **Try again**. |
 
-The step that shows the setup code blocks screenshots. **Copy** puts the
+The steps that show or take a code block screenshots. **Copy** puts the
 code on the clipboard, marked so that Android does not show it, and
 Sync takes it off again when you come back to Sync
-([Privacy](privacy.md#sync-later)).
+([Privacy](privacy.md#sync-and-your-server)).
 
 Until you tap **Done**, Sync lists each server whose secret you still
 have to delete, under "Setup codes": "Delete the secret SETUP_CODE of
@@ -121,7 +123,8 @@ tablet, or a phone on its side, the bar is a rail along the side.
   "Not synced yet.", or "Syncing" while Sync runs. When something stops
   sync, it says so there instead, with its button
   ([Problems](#problems)).
-- **Sync now** runs Sync at once.
+- **Sync now** runs Sync at once. If Android does not take the run, it
+  says "Could not start a run. Try again."
 - A row for each app of shkriuss.app on this phone. Under its name, the
   first line that applies:
 
@@ -135,7 +138,7 @@ tablet, or a phone on its side, the bar is a rail along the side.
   | "Update Water." | Another phone sent data of a newer Water. |
   | "Enter the new recovery key in Water.", "Water waits for the server to take its new recovery key." or "The server names an older recovery key than Water's." | The recovery key changed ([Known problems](#known-problems)). |
   | "Fetching changes", "Sending changes", "Comparing everything", "Sending files: 120 MB of 1.2 GB" or "Fetching files: 20 MB of 75 MB" | Sync is serving Water now. |
-  | "Files wait for Wi-Fi." | Turn on **Files on mobile data** to move them now ([Settings](#settings)). |
+  | "Files wait for Wi-Fi." | Turn on **Files on mobile data** to move them now ([Settings](#settings)). It also shows when only deleted files wait to be taken off the server, which happens on any network ([Known problems](#known-problems)). |
   | "Comparing everything. It goes on at 04:00." | The server's share of the day for comparing is used. |
   | "Comparing everything." | Water checks each of its items against the server. |
   | "Has changes to send." or "Has files to move." | They go at the next run. |
@@ -179,11 +182,16 @@ it was last seen, such as "Added 2 Oct 2026 · Last seen 14 Nov".
   syncing, and its apps keep everything. To sync again, it joins as a
   new device. If Sync cannot reach the server, it asks "Could not reach
   the server. Leave anyway?". With **Leave anyway**, the server keeps
-  this phone in its list until another device removes it.
+  this phone in its list until another device removes it. If you
+  removed another device while the server could not be reached, the
+  question also says "A device you removed while the server could not
+  be reached stays in it too. Remove it again on another device."
+- While sync is stopped, a tap on a device offers only **Close**.
 
 A device whose name this phone cannot read shows as "A device with a
 name this phone cannot read". If the list cannot be read, Devices says
-"Could not read the list of devices.", with **Try again**.
+"Could not read the list of devices.", with **Try again**. A list it
+showed before stays, with that line above it.
 
 ## Settings
 
@@ -234,7 +242,9 @@ code, ignore a tap that comes through another app's window.
 ## Problems
 
 When something stops sync on this phone, the line at the top of Apps
-says so. Each app's own **Sync** line in its Settings says so too.
+says so. Each app's own **Sync** line in its Settings says so too, but
+for the line about a server that was put back, which shows only on
+Apps.
 
 | The line | What to do |
 |---|---|
@@ -247,7 +257,7 @@ says so. Each app's own **Sync** line in its Settings says so too.
 | "Sync has a fault: the server refused a request." | Tap **Try again**. If it stays, update your server and Sync. |
 | "The server's limit for today is used. Sync goes on at 04:00." | Nothing. The time is midnight UTC, in your phone's time ([The limits](../self-hosting/guide.md#the-limits)). |
 | "The server is full. Changes wait on this phone. The self-hosting guide says what to do." | See [When the server is full](../self-hosting/guide.md#when-the-server-is-full). |
-| "Could not reach the server since 14:05. Sync tries every 4 hours." | Check that the phone is online and that your server works. **Try again** tries at once. |
+| "Could not reach the server since 14:05. Sync tries every 4 hours." | Check that the phone is online and that your server works. **Try again** tries at once. The line goes as soon as a request reaches the server, but a run that then fails still counts. |
 | "The server was put back to an earlier time. Check the list of devices." | Someone put your server's database back to an earlier day. Tap **Devices**, and remove any device that should not be there. |
 
 Nothing is lost while sync stops. The changes wait in your apps.
@@ -263,6 +273,8 @@ Nothing is lost while sync stops. The changes wait in your apps.
   code".
 - The title of each join step, the section **Apps** and the sections of
   Settings are headings.
+- A line that a join step shows, such as "No app on this phone keeps
+  your recovery key", is read when it shows.
 - Each **Done** beside a setup code line says its address, such as
   "Done for sync.example.workers.dev".
 
@@ -299,7 +311,11 @@ To delete it:
 - In Sync, open **Devices**, tap this phone, then **Leave the server**.
   It removes this phone from the server and deletes its keys. After
   **Leave anyway**, the server keeps this phone in its list: remove it
-  on another device.
+  on another device. While sync is stopped, Devices offers no **Leave
+  the server**. Tap **Join again** or **Join another server** on Apps,
+  which forgets the server and deletes this phone's keys. While Sync or
+  the server needs an update, Apps offers neither: clear Sync's
+  storage.
 - In Android's Settings, open **Apps**, then **Sync**, **Storage**, and
   tap **Clear storage**, or uninstall Sync. The server keeps this phone
   in its list until another device removes it.
@@ -312,10 +328,11 @@ Sync is not released yet. It has these known problems and limits.
 
 Not known yet:
 
-1. Whether Sync and an app of the suite work together on a real phone in
-   every case. The automatic tests run each app alone, not both on one
-   phone: two apps signed differently, an app that is stopped or that
-   was never opened.
+1. Whether Sync and the apps of the suite work together on a real
+   phone in every case. The automatic tests run Sync and a data app
+   together on an emulator, signed alike or not, with a data app that
+   was stopped or never opened. They do not yet cover GrapheneOS, a
+   Sync that was never opened, or a locked phone.
 2. How often Android runs Sync on GrapheneOS when you rarely open it.
 3. Whether Cloudflare's answers to a used-up day and to a lack of CPU
    time are the ones Sync expects. The server has not been deployed on a
@@ -338,6 +355,13 @@ Limits:
    Cloudflare's paid plan, they add to your bill instead, up to the
    spending limit that the self-hosting guide asks for
    ([When the server is full](../self-hosting/guide.md#when-the-server-is-full)).
+9. "Files wait for Wi-Fi." can show on a row when only deleted files
+   wait to be taken off the server. That goes on any network, and the
+   line goes once it is done.
+10. If Sync lost the server's answer while it joined, and you go back
+    and cancel the join, the server may keep this phone in its list.
+    Remove it on another device. For your first device, save a new
+    setup code in the Cloudflare dashboard before you join again.
 
 Not in this version:
 

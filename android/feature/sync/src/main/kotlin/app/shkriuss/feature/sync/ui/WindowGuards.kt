@@ -15,7 +15,7 @@ import androidx.compose.ui.platform.LocalView
 /**
  * While it is in the composition, the screen's window blocks screenshots,
  * screen recording and the recent-apps preview (docs/apps/sync/spec.md,
- * join step 5 and "Devices", point 3): it shows a code. A dialog drawn
+ * join steps 4 and 5 and "Devices", point 3): it shows a code. A dialog drawn
  * after it takes the block over from the window, as Compose's dialogs do
  * by default. Call it before such a dialog.
  */
