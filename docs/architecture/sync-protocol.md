@@ -1766,7 +1766,8 @@ version. Not on a device, and not on the server.
    the restores only that of Tasks 1.0.0 takes one, which did not check
    a record's own ID. So no copy of it can come back on a device with a
    later version
-   ([Tasks' spec](../apps/tasks/spec.md#backup-contents), point 5).
+   ([Tasks' spec](../apps/tasks/spec.md#backup-contents), point 5;
+   [ADR 0047](../adr/0047-tasks-leaves-out-a-deleted-record-with-another-kind-of-id.md)).
 2. Why never: the marker is the only proof that a record was deleted.
    Without it, any older copy brings the record back: a device that
    was offline for a year, a backup made before the deletion, or a
