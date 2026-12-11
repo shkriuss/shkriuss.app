@@ -254,7 +254,7 @@ It works as [in Water](water.md#sync).
   encrypted with its own key, as it is stored. The server never sees a
   title, a text, a file or a file's name. It can see how long each title
   and text is, how large each file is, and when something changes, as
-  [Privacy](privacy.md#sync-later) says.
+  [Privacy](privacy.md#sync-and-your-server) says.
 - A deleted note or file goes to your other phones only once its
   **Undo** has ended, already cleared. So the deletion holds none of its
   text, names or files. It replaces the version on the server, and the
@@ -372,7 +372,7 @@ To delete them everywhere:
 
 1. Close the server from the Sync app.
 2. In your Cloudflare account, delete the server's Worker, its
-   database and its bucket ([Privacy](privacy.md#sync-later), point 6).
+   database and its bucket ([Privacy](privacy.md#sync-and-your-server), point 6).
 3. On each phone, clear Notes' storage as above.
 4. Delete the backup files you made and the copies you saved with
    **Save a copy**, where you put them.

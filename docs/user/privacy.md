@@ -20,8 +20,8 @@ every app is in [Permissions](../security/permissions.md).
 - **Your data stays on your phone**, in each app's own storage, which
   Android encrypts with your screen lock. It leaves the app only when
   you make a backup, when you save a copy of a file in Notes, which is
-  not locked, when a reminder shows in a notification, or, later, when
-  you set up sync ([What leaves your phone](#what-leaves-your-phone)).
+  not locked, when a reminder shows in a notification, or when you turn
+  on sync, locked ([What leaves your phone](#what-leaves-your-phone)).
 
 ## What each app stores
 
@@ -121,6 +121,29 @@ reads what a file holds, such as where a photo was taken.
 Your keyboard sees what you type into a title or a text, as in any app.
 Notes asks it not to learn those words. A keyboard can ignore this.
 
+### Sync
+
+Sync keeps none of your items. In its own storage, it keeps:
+
+- the address of your server, and the server's ID;
+- this phone's name, and this phone's key for the server, which never
+  leaves the phone;
+- a key that seals the names of your devices, so that the server cannot
+  read them, until this phone leaves the server or stops for good;
+- while you join with a setup code, that code, until the join ends or
+  you cancel it;
+- the addresses of the servers whose setup code you still have to
+  delete;
+- the IDs of the devices that were removed from your server, and of
+  those this phone removed that the server has not confirmed yet;
+- the setting **Files on mobile data**;
+- where this phone and each app stand with the server, such as when
+  each last synced and what stops sync.
+
+Android's backup is off for Sync too. **Leave the server** deletes what
+Sync keeps of the server, and its keys. Clearing Sync's storage, or
+uninstalling it, deletes everything ([Sync](sync.md#your-data)).
+
 ### Later apps
 
 Each app adds its part to this page before its first release.
@@ -176,13 +199,15 @@ title.
 
 ### Nothing else
 
-- No app sends anything over the network.
+- No data app sends anything over the network. Sync sends only to your
+  own server ([Sync and your server](#sync-and-your-server)).
 - Android's own backup and device-to-device transfer are turned off in
   every app. Your data does not go to Google or to a phone maker's cloud
   that way.
-- The apps put nothing on the clipboard themselves. A text field, such
-  as a reminder's title, offers the usual copy and paste: what you copy
-  goes to the clipboard.
+- The data apps put nothing on the clipboard themselves. A text field,
+  such as a reminder's title, offers the usual copy and paste: what you
+  copy goes to the clipboard. Sync puts a setup code there only when you
+  tap **Copy** ([Sync and your server](#sync-and-your-server), point 7).
 - The apps share nothing with other apps, with three exceptions, all
   only for apps of the suite signed exactly like themselves. Any other
   app gets nothing.
@@ -204,21 +229,20 @@ title.
     over its files too, still locked.
 - The apps write no logs of what you enter.
 
-## Sync, later
+## Sync and your server
 
-The sync server is built. The Sync app is built and not released, so
-nothing syncs yet. Water, Reminders, Tasks and Notes are the first apps
-that will sync through it, each only while you turn sync on in its
-Settings.
-This is what is decided:
+The Sync app is not released yet, so nothing syncs yet. Water,
+Reminders, Tasks and Notes sync through it, each only while you turn
+sync on in its Settings.
 
-1. Only the Sync app will use the network. The data apps will hand it
-   their data already locked, and it cannot open it. A data app hands
-   it only to the Sync app of shkriuss.app, signed like the app itself.
+1. Only the Sync app uses the network. The data apps hand it their data
+   already locked, and it cannot open it. A data app hands it only to
+   the Sync app of shkriuss.app, signed like the app itself.
 2. The server runs in your own Cloudflare account. Nobody else runs a
    server for you.
-3. The server stores only locked data. Without your 24 words, it cannot
-   read anything.
+3. The server stores your items and files only locked. Without your 24
+   words, it cannot read what is in them. It can still see the facts in
+   point 4.
 4. The server, and Cloudflare, which runs it, can still see:
    - when each of your devices connects, and from which network address;
    - when each device was added;
@@ -231,21 +255,21 @@ This is what is decided:
    - most of the time, that an item was deleted;
    - which device sent what;
    - the short name of your recovery key, which ties all your synced
-     data together.
+     data together;
+   - each device's public key, and how long each device's name is.
 
    It cannot see what is in an item or a file, the name of a file, or
    the names you give your devices.
-5. A new device will need your 24 words and a one-time code. The code
-   comes from a device that already syncs, or from your own Cloudflare
-   account. The words alone will not add a device.
-6. To delete your data from the server, you will close the server
-   from the Sync app, and then delete the server and its storage in
-   your Cloudflare account. Nothing on your phones is deleted by
-   this.
-7. When you join the first device with a setup code, **Copy** will put
-   that code on the clipboard, marked so that Android does not show it.
-   Sync takes it off again when you come back to Sync. A keyboard that
-   keeps a history of what you copy can keep its own copy.
+5. A new device needs your 24 words and a one-time code. The code comes
+   from a device that already syncs, or from your own Cloudflare
+   account. The words alone do not add a device.
+6. To delete your data from the server, you close the server from the
+   Sync app, and then delete the server and its storage in your
+   Cloudflare account. Nothing on your phones is deleted by this.
+7. When you join the first device with a setup code, **Copy** puts that
+   code on the clipboard, marked so that Android does not show it. Sync
+   takes it off again when you come back to Sync. A keyboard that keeps
+   a history of what you copy can keep its own copy.
 
 ## The website and the downloads
 

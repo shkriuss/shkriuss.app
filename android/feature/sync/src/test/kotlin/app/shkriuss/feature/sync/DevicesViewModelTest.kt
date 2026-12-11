@@ -435,6 +435,8 @@ class DevicesViewModelTest {
         assertEquals(RenameLine.ENTER_A_NAME, model.state.value.renameLine)
         model.rename("x".repeat(41))
         assertEquals(RenameLine.TOO_LONG, model.state.value.renameLine)
+        model.rename("Tab\nlet")
+        assertEquals("a line break is not a name", RenameLine.ENTER_A_NAME, model.state.value.renameLine)
         sync.server.unreachable = true
         model.rename("Tablet")
         sync.idle()
@@ -499,7 +501,7 @@ class DevicesViewModelTest {
         model.remove(syncId(8))
         sync.idle()
         assertEquals(DevicesMessage.UNREACHABLE, model.state.value.message)
-        assertTrue("kept, so the next list removes it", syncId(8).hex in sync.store.now().removed)
+        assertTrue("kept, so the next list removes it", syncId(8).hex in sync.store.now().removing)
         model.messageShown(DevicesMessage.NOT_SAVED)
         assertEquals("a newer message stays", DevicesMessage.UNREACHABLE, model.state.value.message)
         model.messageShown(DevicesMessage.UNREACHABLE)
@@ -519,6 +521,23 @@ class DevicesViewModelTest {
         sync.idle()
         assertFalse(model.state.value.leaveAnyway)
         assertEquals(Stage.NOT_JOINED, sync.store.now().stage)
+    }
+
+    @Test
+    fun leaveAnywaySaysWhenARemovalOfAnotherDeviceWaits() {
+        twoDevices()
+        val model = model()
+        sync.server.unreachable = true
+        model.leave(anyway = false)
+        sync.idle()
+        assertFalse("no removal waits", model.state.value.removalsWait)
+        model.stayJoined()
+        model.remove(syncId(9))
+        sync.idle()
+        model.leave(anyway = false)
+        sync.idle()
+        assertTrue(model.state.value.leaveAnyway)
+        assertTrue("the removal of device 9 was not confirmed", model.state.value.removalsWait)
     }
 
     @Test

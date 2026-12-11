@@ -105,9 +105,12 @@ interface Scheduler {
 class ProblemWriter(private val store: SyncStateStore, private val keys: SyncKeys, private val scheduler: Scheduler, private val clock: Clock) {
     /**
      * Sync stops for [stop]. A removed phone's device key, the one of
-     * [session], is deleted after the state no longer needs it. False when
-     * the phone was no longer joined with [session], or the state no longer
-     * passes [onlyIf], and nothing changed.
+     * [session], is deleted after the state no longer needs it. A stop that
+     * only joining again ends also deletes the name key
+     * (docs/security/crypto-design.md, "The name key", point 5): only a
+     * version stop keeps it, for the day `info` names version 1 again. False
+     * when the phone was no longer joined with [session], or the state no
+     * longer passes [onlyIf], and nothing changed.
      */
     fun stop(stop: Stop, session: Session? = null, onlyIf: (SyncState) -> Boolean = { true }): Boolean {
         var stopped = false
@@ -126,6 +129,14 @@ class ProblemWriter(private val store: SyncStateStore, private val keys: SyncKey
                 keys.deleteDeviceKey(session.key.number)
             } catch (_: BlobException) {
                 // The next start deletes every device key that the state does not keep.
+            }
+        }
+        // Only while the phone is still stopped: a new join started since gets its own name key, at its step 6.
+        if (stop.endsTheJoin && store.now().stage == Stage.STOPPED) {
+            try {
+                keys.deleteNameKey()
+            } catch (_: BlobException) {
+                // The next start deletes a name key that a stopped phone no longer needs.
             }
         }
         return true

@@ -281,7 +281,7 @@ yet. It works as [in Water](water.md#sync).
   locks each one with your recovery key before the Sync app takes it.
   The server never sees a title or a time. It can see how long each
   title is, and when a reminder changes, as
-  [Privacy](privacy.md#sync-later) says.
+  [Privacy](privacy.md#sync-and-your-server) says.
 - Every phone with Reminders shows each reminder. **Done** or **Snooze
   10 min** on one phone does nothing on the others: the reminder still
   shows there. To keep one phone quiet, turn off Reminders'
@@ -370,7 +370,7 @@ To delete them everywhere:
 
 1. Close the server from the Sync app.
 2. In your Cloudflare account, delete the server's Worker, its
-   database and its bucket ([Privacy](privacy.md#sync-later), point 6).
+   database and its bucket ([Privacy](privacy.md#sync-and-your-server), point 6).
 3. On each phone, clear Reminders' storage as above.
 4. Delete the backup files you made, where you put them.
 

@@ -306,7 +306,7 @@ It works as [in Water](water.md#sync).
   titles. Tasks locks each one with your recovery key before the Sync
   app takes it. The server never sees a title, a name or a date. It can
   see how long each title and name is, and when a task changes, as
-  [Privacy](privacy.md#sync-later) says.
+  [Privacy](privacy.md#sync-and-your-server) says.
 - A tick is a change of the task, so it syncs: a task you tick on one
   phone is done on the others too, and its reminder there goes. A
   repeating task moves to its next date on every phone. If you tick the
@@ -426,7 +426,7 @@ To delete them everywhere:
 
 1. Close the server from the Sync app.
 2. In your Cloudflare account, delete the server's Worker, its
-   database and its bucket ([Privacy](privacy.md#sync-later), point 6).
+   database and its bucket ([Privacy](privacy.md#sync-and-your-server), point 6).
 3. On each phone, clear Tasks' storage as above.
 4. Delete the backup files you made, where you put them.
 

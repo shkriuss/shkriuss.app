@@ -207,7 +207,7 @@ private storage. This page did not check them in the code:
   another phone keeps it there, and on the server, as a deletion marker
   with its content. To delete them everywhere: close the server from the
   Sync app, delete the server's Worker, database and bucket in the
-  Cloudflare dashboard ([privacy.md](../user/privacy.md#sync-later),
+  Cloudflare dashboard ([privacy.md](../user/privacy.md#sync-and-your-server),
   point 6), and clear Water's storage on each phone.
 - Backup files stay where you put them. Delete them there.
 - Only your recovery key opens those backups: the 24 words, or an app
@@ -366,7 +366,7 @@ hold no user data.
   keeps it there, and on the server, as a deletion marker with its
   title. To delete them everywhere: close the server from the Sync app,
   delete the server's Worker, database and bucket in the Cloudflare
-  dashboard ([privacy.md](../user/privacy.md#sync-later), point 6), and
+  dashboard ([privacy.md](../user/privacy.md#sync-and-your-server), point 6), and
   clear Reminders' storage on each phone.
 - Backup files stay where you put them. Delete them there.
 - Only your recovery key opens those backups: the 24 words, or an app
@@ -532,7 +532,7 @@ hold no user data.
   markers with their names and titles. To delete them everywhere: close
   the server from the Sync app, delete the server's Worker, database and
   bucket in the Cloudflare dashboard
-  ([privacy.md](../user/privacy.md#sync-later), point 6), and clear
+  ([privacy.md](../user/privacy.md#sync-and-your-server), point 6), and clear
   Tasks' storage on each phone.
 - Backup files stay where you put them. Delete them there.
 - Only your recovery key opens those backups: the 24 words, or an app
@@ -697,7 +697,7 @@ you copy goes to the clipboard.
   other phones; deleted ones only as wiped deletion markers. To delete
   them everywhere: close the server from the Sync app, delete the
   server's Worker, database and bucket in the Cloudflare dashboard
-  ([privacy.md](../user/privacy.md#sync-later), point 6), and clear
+  ([privacy.md](../user/privacy.md#sync-and-your-server), point 6), and clear
   Notes' storage on each phone.
 
 ## Sync (`app.shkriuss.sync`)
@@ -713,7 +713,7 @@ the Android Keystore holds.
 
 | What | Where | What it holds | In a backup |
 |---|---|---|---|
-| The preferences file `app.shkriuss.sync` | Sync's preferences folder | The state of this phone ([spec.md](../apps/sync/spec.md#data)): where the join stands, **the server's address**, the server ID, the epoch and the server's key ID, the account revision, the limits of the server, the number of the device key and the device ID, **this phone's name**, while joining the kind of code and **the setup code**, the addresses whose setup code waits to be deleted from the Worker, the IDs of devices seen as removed, the setting **Files on mobile data**, and for each data app its cursor and Known at the last run that served it, when it last synced, and whether it has sync on, work to do or poked. Times and counts of waits and problems. Never a device code, a record ID or any content of an app. | No: Sync has no backup |
+| The preferences file `app.shkriuss.sync` | Sync's preferences folder | The state of this phone ([spec.md](../apps/sync/spec.md#data)): where the join stands, **the server's address**, the server ID, the epoch and the server's key ID, the account revision, the limits of the server, the number of the device key and the device ID, **this phone's name**, while joining the kind of code and **the setup code**, the addresses whose setup code waits to be deleted from the Worker, the IDs of devices seen as removed and of devices this phone removed whose removal the server has not confirmed, the setting **Files on mobile data**, and for each data app its cursor and Known at the last run that served it, when it last synced, and whether it has sync on, work to do or poked. Times and counts of waits and problems. Never a device code, a record ID or any content of an app. | No: Sync has no backup |
 | Key files, `shk-keys/` | Sync's no-backup folder | The name key, as Sync's `record` keyset, wrapped by its Background key ([crypto-design.md](crypto-design.md#the-name-key)). It opens only the names of devices. | No |
 | Set-aside key files, `shk-keys-set-aside/` | Sync's no-backup folder | A copy of a keyset file that could not be read, kept before the file is written again. Still wrapped. | No |
 | Hardware keys | The Android Keystore, in StrongBox where the phone has it | The device key `shk.device.<number>`, which signs each request and cannot be read out, and the Background key that wraps the name key ([crypto-design.md](crypto-design.md#the-device-key)). | No |
@@ -730,6 +730,7 @@ the Android Keystore holds.
 | To | What | How |
 |---|---|---|
 | The user's own server, at the address the user typed | Every request is signed with the device key, and carries the device ID and the phone's clock in its headers. What it sends: the device's public key and its join statement from a data app, a one-time code, **this phone's name sealed** with the name key, **records sealed** by the data apps, **file chunks** as the data apps stored them, encrypted, and which files and devices it asks about. In the clear beside them: each app's name, record IDs, file IDs, numbers and sizes ([sync-protocol.md](../architecture/sync-protocol.md#what-the-server-can-still-learn)). | HTTPS only, through Android's own HTTP client, with the certificate authorities built into Android, no redirect followed, and one fixed `User-Agent`, `shkriuss-sync/1`, so that no request names the phone's model |
+| A data app of the suite that keeps the recovery key, at join step 6 (Sign a device) | The server ID, **the server's address**, this phone's public key, and an older key ID when the server named one. It gets back a signed join statement, the signature, the account's public key and the name key, never the recovery words or the app's own keys. | The handover of [ADR 0041](../adr/0041-the-handover-between-apps.md), only after the user taps **Allow** and answers the system prompt, or enters the 24 words in that app. Sync asks only a data app that passes the same check |
 | A data app of the suite on this phone, through its courier provider | What Sync last learned of the server: its ID, the epoch, the device ID and the key ID; with `export`, the most records and bytes a batch may hold; the server's whole answer to each batch it sent, with `exported`; pages of sealed records; file chunks | `ContentResolver.call`, with pipes. Sync calls only a data app that passes the check of [ADR 0041](../adr/0041-the-handover-between-apps.md), point 9 |
 | A data app of the suite that calls Sync's courier provider | Whether this phone has joined, when a run last ended well for that app, what stops sync now, with the end of the day's wait or the clock's offset from the server's, and whether that app's files wait for a network that is not metered. While **Files on mobile data** is off, the last tells a data app, which has no network permission, whether the phone's network is metered now ([What `state` gives](../architecture/sync-protocol.md#what-state-gives)). | Sync's provider answers only a data app that passes the same check |
 
@@ -747,8 +748,9 @@ the Android Keystore holds.
   the clipboard. A keyboard that keeps its own history of what was
   copied can keep a copy that Sync cannot reach. Sync puts nothing
   else there. The step
-  that shows the setup code, and the dialog that shows a device code,
-  block screenshots and the recent-apps preview.
+  that shows the setup code, the step where a device code is typed, and
+  the dialog that shows a device code, block screenshots and the
+  recent-apps preview.
 - A data app gives Sync records only sealed, and keys never
   ([sync-protocol.md](../architecture/sync-protocol.md#the-courier-interface)).
 

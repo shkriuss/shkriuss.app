@@ -34,7 +34,8 @@ In the order of the roadmap:
 2. Water: the pilot app.
 3. Reminders, then Tasks.
 4. Notes.
-5. Sync: the only app with network access. It moves encrypted data only.
+5. Sync: the only app with network access. It moves your data locked:
+   your server sees some facts about it, but cannot read it.
 6. Budget, Meals, Repairs, Shelf and Trades.
 7. Calendar, with Georgian public holidays and Orthodox feasts computed on
    the device.

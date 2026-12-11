@@ -2,7 +2,8 @@
 
 Sync (`app.shkriuss.sync`) keeps the apps of shkriuss.app the same on
 your phones and tablets, through a server in your own Cloudflare
-account. It carries only what that server cannot read. Its
+account. It carries your items and files locked, so that the server
+cannot read them; the server still sees some facts about them. Its
 specification is [docs/apps/sync/spec.md](../../../docs/apps/sync/spec.md).
 
 ## Unreleased
@@ -24,8 +25,11 @@ Not released yet.
     clear of **Add a device**;
   - **Settings**: **Files on mobile data**, the server, **Close the
     server**, the version and **Licences**.
-- The screens that show a code block screenshots, and the buttons that
-  remove, leave or close ignore a tap through another app's window.
+- The steps and the dialog that show or take a code block screenshots,
+  and their buttons and the buttons that remove, leave or close ignore a
+  tap through another app's window.
+- TalkBack reads the lines of the join steps that come while you wait,
+  and reads sizes in words, also in an app's dialog.
 - Everything Sync does behind its screens, with tests:
   - joining a server: the address, the server's answer, a setup code
     kept until the join ends, this phone's key, made in the Keystore and
@@ -38,23 +42,32 @@ Not released yet.
     on at the next run;
   - what stops sync, in the order Sync shows it, and the waits: until
     00:00 UTC after the server's limit for the day, every 4 hours after
-    three runs that could not reach the server, and a full server;
+    three runs that could not reach the server, which ends as soon as a
+    request reaches it, and a full server;
   - the list of devices, a new name for this phone, removing a device,
-    a code to add a device, leaving the server and closing it. Leaving
-    first sends again a removal of another device that did not reach
-    the server, so that a lost phone does not stay in. A close
-    that got no answer goes again, to the same server, each time Sync
-    starts, until the server answers.
+    a code to add a device, leaving the server and closing it. Sync
+    keeps a removal that got no answer apart from the confirmed ones, so
+    that only a device the server once removed and lists again means the
+    server was put back. Leaving first sends again a removal of another
+    device that did not reach the server, so that a lost phone does not
+    stay in, and **Leave anyway** says when such a removal still waits.
+    A close that got no answer goes again, to the same server, each time
+    Sync starts, until the server answers.
 - Sync talks only to the server you type: over HTTPS, with the
   authorities built into Android, no redirect, and one `User-Agent` for
   every phone.
 - Sync answers and calls only the apps of shkriuss.app signed with its
   own certificate, checked again before every call, and keeps nothing
   of theirs but where each one stands.
+- A phone that leaves deletes its keys. A phone that another device
+  removed deletes its device key. A phone that stops for good, for any
+  reason but a version, also deletes the key that opens the names of the
+  devices.
 - After **Join again**, **Join a server** waits until Sync has deleted
   this phone's old keys, so step 2 opens with the address filled in.
   Back does nothing meanwhile. This holds also when Sync is closed and
   opened again meanwhile, and **Join again** goes on when Sync is closed
   at once.
-- Water is the first app that syncs through Sync. Sync carries Water's
-  sealed records; Water says in its Settings where sync stands.
+- Water, Reminders, Tasks and Notes sync through Sync, and Notes' files
+  too. Sync carries their sealed records and files; each app says in its
+  Settings where sync stands.

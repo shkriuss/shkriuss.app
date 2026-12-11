@@ -16,17 +16,22 @@ import app.shkriuss.core.security.KeyApp
 import app.shkriuss.core.security.SigningApps
 import app.shkriuss.core.security.SilentApp
 import app.shkriuss.core.sync.ComparisonState
+import app.shkriuss.core.sync.ListedStream
+import app.shkriuss.core.sync.StreamWork
 import app.shkriuss.core.sync.SendBlock
 import app.shkriuss.core.sync.SyncCounts
 import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.sync.SyncStatus
 import app.shkriuss.feature.sync.CourierAnswer
+import app.shkriuss.feature.sync.DayWait
 import app.shkriuss.feature.sync.R
 import app.shkriuss.feature.sync.Stage
 import app.shkriuss.feature.sync.Stop
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.time.Duration
+import kotlin.concurrent.thread
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,9 +54,9 @@ import org.robolectric.annotation.GraphicsMode
  * examples. A dialog is captured with the screen dimmed behind it; a
  * screen that scrolls is captured to its end, in parts.
  *
- * A run that moves files has no screenshot: the rows show what a run does
- * only while one goes, and these tests start none. The lines of a row are
- * tested in feature/sync.
+ * A run shows on Apps only while it goes: the test of a row that moves
+ * files starts one and holds it at its files request. The other lines of
+ * a row are tested in feature/sync.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(application = TestSyncApp::class)
@@ -176,6 +181,29 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("JoinSetupCode", config)
     }
 
+    /** Step 5 after `enrol` answered that the setup code is wrong: both lines under the code. */
+    @Test
+    fun step5AfterAWrongSetupCode() {
+        test.parts.answer = { request -> app.shkriuss.core.security.SignDeviceAnswer.Signed(test.sign(request)) }
+        test.server.refusals["/v1/enrol"] = 0x09
+        toStep5()
+        compose.tap(R.string.sync_continue)
+        compose.tap(R.string.sync_continue_in, "Water")
+        compose.waitForText(R.string.sync_check_setup_code)
+        compose.captureWholeScreen("JoinSetupCodeWrong", config)
+    }
+
+    /** Step 5 while eight setup codes of other servers wait to be deleted: no new code is made. */
+    @Test
+    fun step5WithEightSetupCodesWaiting() {
+        test.startChecksDone()
+        test.store.update { it.copy(deleteSetupCode = (1..8).map { number -> "https://old$number.example.workers.dev" }) }
+        toStep3()
+        compose.tap(R.string.sync_setup_code_row)
+        compose.waitForText(R.string.sync_too_many_setup_codes)
+        compose.captureWholeScreen("JoinSetupCodeTooMany", config)
+    }
+
     @Test
     fun step6WithAKeeperAndAnAppThatDidNotAnswer() {
         test.parts.apps = SigningApps(
@@ -229,6 +257,18 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("JoinJoining", config)
     }
 
+    /** Step 7 after `enrol` was answered `04` twice: "Try again later.", with no button. */
+    @Test
+    fun step7WhenTheServerRefused() {
+        test.parts.answer = { request -> app.shkriuss.core.security.SignDeviceAnswer.Signed(test.sign(request)) }
+        test.server.refusals["/v1/enrol"] = 0x04
+        toStep5()
+        compose.tap(R.string.sync_continue)
+        compose.tap(R.string.sync_continue_in, "Water")
+        compose.waitForText(R.string.sync_server_refused)
+        compose.captureWholeScreen("JoinJoiningRefused", config)
+    }
+
     @Test
     fun step8() {
         test.parts.answer = { request -> app.shkriuss.core.security.SignDeviceAnswer.Signed(test.sign(request)) }
@@ -249,7 +289,8 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         comparison: ComparisonState = ComparisonState.NONE,
         block: SendBlock = SendBlock.NONE,
         counts: SyncCounts = SyncCounts(0, 0, 0, 0, 0, 0, 0),
-    ) = CourierAnswer.Done(SyncStatus(1, 1, on, true, null, 0, 0, null, comparison, changes, false, false, false, block, counts))
+        epoch: SyncId? = null,
+    ) = CourierAnswer.Done(SyncStatus(1, 1, on, true, epoch, 0, 0, null, comparison, changes, false, false, false, block, counts))
 
     /** Five data apps, each with another line. */
     private fun fiveApps() {
@@ -292,6 +333,48 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         // The rows come once the data apps answered.
         compose.waitForText(words(R.string.sync_up_to_date))
         compose.captureWholeScreen("AppsCannotReach", config)
+    }
+
+    /** Apps while a run fetches Water's files: "Syncing", and Water's row with how far it got and its bar. */
+    @Test
+    fun appsWhileARunFetchesFiles() {
+        test.joined()
+        fiveApps()
+        test.couriers.answers[app("water")] = status(epoch = test.server.epoch)
+        test.couriers.streams[app("water")] = listOf(
+            ListedStream(StreamWork.FETCH, "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b", ByteArray(32) { 7 }, 3_400_000, 1_200_000, 0),
+        )
+        start()
+        compose.waitForText(words(R.string.sync_up_to_date))
+        test.server.holdNext("/v1/files/fetch")
+        thread(isDaemon = true) { runBlocking { test.services.run.run(asked = true) } }
+        compose.waitForText(R.string.sync_syncing)
+        compose.waitForText("Fetching files:", substring = true)
+        compose.captureWholeScreen("AppsFiles", config)
+    }
+
+    /** The day's limit of requests is used: the line says when Sync goes on, with no button. */
+    @Test
+    fun appsWhenTheDaysLimitIsUsed() {
+        test.joined()
+        test.store.update { it.copy(dayWait = DayWait.EVERYTHING, dayWaitUntil = test.dayOf("2026-11-17")) }
+        fiveApps()
+        start()
+        compose.waitForText(R.string.sync_problem_day_limit, "04:00")
+        compose.waitForText(words(R.string.sync_up_to_date))
+        compose.captureWholeScreen("AppsDayLimit", config)
+    }
+
+    /** The server was put back: the line, and **Devices** to check the list. */
+    @Test
+    fun appsAfterAPutBack() {
+        test.joined()
+        test.store.update { it.copy(putBack = true) }
+        fiveApps()
+        start()
+        compose.waitForText(R.string.sync_problem_put_back)
+        compose.waitForText(words(R.string.sync_up_to_date))
+        compose.captureWholeScreen("AppsPutBack", config)
     }
 
     @Test
@@ -351,6 +434,20 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.sync_devices)
         compose.waitForText(R.string.sync_could_not_read_devices)
         compose.captureWholeScreen("DevicesFailed", config)
+    }
+
+    /** A list read earlier stays when the next read fails, with the line above it. */
+    @Test
+    fun devicesWhenTheListCouldNotBeReadAgain() {
+        toDevices()
+        compose.waitForText(R.string.sync_unreadable_name)
+        test.server.unreachable = true
+        // A minute later, Devices comes to the front again and reads the list.
+        test.clock.advanceBy(61_000)
+        scenario!!.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        scenario!!.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        compose.waitForText(R.string.sync_could_not_read_devices)
+        compose.captureWholeScreen("DevicesKept", config)
     }
 
     /**
@@ -476,6 +573,18 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         captureWindows("RenameLine")
     }
 
+    /** Rename after **Save** with a name of 41 characters. */
+    @Test
+    fun renameWithANameTooLong() {
+        toDevices()
+        compose.tap("Pixel 9 Pro")
+        compose.tap(R.string.sync_rename)
+        compose.type("Pixel 9 Pro of the kitchen, by the window")
+        compose.tap(R.string.sync_save)
+        compose.waitFor(hasError(words(R.string.sync_name_too_long)))
+        captureWindows("RenameTooLong")
+    }
+
     /** "Add a device" while the code is asked for. */
     @Test
     fun theCodeWhileItIsAskedFor() {
@@ -536,6 +645,22 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.sync_leave)
         compose.waitForText(R.string.sync_leave_anyway_text)
         captureWindows("LeaveAnyway")
+    }
+
+    /** Leave anyway after a Remove of another device that got no answer either. */
+    @Test
+    fun leaveAnywayWithARemovalThatWaits() {
+        toDevices()
+        test.server.unreachable = true
+        compose.tap(R.string.sync_unreadable_name)
+        compose.tap(R.string.sync_remove)
+        compose.tap(R.string.sync_remove)
+        compose.waitForIdle()
+        compose.tap("Pixel 9 Pro")
+        compose.tap(R.string.sync_leave_the_server)
+        compose.tap(R.string.sync_leave)
+        compose.waitForText(R.string.sync_leave_anyway_text_removals)
+        captureWindows("LeaveAnywayRemovals")
     }
 
     // Settings.

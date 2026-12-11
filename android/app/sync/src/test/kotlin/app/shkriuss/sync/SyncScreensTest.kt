@@ -22,7 +22,12 @@ import androidx.test.espresso.Espresso
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.security.CourierApp
 import app.shkriuss.core.security.SignDeviceAnswer
+import app.shkriuss.core.security.KeyApp
+import app.shkriuss.core.security.SigningApps
+import app.shkriuss.core.security.SilentApp
 import app.shkriuss.core.sync.ComparisonState
+import app.shkriuss.core.sync.ListedStream
+import app.shkriuss.core.sync.StreamWork
 import app.shkriuss.core.sync.SendBlock
 import app.shkriuss.core.sync.SyncCounts
 import app.shkriuss.core.sync.SyncId
@@ -43,6 +48,8 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import java.time.Duration
 import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
+import kotlinx.coroutines.runBlocking
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
@@ -260,13 +267,78 @@ class SyncScreensTest {
     }
 
     @Test
-    fun theDeviceCodeStepIgnoresCoveredTaps() {
+    fun theDeviceCodeStepBlocksScreenshotsAndCoveredTapsUntilItIsLeft() {
         start()
         toStep3()
         compose.tap(R.string.sync_code_from_device)
         compose.waitForText(R.string.sync_code)
         assertTrue(ignoresCoveredTaps())
-        assertFalse("a device code shows nothing secret on the phone that types it", blocksScreenshots())
+        assertTrue("the typed code stays out of screenshots and the preview of recent apps", blocksScreenshots())
+        Espresso.pressBack()
+        compose.waitForText(R.string.sync_setup_code_row)
+        assertFalse(blocksScreenshots())
+        assertFalse(ignoresCoveredTaps())
+    }
+
+    @Test
+    fun aCodeIsOneItemThatTalkBackReadsOneCharacterAtATime() {
+        start()
+        toStep3()
+        test.store.update { it.copy(setupCode = "GC6S879PRXCTSHURB8LCY6UJLD") }
+        compose.tap(R.string.sync_setup_code_row)
+        compose.waitFor(hasContentDescription("G, C, 6, S, 8, 7, 9, P, R, X, C, T, S, H, U, R, B, 8, L, C, Y, 6, U, J, L, D"))
+        assertTrue("no group is an item of its own", compose.onAllNodes(hasText("GC6S")).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun theCodeOfAddADeviceIsOneItemToo() {
+        test.joined()
+        start()
+        compose.tap(R.string.sync_devices)
+        compose.waitForText("Pixel 9 Pro")
+        compose.tapDescribed(words(R.string.sync_add_a_device))
+        compose.tap(R.string.sync_show_the_code)
+        compose.waitFor(hasContentDescription("A, B, C, D, 2, 3, 4, 5"))
+        assertTrue(compose.onAllNodes(hasText("ABCD")).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun theLinesOfStep6AreReadPolitely() {
+        test.parts.apps = SigningApps(
+            listOf(KeyApp("app.shkriuss.water", "Water", "b19d376f", keeps = false)),
+            listOf(SilentApp("app.shkriuss.notes", "Notes")),
+        )
+        start()
+        toStep3()
+        test.store.update { it.copy(setupCode = "GC6S879PRXCTSHURB8LCY6UJLD") }
+        compose.tap(R.string.sync_setup_code_row)
+        compose.tap(R.string.sync_continue)
+        compose.waitFor(hasText(words(R.string.sync_no_keeper)) and polite)
+        compose.waitFor(hasText(words(R.string.sync_app_did_not_answer_join, "Notes")) and polite)
+    }
+
+    @Test
+    fun step6WithNoAppThatHasKeysIsReadPolitely() {
+        test.parts.apps = SigningApps(emptyList(), emptyList())
+        start()
+        toStep3()
+        test.store.update { it.copy(setupCode = "GC6S879PRXCTSHURB8LCY6UJLD") }
+        compose.tap(R.string.sync_setup_code_row)
+        compose.tap(R.string.sync_continue)
+        compose.waitFor(hasText(words(R.string.sync_no_app_with_keys)) and polite)
+    }
+
+    @Test
+    fun aWrongSetupCodeIsReadPolitely() {
+        test.parts.answer = { request -> SignDeviceAnswer.Signed(test.sign(request)) }
+        test.server.refusals["/v1/enrol"] = 0x09
+        start()
+        toStep3()
+        test.store.update { it.copy(setupCode = "GC6S879PRXCTSHURB8LCY6UJLD") }
+        compose.tap(R.string.sync_setup_code_row)
+        compose.tap(R.string.sync_continue)
+        compose.tap(R.string.sync_continue_in, "Water")
+        compose.waitFor(hasText(words(R.string.sync_check_setup_code)) and polite)
     }
 
     @Test
@@ -514,6 +586,76 @@ class SyncScreensTest {
         test.server.unreachable = true
         compose.onAllNodes(hasText(words(R.string.sync_close_the_server)) and hasClickAction()).onLast().performClick()
         stillShows(words(R.string.sync_could_not_reach_try_again))
+    }
+
+    @Test
+    fun theQuestionsOfRemoveLeaveAndACodeIgnoreCoveredTaps() {
+        test.joined()
+        test.server.devices += ListedOnServer(SyncId(ByteArray(16) { 9 }), ByteArray(65), tbilisi("2026-10-02T12:00"), test.dayOf("2026-11-14"), ByteArray(60))
+        start()
+        compose.tap(R.string.sync_devices)
+        compose.waitForText(R.string.sync_unreadable_name)
+        val screen = onActivity { it.window.decorView }
+        fun theDialogIgnoresCoveredTaps(name: String) {
+            compose.waitForIdle()
+            val dialogs = windows().filter { it !== screen }
+            assertEquals(name, 1, dialogs.size)
+            assertTrue(name, dialogs.single().filterTouchesWhenObscured)
+            assertFalse("only the dialog", screen.filterTouchesWhenObscured)
+            Espresso.pressBack()
+            compose.waitForIdle()
+        }
+
+        compose.tap(R.string.sync_unreadable_name)
+        compose.tap(R.string.sync_remove)
+        compose.waitForText(R.string.sync_remove_text)
+        theDialogIgnoresCoveredTaps("Remove")
+
+        compose.tap("Pixel 9 Pro")
+        compose.tap(R.string.sync_leave_the_server)
+        compose.waitForText(R.string.sync_leave_text)
+        theDialogIgnoresCoveredTaps("Leave")
+
+        test.server.unreachable = true
+        compose.tap("Pixel 9 Pro")
+        compose.tap(R.string.sync_leave_the_server)
+        compose.tap(R.string.sync_leave)
+        compose.waitForText(R.string.sync_leave_anyway_text)
+        theDialogIgnoresCoveredTaps("Leave anyway")
+
+        compose.tapDescribed(words(R.string.sync_add_a_device))
+        compose.waitForText(R.string.sync_add_text)
+        theDialogIgnoresCoveredTaps("Show a code")
+    }
+
+    @Test
+    fun aRunThatMovesFilesIsReadInWordsAndItsBarIsNoItem() {
+        test.joined()
+        val water = CourierApp("app.shkriuss.water", "Water", AppName.of("water"))
+        test.couriers.answers[water] = CourierAnswer.Done(
+            SyncStatus(1, 1, true, true, test.server.epoch, 0, 0, null, ComparisonState.NONE, false, false, false, false, SendBlock.NONE, SyncCounts(0, 0, 0, 0, 0, 0, 0)),
+        )
+        test.couriers.streams[water] = listOf(
+            ListedStream(StreamWork.FETCH, "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b", ByteArray(32) { 7 }, 3_400_000, 1_200_000, 0),
+        )
+        start()
+        compose.waitForText(R.string.sync_up_to_date)
+        test.server.holdNext("/v1/files/fetch")
+        thread(isDaemon = true) { runBlocking { test.services.run.run(asked = true) } }
+        val spokenInWords = SemanticsMatcher("sizes in words") { node ->
+            node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any {
+                it.contains("Fetching files, ") && !it.contains("MB") && it.contains("megabytes")
+            }
+        }
+        compose.waitFor(showsDetails and spokenInWords)
+        assertTrue(
+            "the bar shows only what the row says",
+            compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo), useUnmergedTree = true).fetchSemanticsNodes().isEmpty(),
+        )
+        // The row's dialog reads the sizes in words too.
+        compose.tap("Water")
+        compose.waitForText(words(R.string.sync_not_synced), substring = true)
+        compose.waitFor(spokenInWords and !showsDetails)
     }
 
     @Test

@@ -259,8 +259,9 @@ not a library.
   folder as the list. It is the source's own `LICENSE` file, unchanged.
   Both files are packed into the app together. The Licences screen of
   each app shows a copy of it, `water_licence_bip39.txt`,
-  `reminders_licence_bip39.txt`, `tasks_licence_bip39.txt` and
-  `notes_licence_bip39.txt`, byte for byte the same.
+  `reminders_licence_bip39.txt`, `tasks_licence_bip39.txt`,
+  `notes_licence_bip39.txt` and `sync_licence_bip39.txt`, byte for byte
+  the same.
 
 ## Tink for Java
 

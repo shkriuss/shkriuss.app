@@ -188,9 +188,10 @@ private fun problemText(problem: SyncProblem, screen: AppsScreen, format: SyncFo
 private fun AppRowItem(row: AppRow, screen: AppsScreen, format: SyncFormat, onOpen: () -> Unit) {
     val label = row.app.label
     val line = row.line?.let { appLineText(it, label, format) }
-    val counts = countsText(row, format)
-    val spoken = listOfNotNull(label, row.line?.let { appLineSpoken(it, label, format) }, counts?.replace(SEPARATOR, SPOKEN_SEPARATOR))
-        .joinToString(SPOKEN_SEPARATOR)
+    val counts = countsText(row, format, stringResource(R.string.sync_counts_separator))
+    val spokenSeparator = stringResource(R.string.sync_counts_separator_spoken)
+    val spoken = listOfNotNull(label, row.line?.let { appLineSpoken(it, label, format) }, countsText(row, format, spokenSeparator))
+        .joinToString(spokenSeparator)
     val details = stringResource(R.string.sync_show_details)
     Column {
         ShkListItem(
@@ -222,14 +223,11 @@ private fun AppRowItem(row: AppRow, screen: AppsScreen, format: SyncFormat, onOp
 
 /** "12 records skipped · 3 records not sent · 1 file did not match", each part only when above 0, or null. */
 @Composable
-private fun countsText(row: AppRow, format: SyncFormat): String? = listOfNotNull(
+private fun countsText(row: AppRow, format: SyncFormat, separator: String): String? = listOfNotNull(
     row.skipped.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.sync_records_skipped, quantity(it), format.count(it)) },
     row.notSent.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.sync_records_not_sent, quantity(it), format.count(it)) },
     row.filesMismatched.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.sync_files_mismatched, quantity(it), format.count(it)) },
-).joinToString(SEPARATOR).ifEmpty { null }
-
-private const val SEPARATOR = " · "
-private const val SPOKEN_SEPARATOR = ", "
+).joinToString(separator).ifEmpty { null }
 
 /** A count as the quantity of a plural. */
 private fun quantity(count: Long): Int = count.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -290,7 +288,14 @@ private fun AppDialog(
 ) {
     val label = row.app.label
     val synced = row.goodAt?.let { stringResource(R.string.sync_last_synced, format.whenWas(it, screen.now)) } ?: stringResource(R.string.sync_not_synced)
-    val text = listOfNotNull(row.line?.let { appLineText(it, label, format) }, countsText(row, format), synced).joinToString("\n")
+    val text = listOfNotNull(row.line?.let { appLineText(it, label, format) }, countsText(row, format, stringResource(R.string.sync_counts_separator)), synced)
+        .joinToString("\n")
+    // TalkBack reads sizes in words, as on the row.
+    val spoken = listOfNotNull(
+        row.line?.let { appLineSpoken(it, label, format) },
+        countsText(row, format, stringResource(R.string.sync_counts_separator_spoken)),
+        synced,
+    ).joinToString("\n")
     // An app that failed the check of its certificate is not opened from Sync: it may be another app under the same name.
     val openApp = if (row.passed) {
         ShkDialogAction(stringResource(R.string.sync_open_app, label), onClick = { onOpenApp(row.app.packageName) })
@@ -301,10 +306,12 @@ private fun AppDialog(
     val compare = if (row.canCompare) ShkDialogAction(stringResource(R.string.sync_compare_everything), onClick = onCompare) else null
     ShkDialog(
         title = label,
-        text = text,
         confirmAction = compare ?: openApp ?: close,
         otherAction = if (compare != null) openApp else null,
         dismissAction = if (compare != null || openApp != null) close else null,
         onDismissRequest = onClose,
-    )
+    ) {
+        // The dialog's own text line, drawn here so that TalkBack gets the spoken sizes.
+        ShkText(text, color = ShkTheme.colors.textSecondary, modifier = Modifier.semantics { contentDescription = spoken })
+    }
 }

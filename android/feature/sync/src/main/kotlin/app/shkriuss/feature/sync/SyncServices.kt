@@ -34,6 +34,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import app.shkriuss.core.sync.SyncId
+import kotlin.math.abs
 
 /**
  * The app class of Sync implements this, so that the parts Android
@@ -357,13 +358,15 @@ class SyncServices(
         }
         // Only the state this answer is for: a Leave or a new join while `info` was on its way is kept.
         fun same(now: SyncState) = now.stage == Stage.STOPPED && now.stop == state.stop && now.address == address && now.deviceId == state.deviceId
+        // `info` is not signed: only a clock of its own within 5 minutes of the phone's ends the clock line.
+        val clockRight = abs(info.clock - clock.nowMillis()) <= SyncJoin.CLOCK_MARGIN_MILLIS
         var joined: SyncState? = null
         store.update {
             when {
                 !same(it) -> it
-                // `info` passed: the fault and the clock no longer hold (spec, Problems).
-                stop != null -> it.copy(stop = stop, fault = false, clockOff = null)
-                else -> it.copy(stage = Stage.JOINED, stop = null, limits = info.limits, infoAt = clock.nowMillis(), fault = false, clockOff = null)
+                // `info` passed: the fault and the failed runs no longer hold (spec, Problems).
+                stop != null -> it.copy(stop = stop).afterPassedRequest(clockRight)
+                else -> it.copy(stage = Stage.JOINED, stop = null, limits = info.limits, infoAt = clock.nowMillis()).afterPassedRequest(clockRight)
                     .also { now -> joined = now }
             }
         }

@@ -10,7 +10,7 @@ bucket, in your own Cloudflare account. Your items and files reach it
 locked with your recovery key, and it can never open them. It can still
 see some facts about them, such as which apps you sync, how many items
 there are, how large each is and when it changed
-([Privacy](../user/privacy.md#sync-later) lists them).
+([Privacy](../user/privacy.md#sync-and-your-server) lists them).
 
 Nobody has followed these steps on a live Cloudflare account yet. The
 labels of the Cloudflare dashboard and of GitHub may differ from the
@@ -297,7 +297,7 @@ token. If shkriuss.app's `main` were taken over, a changed workflow
 could deploy a server of its own and copy the token. The token deploys
 only your server's Worker. There the attacker cannot open your items
 and files, but sees the facts about them that the server sees
-([Privacy](../user/privacy.md#sync-later)). The deployed server can
+([Privacy](../user/privacy.md#sync-and-your-server)). The deployed server can
 also read, change or delete anything else that your Cloudflare account
 stores, such as another database or bucket, if the attacker knows its
 name or ID. The attacker could keep using the token after shkriuss.app

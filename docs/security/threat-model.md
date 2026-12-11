@@ -829,7 +829,8 @@ What stops it:
 
 1. The site's Worker serves static files only, with no code of ours
    ([ADR 0023](../adr/0023-hub-site-hosting-and-deploy.md)). The sync
-   server's Worker holds only ciphertext, and no device trusts it.
+   server's Worker holds ciphertext and metadata, and no device trusts
+   it.
 2. Each deploy token deploys one Worker, with no permission on the
    domain's zone, on D1 or on R2
    ([site.md](../development/site.md#3-the-token),
@@ -1516,8 +1517,8 @@ Status: **Partly met.**
   - The word screens block screenshots, screen recording and the
     recent-apps picture.
   - While the app lock is on, the app is blank in recent apps.
-  - Sync's setup code step, and its dialog that shows the code of **Add
-    a device**, block them while they show.
+  - Sync's setup code step, its device code step, and its dialog that
+    shows the code of **Add a device**, block them while they show.
   - Other screens block screenshots only with "Hide in recent apps and
     block screenshots", which is off by default.
 - MASWE-0039, overlays (MASTG-TEST-0340). Met on the screens of
@@ -1548,9 +1549,10 @@ Status: **Partly met.**
       elsewhere (`FLAG_WINDOW_IS_PARTIALLY_OBSCURED`). That would refuse
       taps whenever a video in picture-in-picture overlaps the screen.
 - MASWE-0040, accessibility services. Met on the screens of
-  `core/security`, as above, and on Sync's two code screens.
-  - Sync's setup code step and its dialog of a device code ignore a tap
-    under another app's window. So Android also keeps them from
+  `core/security`, as above, and on Sync's code screens.
+  - Sync's setup code step, its device code step and its dialog of a
+    device code ignore a tap under another app's window. So Android also
+    keeps them from
     accessibility services that are not accessibility tools.
   - The eight screens and their four dialogs speak only to accessibility services that declare themselves
     accessibility tools. Other services can neither read them nor act on

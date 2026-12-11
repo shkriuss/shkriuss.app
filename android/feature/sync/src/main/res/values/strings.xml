@@ -27,7 +27,7 @@
     <string name="sync_update_both">Update both apps, %1$s and Sync.</string>
 
     <!-- The join steps. Step 1. -->
-    <string name="sync_join_intro">Sync keeps your apps the same on your phones and tablets, through a server in your own Cloudflare account. The server gets only what it cannot read. Set up the server first: the self-hosting guide says how.</string>
+    <string name="sync_join_intro">Sync keeps your apps the same on your phones and tablets, through a server in your own Cloudflare account. Your items and files are locked, so that the server cannot read them. It still sees some facts, such as their sizes. Set up the server first: the self-hosting guide says how.</string>
     <string name="sync_join_a_server">Join a server</string>
     <!-- The section above the lines to delete a setup code, on step 1 and on Apps. -->
     <string name="sync_setup_codes_section">Setup codes</string>
@@ -161,6 +161,9 @@
         <item quantity="one">%s file did not match</item>
         <item quantity="other">%s files did not match</item>
     </plurals>
+    <!-- Between the counts of a row, as shown and as TalkBack reads them. The quotes keep the spaces. -->
+    <string name="sync_counts_separator">" · "</string>
+    <string name="sync_counts_separator_spoken">", "</string>
 
     <!-- Apps: the dialog of a row. -->
     <string name="sync_last_synced">Last synced %1$s.</string>
@@ -205,6 +208,8 @@
     <string name="sync_leave">Leave</string>
     <string name="sync_leave_anyway_question">Could not reach the server. Leave anyway?</string>
     <string name="sync_leave_anyway_text">The server keeps this phone in its list until another device removes it.</string>
+    <!-- The same, while a removal of another device has not reached the server: Leave anyway drops it. -->
+    <string name="sync_leave_anyway_text_removals">The server keeps this phone in its list until another device removes it. A device you removed while the server could not be reached stays in it too. Remove it again on another device.</string>
     <string name="sync_leave_anyway">Leave anyway</string>
 
     <!-- Settings. -->

@@ -424,6 +424,9 @@ internal class FakeDataApp(val name: String) {
     /** Runs once, at the next `compare`, before the answer: a slow app while the user acts. */
     var onCompare: () -> Unit = {}
 
+    /** Runs at each `finishStream`, before the answer: a test reads what the run shows once a stream's bytes are written. */
+    var onFinish: () -> Unit = {}
+
     /** The calls this app gives no answer to. */
     val failCalls = mutableSetOf<String>()
 
@@ -609,7 +612,11 @@ internal class FakeCouriers(vararg apps: FakeDataApp) : Couriers {
         }
 
     override fun finishStream(app: CourierApp, context: CourierContext, fileId: ByteArray) =
-        answer(app, "finishStream") { finished += hex(fileId); StreamFinish.STORED }
+        answer(app, "finishStream") {
+            onFinish()
+            finished += hex(fileId)
+            StreamFinish.STORED
+        }
 
     override fun streamDeleted(app: CourierApp, context: CourierContext, fileId: ByteArray) = answer(app, "streamDeleted") { deleted += hex(fileId) }
 }
