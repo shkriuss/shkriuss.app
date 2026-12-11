@@ -28,8 +28,9 @@ One guide per app:
 - [Sync](sync.md): keep the apps the same on your phones, through a
   server of your own. Joining a server, Apps, Devices and Settings,
   what stops sync and what to do, the three permissions, and the known
-  problems. Not released yet, so not on the hub website yet. The
-  server itself is in the [self-hosting guide](../self-hosting/guide.md).
+  problems of 1.0.0. On the hub website at `/sync/`. The server itself
+  is in the [self-hosting guide](../self-hosting/guide.md), on the hub
+  website at `/self-hosting/`.
 
 Pages:
 

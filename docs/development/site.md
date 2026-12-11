@@ -33,17 +33,19 @@ fingerprint, and a link to the source.
 | `/reminders/` | [`docs/user/reminders-app.md`](../user/reminders-app.md) |
 | `/tasks/` | [`docs/user/tasks.md`](../user/tasks.md) |
 | `/notes/` | [`docs/user/notes.md`](../user/notes.md) |
+| `/sync/` | [`docs/user/sync.md`](../user/sync.md) |
 | `/recovery-key/` | [`docs/user/recovery-key.md`](../user/recovery-key.md) |
 | `/app-lock/` | [`docs/user/app-lock.md`](../user/app-lock.md) |
 | `/backup/` | [`docs/user/backup.md`](../user/backup.md) |
 | `/notifications/` | [`docs/user/reminders.md`](../user/reminders.md) |
+| `/self-hosting/` | [`docs/self-hosting/guide.md`](../self-hosting/guide.md) |
 | Any other address | [`site/404.md`](../../site/404.md) |
 
-The menu shows Apps, Install, Verify, Privacy, Water, Reminders, Tasks
-and Notes. The pages of the recovery key, the app lock, backups, and
-reminders and notifications are not in the menu: the pages of Water,
-Reminders, Tasks and Notes and the other guides link to them. On the verify
-page, the box for AppVerifier copies as exactly two lines.
+The menu shows Apps, Install, Verify, Privacy, Water, Reminders, Tasks,
+Notes and Sync. The pages of the recovery key, the app lock, backups,
+reminders and notifications, and the self-hosting guide are not in the
+menu: the pages of the apps and the other guides link to them. On the
+verify page, the box for AppVerifier copies as exactly two lines.
 
 Every page has a link to the source code on GitHub. A link in a page to
 another page of the site stays on the site. A link to any other file of

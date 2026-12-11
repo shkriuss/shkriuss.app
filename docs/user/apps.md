@@ -11,7 +11,7 @@ example `app.shkriuss.catalog`.
 | [Reminders](reminders-app.md) | Set one-time and repeating reminders with a title, and see each one as a notification at its time. | Released: 1.0.1 |
 | [Tasks](tasks.md) | Keep the things you have to do in lists, with a due date, a repeat and a reminder if you want them. | Released: 1.0.0 |
 | [Notes](notes.md) | Write notes with simple formatting, attach files, encrypted on your phone, and find them again with search. | Released: 1.0.0 |
-| [Sync](sync.md) | Keep your apps the same on your phones and tablets, through a server in your own Cloudflare account. Your items and files are locked: the server sees some facts about them, but cannot read them. The only app with network access. | In development |
+| [Sync](sync.md) | Keep your apps the same on your phones and tablets, through a server in your own Cloudflare account. Your items and files are locked: the server sees some facts about them, but cannot read them. The only app with network access. The versions of Water, Reminders, Tasks and Notes out now cannot sync yet: their next versions can. | Released: 1.0.0 |
 | Budget | | Planned |
 | Meals | | Planned |
 | Repairs | | Planned |

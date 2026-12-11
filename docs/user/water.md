@@ -232,7 +232,8 @@ settings, the times of past reminders, and your recovery key.
 ## Sync
 
 Sync keeps Water the same on your phones, through a sync server of your
-own and the Sync app of shkriuss.app. The Sync app is not released yet.
+own and the Sync app of shkriuss.app. Water 1.0.2 cannot sync, and
+cannot allow a phone to join a server: both come with its next version.
 
 1. Set up your recovery key in Water, or in another app of the suite
    on this phone ([Your recovery key](recovery-key.md)). If a phone of

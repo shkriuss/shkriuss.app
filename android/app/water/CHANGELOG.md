@@ -54,15 +54,14 @@ get reminders during the hours you choose. Its specification is
   key checks that app again when you tap it. If an app signed otherwise
   has taken its place since the screen showed it, nothing opens: such an
   app could ask for your words.
-- **Sync**, with the Sync app of shkriuss.app, which is not released
-  yet. In Settings, **Sync with your server** sends your drinks, goals
-  and settings, sealed with your recovery key, through the Sync app to
-  your own server, and takes in what your other phones sent. It is off
-  at first. Turning it on asks for the recovery key first if Water has
-  none. A line under the switch says where sync stands, such as "Synced
-  today at 14:05." or what to do, and **Open Sync** opens the Sync app.
-  Water still has no network permission: the Sync app carries what
-  syncs.
+- **Sync**, with the Sync app of shkriuss.app. In Settings, **Sync with
+  your server** sends your drinks, goals and settings, sealed with your
+  recovery key, through the Sync app to your own server, and takes in
+  what your other phones sent. It is off at first. Turning it on asks
+  for the recovery key first if Water has none. A line under the switch
+  says where sync stands, such as "Synced today at 14:05." or what to
+  do, and **Open Sync** opens the Sync app. Water still has no network
+  permission: the Sync app carries what syncs.
 - A backup is written to, and read from, only a document of another app,
   as the file picker gives it. An app that poses as the picker cannot
   make Water write a backup over its own files, or read one of them.
@@ -78,12 +77,11 @@ get reminders during the hours you choose. Its specification is
   cannot answer for a moment, Water now says "Try again in a moment".
   Before, it said that it does not keep the recovery key, and sent you
   to enter the 24 words.
-- Ready for the Sync app, which is not released yet: when Sync asks,
-  Water can sign that this phone may join your sync server. Water shows
-  the server and asks you to allow it. If Water keeps your recovery key,
-  you confirm with your fingerprint or screen lock; if not, you enter
-  the 24 words of its own key. Sync gets no keys of Water and never the
-  words.
+- Ready for the Sync app: when Sync asks, Water can sign that this phone
+  may join your sync server. Water shows the server and asks you to
+  allow it. If Water keeps your recovery key, you confirm with your
+  fingerprint or screen lock; if not, you enter the 24 words of its own
+  key. Sync gets no keys of Water and never the words.
 - If the storage app that holds a backup file fails in a way it should
   not while Water opens the file, Water now says "The backup could not be
   written" or "The file could not be read". Before, Water stopped, and
