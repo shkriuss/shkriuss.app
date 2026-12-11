@@ -437,15 +437,23 @@ Limits of backups:
     make after the deletion hold it too. Clearing the storage does not
     change backup files you already made: delete those where you put
     them. Reminders cannot yet remove deleted reminders for good.
+17. A reminder stored with an ID that is not of the form Reminders
+    makes. Reminders never makes one, but Reminders 1.0.1 and older took
+    one from a backup made with your own keys, outside the apps. Later
+    versions refuse it. While Reminders holds one, deleted or not, each
+    backup says "This backup cannot be used", a backup that holds it
+    cannot be restored, and your other phones skip it in sync. Deleting
+    it does not help
+    ([Back up and restore](backup.md#known-problems), point 1).
 
 Other:
 
-17. When the phone's storage is completely full, **Save** can close
+18. When the phone's storage is completely full, **Save** can close
     Reminders. **Done** and **Snooze 10 min** then do nothing, and the
     notification stays, so you can press them again. A change in the
     app lock's settings can be lost when Reminders stops. Free some room
     on the phone.
-18. Never type your real recovery words into a preview build of a pull
+19. Never type your real recovery words into a preview build of a pull
     request. Use test words.
 
 Not in version 1.0.1:
