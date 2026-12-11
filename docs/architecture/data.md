@@ -63,7 +63,7 @@ Every table that stores records has these columns (ADR 0027).
 | Column | SQL type | What it holds | Changes | In a backup and in sync |
 |---|---|---|---|---|
 | `id` | `TEXT NOT NULL`, the primary key | A random UUID (version 4), 36 characters, lower case | Never | Yes |
-| `createdAt` | `INTEGER NOT NULL` | When the record was created, in milliseconds since 1970-01-01T00:00:00Z | Never | Yes |
+| `createdAt` | `INTEGER NOT NULL` | When the record was created, in milliseconds since 1970-01-01T00:00:00Z. A copy under a new ID holds the one of the record it copies ([A copy under a new ID](#a-copy-under-a-new-id)). | Never | Yes |
 | `updatedAt` | `INTEGER NOT NULL` | When the record last changed, deletion included, in the same unit | Only forward | Yes |
 | `deletedAt` | `INTEGER`, may be null | When the record was deleted, or null | Set by a delete, cleared by a restore | Yes |
 | `changeNumber` | `INTEGER NOT NULL`, with a unique index | The record's place in the order of changes in this database | On every write, to a new, higher number | No |
@@ -144,7 +144,9 @@ the table's DAO, a `Clock` and an `IdSource` through its constructor.
 6. Each of these writes is one write transaction, and takes the next
    change number in it (see below).
 7. The callers never set the record fields or the change number. `create`
-   and `update` ignore any change a caller makes to them.
+   and `update` ignore any change a caller makes to them. One write keeps
+   a `createdAt` that is not now: `createCopy` gives a new record the one
+   of the stored record it copies (point 13).
 8. `updatedAt` always moves forward, even when the clock was set back. A
    write sets it to now, or to one millisecond after the record's last
    `updatedAt` if that is later. It stops at the last time a record can
@@ -172,6 +174,9 @@ the table's DAO, a `Clock` and an `IdSource` through its constructor.
 12. `deleteAndWipeAt(id, at) { current -> wiped }` deletes and wipes a
     record with the time of another record. See
     [A deletion with another record's time](#a-deletion-with-another-records-time).
+13. `createCopy(id)` stores a copy of a record under a new ID, with the
+    record's own `createdAt`. See
+    [A copy under a new ID](#a-copy-under-a-new-id).
 
 ### Records from a backup
 
@@ -281,6 +286,23 @@ first.
    transaction around the create has committed, or when the record will
    not be created. `reservedIds()` lists the IDs reserved now, so the app
    leaves alone the file of a record that is not stored yet.
+
+### A copy under a new ID
+
+A record that must take a new ID, and keep its place where an app sorts
+by age, gets a copy. Tasks copies a list or a task whose own ID is not a
+version 4 UUID this way
+([Tasks spec](../apps/tasks/spec.md#backup-contents), point 5).
+
+1. `createCopy(id)` reads the stored record with `id` and stores a copy
+   with a new ID from the writer's `IdSource`, in one write transaction.
+2. The copy keeps the record's content and its `createdAt`. Its
+   `updatedAt` is now, or that `createdAt` if the clock is behind it.
+   `deletedAt` is null. It gets the next change number.
+3. The record it copies stays as it is. A caller that wants it gone
+   marks it deleted in the same transaction.
+4. It returns null, and writes nothing, when there is no record with
+   `id` or it is deleted.
 
 ### Clock and IDs
 
@@ -525,7 +547,7 @@ a wrong migration and a missing step fail.
 
 | Test | Module | What it checks |
 |---|---|---|
-| `RecordWriterTest` | `core/data` | Stamping on create, update, delete and restore; deletes only mark; `updatedAt` moves forward when the clock is set back, stops at the last time a record can hold and never moves back; every write gets a new change number, across the tables of a database; a number is not used again after a purge; a failed write transaction rolls back, its numbers with it. For `takeFromBackup`: each of its three answers, the record fields kept, a change number only for a write, a deletion as an edit like any other, the same records taken twice, several calls that roll back together, and a time that no record can hold refused. For `wipe` and `sealFileKeyAgain`: the four record fields kept, `updatedAt` too, a new change number, the record fields the caller changes ignored, a deleted record sealed again, nothing written when there is nothing to do, and a wipe that does not change which edit wins in a restore. For a reserved ID: it comes from the writer's `IdSource`, a create stores the record under it, only an ID this writer reserved and that is not stored is taken, and a create that rolls back keeps the ID reserved. |
+| `RecordWriterTest` | `core/data` | Stamping on create, update, delete and restore; deletes only mark; `updatedAt` moves forward when the clock is set back, stops at the last time a record can hold and never moves back; every write gets a new change number, across the tables of a database; a number is not used again after a purge; a failed write transaction rolls back, its numbers with it. For `takeFromBackup`: each of its three answers, the record fields kept, a change number only for a write, a deletion as an edit like any other, the same records taken twice, several calls that roll back together, and a time that no record can hold refused. For `wipe` and `sealFileKeyAgain`: the four record fields kept, `updatedAt` too, a new change number, the record fields the caller changes ignored, a deleted record sealed again, nothing written when there is nothing to do, and a wipe that does not change which edit wins in a restore. For a reserved ID: it comes from the writer's `IdSource`, a create stores the record under it, only an ID this writer reserved and that is not stored is taken, and a create that rolls back keeps the ID reserved. For `createCopy`: a new ID and change number, the content and `createdAt` kept, `updatedAt` now and never before `createdAt`, the record it copies left as it is, nothing written for a missing or deleted record, and a copy that rolls back with its transaction. |
 | `ChangedSinceTest` | `core/data` | Paging reads every change once, in order, deleted records included; a clock set back hides no change; a write that commits while a reader is paging is read after it; the query plan uses the index. |
 | `SampleMigrationTest` | `core/data` | The example migration with its change numbers and counter, Room opening the migrated file and counting on, every version migrating to the newest, the record conventions, and that a wrong migration and a missing step fail, the missing step with Room's own message. |
 | `RecordConventionsTest` | `core/testing` | The conventions check passes a good database and names each problem; the change number check finds shared and too high numbers. |

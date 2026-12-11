@@ -497,10 +497,13 @@ at 14:05 in Tbilisi:
    limits of its table. So at every start, Tasks gives each such list
    and task that is not deleted a copy with a new ID, and marks the old
    one deleted, in one transaction. A copy keeps the name, or the list,
-   title, dates, repeat, reminder time and done time. Its record fields
-   are new, as for a new record, so where a screen sorts by age, it
-   comes after the older ones. A copy takes its old task's mark and
-   snooze, and the old task's entries and notification go
+   title, dates, repeat, reminder time and done time. Its ID and its
+   `updatedAt` are new, but it keeps the old one's `createdAt`
+   ([data.md](../../architecture/data.md#a-copy-under-a-new-id)), so
+   where a screen sorts by age, it keeps its place. Only among records
+   made in the same millisecond can the new ID move it. A copy takes
+   its old task's mark and snooze, and the old task's entries and
+   notification go
    ([Reminders of a task](#reminders-of-a-task), the table of changes).
    A record that breaks a limit of
    [the tables](#data) is not copied, so that no start fails on it. A
@@ -735,7 +738,7 @@ For sync, two more:
     the exception to the protocol's row "Which settings stay on one
     device" ([Every phone reminds](#every-phone-reminds)).
 
-For the records that Tasks 1.0.0 took, two more:
+For the records that Tasks 1.0.0 took, three more:
 
 14. A list or a task that Tasks 1.0.0 took with an own ID that is not a
     version 4 UUID gets a copy with a new ID at a start, and the old one
@@ -748,6 +751,9 @@ For the records that Tasks 1.0.0 took, two more:
     ([Reminders of a task](#reminders-of-a-task), the table of changes).
     A **Done** or **Snooze 10 min** on it that Tasks handles after the
     copy only removes it ([A press twice or late](#a-press-twice-or-late)).
+16. The copy keeps the old one's `createdAt`, so it keeps its place
+    where a screen sorts by age. Its ID and its `updatedAt` are new
+    ([Backup contents](#backup-contents), point 5).
 
 ## Assumptions
 
