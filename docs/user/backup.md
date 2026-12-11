@@ -203,7 +203,7 @@ has changed after these either:
 |---|---|---|
 | The file could not be read | Reading the file failed, for example because the storage was taken out. | Try again. |
 | Not enough room on the phone | The app could not put the backup aside before the restore, or could not write what the backup holds. | Free room for about the size of the backup, then try again. |
-| The app cannot read this backup | The file is a whole backup, but holds something this version of the app cannot read. | Update the app, then try again. In Water and Reminders, see also [Known problems](#known-problems). |
+| The app cannot read this backup | The file is a whole backup, but holds something this version of the app cannot read. | Update the app, then try again. In Water, Reminders and Tasks, see also [Known problems](#known-problems). |
 
 ## Keep your backups safe
 
@@ -232,3 +232,16 @@ has changed after these either:
 
    Deleting the record does not help: a deleted record stays in the
    app, marked as deleted.
+2. **Tasks: a backup of Tasks 1.0.0 with a list or a task whose ID is
+   not of the form Tasks makes.** Tasks never makes such a list or
+   task. Tasks 1.0.0 took one from a backup made with your own keys,
+   outside the apps. Later versions refuse it in a backup, so a backup
+   that Tasks 1.0.0 made, and that holds one, cannot be restored: the
+   app says that it cannot read this backup. On the phone, nothing is
+   lost. When the new version starts, it gives each such list and task
+   a copy with a new ID and deletes the old one. The copy keeps its
+   name, or its title, dates and reminder, and sorts as a new one.
+   Open Tasks once after the update, then make a new backup: it can be
+   restored. If two of your phones held the same list or task, each
+   makes its own copy. After sync, or a restore of the other phone's
+   backup, you have it twice.
