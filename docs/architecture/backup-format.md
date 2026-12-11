@@ -277,7 +277,8 @@ for every app:
 1. Every record of every record table, each one once. Deleted records
    too: they are the deletion markers, and a restore needs them. One
    exception: Tasks leaves out a deleted record whose own ID is not a
-   version 4 UUID, which no restore takes
+   version 4 UUID. Only the restore of Tasks 1.0.0 takes such a record,
+   and no later version does
    ([Tasks' spec](../apps/tasks/spec.md#backup-contents), point 5).
 2. For each record: its type name, its four fields and its content.
 3. A file's record holds the wrapped file key in its content, exactly as

@@ -61,7 +61,12 @@ data class TaskChange(
         /** Brought back by Undo. It counts from now. */
         BROUGHT_BACK,
 
-        /** Taken from a backup. It counts from the moment of the restore: no snooze, and its notification goes. */
+        /**
+         * Taken from a backup: it counts from the moment of the restore,
+         * with no snooze. Or the copy of a task under a new ID at a start,
+         * which takes its old task's mark and snooze. Its notification
+         * goes.
+         */
         RESTORED,
 
         /**
@@ -193,11 +198,14 @@ data class TaskEdit(
  * and the phone-only [book] (docs/apps/tasks/spec.md, "Stopped between
  * two writes"). The database comes first and is the truth; then the
  * entries; then [onChange], so that the notifications follow
- * (its notification goes, then `notify.sync()`). One exception: an action
+ * (its notification goes, then `notify.sync()`). Two exceptions. An action
  * that brings a task back to a reminder, **Undo** or opening a done task
  * again, writes the entries first, for the reminder number the task will
  * have. If Tasks stops before the database write, the task does not have
- * that number, so the entries count for nothing.
+ * that number, so the entries count for nothing. And the copy of records
+ * at a start ([copyRecordsWithOtherIds]) writes its copies' entries before
+ * its transaction ends. If Tasks stops before that end, no copy is stored,
+ * so those entries count for nothing, and the old tasks keep theirs.
  *
  * "Now" is the current minute of the moment the action was asked for: the
  * caller reads the clock once, before the write. The work on the book
@@ -580,12 +588,21 @@ class TasksRepository(
      * table. A copy keeps all but its record fields. A record that breaks
      * a limit of this version is not copied, so that no start can fail on
      * it. No task names such a list: no version took a `listId` that is
-     * not a version 4 UUID. The
-     * old tasks' entries go, as after a delete, and each copy counts from
-     * the current minute of [now], as after a restore. Then the
-     * notifications follow. A start runs it, and on a phone that never
-     * took such a record it finds nothing and writes nothing. Returns how
-     * many records it copied.
+     * not a version 4 UUID.
+     *
+     * Each copy takes the mark and the snooze of its old task
+     * ([giveEntries]), so a reminder that is still to show, and a snooze
+     * that runs, come under the new ID. That is written before the
+     * transaction ends, and the old tasks' entries go only after it, so
+     * that a stop between the two loses no reminder: if the transaction
+     * never ends, the old tasks are as they were, with their entries, and
+     * the entries written for copies that are not stored count for
+     * nothing. Then the notifications follow: the old tasks' go, as
+     * after a delete.
+     *
+     * A start runs it, and on a phone that never took such a record it
+     * finds nothing and writes nothing. Returns how many records it
+     * copied.
      */
     suspend fun copyRecordsWithOtherIds(now: () -> ClockReading = time::reading): Int = withContext(NonCancellable) {
         val copied = inTurn {
@@ -599,11 +616,8 @@ class TasksRepository(
                     taskWriter.markDeleted(old.record.id)
                     taskWriter.create { fields, number -> old.withRecord(fields, number) }
                 }
-                CopiedRecords(newLists.size, oldTasks.map { it.record.id }, newTasks)
-            }.also { copied ->
-                if (copied.oldTaskIds.isNotEmpty()) removeEntries(copied.oldTaskIds)
-                writeCounting(now(), copied.newTasks)
-            }
+                CopiedRecords(newLists.size, oldTasks.map { it.record.id }, newTasks).also { giveEntries(now(), it) }
+            }.also { copied -> if (copied.oldTaskIds.isNotEmpty()) removeEntries(copied.oldTaskIds) }
         }
         if (copied.oldTaskIds.isNotEmpty()) {
             onChange(TaskChange(TaskChange.Kind.DELETED, copied.oldTaskIds))
@@ -614,8 +628,33 @@ class TasksRepository(
         copied.lists + copied.newTasks.size
     }
 
-    /** What [copyRecordsWithOtherIds] wrote: how many lists, and the old and new tasks. */
+    /** What [copyRecordsWithOtherIds] wrote: how many lists, and the old tasks' IDs with their copies, in the same order. */
     private class CopiedRecords(val lists: Int, val oldTaskIds: List<String>, val newTasks: List<TaskEntity>)
+
+    /**
+     * Gives each copy of [copied] the entries of its old task, in one
+     * write (docs/apps/tasks/spec.md, "Reminders of a task", the table of
+     * changes). A copy has the reminder number of its old task, so it
+     * takes that task's mark and snooze, with nothing on screen: the old
+     * task's notification is named by the old ID, and goes. A copy whose
+     * old task has no mark for that number counts from the current minute
+     * of [now], and one with no reminder gets no entry. The old tasks'
+     * entries stay: the caller removes them once the copies are stored.
+     * The caller has its turn on [turns]. Sync forgets what it kept of
+     * the copies.
+     */
+    private fun giveEntries(now: ClockReading, copied: CopiedRecords) {
+        if (copied.newTasks.isEmpty()) return
+        val stored = book.entries.value
+        val entries = copied.oldTaskIds.zip(copied.newTasks).associate { (oldId, copy) ->
+            copy.record.id to TaskReminders.numberOf(copy)?.let { number ->
+                val old = TaskBook.countingEntry(stored[oldId], number)
+                TaskEntry(number, old.mark ?: now.currentMinute, old.snoozeMillis)
+            }
+        }
+        book.update(entries.keys) { id, _ -> entries[id] ?: TaskEntry() }
+        entriesMoved(entries.keys)
+    }
 
     /**
      * Runs after each page of a fetch of sync, and after its last page,

@@ -310,7 +310,7 @@ Nov. "Gym": every Mon, Wed and Fri.
 | Done on a repeating task | The next due day. The mark is now, the snooze ends, the notification goes. It reminds on the new day at the same time. |
 | **Snooze 10 min**, a press that is current | As in [Reminders](../reminders/spec.md#the-rule). |
 | A delete: a task, a list, or the done tasks | Their notifications, snoozes and entries go. **Undo** counts from now. |
-| The copy of a task under a new ID at a start ([Backup contents](#backup-contents), point 5) | The old task's notification, snooze and entries go. The copy's mark is now, with no snooze. |
+| The copy of a task under a new ID at a start ([Backup contents](#backup-contents), point 5) | The copy takes the old task's mark and snooze. So a reminder that is still to show shows late, once, and a snooze that runs ends with its notification, both under the new ID. The old task's entries and notification go, and a reminder that was on screen does not show again. With no mark to take, the copy's mark is now. |
 
 ### The notification
 
@@ -356,12 +356,15 @@ lists or 5,000 tasks.
 
 Tasks writes to two places: the database, one transaction per action,
 and the phone-only file. The database comes first and is the truth.
-Then its notification goes, then `notify.sync()`. One exception: an
+Then its notification goes, then `notify.sync()`. Two exceptions. An
 action that brings a task back to a reminder, **Undo** or opening a done
 task again, writes the entries first, for the reminder number the task
 will have. If Tasks stops before the database write, the task does not
 have that number, so the entries count for nothing, and old ones can
-never count again. At every start, the
+never count again. And the copy of records at a start writes its
+copies' entries before its transaction ends. If Tasks stops before that
+end, no copy is stored, so those entries count for nothing, and the old
+tasks keep theirs. At every start, the
 review and the `AlarmSource` repair the rest from the database: they
 remove a notification that does not fit, drop the entries of a task
 that is done, deleted or not stored, and give a task with no mark the
@@ -374,7 +377,7 @@ current minute.
 | A delete: a task, a list with its tasks, the done tasks | One transaction marks them all deleted; then their entries go | They are deleted. The next start removes their notifications. **Undo** is gone with the snackbar. |
 | **Undo**, or a done task opened again | The entries: mark now, no snooze, no `showing`, for the number the task will have; then the records | If it stops after the entries, the records are as they were and the entries count for nothing. After the database write, nothing is left to do. |
 | A restore | One transaction; then for each task it took: mark now, no snooze, no `showing`, and its notification goes | A task the restore took with the same reminder number keeps the mark it had on this phone, so its reminder can show late, once. Any other task gets the current minute. |
-| The copy of records under new IDs at a start ([Backup contents](#backup-contents), point 5) | One transaction copies them and marks the old ones deleted; then the old tasks' entries go, and each copy gets mark now, no snooze, no `showing` | The copies are stored and the old ones deleted. The next start removes the old notifications and gives a copy with no mark the current minute. |
+| The copy of records under new IDs at a start ([Backup contents](#backup-contents), point 5) | One transaction copies them and marks the old ones deleted. Before it ends, each copy gets its old task's mark and snooze, with no `showing`. After it, the old tasks' entries go | If it stops before the transaction ends, the records are as they were, the old tasks keep their entries, and the next start copies again. After it, the copies are stored with their entries, and the old ones are deleted. The next start removes the old notifications and drops the old tasks' entries. |
 | **Snooze 10 min** | One write of the phone-only file | Nothing is half done. |
 | The alarm handler | As [Reminders' handler](../reminders/spec.md#the-rule) | As there: a reminder is never lost, and can show once more. |
 
@@ -390,7 +393,7 @@ current minute.
 | The alarm handler | The notice of `core/notify` takes its place. The next reminder still comes. |
 | Reading the database for a screen | `ShkErrorState`: "Could not open your tasks." |
 | A restore | It rolls back, as in [Water](../water/spec.md#reading-data-version-1). |
-| The copy of records under new IDs at a start | Nothing changes. The next start tries again. |
+| The copy of records under new IDs at a start | No record changes, and the old tasks keep their entries. The next start tries again. |
 
 ### A press twice or late
 
@@ -403,6 +406,7 @@ current minute.
 | **Done** on a notification twice, or on an old one | Not current: it only removes its own notification, never a newer one. |
 | **Done** after the task's reminder was turned off, or its time changed | Not current: the task's reminder number is not the one it carries. |
 | **Snooze 10 min** twice | As in Reminders: the snooze stays at its first end. |
+| **Done** or **Snooze 10 min** on the old task's notification, handled after the copy of a task under a new ID ([Backup contents](#backup-contents), point 5) | Not current: the old task is deleted. It only removes its notification. The copy is not ticked or snoozed. |
 | **Undo** after the records changed again | It acts only on the records of its own snackbar, and only on those whose `changeNumber` is still the one the action's write gave them. Every write gives a record a new one ([data.md](../../architecture/data.md#the-change-number)), also when `updatedAt` stays at its last value. A record changed since then, by an edit, a tick or a restore, stays as it is. |
 | A dialog's **Delete** twice | One delete. The dialog closes at the first. |
 | A tap on the notification of a deleted task | Today opens. |
@@ -495,9 +499,10 @@ at 14:05 in Tbilisi:
    one deleted, in one transaction. A copy keeps the name, or the list,
    title, dates, repeat, reminder time and done time. Its record fields
    are new, as for a new record, so where a screen sorts by age, it
-   comes after the older ones. The old task's entries and
-   notification go, and each copy counts from that moment, as after a
-   restore (point 3). A record that breaks a limit of
+   comes after the older ones. A copy takes its old task's mark and
+   snooze, and the old task's entries and notification go
+   ([Reminders of a task](#reminders-of-a-task), the table of changes).
+   A record that breaks a limit of
    [the tables](#data) is not copied, so that no start fails on it. A
    backup and sync leave out a deleted record whose own ID is not a
    version 4 UUID. One that is not deleted stays in, so the check of a
@@ -730,13 +735,19 @@ For sync, two more:
     the exception to the protocol's row "Which settings stay on one
     device" ([Every phone reminds](#every-phone-reminds)).
 
-For the records that Tasks 1.0.0 took, one more:
+For the records that Tasks 1.0.0 took, two more:
 
 14. A list or a task that Tasks 1.0.0 took with an own ID that is not a
     version 4 UUID gets a copy with a new ID at a start, and the old one
     is marked deleted. Backups and sync leave the deleted old one out,
     since no phone can read it. No list or task is lost, and no ID is
     changed or hard-deleted ([Backup contents](#backup-contents), point 5).
+15. The copy takes over the old task's reminder state. A missed reminder
+    shows late, once, and a running snooze ends with its notification,
+    under the new ID. A notification already on screen still goes
+    ([Reminders of a task](#reminders-of-a-task), the table of changes).
+    A **Done** or **Snooze 10 min** on it that Tasks handles after the
+    copy only removes it ([A press twice or late](#a-press-twice-or-late)).
 
 ## Assumptions
 

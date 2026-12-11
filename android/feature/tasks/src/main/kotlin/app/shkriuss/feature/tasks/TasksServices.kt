@@ -165,7 +165,7 @@ class TasksServices(
             try {
                 repository.copyRecordsWithOtherIds()
             } catch (_: SQLException) {
-                // Nothing was written. The next start tries again.
+                // No record was written. The next start tries again.
             }
         }
     }

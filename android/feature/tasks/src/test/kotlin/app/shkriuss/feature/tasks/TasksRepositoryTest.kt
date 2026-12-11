@@ -1,5 +1,6 @@
 package app.shkriuss.feature.tasks
 
+import android.content.Context
 import android.database.SQLException
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.RecordFields
@@ -851,7 +852,12 @@ class TasksRepositoryTest {
         assertEquals("stamped as a new record", RecordFields(pills.record.id, clock.nowMillis, clock.nowMillis, null), pills.record)
         listOf(UPPER_CASE_ID, OTHER_VARIANT_ID).forEach { assertNotNull("the old task is marked deleted", row(it).record.deletedAt) }
         assertEquals("the old task's entries go", TaskEntry(), book.storedOf(UPPER_CASE_ID))
-        assertEquals("the copy counts from 12:00", TaskEntry.countingFrom(pillsNumber, monday(12)), book.storedOf(pills.record.id))
+        assertEquals("the copy takes the old task's mark", TaskEntry.countingFrom(pillsNumber, monday(8)), book.storedOf(pills.record.id))
+        assertEquals(
+            "so the reminder of 09:00, which Tasks has not shown, still shows, late",
+            TaskAlarm.Due(now().millisOf(monday(9))),
+            TaskReminders.alarmOf(TasksRepository.taskOf(pills), book.storedOf(pills.record.id), now()),
+        )
         assertEquals("a done copy keeps no entry", TaskEntry(), book.storedOf(bank.record.id))
         assertEquals(
             "the notifications of the old ones go, and the copies' follow",
@@ -864,6 +870,116 @@ class TasksRepositoryTest {
         assertEquals("a record with a version 4 ID stays as it was", dishesBefore, row(dishes.id))
         changeNumbersAreRight()
         assertEquals("a save into the copy works", home.id, repository.addTask(NewTask("Sweep", home.id, null))?.listId)
+    }
+
+    @Test
+    fun aCopyTakesTheSnoozeOfItsOldTaskAndNothingThatWasOnScreen() = runBlocking {
+        val oldPills = oldTask(UPPER_CASE_ID)
+        takenByVersion1(oldPills)
+        takenByVersion1(oldTask(VERSION_1_ID, "Vitamins"))
+        val number = checkNotNull(TaskReminders.numberOf(oldPills))
+        clock.setTo(monday(9, 5))
+        val snoozeEnd = now().millisOf(monday(9, 11))
+        // "Pills" showed at 09:00 and was snoozed at 09:01. The reminder of "Vitamins" is on screen since 09:00.
+        book.update(listOf(UPPER_CASE_ID, VERSION_1_ID)) { id, _ ->
+            if (id == UPPER_CASE_ID) {
+                TaskEntry(number, monday(9), snoozeMillis = snoozeEnd)
+            } else {
+                TaskEntry(number, monday(9), showingMillis = now().millisOf(monday(9)))
+            }
+        }
+
+        assertEquals(2, repository.copyRecordsWithOtherIds())
+
+        val (pills, vitamins) = liveRows()
+        assertEquals("the snooze goes on under the new ID", TaskEntry(number, monday(9), snoozeMillis = snoozeEnd), book.storedOf(pills.record.id))
+        assertEquals(
+            TaskAlarm.Snooze(snoozeEnd),
+            TaskReminders.alarmOf(TasksRepository.taskOf(pills), book.storedOf(pills.record.id), now()),
+        )
+        assertEquals("nothing of a copy is on screen", TaskEntry(number, monday(9)), book.storedOf(vitamins.record.id))
+        assertNull(
+            "its reminder of 09:00 was shown, so no alarm waits",
+            TaskReminders.alarmOf(TasksRepository.taskOf(vitamins), book.storedOf(vitamins.record.id), now()),
+        )
+        assertEquals("the old tasks' entries go", setOf(pills.record.id, vitamins.record.id), book.entries.value.keys)
+    }
+
+    @Test
+    fun aCopyWhoseOldTaskHasNoMarkForItsReminderNumberCountsFromTheCurrentMinute() = runBlocking {
+        val oldPills = oldTask(UPPER_CASE_ID)
+        takenByVersion1(oldPills)
+        takenByVersion1(oldTask(VERSION_1_ID, "Vitamins"))
+        val number = checkNotNull(TaskReminders.numberOf(oldPills))
+        // Written for another reminder number, as before a change of the time. "Vitamins" has no entry.
+        book.update(listOf(UPPER_CASE_ID)) { _, _ -> TaskEntry(number + 1, monday(8), snoozeMillis = now().millisOf(monday(9, 40))) }
+        clock.setTo(monday(12, 0, 30))
+
+        assertEquals(2, repository.copyRecordsWithOtherIds())
+
+        val copies = liveRows().map { it.record.id }
+        copies.forEach { assertEquals(TaskEntry.countingFrom(number, monday(12)), book.storedOf(it)) }
+        assertEquals("the old task's entries go", copies.toSet(), book.entries.value.keys)
+    }
+
+    /**
+     * A repository on the same database and the same file of entries, whose
+     * book throws right after its write number [write] is in the file, as
+     * when Tasks stops at that moment.
+     */
+    private fun stoppingAfterBookWrite(write: Int, ids: TestIdSource): TasksRepository {
+        var writes = 0
+        val file = context.getSharedPreferences(TaskBook.FILE, Context.MODE_PRIVATE)
+        val stopping = TaskBook(HookedPreferences(file) { if (++writes == write) throw IllegalStateException("Tasks stops here") })
+        return TasksRepository(database, clock, ids, time, stopping, work = Dispatchers.Unconfined, onChange = { changes += it })
+    }
+
+    /** The book that the next start reads from the file. */
+    private fun bookOfTheNextStart() = TaskBook(context.getSharedPreferences(TaskBook.FILE, Context.MODE_PRIVATE))
+
+    @Test
+    fun aStopBeforeTheCopiesAreStoredLosesNoReminder() = runBlocking {
+        val oldPills = oldTask(UPPER_CASE_ID)
+        takenByVersion1(oldPills)
+        val number = checkNotNull(TaskReminders.numberOf(oldPills))
+        book.update(listOf(UPPER_CASE_ID)) { _, _ -> TaskEntry.countingFrom(number, monday(8)) }
+        clock.setTo(monday(12, 0, 30))
+        val ids = TestIdSource()
+        // The copy's entry is in the file, and the transaction of the copy never ends.
+        val stopped = stoppingAfterBookWrite(1, ids)
+
+        assertThrows(IllegalStateException::class.java) { runBlocking { stopped.copyRecordsWithOtherIds() } }
+
+        assertEquals("no copy is stored, and the old task is as it was", listOf(oldPills.record), liveRows().map { it.record })
+        assertEquals(emptyList<TaskChange>(), changes)
+        val bookAfter = bookOfTheNextStart()
+        assertEquals("the old task keeps its mark", TaskEntry.countingFrom(number, monday(8)), bookAfter.storedOf(UPPER_CASE_ID))
+        val next = TasksRepository(database, clock, ids, time, bookAfter, work = Dispatchers.Unconfined)
+
+        assertEquals(1, next.copyRecordsWithOtherIds())
+
+        val copy = liveRows().single()
+        assertEquals("the copy of the next start takes it", TaskEntry.countingFrom(number, monday(8)), bookAfter.storedOf(copy.record.id))
+        assertEquals("and the old task's entries go", TaskEntry(), bookAfter.storedOf(UPPER_CASE_ID))
+    }
+
+    @Test
+    fun theOldTasksEntriesGoOnlyOnceTheCopiesAreStored() = runBlocking {
+        val oldPills = oldTask(UPPER_CASE_ID)
+        takenByVersion1(oldPills)
+        val number = checkNotNull(TaskReminders.numberOf(oldPills))
+        book.update(listOf(UPPER_CASE_ID)) { _, _ -> TaskEntry.countingFrom(number, monday(8)) }
+        clock.setTo(monday(12, 0, 30))
+        // The second write of the entries takes the old task's away. Tasks stops right after it.
+        val stopped = stoppingAfterBookWrite(2, TestIdSource())
+
+        assertThrows(IllegalStateException::class.java) { runBlocking { stopped.copyRecordsWithOtherIds() } }
+
+        val copy = liveRows().single()
+        assertTrue("the copy was stored before that write", TaskRules.isId(copy.record.id))
+        assertNotNull("with the old task marked deleted", row(UPPER_CASE_ID).record.deletedAt)
+        val bookAfter = bookOfTheNextStart()
+        assertEquals("the copy has the old task's mark", mapOf(copy.record.id to TaskEntry.countingFrom(number, monday(8))), bookAfter.entries.value)
     }
 
     @Test

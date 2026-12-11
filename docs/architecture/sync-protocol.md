@@ -1378,7 +1378,10 @@ the records it stands for can never be apart
 3. It builds the batch from **To send**: "ordinary" records, or
    "comparison" records, as asked, up to the limits the Sync app
    gave. A record stays in **To send** until the server has stored
-   it, apart from the records that points 4 and 5 take out.
+   it, apart from the records that points 4 and 5 take out, and one
+   more kind. An ID for which the app gives no record is taken out:
+   no record is stored under it, or its app never sends that record
+   ([Deletion markers](#deletion-markers), point 1).
 4. It leaves out a record that is held back. Held back are:
    - in an app that wipes, a deleted record that is not wiped yet
      ([Conflict rules](#conflict-rules), point 9);
@@ -1759,8 +1762,10 @@ version. Not on a device, and not on the server.
    the server and to every device like any other record. In an app
    that wipes, its content is gone and the row is small. One exception:
    Tasks keeps a deleted record whose own ID is not a version 4 UUID on
-   the device only. No device and no restore takes such a record, so no
-   copy of it can come back
+   the device only. No device takes such a record from sync, and of
+   the restores only that of Tasks 1.0.0 takes one, which did not check
+   a record's own ID. So no copy of it can come back on a device with a
+   later version
    ([Tasks' spec](../apps/tasks/spec.md#backup-contents), point 5).
 2. Why never: the marker is the only proof that a record was deleted.
    Without it, any older copy brings the record back: a device that
