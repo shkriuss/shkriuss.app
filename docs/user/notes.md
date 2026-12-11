@@ -235,7 +235,8 @@ app lock and its settings, and your recovery key.
 ## Sync
 
 Sync keeps Notes the same on your phones, through a sync server of your
-own and the Sync app of shkriuss.app. The Sync app is not released yet.
+own and the Sync app of shkriuss.app. Notes 1.0.0 cannot sync, and
+cannot allow a phone to join a server: both come with its next version.
 It works as [in Water](water.md#sync).
 
 1. Set up your recovery key in Notes, or in another app of the suite

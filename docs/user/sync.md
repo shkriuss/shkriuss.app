@@ -360,6 +360,11 @@ Limits:
     and cancel the join, the server may keep this phone in its list.
     Remove it on another device. For your first device, save a new
     setup code in the Cloudflare dashboard before you join again.
+11. Water 1.0.2, Reminders 1.0.1, Tasks 1.0.0 and Notes 1.0.0 cannot
+    sync, and cannot allow a phone to join a server. Sync can join only
+    once one of them has a newer version. Until then, step 5 of
+    [Join a server](#join-a-server) says "Water did not answer. Update
+    Water, or open it once, then try again." for each of them.
 
 Not in this version:
 

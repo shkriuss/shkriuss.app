@@ -74,17 +74,17 @@ year. Its specification is
   as on a full disk, the notification now stays with its buttons, so
   you can press it again. Before, it went away, and the press was lost
   when Reminders stopped.
-- **Sync**, with the Sync app of shkriuss.app, which is not released
-  yet. In Settings, **Sync with your server** sends your reminders,
-  sealed with your recovery key, through the Sync app to your own
-  server, and takes in what your other phones sent. It is off at first.
-  Turning it on asks for the recovery key first if Reminders has none.
-  A line under the switch says where sync stands, such as "Synced today
-  at 14:05." or what to do, and **Open Sync** opens the Sync app. Every
-  phone shows each reminder; **Done** and **Snooze 10 min** count only
-  on the phone where you tap them. A reminder from another phone counts
-  from the moment this phone gets it. Reminders still has no network
-  permission: the Sync app carries what syncs.
+- **Sync**, with the Sync app of shkriuss.app. In Settings, **Sync with
+  your server** sends your reminders, sealed with your recovery key,
+  through the Sync app to your own server, and takes in what your other
+  phones sent. It is off at first. Turning it on asks for the recovery
+  key first if Reminders has none. A line under the switch says where
+  sync stands, such as "Synced today at 14:05." or what to do, and
+  **Open Sync** opens the Sync app. Every phone shows each reminder;
+  **Done** and **Snooze 10 min** count only on the phone where you tap
+  them. A reminder from another phone counts from the moment this phone
+  gets it. Reminders still has no network permission: the Sync app
+  carries what syncs.
 - A backup is written to, and read from, only a document of another app,
   as the file picker gives it. An app that poses as the picker cannot
   make Reminders write a backup over its own files, or read one of them.
@@ -97,12 +97,11 @@ year. Its specification is
   cannot answer for a moment, Reminders now says "Try again in a moment".
   Before, it said that it does not keep the recovery key, and sent you
   to enter the 24 words.
-- Ready for the Sync app, which is not released yet: when Sync asks,
-  Reminders can sign that this phone may join your sync server. Reminders shows
-  the server and asks you to allow it. If Reminders keeps your recovery key,
-  you confirm with your fingerprint or screen lock; if not, you enter
-  the 24 words of its own key. Sync gets no keys of Reminders and never the
-  words.
+- Ready for the Sync app: when Sync asks, Reminders can sign that this
+  phone may join your sync server. Reminders shows the server and asks
+  you to allow it. If Reminders keeps your recovery key, you confirm
+  with your fingerprint or screen lock; if not, you enter the 24 words
+  of its own key. Sync gets no keys of Reminders and never the words.
 - If the storage app that holds a backup file fails in a way it should
   not while Reminders opens the file, Reminders now says "The backup could not be
   written" or "The file could not be read". Before, Reminders stopped, and

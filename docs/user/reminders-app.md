@@ -262,8 +262,9 @@ reminder, such as a snooze, and your recovery key.
 ## Sync
 
 Sync keeps Reminders the same on your phones, through a sync server of
-your own and the Sync app of shkriuss.app. The Sync app is not released
-yet. It works as [in Water](water.md#sync).
+your own and the Sync app of shkriuss.app. Reminders 1.0.1 cannot sync,
+and cannot allow a phone to join a server: both come with its next
+version. It works as [in Water](water.md#sync).
 
 1. Set up your recovery key in Reminders, or in another app of the suite
    on this phone ([Your recovery key](recovery-key.md)). If a phone of

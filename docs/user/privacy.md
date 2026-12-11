@@ -238,9 +238,10 @@ title.
 
 ## Sync and your server
 
-The Sync app is not released yet, so nothing syncs yet. Water,
-Reminders, Tasks and Notes sync through it, each only while you turn
-sync on in its Settings.
+Water, Reminders, Tasks and Notes sync through the Sync app, each only
+while you turn sync on in its Settings. Water 1.0.2, Reminders 1.0.1,
+Tasks 1.0.0 and Notes 1.0.0 cannot sync yet: sync comes with their next
+versions.
 
 1. Only the Sync app uses the network. The data apps hand it their data
    already locked, and it cannot open it. A data app hands it only to
