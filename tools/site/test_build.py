@@ -553,6 +553,7 @@ class RealSiteTest(unittest.TestCase):
         self.assertIn('href="/sync/', hosting)
         self.assertIn('href="/sync/"', files["apps/index.html"].decode())
         self.assertIn('href="/sync/', files["water/index.html"].decode())
+        self.assertIn("app.shkriuss.sync", files["verify/index.html"].decode())
 
 
 if __name__ == "__main__":
