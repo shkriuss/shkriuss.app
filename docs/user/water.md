@@ -391,19 +391,27 @@ Limits of backups:
     or hand back an older copy. Water then says "Backup written, not
     checked". Check such a file with **Restore a backup**, and tap
     **Cancel** at the question.
+14. A drink, a daily goal or the settings stored with an ID that is not
+    of the form Water makes. Water never makes one, but Water 1.0.2 and
+    older took one from a backup made with your own keys, outside the
+    apps. Later versions refuse it. While Water holds one, deleted or
+    not, each backup says "This backup cannot be used", a backup that
+    holds it cannot be restored, and your other phones skip it in sync.
+    Deleting it does not help
+    ([Back up and restore](backup.md#known-problems), point 1).
 
 Other:
 
-14. When the phone's storage is completely full, a quick amount,
+15. When the phone's storage is completely full, a quick amount,
     **Save** or a change in **Settings** can close Water. What was
     saved before stays. A restore says "Not enough room on the phone"
     and changes nothing. A snooze can be lost when Water stops. Free
     some room on the phone.
-15. Never type your real recovery words into a preview build of a pull
+16. Never type your real recovery words into a preview build of a pull
     request. Use test words.
-16. No accessibility checks run on an emulator for Water. A TalkBack
+17. No accessibility checks run on an emulator for Water. A TalkBack
     pass on a phone stands in for them.
-17. Two dialogs have no screenshot test, because a test cannot reach
+18. Two dialogs have no screenshot test, because a test cannot reach
     them: "No backup was made" and the answer "No keys" of a restore.
     Their words were not checked at a large font size.
 

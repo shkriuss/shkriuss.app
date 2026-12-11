@@ -742,9 +742,11 @@ For the records that Tasks 1.0.0 took, three more:
 
 14. A list or a task that Tasks 1.0.0 took with an own ID that is not a
     version 4 UUID gets a copy with a new ID at a start, and the old one
-    is marked deleted. Backups and sync leave the deleted old one out,
-    since no phone can read it. No list or task is lost, and no ID is
-    changed or hard-deleted ([Backup contents](#backup-contents), point 5).
+    is marked deleted. Backups and sync leave the deleted old one out.
+    No version after 1.0.0 takes it, from a backup or from sync, so in a
+    backup it would only make the check fail. No list or task is lost,
+    and no ID is changed or hard-deleted
+    ([Backup contents](#backup-contents), point 5).
 15. The copy takes over the old task's reminder state. A missed reminder
     shows late, once, and a running snooze ends with its notification,
     under the new ID. A notification already on screen still goes

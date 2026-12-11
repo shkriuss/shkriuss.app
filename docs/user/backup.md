@@ -101,7 +101,7 @@ it. You do not have to ask for the check.
 | The app says | What it means | What to do |
 |---|---|---|
 | Backup written | The file is written and passed the check. | Nothing. |
-| This backup cannot be used | The file was written, but the app could not read it back as a whole backup that it can restore. | Make the backup again, in another place. Delete the file that cannot be used. |
+| This backup cannot be used | The file was written, but the app could not read it back as a whole backup that it can restore. | Make the backup again, in another place. Delete the file that cannot be used. If Water or Reminders says so every time, see [Known problems](#known-problems). |
 | Backup written, not checked | The file is written. The storage app did not let the app read it again, or it gave back another file, such as an older copy. | To check it: tap **Restore a backup**, pick the file, and tap **Cancel** when the app asks. |
 | The backup could not be written | Writing failed, for example because the storage is full. | Make room, or choose another place, and try again. If an unfinished file stays, delete it. It is never taken for a backup. |
 | No backup was made | The app cannot use its keys now. | Open **Recovery key** in the app's settings, then try again. If an unfinished file stays, delete it. It is never taken for a backup. |
@@ -203,7 +203,7 @@ has changed after these either:
 |---|---|---|
 | The file could not be read | Reading the file failed, for example because the storage was taken out. | Try again. |
 | Not enough room on the phone | The app could not put the backup aside before the restore, or could not write what the backup holds. | Free room for about the size of the backup, then try again. |
-| The app cannot read this backup | The file is a whole backup, but holds something this version of the app cannot read. | Update the app, then try again. |
+| The app cannot read this backup | The file is a whole backup, but holds something this version of the app cannot read. | Update the app, then try again. In Water, Reminders and Tasks, see also [Known problems](#known-problems). |
 
 ## Keep your backups safe
 
@@ -216,3 +216,32 @@ has changed after these either:
 4. You may rename a backup file. The app does not look at the name.
 5. Android's own backup is turned off for these apps. A backup file
    that you make yourself is the only backup.
+
+## Known problems
+
+1. **Water and Reminders: a record whose ID is not of the form the app
+   makes.** The apps never make such a record. Water 1.0.2, Reminders
+   1.0.1 and their older versions took one from a backup made with your
+   own keys, outside the apps. Later versions refuse such a record, as
+   any record they cannot read. While the phone holds one, deleted or
+   not:
+   - each backup the app makes says "This backup cannot be used";
+   - a backup that holds it cannot be restored: the app says that it
+     cannot read this backup;
+   - your other phones skip it in sync.
+
+   Deleting the record does not help: a deleted record stays in the
+   app, marked as deleted.
+2. **Tasks: a backup of Tasks 1.0.0 with a list or a task whose ID is
+   not of the form Tasks makes.** Tasks never makes such a list or
+   task. Tasks 1.0.0 took one from a backup made with your own keys,
+   outside the apps. Later versions refuse it in a backup, so a backup
+   that Tasks 1.0.0 made, and that holds one, cannot be restored: the
+   app says that it cannot read this backup. On the phone, nothing is
+   lost. When the new version starts, it gives each such list and task
+   a copy with a new ID and deletes the old one. The copy keeps its
+   name, or its title, dates and reminder.
+   Open Tasks once after the update, then make a new backup: it can be
+   restored. If two of your phones held the same list or task, each
+   makes its own copy. After sync, or a restore of the other phone's
+   backup, you have it twice.
