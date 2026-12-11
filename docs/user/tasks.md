@@ -504,19 +504,27 @@ Limits of backups:
     Clearing the storage does not change backup files you already made:
     delete those where you put them. Tasks cannot yet remove deleted
     tasks and lists for good.
+20. A backup that Tasks 1.0.0 made cannot be restored if it holds a list
+    or a task whose ID is not of the form Tasks makes. Tasks never makes
+    one, but 1.0.0 took one from a backup made with your own keys,
+    outside the apps. On the phone, nothing is lost: when Tasks starts
+    after the update, it gives each such list and task a copy with a new
+    ID and deletes the old one. Open Tasks once, then make a new backup.
+    If two of your phones held the same list or task, you have it twice
+    after sync ([Back up and restore](backup.md#known-problems), point 2).
 
 Other:
 
-20. When the phone's storage is completely full, a save can fail, and a
+21. When the phone's storage is completely full, a save can fail, and a
     save, a tick or a delete can close Tasks. What was saved before
     stays. **Snooze 10 min** then does nothing, and the notification
     stays, so you can press it again. A change in the app lock's
     settings can be lost when Tasks stops. Free some room on the phone.
-21. Never type your real recovery words into a preview build of a pull
+22. Never type your real recovery words into a preview build of a pull
     request. Use test words.
-22. No accessibility checks run on an emulator for Tasks. A TalkBack
+23. No accessibility checks run on an emulator for Tasks. A TalkBack
     pass on a phone stands in for them.
-23. Two dialogs have no screenshot test, because a test cannot reach
+24. Two dialogs have no screenshot test, because a test cannot reach
     them: "No backup was made" and the answer "No keys" of a restore.
     Their words were not checked at a large font size.
 
