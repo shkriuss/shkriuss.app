@@ -240,7 +240,7 @@ has changed after these either:
    app says that it cannot read this backup. On the phone, nothing is
    lost. When the new version starts, it gives each such list and task
    a copy with a new ID and deletes the old one. The copy keeps its
-   name, or its title, dates and reminder, and sorts as a new one.
+   name, or its title, dates and reminder.
    Open Tasks once after the update, then make a new backup: it can be
    restored. If two of your phones held the same list or task, each
    makes its own copy. After sync, or a restore of the other phone's
