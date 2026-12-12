@@ -1,11 +1,15 @@
 package app.shkriuss.feature.budget
 
 import app.shkriuss.core.testing.TestIdSource
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -159,6 +163,25 @@ class BudgetSnackbarsTest {
         stays { noteOf(bread) == "Bread" }
         snackbars.gone(second)
         eventually { isWiped(milk) }
+        eventually { isWiped(bread) }
+    }
+
+    @Test
+    fun aLeaveWhileADeleteWaitsForItsTurnEndsItsUndo() {
+        val bread = addEntry("Bread")
+        runBlocking {
+            val release = CompletableDeferred<Unit>()
+            // Another action, such as the sweep of a start, holds the turn.
+            val held = launch { snackbars.inTurn { release.await() } }
+            val delete = async { snackbars.offer { repository.deleteEntry(bread.id)?.let(BudgetMessage::EntryDeleted) } }
+            yield()
+            // Budget leaves the screen while the delete waits.
+            snackbars.endUndo()
+            release.complete(Unit)
+            held.join()
+            assertTrue(delete.await() is BudgetMessage.EntryDeleted)
+        }
+        assertNull(snackbars.current.value)
         eventually { isWiped(bread) }
     }
 

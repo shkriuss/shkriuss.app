@@ -112,12 +112,17 @@ class BudgetSnackbars(
      * Runs [write], an action with **Undo** such as **Delete category**,
      * and shows the snackbar it gives, in one turn. Null when it wrote
      * nothing. A refusal of the database goes to the caller. If Budget
-     * left the screen, or the destination changed, while [write] ran, its
-     * snackbar would show after the leave: its Undo ends at once instead.
+     * left the screen, or the destination changed, while [write] waited
+     * for its turn or ran, its snackbar would show after the leave: its
+     * Undo ends at once instead.
      */
-    suspend fun offer(write: suspend () -> BudgetMessage?): BudgetMessage? = turns.withLock {
+    suspend fun offer(write: suspend () -> BudgetMessage?): BudgetMessage? {
         val leavesBefore = synchronized(leaveLock) { leaves }
-        val message = write() ?: return@withLock null
+        return turns.withLock { offerInTurn(leavesBefore, write) }
+    }
+
+    private suspend fun offerInTurn(leavesBefore: Long, write: suspend () -> BudgetMessage?): BudgetMessage? {
+        val message = write() ?: return null
         synchronized(leaveLock) {
             val undo = message.offeredUndo
             if (leaves == leavesBefore || undo == null) {
@@ -127,7 +132,7 @@ class BudgetSnackbars(
                 ended(undo)
             }
         }
-        message
+        return message
     }
 
     /** Runs [action] in a turn of its own, with the `id`s of the records of the Undo that is open now. No Undo is made or pressed meanwhile. */
