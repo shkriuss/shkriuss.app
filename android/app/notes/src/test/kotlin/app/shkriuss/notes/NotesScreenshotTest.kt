@@ -754,6 +754,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
         compose.waitForText(words(SyncR.string.appsync_files_wait))
+        // The plan's line, not one counted before the file came.
+        compose.waitForText(words(R.string.notes_files_line, oneFile(), "2.4 MB", "1 GB"))
         compose.captureWholeScreen("SettingsSyncFilesWait", config)
     }
 
