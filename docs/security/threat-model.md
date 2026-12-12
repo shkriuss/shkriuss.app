@@ -224,6 +224,10 @@ What does not:
    ([ADR 0042](../adr/0042-wiping-the-content-of-deleted-records.md)).
    Before a backup, Notes wipes every deleted record first, and makes no
    backup if it cannot, so its backups never hold deleted content.
+   Budget wipes the same way the content of a deleted entry, or of a
+   deleted category and its limits, once the **Undo** has ended, and
+   cuts the write-ahead file to zero
+   ([its spec](../apps/budget/spec.md#deleting-and-the-wipe)).
    What a wipe cannot reach: a backup made before it, and old blocks
    that the flash storage keeps, under Android's file-based encryption.
    An old block that held a wrapped key could still be opened with the
