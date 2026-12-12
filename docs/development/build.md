@@ -1331,7 +1331,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has eight test classes with 116 tests: the schema,
+- `feature/budget` has nine test classes with 118 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1342,12 +1342,16 @@ second build must write the same mapping file, or the release stops. See
   repository, with Undo, the wipe, the sweep at start and the counts
   (`BudgetRepositoryTest`); the cards, sections, lines and days of the
   screens (`BudgetSummariesTest`); the one snackbar and the end of its
-  Undo (`BudgetSnackbarsTest`); and the ViewModels (`ViewModelsTest`),
-  the last four on a database in memory. Each test waits for the
+  Undo (`BudgetSnackbarsTest`); the sweep that every start runs
+  (`BudgetServicesTest`); and the ViewModels (`ViewModelsTest`). The
+  tests of the repository, the snackbar, the sweep and the ViewModels
+  use a database in memory. Each test waits for the
   state it expects. A trigger that aborts every write to a table
   stands for a disk that refuses a write.
-- `app/budget` has three test classes:
+- `app/budget` has four test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's.
+  - `BudgetActivityTest`: the Undo of the snackbar ends when Budget
+    leaves the screen, and the deleted entry is wiped.
   - `BudgetManifestTest` names everything Budget's merged manifest
     lets another app reach: two permissions and none that it defines,
     no receiver, Budget's screen and the eight of `core/security`, and
@@ -1501,7 +1505,7 @@ Why the helper lives in `core/testing`:
 
 Every app has one test that calls the check: Water's
 `EveryScreenIsBehindTheAppLockTest`, which every later app copies, with
-its own locked app class. Reminders, Tasks and Notes have their
+its own locked app class. Reminders, Tasks, Notes and Budget have their
 copies.
 
 `TestDocuments` stands for the documents of the system file picker in
