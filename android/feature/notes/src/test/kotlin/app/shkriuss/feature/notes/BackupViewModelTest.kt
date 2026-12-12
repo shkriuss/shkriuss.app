@@ -227,7 +227,8 @@ class BackupViewModelTest {
     fun aDeletedNoteWhoseUndoIsStillOpenStopsTheBackup() {
         giveKeys()
         val trip = phone.note("Trip", "Passport")
-        runBlocking { phone.services.snackbars.offer { NotesMessage.NoteDeleted(checkNotNull(phone.repository.deleteNote(trip))) } }
+        val snackbars = phone.services.snackbars
+        runBlocking { snackbars.offer(snackbars.leaveCount()) { NotesMessage.NoteDeleted(checkNotNull(phone.repository.deleteNote(trip))) } }
 
         write(document)
 

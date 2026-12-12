@@ -155,27 +155,29 @@ class NotesSnackbars(
         get() = shown.value?.offeredUndo?.ids.orEmpty() + synchronized(ending) { ending.flatMap { it.ids } }
 
     /**
+     * The count of the times Notes left the screen or the destination
+     * changed. A press of an action with **Undo** reads it where the press
+     * arrives, before any of its work, and gives it to [offer].
+     */
+    fun leaveCount(): Long = synchronized(leaveLock) { leaves }
+
+    /**
      * Runs [write], an action with **Undo** such as **Delete note**, and
-     * shows the snackbar it gives, in one turn. [deleting] is the note
+     * shows the snackbar it gives, in one turn. [leavesAtPress] is the
+     * [leaveCount] read where the press arrived. [deleting] is the note
      * that [write] may delete: until its snackbar shows, an Undo may bring
      * it back ([undoMayBringBack]). Null when it wrote nothing. A refusal
      * of the database goes to the caller. If Notes left the screen, or the
-     * destination changed, while [write] waited for its turn or ran, its
+     * destination changed, between the press and the end of [write], its
      * snackbar would show after the leave: its Undo ends at once instead.
      */
-    suspend fun offer(deleting: String? = null, write: suspend () -> NotesMessage?): NotesMessage? {
-        // Read before the wait for the turn: a leave while another action holds it comes after the press too.
-        val leavesBefore = synchronized(leaveLock) { leaves }
-        return turns.withLock { offerInTurn(leavesBefore, deleting, write) }
-    }
-
-    private suspend fun offerInTurn(leavesBefore: Long, deleting: String?, write: suspend () -> NotesMessage?): NotesMessage? {
+    suspend fun offer(leavesAtPress: Long, deleting: String? = null, write: suspend () -> NotesMessage?): NotesMessage? = turns.withLock {
         offering = deleting
-        return try {
-            val message = write() ?: return null
+        try {
+            val message = write() ?: return@withLock null
             synchronized(leaveLock) {
                 val undo = message.offeredUndo
-                if (leaves == leavesBefore || undo == null) {
+                if (leaves == leavesAtPress || undo == null) {
                     show(message)
                 } else {
                     startEnding(undo)

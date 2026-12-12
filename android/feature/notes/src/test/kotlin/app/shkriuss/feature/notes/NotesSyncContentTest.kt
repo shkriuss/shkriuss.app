@@ -474,7 +474,7 @@ class NotesSyncContentTest {
         phone.notes.clock.advanceBy(60_000)
         phone.repository.save(id, "", "")
         val snackbars = phone.notes.services.snackbars
-        val deleted = checkNotNull(snackbars.offer { phone.repository.deleteNote(id)?.let(NotesMessage::NoteDeleted) })
+        val deleted = checkNotNull(snackbars.offer(snackbars.leaveCount()) { phone.repository.deleteNote(id)?.let(NotesMessage::NoteDeleted) })
         val content = phone.notes.services.syncContent
 
         assertFalse("while its Undo is open, its deletion is not wiped yet: it waits", checkNotNull(content.find(id)).wiped)
@@ -506,7 +506,7 @@ class NotesSyncContentTest {
         val snackbars = phone.notes.services.snackbars
 
         checkNotNull(
-            snackbars.offer(deleting = plan) {
+            snackbars.offer(snackbars.leaveCount(), deleting = plan) {
                 val deleted = phone.repository.deleteNote(plan)?.let(NotesMessage::NoteDeleted)
                 // Its snackbar does not show yet: sync comes now.
                 phone.takeOne(ofPlan)

@@ -1063,7 +1063,7 @@ class ViewModelsTest {
         val waitingAdds =
             FileAdds(repository, crypto.files, gate, Mutex(), { snackbars.tell(NotesMessage.NotAdded(it)) }, { "File" }, scope, Dispatchers.IO)
         waitingAdds.add(id, listOf(TestPick()))
-        val deleted = runBlocking { snackbars.offer { repository.deleteNote(id)?.let(NotesMessage::NoteDeleted) } }
+        val deleted = runBlocking { snackbars.offer(snackbars.leaveCount()) { repository.deleteNote(id)?.let(NotesMessage::NoteDeleted) } }
 
         // The file's turn comes: its add finds the note deleted, and says so.
         gate.value = true
@@ -1362,7 +1362,7 @@ class ViewModelsTest {
         val id = phone.note("Trip", "Secret")
 
         val message = runBlocking {
-            snackbars.offer {
+            snackbars.offer(snackbars.leaveCount()) {
                 val undo = checkNotNull(repository.deleteNote(id))
                 // Notes leaves the screen while the write runs.
                 snackbars.endUndo()
@@ -1383,7 +1383,8 @@ class ViewModelsTest {
             val release = CompletableDeferred<Unit>()
             // Another action, such as the sweep at start or the move of the file keys, holds the turn.
             val held = launch { snackbars.inTurn { release.await() } }
-            val delete = async { snackbars.offer(deleting = id) { repository.deleteNote(id)?.let(NotesMessage::NoteDeleted) } }
+            val pressed = snackbars.leaveCount()
+            val delete = async { snackbars.offer(pressed, deleting = id) { repository.deleteNote(id)?.let(NotesMessage::NoteDeleted) } }
             yield()
             // Notes leaves the screen while the delete waits for its turn.
             snackbars.endUndo()
@@ -1395,6 +1396,50 @@ class ViewModelsTest {
         assertTrue("The note is deleted", message is NotesMessage.NoteDeleted)
         assertNull("No snackbar shows after the leave", snackbars.current.value)
         eventually { stored(id)?.let(NoteRules::isWiped) == true }
+    }
+
+    @Test
+    fun aLeaveWhileTheSaveOfADeleteWaitsBehindTheSweepEndsItsUndo() {
+        val id = phone.note("Trip", "Secret")
+        val note = open(id)
+        note.state.await { !it.loading }
+        note.onBodyChange(TextEdit("Secret plan", 11))
+        val release = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        // As the sweep at start: the turn and the write transaction, held together. The save of the delete waits for both.
+        val sweep = scope.launch { snackbars.inTurn { phone.database.withWriteTransaction { started.complete(Unit); release.await() } } }
+        runBlocking { started.await() }
+
+        note.delete()
+        // Notes leaves the screen after the press, while its save waits.
+        snackbars.endUndo()
+        release.complete(Unit)
+        runBlocking { sweep.join() }
+
+        // The delete decides about its snackbar before the note closes.
+        note.state.await { it.closed }
+        assertNull("No snackbar shows after the leave", snackbars.current.value)
+        eventually { stored(id)?.let(NoteRules::isWiped) == true }
+    }
+
+    @Test
+    fun aLeaveAfterRemoveIsPressedEndsItsUndoAlsoBeforeItsWorkStarts() {
+        val id = phone.note("Trip", "Plan")
+        adds.add(id, listOf(TestPick("plan.pdf")))
+        adds.adding.await { it.isEmpty() }
+        val file = runBlocking { repository.filesOf(id).first() }.single()
+        val held = Held()
+        val note = NoteViewModel(repository, adds, reader, snackbars, id, scope, held.dispatcher, wait) { elapsed }
+        held.runUntil { !note.state.value.loading }
+        val wiped = { runBlocking { phone.database.attachments().find(file.id) }?.let(NoteRules::isWiped) == true }
+
+        note.removeFile(file)
+        // Notes leaves the screen after the press, before any of its work has run.
+        snackbars.endUndo()
+
+        held.runUntil { snackbars.current.value != null || wiped() }
+        assertNull("No snackbar shows after the leave", snackbars.current.value)
+        eventually { wiped() }
     }
 
     @Test

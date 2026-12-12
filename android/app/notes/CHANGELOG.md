@@ -7,11 +7,11 @@ again with search. Its specification is
 
 ## Unreleased
 
-- If Notes leaves the screen while a note you deleted, or a file you
-  removed, waits for other work of Notes to end, such as the clean-up
-  at start, its **Undo** now ends with the leave and Notes deletes it
-  for good. Before, "Note deleted" or "File removed" could still show
-  with **Undo** after the leave.
+- If Notes leaves the screen, or you switch place, while a note you
+  deleted or a file you removed waits for other work of Notes to end,
+  such as the clean-up at start, its **Undo** now ends then and Notes
+  deletes it for good. Before, "Note deleted" or "File removed" could
+  still show with **Undo** afterwards.
 - The check of a backup, right after it is written and before a
   restore, now also reads what each record holds. A backup with
   something this version of Notes cannot read is found then: "This
