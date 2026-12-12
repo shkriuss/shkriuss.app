@@ -555,6 +555,8 @@ class NoteViewModel(
         if (closing || shown.value.closed) return
         closing = true
         cancelTimer()
+        // Read where the press arrives: a leave while the save or the delete waits for other work ends its Undo.
+        val pressed = snackbars.leaveCount()
         viewModelScope.launch(work) {
             if (!saveAll()) {
                 // What is typed is not saved: the note stays open with it, and its line says so (spec, "A write fails").
@@ -563,7 +565,7 @@ class NoteViewModel(
                 return@launch
             }
             try {
-                val deleted = snackbars.offer(deleting = noteId) { repository.deleteNote(noteId)?.let(NotesMessage::NoteDeleted) }
+                val deleted = snackbars.offer(pressed, deleting = noteId) { repository.deleteNote(noteId)?.let(NotesMessage::NoteDeleted) }
                 if (deleted == null) repository.giveUpNewNote(noteId)
                 shown.update { it.copy(closed = true) }
             } catch (_: SQLException) {
@@ -580,9 +582,11 @@ class NoteViewModel(
 
     /** **Remove** on [file]: "File removed", with **Undo**. Pressed twice, it removes once. */
     fun removeFile(file: NoteFile) {
+        // Read where the press arrives: a leave while the remove waits for other work ends its Undo.
+        val pressed = snackbars.leaveCount()
         viewModelScope.launch(work) {
             try {
-                snackbars.offer { repository.removeFile(file.id)?.let(NotesMessage::FileRemoved) }
+                snackbars.offer(pressed) { repository.removeFile(file.id)?.let(NotesMessage::FileRemoved) }
             } catch (_: SQLException) {
                 snackbars.show(NotesMessage.CouldNotChange)
             }
