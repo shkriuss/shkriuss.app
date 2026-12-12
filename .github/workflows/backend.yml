@@ -330,10 +330,11 @@ jobs:
           echo "version=${deployment[1]}" >> "$GITHUB_OUTPUT"
           echo "Deployed version ${deployment[1]} of $worker."
 
-      # No secrets. Asks the live server for info until it answers as this
-      # version of the server does: HTTP 200, the answer byte 00, versions
-      # 1 to 1, a known state, and 40 bytes in all. It names neither the
-      # server's address nor its state.
+      # No secrets. Asks the live server for info, for two minutes, until it
+      # answers as this version of the server does: HTTP 200, the answer
+      # byte 00, versions 1 to 1, a known state, and 40 bytes in all. A try
+      # that gets no answer at all is a failed try too. It names neither
+      # the server's address nor its state.
       - name: Check the live server
         if: steps.settings.outputs.ready == 'true'
         env:
@@ -346,10 +347,44 @@ jobs:
           # workers.dev turns away clients that send a default library
           # User-Agent, so this check names itself.
           agent="shkriuss-backend-check/1 (+$GITHUB_SERVER_URL/$GITHUB_REPOSITORY)"
-          for attempt in $(seq 1 12); do
-            status="$(curl -sS --max-time 30 -A "$agent" -o "$body" -w '%{http_code}' "$server/v1/info" || true)"
-            start="$(head -c 3 "$body" 2> /dev/null | od -An -tx1 | tr -d ' \n')"
-            if [ "$status" = 200 ] && [ "$start" = 000101 ] && [ "$(wc -c < "$body")" = 40 ]; then
+
+          # Whether the file $1 holds an answer to info of this version: the
+          # answer byte 00, versions 1 to 1, and 40 bytes in all. A missing
+          # or empty file, as after a try that never connected, is none.
+          # Called only inside if, so that no failed read ends the step.
+          answers_info() {
+            [ -s "$1" ] &&
+              [ "$(head -c 3 "$1" | od -An -tx1 | tr -d ' \n')" = 000101 ] &&
+              [ "$(wc -c < "$1")" = 40 ]
+          }
+
+          # The self-test of answers_info, before the first try. Only the
+          # last sample is an answer, and no sample may end the step.
+          samples="$RUNNER_TEMP/info-samples"
+          mkdir -p "$samples"
+          : > "$samples/empty"
+          printf '\000\001\001' > "$samples/short"
+          { printf '\000\001\001'; head -c 37 /dev/zero; } > "$samples/answer"
+          for sample in missing empty short; do
+            if answers_info "$samples/$sample"; then
+              echo "::error::The self-test of the live check fails: the sample \"$sample\" counts as an answer to info."
+              exit 1
+            fi
+          done
+          if ! answers_info "$samples/answer"; then
+            echo "::error::The self-test of the live check fails: the sample \"answer\" does not count as an answer to info."
+            exit 1
+          fi
+
+          # Each try starts with no file, so that it never reads the answer
+          # of the try before. No try starts once two minutes have passed.
+          end=$((SECONDS + 120))
+          attempt=0
+          while :; do
+            attempt=$((attempt + 1))
+            rm -f "$body"
+            status="$(curl -sS --max-time 20 -A "$agent" -o "$body" -w '%{http_code}' "$server/v1/info" || true)"
+            if [ "$status" = 200 ] && answers_info "$body"; then
               state="$(od -An -tu1 -j 27 -N 1 "$body" | tr -d ' ')"
               case "$state" in
                 0 | 1 | 2) ;;
@@ -363,6 +398,10 @@ jobs:
               } >> "$GITHUB_STEP_SUMMARY"
               echo "The live server answers info as this version does."
               exit 0
+            fi
+            if [ $((SECONDS + 10)) -ge "$end" ]; then
+              echo "Attempt $attempt: HTTP $status."
+              break
             fi
             echo "Attempt $attempt: HTTP $status. Trying again in 10 seconds."
             sleep 10
