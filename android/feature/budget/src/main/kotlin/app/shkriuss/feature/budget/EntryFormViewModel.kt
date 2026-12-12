@@ -106,7 +106,8 @@ data class EntryFormScreen(
  * Save, **Delete** and **Add again** take one press at a time and close
  * the form after it. A save the database refuses changes nothing: the
  * form stays open with what was typed, and says so
- * ([EntryForm.saveFailed]). A form open on an entry that is deleted
+ * ([EntryForm.saveFailed]), and opens again if its sheet was swiped away
+ * while it wrote ([dismissSheet]). A form open on an entry that is deleted
  * elsewhere closes. [marks] are the phone's decimal marks, read at each
  * use; the order of the categories is that of [locale] at each reading of
  * [now].
@@ -157,9 +158,16 @@ class EntryFormViewModel(
         }
     }
 
-    /** **Add an entry**: a new entry as [start] says, with an empty amount and note. */
+    /**
+     * **Add an entry**: a new entry as [start] says, with an empty amount
+     * and note. The clock is read at the press, as for **Add again**, so a
+     * change of the date or the time zone since the last reading counts:
+     * today in this month, or the 1st of the shown month in any other.
+     */
     fun openNew(start: NewEntryStart) {
-        open(EntryForm(null, start.kind, amount = "", start.currency, start.categoryId, start.day, note = ""))
+        val reading = now.check()
+        val day = reading.newEntryDay(start.month ?: reading.thisMonth)
+        open(EntryForm(null, start.kind, amount = "", start.currency, start.categoryId, day, note = ""))
     }
 
     /**
@@ -245,15 +253,18 @@ class EntryFormViewModel(
         }
         val writing = checked.copy(saving = true)
         form.value = writing
+        val opening = opened.value
         viewModelScope.launch(work) {
             try {
                 if (open.entryId == null) {
                     val added = repository.addEntry(NewEntry(open.kind, money, open.categoryId, open.day, note))
                     if (added == null) {
-                        form.compareAndSet(writing, checked.copy(limitError = true))
+                        stayOpen(writing, opening, checked.copy(limitError = true))
                         return@launch
                     }
-                    if (form.compareAndSet(writing, null)) snackbars.show(BudgetMessage.EntryAdded)
+                    // Also when its sheet was swiped away while it wrote: the entry is added.
+                    form.compareAndSet(writing, null)
+                    snackbars.show(BudgetMessage.EntryAdded)
                 } else {
                     // Also when the entry was deleted in that moment: then nothing was written.
                     repository.changeEntry(open.entryId, checkNotNull(edit))
@@ -261,9 +272,20 @@ class EntryFormViewModel(
                 }
             } catch (_: SQLException) {
                 // Nothing changed. Only the form that was saved stays open, with what was typed, and says so.
-                form.compareAndSet(writing, checked.copy(saveFailed = true))
+                stayOpen(writing, opening, checked.copy(saveFailed = true))
             }
         }
+    }
+
+    /**
+     * The save of [writing] wrote nothing: its form stays open as
+     * [refused], with what was typed and its words. If [dismissSheet]
+     * closed it while it wrote, it opens again, unless another form opened
+     * since [opening].
+     */
+    private fun stayOpen(writing: EntryForm, opening: Int, refused: EntryForm) {
+        if (form.compareAndSet(writing, refused)) return
+        if (opened.value == opening && form.compareAndSet(null, refused)) opened.update { it + 1 }
     }
 
     /**
@@ -333,7 +355,10 @@ class EntryFormViewModel(
     /**
      * The sheet of the form was swiped away, or closed with Back or by a
      * tap above it. The sheet is gone from the screen, so the form closes
-     * at once, also while Save writes: that save goes on.
+     * at once, also while Save writes: that save goes on. A new entry it
+     * adds still shows "Entry added". If the database refuses it, or
+     * 100,000 entries are kept, the form opens again with what was typed
+     * and says so, unless another form opened meanwhile.
      */
     fun dismissSheet() {
         form.value = null

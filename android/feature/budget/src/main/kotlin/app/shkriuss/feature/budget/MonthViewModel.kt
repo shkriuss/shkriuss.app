@@ -2,7 +2,6 @@ package app.shkriuss.feature.budget
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import java.time.LocalDate
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -17,18 +16,25 @@ import kotlinx.coroutines.plus
 /**
  * What a new entry starts with, from **Add an entry** (docs/apps/budget/spec.md,
  * "Month", point 6, and "A category", point 6): the kind and category it
- * starts in, its date, and the settings currency.
+ * starts in, the shown month that dates it, and the settings currency.
  */
 data class NewEntryStart(
     /** Spending, or the kind of the open category. */
     val kind: Kind,
     /** No category, or the open category. */
     val categoryId: String,
-    /** Today in this month, or the 1st of the shown month in any other. */
-    val day: LocalDate,
+    /**
+     * The shown month, or null while it follows this month. The form reads
+     * the clock when it opens and dates the entry today in this month, or
+     * on the 1st of the shown month in any other ([BudgetClock.newEntryDay]).
+     */
+    val month: Int?,
     /** The settings currency. */
     val currency: String,
 )
+
+/** What **Add an entry** starts with under the month bar [bar]: a shown month that is this month follows the clock. */
+internal fun newEntryMonth(bar: MonthBar): Int? = bar.month.takeUnless { bar.isThisMonth }
 
 /** What Month shows (docs/apps/budget/spec.md, "Month"). */
 data class MonthScreen(
@@ -68,14 +74,14 @@ class MonthViewModel(
 ) : ViewModel() {
     /** What the screen shows. */
     val state: StateFlow<MonthScreen> = shownMonth.bar.flatMapLatest { bar ->
-        combine(repository.month(bar.month), now.reading) { records, reading ->
+        combine(repository.month(bar.month), now.reading) { records, _ ->
             MonthScreen(
                 loaded = true,
                 bar = bar,
                 cards = BudgetSummaries.cards(records),
                 sections = BudgetSummaries.sections(records, locale()),
                 isEmpty = records.categories.isEmpty() && records.entries.isEmpty(),
-                newEntry = NewEntryStart(Kind.SPENDING, NO_CATEGORY, reading.newEntryDay(bar.month), records.currency),
+                newEntry = NewEntryStart(Kind.SPENDING, NO_CATEGORY, newEntryMonth(bar), records.currency),
             )
         }
     }.onReadFailure { MonthScreen(loaded = true, failed = true) }
@@ -127,7 +133,7 @@ class EntriesViewModel(
                 bar = bar,
                 days = BudgetSummaries.days(records.entries, records.categories),
                 thisYear = reading.today.year,
-                newEntry = NewEntryStart(Kind.SPENDING, NO_CATEGORY, reading.newEntryDay(bar.month), records.currency),
+                newEntry = NewEntryStart(Kind.SPENDING, NO_CATEGORY, newEntryMonth(bar), records.currency),
             )
         }
     }.onReadFailure { EntriesScreen(loaded = true, failed = true) }

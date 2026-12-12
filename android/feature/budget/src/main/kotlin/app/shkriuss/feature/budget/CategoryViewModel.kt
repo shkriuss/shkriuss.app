@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -94,10 +95,16 @@ class CategoryViewModel(
     private val openKey = MutableStateFlow<CategoryKey?>(null)
     private val question = MutableStateFlow<DeleteCategoryQuestion?>(null)
 
-    /** What the screen shows. */
+    /**
+     * What the screen shows. A read that fails shows as
+     * [CategoryScreen.failed], with the open category, and the screen goes
+     * on following which category is open, so Back still returns to Month.
+     */
     val state: StateFlow<CategoryScreen> = shownMonth.bar.flatMapLatest { bar ->
-        // Before each read reaches the state, a deleted open category closes ([closeIfGone]).
-        combine(repository.month(bar.month).onEach(::closeIfGone), now.reading, openKey, question) { records, reading, key, asked ->
+        // Before each read reaches the state, a deleted open category closes ([closeIfGone]). A read that fails gives null.
+        val read = repository.month(bar.month).onEach(::closeIfGone).map<MonthRecords, MonthRecords?> { it }.onReadFailure { null }
+        combine(read, now.reading, openKey, question) { records, reading, key, asked ->
+            if (records == null) return@combine CategoryScreen(loaded = true, failed = true, key = key, month = bar.month)
             val category = key?.id?.let { id -> records.categories.firstOrNull { it.id == id && it.kind == key.kind } }
             val shownKey = key?.takeIf { it.id == NO_CATEGORY || category != null }
             if (shownKey == null) {
@@ -112,14 +119,13 @@ class CategoryViewModel(
                     line = BudgetSummaries.lineOf(category, shownKey.kind, entries, records),
                     limit = category?.let { BudgetSummaries.limitRowOf(it, records, reading.thisMonth) },
                     days = BudgetSummaries.days(entries, records.categories),
-                    newEntry = NewEntryStart(shownKey.kind, shownKey.id, reading.newEntryDay(bar.month), records.currency),
+                    newEntry = NewEntryStart(shownKey.kind, shownKey.id, newEntryMonth(bar), records.currency),
                     currency = records.currency,
                     question = asked?.takeIf { it.category.id == category?.id },
                 )
             }
         }
-    }.onReadFailure { CategoryScreen(loaded = true, failed = true, key = openKey.value) }
-        .stateIn(viewModelScope + work, SharingStarted.Eagerly, CategoryScreen(loaded = false))
+    }.stateIn(viewModelScope + work, SharingStarted.Eagerly, CategoryScreen(loaded = false))
 
     /** A tap on a row of Month: the category of [key]. One deleted in that moment opens nothing. */
     fun open(key: CategoryKey) {

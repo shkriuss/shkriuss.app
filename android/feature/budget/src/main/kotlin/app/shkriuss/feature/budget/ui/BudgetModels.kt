@@ -76,14 +76,19 @@ class BudgetModels(owner: ViewModelStoreOwner, services: BudgetServices) {
     /** The phone's clock for the screens. */
     val now: BudgetNow = services.now
 
+    private val repository = services.repository
+
     /**
-     * The clock is read again, so today, this month and a shown month that
-     * follows it are right at once, also if the clock, the time zone or
-     * the phone's language changed while Budget was away. The activity
-     * calls it each time it comes to the front.
+     * The clock and the phone's region are read again, so today, this
+     * month, a shown month that follows it, and the settings currency
+     * while no settings record is stored, are right at once, also if the
+     * clock, the time zone, the phone's language or its region changed
+     * while Budget was away. The activity calls it each time it comes to
+     * the front.
      */
     fun check() {
         now.check()
+        repository.checkRegion()
     }
 
     /**

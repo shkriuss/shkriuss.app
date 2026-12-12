@@ -19,6 +19,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,7 +86,9 @@ enum class Written {
  * After each write of Budget's own that wrote, outside its transaction, it
  * calls [changed], so that the Sync app is poked (spec, "Pokes").
  * [defaultCurrency] is the settings currency while no settings record is
- * stored: the currency of the phone's region, or USD.
+ * stored: the currency of the phone's region, or USD. It is read when the
+ * repository is made and again at each [checkRegion], and the reads that
+ * hold the settings currency follow it.
  */
 class BudgetRepository(
     private val database: BudgetDatabase,
@@ -107,35 +111,54 @@ class BudgetRepository(
     private val limitWriter = RecordWriter(database, limits, clock, ids)
     private val settingsWriter = RecordWriter(database, settings, clock, ids)
 
+    /** The currency of the phone's region as [checkRegion] read it last: the settings currency while no settings record is stored. */
+    private val regionCurrency = MutableStateFlow(defaultCurrency())
+
+    /**
+     * Reads the phone's region again. While no settings record is stored,
+     * the settings currency is the region's, so the screens, a new entry
+     * and a new limit follow a change of the region (spec, "Table
+     * `settings`"). The screens call it each time Budget comes to the
+     * front, which it also does after a change of the region.
+     */
+    fun checkRegion() {
+        regionCurrency.value = defaultCurrency()
+    }
+
+    /** Each write of one of [tables], and each change of the region's currency: the region's currency then. */
+    private fun changes(vararg tables: String): Flow<String> =
+        database.invalidationTracker.createFlow(*tables).combine(regionCurrency) { _, region -> region }
+
     /**
      * The records of [month], read again after each write of any of the
-     * four tables, all in one read transaction. A write of several, such
-     * as **Delete category**, a restore or what sync brings, is seen whole.
+     * four tables, and after a change of the region ([checkRegion]), all
+     * in one read transaction. A write of several, such as **Delete
+     * category**, a restore or what sync brings, is seen whole.
      */
     fun month(month: Int): Flow<MonthRecords> {
         val days = Months.daysOf(month)
-        return database.invalidationTracker.createFlow(CategoryEntity.TABLE, EntryEntity.TABLE, MonthLimitEntity.TABLE, SettingsEntity.TABLE).map {
+        return changes(CategoryEntity.TABLE, EntryEntity.TABLE, MonthLimitEntity.TABLE, SettingsEntity.TABLE).map { region ->
             database.withReadTransaction {
                 MonthRecords(
                     month = month,
                     categories = categories.live().map(::categoryOf),
                     limits = limits.live().map(::limitOf),
                     entries = entries.liveBetween(days.first, days.last).map(::entryOf),
-                    currency = currencyOf(settings.live()),
+                    currency = currencyOf(settings.live(), region),
                 )
             }
         }
     }
 
-    /** The categories and the settings currency, read again after each write of either, in one read transaction. */
+    /** The categories and the settings currency, read again after each write of either and after a change of the region, in one read transaction. */
     fun formRecords(): Flow<FormRecords> =
-        database.invalidationTracker.createFlow(CategoryEntity.TABLE, SettingsEntity.TABLE).map {
-            database.withReadTransaction { FormRecords(categories.live().map(::categoryOf), currencyOf(settings.live())) }
+        changes(CategoryEntity.TABLE, SettingsEntity.TABLE).map { region ->
+            database.withReadTransaction { FormRecords(categories.live().map(::categoryOf), currencyOf(settings.live(), region)) }
         }
 
-    /** The settings currency, read again after each write of a settings record. */
+    /** The settings currency, read again after each write of a settings record and after a change of the region. */
     fun currency(): Flow<String> =
-        database.invalidationTracker.createFlow(SettingsEntity.TABLE).map { currencyOf(settings.live()) }
+        changes(SettingsEntity.TABLE).map { region -> currencyOf(settings.live(), region) }
 
     /**
      * The entry [id], read again after each write of an entry. Null while
@@ -168,7 +191,7 @@ class BudgetRepository(
      */
     suspend fun currenciesInUse(): Set<String> = database.withReadTransaction {
         buildSet {
-            add(currencyOf(settings.live()))
+            add(currencyOf(settings.live(), regionCurrency.value))
             addAll(entries.liveCurrencies().filter(Currencies::isCode))
             addAll(limits.liveCurrencies().filter(Currencies::isCode))
         }
@@ -321,14 +344,15 @@ class BudgetRepository(
     /**
      * Chooses [currency] as the settings currency (spec, "Settings"). The
      * first change creates the settings record; every later change updates
-     * the record in use. Choosing the currency in use writes nothing.
+     * the record in use. Choosing the currency in use writes nothing: with
+     * no settings record, that is the region's as the screens show it.
      */
     suspend fun setCurrency(currency: String): Written = withContext(NonCancellable) {
         require(Currencies.isCode(currency)) { "Not a currency of Budget's table" }
         val result = database.withWriteTransaction<Written> {
             val inUse = BudgetRules.settingsInUse(settings.live())
             when {
-                (inUse?.currency ?: defaultCurrency()) == currency -> Written.NOTHING
+                (inUse?.currency ?: regionCurrency.value) == currency -> Written.NOTHING
                 inUse == null -> {
                     settingsWriter.create { fields, number -> stored(SettingsEntity(fields, number, currency)) }
                     Written.WRITTEN
@@ -440,8 +464,8 @@ class BudgetRepository(
         false
     }
 
-    /** The settings currency of the stored [records]: the one in use, or [defaultCurrency]. */
-    private fun currencyOf(records: List<SettingsEntity>): String = BudgetRules.settingsInUse(records)?.currency ?: defaultCurrency()
+    /** The settings currency of the stored [records]: the one in use, or the [region]'s. */
+    private fun currencyOf(records: List<SettingsEntity>, region: String): String = BudgetRules.settingsInUse(records)?.currency ?: region
 
     private companion object {
         /** The pauses before each new try of a checkpoint that could not finish. */
