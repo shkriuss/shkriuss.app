@@ -3,6 +3,7 @@ package app.shkriuss.feature.budget
 import android.database.SQLException
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
@@ -277,6 +278,22 @@ class BudgetRepositoryTest {
         assertEquals("Food", repository.findCategory(food.id)?.name)
         assertEquals(1, database.limits().live().size)
         assertFalse("Twice: once", repository.undo(undo))
+    }
+
+    @Test
+    fun undoOfDeleteCategoryKeepsWhichOfTwoLimitsOfOneMonthCounts() = runBlocking {
+        // A restore or sync can bring two limits of one category from one month ("Limits", point 1). The clock stands still.
+        for ((newer, older) in listOf(TestIdSource.idNumber(901) to TestIdSource.idNumber(902), TestIdSource.idNumber(904) to TestIdSource.idNumber(903))) {
+            val food = checkNotNull(repository.addCategory("Food", Kind.SPENDING))
+            val backup = RecordWriter(database, database.limits(), clock, ids)
+            backup.takeFromBackup(MonthLimitEntity(RecordFields(newer, 1, clock.nowMillis - 1_000, null), 0, food.id, DECEMBER, 50_000, "GEL"))
+            backup.takeFromBackup(MonthLimitEntity(RecordFields(older, 1, clock.nowMillis - 2_000, null), 0, food.id, DECEMBER, null, ""))
+            assertEquals(gel(50_000), limitIn(food.id, DECEMBER))
+
+            assertTrue(repository.undo(checkNotNull(repository.deleteCategory(food.id))))
+
+            assertEquals("The newer limit counts again, newer ID $newer", gel(50_000), limitIn(food.id, DECEMBER))
+        }
     }
 
     @Test

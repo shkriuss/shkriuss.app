@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -42,6 +43,27 @@ class BudgetServicesTest {
 
         services.start()
 
+        eventually { noteOf(bread) == "" }
+    }
+
+    @Test
+    fun aSweepOfAStartThatIsRefusedIsTriedAgainWhenTheNextUndoEnds() {
+        // An earlier run of Budget deleted the entry and stopped before its Undo ended.
+        val earlier = BudgetRepository(database, clock, ids, checkpoint = { true }, defaultCurrency = { "GEL" })
+        val bread = addEntry(earlier, "Bread")
+        val milk = addEntry(earlier, "Milk")
+        runBlocking { earlier.deleteEntry(bread.id) }
+        database.refuseWritesTo("entry")
+
+        services.start()
+        // The sweep holds the turn until it ends.
+        runBlocking { services.snackbars.inTurn {} }
+        assertEquals("Bread", noteOf(bread))
+
+        database.acceptWritesTo("entry")
+        runBlocking { services.snackbars.offer { services.repository.deleteEntry(milk.id)?.let(BudgetMessage::EntryDeleted) } }
+        services.snackbars.endUndo()
+        eventually { noteOf(milk) == "" }
         eventually { noteOf(bread) == "" }
     }
 

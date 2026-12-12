@@ -5,6 +5,7 @@ import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.feature.budget.data.BudgetDatabase
@@ -208,11 +209,19 @@ class BudgetRepository(
      * changed: they show under No category (spec, "Deleting and the
      * wipe", point 7). Their content stays until the Undo ends. Null if it
      * was deleted or not stored.
+     *
+     * The [Undo] holds the limits in the order of the limit that counts
+     * (spec, "Limits", point 1): the oldest `updatedAt` first, then the
+     * smaller `id`. Every delete gives them all one new `updatedAt`, so
+     * only this order tells [undo] which of two limits of one month
+     * counted.
      */
     suspend fun deleteCategory(id: String): Undo? = withContext(NonCancellable) {
         database.withWriteTransaction<Undo?> {
             val category = categoryWriter.markDeleted(id) ?: return@withWriteTransaction null
-            val deleted = limits.liveOf(id).mapNotNull { limitWriter.markDeleted(it.record.id) }
+            val deleted = limits.liveOf(id)
+                .sortedWith(compareBy<MonthLimitEntity>({ it.record.updatedAt }, { it.record.id }))
+                .mapNotNull { limitWriter.markDeleted(it.record.id) }
             Undo(
                 Undo.Action.CATEGORY_DELETED,
                 listOf(UndoStep(UndoTable.CATEGORY, id, category.changeNumber)) +
@@ -339,14 +348,21 @@ class BudgetRepository(
      * is still the one the action gave them, and that are still deleted,
      * in one transaction. Undo may bring a count past its limit. True if
      * it brought anything back.
+     *
+     * The limits come back in the order the [Undo] holds them, each one
+     * at least a millisecond after the one before, so of two limits of one
+     * month the one that counted before the delete counts again (spec,
+     * "Limits", point 1), also when the clock stands still.
      */
     suspend fun undo(undo: Undo): Boolean = withContext(NonCancellable) {
         val brought = database.withWriteTransaction<Boolean> {
+            var lastLimit: MonthLimitEntity? = null
             undo.steps.count { step ->
                 when (step.table) {
                     UndoTable.CATEGORY -> categories.find(step.id)?.changeNumber == step.changeNumber && categoryWriter.restore(step.id) != null
                     UndoTable.ENTRY -> entries.find(step.id)?.changeNumber == step.changeNumber && entryWriter.restore(step.id) != null
-                    UndoTable.LIMIT -> limits.find(step.id)?.changeNumber == step.changeNumber && limitWriter.restore(step.id) != null
+                    UndoTable.LIMIT -> limits.find(step.id)?.changeNumber == step.changeNumber &&
+                        limitWriter.restore(step.id, notBefore = lastLimit?.let(::justAfter) ?: RecordWriter.NO_TIME)?.also { lastLimit = it } != null
                 }
             } > 0
         }
@@ -430,6 +446,9 @@ class BudgetRepository(
     private companion object {
         /** The pauses before each new try of a checkpoint that could not finish. */
         val CHECKPOINT_RETRY_MILLIS = listOf(1_000L, 5_000L, 30_000L)
+
+        /** A millisecond after the `updatedAt` of [limit], within the times a record can hold. */
+        fun justAfter(limit: MonthLimitEntity): Long = (limit.record.updatedAt + 1).coerceIn(0L, RecordTimes.LAST_MILLIS)
 
         /** [row] with the parts of [edit] that are not null. */
         fun edited(row: EntryEntity, edit: EntryEdit): EntryEntity {

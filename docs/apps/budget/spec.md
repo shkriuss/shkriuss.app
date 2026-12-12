@@ -486,9 +486,10 @@ files:
 
 Every column above has its limits in its table, also the rules that
 join two columns. The form and the dialogs never write a value outside
-them. A restore refuses a record with any value outside them, or in a
-part of its wiped form, and rolls back
-([Backup contents](#backup-contents)).
+them. A restore refuses a record with any value outside them, and rolls
+back ([Backup contents](#backup-contents)). The one exception is a
+deleted record in exactly its [wiped form](#the-wiped-form). A record
+that is only partly wiped is refused.
 
 ### Stopped between two writes
 
@@ -600,13 +601,14 @@ settings with GEL:
 2. The restore takes the records in one transaction, through
    `RecordWriter.takeFromBackup`. It rolls back at any of these:
    - another type name, or a length other than its type's;
-   - a name or a note that is not UTF-8 or breaks its limits;
-   - any value outside the limits of [the tables](#data). These
-     include a code that is not in Budget's table, a day or a month
-     after 2100, a limit with an amount and no currency or a currency
-     and no amount, and a
-     `categoryId` that is neither zero nor a version 4 UUID in an entry,
-     or not a version 4 UUID in a limit;
+   - a name or a note that is not UTF-8;
+   - any value outside the limits of [the tables](#data), a name and a
+     note too, except in a deleted record that is exactly in its
+     [wiped form](#the-wiped-form). These include a code that is not in
+     Budget's table, a day or a month after 2100, a limit with an amount
+     and no currency or a currency and no amount, and a `categoryId`
+     that is neither zero nor a version 4 UUID in an entry, or not a
+     version 4 UUID in a limit;
    - a record that is not deleted in the wiped form, a deleted one
      that is partly wiped, or a deleted settings record;
    - a record ID that is not a version 4 UUID, which `takeFromBackup`

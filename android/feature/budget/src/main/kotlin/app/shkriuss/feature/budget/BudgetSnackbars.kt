@@ -71,9 +71,11 @@ val BudgetMessage.offeredUndo: Undo?
  * goes.
  *
  * The write that makes an Undo and its snackbar take one turn ([offer]),
- * and so does a press of Undo and its write, and the sweep ([inTurn]),
- * which leaves alone the records of the open Undo. An Undo that ended
- * counts as open until its wipe is done.
+ * and so does the write of a pressed Undo, and the sweep ([sweep],
+ * [inTurn]), which leaves alone the records of the open Undo. A press of
+ * Undo takes its snackbar at once, before its write waits for its turn,
+ * so nothing can end that Undo first. An Undo that ended, or whose press
+ * waits for its write, counts as open until its wipe is done.
  */
 class BudgetSnackbars(
     private val repository: BudgetRepository,
@@ -93,6 +95,9 @@ class BudgetSnackbars(
 
     /** The ended Undos whose wipe failed, under its own lock: the next end of an Undo tries them again. */
     private val unwiped = mutableListOf<Undo>()
+
+    /** True while the last [sweep] failed, under the lock of [unwiped]: the next end of an Undo tries it again. */
+    private var sweepFailed = false
 
     /** Counts the times Budget left the screen or the destination changed ([endUndo]), under [leaveLock]. */
     private var leaves = 0L
@@ -135,7 +140,23 @@ class BudgetSnackbars(
         return message
     }
 
-    /** Runs [action] in a turn of its own, with the `id`s of the records of the Undo that is open now. No Undo is made or pressed meanwhile. */
+    /**
+     * The sweep of every start: wipes every deleted record that is not
+     * wiped yet, but those of an Undo that is still open, in a turn of its
+     * own (docs/apps/budget/spec.md, "Deleting and the wipe", point 4). If
+     * the database refuses it, nothing shows, and the next end of an Undo
+     * tries it again, or else the next start ("A write fails").
+     */
+    suspend fun sweep() {
+        try {
+            inTurn { openUndo -> repository.sweep(openUndo) }
+            synchronized(unwiped) { sweepFailed = false }
+        } catch (_: SQLException) {
+            synchronized(unwiped) { sweepFailed = true }
+        }
+    }
+
+    /** Runs [action] in a turn of its own, with the `id`s of the records of the Undo that is open now. No Undo is made or its write run meanwhile. */
     suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T = turns.withLock { action(openUndoIds) }
 
     /** Shows [message] in place of the snackbar that shows now, whose Undo then ends. */
@@ -160,21 +181,24 @@ class BudgetSnackbars(
      * If the database refuses the write, nothing came back and nothing is
      * wiped: the Undo stays open in a snackbar that says so and keeps
      * **Undo** ([BudgetMessage.UndoFailed]). If Budget left the screen, or
-     * the destination changed, while the refused write ran, the Undo ends
-     * at once instead, and the snackbar says only that nothing changed.
+     * the destination changed, after the press and before the refused
+     * write ended, the Undo ends at once instead, and the snackbar says
+     * only that nothing changed.
      */
     fun undo(pressed: BudgetMessage? = null) {
         val message = pressed ?: shown.value ?: return
         val undo = message.offeredUndo ?: return
+        // The press takes its snackbar at once, before its write waits for a turn, so no leave and no other snackbar can end its Undo first.
+        // Its records count as ending before they stop counting as open, so the sweep never finds them as neither.
+        startEnding(undo)
+        // The snackbar goes and the leaves are read as one step, so a leave is before the press or after it.
+        val leavesBefore = synchronized(leaveLock) { if (swap(message, null)) leaves else null }
+        if (leavesBefore == null) {
+            stopEnding(undo)
+            return
+        }
         scope.launch(work) {
             val ended = turns.withLock {
-                startEnding(undo)
-                // The snackbar goes and the leaves are read as one step, so a leave is before the press or after it.
-                val leavesBefore = synchronized(leaveLock) { if (swap(message, null)) leaves else null }
-                if (leavesBefore == null) {
-                    stopEnding(undo)
-                    return@withLock false
-                }
                 try {
                     repository.undo(undo)
                     true
@@ -240,6 +264,7 @@ class BudgetSnackbars(
      * whose wipe failed. A wipe that fails is tried again at the next end
      * of an Undo or the next start, and nothing shows (spec, "A write
      * fails"). Only then do the records of [undo] stop counting as open.
+     * If the last [sweep] failed, it runs again after them.
      */
     private suspend fun end(undo: Undo) {
         val waiting = synchronized(unwiped) { unwiped.toList().also { unwiped.clear() } }
@@ -254,5 +279,6 @@ class BudgetSnackbars(
         } finally {
             stopEnding(undo)
         }
+        if (synchronized(unwiped) { sweepFailed }) sweep()
     }
 }

@@ -1,7 +1,6 @@
 package app.shkriuss.feature.budget
 
 import android.app.Activity
-import android.database.SQLException
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
@@ -50,22 +49,14 @@ class BudgetServices(
 
     /**
      * Call once in the app class's `onCreate`. Off the main thread, it
-     * sweeps: every deleted record that is not wiped yet is wiped, and
-     * the write-ahead file is checkpointed (docs/apps/budget/spec.md,
-     * "Deleting and the wipe", point 4). What fails is tried again at the
-     * next start.
+     * sweeps: every deleted record that is not wiped yet is wiped, but
+     * those of an Undo that is still open, and the write-ahead file is
+     * checkpointed (docs/apps/budget/spec.md, "Deleting and the wipe",
+     * point 4). If the sweep fails, the next end of an Undo or the next
+     * start tries again ([BudgetSnackbars.sweep]).
      */
     fun start() {
-        scope.launch { sweep() }
-    }
-
-    /** The sweep of every start, which leaves alone the records of an Undo that is still open. */
-    private suspend fun sweep() {
-        try {
-            snackbars.inTurn { openUndo -> repository.sweep(openUndo) }
-        } catch (_: SQLException) {
-            // Tried again at the next start (docs/apps/budget/spec.md, "A write fails").
-        }
+        scope.launch { snackbars.sweep() }
     }
 
     companion object {
