@@ -29,9 +29,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -1369,6 +1371,28 @@ class ViewModelsTest {
         }
 
         assertNotNull("The note is deleted", message)
+        assertNull("No snackbar shows after the leave", snackbars.current.value)
+        eventually { stored(id)?.let(NoteRules::isWiped) == true }
+    }
+
+    @Test
+    fun aLeaveWhileADeleteWaitsForItsTurnEndsItsUndo() {
+        val id = phone.note("Trip", "Secret")
+
+        val message = runBlocking {
+            val release = CompletableDeferred<Unit>()
+            // Another action, such as the sweep at start or the move of the file keys, holds the turn.
+            val held = launch { snackbars.inTurn { release.await() } }
+            val delete = async { snackbars.offer(deleting = id) { repository.deleteNote(id)?.let(NotesMessage::NoteDeleted) } }
+            yield()
+            // Notes leaves the screen while the delete waits for its turn.
+            snackbars.endUndo()
+            release.complete(Unit)
+            held.join()
+            delete.await()
+        }
+
+        assertTrue("The note is deleted", message is NotesMessage.NoteDeleted)
         assertNull("No snackbar shows after the leave", snackbars.current.value)
         eventually { stored(id)?.let(NoteRules::isWiped) == true }
     }

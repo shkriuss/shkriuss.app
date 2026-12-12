@@ -160,14 +160,19 @@ class NotesSnackbars(
      * that [write] may delete: until its snackbar shows, an Undo may bring
      * it back ([undoMayBringBack]). Null when it wrote nothing. A refusal
      * of the database goes to the caller. If Notes left the screen, or the
-     * destination changed, while [write] ran, its snackbar would show
-     * after the leave: its Undo ends at once instead.
+     * destination changed, while [write] waited for its turn or ran, its
+     * snackbar would show after the leave: its Undo ends at once instead.
      */
-    suspend fun offer(deleting: String? = null, write: suspend () -> NotesMessage?): NotesMessage? = turns.withLock {
+    suspend fun offer(deleting: String? = null, write: suspend () -> NotesMessage?): NotesMessage? {
+        // Read before the wait for the turn: a leave while another action holds it comes after the press too.
+        val leavesBefore = synchronized(leaveLock) { leaves }
+        return turns.withLock { offerInTurn(leavesBefore, deleting, write) }
+    }
+
+    private suspend fun offerInTurn(leavesBefore: Long, deleting: String?, write: suspend () -> NotesMessage?): NotesMessage? {
         offering = deleting
-        try {
-            val leavesBefore = synchronized(leaveLock) { leaves }
-            val message = write() ?: return@withLock null
+        return try {
+            val message = write() ?: return null
             synchronized(leaveLock) {
                 val undo = message.offeredUndo
                 if (leaves == leavesBefore || undo == null) {
