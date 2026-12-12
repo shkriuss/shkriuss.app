@@ -56,6 +56,7 @@ fun BudgetScreens(models: BudgetModels, versionName: String) {
             destination = to
         }
     }
+    LaunchedEffect(models) { models.closeDialogsWithTheirOpeners() }
     // Back from Entries or Settings goes to Month. On Month, an open category has its own Back.
     BackHandler(enabled = destination != BudgetDestination.MONTH) { go(BudgetDestination.MONTH) }
     val snackbar = rememberShkSnackbarHostState()

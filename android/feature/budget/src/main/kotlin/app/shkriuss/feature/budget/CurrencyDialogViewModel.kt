@@ -38,6 +38,18 @@ data class CurrencyDialog(
         get() = inUse.isEmpty() && all.isEmpty()
 }
 
+/** What opened the currency dialog. One opened from the form or the limit dialog closes with it. */
+enum class CurrencyOpener {
+    /** The row **Currency** of the entry form. */
+    FORM,
+
+    /** The row **Currency** of the limit dialog. */
+    LIMIT_DIALOG,
+
+    /** The row **Currency** of Settings. */
+    SETTINGS,
+}
+
 /**
  * The currency dialog, which the form, the limit dialog and Settings
  * open. **In use** holds the settings currency and the currency of each
@@ -59,6 +71,9 @@ class CurrencyDialogViewModel(
     /** What a chosen currency goes to. */
     private var chosen: ((String) -> Unit)? = null
 
+    /** What opened the open dialog. */
+    private var openedBy: CurrencyOpener? = null
+
     /** Counts the times the dialog opened, so a read for an earlier one changes nothing. */
     private var openings = 0L
 
@@ -68,14 +83,15 @@ class CurrencyDialogViewModel(
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, null)
 
     /**
-     * A tap on a row **Currency**: the dialog opens with an empty search,
-     * and [then] gets the currency chosen. A read of the currencies in use
-     * that the database refuses leaves **In use** with the settings
-     * currency only, [settingsCurrency], so a currency can still be
-     * chosen.
+     * A tap on a row **Currency** of [opener]: the dialog opens with an
+     * empty search, and [then] gets the currency chosen. A read of the
+     * currencies in use that the database refuses leaves **In use** with
+     * the settings currency only, [settingsCurrency], so a currency can
+     * still be chosen.
      */
-    fun open(settingsCurrency: String, then: (String) -> Unit) {
+    fun open(opener: CurrencyOpener, settingsCurrency: String, then: (String) -> Unit) {
         chosen = then
+        openedBy = opener
         val number = ++openings
         open.value = Opened(number, search = "", inUse = setOf(settingsCurrency))
         viewModelScope.launch(work) {
@@ -105,8 +121,18 @@ class CurrencyDialogViewModel(
     /** **Cancel**: the dialog closes and nothing is chosen. */
     fun cancel() = close()
 
+    /**
+     * [opener] closed, as when its entry or category is deleted elsewhere.
+     * A dialog it opened closes and nothing is chosen, since there is
+     * nothing left to take the choice.
+     */
+    fun closeIfOpenedBy(opener: CurrencyOpener) {
+        if (open.value != null && openedBy == opener) close()
+    }
+
     private fun close() {
         chosen = null
+        openedBy = null
         open.value = null
     }
 

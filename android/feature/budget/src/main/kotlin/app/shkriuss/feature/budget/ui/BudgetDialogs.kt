@@ -31,6 +31,7 @@ import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTextField
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.feature.budget.BudgetLimits
+import app.shkriuss.feature.budget.CurrencyOpener
 import app.shkriuss.feature.budget.CurrencyRow
 import app.shkriuss.feature.budget.NameProblem
 import app.shkriuss.feature.budget.R
@@ -143,7 +144,7 @@ internal fun LimitDialogContent(models: BudgetModels) {
         FieldItem(
             name = stringResource(R.string.budget_currency),
             value = format.currencyRow(open.currency),
-            onClick = { models.currencyDialog.open(settingsCurrencyOf(models, open.currency), model::onCurrencyChange) },
+            onClick = { models.currencyDialog.open(CurrencyOpener.LIMIT_DIALOG, settingsCurrencyOf(models, open.currency), model::onCurrencyChange) },
         )
         Spacer(Modifier.height(ShkSpacing.Small))
         ShkText(text = stringResource(R.string.budget_limit_counts_from, format.month(open.month)), color = ShkTheme.colors.textSecondary)

@@ -1333,7 +1333,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has ten test classes with 131 tests: the schema,
+- `feature/budget` has ten test classes with 133 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1348,7 +1348,9 @@ second build must write the same mapping file, or the release stops. See
   the screen, and a failed wipe, which the next end of an Undo tries
   again (`BudgetSnackbarsTest`); the sweep that every start runs
   (`BudgetServicesTest`); the ViewModels, also that Month and Entries
-  have their month before the database answers (`ViewModelsTest`); and how
+  have their month before the database answers, and that the currency
+  dialog and a new category close with the form or the limit dialog
+  that opened them (`ViewModelsTest`); and how
   the screens write months, days, amounts, lines and the problems of an
   amount, and what TalkBack reads for them, also in German
   (`BudgetFormatTest`). The
@@ -1377,15 +1379,18 @@ second build must write the same mapping file, or the release stops. See
     **This month** and the last month that can be shown, an entry
     added, opened from Entries, deleted and brought back with **Undo**,
     **Add again**, a day chosen in the date picker, the amount read
-    with the name of its currency, the date picker going at once with
-    a form whose entry is deleted elsewhere, the problems of an amount
-    and of a name, a row against its limit read as one item, a section
-    without categories left out, an open category in place of Month on
-    a phone and beside it on a tablet, the limit dialog with
-    **No limit**, also in a past month, New category and Delete
-    category with **Undo**, a new category from the form, the currency
-    dialog and its search, and the settings currency, also a write that
-    the disk refuses. It also checks that the keyboard is asked not to
+    with the name of its currency, the problems of an amount and of a
+    name, a row against its limit read as one item, a section without
+    categories left out, an open category in place of Month on a phone
+    and beside it on a tablet, the limit dialog with **No limit**, also
+    in a past month and after its month has ended, New category and
+    Delete category with **Undo**, a new category from the form, the
+    currency dialog and its search, and the settings currency. It
+    checks the words of an entry, a category, a limit, a delete and a
+    currency that the disk refuses. When an entry is deleted elsewhere,
+    its form's date picker, currency dialog and New category go with
+    the form; when a category is, the limit dialog's currency dialog
+    goes with it. It also checks that the keyboard is asked not to
     learn an amount, a note, a category's name or a search, in the
     windows of the sheet and the dialogs.
   - `BudgetScreenshotTest`: the screenshots of every screen, sheet,

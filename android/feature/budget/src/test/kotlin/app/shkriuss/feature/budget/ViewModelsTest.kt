@@ -282,6 +282,20 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aNewCategoryFromTheFormClosesWithTheFormButOneFromMonthDoesNot() {
+        val dialog = categoryDialog()
+        dialog.openNew()
+        dialog.closeIfOpenedByTheForm()
+        assertTrue(dialog.state.value != null)
+
+        dialog.openNewFor(Kind.INCOME) { }
+        dialog.onNameChange("Gifts")
+        dialog.closeIfOpenedByTheForm()
+        assertNull(dialog.state.value)
+        assertTrue(runBlocking { repository.month(DECEMBER).first() }.categories.isEmpty())
+    }
+
+    @Test
     fun renameWithNoChangeClosesAndWritesNothing() {
         val food = addCategory("Food")
         val before = runBlocking { database.categories().find(food.id) }
@@ -422,7 +436,7 @@ class ViewModelsTest {
         addEntry(usd(100))
         val dialog = currencyDialog()
         var chosen: String? = null
-        dialog.open("GEL") { chosen = it }
+        dialog.open(CurrencyOpener.SETTINGS, "GEL") { chosen = it }
         val open = dialog.state.await { it?.inUse?.size == 2 }!!
         assertEquals(listOf("GEL", "USD"), open.inUse.map { it.code })
         assertEquals(Currencies.codes.size, open.all.size)
@@ -437,6 +451,22 @@ class ViewModelsTest {
         dialog.choose("GEL")
         assertEquals("GEL", chosen)
         dialog.state.await { it == null }
+    }
+
+    @Test
+    fun theCurrencyDialogClosesWithWhatOpenedItAndNothingIsChosen() {
+        val dialog = currencyDialog()
+        var chosen: String? = null
+        dialog.open(CurrencyOpener.FORM, "GEL") { chosen = it }
+        dialog.state.await { it != null }
+        // Not opened by the limit dialog: it stays.
+        dialog.closeIfOpenedBy(CurrencyOpener.LIMIT_DIALOG)
+        assertTrue(dialog.state.value != null)
+
+        dialog.closeIfOpenedBy(CurrencyOpener.FORM)
+        dialog.state.await { it == null }
+        dialog.choose("USD")
+        assertNull(chosen)
     }
 
     // The entry form.

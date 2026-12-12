@@ -10,11 +10,17 @@ import app.shkriuss.feature.budget.BudgetSnackbars
 import app.shkriuss.feature.budget.CategoryDialogViewModel
 import app.shkriuss.feature.budget.CategoryViewModel
 import app.shkriuss.feature.budget.CurrencyDialogViewModel
+import app.shkriuss.feature.budget.CurrencyOpener
 import app.shkriuss.feature.budget.EntriesViewModel
 import app.shkriuss.feature.budget.EntryFormViewModel
 import app.shkriuss.feature.budget.LimitDialogViewModel
 import app.shkriuss.feature.budget.MonthViewModel
 import app.shkriuss.feature.budget.SettingsViewModel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
  * The ViewModels of Budget's screens, made once for the activity [owner]
@@ -78,6 +84,26 @@ class BudgetModels(owner: ViewModelStoreOwner, services: BudgetServices) {
      */
     fun check() {
         now.check()
+    }
+
+    /**
+     * Runs while the screens show. A currency dialog or a new category
+     * opened from the form closes when the form closes, and a currency
+     * dialog opened from the limit dialog closes when that closes, as when
+     * their entry or category is deleted elsewhere
+     * (docs/apps/budget/spec.md, "The entry form", point 8). A choice made
+     * there would have nothing left to go to.
+     */
+    suspend fun closeDialogsWithTheirOpeners(): Unit = coroutineScope {
+        launch {
+            form.state.map { it.form == null }.distinctUntilChanged().filter { it }.collect {
+                currencyDialog.closeIfOpenedBy(CurrencyOpener.FORM)
+                categoryDialog.closeIfOpenedByTheForm()
+            }
+        }
+        limitDialog.state.map { it == null }.distinctUntilChanged().filter { it }.collect {
+            currencyDialog.closeIfOpenedBy(CurrencyOpener.LIMIT_DIALOG)
+        }
     }
 
     /**

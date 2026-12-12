@@ -19,6 +19,7 @@ import app.shkriuss.feature.budget.Category
 import app.shkriuss.feature.budget.Entry
 import app.shkriuss.feature.budget.Kind
 import app.shkriuss.feature.budget.Money
+import app.shkriuss.feature.budget.MonthLimit
 import app.shkriuss.feature.budget.Months
 import app.shkriuss.feature.budget.NO_CATEGORY
 import app.shkriuss.feature.budget.NewEntry
@@ -64,6 +65,11 @@ fun storedEntries(day: LocalDate = TODAY): List<Entry> = runBlocking {
 /** The categories that are not deleted, as the database holds them now. */
 fun storedCategories(): List<Category> = runBlocking {
     testApp.test.services.repository.month(DECEMBER).first().categories
+}
+
+/** The limits that are not deleted, as the database holds them now. */
+fun storedLimits(): List<MonthLimit> = runBlocking {
+    testApp.test.services.repository.month(DECEMBER).first().limits
 }
 
 /** The settings currency, as the database holds it now. */

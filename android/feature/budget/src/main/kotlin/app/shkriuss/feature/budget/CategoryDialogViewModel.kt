@@ -163,6 +163,15 @@ class CategoryDialogViewModel(
         dialog.value = null
     }
 
+    /**
+     * The form closed, as when its entry is deleted elsewhere. A new
+     * category opened from it closes and nothing is written. While Save
+     * writes it does nothing, as [cancel].
+     */
+    fun closeIfOpenedByTheForm() {
+        if (dialog.value != null && added != null) cancel()
+    }
+
     /** The category [id] is deleted. A rename open on it closes. One that is saving ends by its write. */
     private fun closeIfRenaming(id: String) {
         val open = dialog.value ?: return

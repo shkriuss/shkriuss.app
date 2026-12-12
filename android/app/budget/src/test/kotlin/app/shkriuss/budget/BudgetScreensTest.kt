@@ -560,6 +560,50 @@ class BudgetScreensTest {
     }
 
     @Test
+    fun whenItsEntryIsDeletedElsewhereTheCurrencyDialogAndNewCategoryGoWithTheForm() {
+        val (lunch, dinner) = seed {
+            val food = newCategory("Food")
+            newEntry(1_250, food, note = "Lunch") to newEntry(2_000, food, note = "Dinner")
+        }
+        start(ready = "Food")
+        destination(R.string.budget_entries)
+        val search = field(words(R.string.budget_search_currencies))
+        val name = field(words(R.string.budget_name))
+
+        compose.tap(readsAs(format.entrySpoken("Food", lunch)))
+        compose.tap(rowMatcher("${words(R.string.budget_currency)}, "))
+        compose.waitFor(search)
+        seed { deleteEntry(lunch.id) }
+        compose.waitForGone(search)
+        compose.waitForGone(hasText(words(R.string.budget_edit_entry)))
+
+        compose.tap(readsAs(format.entrySpoken("Food", dinner)))
+        compose.tap(rowMatcher("${words(R.string.budget_category)}, "))
+        compose.tap(R.string.budget_new_category)
+        compose.waitFor(name)
+        compose.onNode(name).performTextInput("Gifts")
+        seed { deleteEntry(dinner.id) }
+        compose.waitForGone(name)
+        compose.waitForGone(hasText(words(R.string.budget_edit_entry)))
+        assertEquals(listOf("Food"), storedCategories().map { it.name })
+    }
+
+    @Test
+    fun whenItsCategoryIsDeletedElsewhereTheCurrencyDialogGoesWithTheLimitDialog() {
+        val food = seed { newCategory("Food").also { newEntry(1_250, it) } }
+        start(ready = "Food")
+        compose.tap(rowMatcher("Food, "))
+        compose.tap(rowMatcher("${words(R.string.budget_limit)}, "))
+        compose.tap(inDialog(rowMatcher("${words(R.string.budget_currency)}, ")))
+        val search = field(words(R.string.budget_search_currencies))
+        compose.waitFor(search)
+
+        seed { deleteCategory(food.id) }
+        compose.waitForGone(search)
+        compose.waitForGone(hasText(words(R.string.budget_limit_for, "Food")))
+    }
+
+    @Test
     fun incomeShowsWithAPlusAndIsReadAsReceived() {
         val salary = seed { newEntry(300_000, newCategory("Salary", Kind.INCOME)) }
         start(ready = "Salary")
@@ -614,6 +658,80 @@ class BudgetScreensTest {
 
         compose.waitForText(words(R.string.budget_currency_not_saved))
         assertEquals("GEL", storedCurrency())
+    }
+
+    @Test
+    fun anEntryTheDatabaseRefusesSaysSoAboveTheButtonsAndTheFormStays() {
+        start()
+        refuseWritesTo("entry")
+        compose.tap(R.string.budget_add_entry)
+        compose.field(words(R.string.budget_amount)).performTextInput("5")
+        compose.tap(R.string.budget_save)
+
+        compose.waitForText(words(R.string.budget_entry_not_saved))
+        val line = compose.onNode(hasText(words(R.string.budget_entry_not_saved))).fetchSemanticsNode().boundsInRoot
+        val save = compose.onNode(hasText(words(R.string.budget_save)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        assertTrue("The line is above the buttons", line.bottom <= save.top)
+        compose.onNode(hasText("5") and IS_EDITABLE).assertExists()
+        assertTrue(storedEntries().isEmpty())
+    }
+
+    @Test
+    fun aCategoryTheDatabaseRefusesSaysSoUnderTheName() {
+        start()
+        openMenu()
+        compose.tap(R.string.budget_new_category)
+        compose.field(words(R.string.budget_name)).performTextInput("Food")
+        refuseWritesTo("category")
+        compose.tap(R.string.budget_save)
+
+        compose.waitFor(hasError(words(R.string.budget_category_not_saved)))
+        compose.onNode(hasText("Food") and IS_EDITABLE).assertExists()
+        assertTrue(storedCategories().isEmpty())
+    }
+
+    @Test
+    fun aLimitTheDatabaseRefusesSaysSoUnderTheAmount() {
+        seed { newEntry(1_250, newCategory("Food")) }
+        start(ready = "Food")
+        compose.tap(rowMatcher("Food, "))
+        compose.tap(rowMatcher("${words(R.string.budget_limit)}, "))
+        compose.field(words(R.string.budget_amount)).performTextInput("500")
+        refuseWritesTo("month_limit")
+        compose.tap(R.string.budget_save)
+
+        compose.waitFor(hasError(words(R.string.budget_limit_not_saved)))
+        compose.onNode(hasText(words(R.string.budget_limit_for, "Food"))).assertExists()
+    }
+
+    @Test
+    fun aDeleteTheDatabaseRefusesSaysSoInTheSnackbar() {
+        val lunch = seed { newEntry(1_250, newCategory("Food"), note = "Lunch") }
+        start(ready = "Food")
+        destination(R.string.budget_entries)
+        compose.tap(readsAs(format.entrySpoken("Food", lunch)))
+        refuseWritesTo("entry")
+        compose.tap(R.string.budget_delete)
+
+        compose.waitForText(words(R.string.budget_could_not_change))
+        compose.onNode(readsAs(format.entrySpoken("Food", lunch))).assertExists()
+        assertEquals(listOf(lunch.id), storedEntries().map { it.id })
+    }
+
+    @Test
+    fun aLimitSavedAfterItsMonthHasEndedWritesNothingAndSaysSo() {
+        seed { newEntry(1_250, newCategory("Food")) }
+        start(ready = "Food")
+        compose.tap(rowMatcher("Food, "))
+        compose.tap(rowMatcher("${words(R.string.budget_limit)}, "))
+        compose.field(words(R.string.budget_amount)).performTextInput("500")
+        // After midnight on the 1st.
+        testApp.test.clock.nowMillis = LocalDateTime.of(2027, 1, 2, 0, 30).toInstant(ZoneOffset.UTC).toEpochMilli()
+        compose.tap(R.string.budget_save)
+
+        compose.waitForText(words(R.string.budget_month_ended, "December 2026"))
+        compose.waitForGone(hasText(words(R.string.budget_limit_for, "Food")))
+        assertTrue(storedLimits().isEmpty())
     }
 
     private fun lineOf(spent: Long, limit: Long) = CategoryLine.AgainstLimit(

@@ -13,6 +13,7 @@ import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkTopBar
+import app.shkriuss.feature.budget.CurrencyOpener
 import app.shkriuss.feature.budget.R
 
 /**
@@ -41,7 +42,7 @@ internal fun SettingsContent(models: BudgetModels, versionName: String, snackbar
                 ShkListItem(
                     headline = name,
                     supportingText = "$value\n$help",
-                    onClick = { models.currencyDialog.open(money.currency, models.settings::chooseCurrency) },
+                    onClick = { models.currencyDialog.open(CurrencyOpener.SETTINGS, money.currency, models.settings::chooseCurrency) },
                     modifier = Modifier.semantics { contentDescription = spoken },
                 )
             }

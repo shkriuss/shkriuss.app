@@ -38,6 +38,7 @@ import app.shkriuss.core.design.ShkStateAction
 import app.shkriuss.core.design.ShkTextButton
 import app.shkriuss.core.design.ShkTextField
 import app.shkriuss.feature.budget.BudgetLimits
+import app.shkriuss.feature.budget.CurrencyOpener
 import app.shkriuss.feature.budget.Days
 import app.shkriuss.feature.budget.EntryForm
 import app.shkriuss.feature.budget.EntryFormScreen
@@ -126,7 +127,7 @@ private fun FormFields(form: EntryForm, screen: EntryFormScreen, models: BudgetM
     FieldItem(
         name = stringResource(R.string.budget_currency),
         value = format.currencyRow(form.currency),
-        onClick = { models.currencyDialog.open(settingsCurrencyOf(models, form.currency), model::onCurrencyChange) },
+        onClick = { models.currencyDialog.open(CurrencyOpener.FORM, settingsCurrencyOf(models, form.currency), model::onCurrencyChange) },
     )
     FieldItem(
         name = stringResource(R.string.budget_category),
