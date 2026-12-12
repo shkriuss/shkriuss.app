@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,7 +86,10 @@ internal fun MonthContent(models: BudgetModels, snackbar: ShkSnackbarHostState, 
                 snackbar = snackbar.takeIf { !twoPanes },
             )
         },
-        detail = { onBack -> CategoryPane(category, models, format, snackbar, onBack) },
+        detail = { onBack ->
+            // Each category opens at its top, with a state of its own. A string, so the saved state outlives the process.
+            key(category.key?.let { "${it.kind.name}/${it.id}" }) { CategoryPane(category, models, format, snackbar, onBack) }
+        },
         windowWidth = windowWidth,
     )
     category.question?.let { DeleteCategoryDialog(it, models.category, format) }

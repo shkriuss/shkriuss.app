@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -19,12 +20,14 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -277,6 +280,32 @@ class BudgetScreensTest {
         // The list is beside it: no Back.
         assertTrue(compose.onAllNodes(hasContentDescription(words(DesignR.string.shk_back))).fetchSemanticsNodes().isEmpty())
         compose.onNode(hasText(words(R.string.budget_month_empty_title, "December 2026"))).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun besideMonthEachCategoryOpensAtItsTop() {
+        seed {
+            val food = newCategory("Food")
+            val drinks = newCategory("Drinks")
+            for (day in 1..30) {
+                newEntry(100, food, day = TODAY.withDayOfMonth(day))
+                newEntry(200, drinks, day = TODAY.withDayOfMonth(day))
+            }
+        }
+        start(ready = "Food")
+        val limit = rowMatcher("${words(R.string.budget_limit)}, ")
+        compose.tap(rowMatcher("Food, "))
+        compose.waitFor(limit)
+        // To the last row of the category's list.
+        val list = compose.onNode(hasScrollAction() and hasAnyDescendant(limit))
+        list.performScrollToIndex(list.fetchSemanticsNode().config[SemanticsProperties.CollectionInfo].rowCount - 1)
+        compose.waitForGone(limit)
+
+        compose.tap(rowMatcher("Drinks, "))
+        compose.waitFor(hasText("Drinks") and isHeading())
+        compose.waitFor(limit)
+        compose.onNode(limit).assertIsDisplayed()
     }
 
     @Test

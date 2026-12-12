@@ -601,8 +601,9 @@ class ViewModelsTest {
         form.state.await { it.form != null }
         form.onAmountChange("12.5")
         form.save()
-        val shown = form.state.await { it.form?.saving == false }.form!!
-        assertTrue(shown.saveFailed)
+        // The form's state follows the database too, so it can still show the form before Save: wait for its answer.
+        val shown = form.state.await { it.form?.saveFailed == true }.form!!
+        assertFalse(shown.saving)
         assertEquals("12.5", shown.amount)
     }
 

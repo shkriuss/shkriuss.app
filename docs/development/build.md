@@ -1382,7 +1382,8 @@ second build must write the same mapping file, or the release stops. See
     with the name of its currency, the problems of an amount and of a
     name, a row against its limit read as one item, a section without
     categories left out, an open category in place of Month on a phone
-    and beside it on a tablet, the limit dialog with **No limit**, also
+    and beside it on a tablet, where each category opens at its top,
+    the limit dialog with **No limit**, also
     in a past month and after its month has ended, New category and
     Delete category with **Undo**, a new category from the form, the
     currency dialog and its search, and the settings currency. It
