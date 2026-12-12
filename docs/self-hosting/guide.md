@@ -559,7 +559,13 @@ someone else took your server.
      one.
    - Notes shows "Not on this phone" for a file, on any device. Notes
      keeps at most 1 GB of files on a phone, so a file past that is only
-     on the devices that hold it, and Sync still reads "Up to date."
+     on the devices that hold it, and Sync still reads "Up to date." If
+     it shows "Not on this phone" on every device that will join, only
+     the old server holds it, and it goes when you delete the old
+     server. To keep it, make room on one device first: use **Save a
+     copy** on other files, then **Remove** them, which removes them on
+     every phone. The copies you saved stay outside Notes. Once their
+     **Undo** has ended, the file comes at Sync's next run.
 
    If someone else took the old server, skip this step and join every
    device to the new server: such a server can say "Up to date." while
@@ -618,11 +624,19 @@ someone else took your server.
    Check that its ID is the one the server used: the value of
    `SYNC_D1_DATABASE_ID` in the `cloudflare` environment on GitHub, or,
    for the old server after a move to another account, the ID you noted
-   ([Move to another server](#move-to-another-server), step 4). If it
-   is another ID, the server's items are in the database of that ID.
-   Then open **Settings**, and delete the database. This removes the locked
-   items. For 7 days, whoever controls your Cloudflare account can
-   still restore the database.
+   ([Move to another server](#move-to-another-server), step 4).
+   - If it is, open **Settings**, and delete the database. This removes
+     the locked items. For 7 days, whoever controls your Cloudflare
+     account can still restore the database.
+   - If it is another ID, the server used the database of that ID, and
+     the locked items are there. Open that database and look at its
+     tables. Delete it, as above, only if it holds nothing but the
+     server's tables: `server`, `device`, `app`, `told`, `record`,
+     `device_code`, `used_setup_code`, `day_writes`, `guard` and
+     `day_cap`. If it holds data of your own, keep it: this guide has
+     no steps to take out only the server's tables
+     ([Known limits](#known-limits), point 13). Then delete
+     `shkriuss-sync` too: the server never used it.
 4. Open **R2 object storage**, then the bucket `shkriuss-sync`,
    **Settings**. Under **Empty Bucket**, tap **Empty** and confirm. When
    it is empty, under **Delete Bucket**, tap **Delete** and confirm.
@@ -706,3 +720,7 @@ Limits of this version:
     write into your database, for example a device of its own, which
     your server would accept after a new deploy. So after a takeover
     you move to a new server ([After a takeover](#after-a-takeover)).
+13. If `SYNC_D1_DATABASE_ID` named a database that holds data of your
+    own, the server made its tables there. This guide has no steps to
+    take out only those tables, so the locked items stay in that
+    database while you keep it.
