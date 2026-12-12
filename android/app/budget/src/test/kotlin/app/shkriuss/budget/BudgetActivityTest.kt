@@ -21,8 +21,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * What Budget's one activity does itself: when Budget leaves the screen,
- * the Undo of the snackbar ends, and what it would bring back is wiped
- * (docs/apps/budget/spec.md, "Deleting and the wipe", point 3).
+ * the Undo of the snackbar ends, and what it would bring back is wiped,
+ * but a turn of the phone keeps it (docs/apps/budget/spec.md, "Deleting
+ * and the wipe", point 3).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = UnlockedBudgetApp::class)
@@ -55,6 +56,25 @@ class BudgetActivityTest {
 
             waitFor { noteOf(bread) == "" }
             assertNull(services.snackbars.current.value)
+        }
+    }
+
+    @Test
+    fun turningThePhoneKeepsTheUndo() {
+        val services = test.services
+        val bread = runBlocking {
+            checkNotNull(services.repository.addEntry(NewEntry(Kind.SPENDING, Money(1250, "GEL"), NO_CATEGORY, THE_TIME.toLocalDate(), "Bread")))
+        }
+        ActivityScenario.launch(BudgetActivity::class.java).use { scenario ->
+            val message = runBlocking { services.snackbars.offer { services.repository.deleteEntry(bread.id)?.let(BudgetMessage::EntryDeleted) } }
+
+            // The activity is made again, as when the phone turns: Budget stays on the screen.
+            scenario.recreate()
+
+            assertEquals(message, services.snackbars.current.value)
+            assertEquals(setOf(bread.id), services.snackbars.openUndoIds)
+            Thread.sleep(500)
+            assertEquals("Bread", noteOf(bread))
         }
     }
 }

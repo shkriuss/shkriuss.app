@@ -91,6 +91,9 @@ class BudgetSnackbars(
     /** The Undos that ended and whose wipe is not done yet. */
     private val ending = mutableListOf<Undo>()
 
+    /** The ended Undos whose wipe failed, under its own lock: the next end of an Undo tries them again. */
+    private val unwiped = mutableListOf<Undo>()
+
     /** Counts the times Budget left the screen or the destination changed ([endUndo]), under [leaveLock]. */
     private var leaves = 0L
     private val leaveLock = Any()
@@ -228,15 +231,21 @@ class BudgetSnackbars(
     }
 
     /**
-     * Wipes what is still deleted of [undo]. A wipe that fails is tried
-     * again at the next start, and nothing shows. Only then do its records
-     * stop counting as open.
+     * Wipes what is still deleted of [undo], and of every earlier Undo
+     * whose wipe failed. A wipe that fails is tried again at the next end
+     * of an Undo or the next start, and nothing shows (spec, "A write
+     * fails"). Only then do the records of [undo] stop counting as open.
      */
     private suspend fun end(undo: Undo) {
+        val waiting = synchronized(unwiped) { unwiped.toList().also { unwiped.clear() } }
         try {
-            repository.wipe(undo)
-        } catch (_: SQLException) {
-            // The next end of an Undo or the next start wipes it (spec, "A write fails").
+            for (each in waiting + undo) {
+                try {
+                    repository.wipe(each)
+                } catch (_: SQLException) {
+                    synchronized(unwiped) { unwiped += each }
+                }
+            }
         } finally {
             stopEnding(undo)
         }

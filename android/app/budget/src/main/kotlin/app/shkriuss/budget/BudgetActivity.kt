@@ -20,7 +20,8 @@ import app.shkriuss.feature.budget.budgetServices
  * it is drawn. `EveryScreenIsBehindTheAppLockTest` checks it. Each time
  * Budget comes to the front it reads the clock, so today and this month
  * are right at once; when it leaves the screen, the Undo of the snackbar
- * ends (spec, "Deleting and the wipe", point 3).
+ * ends (spec, "Deleting and the wipe", point 3), but not when it is only
+ * made again for a turn of the phone.
  */
 class BudgetActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -39,7 +40,9 @@ class BudgetActivity : ComponentActivity() {
     }
 
     override fun onStop() {
-        budgetServices.snackbars.endUndo()
+        // Turning the phone, or another change of the window, stops the activity too, but Budget stays on the
+        // screen: the Undo of a snackbar stays.
+        if (!isChangingConfigurations) budgetServices.snackbars.endUndo()
         super.onStop()
     }
 }

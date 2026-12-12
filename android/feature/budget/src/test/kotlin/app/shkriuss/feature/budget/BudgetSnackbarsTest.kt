@@ -145,6 +145,24 @@ class BudgetSnackbarsTest {
     }
 
     @Test
+    fun aWipeThatFailsIsTriedAgainWhenTheNextUndoEnds() {
+        val bread = addEntry("Bread")
+        val milk = addEntry("Milk")
+        val first = deleteWithUndo(bread)
+        database.refuseWritesTo("entry")
+        snackbars.gone(first)
+        eventually { snackbars.openUndoIds.isEmpty() }
+        assertEquals("Bread", noteOf(bread))
+
+        database.acceptWritesTo("entry")
+        val second = deleteWithUndo(milk)
+        stays { noteOf(bread) == "Bread" }
+        snackbars.gone(second)
+        eventually { isWiped(milk) }
+        eventually { isWiped(bread) }
+    }
+
+    @Test
     fun anUndoThatEndsWhileItsActionWritesIsWipedAtOnce() {
         val bread = addEntry("Bread")
         val shown = runBlocking {

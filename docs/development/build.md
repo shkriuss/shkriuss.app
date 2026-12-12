@@ -1331,7 +1331,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has nine test classes with 118 tests: the schema,
+- `feature/budget` has nine test classes with 119 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1341,8 +1341,9 @@ second build must write the same mapping file, or the release stops. See
   months and the clock of the screens (`BudgetTimeTest`); the
   repository, with Undo, the wipe, the sweep at start and the counts
   (`BudgetRepositoryTest`); the cards, sections, lines and days of the
-  screens (`BudgetSummariesTest`); the one snackbar and the end of its
-  Undo (`BudgetSnackbarsTest`); the sweep that every start runs
+  screens (`BudgetSummariesTest`); the one snackbar, the end of its
+  Undo and a failed wipe, which the next end of an Undo tries again
+  (`BudgetSnackbarsTest`); the sweep that every start runs
   (`BudgetServicesTest`); and the ViewModels (`ViewModelsTest`). The
   tests of the repository, the snackbar, the sweep and the ViewModels
   use a database in memory. Each test waits for the
@@ -1351,7 +1352,8 @@ second build must write the same mapping file, or the release stops. See
 - `app/budget` has four test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's.
   - `BudgetActivityTest`: the Undo of the snackbar ends when Budget
-    leaves the screen, and the deleted entry is wiped.
+    leaves the screen, and the deleted entry is wiped, but a turn of the
+    phone keeps it.
   - `BudgetManifestTest` names everything Budget's merged manifest
     lets another app reach: two permissions and none that it defines,
     no receiver, Budget's screen and the eight of `core/security`, and
