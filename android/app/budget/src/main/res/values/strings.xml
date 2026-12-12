@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's name under its icon. -->
+    <string name="app_name">Budget</string>
+    <!-- The title of the screen that stands in for Budget's screens until they are built. The screens delete it. -->
+    <string name="placeholder_title">Budget</string>
+    <!-- The one line of the screen that stands in for Budget's screens until they are built. The screens delete it. -->
+    <string name="placeholder_line">Budget\'s screens are not built yet.</string>
+</resources>

@@ -16,10 +16,12 @@ Decisions:
 - [ADR 0048](../../adr/0048-money-as-whole-minor-units.md): money as
   whole minor units.
 
-Code, once it is built:
+Code:
 
-- `android/feature/budget`: the data and logic, backup and restore,
-  sync, and the screens.
-- `android/app/budget`: the app.
+- `android/feature/budget`: the data and logic. Backup and restore,
+  sync and the screens come next.
+- `android/app/budget`: the app. Until the screens come, it shows one
+  line.
+- What changed: [CHANGELOG.md](../../../android/app/budget/CHANGELOG.md).
 - How the modules fit together:
   [modules.md](../../architecture/modules.md).

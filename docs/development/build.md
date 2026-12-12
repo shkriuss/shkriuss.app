@@ -69,12 +69,16 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   streams of its files, its rules, its ViewModels and its backup
   content, and its screens, in the package `ui`. See
   [apps/notes/spec.md](../apps/notes/spec.md).
+- `android/feature/budget/`: the data and logic of Budget: its
+  database, with the committed schemas in `schemas/`, its rules and
+  its ViewModels. See [apps/budget/spec.md](../apps/budget/spec.md).
 - `android/app/catalog/`: the Catalog app, `app.shkriuss.catalog`, the
   design gallery.
 - `android/app/water/`: the Water app, `app.shkriuss.water`.
 - `android/app/reminders/`: the Reminders app, `app.shkriuss.reminders`.
 - `android/app/tasks/`: the Tasks app, `app.shkriuss.tasks`.
 - `android/app/notes/`: the Notes app, `app.shkriuss.notes`.
+- `android/app/budget/`: the Budget app, `app.shkriuss.budget`.
 
 How the modules depend on each other is in
 [architecture/modules.md](../architecture/modules.md).
@@ -1327,6 +1331,37 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
+- `feature/budget` has nine test classes with 119 tests: the schema,
+  `secure_delete` on the connection that writes and the checkpoint
+  that cuts the write-ahead file to zero, on a database in a file
+  (`BudgetDatabaseTest`); the table of
+  currencies, what is typed, the totals and how an amount is shown
+  (`MoneyTest`); the limits of every column, the wiped form, the
+  settings in use and the limit that counts (`BudgetRulesTest`); days,
+  months and the clock of the screens (`BudgetTimeTest`); the
+  repository, with Undo, the wipe, the sweep at start and the counts
+  (`BudgetRepositoryTest`); the cards, sections, lines and days of the
+  screens (`BudgetSummariesTest`); the one snackbar, the end of its
+  Undo and a failed wipe, which the next end of an Undo tries again
+  (`BudgetSnackbarsTest`); the sweep that every start runs
+  (`BudgetServicesTest`); and the ViewModels (`ViewModelsTest`). The
+  tests of the repository, the snackbar, the sweep and the ViewModels
+  use a database in memory. Each test waits for the
+  state it expects. A trigger that aborts every write to a table
+  stands for a disk that refuses a write.
+- `app/budget` has four test classes:
+  - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's.
+  - `BudgetActivityTest`: the Undo of the snackbar ends when Budget
+    leaves the screen, and the deleted entry is wiped, but a turn of the
+    phone keeps it.
+  - `BudgetManifestTest` names everything Budget's merged manifest
+    lets another app reach: two permissions and none that it defines,
+    no receiver, Budget's screen and the eight of `core/security`, and
+    as the only exported parts Budget's screen, the two parts of the
+    handover and the courier provider, with the queries for the Sync
+    app's courier.
+  - `BudgetPlaceholderScreenshotTest`: the screenshots of the one line
+    that Budget shows until its screens come.
 
 ### Instrumented tests
 
@@ -1348,7 +1383,8 @@ Test helpers that the tests of other modules may use
    `src/testFixtures/`. Today `core/crypto` and `core/notify` do.
    `core/backup`, `core/security`, `feature/water`, `app/water`,
    `feature/reminders`, `app/reminders`, `feature/tasks`, `app/tasks`,
-   `feature/notes` and `app/notes` use those of `core/crypto` in their
+   `feature/notes`, `app/notes` and `app/budget` use those of
+   `core/crypto` in their
    tests, and `core/testing` compiles
    against them ([Shared test helpers](#shared-test-helpers)).
    `feature/water`, `app/water`, `feature/reminders`, `app/reminders`,
@@ -1471,7 +1507,7 @@ Why the helper lives in `core/testing`:
 
 Every app has one test that calls the check: Water's
 `EveryScreenIsBehindTheAppLockTest`, which every later app copies, with
-its own locked app class. Reminders, Tasks and Notes have their
+its own locked app class. Reminders, Tasks, Notes and Budget have their
 copies.
 
 `TestDocuments` stands for the documents of the system file picker in

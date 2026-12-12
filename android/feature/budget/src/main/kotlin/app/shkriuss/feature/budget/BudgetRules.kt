@@ -1,0 +1,149 @@
+package app.shkriuss.feature.budget
+
+import app.shkriuss.feature.budget.data.CategoryEntity
+import app.shkriuss.feature.budget.data.EntryEntity
+import app.shkriuss.feature.budget.data.MonthLimitEntity
+import app.shkriuss.feature.budget.data.SettingsEntity
+
+/** The limits of docs/apps/budget/spec.md: of a name, a note, an amount, a day, a month and the number of records. */
+object BudgetLimits {
+    /** **New category** adds none while this many are not deleted ("Counts"). A restore or sync can bring more. */
+    const val MOST_CATEGORIES: Int = 100
+
+    /** The form adds no entry while this many are not deleted ("Counts"). A restore or sync can bring more. */
+    const val MOST_ENTRIES: Int = 100_000
+
+    /** The longest category name, in Unicode code points. */
+    const val MOST_NAME_CODE_POINTS: Int = 40
+
+    /** The longest note, in Unicode code points. */
+    const val MOST_NOTE_CODE_POINTS: Int = 100
+
+    /** The largest amount, in minor units: 9,999,999,999.99 GEL, 999,999,999,999 JPY (ADR 0048). */
+    const val MOST_AMOUNT_MINOR: Long = 999_999_999_999L
+
+    /** The amounts an entry or a limit can hold, in minor units. */
+    val AMOUNTS: LongRange = 1L..MOST_AMOUNT_MINOR
+}
+
+/** Why a name or a note is refused: the words under the field. */
+enum class TextProblem {
+    /** "Enter a name." A note may be empty. */
+    EMPTY,
+
+    /** "A name has at most 40 characters." or "A note has at most 100 characters." */
+    TOO_LONG,
+}
+
+/**
+ * A line of text the user types, a category name or a note: up to
+ * [mostCodePoints] code points, one line, with no space at either end, as
+ * Reminders' title (docs/apps/budget/spec.md, "The entry form", rule 2,
+ * and "The category dialog"). A note may be empty, a name may not.
+ */
+class TextRules(private val mostCodePoints: Int, private val mayBeEmpty: Boolean) {
+    /** The text as stored, from what the user typed: on one line, without the spaces at either end. */
+    fun clean(typed: String): String = oneLine(typed).trim()
+
+    /** [typed] on one line: each line break becomes a space. The field has one line. */
+    fun oneLine(typed: String): String =
+        buildString(typed.length) { typed.forEach { append(if (it in LINE_BREAKS) ' ' else it) } }
+
+    /** Why the text of [typed] is refused, or null if it is not. */
+    fun problemOf(typed: String): TextProblem? {
+        val text = clean(typed)
+        return when {
+            text.isEmpty() && !mayBeEmpty -> TextProblem.EMPTY
+            text.codePointCount(0, text.length) > mostCodePoints -> TextProblem.TOO_LONG
+            else -> null
+        }
+    }
+
+    /** True if [text] is as it is stored: within its limits, on one line, without spaces at either end. */
+    fun isStored(text: String): Boolean = text == clean(text) && text.none { it in LINE_BREAKS } && problemOf(text) == null
+
+    /** The rules of a name and of a note. */
+    companion object {
+        /** A category's name: 1 to 40 code points. */
+        val NAME: TextRules = TextRules(BudgetLimits.MOST_NAME_CODE_POINTS, mayBeEmpty = false)
+
+        /** An entry's note: 0 to 100 code points. */
+        val NOTE: TextRules = TextRules(BudgetLimits.MOST_NOTE_CODE_POINTS, mayBeEmpty = true)
+
+        /** The characters that end a line. */
+        private val LINE_BREAKS = setOf('\n', '\r', '\u000B', '\u000C', '\u0085', ' ', ' ')
+    }
+}
+
+/**
+ * The limits of every column of the four tables, also the rules that join
+ * two columns, and the wiped form of each (docs/apps/budget/spec.md,
+ * "Data" and "Every stored value has limits"). The repository never
+ * writes a value outside them, and a restore refuses one.
+ */
+object BudgetRules {
+    /** True if the category [row] can be stored, not deleted. Its record fields are not checked here. */
+    fun isStored(row: CategoryEntity): Boolean = TextRules.NAME.isStored(row.name) && Kind.ofCode(row.kind) != null
+
+    /** True if the entry [row] can be stored, not deleted. Its record fields are not checked here. */
+    fun isStored(row: EntryEntity): Boolean =
+        Kind.ofCode(row.kind) != null &&
+            row.amountMinor in BudgetLimits.AMOUNTS &&
+            Currencies.isCode(row.currency) &&
+            isCategoryId(row.categoryId) &&
+            row.day in Days.RANGE &&
+            TextRules.NOTE.isStored(row.note)
+
+    /**
+     * True if the limit [row] can be stored, not deleted: it names a
+     * category, counts from a month the month bar shows, and has an amount
+     * with its currency, or neither ("no limit").
+     */
+    fun isStored(row: MonthLimitEntity): Boolean =
+        isId(row.categoryId) &&
+            row.fromMonth in Months.RANGE &&
+            if (row.amountMinor == null) row.currency.isEmpty() else row.amountMinor in BudgetLimits.AMOUNTS && Currencies.isCode(row.currency)
+
+    /** True if the settings [row] can be stored. A settings record is never deleted. */
+    fun isStored(row: SettingsEntity): Boolean = Currencies.isCode(row.currency)
+
+    /** True if [categoryId] is [NO_CATEGORY], or 36 characters, lower case, a version 4 UUID. */
+    fun isCategoryId(categoryId: String): Boolean = categoryId == NO_CATEGORY || isId(categoryId)
+
+    /** True if [id] is 36 characters, lower case, a version 4 UUID, as the `id` of every record is (docs/architecture/data.md). */
+    fun isId(id: String): Boolean = UUID_V4.matches(id)
+
+    /** [row] in its wiped form: `name` `""`, `kind` 0 (spec, "The wiped form"). The record fields stay. */
+    fun wiped(row: CategoryEntity): CategoryEntity = row.copy(name = "", kind = 0)
+
+    /** [row] in its wiped form: every content column empty or 0 (spec, "The wiped form"). The record fields stay. */
+    fun wiped(row: EntryEntity): EntryEntity = row.copy(kind = 0, amountMinor = 0, currency = "", categoryId = "", day = 0, note = "")
+
+    /** [row] in its wiped form: no category, month 0, an amount of 0 and no currency (spec, "The wiped form"). The record fields stay. */
+    fun wiped(row: MonthLimitEntity): MonthLimitEntity = row.copy(categoryId = "", fromMonth = 0, amountMinor = 0, currency = "")
+
+    /**
+     * The settings record in use: not deleted, the newest `updatedAt`, and
+     * of two with the same `updatedAt`, the larger `id`, as in Water
+     * (spec, "Table `settings`"). Null if there is none: then the default
+     * currency counts.
+     */
+    fun settingsInUse(records: List<SettingsEntity>): SettingsEntity? =
+        records.filter { it.record.deletedAt == null }
+            .maxWithOrNull(compareBy<SettingsEntity>({ it.record.updatedAt }, { it.record.id }))
+
+    /**
+     * The limit that counts in [month] among [limits], which are those of
+     * one category that are not deleted (spec, "Limits", point 1): the
+     * latest `fromMonth` that is [month] or earlier; of two with the same
+     * `fromMonth`, the later `updatedAt`, then the larger `id`. Null if
+     * none counts. One with no amount counts too: then the category has
+     * no limit that month.
+     */
+    fun limitThatCounts(limits: List<MonthLimit>, month: Int): MonthLimit? =
+        limits.filter { it.fromMonth <= month }
+            .maxWithOrNull(compareBy<MonthLimit>({ it.fromMonth }, { it.updatedAt }, { it.id }))
+
+    /** A version 4 UUID in its 36-character lower-case form, as `IdSource.RandomUuid` makes them. */
+    private val UUID_V4 = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+}

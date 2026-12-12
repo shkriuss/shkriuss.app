@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon foreground: a wallet with its clasp, inside the safe zone of an adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M39,38 L69,38 C71.8,38 74,40.2 74,43 L74,67 C74,69.8 71.8,72 69,72 L39,72 C36.2,72 34,69.8 34,67 L34,43 C34,40.2 36.2,38 39,38 Z M40,43 C39.4,43 39,43.4 39,44 L39,66 C39,66.6 39.4,67 40,67 L68,67 C68.6,67 69,66.6 69,66 L69,44 C69,43.4 68.6,43 68,43 Z M58,51 L69,51 L69,59 L58,59 C56.9,59 56,58.1 56,57 L56,53 C56,51.9 56.9,51 58,51 Z" />
+</vector>

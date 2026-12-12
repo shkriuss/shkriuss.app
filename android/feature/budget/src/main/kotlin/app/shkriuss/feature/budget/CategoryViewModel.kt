@@ -1,0 +1,206 @@
+package app.shkriuss.feature.budget
+
+import android.database.SQLException
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
+
+/**
+ * Which category is open: a category's `id`, or [NO_CATEGORY] with the
+ * [kind] of the section its row is in. No category has a row in each
+ * section, and each opens its own entries.
+ */
+data class CategoryKey(
+    /** The category's `id`, or [NO_CATEGORY]. */
+    val id: String,
+    /** The section the row is in: the category's kind, or that of No category's section. */
+    val kind: Kind,
+)
+
+/**
+ * The question of **Delete category**: "Delete the category Food?", with
+ * "Its 23 entries stay, under No category." or "It has no entries."
+ * (docs/apps/budget/spec.md, "A category", point 7).
+ */
+data class DeleteCategoryQuestion(
+    /** The category it deletes. */
+    val category: Category,
+    /** How many entries are not deleted and name it, in every month. */
+    val entryCount: Int,
+)
+
+/** What one open category shows (docs/apps/budget/spec.md, "A category"). */
+data class CategoryScreen(
+    /** False until the first read of the database is in. */
+    val loaded: Boolean,
+    /** True if the database could not be read: "Could not open your budget." */
+    val failed: Boolean = false,
+    /** The open category, or null with none open: "Choose a category." */
+    val key: CategoryKey? = null,
+    /** The category, or null for No category. Its name is the top bar's, "No category" for null. */
+    val category: Category? = null,
+    /** The shown month. */
+    val month: Int = 0,
+    /** The same line as its row on Month. */
+    val line: CategoryLine? = null,
+    /** The row **Limit** of a spending category; null for income and for No category. */
+    val limit: LimitRow? = null,
+    /** Its entries of the shown month, the latest day first. With none: "No entries in December 2026." */
+    val days: List<EntryDay> = emptyList(),
+    /** What **Add an entry** opens: the category's kind, in the category. */
+    val newEntry: NewEntryStart? = null,
+    /** The settings currency, which a new limit starts in. */
+    val currency: String = "",
+    /** The question of **Delete category**, while it shows. */
+    val question: DeleteCategoryQuestion? = null,
+) {
+    /** True while the menu offers **Rename** and **Delete category**: not on No category. */
+    val canRenameAndDelete: Boolean
+        get() = category != null
+}
+
+/**
+ * The ViewModel of the open category, beside Month or in its place. It
+ * follows the database, the shown month and [now]. **Delete category**
+ * asks first, and its snackbar offers Undo; **Rename** opens the
+ * [CategoryDialogViewModel]; the row **Limit** the [LimitDialogViewModel];
+ * **Add an entry** the [EntryFormViewModel] with
+ * [CategoryScreen.newEntry]. The category closes when it is deleted,
+ * here, elsewhere or by a restore, and a tap on a category deleted in
+ * that moment opens nothing.
+ *
+ * Every change runs in [work] on top of the ViewModel's scope. Tests pass
+ * `Dispatchers.Unconfined`.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class CategoryViewModel(
+    private val repository: BudgetRepository,
+    private val snackbars: BudgetSnackbars,
+    shownMonth: ShownMonth,
+    now: BudgetNow,
+    private val work: CoroutineContext = EmptyCoroutineContext,
+) : ViewModel() {
+    private val openKey = MutableStateFlow<CategoryKey?>(null)
+    private val question = MutableStateFlow<DeleteCategoryQuestion?>(null)
+
+    /** What the screen shows. */
+    val state: StateFlow<CategoryScreen> = shownMonth.bar.flatMapLatest { bar ->
+        // Before each read reaches the state, a deleted open category closes ([closeIfGone]).
+        combine(repository.month(bar.month).onEach(::closeIfGone), now.reading, openKey, question) { records, reading, key, asked ->
+            val category = key?.id?.let { id -> records.categories.firstOrNull { it.id == id && it.kind == key.kind } }
+            val shownKey = key?.takeIf { it.id == NO_CATEGORY || category != null }
+            if (shownKey == null) {
+                CategoryScreen(loaded = true, month = bar.month, currency = records.currency)
+            } else {
+                val entries = BudgetSummaries.entriesOf(category, shownKey.kind, records)
+                CategoryScreen(
+                    loaded = true,
+                    key = shownKey,
+                    category = category,
+                    month = bar.month,
+                    line = BudgetSummaries.lineOf(category, shownKey.kind, entries, records),
+                    limit = category?.let { BudgetSummaries.limitRowOf(it, records, reading.thisMonth) },
+                    days = BudgetSummaries.days(entries, records.categories),
+                    newEntry = NewEntryStart(shownKey.kind, shownKey.id, reading.newEntryDay(bar.month), records.currency),
+                    currency = records.currency,
+                    question = asked?.takeIf { it.category.id == category?.id },
+                )
+            }
+        }
+    }.onReadFailure { CategoryScreen(loaded = true, failed = true, key = openKey.value) }
+        .stateIn(viewModelScope + work, SharingStarted.Eagerly, CategoryScreen(loaded = false))
+
+    /** A tap on a row of Month: the category of [key]. One deleted in that moment opens nothing. */
+    fun open(key: CategoryKey) {
+        question.value = null
+        openKey.value = key
+        if (key.id == NO_CATEGORY) return
+        // Month can show a row a moment before this screen's read has it, so the database decides. A read that fails closes nothing.
+        viewModelScope.launch(work) {
+            val stored = try {
+                repository.findCategory(key.id)
+            } catch (_: SQLException) {
+                return@launch
+            }
+            if (stored == null || stored.kind != key.kind) closeIfOpen(key)
+        }
+    }
+
+    /** Back from the open category: Month again. */
+    fun close() {
+        question.value = null
+        openKey.value = null
+    }
+
+    /**
+     * A category deleted anywhere, here, elsewhere or by a restore,
+     * closes with its question, and stays closed should it come back. It
+     * runs on each read, before the state takes it, so no read can show
+     * the category again first. One that the read holds with another kind
+     * than its row's is not the one that was tapped: it closes too.
+     */
+    private fun closeIfGone(records: MonthRecords) {
+        val key = openKey.value ?: return
+        if (key.id == NO_CATEGORY) return
+        if (records.categories.none { it.id == key.id && it.kind == key.kind }) closeIfOpen(key)
+    }
+
+    /** The category of [key] is gone. If it is open, it closes with its question. */
+    private fun closeIfOpen(key: CategoryKey) {
+        if (openKey.compareAndSet(key, null)) question.value = null
+    }
+
+    /**
+     * **Delete category** in the menu: the question opens with the count
+     * of the entries that name the category, in every month. A read the
+     * database refuses opens nothing, and the snackbar says so.
+     */
+    fun askDelete() {
+        val category = state.value.category ?: return
+        viewModelScope.launch(work) {
+            val count = try {
+                repository.entryCountOf(category.id)
+            } catch (_: SQLException) {
+                snackbars.show(BudgetMessage.CouldNotChange)
+                return@launch
+            }
+            if (openKey.value?.id == category.id) question.value = DeleteCategoryQuestion(category, count)
+        }
+    }
+
+    /** **Cancel** in the question: it closes and nothing is deleted. */
+    fun cancelDelete() {
+        question.value = null
+    }
+
+    /**
+     * **Delete** in the question. The question closes at the first press,
+     * so a second does nothing. The category and all its limits are marked
+     * deleted, the category closes, and the snackbar "Category deleted"
+     * offers Undo. Its entries are not changed. A write the database
+     * refuses changes nothing, and the snackbar says so.
+     */
+    fun confirmDelete() {
+        val asked = question.value ?: return
+        question.value = null
+        viewModelScope.launch(work) {
+            try {
+                snackbars.offer { repository.deleteCategory(asked.category.id)?.let(BudgetMessage::CategoryDeleted) }
+                closeIfOpen(CategoryKey(asked.category.id, asked.category.kind))
+            } catch (_: SQLException) {
+                snackbars.show(BudgetMessage.CouldNotChange)
+            }
+        }
+    }
+}
