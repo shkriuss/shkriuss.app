@@ -10,7 +10,8 @@ import app.shkriuss.core.design.ShkTopBarAction
 
 /**
  * The top bar with a title only, with Back, with actions, with Back and
- * an action, with an action turned off, and with a long title. Each is in
+ * an action, with an action turned off, with a title that TalkBack says
+ * when it changes, and with a long title. Each is in
  * a frame that stands for the top of a screen. Nothing here does anything
  * when tapped.
  */
@@ -49,6 +50,16 @@ fun TopBarsPage(modifier: Modifier = Modifier) {
                             title = stringResource(R.string.sample_card_title),
                             onBack = {},
                             actions = listOf(reminderAction(enabled = false)),
+                        )
+                    }
+                },
+                // TalkBack says the title when it changes, as a month that moves. It does not change here.
+                ComponentState(R.string.state_title_announced) {
+                    WindowFrame {
+                        ShkTopBar(
+                            title = stringResource(R.string.sample_month),
+                            actions = listOf(searchAction()),
+                            announceTitle = true,
                         )
                     }
                 },

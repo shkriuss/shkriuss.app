@@ -1,5 +1,6 @@
 package app.shkriuss.core.design
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
@@ -89,6 +91,14 @@ import androidx.compose.ui.unit.offset
  * size as an icon does. It is decorative too: TalkBack reads nothing for
  * it, so say in the text what the row is.
  *
+ * [progress] is optional: how far the row's thing has got, from 0 to 1,
+ * such as what a category spent of its limit, drawn as the bar of a
+ * [ShkProgressBar] under the text, as wide as the text. Below 0 it is
+ * empty, and at 1 and above it is full. It is no TalkBack item of its
+ * own: the row stays one item, so say in the row's words, or its
+ * `contentDescription`, how far it is. It dims with the row. Without
+ * it, the row is as it always was.
+ *
  * Its content starts and ends at the edges of the space it is given, so
  * its text lines up with the page title and the other text on the screen.
  * Only its touch target, its pressed state and its selected mark, a
@@ -113,6 +123,7 @@ fun ShkListItem(
     checkedDescription: String? = null,
     checkActionLabel: String? = null,
     image: Painter? = null,
+    progress: Float? = null,
 ) {
     val colors = ShkTheme.colors
     val alpha = if (enabled) 1f else DisabledContentAlpha
@@ -166,6 +177,7 @@ fun ShkListItem(
             if (supportingText != null) {
                 ShkText(text = supportingText, color = colors.textSecondary.copy(alpha = alpha))
             }
+            if (progress != null) RowProgress(progress, alpha)
         }
         if (trailingText != null) {
             ShkText(text = trailingText, style = ShkTextStyle.Caption, color = colors.textSecondary.copy(alpha = alpha))
@@ -178,6 +190,26 @@ fun ShkListItem(
                 tint = colors.textSecondary.copy(alpha = alpha),
             )
         }
+    }
+}
+
+/**
+ * The bar of a [ShkListItem]'s `progress`, under its text: drawn as a
+ * [ShkProgressBar] is, at [alpha], with [ShkSpacing.Small] above it. It
+ * has no semantics, so TalkBack hears the row as one item and the bar not
+ * at all.
+ */
+@Composable
+private fun RowProgress(progress: Float, alpha: Float) {
+    val colors = ShkTheme.colors
+    val shown = shownValue(progress)
+    Canvas(
+        Modifier
+            .padding(top = ShkSpacing.Small)
+            .fillMaxWidth()
+            .height(ProgressBarHeight),
+    ) {
+        drawProgressBar(shown, track = colors.outline.copy(alpha = alpha), reached = colors.accent.copy(alpha = alpha))
     }
 }
 

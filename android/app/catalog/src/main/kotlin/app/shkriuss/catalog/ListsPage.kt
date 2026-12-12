@@ -18,9 +18,10 @@ import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.R as DesignR
 
 /**
- * The list item in every state, with a tick box and a small image too, the section header alone, long and above
- * list items, and the divider between list items. The pressed state shows
- * when the owner touches a list item that can be tapped. Nothing here does
+ * The list item in every state, with a tick box, a small image and a
+ * progress bar too, the section header alone, long and above list items,
+ * and the divider between list items. The pressed state shows when the
+ * owner touches a list item that can be tapped. Nothing here does
  * anything when tapped.
  */
 @Composable
@@ -122,6 +123,15 @@ fun ListsPage(modifier: Modifier = Modifier) {
                         image = rememberSamplePhoto(),
                     )
                 },
+                // The bar is no item of its own: the row's words say how far it is.
+                ComponentState(R.string.state_with_progress) {
+                    ShkListItem(
+                        headline = stringResource(R.string.sample_food),
+                        supportingText = stringResource(R.string.sample_food_spent),
+                        onClick = {},
+                        progress = SAMPLE_PROGRESS,
+                    )
+                },
             ),
         )
 
@@ -193,3 +203,6 @@ private const val PHOTO_SIDE = 96
 private const val SKY = 0xFF7EC8E3
 private const val SUN = 0xFFFFD54F
 private const val HILL = 0xFF4CAF50
+
+/** How far the sample's bar is: 320.50 of 500.00. */
+private const val SAMPLE_PROGRESS = 0.641f

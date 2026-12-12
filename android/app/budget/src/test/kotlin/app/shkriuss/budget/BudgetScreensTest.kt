@@ -1,0 +1,604 @@
+package app.shkriuss.budget
+
+import android.app.Application
+import android.text.InputType
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.feature.budget.CategoryLine
+import app.shkriuss.feature.budget.CurrencyCard
+import app.shkriuss.feature.budget.Kind
+import app.shkriuss.feature.budget.Money
+import app.shkriuss.feature.budget.Months
+import app.shkriuss.feature.budget.NO_CATEGORY
+import app.shkriuss.feature.budget.Progress
+import app.shkriuss.feature.budget.R
+import app.shkriuss.feature.budget.ui.BudgetFormat
+import java.math.BigInteger
+import java.time.LocalDateTime
+import java.time.YearMonth
+import java.time.ZoneOffset
+import java.util.Locale
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import app.shkriuss.core.design.R as DesignR
+
+/**
+ * What Budget's screens do and what TalkBack hears
+ * (docs/apps/budget/spec.md, "Screens" and "TalkBack"), with the real
+ * activity and the app lock off, on Wednesday 16 December 2026 at 09:30,
+ * with Georgian lari as the settings currency. The phone's language is US
+ * English, so dates read "Wed, Dec 16". The rules behind the screens have
+ * their own tests in feature/budget; these check what the user sees and
+ * does.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = UnlockedBudgetApp::class, qualifiers = PHONE)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class BudgetScreensTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private lateinit var scenario: ActivityScenario<BudgetActivity>
+
+    /** What the screens write, in the test's language. */
+    private val format = BudgetFormat(ApplicationProvider.getApplicationContext<Application>().resources, Locale.getDefault())
+
+    @Before
+    fun inGeorgianLari() {
+        seed { setCurrency("GEL") }
+    }
+
+    @After
+    fun closeTheScreen() {
+        if (::scenario.isInitialized) scenario.close()
+    }
+
+    /** Starts Budget on Month, and waits until it shows [ready]. */
+    private fun start(ready: String = words(R.string.budget_month_empty_title, "December 2026")) {
+        scenario = ActivityScenario.launch(BudgetActivity::class.java)
+        compose.waitForText(ready)
+    }
+
+    // The month bar.
+
+    @Test
+    fun budgetStartsOnThisMonthAndAnEmptyMonthSaysWhatToDo() {
+        start()
+
+        compose.onNode(hasText("December 2026") and isHeading())
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.onNodeWithText(words(R.string.budget_month_empty_body)).assertExists()
+        compose.onNode(hasContentDescription(words(R.string.budget_previous_month)) and hasClickAction()).assertExists()
+        compose.onNode(hasContentDescription(words(R.string.budget_next_month)) and hasClickAction()).assertExists()
+        compose.onNode(hasContentDescription(words(R.string.budget_add_entry)) and hasClickAction()).assertExists()
+        assertNoText(words(R.string.budget_this_month))
+    }
+
+    @Test
+    fun aMoveOnMonthMovesEntriesTooAndThisMonthComesBack() {
+        start()
+        compose.tap(R.string.budget_previous_month)
+
+        compose.waitFor(hasText("November 2026") and isHeading())
+        compose.onNodeWithText(words(R.string.budget_month_empty_title, "November 2026")).assertExists()
+        destination(R.string.budget_entries)
+        compose.waitForText(words(R.string.budget_no_entries, "November 2026"))
+        compose.onNode(hasText("November 2026") and isHeading()).assertExists()
+        compose.tap(R.string.budget_this_month)
+
+        compose.waitForText(words(R.string.budget_no_entries, "December 2026"))
+        assertNoText(words(R.string.budget_this_month))
+        compose.tap(R.string.budget_next_month)
+        compose.waitForText(words(R.string.budget_no_entries, "January 2027"))
+    }
+
+    @Test
+    fun inTheLastMonthNextMonthIsOff() {
+        // The phone's clock is in the last month Budget keeps.
+        testApp.test.clock.nowMillis = LocalDateTime.of(2100, 12, 31, 9, 30).toInstant(ZoneOffset.UTC).toEpochMilli()
+        start(ready = words(R.string.budget_month_empty_title, "December 2100"))
+
+        compose.onNode(hasContentDescription(words(R.string.budget_next_month)) and hasClickAction()).assertIsNotEnabled()
+        compose.tap(R.string.budget_previous_month)
+        compose.waitFor(hasText("November 2100") and isHeading())
+    }
+
+    // Month.
+
+    @Test
+    fun anEntryAddedFromMonthShowsOnItsCardAndUnderNoCategory() {
+        start()
+        compose.tap(R.string.budget_add_entry)
+        compose.waitForText(words(R.string.budget_new_entry))
+
+        compose.field(words(R.string.budget_amount)).assertIsFocused()
+        compose.onNode(hasText(words(R.string.budget_spending)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).assertIsSelected()
+        compose.onNode(readsAs("${words(R.string.budget_currency)}, ${format.currencyRow("GEL")}")).assertExists()
+        compose.onNode(readsAs("${words(R.string.budget_category)}, ${words(R.string.budget_no_category)}")).assertExists()
+        compose.onNode(readsAs("${words(R.string.budget_date)}, ${format.formDate(TODAY)}")).assertExists()
+        // No Delete and no Add again for a new entry.
+        assertNoText(words(R.string.budget_delete))
+        assertNoText(words(R.string.budget_add_again))
+        compose.field(words(R.string.budget_amount)).performTextInput("12.50")
+        compose.field(words(R.string.budget_note)).performTextInput("Lunch")
+        compose.tap(R.string.budget_save)
+
+        compose.waitForText(words(R.string.budget_entry_added))
+        val card = format.cardSpoken(CurrencyCard("GEL", BigInteger.valueOf(1250), BigInteger.ZERO))
+        compose.waitFor(readsAs(card))
+        compose.onNode(hasText(words(R.string.budget_spending)) and isHeading()).assertExists()
+        compose.row("${words(R.string.budget_no_category)}, ").assert(hasText("12.50 GEL"))
+        val stored = storedEntries().single()
+        assertEquals(Money(1250, "GEL"), stored.money)
+        assertEquals(Kind.SPENDING, stored.kind)
+        assertEquals(NO_CATEGORY, stored.categoryId)
+        assertEquals(TODAY, stored.day)
+        assertEquals("Lunch", stored.note)
+    }
+
+    @Test
+    fun aWrongAmountSaysWhyUnderTheFieldAndNothingIsWritten() {
+        start()
+        compose.tap(R.string.budget_add_entry)
+        compose.tap(R.string.budget_save)
+
+        compose.waitFor(hasError(words(R.string.budget_amount_empty)))
+        compose.field(words(R.string.budget_amount)).performTextInput("12.505")
+        compose.waitFor(hasError("GEL has 2 decimal places."))
+        compose.field(words(R.string.budget_amount)).performTextReplacement("0")
+        compose.waitFor(hasError(words(R.string.budget_amount_zero)))
+        assertTrue(storedEntries().isEmpty())
+    }
+
+    @Test
+    fun aRowAgainstALimitIsOneItemAndItsBarIsNone() {
+        val food = seed {
+            val food = newCategory("Food")
+            setLimit(food.id, DECEMBER, Money(50_000, "GEL"))
+            newEntry(32_050, food, note = "Lunch")
+            food
+        }
+        start(ready = "Food")
+
+        val line = "320.50 of 500.00 GEL · 179.50 left"
+        compose.row("Food, ").assert(hasText(line))
+        compose.row("Food, ").assert(hasContentDescription(format.lineSpoken("Food", lineOf(32_050, 50_000), Kind.SPENDING)))
+        assertTrue(compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).fetchSemanticsNodes().isEmpty())
+        assertEquals(food.id, storedCategories().single().id)
+    }
+
+    @Test
+    fun aSectionWithNoRowIsLeftOut() {
+        seed { newCategory("Salary", Kind.INCOME) }
+        start(ready = "Salary")
+
+        compose.onNode(hasText(words(R.string.budget_income)) and isHeading()).assertExists()
+        compose.row("Salary, ").assert(hasContentDescription("Salary, ${words(R.string.budget_nothing_received_spoken)}"))
+        assertNoText(words(R.string.budget_spending))
+    }
+
+    @Test
+    fun aCategoryOpensInPlaceWithItsLimitAndEntriesAndBackGoesToMonth() {
+        val lunch = seed {
+            val food = newCategory("Food")
+            setLimit(food.id, DECEMBER, Money(50_000, "GEL"))
+            newEntry(32_050, food, note = "Lunch")
+        }
+        start(ready = "Food")
+        compose.tap(rowMatcher("Food, "))
+
+        compose.waitFor(hasContentDescription(words(DesignR.string.shk_back)) and hasClickAction())
+        compose.onNode(hasText("Food") and isHeading()).assertExists()
+        compose.row("${words(R.string.budget_limit)}, ").assert(hasText("500.00 GEL a month\nFrom December 2026"))
+        val spoken = format.entrySpoken(format.longDay(TODAY, TODAY.year), lunch)
+        compose.onNode(readsAs(spoken))
+            .assert(hasText(format.shortDay(TODAY, TODAY.year)))
+            .assert(hasText("Lunch"))
+            .assert(hasEditAction)
+        pressBack()
+
+        compose.waitFor(hasText(words(R.string.budget_spending)) and isHeading())
+        assertNoText(words(R.string.budget_limit))
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun fromEightHundredFortyDpTheCategoryOpensBesideMonth() {
+        seed { newCategory("Food") }
+        start(ready = "Food")
+
+        compose.onNodeWithText(words(R.string.budget_choose_category)).assertExists()
+        compose.tap(rowMatcher("Food, "))
+
+        compose.waitForText(words(R.string.budget_no_entries, "December 2026"))
+        compose.row("Food, ").assertIsSelected()
+        // The list is beside it: no Back.
+        assertTrue(compose.onAllNodes(hasContentDescription(words(DesignR.string.shk_back))).fetchSemanticsNodes().isEmpty())
+        compose.onNode(hasText(words(R.string.budget_month_empty_title, "December 2026"))).assertDoesNotExist()
+    }
+
+    @Test
+    fun theLimitDialogSetsALimitFromTheShownMonth() {
+        seed {
+            val food = newCategory("Food")
+            newEntry(32_050, food)
+        }
+        start(ready = "Food")
+        compose.tap(rowMatcher("Food, "))
+        compose.tap(rowMatcher("${words(R.string.budget_limit)}, ${words(R.string.budget_no_limit)}"))
+
+        compose.waitForText(words(R.string.budget_limit_for, "Food"))
+        compose.onNodeWithText(words(R.string.budget_limit_counts_from, "December 2026")).assertExists()
+        // No limit counts yet, so there is none to take away.
+        assertTrue(compose.onAllNodes(inDialog(hasText(words(R.string.budget_no_limit)) and hasClickAction())).fetchSemanticsNodes().isEmpty())
+        compose.field(words(R.string.budget_amount)).assertIsFocused()
+        compose.field(words(R.string.budget_amount)).performTextInput("500")
+        compose.tap(R.string.budget_save)
+
+        compose.waitForText("500.00 GEL a month\nFrom December 2026")
+        pressBack()
+        compose.waitForText("320.50 of 500.00 GEL · 179.50 left")
+    }
+
+    @Test
+    fun inAPastMonthTheRowLimitOpensNothing() {
+        val november = Months.of(YearMonth.of(2026, 11))
+        seed {
+            val food = newCategory("Food")
+            setLimit(food.id, november, Money(50_000, "GEL"))
+        }
+        start(ready = "Food")
+        compose.tap(R.string.budget_previous_month)
+        compose.waitFor(hasText("November 2026") and isHeading())
+        compose.tap(rowMatcher("Food, "))
+
+        compose.waitForText(words(R.string.budget_past_months), substring = true)
+        val limit = compose.onNode(hasText(words(R.string.budget_limit)) and hasText(words(R.string.budget_past_months), substring = true))
+        assertFalse(limit.fetchSemanticsNode().config.contains(SemanticsActions.OnClick))
+    }
+
+    @Test
+    fun deleteCategoryAsksWithTheCountOfItsEntriesAndUndoBringsItBack() {
+        seed {
+            val food = newCategory("Food")
+            newEntry(1_250, food)
+            newEntry(2_000, food, day = TODAY.minusMonths(1))
+        }
+        start(ready = "Food")
+        compose.tap(rowMatcher("Food, "))
+        openMenu()
+        compose.tap(R.string.budget_delete_category)
+
+        compose.waitForText(words(R.string.budget_delete_category_question, "Food"))
+        compose.onNodeWithText("Its 2 entries stay, under No category.").assertExists()
+        compose.tap(R.string.budget_delete)
+
+        compose.waitForText(words(R.string.budget_category_deleted))
+        compose.waitFor(hasText(words(R.string.budget_spending)) and isHeading())
+        assertTrue(storedCategories().isEmpty())
+        // Its entries are not changed.
+        assertEquals(1, storedEntries().size)
+        compose.tap(R.string.budget_undo)
+
+        compose.waitFor(rowMatcher("Food, "))
+        assertEquals(listOf("Food"), storedCategories().map { it.name })
+    }
+
+    @Test
+    fun noCategoryHasNoMenu() {
+        seed { newEntry(1_250) }
+        start(ready = words(R.string.budget_no_category))
+        compose.tap(rowMatcher("${words(R.string.budget_no_category)}, "))
+
+        compose.waitFor(hasText(words(R.string.budget_no_category)) and isHeading())
+        assertTrue(compose.onAllNodes(hasContentDescription(words(DesignR.string.shk_more_options))).fetchSemanticsNodes().isEmpty())
+        // No category has no limit.
+        assertNoText(words(R.string.budget_limit))
+    }
+
+    // The category dialog.
+
+    @Test
+    fun aNewCategoryFromMonthHasItsKindToChoose() {
+        start()
+        openMenu()
+        compose.tap(R.string.budget_new_category)
+
+        compose.field(words(R.string.budget_name)).assertIsFocused()
+        compose.field(words(R.string.budget_name)).performTextInput("Salary")
+        compose.tap(R.string.budget_income)
+        compose.tap(R.string.budget_save)
+
+        compose.waitFor(rowMatcher("Salary, "))
+        compose.onNode(hasText(words(R.string.budget_income)) and isHeading()).assertExists()
+        assertEquals(Kind.INCOME, storedCategories().single().kind)
+    }
+
+    @Test
+    fun aNameTooLongSaysSoUnderTheField() {
+        start()
+        openMenu()
+        compose.tap(R.string.budget_new_category)
+        compose.field(words(R.string.budget_name)).performTextInput("x".repeat(41))
+        compose.tap(R.string.budget_save)
+
+        compose.waitFor(hasError("A name has at most 40 characters."))
+        assertTrue(storedCategories().isEmpty())
+    }
+
+    // The entry form.
+
+    @Test
+    fun newCategoryFromTheFormIsOfTheEntrysKindAndIsChosen() {
+        start()
+        compose.tap(R.string.budget_add_entry)
+        compose.tap(readsAs("${words(R.string.budget_category)}, ${words(R.string.budget_no_category)}"))
+
+        compose.waitFor(hasText(words(R.string.budget_no_category)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
+        compose.onNode(hasText(words(R.string.budget_no_category)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)).assertIsSelected()
+        compose.tap(R.string.budget_new_category)
+        compose.field(words(R.string.budget_name)).performTextInput("Food")
+        // The Save of the dialog, the one beside the field Name, over the form's.
+        compose.tap(hasText(words(R.string.budget_save)) and hasAnyAncestor(hasAnyDescendant(field(words(R.string.budget_name)))))
+
+        compose.waitFor(readsAs("${words(R.string.budget_category)}, Food"))
+        assertEquals(Kind.SPENDING, storedCategories().single().kind)
+    }
+
+    @Test
+    fun theCurrencyDialogSearchesByCodeOrNameAndChoosesOne() {
+        start()
+        compose.tap(R.string.budget_add_entry)
+        compose.tap(rowMatcher("${words(R.string.budget_currency)}, "))
+
+        compose.waitFor(hasText(words(R.string.budget_in_use)) and isHeading())
+        compose.onNode(hasText(words(R.string.budget_all_currencies)) and isHeading()).assertExists()
+        compose.field(words(R.string.budget_search_currencies)).performTextInput("zzz")
+        compose.waitForText(words(R.string.budget_no_currency_matches))
+        compose.onNodeWithText(words(R.string.budget_no_currency_matches))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        compose.field(words(R.string.budget_search_currencies)).performTextReplacement("usd")
+        compose.tap(hasText(format.currencyRow("USD")))
+
+        compose.waitFor(readsAs("${words(R.string.budget_currency)}, ${format.currencyRow("USD")}"))
+        compose.field(words(R.string.budget_amount)).performTextInput("3")
+        compose.tap(R.string.budget_save)
+        compose.waitForText(words(R.string.budget_entry_added))
+        assertEquals(Money(300, "USD"), storedEntries().single().money)
+    }
+
+    /**
+     * An amount, a note, a category's name and a search are the user's
+     * own: the keyboard is asked not to learn them, and may still suggest
+     * (spec, "The entry form", points 2 and 6, "The category dialog",
+     * point 1, "The limit dialog", point 1, and "The currency dialog",
+     * point 1). The form is a sheet and each dialog a window of its own.
+     */
+    @Test
+    fun theKeyboardIsAskedNotToLearnWhatIsTyped() {
+        seed { setLimit(newCategory("Food").id, DECEMBER, Money(50_000, "GEL")) }
+        start(ready = "Food")
+        compose.tap(R.string.budget_add_entry)
+        compose.field(words(R.string.budget_amount)).assertIsFocused()
+        assertTheKeyboardDoesNotLearn("the amount of an entry")
+        focus(words(R.string.budget_note))
+        assertTheKeyboardDoesNotLearn("the note")
+
+        // Each dialog's Cancel is the one beside its field, over the form's.
+        compose.tap(rowMatcher("${words(R.string.budget_currency)}, "))
+        focus(words(R.string.budget_search_currencies))
+        assertTheKeyboardDoesNotLearn("the search of currencies")
+        compose.tap(hasText(words(R.string.budget_cancel)) and hasAnyAncestor(hasAnyDescendant(field(words(R.string.budget_search_currencies)))))
+        compose.waitForGone(field(words(R.string.budget_search_currencies)))
+
+        compose.tap(rowMatcher("${words(R.string.budget_category)}, "))
+        compose.tap(R.string.budget_new_category)
+        compose.field(words(R.string.budget_name)).assertIsFocused()
+        assertTheKeyboardDoesNotLearn("a category's name")
+        compose.tap(hasText(words(R.string.budget_cancel)) and hasAnyAncestor(hasAnyDescendant(field(words(R.string.budget_name)))))
+        compose.waitForGone(field(words(R.string.budget_name)))
+        compose.tap(R.string.budget_cancel)
+        compose.waitForGone(hasText(words(R.string.budget_new_entry)))
+
+        compose.tap(rowMatcher("Food, "))
+        compose.tap(rowMatcher("${words(R.string.budget_limit)}, "))
+        compose.waitForText(words(R.string.budget_limit_for, "Food"))
+        compose.field(words(R.string.budget_amount)).assertIsFocused()
+        assertTheKeyboardDoesNotLearn("the amount of a limit")
+    }
+
+    @Test
+    fun anEntryOpensFromEntriesAndDeleteHasUndo() {
+        val lunch = seed { newEntry(1_250, newCategory("Food"), note = "Lunch") }
+        start(ready = "Food")
+        destination(R.string.budget_entries)
+
+        compose.waitFor(hasText(format.longDay(TODAY, TODAY.year)) and isHeading())
+        compose.onNode(readsAs(format.entrySpoken("Food", lunch))).assert(hasEditAction).assert(hasText("12.50 GEL"))
+        compose.tap(readsAs(format.entrySpoken("Food", lunch)))
+
+        compose.waitForText(words(R.string.budget_edit_entry))
+        compose.onNode(hasText("12.50") and IS_EDITABLE).assertExists()
+        compose.onNodeWithText(words(R.string.budget_add_again)).assertExists()
+        compose.tap(R.string.budget_delete)
+
+        compose.waitForText(words(R.string.budget_entry_deleted))
+        assertTrue(storedEntries().isEmpty())
+        compose.tap(R.string.budget_undo)
+        compose.waitFor(readsAs(format.entrySpoken("Food", lunch)))
+        assertEquals(listOf(lunch.id), storedEntries().map { it.id })
+    }
+
+    @Test
+    fun incomeShowsWithAPlusAndIsReadAsReceived() {
+        val salary = seed { newEntry(300_000, newCategory("Salary", Kind.INCOME)) }
+        start(ready = "Salary")
+        destination(R.string.budget_entries)
+
+        compose.waitFor(readsAs(format.entrySpoken("Salary", salary)))
+        compose.onNode(readsAs(format.entrySpoken("Salary", salary))).assert(hasText("+3,000.00 GEL"))
+        assertTrue(format.entrySpoken("Salary", salary).contains(words(R.string.budget_received_spoken, "")))
+    }
+
+    @Test
+    fun backFromEntriesAndSettingsGoesToMonth() {
+        start()
+        destination(R.string.budget_entries)
+        compose.waitForText(words(R.string.budget_no_entries, "December 2026"))
+        pressBack()
+        compose.waitForText(words(R.string.budget_month_empty_body))
+
+        destination(R.string.budget_settings)
+        compose.waitForText(words(R.string.budget_section_money))
+        pressBack()
+        compose.waitForText(words(R.string.budget_month_empty_body))
+        scenario.onActivity { assertFalse(it.onBackPressedDispatcher.hasEnabledCallbacks()) }
+    }
+
+    // Settings.
+
+    @Test
+    fun settingsShowsTheCurrencyAndChoosingOneWritesIt() {
+        start()
+        destination(R.string.budget_settings)
+
+        val row = "${words(R.string.budget_currency)}, ${format.currencyRow("GEL")}, ${words(R.string.budget_currency_help)}"
+        compose.waitFor(readsAs(row))
+        compose.onNode(hasText(words(R.string.budget_version))).assertExists()
+        compose.tap(readsAs(row))
+        compose.field(words(R.string.budget_search_currencies)).performTextInput("eur")
+        compose.tap(hasText(format.currencyRow("EUR")))
+
+        compose.waitFor(readsAs("${words(R.string.budget_currency)}, ${format.currencyRow("EUR")}, ${words(R.string.budget_currency_help)}"))
+        assertEquals("EUR", storedCurrency())
+    }
+
+    @Test
+    fun aCurrencyTheDatabaseRefusesSaysSo() {
+        start()
+        destination(R.string.budget_settings)
+        refuseWritesTo("settings")
+        compose.tap(rowMatcher("${words(R.string.budget_currency)}, "))
+        compose.field(words(R.string.budget_search_currencies)).performTextInput("eur")
+        compose.tap(hasText(format.currencyRow("EUR")))
+
+        compose.waitForText(words(R.string.budget_currency_not_saved))
+        assertEquals("GEL", storedCurrency())
+    }
+
+    private fun lineOf(spent: Long, limit: Long) = CategoryLine.AgainstLimit(
+        spent = BigInteger.valueOf(spent),
+        limit = Money(limit, "GEL"),
+        left = BigInteger.valueOf(limit - spent),
+        over = null,
+        progress = Progress.of(BigInteger.valueOf(spent), limit),
+        also = emptyList(),
+    )
+
+    /** The text field labelled [label]. */
+    private fun ComposeTestRule.field(label: String): SemanticsNodeInteraction = onNode(app.shkriuss.budget.field(label))
+
+    /** Taps the destination [label] in the navigation. */
+    private fun destination(label: Int) = compose.tap(
+        hasText(words(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and !isHeading(),
+    )
+
+    private fun openMenu() = compose.tap(hasContentDescription(words(DesignR.string.shk_more_options)))
+
+    /** Gives the focus to the text field labelled [label], as a tap on it does. */
+    private fun focus(label: String) {
+        compose.field(label).performSemanticsAction(SemanticsActions.RequestFocus)
+        compose.field(label).assertIsFocused()
+    }
+
+    /** The field that has the focus asks the keyboard not to learn what is typed, and still lets it suggest. A copy of Tasks'. */
+    private fun assertTheKeyboardDoesNotLearn(what: String) {
+        compose.waitForIdle()
+        val info = EditorInfo()
+        compose.runOnUiThread { checkNotNull(rootViews().firstNotNullOfOrNull(::textEditor)) { "no field has the focus" }.onCreateInputConnection(info) }
+        assertTrue("$what: no learning", info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
+        assertEquals("$what: suggestions stay", 0, info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+    }
+
+    /**
+     * The root view of every window of the app: the screen's, and those of
+     * a sheet or a dialog. Android keeps them in `WindowManagerGlobal`,
+     * which it does not show to apps, so the test reads it by reflection.
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun rootViews(): List<View> {
+        val global = Class.forName("android.view.WindowManagerGlobal")
+        val instance = global.getMethod("getInstance").invoke(null)
+        val views = global.getDeclaredField("mViews").apply { isAccessible = true }.get(instance) as List<View>
+        return views.toList()
+    }
+
+    /** The view that takes the keyboard's input: a Compose view, once one of its fields has the focus. */
+    private fun textEditor(view: View): View? {
+        if (view.onCheckIsTextEditor()) return view
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) textEditor(view.getChildAt(index))?.let { return it }
+        }
+        return null
+    }
+
+    /** Nothing shows [text]. */
+    private fun assertNoText(text: String) {
+        compose.waitForIdle()
+        assertTrue("$text shows", compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty())
+    }
+
+    /** What [matcher] finds in a dialog's window. */
+    private fun inDialog(matcher: SemanticsMatcher) = matcher and hasAnyAncestor(isDialog())
+
+    private fun pressBack() {
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    /** A row whose tap, as TalkBack offers it, is "Edit". */
+    private val hasEditAction = SemanticsMatcher("has the action Edit") {
+        it.config.getOrNull(SemanticsActions.OnClick)?.label == words(R.string.budget_edit)
+    }
+}
+
+/** A phone, close to the Pixel 9 Pro, as in the screenshots. */
+private const val PHONE = "w411dp-h914dp-normal-long-notround-port-420dpi"
+
+/** An expanded window, from 840dp: the Pixel Tablet. */
+private const val TABLET = "w1280dp-h800dp-xlarge-long-notround-land-xhdpi"

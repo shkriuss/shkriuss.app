@@ -159,6 +159,19 @@ class MoneyTest {
     }
 
     @Test
+    fun talkBackReadsAnAmountWithTheCurrencysFullNameInItsDecimalPlaces() {
+        assertEquals("1,240.50 Georgian laris", MoneyFormat.spoken(BigInteger.valueOf(124_050), "GEL", Locale.US).lowercaseName())
+        // In English a number with decimals shown takes the plural.
+        assertEquals("1.00 Georgian laris", MoneyFormat.spoken(BigInteger.valueOf(100), "GEL", Locale.US).lowercaseName())
+        assertEquals("1 Paraguayan guarani", MoneyFormat.spoken(BigInteger.ONE, "PYG", Locale.US).lowercaseName())
+        assertEquals("12,500 Japanese yen", MoneyFormat.spoken(BigInteger.valueOf(12_500), "JPY", Locale.US).lowercaseName())
+        // Budget's decimal places, not Android's.
+        assertEquals("1.250 Iraqi dinars", MoneyFormat.spoken(BigInteger.valueOf(1250), "IQD", Locale.US).lowercaseName())
+        val total = BigInteger.valueOf(BudgetLimits.MOST_AMOUNT_MINOR).multiply(BigInteger.valueOf(100_000))
+        assertTrue(MoneyFormat.spoken(total, "GEL", Locale.US).startsWith("999,999,999,999,000.00 "))
+    }
+
+    @Test
     fun aNameComesFromAndroidInThePhonesLanguageOrTheCodeStandsInItsPlace() {
         assertEquals("Georgian Lari".lowercase(), CurrencyNames.nameOf("GEL", Locale.ENGLISH)?.lowercase())
         assertNull(CurrencyNames.nameOf("ZZZ", Locale.ENGLISH))
@@ -176,6 +189,9 @@ class MoneyTest {
     }
 
     private fun read(typed: String, currency: String = "GEL"): TypedAmount = AmountText.read(typed, currency, ENGLISH_MARKS)
+
+    /** This text with the currency's name in lower case after the number, as Android's data may give "Georgian Laris". */
+    private fun String.lowercaseName(): String = substringBefore(' ') + " " + substringAfter(' ').let { it.first() + it.drop(1).lowercase() }
 
     private fun assertThrowsIllegalArgument(action: () -> Unit) {
         try {

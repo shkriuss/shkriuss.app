@@ -768,10 +768,10 @@ the Android Keystore holds.
 
 ## Budget (`app.shkriuss.budget`)
 
-Budget is in development. Its data and its rules are in place, but its
-screens are not: it shows one line, behind the app lock, and nothing
-can be typed into it yet. It makes no backup, does not sync and shows
-no notification. When it starts, it wipes what is still deleted.
+Budget is in development. Its screens are in place: entries,
+categories, monthly limits and the settings currency are typed and kept
+on the phone. It makes no backup, does not sync and shows no
+notification. When it starts, it wipes what is still deleted.
 
 ### On the phone
 
@@ -803,8 +803,23 @@ Android Keystore holds.
   of `budget.db` and of its write-ahead file, under Android's
   file-based encryption.
 
-Android also keeps a picture of Budget's screen in the recent apps, as
-for Water.
+Android also keeps some things for Budget, outside Budget's folders:
+
+- A picture of Budget's screen in the recent apps, which can show
+  amounts, the names of categories and notes. While the app lock is
+  on, or "Hide in recent apps and block screenshots" is on, the picture
+  is blank. Budget has no screen that turns either on yet.
+- The saved state of Budget's screen while it waits in the background:
+  the place that is open, the dialog of the form that is open, with the
+  day in an open date picker, and how far each list is scrolled. Never
+  an amount, a name, a note or a search: the shown month, the open
+  category, the form and the dialogs live only while Budget runs.
+
+The keyboard app sees what is typed into an amount, a note, the name
+of a category or a search of currencies, as in any app. Budget asks it
+not to learn them, so that it keeps no words of them in its own
+dictionary (`IME_FLAG_NO_PERSONALIZED_LEARNING`). A keyboard can ignore
+the request ([threat-model.md](threat-model.md#out-of-scope), point 3).
 
 ### What leaves the phone, and how
 

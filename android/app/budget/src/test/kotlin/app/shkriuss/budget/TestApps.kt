@@ -2,6 +2,7 @@ package app.shkriuss.budget
 
 import android.app.Application
 import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.testing.AppLockOnForTests
 import app.shkriuss.core.testing.LockedAppForTests
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
@@ -45,6 +46,15 @@ interface BudgetTestApp : BudgetHost {
  * lock: locked from the start, with what `BudgetApp` hands to the screens.
  */
 class LockedBudgetApp : LockedAppForTests(BUDGET), BudgetTestApp {
+    override val test: TestBudget by lazy { TestBudget(this) }
+}
+
+/**
+ * Budget's app class for the check that every sheet, dialog and menu is
+ * behind the app lock: the app lock is on and the app is open, so a test
+ * can open a sheet or a dialog, then lock the app.
+ */
+class AppLockOnBudgetApp : AppLockOnForTests(BUDGET), BudgetTestApp {
     override val test: TestBudget by lazy { TestBudget(this) }
 }
 

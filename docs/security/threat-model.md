@@ -14,8 +14,9 @@ does not. It ends with the OWASP MASVS controls and every open question.
 - What exists today: Catalog, Water, Reminders, Tasks, Notes, Budget,
   and the core modules ([modules.md](../architecture/modules.md)).
   Water is the first data app, Reminders the second, Tasks the third,
-  Notes the fourth and Budget the fifth. Budget has its data and logic,
-  not yet its screens, its backup or sync. The sync server is built, in `backend/`, and so is what each
+  Notes the fourth and Budget the fifth. Budget has its data and logic
+  and its screens, not yet its backup, the screens of its recovery key
+  and app lock, or sync. The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
   and released. Water, Reminders, Tasks and Notes sync, each

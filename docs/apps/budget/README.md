@@ -18,10 +18,10 @@ Decisions:
 
 Code:
 
-- `android/feature/budget`: the data and logic. Backup and restore,
-  sync and the screens come next.
-- `android/app/budget`: the app. Until the screens come, it shows one
-  line.
+- `android/feature/budget`: the data and logic, and the screens.
+  Backup and restore, the recovery key, the app lock and sync come
+  next.
+- `android/app/budget`: the app.
 - What changed: [CHANGELOG.md](../../../android/app/budget/CHANGELOG.md).
 - How the modules fit together:
   [modules.md](../../architecture/modules.md).

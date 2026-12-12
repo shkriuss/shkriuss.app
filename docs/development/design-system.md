@@ -752,6 +752,19 @@ Type page.
    840 dp, and the rows of the list are cut at two lines and show the
    match of a search in bold.
 
+### Optional parts for Budget's screens
+
+Budget's screens use one part of the list item and one of the top bar
+([Budget's specification](../apps/budget/spec.md#changes-to-shared-modules)).
+Each part's default leaves every other use as it is. Each has a sample
+in the Catalog: the progress bar on the Lists page, the announced title
+on the Top bars page.
+
+| Component | Part | What it does |
+|---|---|---|
+| `ShkListItem` | `progress` | A bar under the text of the row, from 0 to 1, such as a category's spending against its limit: drawn as a `ShkProgressBar` is, 8 dp tall with 8 dp above it, as wide as the text, full past 1 and dimmed with the row. TalkBack still reads the row as one item, its text only: the bar is neither an item nor a progress bar. Say in the text how far it is. |
+| `ShkTopBar` | `announceTitle` | The title is a polite live region as well as a heading, so TalkBack announces a new title when it changes, such as the month after **Next month**. Use it only for a title that changes on the screen. |
+
 ### Optional part for the user's own text
 
 Reminders' title field, and Tasks' title and list name fields, use one
@@ -778,12 +791,14 @@ screen, so the Catalog has no sample.
 | Refusing a time (`refuse` gives words) | Time picker: it stays open and shows the words under the fields. |
 | Keeping the dialog open (`closesDialog = false`) | A button of a dialog: a tap only calls it. |
 | With an icon at the end (`trailingIcon` given) | List item. |
+| With a bar under the text (`progress` given) | List item. Past 1 the bar shows full. |
 | Collapsed (`expanded = false`) | Extended floating action button. |
 | Tappable (`onClick` given) | Card, list item. A card that can be tapped has no disabled state: when it cannot be opened, leave out `onClick` (owner decision). |
 | With supporting or trailing text, with an icon | List item. |
 | Announced (`announce = true`) | Empty state, when it answers something the user just did. Loading and error states are always announced. See [TalkBack](#talkback). |
 | With a button (`action` given) | Empty state, error state. `action` is a `ShkStateAction`: the words on the button and what a tap does, together, so a state cannot show a button that does nothing (owner decision). |
 | With Back (`onBack` given), with actions (`actions` given) | Top bar. Each action is a `ShkTopBarAction`: its icon, its label and what a tap does. An action can be turned off (`enabled = false`). |
+| Announcing its title (`announceTitle = true`) | Top bar. |
 | Selected (`selectedIndex`) | One destination of the navigation. A destination has no disabled state: leave out a place that is not there. |
 | Bar or rail (`windowWidth`) | Navigation. It follows the window; the Catalog passes `windowWidth` to show both. |
 | One pane or two (`windowWidth`), detail open (`detailOpen = true`) | List and detail. It follows the window; the Catalog passes `windowWidth` to show both. |
@@ -1287,6 +1302,13 @@ as it is.
 scale 1.0 and 2.0: it comes before the text, is at least 40 dp, and
 grows with the text; TalkBack reads the row as one item, its text only.
 
+`ShkListItemProgressTest` checks the bar of a list item at font scale
+1.0 and 2.0: TalkBack reads the row as one item, its text only, and no
+part of it is a progress bar; the bar takes 16 dp under the text and
+nothing else moves; it is drawn as wide as the text, filled in
+proportion from the start, and full past the end. The row is drawn in
+software and checked pixel by pixel.
+
 `ShkWindowWidthTest` checks that window widths split at 600 and 840 dp,
 and that `ShkWindowWidth.current` follows the window: compact on the
 screenshot phone, medium on the tablet held upright, expanded on the
@@ -1306,6 +1328,8 @@ tablet held sideways.
 4. In a window of 320 by 480 dp, a title of 255 wide letters takes at
    most two fifths of the window's height and can scroll, and Back stays
    on the screen.
+5. Only a title with `announceTitle` is a polite live region, and it
+   is still a heading.
 
 `ShkNavigationScaffoldTest` checks the navigation at font scale 1.0 and
 2.0, in a space the size of the screenshot phone:
@@ -1400,8 +1424,9 @@ and shows its error past 20 characters, the slider moves and says its
 new value, and the progress bar fills and empties and says its value in
 words. On Cards, exactly one card, the selected sample, is read as
 selected. On Lists, exactly one list item, the selected sample, is
-read as selected, and the two rows with a tick box say "Not ticked" and
-"Ticked" and offer "Tick" and "Clear the tick". A tick box is checked as
+read as selected, the two rows with a tick box say "Not ticked" and
+"Ticked" and offer "Tick" and "Clear the tick", and the row with a
+progress bar is one item with no progress bar in it. A tick box is checked as
 part of its row: its touch target is inside its row's and in no other.
 A text editor has no label: what TalkBack reads for it is its hint
 while it is empty, then its text. On Navigation, a tap selects a destination and shows
