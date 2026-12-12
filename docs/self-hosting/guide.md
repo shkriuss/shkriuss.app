@@ -589,7 +589,8 @@ someone else took your server.
    ([Deploy your server](#deploy-your-server), steps 3 to 8), with a
    new token. In the environment, replace the token and the database's
    ID. In another account, also replace the account ID
-   ([The environment](#7-the-environment)). In shkriuss.app itself,
+   ([The environment](#7-the-environment)), and first note the old
+   database's ID: step 8 checks it. In shkriuss.app itself,
    that account ID is also the hub site's, so there the new server
    stays in the same account.
 5. On one phone, tap **Join another server**, or **Join a server**, and
@@ -614,10 +615,12 @@ someone else took your server.
 2. In the Cloudflare dashboard, open **Workers & Pages**, then
    `shkriuss-sync`, **Settings**, and delete the Worker.
 3. Open **Storage & databases**, **D1 SQL database**, `shkriuss-sync`.
-   Check that its ID is the value of `SYNC_D1_DATABASE_ID` in the
-   `cloudflare` environment on GitHub. If it is not, the server used the
-   database of that ID, and your items are there. Then open
-   **Settings**, and delete the database. This removes the locked
+   Check that its ID is the one the server used: the value of
+   `SYNC_D1_DATABASE_ID` in the `cloudflare` environment on GitHub, or,
+   for the old server after a move to another account, the ID you noted
+   ([Move to another server](#move-to-another-server), step 4). If it
+   is another ID, the server's items are in the database of that ID.
+   Then open **Settings**, and delete the database. This removes the locked
    items. For 7 days, whoever controls your Cloudflare account can
    still restore the database.
 4. Open **R2 object storage**, then the bucket `shkriuss-sync`,
