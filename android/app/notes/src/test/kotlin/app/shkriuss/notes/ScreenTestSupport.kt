@@ -13,6 +13,7 @@ import android.provider.Settings
 import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
@@ -278,14 +279,41 @@ fun ComposeTestRule.theOpenedScreenCloses(scenario: ActivityScenario<NotesActivi
 
 /**
  * Waits until Settings shows all of its sections. Backup and Security come
- * once the keys were read, on a thread Compose does not wait for, so a
- * screenshot waits for them: otherwise it could be taken without them.
+ * once the keys were read, and the line of Files once the files were
+ * counted, on threads Compose does not wait for, so a screenshot waits for
+ * them: otherwise it could be taken without them.
  */
 fun ComposeTestRule.waitForSettings() {
     waitForText(words(app.shkriuss.feature.notes.R.string.notes_version))
     waitForText(words(app.shkriuss.feature.notes.R.string.notes_make_backup))
     // The section Sync shows once it was read, which asks the Sync app.
     waitForText(words(app.shkriuss.core.sync.R.string.appsync_switch))
+    waitFor(isTheFilesLine())
+}
+
+/**
+ * The line of the section Files once the files were counted: how many and
+ * how large, No files, or the error state. Until then the section has no line.
+ * It does not tell a count from before the test's files came: a test that adds
+ * files after the start waits for their count too.
+ */
+private fun isTheFilesLine(): SemanticsMatcher {
+    val gap = "\u0000"
+    val resources = ApplicationProvider.getApplicationContext<Application>().resources
+    // The count's own words, as in "1 file" and "2 files", so that no other line of Settings matches.
+    // 1 and 2 give English's two forms, "one" and "other".
+    val count = listOf(1, 2).joinToString("|", prefix = "(?:", postfix = ")") { quantity ->
+        resources.getQuantityString(app.shkriuss.feature.notes.R.plurals.notes_file_count, quantity, gap)
+            .split(gap).joinToString(".+") { Regex.escape(it) }
+    }
+    val line = words(app.shkriuss.feature.notes.R.string.notes_files_line, gap, gap, gap).split(gap)
+    val counted = Regex(Regex.escape(line.first()) + count + line.drop(1).joinToString(".+") { Regex.escape(it) })
+    val isCounted = SemanticsMatcher("the count of the files") { node ->
+        node.config.getOrNull(SemanticsProperties.Text).orEmpty().any { counted.matches(it.text) }
+    }
+    return isCounted or
+        hasText(words(app.shkriuss.feature.notes.R.string.notes_no_files)) or
+        hasText(words(app.shkriuss.feature.notes.R.string.notes_could_not_open))
 }
 
 /** The backup file of the tests, as Notes suggests its name on the day of [THE_TIME]. */

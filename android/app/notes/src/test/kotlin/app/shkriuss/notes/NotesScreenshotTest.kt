@@ -682,7 +682,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.addFiles(trip, BytesPick("ticket.png", "image/png", pngBytes()), BytesPick("plan.pdf", "application/pdf", ByteArray(PDF_BYTES)))
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
-        compose.waitForText("2 files", substring = true)
+        waitForFilesCounted(2)
         compose.captureWholeScreen("Settings", config)
     }
 
@@ -754,6 +754,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
         compose.waitForText(words(SyncR.string.appsync_files_wait))
+        // The plan's line, not one counted before the file came.
+        compose.waitForText(words(R.string.notes_files_line, oneFile(), "2.4 MB", "1 GB"))
         compose.captureWholeScreen("SettingsSyncFilesWait", config)
     }
 
@@ -835,6 +837,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         val backup = writeABackup()
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
+        waitForFilesCounted(1)
         pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
         // The streams are held, so the restore waits after it has read the whole file.
         val streams = testApp.test.services.repository.streams
@@ -858,6 +861,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         testApp.test.services.repository.store.stream(storedFiles().single { it.name == "plan.pdf" }.id).delete()
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
+        waitForFilesCounted(2)
         pick(R.string.notes_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
         compose.waitForText(words(R.string.notes_backup_written_title))
         captureWindows("BackupWritten")
@@ -872,6 +876,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         val backup = writeABackup()
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
+        waitForFilesCounted(2)
         pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
         compose.waitForText(words(R.string.notes_restore_question_title))
         captureWindows("RestoreQuestion")
@@ -903,6 +908,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         File(inTheWay, "other").writeBytes(ByteArray(1))
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
+        waitForFilesCounted(1)
         pick(R.string.notes_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
         compose.tap(R.string.notes_restore)
         compose.waitForText(words(R.string.notes_restored_title))
@@ -981,6 +987,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         giveTheAppARecoveryKey()
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
+        waitForFilesCounted(1)
         pick(R.string.notes_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
         compose.waitForText(words(R.string.notes_backup_files_moving_text))
         captureWindows("BackupFilesMoving")
@@ -1087,6 +1094,15 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("LicenceNotice", config)
     }
 
+    /**
+     * Waits until the section Files of Settings counts [count] files. The
+     * test added them after the start, when Settings counted none, and the
+     * new count comes on a thread Compose does not wait for.
+     */
+    private fun waitForFilesCounted(count: Int) {
+        compose.waitForText(fileCount(count), substring = true)
+    }
+
     /** Starts Notes, waits until the list shows [ready], and opens Settings, with all of its sections. */
     private fun openSettings(ready: String = words(R.string.notes_no_notes)) {
         start(ready)
@@ -1189,9 +1205,12 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
 }
 
 /** "1 file", as the row of a note with one file counts it. */
-private fun oneFile(): String =
+private fun oneFile(): String = fileCount(1)
+
+/** "2 files", as Notes counts [count] files. */
+private fun fileCount(count: Int): String =
     androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
-        .resources.getQuantityString(R.plurals.notes_file_count, 1, "1")
+        .resources.getQuantityString(R.plurals.notes_file_count, count, "$count")
 
 /** "A note has at most 100,000 characters." */
 private fun androidx.compose.ui.test.junit4.ComposeTestRule.textTooLong(): String =
