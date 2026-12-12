@@ -11,6 +11,8 @@
   its own currency, and that nothing is converted. Claude proposed the
   details in
   [pull request 201](https://github.com/shkriuss/shkriuss.app/pull/201).
+  In its review the owner chose, on 2026-12-12, that a new currency
+  raises the data version, over decimal places stored in each record.
 
 ## Context
 
@@ -31,6 +33,11 @@
   sync skips such a record as "newer" until the app is updated
   ([backup-format.md](../architecture/backup-format.md#the-data-version),
   [sync-protocol.md](../architecture/sync-protocol.md#records-that-are-skipped)).
+  Every record an app seals carries the app's data version, whatever
+  it holds
+  ([The sealed record](../architecture/sync-protocol.md#the-sealed-record)).
+- ISO 4217 adds currencies from time to time, about one a year: VED,
+  SLE, ZWG and XCG are recent ones.
 
 ## Decision
 
@@ -43,8 +50,10 @@
    precious metals, the units of the bond markets, XDR, XSU, XUA, XTS
    and XXX are left out. The app never takes decimal places from
    Android.
-4. A code is never taken out of the table. A change of the table, a new
-   code or new decimal places for a code, raises the app's data
+4. A code is never taken out of the table, and its decimal places never
+   change once the app ships it. If ISO 4217 changes them, the table
+   keeps the old number, so a stored amount always means what it meant.
+   Only a new code changes the table, and it raises the app's data
    version.
 5. No floating-point number holds an amount anywhere: in what was typed,
    a sum, a comparison or what a screen shows. A typed amount is read
@@ -68,11 +77,12 @@
   gives them. They differ from ISO 4217 for some codes, and an update
   of Android could change what stored amounts mean.
 - **Decimal places stored in each record.** A new code would then reach
-  an older app without a new data version. But every amount would carry
-  its places, every reader would have to check them against the table,
-  and a code whose places changed would hold two kinds of amount. A new
-  code is rare, and a new data version is the format's own way to
-  bring one.
+  an older app without a new data version, and sync would not wait for
+  it. But every amount, and the settings, would carry one more value,
+  every reader would check it against the table, and an older app would
+  need rules for a code it does not know. The owner chose the fixed
+  table and the new data version, which is the format's own way to
+  bring a change.
 - **Exchange rates or prices from a network.** The owner ruled out
   network price data, and data apps have no network.
 
@@ -84,8 +94,15 @@
   typing, with each decimal mark and each limit; sums past 64 bits; and
   showing in several languages.
 - A new currency in the table needs a new data version and a reader for
-  the older one. Until every phone has the new version, an older Budget
-  skips such a record and stops sending, as the protocol says.
+  the older one. Every record that the newer app seals carries the new
+  data version, not only the records in the new currency. So an older
+  app skips every record from that phone as "newer" and stops sending.
+  Sync between phones on the two versions waits until all are updated,
+  about once a year.
+- A code whose decimal places ISO 4217 changes keeps its old number in
+  the app. Amounts typed after the change still use it, so the app may
+  show more or fewer decimal places than ISO 4217 then gives. No stored
+  amount changes its meaning.
 - An amount is a fixed 8 bytes in a backup and in sync, so a sealed
   record's length gives nothing away about it.
 - Trades follows this record. Its specification says what it adds.

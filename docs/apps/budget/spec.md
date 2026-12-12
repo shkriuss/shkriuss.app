@@ -166,7 +166,11 @@ A bottom sheet at every width. "New entry" or "Edit entry":
    chosen. Choosing the other kind sets the category to No category if
    the category is of the old kind.
 2. **Amount**: one line, with the decimal keyboard, and the currency's
-   code after the text (`ShkTextField`'s `suffix`). The keyboard opens
+   code after the text (`ShkTextField`'s `suffix`). Empty for a new
+   entry. When editing, it holds the amount as it is typed: the digits
+   0 to 9, the phone's decimal mark and exactly the currency's decimal
+   places, with no grouping, "1240.50". So an amount that is not
+   touched always passes [Money](#money), point 5. The keyboard opens
    for a new entry only. The field asks the keyboard not to learn what
    is typed.
 3. **Currency**: "Georgian lari (GEL)". A tap opens
@@ -201,15 +205,22 @@ Rules:
 4. A wrong field shows its words under it, and Save does nothing. Save
    with no change writes nothing. A new entry: the snackbar "Entry
    added".
-5. A save writes only what changed in the form, each field on its own.
-   So it never brings back a value that sync changed while the form was
-   open. If the chosen category is deleted elsewhere while the form is
-   open, Save still names it, and the entry shows under No category.
+5. A save writes only what changed in the form. Amount and Currency
+   count as one field: if the currency, or the amount in minor units,
+   differs from what the form opened with, Save writes both, as the form
+   shows them. Kind and Category count as one field in the same way.
+   The date and the note each count on their own. So Save never brings
+   back a value that sync changed while the form was open, and never
+   joins an amount to a currency, or a category to a kind, that the
+   form did not show together. If the chosen category is deleted
+   elsewhere while the form is open, Save still names it, and the entry
+   shows under No category.
 6. **Delete** closes the form, with the snackbar "Entry deleted" and
    **Undo**.
-7. **Add again** closes the form and opens a new one. The new form has
-   the same kind, amount, currency, category and note, and today's
-   date. Nothing is written until its Save.
+7. **Add again** shows only while the form has no change. It closes the
+   form and opens a new one with the entry as it is stored: the same
+   kind, amount, currency, category and note, and today's date. Nothing
+   is written until its Save.
 8. If the entry is deleted elsewhere while its form is open, the form
    closes.
 
@@ -233,8 +244,8 @@ elsewhere while Rename is open, the dialog closes.
 
 "Limit for Food":
 
-1. **Amount**, as in the form, with the limit that counts in the shown
-   month, or empty.
+1. **Amount**, as in the form, filled as the form fills it with the
+   limit that counts in the shown month, or empty.
 2. **Currency**: that limit's currency, or the settings currency. A tap
    opens the currency dialog.
 3. A line: "The limit counts from December 2026. Earlier months keep
@@ -244,8 +255,11 @@ elsewhere while Rename is open, the dialog closes.
 
 Save checks the amount as the form does. It sets the limit as
 [Limits](#limits) says. Save with the limit that already counts writes
-nothing. If the category is deleted elsewhere while the dialog is open,
-the dialog closes.
+nothing. If the dialog's month is before this month at Save, as after
+midnight on the 1st, Save writes nothing, the dialog closes, and a
+snackbar says "December 2026 has ended. Nothing was changed." **No
+limit** does the same. If the category is deleted elsewhere while the
+dialog is open, the dialog closes.
 
 ### The currency dialog
 
@@ -288,9 +302,13 @@ The rules of [ADR 0048](../../adr/0048-money-as-whole-minor-units.md):
    codes, such as IQD and RSD, Android's own data gives a number other
    than ISO 4217's.
 4. A code is never taken out of the table, so an old entry stays
-   readable after its currency is replaced. A change of the table, a new
-   code or new decimal places for a code, raises Budget's data version
+   readable after its currency is replaced. A code's decimal places
+   never change once Budget ships it: if ISO 4217 changes them, the
+   table keeps the old number, so a stored amount always means what it
+   meant. Only a new code changes the table, and it raises Budget's
+   data version
    ([The data version](../../architecture/backup-format.md#the-data-version)).
+   [Sync](#what-syncs), point 5, says what that costs.
 5. **Typing.** An amount is the digits 0 to 9 with at most one decimal
    mark. That mark is the phone's decimal separator. A full stop or a
    comma is also taken when the phone's format does not use it for
@@ -331,7 +349,7 @@ The rules of [ADR 0048](../../adr/0048-money-as-whole-minor-units.md):
 | `amountMinor` | `INTEGER NOT NULL` | The amount, in minor units | 1 to 999,999,999,999 |
 | `currency` | `TEXT NOT NULL` | The currency's ISO 4217 code | A code of Budget's table: three letters A to Z |
 | `categoryId` | `TEXT NOT NULL` | The `id` of its category, or `""` for none | `""`, or 36 characters, lower case, a version 4 UUID |
-| `day` | `INTEGER NOT NULL` | The day, in days since 1970-01-01 | 0 to 2,932,896 |
+| `day` | `INTEGER NOT NULL` | The day, in days since 1970-01-01 | 0 to 47,846: 1 January 1970 to 31 December 2100, the dates the form can choose |
 | `note` | `TEXT NOT NULL` | The note | 0 to 100 code points, one line, no space at either end |
 
 1. Indexes on `day`, for a month's entries, and on `categoryId`, for
@@ -350,7 +368,7 @@ The rules of [ADR 0048](../../adr/0048-money-as-whole-minor-units.md):
 | Column | SQL type | What it holds | Limits |
 |---|---|---|---|
 | `categoryId` | `TEXT NOT NULL` | The `id` of its category | 36 characters, lower case, a version 4 UUID |
-| `fromMonth` | `INTEGER NOT NULL` | The first month it counts for, in months since January 1970 | 0 to 96,359: January 1970 to December 9999 |
+| `fromMonth` | `INTEGER NOT NULL` | The first month it counts for, in months since January 1970 | 0 to 1,571: January 1970 to December 2100, the months the month bar shows |
 | `amountMinor` | `INTEGER` | The limit, in minor units, or null for "no limit" | Null, or 1 to 999,999,999,999 |
 | `currency` | `TEXT NOT NULL` | The limit's currency | A code of Budget's table when `amountMinor` is not null, else `""` |
 
@@ -371,7 +389,9 @@ The settings in use are found as in
 two with the same `updatedAt`, the larger `id`. With none, the default
 is the currency of the phone's region, if Budget's table has it, or
 else USD. The first change creates the record. Budget never deletes a
-settings record.
+settings record: its `deletedAt` is always null. A restore refuses a
+deleted settings record, and sync skips one as "not valid". So no
+deleted record waits for a wipe that cannot come.
 
 ### Counts
 
@@ -398,7 +418,7 @@ A deleted record keeps its content only until it is
    the wiped form. A deleted record that is partly wiped is refused.
 3. The wipe keeps the four record fields, `updatedAt` too, and gives a
    new change number.
-4. A settings record is never deleted, so it is never wiped.
+4. A settings record is never deleted, so it has no wiped form.
 
 ### On this phone only
 
@@ -498,7 +518,7 @@ database.
 
 | Press | What follows |
 |---|---|
-| **Save**, **Delete** or **Add again** twice in the form, or **Save** twice in a dialog | Each takes one press at a time and closes after it. One entry is saved or deleted, and one new form opens. |
+| **Save**, **Delete** or **Add again** twice in the form, or **Save** twice in a dialog | Each takes one press at a time and closes after it. One entry is saved or deleted, or one new form opens. |
 | A dialog's **Delete** twice | One delete. The dialog closes at the first. |
 | **Undo** twice | Once. The snackbar goes at the first. |
 | **Undo** after the records changed again | As in [Tasks](../tasks/spec.md#a-press-twice-or-late): it acts only on the records of its own snackbar whose `changeNumber` is still the one the delete gave them. |
@@ -512,7 +532,8 @@ database.
 | The phone moves to another time zone | Entries keep their day. Today and this month are the date in the new zone. |
 | Midnight, or a change of time, date or zone, while a screen is open | A shown month that was this month follows: on the 1st it shows the new month. A month that was chosen stays. **This month** shows or goes. |
 | The clock is set back or forward | A new entry is dated by the phone's clock, and the date can be changed. `updatedAt` still moves forward. |
-| The form or a dialog open across a change | The form keeps its date. The limit dialog keeps the month it names. |
+| The form or a dialog open across a change | The form keeps its date. The limit dialog keeps the month it names, and writes nothing once that month has ended ([The limit dialog](#the-limit-dialog)). |
+| The clock is set before 1970 or after 2100 | Today is outside the dates Budget keeps. A new entry's date and the shown month start at the nearer end: 1 January 1970 or 31 December 2100. |
 
 ## The recovery key
 
@@ -579,12 +600,13 @@ settings with GEL:
    - another type name, or a length other than its type's;
    - a name or a note that is not UTF-8 or breaks its limits;
    - any value outside the limits of [the tables](#data). These
-     include a code that is not in Budget's table, a limit with an
-     amount and no currency or a currency and no amount, and a
+     include a code that is not in Budget's table, a day or a month
+     after 2100, a limit with an amount and no currency or a currency
+     and no amount, and a
      `categoryId` that is neither zero nor a version 4 UUID in an entry,
      or not a version 4 UUID in a limit;
-   - a record that is not deleted in the wiped form, or a deleted one
-     that is partly wiped;
+   - a record that is not deleted in the wiped form, a deleted one
+     that is partly wiped, or a deleted settings record;
    - a record ID that is not a version 4 UUID, which `takeFromBackup`
      does not check;
    - a record time outside its limits
@@ -632,10 +654,17 @@ Sync is off at first.
    category comes. A limit whose category has not come shows nowhere.
    So a category deleted on one phone while an entry is added to it on
    another leaves that entry under No category on every phone.
-5. A currency that a newer Budget added to its table comes in a higher
-   data version. The protocol skips it as "newer", and Budget stops
-   sending until it is updated
+5. A new currency in Budget's table raises the data version
+   ([Money](#money), point 4). Every record that the newer Budget seals
+   carries that data version, not only the records in the new currency
+   ([The sealed record](../../architecture/sync-protocol.md#the-sealed-record),
+   byte 4). So an older Budget skips every record from that phone as
+   "newer", and stops sending, until it is updated
    ([Records that are skipped](../../architecture/sync-protocol.md#records-that-are-skipped)).
+   Sync between the two waits for that update. ISO 4217 has added about
+   one code a year, such as VED, SLE, ZWG and XCG. The owner chose this
+   over storing the decimal places in each record
+   ([Decided by the owner](#decided-by-the-owner), point 5).
 6. Budget stores no files. It holds a record back only while it is
    deleted and not wiped.
 7. Sync can bring more than 100 categories or 100,000 entries, as a
@@ -753,7 +782,7 @@ notifications in `core/security`.
 
 The app's three rules: money as whole minor units, never floating
 point; currencies; no network price data
-([Money](#money)). And four answers:
+([Money](#money)). And five answers:
 
 1. Budget keeps spending and income in categories, with an optional
    monthly limit for each spending category. No accounts, balances or
@@ -765,6 +794,11 @@ point; currencies; no network price data
    of `core/security`.
 4. A deleted entry, category or limit is wiped when its **Undo** ends,
    as in Notes ([Deleting and the wipe](#deleting-and-the-wipe)).
+5. A new currency raises the data version, with a fixed table in the
+   app. Sync between phones on two versions of Budget waits until both
+   are updated. Storing the decimal places in each record was the other
+   way ([What syncs](#what-syncs), point 5;
+   [ADR 0048](../../adr/0048-money-as-whole-minor-units.md)).
 
 ## Assumptions
 
@@ -791,8 +825,8 @@ Choices this page made without a decision by the owner on that point.
    that "$" never means two currencies.
 10. A full stop or a comma is taken as the decimal mark when the phone
     does not group with it. A typed amount never has grouping.
-11. Budget's own table of currencies, and its change raises the data
-    version (ADR 0048).
+11. Budget's own table of currencies. A code's decimal places in it
+    never change (ADR 0048).
 12. A new entry from Month or Entries is dated today in this month, and
     on the 1st of the shown month in any other.
 13. A shown month that is this month follows the clock across midnight
