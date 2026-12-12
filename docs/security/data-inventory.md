@@ -3,7 +3,8 @@
 What each app stores on the phone, where, whether it is in a backup, and
 what leaves the phone and how.
 
-- Status: covers Catalog, Water, Reminders, Tasks, Notes and Sync. It is
+- Status: covers Catalog, Water, Reminders, Tasks, Notes, Sync and
+  Budget. It is
   written from the code, not from other pages. The file names and keys
   below are the ones in the code.
 - Each later app adds its section before its first release.
@@ -31,7 +32,7 @@ what leaves the phone and how.
    ([data.md](../architecture/data.md)). A deleted record keeps its
    content, except where an app wipes it
    ([ADR 0042](../adr/0042-wiping-the-content-of-deleted-records.md)):
-   Notes does.
+   Notes and Budget do.
 
 ## Catalog (`app.shkriuss.catalog`)
 
@@ -764,3 +765,56 @@ the Android Keystore holds.
   list of devices until another device removes it.
 - What is on the server goes when the user deletes the Worker, its
   database and its bucket in the Cloudflare dashboard.
+
+## Budget (`app.shkriuss.budget`)
+
+Budget is in development. Its data and its rules are in place, but its
+screens are not: it shows one line, behind the app lock, and nothing
+can be typed into it yet. It makes no backup, does not sync and shows
+no notification. When it starts, it wipes what is still deleted.
+
+### On the phone
+
+Everything is in Budget's private storage, except the keys that the
+Android Keystore holds.
+
+| What | Where | What it holds | In a backup |
+|---|---|---|---|
+| The database `budget.db` | Budget's database folder | Four record tables ([spec.md](../apps/budget/spec.md#data)). `category`, one row per category: its name and whether it is for spending or income. `entry`, one row per entry: spending or income, **the amount** in minor units, its currency, the random ID of its category, its day and **its note**. `month_limit`, one row per change of a category's monthly limit: the random ID of its category, the first month it counts for, **the amount** or none, and its currency. `settings`, one row: the currency that new entries start in. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of categories and the notes of entries.** | No backup yet |
+| The preferences file `app.shkriuss.core.security` | Budget's preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Budget has no screen that changes them yet. | No |
+| Key files, `shk-keys/` | Budget's no-backup folder | As in Water. None of them exists before the recovery key is set up, and Budget has no screen for it yet ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
+| Set-aside key files, `shk-keys-set-aside/` | Budget's no-backup folder | A copy of a keyset file that could not be read, kept before the file is written again. Still wrapped. | No |
+| Hardware keys | The Android Keystore, in StrongBox where the phone has it | As in Water ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
+
+- **Deleted entries and categories are wiped.** A deleted entry, or a
+  deleted category with its limits, keeps its content only while its
+  **Undo** is open. Then its content is cleared in the database. What
+  is left is the deletion marker: the random ID and the times
+  ([spec.md](../apps/budget/spec.md#the-wiped-form)). A stop before the
+  wipe is mended at the next start.
+- `budget.db` is opened with SQLite's `secure_delete` on, so the bytes
+  a write clears are written over. Android's SQLite keeps the
+  write-ahead files `budget.db-wal` and `budget.db-shm` next to the
+  database. They can hold rows, amounts, names and notes too, until
+  SQLite writes them into `budget.db`. After a wipe, and at every
+  start, Budget moves them into `budget.db` and cuts the write-ahead
+  file to zero.
+- What a wipe cannot reach: old blocks that the flash storage keeps,
+  of `budget.db` and of its write-ahead file, under Android's
+  file-based encryption.
+
+Android also keeps a picture of Budget's screen in the recent apps, as
+for Water.
+
+### What leaves the phone, and how
+
+Nothing. Budget makes no backup and does not sync yet. Its courier
+provider answers no call, and the handover between apps gives nothing,
+since Budget keeps no recovery key
+([permissions.md](permissions.md#budget-appshkriussbudget)).
+
+### How to delete it
+
+- In Android's Settings, open **Apps**, then **Budget**, **Storage**,
+  and tap **Clear storage**. Everything above goes, the keys too.
+  Uninstalling Budget does the same.

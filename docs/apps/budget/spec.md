@@ -295,8 +295,8 @@ The rules of [ADR 0048](../../adr/0048-money-as-whole-minor-units.md):
 2. **Budget's table** holds each currency of ISO 4217's list of current
    currencies with its decimal places, as Budget ships it. It leaves
    out the funds codes, such as BOV and USN, the precious metals, the
-   units of the bond markets, XDR, XSU, XUA, the test code XTS and "no
-   currency", XXX. So every currency in it has 0, 2 or 3 decimal
+   units of the bond markets, XDR, XSU, XUA, XAD, the test code XTS and
+   "no currency", XXX. So every currency in it has 0, 2 or 3 decimal
    places.
 3. The decimal places come from the table, never from Android. For some
    codes, such as IQD and RSD, Android's own data gives a number other

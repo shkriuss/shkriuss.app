@@ -1,0 +1,579 @@
+package app.shkriuss.feature.budget
+
+import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.testing.TestClock
+import app.shkriuss.core.testing.TestIdSource
+import java.math.BigInteger
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * The ViewModels of Month, Entries, a category, the entry form, the
+ * category, limit and currency dialogs and Settings, on a real database
+ * in memory, at 09:30 on Wednesday 16 December 2026, in UTC, on an
+ * English phone. Their work runs at once on the thread that starts it,
+ * and each test waits for the state it expects: Room's reads come a
+ * moment later.
+ */
+@RunWith(RobolectricTestRunner::class)
+class ViewModelsTest {
+    private val database = memoryDatabase()
+    private val clock: TestClock = clockAt()
+    private val repository = BudgetRepository(database, clock, TestIdSource(), checkpoint = { true }, defaultCurrency = { "GEL" })
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    private val snackbars = BudgetSnackbars(repository, scope, Dispatchers.Unconfined)
+    private val waitEnds = Channel<Unit>(Channel.UNLIMITED)
+
+    /** The one clock of the screens, as `BudgetServices` builds it, with a wait that the test ends. */
+    private val now = BudgetNow(clock, scope, { ZoneOffset.UTC }) { waitEnds.receive() }
+    private val shownMonth = ShownMonth(now)
+    private val work = Dispatchers.Unconfined
+
+    @After
+    fun close() {
+        scope.cancel()
+        database.close()
+    }
+
+    private fun month() = MonthViewModel(repository, shownMonth, now, work) { Locale.ENGLISH }
+
+    private fun entries() = EntriesViewModel(repository, shownMonth, now, work)
+
+    private fun category() = CategoryViewModel(repository, snackbars, shownMonth, now, work)
+
+    private fun categoryDialog() = CategoryDialogViewModel(repository, work)
+
+    private fun limitDialog() = LimitDialogViewModel(repository, snackbars, now, work) { ENGLISH_MARKS }
+
+    private fun currencyDialog() = CurrencyDialogViewModel(repository, now, work) { Locale.ENGLISH }
+
+    private fun form() = EntryFormViewModel(repository, snackbars, now, work, { ENGLISH_MARKS }) { Locale.ENGLISH }
+
+    private fun settings() = SettingsViewModel(repository, snackbars, work)
+
+    private fun addCategory(name: String, kind: Kind = Kind.SPENDING): Category = runBlocking { checkNotNull(repository.addCategory(name, kind)) }
+
+    private fun addEntry(money: Money, categoryId: String = NO_CATEGORY, kind: Kind = Kind.SPENDING, day: LocalDate = DEC_16, note: String = ""): Entry =
+        runBlocking { checkNotNull(repository.addEntry(NewEntry(kind, money, categoryId, day, note))) }
+
+    private fun findEntry(id: String): Entry? = runBlocking { repository.findEntry(id) }
+
+    /** Waits until the month's records are as [condition] says. A write starts and returns at once, so a test waits for it. */
+    private fun recordsBecome(condition: (MonthRecords) -> Boolean): MonthRecords = runBlocking {
+        withTimeout(5_000) { repository.month(DECEMBER).first(condition) }
+    }
+
+    /** Moves the clock to [time] and lets the clock of the screens read it, as at a whole minute. */
+    private fun clockTo(time: LocalDateTime) {
+        clock.setTo(time)
+        now.check()
+    }
+
+    // Month.
+
+    @Test
+    fun monthStartsOnThisMonthAndSaysWhenItIsEmpty() {
+        val screen = month().state.await { it.loaded }
+        assertEquals(MonthBar(DECEMBER, isThisMonth = true), screen.bar)
+        assertTrue(screen.isEmpty)
+        assertEquals(NewEntryStart(Kind.SPENDING, NO_CATEGORY, DEC_16, "GEL"), screen.newEntry)
+    }
+
+    @Test
+    fun monthShowsTheCardsAndTheSectionsOfTheShownMonth() {
+        val food = addCategory("Food")
+        val salary = addCategory("Salary", Kind.INCOME)
+        addEntry(gel(1250), food.id)
+        addEntry(gel(300_000), salary.id, Kind.INCOME)
+        addEntry(usd(500))
+        val screen = month().state.await { it.cards.size == 2 }
+        assertEquals(CurrencyCard("GEL", BigInteger.valueOf(1250), BigInteger.valueOf(300_000)), screen.cards.first())
+        assertEquals(listOf(food.id, NO_CATEGORY), screen.sections.spending.map { it.categoryId })
+        assertEquals(listOf(salary.id), screen.sections.income.map { it.categoryId })
+        assertFalse(screen.isEmpty)
+    }
+
+    @Test
+    fun aMoveOnMonthMovesEntriesAndANewEntryIsDatedOnThe1st() {
+        val month = month()
+        val entries = entries()
+        addEntry(gel(100), day = LocalDate.of(2026, 11, 20))
+        month.previousMonth()
+        val screen = entries.state.await { it.bar?.month == DECEMBER - 1 && it.days.isNotEmpty() }
+        assertEquals(LocalDate.of(2026, 11, 20), screen.days.single().day)
+        assertEquals(LocalDate.of(2026, 11, 1), month.state.await { it.bar?.month == DECEMBER - 1 }.newEntry?.day)
+        entries.thisMonth()
+        assertEquals(MonthBar(DECEMBER, isThisMonth = true), month.state.await { it.bar?.month == DECEMBER }.bar)
+    }
+
+    @Test
+    fun aReadThatFailsShowsTheErrorState() {
+        val month = month()
+        month.state.await { it.loaded }
+        database.refuseReadsOf("entry")
+        addCategory("Food")
+        assertTrue(month.state.await { it.failed }.failed)
+    }
+
+    // Entries.
+
+    @Test
+    fun entriesShowTheDaysOfTheShownMonthWithTheirCategories() {
+        val food = addCategory("Food")
+        val bread = addEntry(gel(1250), food.id, note = "Bread")
+        val salary = addEntry(gel(300_000), kind = Kind.INCOME, day = DEC_16.minusDays(1))
+        val screen = entries().state.await { it.days.size == 2 }
+        assertEquals(listOf(DEC_16, DEC_16.minusDays(1)), screen.days.map { it.day })
+        assertEquals(EntryRow(bread, food), screen.days.first().rows.single())
+        assertEquals(EntryRow(salary, null), screen.days.last().rows.single())
+        assertEquals(2026, screen.thisYear)
+    }
+
+    // A category.
+
+    @Test
+    fun aCategoryShowsItsLineItsLimitAndItsEntries() {
+        val food = addCategory("Food")
+        runBlocking { repository.setLimit(food.id, DECEMBER, gel(50_000)) }
+        val bread = addEntry(gel(32_050), food.id)
+        addEntry(gel(100))
+        val viewModel = category()
+        viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+        val screen = viewModel.state.await { it.days.isNotEmpty() && it.limit != null }
+        assertEquals(food, screen.category)
+        assertEquals(LimitRow(gel(50_000), DECEMBER, canChange = true), screen.limit)
+        assertEquals(BigInteger.valueOf(17_950), (screen.line as CategoryLine.AgainstLimit).left)
+        assertEquals(listOf(bread.id), screen.days.flatMap { it.rows }.map { it.entry.id })
+        assertEquals(NewEntryStart(Kind.SPENDING, food.id, DEC_16, "GEL"), screen.newEntry)
+        assertTrue(screen.canRenameAndDelete)
+    }
+
+    @Test
+    fun noCategoryOpensTheEntriesOfItsSectionsKind() {
+        addEntry(gel(100))
+        val income = addEntry(gel(200), kind = Kind.INCOME)
+        val viewModel = category()
+        viewModel.open(CategoryKey(NO_CATEGORY, Kind.INCOME))
+        val screen = viewModel.state.await { it.days.isNotEmpty() }
+        assertNull(screen.category)
+        assertFalse(screen.canRenameAndDelete)
+        assertEquals(listOf(income.id), screen.days.flatMap { it.rows }.map { it.entry.id })
+        assertEquals(NewEntryStart(Kind.INCOME, NO_CATEGORY, DEC_16, "GEL"), screen.newEntry)
+    }
+
+    @Test
+    fun inAnEarlierMonthTheLimitCannotChange() {
+        val food = addCategory("Food")
+        val viewModel = category()
+        viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+        shownMonth.previous()
+        assertEquals(LimitRow(null, null, canChange = false), viewModel.state.await { it.month == DECEMBER - 1 && it.limit != null }.limit)
+    }
+
+    @Test
+    fun deleteCategoryAsksWithTheCountThenDeletesClosesAndOffersUndo() {
+        val food = addCategory("Food")
+        runBlocking { repository.setLimit(food.id, DECEMBER, gel(50_000)) }
+        val bread = addEntry(gel(100), food.id)
+        addEntry(gel(100), food.id, day = LocalDate.of(2025, 3, 1))
+        val viewModel = category()
+        viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+        viewModel.state.await { it.category != null }
+
+        viewModel.askDelete()
+        assertEquals(DeleteCategoryQuestion(food, entryCount = 2), viewModel.state.await { it.question != null }.question)
+        viewModel.confirmDelete()
+        viewModel.confirmDelete()
+
+        assertNull(viewModel.state.await { it.key == null }.category)
+        eventually { snackbars.current.value is BudgetMessage.CategoryDeleted }
+        val message = snackbars.current.value as BudgetMessage.CategoryDeleted
+        assertEquals(food.id, findEntry(bread.id)?.categoryId)
+
+        snackbars.undo(message)
+        recordsBecome { it.categories.isNotEmpty() && it.limits.isNotEmpty() }
+        stays { viewModel.state.value.key == null }
+    }
+
+    @Test
+    fun aCategoryDeletedElsewhereClosesAndATapOnOneOpensNothing() {
+        val food = addCategory("Food")
+        val viewModel = category()
+        viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+        viewModel.state.await { it.category != null }
+        runBlocking { repository.deleteCategory(food.id) }
+        viewModel.state.await { it.key == null }
+
+        viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+        stays { viewModel.state.value.key == null }
+    }
+
+    // The category dialog.
+
+    @Test
+    fun newCategoryChecksTheNameAndAddsItOfTheKindChosen() {
+        val dialog = categoryDialog()
+        dialog.openNew()
+        dialog.save()
+        assertEquals(NameProblem.EMPTY, dialog.state.value?.problem)
+        dialog.onNameChange("x".repeat(41))
+        assertEquals("The shown problem follows what is typed", NameProblem.TOO_LONG, dialog.state.value?.problem)
+        dialog.onNameChange("  Salary\n")
+        assertNull(dialog.state.value?.problem)
+        dialog.onKindChange(Kind.INCOME)
+        dialog.save()
+        dialog.state.await { it == null }
+        val added = recordsBecome { it.categories.isNotEmpty() }.categories.single()
+        assertEquals("Salary" to Kind.INCOME, added.name to added.kind)
+    }
+
+    @Test
+    fun newCategoryFromTheFormHasTheEntrysKindAndIsChosenThere() {
+        val dialog = categoryDialog()
+        var chosen: Category? = null
+        dialog.openNewFor(Kind.INCOME) { chosen = it }
+        assertFalse(dialog.state.value!!.showsKinds)
+        dialog.onKindChange(Kind.SPENDING)
+        dialog.onNameChange("Gifts")
+        dialog.save()
+        dialog.state.await { it == null }
+        eventually { chosen != null }
+        val added = checkNotNull(chosen)
+        assertEquals("Gifts" to Kind.INCOME, added.name to added.kind)
+    }
+
+    @Test
+    fun renameWithNoChangeClosesAndWritesNothing() {
+        val food = addCategory("Food")
+        val before = runBlocking { database.categories().find(food.id) }
+        val dialog = categoryDialog()
+        dialog.openRename(food)
+        dialog.onNameChange("Food ")
+        dialog.save()
+        assertNull(dialog.state.value)
+        stays { runBlocking { database.categories().find(food.id) } == before }
+
+        dialog.openRename(food)
+        dialog.onNameChange("Groceries")
+        dialog.save()
+        recordsBecome { it.categories.single().name == "Groceries" }
+    }
+
+    @Test
+    fun newCategoryWhile100AreKeptAndARefusedWriteKeepTheDialogOpen() {
+        val first = (0 until 100).map { addCategory("Category $it") }.first()
+        val dialog = categoryDialog()
+        dialog.openNew()
+        dialog.onNameChange("One more")
+        dialog.save()
+        assertEquals(NameProblem.TOO_MANY_CATEGORIES, dialog.state.await { it?.saving == false }?.problem)
+
+        database.refuseWritesTo("category")
+        dialog.openRename(first)
+        dialog.onNameChange("Groceries")
+        dialog.save()
+        assertEquals(NameProblem.COULD_NOT_SAVE, dialog.state.await { it?.saving == false }?.problem)
+        assertEquals("Groceries", dialog.state.value?.name)
+    }
+
+    @Test
+    fun renameClosesWhenItsCategoryIsDeletedElsewhere() {
+        val food = addCategory("Food")
+        val dialog = categoryDialog()
+        dialog.openRename(food)
+        runBlocking { repository.deleteCategory(food.id) }
+        dialog.state.await { it == null }
+    }
+
+    // The limit dialog.
+
+    @Test
+    fun theLimitDialogFillsTheLimitThatCountsAndSavesFromItsMonth() {
+        val food = addCategory("Food")
+        runBlocking { repository.setLimit(food.id, DECEMBER - 2, gel(50_000)) }
+        val dialog = limitDialog()
+        dialog.open(food, DECEMBER, gel(50_000), "USD")
+        assertEquals(LimitDialog(food, DECEMBER, "500.00", "GEL", hasLimit = true), dialog.state.value)
+        dialog.onAmountChange("300")
+        dialog.save()
+        dialog.state.await { it == null }
+        val limits = recordsBecome { it.limits.size == 2 }.limits.sortedBy { it.fromMonth }
+        assertEquals(listOf(DECEMBER - 2 to gel(50_000), DECEMBER to gel(30_000)), limits.map { it.fromMonth to it.money })
+    }
+
+    @Test
+    fun withNoLimitTheDialogStartsEmptyInTheSettingsCurrencyWithoutNoLimit() {
+        val food = addCategory("Food")
+        val dialog = limitDialog()
+        dialog.open(food, DECEMBER + 1, null, "USD")
+        assertEquals(LimitDialog(food, DECEMBER + 1, "", "USD", hasLimit = false), dialog.state.value)
+        dialog.noLimit()
+        assertEquals("No limit shows only while one counts", DECEMBER + 1, dialog.state.value?.month)
+    }
+
+    @Test
+    fun noLimitSetsNoLimitFromTheDialogsMonth() {
+        val food = addCategory("Food")
+        runBlocking { repository.setLimit(food.id, DECEMBER, gel(50_000)) }
+        val dialog = limitDialog()
+        dialog.open(food, DECEMBER, gel(50_000), "GEL")
+        dialog.noLimit()
+        dialog.state.await { it == null }
+        recordsBecome { records -> records.limits.single().money == null }
+    }
+
+    @Test
+    fun theLimitDialogChecksTheAmountAsTheFormDoes() {
+        val food = addCategory("Food")
+        val dialog = limitDialog()
+        dialog.open(food, DECEMBER, null, "JPY")
+        dialog.save()
+        assertEquals(AmountProblem.EMPTY, dialog.state.value?.amountProblem)
+        dialog.onAmountChange("12.5")
+        assertEquals("The shown problem follows what is typed", AmountProblem.TOO_MANY_PLACES, dialog.state.value?.amountProblem)
+        dialog.onAmountChange("125")
+        assertNull(dialog.state.value?.amountProblem)
+        dialog.onAmountChange("12.5")
+        dialog.save()
+        assertEquals(AmountProblem.TOO_MANY_PLACES, dialog.state.value?.amountProblem)
+        dialog.onCurrencyChange("KWD")
+        assertNull("It follows the currency too", dialog.state.value?.amountProblem)
+        stays { runBlocking { database.limits().every() }.isEmpty() }
+    }
+
+    @Test
+    fun aSaveAfterTheDialogsMonthEndedWritesNothingAndSaysSo() {
+        val food = addCategory("Food")
+        val dialog = limitDialog()
+        dialog.open(food, DECEMBER, null, "GEL")
+        dialog.onAmountChange("500")
+        clockTo(LocalDateTime.of(2027, 1, 1, 0, 0))
+        dialog.save()
+        assertNull(dialog.state.value)
+        assertEquals(BudgetMessage.MonthEnded(DECEMBER), snackbars.current.value)
+        stays { runBlocking { database.limits().every() }.isEmpty() }
+    }
+
+    @Test
+    fun inAnEarlierMonthTheLimitDialogDoesNotOpen() {
+        val food = addCategory("Food")
+        val dialog = limitDialog()
+        dialog.open(food, DECEMBER - 1, null, "GEL")
+        assertNull(dialog.state.value)
+    }
+
+    @Test
+    fun aRefusedLimitKeepsTheDialogOpenAndItClosesWhenItsCategoryIsDeleted() {
+        val food = addCategory("Food")
+        database.refuseWritesTo("month_limit")
+        val dialog = limitDialog()
+        dialog.open(food, DECEMBER, null, "GEL")
+        dialog.onAmountChange("500")
+        dialog.save()
+        assertTrue(dialog.state.await { it?.saving == false }!!.saveFailed)
+        database.acceptWritesTo("month_limit")
+        runBlocking { repository.deleteCategory(food.id) }
+        dialog.state.await { it == null }
+    }
+
+    // The currency dialog.
+
+    @Test
+    fun theCurrencyDialogListsTheCurrenciesInUseAndAllByNameAndSearches() {
+        addEntry(usd(100))
+        val dialog = currencyDialog()
+        var chosen: String? = null
+        dialog.open("GEL") { chosen = it }
+        val open = dialog.state.await { it?.inUse?.size == 2 }!!
+        assertEquals(listOf("GEL", "USD"), open.inUse.map { it.code })
+        assertEquals(Currencies.codes.size, open.all.size)
+        val names = open.all.map { it.name ?: it.code }
+        assertEquals(names.sortedWith(java.text.Collator.getInstance(Locale.ENGLISH)), names)
+
+        dialog.onSearchChange("LARI")
+        assertEquals(listOf("GEL"), dialog.state.await { it?.search == "LARI" }!!.all.map { it.code })
+        dialog.onSearchChange("zzzz")
+        assertTrue(dialog.state.await { it?.search == "zzzz" }!!.noMatch)
+
+        dialog.choose("GEL")
+        assertEquals("GEL", chosen)
+        dialog.state.await { it == null }
+    }
+
+    // The entry form.
+
+    @Test
+    fun aNewEntryIsCheckedSavedAndSaysEntryAdded() {
+        val food = addCategory("Food")
+        val form = form()
+        form.openNew(NewEntryStart(Kind.SPENDING, food.id, DEC_16, "GEL"))
+        form.state.await { it.form != null }
+        form.save()
+        form.state.await { it.form?.amountProblem == AmountProblem.EMPTY }
+        form.onAmountChange("12.5")
+        form.state.await { it.form?.amount == "12.5" && it.form.amountProblem == null }
+        form.onNoteChange(" Bread\n")
+        form.save()
+        form.state.await { it.form == null }
+        assertEquals(BudgetMessage.EntryAdded, snackbars.current.value)
+        val entry = recordsBecome { it.entries.isNotEmpty() }.entries.single()
+        assertEquals(listOf(Kind.SPENDING, gel(1250), food.id, DEC_16, "Bread"), listOf(entry.kind, entry.money, entry.categoryId, entry.day, entry.note))
+    }
+
+    @Test
+    fun eachWrongFieldShowsItsWords() {
+        val form = form()
+        form.openNew(NewEntryStart(Kind.SPENDING, NO_CATEGORY, DEC_16, "JPY"))
+        form.state.await { it.form != null }
+        form.onAmountChange("12.5")
+        form.onNoteChange("n".repeat(101))
+        form.save()
+        val shown = form.state.await { it.form?.amountProblem != null }.form!!
+        assertEquals(AmountProblem.TOO_MANY_PLACES, shown.amountProblem)
+        assertEquals(TextProblem.TOO_LONG, shown.noteProblem)
+        form.onCurrencyChange("GEL")
+        form.state.await { it.form?.currency == "GEL" && it.form.amountProblem == null }
+    }
+
+    @Test
+    fun anEditOpensWithTheAmountAsTypedAndWritesOnlyWhatChanged() {
+        val food = addCategory("Food")
+        val entry = addEntry(gel(124_050), food.id, note = "Bread")
+        val form = form()
+        form.openEdit(EntryRow(entry, food))
+        form.state.await { it.form != null }
+        assertEquals("1240.50", form.state.await { it.form != null }.form!!.amount)
+        assertTrue(form.state.await { it.category == food }.canAddAgain)
+
+        // Sync changes the amount while the form is open.
+        syncChangesAmount(entry.id, 99_00)
+        form.onNoteChange("Bread and milk")
+        assertFalse(form.state.await { it.form?.note == "Bread and milk" }.canAddAgain)
+        form.save()
+        form.state.await { it.form == null }
+        eventually { findEntry(entry.id)?.note == "Bread and milk" }
+        assertEquals("The amount sync brought stays", gel(99_00), findEntry(entry.id)?.money)
+    }
+
+    @Test
+    fun aSaveWithNoChangeClosesAndWritesNothing() {
+        val entry = addEntry(gel(1250))
+        val before = runBlocking { database.entries().find(entry.id) }
+        val form = form()
+        form.openEdit(EntryRow(entry, null))
+        form.state.await { it.form != null }
+        form.onAmountChange("12.5")
+        form.save()
+        form.state.await { it.form == null }
+        stays { runBlocking { database.entries().find(entry.id) } == before }
+    }
+
+    @Test
+    fun choosingTheOtherKindSetsTheCategoryToNoCategory() {
+        val food = addCategory("Food")
+        val salary = addCategory("Salary", Kind.INCOME)
+        val form = form()
+        form.openNew(NewEntryStart(Kind.SPENDING, food.id, DEC_16, "GEL"))
+        form.state.await { it.form != null }
+        assertEquals(listOf(food), form.state.await { it.category == food }.categories)
+        form.onKindChange(Kind.INCOME)
+        val screen = form.state.await { it.form?.kind == Kind.INCOME }
+        assertEquals(NO_CATEGORY, screen.form?.categoryId)
+        assertEquals(listOf(salary), screen.categories)
+        form.onCategoryAdded(food)
+        form.onNoteChange("After")
+        assertEquals("A category of the other kind is not chosen", NO_CATEGORY, form.state.await { it.form?.note == "After" }.form?.categoryId)
+    }
+
+    @Test
+    fun deleteClosesTheFormAndOffersUndo() {
+        val entry = addEntry(gel(1250), note = "Bread")
+        val form = form()
+        form.openEdit(EntryRow(entry, null))
+        form.state.await { it.form != null }
+        form.delete()
+        form.state.await { it.form == null }
+        eventually { snackbars.current.value is BudgetMessage.EntryDeleted }
+        val message = snackbars.current.value as BudgetMessage.EntryDeleted
+        assertNull(findEntry(entry.id))
+        snackbars.undo(message)
+        eventually { findEntry(entry.id) != null }
+    }
+
+    @Test
+    fun addAgainOpensANewFormWithTheEntryAsStoredAndTodaysDate() {
+        val food = addCategory("Food")
+        val entry = addEntry(gel(1250), food.id, day = LocalDate.of(2026, 12, 2), note = "Bread")
+        val form = form()
+        form.openEdit(EntryRow(entry, food))
+        form.state.await { it.form != null }
+        val opening = form.state.value.opening
+        form.addAgain()
+        val screen = form.state.await { it.opening > opening && it.form != null }
+        assertEquals(EntryForm(null, Kind.SPENDING, "12.50", "GEL", food.id, DEC_16, "Bread"), screen.form)
+        assertEquals("Nothing is written until its Save", 1, recordsBecome { true }.entries.size)
+    }
+
+    @Test
+    fun aFormOpenOnAnEntryDeletedElsewhereCloses() {
+        val entry = addEntry(gel(1250))
+        val form = form()
+        form.openEdit(EntryRow(entry, null))
+        form.state.await { it.form != null }
+        runBlocking { repository.deleteEntry(entry.id) }
+        form.state.await { it.form == null }
+    }
+
+    @Test
+    fun aRefusedSaveKeepsTheFormOpenWithWhatWasTyped() {
+        database.refuseWritesTo("entry")
+        val form = form()
+        form.openNew(NewEntryStart(Kind.SPENDING, NO_CATEGORY, DEC_16, "GEL"))
+        form.state.await { it.form != null }
+        form.onAmountChange("12.5")
+        form.save()
+        val shown = form.state.await { it.form?.saving == false }.form!!
+        assertTrue(shown.saveFailed)
+        assertEquals("12.5", shown.amount)
+    }
+
+    // Settings.
+
+    @Test
+    fun choosingACurrencyWritesItAndARefusedWriteSaysSo() {
+        val settings = settings()
+        assertEquals("GEL", settings.state.await { it.loaded }.currency)
+        settings.chooseCurrency("USD")
+        settings.state.await { it.currency == "USD" }
+
+        database.refuseWritesTo("settings")
+        settings.chooseCurrency("EUR")
+        eventually { snackbars.current.value == BudgetMessage.CurrencyNotSaved }
+        assertEquals("USD", settings.state.value.currency)
+    }
+
+    /** Sync brings another phone's version of the entry [id], with the amount [minor], edited a minute later. */
+    private fun syncChangesAmount(id: String, minor: Long) = runBlocking {
+        val stored = checkNotNull(database.entries().find(id))
+        val came = stored.copy(amountMinor = minor, changeNumber = 0, record = stored.record.copy(updatedAt = stored.record.updatedAt + 60_000))
+        RecordWriter(database, database.entries(), TestClock(), TestIdSource()).takeFromSync(came) { _, _ -> 0 }
+    }
+}

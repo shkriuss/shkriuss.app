@@ -1,0 +1,182 @@
+package app.shkriuss.feature.budget
+
+import app.shkriuss.core.testing.TestIdSource
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * The one snackbar of Budget and the end of its Undo: when the snackbar
+ * goes, the records of its action that are still deleted are wiped
+ * (docs/apps/budget/spec.md, "Deleting and the wipe", points 2 and 3, and
+ * "A press twice or late").
+ */
+@RunWith(RobolectricTestRunner::class)
+class BudgetSnackbarsTest {
+    private val database = memoryDatabase()
+    private val repository = BudgetRepository(database, clockAt(), TestIdSource(), checkpoint = { true }, defaultCurrency = { "GEL" })
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    private val snackbars = BudgetSnackbars(repository, scope, Dispatchers.Unconfined)
+
+    @After
+    fun close() {
+        scope.cancel()
+        database.close()
+    }
+
+    private fun addEntry(note: String): Entry =
+        runBlocking { checkNotNull(repository.addEntry(NewEntry(Kind.SPENDING, gel(1250), NO_CATEGORY, DEC_16, note))) }
+
+    private fun deleteWithUndo(entry: Entry): BudgetMessage =
+        checkNotNull(runBlocking { snackbars.offer { repository.deleteEntry(entry.id)?.let(BudgetMessage::EntryDeleted) } })
+
+    private fun noteOf(entry: Entry): String? = runBlocking { database.entries().find(entry.id)?.note }
+
+    private fun isWiped(entry: Entry): Boolean = noteOf(entry) == ""
+
+    @Test
+    fun anActionWithUndoShowsItsSnackbarAndKeepsTheContentWhileItShows() {
+        val bread = addEntry("Bread")
+        val message = deleteWithUndo(bread)
+        assertEquals(message, snackbars.current.value)
+        assertEquals(bread.id, (message as BudgetMessage.EntryDeleted).undo.ids.single())
+        assertEquals(setOf(bread.id), snackbars.openUndoIds)
+        stays { noteOf(bread) == "Bread" }
+    }
+
+    @Test
+    fun whenTheSnackbarGoesByItselfItsRecordsAreWiped() {
+        val bread = addEntry("Bread")
+        val message = deleteWithUndo(bread)
+        snackbars.gone(message)
+        assertNull(snackbars.current.value)
+        eventually { isWiped(bread) }
+        eventually { snackbars.openUndoIds.isEmpty() }
+    }
+
+    @Test
+    fun anotherSnackbarInItsPlaceEndsTheUndo() {
+        val bread = addEntry("Bread")
+        val milk = addEntry("Milk")
+        deleteWithUndo(bread)
+        val second = deleteWithUndo(milk)
+        assertEquals(second, snackbars.current.value)
+        eventually { isWiped(bread) }
+        stays { noteOf(milk) == "Milk" }
+        snackbars.show(BudgetMessage.EntryAdded)
+        eventually { isWiped(milk) }
+    }
+
+    @Test
+    fun leavingTheScreenEndsTheUndoAndASnackbarWithoutUndoStays() {
+        val bread = addEntry("Bread")
+        deleteWithUndo(bread)
+        snackbars.endUndo()
+        assertNull(snackbars.current.value)
+        eventually { isWiped(bread) }
+
+        snackbars.show(BudgetMessage.EntryAdded)
+        snackbars.endUndo()
+        assertEquals(BudgetMessage.EntryAdded, snackbars.current.value)
+    }
+
+    @Test
+    fun undoBringsTheRecordsBackOnceAndTheSnackbarGoesAtTheFirstPress() {
+        val bread = addEntry("Bread")
+        val message = deleteWithUndo(bread)
+        snackbars.undo(message)
+        assertNull(snackbars.current.value)
+        eventually { runBlocking { repository.findEntry(bread.id) } != null }
+        snackbars.undo(message)
+        stays { noteOf(bread) == "Bread" }
+        assertEquals("Bread", runBlocking { repository.findEntry(bread.id) }?.note)
+    }
+
+    @Test
+    fun aPressThatArrivesAfterAnotherSnackbarTookItsPlaceCountsForNothing() {
+        val bread = addEntry("Bread")
+        val message = deleteWithUndo(bread)
+        snackbars.show(BudgetMessage.EntryAdded)
+        snackbars.undo(message)
+        assertEquals(BudgetMessage.EntryAdded, snackbars.current.value)
+        eventually { isWiped(bread) }
+        assertNull(runBlocking { repository.findEntry(bread.id) })
+    }
+
+    @Test
+    fun aRefusedUndoKeepsItsUndoOpenInTheSnackbarThatSaysSoAndWipesNothing() {
+        val bread = addEntry("Bread")
+        val message = deleteWithUndo(bread) as BudgetMessage.EntryDeleted
+        database.refuseWritesTo("entry")
+        snackbars.undo(message)
+        eventually { snackbars.current.value == BudgetMessage.UndoFailed(message.undo) }
+        assertEquals(setOf(bread.id), snackbars.openUndoIds)
+        stays { noteOf(bread) == "Bread" }
+
+        database.acceptWritesTo("entry")
+        snackbars.undo()
+        eventually { runBlocking { repository.findEntry(bread.id) } != null }
+        assertNull(snackbars.current.value)
+    }
+
+    @Test
+    fun aWipeThatFailsLeavesTheRecordsDeletedForTheNextStart() {
+        val bread = addEntry("Bread")
+        val message = deleteWithUndo(bread)
+        database.refuseWritesTo("entry")
+        snackbars.gone(message)
+        eventually { snackbars.openUndoIds.isEmpty() }
+        assertEquals("Bread", noteOf(bread))
+        assertNull(runBlocking { repository.findEntry(bread.id) })
+
+        database.acceptWritesTo("entry")
+        runBlocking { snackbars.inTurn { open -> repository.sweep(open) } }
+        assertTrue(isWiped(bread))
+    }
+
+    @Test
+    fun anUndoThatEndsWhileItsActionWritesIsWipedAtOnce() {
+        val bread = addEntry("Bread")
+        val shown = runBlocking {
+            snackbars.offer {
+                // Budget left the screen while the delete wrote.
+                snackbars.endUndo()
+                repository.deleteEntry(bread.id)?.let(BudgetMessage::EntryDeleted)
+            }
+        }
+        assertTrue(shown is BudgetMessage.EntryDeleted)
+        assertNull(snackbars.current.value)
+        eventually { isWiped(bread) }
+    }
+
+    @Test
+    fun theSweepLeavesTheRecordsOfTheOpenUndo() {
+        val bread = addEntry("Bread")
+        val milk = addEntry("Milk")
+        runBlocking { repository.deleteEntry(milk.id) }
+        deleteWithUndo(bread)
+        runBlocking { snackbars.inTurn { open -> repository.sweep(open) } }
+        assertEquals("", noteOf(milk))
+        assertEquals("Bread", noteOf(bread))
+    }
+
+    @Test
+    fun theSameWordsShownAgainAreAShowingOfTheirOwn() {
+        snackbars.show(BudgetMessage.EntryAdded)
+        val first = checkNotNull(snackbars.showing.value)
+        snackbars.show(BudgetMessage.EntryAdded)
+        val second = checkNotNull(snackbars.showing.value)
+        assertEquals(first.message, second.message)
+        assertNotEquals(first.number, second.number)
+    }
+}
