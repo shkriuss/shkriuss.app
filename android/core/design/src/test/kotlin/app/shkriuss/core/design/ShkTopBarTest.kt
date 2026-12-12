@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -57,6 +58,8 @@ import org.robolectric.annotation.GraphicsMode
  *   taller. The buttons stay centred on it.
  * - A title taller than two fifths of the window scrolls in that place,
  *   and TalkBack still gets it whole.
+ * - With `announceTitle`, the title is a polite live region, so TalkBack
+ *   says it when it changes. Without it, it is none.
  *
  * The screen is the tablet of the screenshot tests, so bars can be given
  * a narrow and a wide space at once. Graphics run natively, so text is
@@ -101,6 +104,20 @@ class ShkTopBarTest(private val fontScale: Float) {
             assertEquals("A tap on Back calls onBack", 1, backs)
             assertEquals("A tap on an action calls it", 1, searches)
         }
+    }
+
+    @Test
+    fun onlyATitleToAnnounceIsALiveRegion() {
+        show {
+            Column {
+                ShkTopBar(title = "December 2026", announceTitle = true)
+                ShkTopBar(title = "Settings")
+            }
+        }
+
+        val polite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        compose.onNode(hasText("December 2026")).assert(isHeading()).assert(polite)
+        compose.onNode(hasText("Settings")).assert(isHeading()).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
     }
 
     @Test

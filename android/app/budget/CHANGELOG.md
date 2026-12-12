@@ -9,11 +9,29 @@ month against the limits you plan. Its specification is
 
 Not released yet.
 
-- The app starts, and shows one line: "Budget's screens are not built
-  yet." The screens replace it.
-- Everything Budget stores is in place, behind the screens that come
-  next: categories, entries, monthly limits and the settings currency,
-  in one database on the phone.
+- Three places: Month, Entries and Settings. Month shows a card for
+  each currency, with what was spent and received, and each category
+  with its spending against its monthly limit, as a line and a bar.
+  Entries shows the month's entries by day, the latest first.
+  **Previous month**, **Next month** and **This month** move both.
+- A tap on a category opens it, with its limit and its entries: in
+  place on a phone, beside Month on a wide screen, such as a tablet
+  held sideways. Its menu has **Rename**
+  and **Delete category**.
+- **Add an entry** opens the form: spending or income, the amount,
+  its currency, a category, the day and a note. On an entry, **Add
+  again** opens a new form like it, dated today. A wrong amount says
+  why under the field.
+- **New category**, the limit of a category from this month on, and the
+  currency dialog, with a search and the currencies in use first.
+- Settings: the currency that new entries and limits start in, and the
+  version.
+- TalkBack reads each card, row and entry as one item, with amounts in
+  words and the currency's full name, and announces the new month
+  after a move. The keyboard is asked not to learn amounts, notes,
+  names or searches.
+- Categories, entries, monthly limits and the settings currency are
+  kept in one database on the phone.
 - Money is whole minor units, never floating point: an amount is read
   from what is typed, summed, compared with a limit and shown with
   integer arithmetic only. The table of 155 currencies has the decimal

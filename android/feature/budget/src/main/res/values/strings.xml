@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every word of Budget's screens (docs/apps/budget/spec.md, "Screens").
+    Amounts, months and dates come already in the phone's format, such as
+    "1,240.50 GEL", "December 2026" and "Wed 16 Dec", and counts in its
+    number format, such as "1,250", so the plurals take them as text and
+    the number as the quantity.
+-->
+<resources>
+    <!-- The three destinations. -->
+    <string name="budget_month">Month</string>
+    <string name="budget_entries">Entries</string>
+    <string name="budget_settings">Settings</string>
+
+    <!-- The month bar of Month and Entries: two actions in the top bar, and a text button under it while another month shows. -->
+    <string name="budget_previous_month">Previous month</string>
+    <string name="budget_next_month">Next month</string>
+    <string name="budget_this_month">This month</string>
+
+    <!-- The two kinds: the sections of Month, and the chips of the form and of the category dialog. -->
+    <string name="budget_spending">Spending</string>
+    <string name="budget_income">Income</string>
+    <!-- The fixed group of the entries that name no category. -->
+    <string name="budget_no_category">No category</string>
+
+    <!-- Month. A card for each currency: "Spent 1,240.50 GEL" and "Income 3,000.00 GEL". -->
+    <string name="budget_card_spent">Spent %1$s</string>
+    <string name="budget_card_income">Income %1$s</string>
+    <string name="budget_nothing_spent">Nothing spent</string>
+    <string name="budget_nothing_received">Nothing received</string>
+    <!-- The parts of a line, one after the other: "85.00 GEL · 12.00 USD". -->
+    <string name="budget_line_parts">%1$s · %2$s</string>
+    <!-- Against a limit: "320.50 of 500.00 GEL · 179.50 left", or "540.50 of 500.00 GEL · 40.50 over", then "· Also 40.00 USD". -->
+    <string name="budget_of_limit">%1$s of %2$s</string>
+    <string name="budget_left">%1$s left</string>
+    <string name="budget_over">%1$s over</string>
+    <string name="budget_also">Also %1$s</string>
+    <!-- With no category and no entry in the shown month: "Nothing in December 2026." and "Tap Add an entry to start." -->
+    <string name="budget_month_empty_title">Nothing in %1$s.</string>
+    <string name="budget_month_empty_body">Tap Add an entry to start.</string>
+    <string name="budget_new_category">New category</string>
+    <string name="budget_add_entry">Add an entry</string>
+    <!-- Beside Month from 840dp, while no category is open. -->
+    <string name="budget_choose_category">Choose a category.</string>
+    <!-- When the database cannot be read. -->
+    <string name="budget_could_not_open">Could not open your budget.</string>
+
+    <!-- A category. Its menu, and its row Limit: "500.00 GEL a month", "From December 2026", or "No limit". -->
+    <string name="budget_rename">Rename</string>
+    <string name="budget_delete_category">Delete category</string>
+    <string name="budget_limit">Limit</string>
+    <string name="budget_limit_value">%1$s a month</string>
+    <string name="budget_limit_from">From %1$s</string>
+    <string name="budget_no_limit">No limit</string>
+    <string name="budget_past_months">Past months keep their limit.</string>
+    <!-- With no entry of the shown month: "No entries in December 2026." -->
+    <string name="budget_no_entries">No entries in %1$s.</string>
+    <!-- The question of Delete category: "Delete the category Food?", with "Its 23 entries stay, under No category." -->
+    <string name="budget_delete_category_question">Delete the category %1$s?</string>
+    <plurals name="budget_delete_category_entries">
+        <item quantity="one">Its %1$s entry stays, under No category.</item>
+        <item quantity="other">Its %1$s entries stay, under No category.</item>
+    </plurals>
+    <string name="budget_delete_category_none">It has no entries.</string>
+    <string name="budget_delete">Delete</string>
+    <string name="budget_cancel">Cancel</string>
+
+    <!-- Entries. Income shows with a plus: "+3,000.00 GEL". -->
+    <string name="budget_income_amount">+%1$s</string>
+
+    <!-- The entry form. -->
+    <string name="budget_new_entry">New entry</string>
+    <string name="budget_edit_entry">Edit entry</string>
+    <string name="budget_amount">Amount</string>
+    <string name="budget_currency">Currency</string>
+    <string name="budget_category">Category</string>
+    <string name="budget_date">Date</string>
+    <string name="budget_note">Note</string>
+    <string name="budget_save">Save</string>
+    <string name="budget_add_again">Add again</string>
+    <!-- A currency's name and its code: "Georgian lari (GEL)". -->
+    <string name="budget_currency_name">%1$s (%2$s)</string>
+    <!-- A field of the form, or a setting, as TalkBack reads it: its name, then its value. -->
+    <string name="budget_field_spoken">%1$s, %2$s</string>
+    <!-- The words under Amount. The example is in the currency's decimal places and the phone's decimal mark: "12.50". -->
+    <string name="budget_amount_empty">Enter an amount.</string>
+    <string name="budget_amount_not_digits">Enter the amount in digits, such as %1$s.</string>
+    <string name="budget_amount_zero">Enter an amount above zero.</string>
+    <plurals name="budget_amount_places">
+        <item quantity="one">%1$s has %2$s decimal place.</item>
+        <item quantity="other">%1$s has %2$s decimal places.</item>
+    </plurals>
+    <string name="budget_amount_no_places">%1$s has no decimal places.</string>
+    <string name="budget_amount_too_large">An amount is at most %1$s.</string>
+    <plurals name="budget_note_too_long">
+        <item quantity="one">A note has at most %1$s character.</item>
+        <item quantity="other">A note has at most %1$s characters.</item>
+    </plurals>
+    <plurals name="budget_entries_limit">
+        <item quantity="one">Budget keeps %1$s entry. Delete some to add more.</item>
+        <item quantity="other">Budget keeps %1$s entries. Delete some to add more.</item>
+    </plurals>
+    <string name="budget_entry_not_saved">Could not save the entry. Try again.</string>
+
+    <!-- The category dialog. -->
+    <string name="budget_rename_category">Rename category</string>
+    <string name="budget_name">Name</string>
+    <string name="budget_name_empty">Enter a name.</string>
+    <plurals name="budget_name_too_long">
+        <item quantity="one">A name has at most %1$s character.</item>
+        <item quantity="other">A name has at most %1$s characters.</item>
+    </plurals>
+    <plurals name="budget_categories_limit">
+        <item quantity="one">Budget keeps %1$s category. Delete one to add another.</item>
+        <item quantity="other">Budget keeps %1$s categories. Delete one to add another.</item>
+    </plurals>
+    <string name="budget_category_not_saved">Could not save the category. Try again.</string>
+
+    <!-- The limit dialog: "Limit for Food", and "The limit counts from December 2026. Earlier months keep theirs." -->
+    <string name="budget_limit_for">Limit for %1$s</string>
+    <string name="budget_limit_counts_from">The limit counts from %1$s. Earlier months keep theirs.</string>
+    <string name="budget_limit_not_saved">Could not save the limit. Try again.</string>
+
+    <!-- The currency dialog. -->
+    <string name="budget_search_currencies">Search currencies</string>
+    <string name="budget_in_use">In use</string>
+    <string name="budget_all_currencies">All currencies</string>
+    <string name="budget_no_currency_matches">No currency matches.</string>
+
+    <!-- Settings. -->
+    <string name="budget_section_money">Money</string>
+    <string name="budget_currency_help">New entries and limits start in this currency.</string>
+    <string name="budget_section_about">About</string>
+    <string name="budget_version">Version</string>
+
+    <!-- The snackbars. -->
+    <string name="budget_entry_deleted">Entry deleted</string>
+    <string name="budget_category_deleted">Category deleted</string>
+    <string name="budget_entry_added">Entry added</string>
+    <string name="budget_could_not_change">Could not change your budget. Try again.</string>
+    <!-- After the limit dialog of a month that ended while it was open: "December 2026 has ended. Nothing was changed." -->
+    <string name="budget_month_ended">%1$s has ended. Nothing was changed.</string>
+    <string name="budget_currency_not_saved">Could not save the currency. Try again.</string>
+    <string name="budget_undo">Undo</string>
+
+    <!--
+        What TalkBack reads. Amounts come with the currency's full name:
+        "1,240.50 Georgian laris". The parts of an item, one after the
+        other: "Georgian lari, spent 1,240.50 Georgian laris, received
+        3,000.00 Georgian laris".
+    -->
+    <string name="budget_spoken_parts">%1$s, %2$s</string>
+    <string name="budget_spent_spoken">spent %1$s</string>
+    <string name="budget_received_spoken">received %1$s</string>
+    <string name="budget_nothing_spent_spoken">nothing spent</string>
+    <string name="budget_nothing_received_spoken">nothing received</string>
+    <!-- A category row against its limit: "Food, spent 320.50 of 500.00 Georgian laris, 179.50 left", or "…, 40.50 over the limit". -->
+    <string name="budget_spent_of_spoken">spent %1$s of %2$s</string>
+    <string name="budget_left_spoken">%1$s left</string>
+    <string name="budget_over_spoken">%1$s over the limit</string>
+    <!-- Spending in another currency than the limit's: "also spent 40.00 US dollars". -->
+    <string name="budget_also_spoken">also spent %1$s</string>
+    <!-- The row Limit: "Limit, 500.00 Georgian laris a month, from December 2026". -->
+    <string name="budget_from_spoken">from %1$s</string>
+    <!-- The action of an entry row. -->
+    <string name="budget_edit">Edit</string>
+</resources>

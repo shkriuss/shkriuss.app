@@ -23,7 +23,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
@@ -48,6 +50,12 @@ import androidx.compose.ui.unit.offset
  * add a "More options" button after the actions, which opens them in a
  * [ShkMenu]. Every button's touch target is 48dp.
  *
+ * With [announceTitle], TalkBack says the title each time it changes
+ * while the bar shows, such as the month of a screen that moves from
+ * month to month: the title is a polite live region. It says nothing more
+ * when the screen first shows. Use it only for a title that changes in
+ * answer to the user.
+ *
  * The bar is at least 64dp tall and has no fill of its own: it is part of
  * the screen. The title starts at the screen margin, where the content
  * under it starts, and the icons of the Back button and the last action
@@ -61,6 +69,7 @@ fun ShkTopBar(
     onBack: (() -> Unit)? = null,
     actions: List<ShkTopBarAction> = emptyList(),
     menuItems: List<ShkMenuItem> = emptyList(),
+    announceTitle: Boolean = false,
 ) {
     val buttonsAtEnd = actions.isNotEmpty() || menuItems.isNotEmpty()
     CompositionLocalProvider(LocalContentColor provides ShkTheme.colors.text) {
@@ -83,6 +92,7 @@ fun ShkTopBar(
             // target ends, 12dp from its icon.
             TopBarTitle(
                 title,
+                announceTitle,
                 Modifier
                     .weight(1f)
                     .padding(
@@ -105,12 +115,12 @@ fun ShkTopBar(
 
 /**
  * The title of a top bar, in the headline style, which TalkBack reads as a
- * heading. It wraps. Only a title taller than [TITLE_SHARE] of the
- * window's height scrolls, in a place of that height: a title that fits is
+ * heading, and with [announce] as a polite live region. It wraps. Only a
+ * title taller than [TITLE_SHARE] of the window's height scrolls, in a place of that height: a title that fits is
  * no scrolling container, so a screen has one only where it needs it.
  */
 @Composable
-private fun TopBarTitle(title: String, modifier: Modifier) {
+private fun TopBarTitle(title: String, announce: Boolean, modifier: Modifier) {
     val density = LocalDensity.current
     val mostHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * TITLE_SHARE
     // The text's own layout gives its whole height, scrolling or not: so the choice holds once made, until the title,
@@ -122,7 +132,10 @@ private fun TopBarTitle(title: String, modifier: Modifier) {
         modifier = modifier
             .then(scrolls)
             .padding(vertical = ShkSpacing.Medium)
-            .semantics { heading() },
+            .semantics {
+                heading()
+                if (announce) liveRegion = LiveRegionMode.Polite
+            },
         style = ShkTextStyle.Headline.textStyle,
         onTextLayout = { layout ->
             tooTall = with(density) { layout.multiParagraph.height.toDp() } + ShkSpacing.Medium * 2 > mostHeight

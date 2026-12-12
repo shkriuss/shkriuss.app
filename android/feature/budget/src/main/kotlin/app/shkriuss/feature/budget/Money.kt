@@ -197,6 +197,29 @@ object MoneyFormat {
 
     /** [money] with its code: "12.50 GEL". */
     fun amount(money: Money, locale: Locale): String = amount(BigInteger.valueOf(money.minor), money.currency, locale)
+
+    /**
+     * [minor] units of [currency] as TalkBack reads them, with the
+     * currency's full name from Android's plural currency format, in the
+     * language of [locale]: "1,240.50 Georgian laris"
+     * (docs/apps/budget/spec.md, "TalkBack", point 1). When Android has no
+     * name, the code stands in its place. The decimal places are still
+     * those of Budget's table, and the number comes from the exact value.
+     */
+    fun spoken(minor: BigInteger, currency: String, locale: Locale): String {
+        val places = Currencies.placesOf(currency)
+        val unit = try {
+            android.icu.util.Currency.getInstance(currency)
+        } catch (_: IllegalArgumentException) {
+            return amount(minor, currency, locale)
+        }
+        return NumberFormatter.withLocale(locale)
+            .unit(unit)
+            .unitWidth(NumberFormatter.UnitWidth.FULL_NAME)
+            .precision(Precision.fixedFraction(places))
+            .format(BigDecimal(minor, places))
+            .toString()
+    }
 }
 
 /**

@@ -284,6 +284,20 @@ class ComponentPagesTest {
     }
 
     @Test
+    fun theListItemWithAProgressBarIsOneItemWithoutABar() {
+        open(CatalogPage.Lists)
+        // The row's words say how far it is: the bar under them is no TalkBack item, and no progress bar to TalkBack.
+        val row = compose.onNode(hasText(text(R.string.sample_food))).performScrollTo().fetchSemanticsNode()
+        assertEquals(
+            listOf(text(R.string.sample_food), text(R.string.sample_food_spent)),
+            row.config[SemanticsProperties.Text].map { it.text },
+        )
+        // The page has no other bar.
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo), useUnmergedTree = true)
+            .assertCountEquals(0)
+    }
+
+    @Test
     fun theSelectedCardIsReadAsSelected() {
         open(CatalogPage.Cards)
         // One sample is selected. The other cards say nothing about it.

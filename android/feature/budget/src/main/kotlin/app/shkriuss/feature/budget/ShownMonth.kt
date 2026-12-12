@@ -42,8 +42,18 @@ class ShownMonth(private val now: BudgetNow) {
         val thisMonth = reading.thisMonth
         // A chosen month that became this month follows from now on.
         if (month == thisMonth) chosen.compareAndSet(month, null)
-        MonthBar(month ?: thisMonth, isThisMonth = month == null || month == thisMonth)
+        barOf(month, thisMonth)
     }.distinctUntilChanged()
+
+    /**
+     * What the month bar shows now, without waiting for [bar]. A screen
+     * starts with it, so its title is the month from the first frame,
+     * before the database answers, and TalkBack announces only a move.
+     */
+    val current: MonthBar
+        get() = barOf(chosen.value, now.reading.value.thisMonth)
+
+    private fun barOf(month: Int?, thisMonth: Int) = MonthBar(month ?: thisMonth, isThisMonth = month == null || month == thisMonth)
 
     /** **Previous month**: one month back, but not before January 1970. */
     fun previous() = move(-1)

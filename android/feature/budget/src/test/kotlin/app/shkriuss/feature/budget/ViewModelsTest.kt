@@ -8,8 +8,11 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.Locale
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -88,6 +91,24 @@ class ViewModelsTest {
     }
 
     // Month.
+
+    /**
+     * Before the database answers, Month and Entries already have the
+     * shown month, so their title does not change at start and TalkBack
+     * announces only a move (spec, "TalkBack", point 6). Their work is
+     * held, so the database never answers here.
+     */
+    @Test
+    fun beforeTheDatabaseAnswersMonthAndEntriesHaveTheShownMonth() {
+        shownMonth.previous()
+        val held = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = Unit
+        }
+        val november = MonthBar(DECEMBER - 1, isThisMonth = false)
+
+        assertEquals(MonthScreen(loaded = false, bar = november), MonthViewModel(repository, shownMonth, now, held) { Locale.ENGLISH }.state.value)
+        assertEquals(EntriesScreen(loaded = false, bar = november), EntriesViewModel(repository, shownMonth, now, held).state.value)
+    }
 
     @Test
     fun monthStartsOnThisMonthAndSaysWhenItIsEmpty() {
@@ -261,6 +282,20 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aNewCategoryFromTheFormClosesWithTheFormButOneFromMonthDoesNot() {
+        val dialog = categoryDialog()
+        dialog.openNew()
+        dialog.closeIfOpenedByTheForm()
+        assertTrue(dialog.state.value != null)
+
+        dialog.openNewFor(Kind.INCOME) { }
+        dialog.onNameChange("Gifts")
+        dialog.closeIfOpenedByTheForm()
+        assertNull(dialog.state.value)
+        assertTrue(runBlocking { repository.month(DECEMBER).first() }.categories.isEmpty())
+    }
+
+    @Test
     fun renameWithNoChangeClosesAndWritesNothing() {
         val food = addCategory("Food")
         val before = runBlocking { database.categories().find(food.id) }
@@ -401,7 +436,7 @@ class ViewModelsTest {
         addEntry(usd(100))
         val dialog = currencyDialog()
         var chosen: String? = null
-        dialog.open("GEL") { chosen = it }
+        dialog.open(CurrencyOpener.SETTINGS, "GEL") { chosen = it }
         val open = dialog.state.await { it?.inUse?.size == 2 }!!
         assertEquals(listOf("GEL", "USD"), open.inUse.map { it.code })
         assertEquals(Currencies.codes.size, open.all.size)
@@ -416,6 +451,22 @@ class ViewModelsTest {
         dialog.choose("GEL")
         assertEquals("GEL", chosen)
         dialog.state.await { it == null }
+    }
+
+    @Test
+    fun theCurrencyDialogClosesWithWhatOpenedItAndNothingIsChosen() {
+        val dialog = currencyDialog()
+        var chosen: String? = null
+        dialog.open(CurrencyOpener.FORM, "GEL") { chosen = it }
+        dialog.state.await { it != null }
+        // Not opened by the limit dialog: it stays.
+        dialog.closeIfOpenedBy(CurrencyOpener.LIMIT_DIALOG)
+        assertTrue(dialog.state.value != null)
+
+        dialog.closeIfOpenedBy(CurrencyOpener.FORM)
+        dialog.state.await { it == null }
+        dialog.choose("USD")
+        assertNull(chosen)
     }
 
     // The entry form.
@@ -550,8 +601,9 @@ class ViewModelsTest {
         form.state.await { it.form != null }
         form.onAmountChange("12.5")
         form.save()
-        val shown = form.state.await { it.form?.saving == false }.form!!
-        assertTrue(shown.saveFailed)
+        // The form's state follows the database too, so it can still show the form before Save: wait for its answer.
+        val shown = form.state.await { it.form?.saveFailed == true }.form!!
+        assertFalse(shown.saving)
         assertEquals("12.5", shown.amount)
     }
 

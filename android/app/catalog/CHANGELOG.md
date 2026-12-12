@@ -5,6 +5,10 @@ development.
 
 ## Unreleased
 
+- **Lists** shows a list item with a progress bar under its text, as
+  Budget's categories have.
+- **Top bars** shows a top bar whose title TalkBack says each time it
+  changes, as Budget's month.
 - **Text fields**: selected text in the text editor has a fainter fill,
   30% of the accent, so dimmed text on it keeps its contrast. A new
   state shows the text editor with a selection over a done item.

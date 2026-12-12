@@ -70,8 +70,9 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   content, and its screens, in the package `ui`. See
   [apps/notes/spec.md](../apps/notes/spec.md).
 - `android/feature/budget/`: the data and logic of Budget: its
-  database, with the committed schemas in `schemas/`, its rules and
-  its ViewModels. See [apps/budget/spec.md](../apps/budget/spec.md).
+  database, with the committed schemas in `schemas/`, its rules, its
+  ViewModels, and its screens, in the package `ui`. See
+  [apps/budget/spec.md](../apps/budget/spec.md).
 - `android/app/catalog/`: the Catalog app, `app.shkriuss.catalog`, the
   design gallery.
 - `android/app/water/`: the Water app, `app.shkriuss.water`.
@@ -324,7 +325,7 @@ second build must write the same mapping file, or the release stops. See
   `ShkSelectionControlSizeTest`, `ShkRadioGroupTest`,
   `ShkContentComponentsTest`, `ShkRowEdgeTest`,
   `ShkListItemTickBoxTest`, `ShkListItemImageTest`,
-  `ShkTextEditorTest` and `ShkTextPartsTest`.
+  `ShkListItemProgressTest`, `ShkTextEditorTest` and `ShkTextPartsTest`.
   They check the contrast of every colour pair, how Material 3 is set
   up, and every `Shk*` component at font scale 1.0 and 2.0: its touch
   target, what TalkBack hears and announces, that long text wraps inside
@@ -534,7 +535,8 @@ second build must write the same mapping file, or the release stops. See
 - Catalog also has `ComponentPagesTest`. It opens each component page and
   checks the components where they sit: labels and roles, touch targets
   that do not overlap, a tick box inside its row's touch target, the
-  disabled states, the rows with a tick box, the components to try, the
+  disabled states, the rows with a tick box, the row with a progress
+  bar, which is one item and no progress bar, the components to try, the
   section headers as headings, the loading state as "in progress", and
   the loading and error states to try as polite live regions.
 
@@ -1331,7 +1333,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has nine test classes with 120 tests: the schema,
+- `feature/budget` has ten test classes with 133 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1345,13 +1347,24 @@ second build must write the same mapping file, or the release stops. See
   Undo, also for a delete that waited for its turn while Budget left
   the screen, and a failed wipe, which the next end of an Undo tries
   again (`BudgetSnackbarsTest`); the sweep that every start runs
-  (`BudgetServicesTest`); and the ViewModels (`ViewModelsTest`). The
+  (`BudgetServicesTest`); the ViewModels, also that Month and Entries
+  have their month before the database answers, and that the currency
+  dialog and a new category close with the form or the limit dialog
+  that opened them (`ViewModelsTest`); and how
+  the screens write months, days, amounts, lines and the problems of an
+  amount, and what TalkBack reads for them, also in German
+  (`BudgetFormatTest`). The
   tests of the repository, the snackbar, the sweep and the ViewModels
   use a database in memory. Each test waits for the
   state it expects. A trigger that aborts every write to a table
   stands for a disk that refuses a write.
-- `app/budget` has four test classes:
-  - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's.
+- `app/budget` has five test classes:
+  - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also
+    locks the app over the form, new and to edit, its category dialog
+    and its date picker, the currency dialog from the form, from the
+    limit dialog and from Settings, New category from the form and from
+    Month's menu, Month's menu, a category's menu, Rename, the question
+    of Delete category and the limit dialog.
   - `BudgetActivityTest`: the Undo of the snackbar ends when Budget
     leaves the screen, and the deleted entry is wiped, but a turn of the
     phone keeps it.
@@ -1361,8 +1374,30 @@ second build must write the same mapping file, or the release stops. See
     as the only exported parts Budget's screen, the two parts of the
     handover and the courier provider, with the queries for the Sync
     app's courier.
-  - `BudgetPlaceholderScreenshotTest`: the screenshots of the one line
-    that Budget shows until its screens come.
+  - `BudgetScreensTest`: what the screens do and what TalkBack hears,
+    on a phone and on a tablet: the month that Month and Entries share,
+    **This month** and the last month that can be shown, an entry
+    added, opened from Entries, deleted and brought back with **Undo**,
+    **Add again**, a day chosen in the date picker, the amount read
+    with the name of its currency, the problems of an amount and of a
+    name, a row against its limit read as one item, a section without
+    categories left out, an open category in place of Month on a phone
+    and beside it on a tablet, where each category opens at its top,
+    the limit dialog with **No limit**, also
+    in a past month and after its month has ended, New category and
+    Delete category with **Undo**, a new category from the form, the
+    currency dialog and its search, and the settings currency. It
+    checks the words of an entry, a category, a limit, a delete and a
+    currency that the disk refuses. When an entry is deleted elsewhere,
+    its form's date picker, currency dialog and New category go with
+    the form; when a category is, the limit dialog's currency dialog
+    goes with it. It also checks that the keyboard is asked not to
+    learn an amount, a note, a category's name or a search, in the
+    windows of the sheet and the dialogs.
+  - `BudgetScreenshotTest`: the screenshots of every screen, sheet,
+    dialog and menu, and of the snackbar of Delete category. The date
+    picker shows June 2100, because Material's picker marks the real
+    today in the month it shows.
 
 ### Instrumented tests
 

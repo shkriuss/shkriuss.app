@@ -109,7 +109,9 @@ Budget starts on this month.
      40.00 USD".
 4. Section **Income**: each income category in the same order, then
    **No category** if it has income. Under the name: what it received
-   in each currency, "3,000.00 GEL", or "Nothing received".
+   in each currency, "3,000.00 GEL", or "Nothing received". A section
+   with no row is left out, heading and all
+   ([Decided by the owner](#decided-by-the-owner), point 7).
 5. With no category and no entry in the shown month: "Nothing in
    December 2026. Tap Add an entry to start."
 6. A floating button, **Add an entry**: [the form](#the-entry-form), as
@@ -743,7 +745,9 @@ As in Water and Tasks, and:
 5. Spending, Income, In use, All currencies and each day's heading are
    headings.
 6. **Previous month**, **Next month** and **This month** have their
-   names. After a move, the new month is announced: "January 2027".
+   names. After a move, the new month is announced: "January 2027". The
+   top bar's title is a polite live region
+   ([Decided by the owner](#decided-by-the-owner), point 6).
 7. The amount field reads the currency's name after the text, not its
    code (`ShkTextField`'s `suffixDescription`).
 8. "Over" is text, never colour alone. Income has a plus and the word
@@ -756,6 +760,7 @@ As in Water and Tasks, and:
 | Module | Change |
 |---|---|
 | `core/design` | `ShkListItem` gets an optional `progress`, from 0 to 1, shown as a `ShkProgressBar` under its text. TalkBack still reads the row as one item, and the bar is not a second one. With none, every row stays as it is. A sample in Catalog, tests and screenshots. |
+| `core/design` | `ShkTopBar` gets an optional `announceTitle`. With it, the title is a polite live region as well as a heading, so TalkBack announces a new title, such as the month after a move. Without it, every top bar stays as it is. A sample in Catalog and a test. |
 
 The rest exists already: the wipe of `core/data`, `SyncContent.wipes`
 of `core/sync-client`, and the app lock screen without the setting for
@@ -782,7 +787,7 @@ notifications in `core/security`.
 
 The app's three rules: money as whole minor units, never floating
 point; currencies; no network price data
-([Money](#money)). And five answers:
+([Money](#money)). And eight answers:
 
 1. Budget keeps spending and income in categories, with an optional
    monthly limit for each spending category. No accounts, balances or
@@ -802,6 +807,14 @@ point; currencies; no network price data
    [What syncs](#what-syncs), point 5). The owner accepted
    [ADR 0048](../../adr/0048-money-as-whole-minor-units.md) as it
    stands.
+6. The new month after a move is announced by the top bar itself: its
+   title is a polite live region ([TalkBack](#talkback), point 6).
+7. A section of Month with no row, such as Income before any income
+   category or income, is left out, heading and all
+   ([Month](#month), point 4).
+8. Dates follow the phone's language through Android's patterns, as in
+   the other apps. The dates on this page are examples: in UK English
+   a date with its year is "Wed, 16 Dec 2026".
 
 ## Assumptions
 
