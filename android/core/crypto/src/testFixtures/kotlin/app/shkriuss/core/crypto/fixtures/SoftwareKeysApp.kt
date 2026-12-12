@@ -10,6 +10,7 @@ import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.RecoveryKeyDeriver
 import app.shkriuss.core.crypto.ShkCrypto
 import java.io.File
+import java.io.IOException
 
 /**
  * One app with real cryptography, for the unit tests of other modules.
@@ -27,7 +28,22 @@ import java.io.File
  */
 class SoftwareKeysApp(folder: File, appName: AppName) {
     private val hardware = SoftwareHardwareKeys()
-    private val vault = KeyVault(appName, KeysetFiles(folder), hardware)
+
+    /**
+     * Says for each read of a keyset file, by the file's name, whether
+     * storage fails it, as when a read stops part way. Null: every read
+     * works.
+     */
+    var keysetReadFails: ((String) -> Boolean)? = null
+
+    private val vault = KeyVault(
+        appName,
+        KeysetFiles(folder, readFile = { file ->
+            if (keysetReadFails?.invoke(file.name) == true) throw IOException("The read stopped part way")
+            file.readBytes()
+        }),
+        hardware,
+    )
 
     /** The app's cryptography, with its keyset files in the folder given. It is started. */
     val crypto: ShkCrypto = ShkCrypto(vault).also { it.start() }

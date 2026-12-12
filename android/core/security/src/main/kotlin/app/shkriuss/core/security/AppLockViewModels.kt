@@ -176,10 +176,12 @@ class AppLockViewModel internal constructor(
         if (now is AppLockClosed || (now is AppLockAsking && now.prompt != null)) return
         work {
             val status = crypto.status()
+            // One read decides: a read that fails between two would make the state look certainly off.
+            val appLock = crypto.appLock.read()
             when {
                 // Nobody can tell whether the app lock is on: no setting can be judged, and only the words repair the file.
-                crypto.appLockMayBeOnUnseen() -> screen.value = AppLockDamaged
-                status.appLock == AppLockState.ON && (!opened || crypto.appLock.isLocked()) -> {
+                crypto.appLockMayBeOnUnseen(appLock) -> screen.value = AppLockDamaged
+                appLock.state == AppLockState.ON && (!opened || appLock.isLocked) -> {
                     opened = false
                     screen.value = AppLockAsking()
                 }

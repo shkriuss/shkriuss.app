@@ -2,6 +2,7 @@ package app.shkriuss.core.crypto
 
 import app.shkriuss.core.crypto.fixtures.SoftwareHardwareKeys
 import java.io.File
+import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -245,6 +246,27 @@ class AppLockTest {
 
         assertEquals("no Lock key can be named, so the state reads as off", AppLockState.OFF, crypto.appLock.state())
         assertFalse("but it is not certain: the file may be there", crypto.appLock.isStateCertain())
+    }
+
+    @Test
+    fun oneReadOfTheFileKeyFileGivesTheStateAndWhetherItIsCertain() {
+        val fixture = appWithKeys()
+        val app = fixture.app
+        app.open().appLock.beginTurnOn(WordsProof(recoveryKey.keyId)).finish()
+        val read = app.open().appLock.read()
+        assertEquals(AppLockState.ON, read.state)
+        assertTrue(read.isCertain)
+        assertTrue("a new run has no file keys in memory", read.isLocked)
+
+        // A read of the file that fails, as storage can, says nothing for certain.
+        val failing = KeysetFiles(app.folder, readFile = { file ->
+            if (file.name == "file-key") throw IOException("The read stopped part way")
+            file.readBytes()
+        })
+        val unread = ShkCrypto(KeyVault(TestKeys.water, failing, app.hardware)).appLock.read()
+        assertEquals("no Lock key can be named, so the state reads as off", AppLockState.OFF, unread.state)
+        assertFalse("but it is not certain", unread.isCertain)
+        assertFalse(unread.isLocked)
     }
 
     @Test
