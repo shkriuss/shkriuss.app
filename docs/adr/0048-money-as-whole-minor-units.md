@@ -1,7 +1,7 @@
 # 0048 Money as whole minor units
 
-- Status: Proposed
-- Date: 2026-12-11
+- Status: Accepted
+- Date: 2026-12-12
 - Source: the specification of Budget
   ([spec.md](../apps/budget/spec.md#money)). The owner's rules for
   Budget and Trades are in "Notes for each app" of
@@ -13,6 +13,8 @@
   [pull request 201](https://github.com/shkriuss/shkriuss.app/pull/201).
   In its review the owner chose, on 2026-12-12, that a new currency
   raises the data version, over decimal places stored in each record.
+  The owner accepted this record as it stands, with Decision 4, in the
+  review of that pull request, on 2026-12-12.
 
 ## Context
 

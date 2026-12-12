@@ -794,11 +794,14 @@ point; currencies; no network price data
    of `core/security`.
 4. A deleted entry, category or limit is wiped when its **Undo** ends,
    as in Notes ([Deleting and the wipe](#deleting-and-the-wipe)).
-5. A new currency raises the data version, with a fixed table in the
-   app. Sync between phones on two versions of Budget waits until both
-   are updated. Storing the decimal places in each record was the other
-   way ([What syncs](#what-syncs), point 5;
-   [ADR 0048](../../adr/0048-money-as-whole-minor-units.md)).
+5. Budget has its own fixed table of currencies, and a new currency
+   raises the data version. A code's decimal places in the table never
+   change once Budget ships it. Sync between phones on two versions of
+   Budget waits until both are updated. Storing the decimal places in
+   each record was the other way ([Money](#money), point 4;
+   [What syncs](#what-syncs), point 5). The owner accepted
+   [ADR 0048](../../adr/0048-money-as-whole-minor-units.md) as it
+   stands.
 
 ## Assumptions
 
@@ -825,17 +828,15 @@ Choices this page made without a decision by the owner on that point.
    that "$" never means two currencies.
 10. A full stop or a comma is taken as the decimal mark when the phone
     does not group with it. A typed amount never has grouping.
-11. Budget's own table of currencies. A code's decimal places in it
-    never change (ADR 0048).
-12. A new entry from Month or Entries is dated today in this month, and
+11. A new entry from Month or Entries is dated today in this month, and
     on the 1st of the shown month in any other.
-13. A shown month that is this month follows the clock across midnight
+12. A shown month that is this month follows the clock across midnight
     on the 1st.
-14. The form is a bottom sheet at every width, as in Tasks.
-15. The code for money lives in `feature/budget` until another app
+13. The form is a bottom sheet at every width, as in Tasks.
+14. The code for money lives in `feature/budget` until another app
     needs it.
-16. The words of every screen and dialog.
-17. A fixed binary content. The type names are the table names.
+15. The words of every screen and dialog.
+16. A fixed binary content. The type names are the table names.
 
 ## Open
 
