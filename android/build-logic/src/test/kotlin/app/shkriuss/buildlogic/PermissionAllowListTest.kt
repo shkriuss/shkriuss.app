@@ -42,6 +42,12 @@ class PermissionAllowListTest {
         "android.permission.HIDE_OVERLAY_WINDOWS",
     )
 
+    /** Budget's allow list: the two of core/security only (docs/apps/budget/spec.md, "Permissions"). */
+    private val budget = listOf(
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.HIDE_OVERLAY_WINDOWS",
+    )
+
     /** Sync's allow list: the network, and the two that JobScheduler needs (docs/apps/sync/spec.md, "Permissions"). */
     private val sync = listOf(
         "android.permission.INTERNET",
@@ -74,13 +80,14 @@ class PermissionAllowListTest {
     }
 
     @Test
-    fun theCheckKnowsTheAllowListsOfWaterRemindersTasksNotesAndSyncAndNoOther() {
+    fun theCheckKnowsTheAllowListsOfWaterRemindersTasksNotesBudgetAndSyncAndNoOther() {
         assertEquals(
             mapOf(
                 "water" to water.toSet(),
                 "reminders" to reminders.toSet(),
                 "tasks" to tasks.toSet(),
                 "notes" to notes.toSet(),
+                "budget" to budget.toSet(),
                 "sync" to sync.toSet(),
             ),
             CheckApkRulesTask.ALLOWED_PERMISSIONS,
@@ -130,6 +137,26 @@ class PermissionAllowListTest {
             assertOneProblem(
                 "$name in the manifest (rule 4: not on the allow list of notes)",
                 CheckApkRulesTask.permissionProblems(requests(*(notes + name).toTypedArray()), "notes"),
+            )
+        }
+    }
+
+    @Test
+    fun budgetsTwoPermissionsPass() {
+        assertEquals(emptyList<String>(), CheckApkRulesTask.permissionProblems(requests(*budget.toTypedArray()), "budget"))
+    }
+
+    @Test
+    fun thePermissionsOfRemindersAndTheNetworkFailInBudget() {
+        listOf(
+            "android.permission.POST_NOTIFICATIONS",
+            "android.permission.USE_EXACT_ALARM",
+            "android.permission.RECEIVE_BOOT_COMPLETED",
+            "android.permission.INTERNET",
+        ).forEach { name ->
+            assertOneProblem(
+                "$name in the manifest (rule 4: not on the allow list of budget)",
+                CheckApkRulesTask.permissionProblems(requests(*(budget + name).toTypedArray()), "budget"),
             )
         }
     }
@@ -189,7 +216,7 @@ class PermissionAllowListTest {
 
     @Test
     fun watersPermissionsAreNotAllowedInAnotherApp() {
-        val problems = CheckApkRulesTask.permissionProblems(requests(*water.toTypedArray()), "budget")
+        val problems = CheckApkRulesTask.permissionProblems(requests(*water.toTypedArray()), "catalog")
         assertEquals(water.map { "<uses-permission> $it in the manifest (rule 4: no permissions)" }, problems)
     }
 

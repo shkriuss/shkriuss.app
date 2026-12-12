@@ -1,0 +1,477 @@
+package app.shkriuss.feature.budget
+
+import android.database.SQLException
+import androidx.room3.withReadTransaction
+import androidx.room3.withWriteTransaction
+import app.shkriuss.core.data.Clock
+import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.data.isDeleted
+import app.shkriuss.feature.budget.data.BudgetDatabase
+import app.shkriuss.feature.budget.data.CategoryEntity
+import app.shkriuss.feature.budget.data.EntryEntity
+import app.shkriuss.feature.budget.data.MonthLimitEntity
+import app.shkriuss.feature.budget.data.SettingsEntity
+import app.shkriuss.feature.budget.data.checkpoint
+import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * What **Undo** acts on: the records of one snackbar, each with the change
+ * number that the action's write gave it (docs/apps/budget/spec.md, "A
+ * press twice or late", Undo). A record changed since then has another
+ * change number and stays as it is. When the Undo ends, pressed or not,
+ * the records of the action that are still deleted are wiped
+ * ([BudgetRepository.wipe]).
+ */
+class Undo internal constructor(
+    /** What the action did. */
+    val action: Action,
+    /** The records it deleted. */
+    internal val steps: List<UndoStep>,
+) {
+    /** The two actions with **Undo**. */
+    enum class Action {
+        /** **Delete** in the form: one entry. */
+        ENTRY_DELETED,
+
+        /** **Delete category**: the category and all its limits. */
+        CATEGORY_DELETED,
+    }
+
+    /** The `id` of every record of the action. The sweep leaves them alone while the Undo is open. */
+    val ids: Set<String>
+        get() = steps.mapTo(HashSet()) { it.id }
+}
+
+/** One record that [Undo] acts on, in its table, with the change number the action's write gave it. */
+internal data class UndoStep(val table: UndoTable, val id: String, val changeNumber: Long)
+
+/** The tables whose records an [Undo] brings back. */
+internal enum class UndoTable { CATEGORY, ENTRY, LIMIT }
+
+/** What a write that may change nothing did. */
+enum class Written {
+    /** It wrote the change. */
+    WRITTEN,
+
+    /** Nothing changed: nothing was written. */
+    NOTHING,
+
+    /** The record is deleted or not stored: nothing was written. */
+    GONE,
+}
+
+/**
+ * The categories, entries, limits and settings of Budget. Every write goes
+ * through a `RecordWriter`, so it is stamped, gets a change number and
+ * never removes a row (docs/architecture/data.md). Every read that shows
+ * records leaves deleted ones out. Each action is one transaction
+ * (docs/apps/budget/spec.md, "Stopped between two writes").
+ *
+ * Once a write has begun, it runs to its end, also when its caller is
+ * cancelled. A write the database refuses throws its
+ * `android.database.SQLException`, and nothing of the action is written
+ * (spec, "A write fails").
+ *
+ * After each write of Budget's own that wrote, outside its transaction, it
+ * calls [changed], so that the Sync app is poked (spec, "Pokes").
+ * [defaultCurrency] is the settings currency while no settings record is
+ * stored: the currency of the phone's region, or USD.
+ */
+class BudgetRepository(
+    private val database: BudgetDatabase,
+    clock: Clock,
+    ids: IdSource,
+    /** Where a checkpoint that could not finish is tried again, so that no caller waits for it. None: it waits for the next wipe or start. */
+    private val background: CoroutineScope? = null,
+    private val checkpoint: suspend () -> Boolean = { database.checkpoint() },
+    private val wait: suspend (Long) -> Unit = { delay(it) },
+    /** Called after each write of Budget's own that wrote, outside its transaction. */
+    private val changed: () -> Unit = {},
+    private val defaultCurrency: () -> String = { Currencies.defaultFor(Locale.getDefault()) },
+) {
+    private val categories = database.categories()
+    private val entries = database.entries()
+    private val limits = database.limits()
+    private val settings = database.settings()
+    private val categoryWriter = RecordWriter(database, categories, clock, ids)
+    private val entryWriter = RecordWriter(database, entries, clock, ids)
+    private val limitWriter = RecordWriter(database, limits, clock, ids)
+    private val settingsWriter = RecordWriter(database, settings, clock, ids)
+
+    /**
+     * The records of [month], read again after each write of any of the
+     * four tables, all in one read transaction. A write of several, such
+     * as **Delete category**, a restore or what sync brings, is seen whole.
+     */
+    fun month(month: Int): Flow<MonthRecords> {
+        val days = Months.daysOf(month)
+        return database.invalidationTracker.createFlow(CategoryEntity.TABLE, EntryEntity.TABLE, MonthLimitEntity.TABLE, SettingsEntity.TABLE).map {
+            database.withReadTransaction {
+                MonthRecords(
+                    month = month,
+                    categories = categories.live().map(::categoryOf),
+                    limits = limits.live().map(::limitOf),
+                    entries = entries.liveBetween(days.first, days.last).map(::entryOf),
+                    currency = currencyOf(settings.live()),
+                )
+            }
+        }
+    }
+
+    /** The categories and the settings currency, read again after each write of either, in one read transaction. */
+    fun formRecords(): Flow<FormRecords> =
+        database.invalidationTracker.createFlow(CategoryEntity.TABLE, SettingsEntity.TABLE).map {
+            database.withReadTransaction { FormRecords(categories.live().map(::categoryOf), currencyOf(settings.live())) }
+        }
+
+    /** The settings currency, read again after each write of a settings record. */
+    fun currency(): Flow<String> =
+        database.invalidationTracker.createFlow(SettingsEntity.TABLE).map { currencyOf(settings.live()) }
+
+    /**
+     * The entry [id], read again after each write of an entry. Null while
+     * it is deleted or not stored: a form open on it closes.
+     */
+    fun entry(id: String): Flow<Entry?> =
+        database.invalidationTracker.createFlow(EntryEntity.TABLE).map { findEntry(id) }
+
+    /**
+     * The category [id], read again after each write of a category. Null
+     * while it is deleted or not stored: it closes, and so does a dialog
+     * open on it.
+     */
+    fun category(id: String): Flow<Category?> =
+        database.invalidationTracker.createFlow(CategoryEntity.TABLE).map { findCategory(id) }
+
+    /** The entry with [id], or null if there is none or it is deleted. */
+    suspend fun findEntry(id: String): Entry? = entries.find(id)?.takeUnless { it.record.isDeleted }?.let(::entryOf)
+
+    /** The category with [id], or null if there is none or it is deleted. */
+    suspend fun findCategory(id: String): Category? = categories.find(id)?.takeUnless { it.record.isDeleted }?.let(::categoryOf)
+
+    /** How many entries are not deleted and name the category [id], in every month: the count of **Delete category**. */
+    suspend fun entryCountOf(id: String): Int = entries.liveCountOf(id)
+
+    /**
+     * The currencies **In use** in the currency dialog: the settings
+     * currency, and each currency of an entry or a limit that is not
+     * deleted, read at one moment (spec, "The currency dialog", point 2).
+     */
+    suspend fun currenciesInUse(): Set<String> = database.withReadTransaction {
+        buildSet {
+            add(currencyOf(settings.live()))
+            addAll(entries.liveCurrencies().filter(Currencies::isCode))
+            addAll(limits.liveCurrencies().filter(Currencies::isCode))
+        }
+    }
+
+    /**
+     * **New category**: adds a category named [name] of [kind], unless
+     * [BudgetLimits.MOST_CATEGORIES] are kept: then it adds none and
+     * returns null.
+     */
+    suspend fun addCategory(name: String, kind: Kind): Category? = withContext(NonCancellable) {
+        database.withWriteTransaction<CategoryEntity?> {
+            if (categories.liveCount() >= BudgetLimits.MOST_CATEGORIES) {
+                null
+            } else {
+                categoryWriter.create { fields, number -> stored(CategoryEntity(fields, number, name, kind.code)) }
+            }
+        }?.let { added ->
+            changed()
+            categoryOf(added)
+        }
+    }
+
+    /** **Rename**: gives the category [id] the name [name]. Nothing is written if it had it. */
+    suspend fun renameCategory(id: String, name: String): Written = withContext(NonCancellable) {
+        val result = database.withWriteTransaction<Written> {
+            val before = categories.find(id)?.takeUnless { it.record.isDeleted } ?: return@withWriteTransaction Written.GONE
+            val after = categoryWriter.update(id) { stored(it.copy(name = name)) } ?: return@withWriteTransaction Written.GONE
+            if (after.changeNumber == before.changeNumber) Written.NOTHING else Written.WRITTEN
+        }
+        if (result == Written.WRITTEN) changed()
+        result
+    }
+
+    /**
+     * **Delete category**: marks the category [id] and all its limits, of
+     * every month, deleted, in one transaction. Its entries are not
+     * changed: they show under No category (spec, "Deleting and the
+     * wipe", point 7). Their content stays until the Undo ends. Null if it
+     * was deleted or not stored.
+     */
+    suspend fun deleteCategory(id: String): Undo? = withContext(NonCancellable) {
+        database.withWriteTransaction<Undo?> {
+            val category = categoryWriter.markDeleted(id) ?: return@withWriteTransaction null
+            val deleted = limits.liveOf(id).mapNotNull { limitWriter.markDeleted(it.record.id) }
+            Undo(
+                Undo.Action.CATEGORY_DELETED,
+                listOf(UndoStep(UndoTable.CATEGORY, id, category.changeNumber)) +
+                    deleted.map { UndoStep(UndoTable.LIMIT, it.record.id, it.changeNumber) },
+            )
+        }?.also { changed() }
+    }
+
+    /**
+     * Adds [entry], unless [BudgetLimits.MOST_ENTRIES] are kept: then it
+     * adds none and returns null. Its category is written as the form
+     * chose it, also one that was deleted in that moment: the entry then
+     * shows under No category (spec, "The entry form", rule 5).
+     */
+    suspend fun addEntry(entry: NewEntry): Entry? = withContext(NonCancellable) {
+        database.withWriteTransaction<EntryEntity?> {
+            if (entries.liveCount() >= BudgetLimits.MOST_ENTRIES) {
+                null
+            } else {
+                entryWriter.create { fields, number ->
+                    stored(
+                        EntryEntity(
+                            fields,
+                            number,
+                            kind = entry.kind.code,
+                            amountMinor = entry.money.minor,
+                            currency = entry.money.currency,
+                            categoryId = entry.categoryId,
+                            day = Days.of(entry.day),
+                            note = entry.note,
+                        ),
+                    )
+                }
+            }
+        }?.let { added ->
+            changed()
+            entryOf(added)
+        }
+    }
+
+    /**
+     * Changes the entry [id] as [edit] says, and keeps every other part as
+     * it is stored now (spec, "The entry form", rule 5). Nothing is
+     * written if nothing changed.
+     */
+    suspend fun changeEntry(id: String, edit: EntryEdit): Written = withContext(NonCancellable) {
+        val result = database.withWriteTransaction<Written> {
+            val before = entries.find(id)?.takeUnless { it.record.isDeleted } ?: return@withWriteTransaction Written.GONE
+            val after = entryWriter.update(id) { stored(edited(it, edit)) } ?: return@withWriteTransaction Written.GONE
+            if (after.changeNumber == before.changeNumber) Written.NOTHING else Written.WRITTEN
+        }
+        if (result == Written.WRITTEN) changed()
+        result
+    }
+
+    /** **Delete** in the form: marks the entry [id] deleted. Its content stays until the Undo ends. Null if it was deleted or not stored. */
+    suspend fun deleteEntry(id: String): Undo? = withContext(NonCancellable) {
+        entryWriter.markDeleted(id)?.let { deleted ->
+            changed()
+            Undo(Undo.Action.ENTRY_DELETED, listOf(UndoStep(UndoTable.ENTRY, id, deleted.changeNumber)))
+        }
+    }
+
+    /**
+     * Sets the limit of the spending category [categoryId] from [month] on
+     * to [money], or to "no limit" for null (spec, "Limits", point 2). If
+     * the limit that counts in [month] has that `fromMonth`, it is
+     * updated; otherwise a new limit is created from [month]. A limit of a
+     * later month stays. Nothing is written when the limit that counts is
+     * already [money], or when no limit counts and [money] is null.
+     * [Written.GONE] if the category is deleted, not stored, or of income.
+     */
+    suspend fun setLimit(categoryId: String, month: Int, money: Money?): Written = withContext(NonCancellable) {
+        require(month in Months.RANGE) { "The months are from January 1970 to December 2100" }
+        val result = database.withWriteTransaction<Written> {
+            val category = categories.find(categoryId)
+            if (category == null || category.record.isDeleted || category.kind != Kind.SPENDING.code) return@withWriteTransaction Written.GONE
+            val counting = BudgetRules.limitThatCounts(limits.liveOf(categoryId).map(::limitOf), month)
+            val amountMinor = money?.minor
+            val currency = money?.currency ?: ""
+            when {
+                counting?.money == money || (counting == null && money == null) -> Written.NOTHING
+                counting != null && counting.fromMonth == month -> {
+                    limitWriter.update(counting.id) { stored(it.copy(amountMinor = amountMinor, currency = currency)) }
+                    Written.WRITTEN
+                }
+                else -> {
+                    limitWriter.create { fields, number -> stored(MonthLimitEntity(fields, number, categoryId, month, amountMinor, currency)) }
+                    Written.WRITTEN
+                }
+            }
+        }
+        if (result == Written.WRITTEN) changed()
+        result
+    }
+
+    /**
+     * Chooses [currency] as the settings currency (spec, "Settings"). The
+     * first change creates the settings record; every later change updates
+     * the record in use. Choosing the currency in use writes nothing.
+     */
+    suspend fun setCurrency(currency: String): Written = withContext(NonCancellable) {
+        require(Currencies.isCode(currency)) { "Not a currency of Budget's table" }
+        val result = database.withWriteTransaction<Written> {
+            val inUse = BudgetRules.settingsInUse(settings.live())
+            when {
+                (inUse?.currency ?: defaultCurrency()) == currency -> Written.NOTHING
+                inUse == null -> {
+                    settingsWriter.create { fields, number -> stored(SettingsEntity(fields, number, currency)) }
+                    Written.WRITTEN
+                }
+                else -> {
+                    settingsWriter.update(inUse.record.id) { stored(it.copy(currency = currency)) }
+                    Written.WRITTEN
+                }
+            }
+        }
+        if (result == Written.WRITTEN) changed()
+        result
+    }
+
+    /**
+     * **Undo**. It acts only on the records of [undo] whose change number
+     * is still the one the action gave them, and that are still deleted,
+     * in one transaction. Undo may bring a count past its limit. True if
+     * it brought anything back.
+     */
+    suspend fun undo(undo: Undo): Boolean = withContext(NonCancellable) {
+        val brought = database.withWriteTransaction<Boolean> {
+            undo.steps.count { step ->
+                when (step.table) {
+                    UndoTable.CATEGORY -> categories.find(step.id)?.changeNumber == step.changeNumber && categoryWriter.restore(step.id) != null
+                    UndoTable.ENTRY -> entries.find(step.id)?.changeNumber == step.changeNumber && entryWriter.restore(step.id) != null
+                    UndoTable.LIMIT -> limits.find(step.id)?.changeNumber == step.changeNumber && limitWriter.restore(step.id) != null
+                }
+            } > 0
+        }
+        if (brought) changed()
+        brought
+    }
+
+    /**
+     * Wipes the records of [undo] that are still deleted, as its action
+     * left them, in one transaction, once its Undo has ended (spec,
+     * "Deleting and the wipe", point 3). A record that changed since, such
+     * as one brought back and deleted again, is left to its own Undo, or
+     * to the sweep at the next start. Then the write-ahead file is
+     * checkpointed. A wipe or a checkpoint that fails is tried again at the
+     * next end of an Undo or the next start.
+     */
+    suspend fun wipe(undo: Undo) = withContext(NonCancellable) {
+        val wiped = database.withWriteTransaction<Int> {
+            undo.steps.count { step ->
+                when (step.table) {
+                    UndoTable.CATEGORY ->
+                        categories.find(step.id)?.changeNumber == step.changeNumber && categoryWriter.wipe(step.id, BudgetRules::wiped) != null
+                    UndoTable.ENTRY ->
+                        entries.find(step.id)?.changeNumber == step.changeNumber && entryWriter.wipe(step.id, BudgetRules::wiped) != null
+                    UndoTable.LIMIT ->
+                        limits.find(step.id)?.changeNumber == step.changeNumber && limitWriter.wipe(step.id, BudgetRules::wiped) != null
+                }
+            }
+        }
+        // The deletions wait on this phone until they are wiped: now they can go.
+        if (wiped > 0) changed()
+        checkpointOrRetry()
+    }
+
+    /**
+     * Wipes every deleted record that is not wiped yet, but those of an
+     * Undo that is still open, [openUndo], in one transaction, then
+     * checkpoints the write-ahead file (spec, "Deleting and the wipe",
+     * point 4). It runs at every start, before a backup lists its records
+     * and after a restore, so a stop before a wipe is mended. If it wrote,
+     * the Sync app is poked. Returns false if the checkpoint could not
+     * finish now.
+     */
+    suspend fun sweep(openUndo: Set<String> = emptySet()): Boolean = withContext(NonCancellable) {
+        val wiped = database.withWriteTransaction<Int> {
+            categories.deletedNotWipedIds().filter { it !in openUndo }.count { categoryWriter.wipe(it, BudgetRules::wiped) != null } +
+                entries.deletedNotWipedIds().filter { it !in openUndo }.count { entryWriter.wipe(it, BudgetRules::wiped) != null } +
+                limits.deletedNotWipedIds().filter { it !in openUndo }.count { limitWriter.wipe(it, BudgetRules::wiped) != null }
+        }
+        if (wiped > 0) changed()
+        checkpointOrRetry()
+    }
+
+    /**
+     * Checkpoints the write-ahead file. A checkpoint that cannot finish,
+     * because a read stays open past SQLite's busy time, is tried again in
+     * [background] after 1, 5 and 30 seconds, so that no caller waits;
+     * then at the next wipe or start, as in Notes. True if it finished now.
+     */
+    private suspend fun checkpointOrRetry(): Boolean {
+        if (tryCheckpoint()) return true
+        background?.launch {
+            for (pause in CHECKPOINT_RETRY_MILLIS) {
+                wait(pause)
+                if (tryCheckpoint()) break
+            }
+        }
+        return false
+    }
+
+    /** Checkpoints the write-ahead file ([checkpoint]). False if it could not finish or failed: the next wipe or start tries again. */
+    private suspend fun tryCheckpoint(): Boolean = try {
+        checkpoint()
+    } catch (_: SQLException) {
+        false
+    }
+
+    /** The settings currency of the stored [records]: the one in use, or [defaultCurrency]. */
+    private fun currencyOf(records: List<SettingsEntity>): String = BudgetRules.settingsInUse(records)?.currency ?: defaultCurrency()
+
+    private companion object {
+        /** The pauses before each new try of a checkpoint that could not finish. */
+        val CHECKPOINT_RETRY_MILLIS = listOf(1_000L, 5_000L, 30_000L)
+
+        /** [row] with the parts of [edit] that are not null. */
+        fun edited(row: EntryEntity, edit: EntryEdit): EntryEntity {
+            var next = row
+            edit.money?.let { next = next.copy(amountMinor = it.minor, currency = it.currency) }
+            edit.kindAndCategory?.let { (kind, categoryId) -> next = next.copy(kind = kind.code, categoryId = categoryId) }
+            edit.day?.let { next = next.copy(day = Days.of(it)) }
+            edit.note?.let { next = next.copy(note = it) }
+            return next
+        }
+
+        fun categoryOf(row: CategoryEntity): Category =
+            Category(row.record.id, row.name, Kind.ofCode(row.kind) ?: Kind.SPENDING, row.record.createdAt)
+
+        fun entryOf(row: EntryEntity): Entry = Entry(
+            id = row.record.id,
+            kind = Kind.ofCode(row.kind) ?: Kind.SPENDING,
+            money = Money(row.amountMinor, row.currency),
+            categoryId = row.categoryId,
+            day = Days.dateOf(row.day),
+            note = row.note,
+            createdAt = row.record.createdAt,
+        )
+
+        fun limitOf(row: MonthLimitEntity): MonthLimit = MonthLimit(
+            id = row.record.id,
+            categoryId = row.categoryId,
+            fromMonth = row.fromMonth,
+            money = row.amountMinor?.let { Money(it, row.currency) },
+            updatedAt = row.record.updatedAt,
+        )
+
+        /** [row], checked against the limits: the repository never writes a value outside them. */
+        fun stored(row: CategoryEntity): CategoryEntity = row.also { require(BudgetRules.isStored(it)) { "A category outside its limits" } }
+
+        /** [row], checked against the limits: the repository never writes a value outside them. */
+        fun stored(row: EntryEntity): EntryEntity = row.also { require(BudgetRules.isStored(it)) { "An entry outside its limits" } }
+
+        /** [row], checked against the limits: the repository never writes a value outside them. */
+        fun stored(row: MonthLimitEntity): MonthLimitEntity = row.also { require(BudgetRules.isStored(it)) { "A limit outside its limits" } }
+
+        /** [row], checked against the limits: the repository never writes a value outside them. */
+        fun stored(row: SettingsEntity): SettingsEntity = row.also { require(BudgetRules.isStored(it)) { "A settings record outside its limits" } }
+    }
+}

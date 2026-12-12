@@ -1,0 +1,126 @@
+package app.shkriuss.feature.budget
+
+import android.content.Context
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
+import androidx.test.platform.app.InstrumentationRegistry
+import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
+import app.shkriuss.core.testing.TestClock
+import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
+import app.shkriuss.feature.budget.data.BudgetDatabase
+import app.shkriuss.feature.budget.data.CategoryDao
+import app.shkriuss.feature.budget.data.CategoryEntity
+import app.shkriuss.feature.budget.data.EntryDao
+import app.shkriuss.feature.budget.data.EntryEntity
+import app.shkriuss.feature.budget.data.MonthLimitDao
+import app.shkriuss.feature.budget.data.MonthLimitEntity
+import app.shkriuss.feature.budget.data.SecureDelete
+import app.shkriuss.feature.budget.data.SettingsDao
+import app.shkriuss.feature.budget.data.SettingsEntity
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+
+/** The context of the Robolectric app. */
+internal val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+/** The time of the spec's examples: Wednesday 16 December 2026 at 09:30, in UTC. */
+internal val THE_TIME: LocalDateTime = LocalDateTime.of(2026, 12, 16, 9, 30)
+
+/** Wednesday 16 December 2026. */
+internal val DEC_16: LocalDate = THE_TIME.toLocalDate()
+
+/** December 2026, month 683, this month at [THE_TIME]. */
+internal const val DECEMBER: Int = 683
+
+/** [time] in UTC, in milliseconds since 1970. */
+internal fun millisOf(time: LocalDateTime): Long = time.toInstant(ZoneOffset.UTC).toEpochMilli()
+
+/** A clock at [time], in UTC. */
+internal fun clockAt(time: LocalDateTime = THE_TIME): TestClock = TestClock(millisOf(time))
+
+/** Moves [this] clock to [time], in UTC. */
+internal fun TestClock.setTo(time: LocalDateTime) {
+    nowMillis = millisOf(time)
+}
+
+/** The decimal marks of an English phone: a full stop for decimals, a comma for grouping. */
+internal val ENGLISH_MARKS: DecimalMarks = DecimalMarks(decimal = '.', grouping = ',')
+
+/** [minor] tetri of Georgian lari. */
+internal fun gel(minor: Long): Money = Money(minor, "GEL")
+
+/** [minor] cents of US dollars. */
+internal fun usd(minor: Long): Money = Money(minor, "USD")
+
+/** A Budget database in memory, on the system SQLite driver, with `secure_delete` on. Close it at the end of the test. */
+internal fun memoryDatabase(): BudgetDatabase = inMemoryTestDatabaseBuilder<BudgetDatabase>(context).addCallback(SecureDelete).build()
+
+/** Every category, deleted ones too. A test holds few. */
+internal suspend fun CategoryDao.every(): List<CategoryEntity> = changedSince(BEFORE_FIRST_CHANGE, Int.MAX_VALUE)
+
+/** Every entry, deleted ones too. A test holds few. */
+internal suspend fun EntryDao.every(): List<EntryEntity> = changedSince(BEFORE_FIRST_CHANGE, Int.MAX_VALUE)
+
+/** Every limit, deleted ones too. A test holds few. */
+internal suspend fun MonthLimitDao.every(): List<MonthLimitEntity> = changedSince(BEFORE_FIRST_CHANGE, Int.MAX_VALUE)
+
+/** Every settings record. A test holds few. */
+internal suspend fun SettingsDao.every(): List<SettingsEntity> = changedSince(BEFORE_FIRST_CHANGE, Int.MAX_VALUE)
+
+/**
+ * Makes every write to [table] that SQLite would do fail from now on, as
+ * when the disk is full: a trigger aborts each insert and update. Room
+ * throws an `android.database.SQLException`, and the transaction rolls
+ * back.
+ */
+internal fun BudgetDatabase.refuseWritesTo(table: String) = runBlocking {
+    useWriterConnection { connection ->
+        connection.executeSQL("CREATE TRIGGER refuse_insert_$table BEFORE INSERT ON $table BEGIN SELECT RAISE(ABORT, 'refused'); END")
+        connection.executeSQL("CREATE TRIGGER refuse_update_$table BEFORE UPDATE ON $table BEGIN SELECT RAISE(ABORT, 'refused'); END")
+    }
+}
+
+/** Lets SQLite write to [table] again. */
+internal fun BudgetDatabase.acceptWritesTo(table: String) = runBlocking {
+    useWriterConnection { connection ->
+        connection.executeSQL("DROP TRIGGER refuse_insert_$table")
+        connection.executeSQL("DROP TRIGGER refuse_update_$table")
+    }
+}
+
+/**
+ * Makes every read of [table] fail from now on, as when the database
+ * cannot be read: the table is gone. Room throws an
+ * `android.database.SQLException`.
+ */
+internal fun BudgetDatabase.refuseReadsOf(table: String) = runBlocking {
+    useWriterConnection { connection -> connection.executeSQL("DROP TABLE $table") }
+}
+
+/** Waits up to five seconds for a state that [condition] accepts, and returns it. */
+internal fun <T> StateFlow<T>.await(condition: (T) -> Boolean): T = runBlocking {
+    withTimeout(5_000) { first(condition) }
+}
+
+/** Checks for a second that [condition] stays true: for what must not happen, such as a write that runs on another thread. */
+internal fun stays(condition: () -> Boolean) {
+    val end = System.currentTimeMillis() + 1_000
+    while (System.currentTimeMillis() < end) {
+        check(condition()) { "Changed while it had to stay as it was" }
+        Thread.sleep(5)
+    }
+}
+
+/** Waits up to five seconds until [condition] is true: for a write that runs on another thread. */
+internal fun eventually(condition: () -> Boolean) {
+    val end = System.currentTimeMillis() + 5_000
+    while (!condition()) {
+        check(System.currentTimeMillis() < end) { "Did not happen within five seconds" }
+        Thread.sleep(5)
+    }
+}

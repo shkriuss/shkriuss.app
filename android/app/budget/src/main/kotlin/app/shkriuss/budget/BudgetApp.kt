@@ -1,0 +1,35 @@
+package app.shkriuss.budget
+
+import android.app.Application
+import app.shkriuss.core.crypto.ShkCrypto
+import app.shkriuss.core.data.Clock
+import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.security.AppLockWatcher
+import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.feature.budget.BudgetHost
+import app.shkriuss.feature.budget.BudgetServices
+import app.shkriuss.feature.budget.data.BudgetDatabase
+
+/**
+ * The app class of Budget. It builds the one [ShkCrypto], the one
+ * [AppLockWatcher] and the one [BudgetServices] of the app, and hands them
+ * to the screens, which Android creates itself
+ * (docs/architecture/security-screens.md, "What an app does"). When it
+ * starts, Budget sweeps: it wipes what is still deleted
+ * (docs/apps/budget/spec.md, "Deleting and the wipe", point 4).
+ */
+class BudgetApp : Application(), SecurityHost, BudgetHost {
+    override val crypto: ShkCrypto by lazy { ShkCrypto.create(this, BudgetServices.APP_NAME).also { it.start() } }
+
+    // Budget shows no notifications: there is no text the app lock must hide, and its screen offers no choice about it.
+    override val appLock: AppLockWatcher by lazy { AppLockWatcher(this, crypto, onTextHidden = null) }
+
+    override val budget: BudgetServices by lazy { BudgetServices(BudgetDatabase.open(this), Clock.System, IdSource.RandomUuid) }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Before any screen starts, so that every screen's gate knows it (AppLockGate).
+        appLock.start()
+        budget.start()
+    }
+}

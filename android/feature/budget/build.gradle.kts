@@ -1,0 +1,31 @@
+plugins {
+    id("shkriuss.android.library")
+    id("shkriuss.android.compose")
+    id("shkriuss.android.unit-test")
+    id("shkriuss.android.room")
+}
+
+android {
+    namespace = "app.shkriuss.feature.budget"
+}
+
+dependencies {
+    // The app class builds BudgetServices with the Clock and the IdSource of
+    // core/data, so the module shows core/data to the app.
+    api(project(":core:data"))
+    // AppName, the name of the app in keys and backups
+    // (BudgetServices.APP_NAME). The app class makes its ShkCrypto with it.
+    implementation(project(":core:crypto"))
+    implementation(libs.lifecycle.viewmodel)
+    // The design system, for the screens, and the Compose runtime that the
+    // Compose compiler of this module needs. It comes before
+    // core/sync-client, as in the build files of the other features: with
+    // core/sync-client first, Gradle reads the metadata of an old Compose UI
+    // before the Compose BOM settles the version.
+    implementation(project(":core:design"))
+    // Sync: the seven sync_ tables of budget.db, there from the first
+    // version (ADR 0044).
+    implementation(project(":core:sync-client"))
+
+    testImplementation(project(":core:testing"))
+}

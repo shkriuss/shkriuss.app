@@ -1,0 +1,158 @@
+package app.shkriuss.budget
+
+import app.shkriuss.core.testing.MergedManifest
+import javax.xml.XMLConstants
+import javax.xml.parsers.DocumentBuilderFactory
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.junit.runners.Parameterized
+import org.w3c.dom.Element
+
+/**
+ * What Budget's merged manifest holds (docs/security/permissions.md,
+ * "Budget"): the two permissions of core/security and no other, and none
+ * that it defines; no receiver; Budget's one screen and the eight screens
+ * of core/security; and nothing that another app can reach but Budget's
+ * own screen, the two parts of the handover between apps (ADR 0041) and
+ * the courier provider of core/sync-client
+ * (docs/architecture/sync-protocol.md, "No permission of our own"). Those
+ * three have no permission: each checks its caller itself. The receiver of
+ * the profile installer is removed, as in Water.
+ *
+ * The APK rules check fails an APK with any permission that is not on
+ * Budget's allow list too. This test also checks which parts are exported,
+ * so a library that adds another fails here first. Budget shows no
+ * notifications, so it never gets the permissions and receivers of
+ * core/notify (docs/apps/budget/spec.md, "Permissions").
+ *
+ * Each test runs on the merged manifest of every variant, debug, preview
+ * and release. The unit tests run for debug only, and a manifest of the
+ * release or preview build type could change what ships.
+ */
+@RunWith(Parameterized::class)
+class BudgetManifestTest(private val variant: String) {
+    private val manifest: Element = DocumentBuilderFactory.newInstance().apply {
+        isNamespaceAware = true
+        setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
+        setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+    }.newDocumentBuilder().parse(MergedManifest.byVariant().getValue(variant)).documentElement
+
+    private fun elements(tag: String): List<Element> =
+        manifest.getElementsByTagName(tag).let { nodes -> List(nodes.length) { nodes.item(it) as Element } }
+
+    private fun Element.android(name: String): String = getAttributeNS(ANDROID, name)
+
+    /** The variant's application ID: `app.shkriuss.budget`, with `.preview` for the preview. */
+    private val applicationId: String get() = manifest.getAttribute("package")
+
+    @Test
+    fun everyVariantIsChecked() {
+        assertEquals(listOf("debug", "preview", "release"), MergedManifest.byVariant().keys.toList())
+        assertEquals("app.shkriuss.budget" + if (variant == "preview") ".preview" else "", applicationId)
+        // Debug and release have the same application ID. Only debug is debuggable, so this tells release from
+        // debug: the [release] tests fail if they were given the debug manifest.
+        assertEquals("debuggable", if (variant == "debug") "true" else "", elements("application").single().android("debuggable"))
+    }
+
+    @Test
+    fun budgetHoldsTheTwoPermissionsOfCoreSecurityAndNoOther() {
+        val tags = listOf("uses-permission", "uses-permission-sdk-23", "permission", "permission-group", "permission-tree")
+        assertEquals(
+            listOf(
+                "<uses-permission> android.permission.USE_BIOMETRIC",
+                "<uses-permission> android.permission.HIDE_OVERLAY_WINDOWS",
+            ).sorted(),
+            tags.flatMap { tag -> elements(tag).map { "<$tag> ${it.android("name")}" } }.sorted(),
+        )
+    }
+
+    @Test
+    fun budgetHasNoReceiver() {
+        // The receiver of the profile installer is removed.
+        assertEquals(emptyList<String>(), elements("receiver").map { it.android("name") })
+    }
+
+    @Test
+    fun budgetHasItsOwnScreenAndTheEightOfCoreSecurity() {
+        val screens = elements("activity")
+        assertEquals((SECURITY_SCREENS + BudgetActivity::class.java.name).toSet(), screens.map { it.android("name") }.toSet())
+        assertEquals("each screen once", SECURITY_SCREENS.size + 1, screens.size)
+        val own = screens.single { it.android("name") == BudgetActivity::class.java.name }
+        val launcher = own.getElementsByTagName("category").item(0) as Element
+        assertEquals("android.intent.category.LAUNCHER", launcher.android("name"))
+    }
+
+    @Test
+    fun noScreenOfCoreSecurityButTheHandoverScreenIsExportedOrStartsFromOutside() {
+        elements("activity").filter { it.android("name") in SECURITY_SCREENS && it.android("name") != HANDOVER_SCREEN }.forEach { screen ->
+            assertEquals(screen.android("name"), "false", screen.android("exported"))
+            assertEquals("${screen.android("name")} has no intent filter", 0, screen.getElementsByTagName("intent-filter").length)
+        }
+    }
+
+    @Test
+    fun theScreenTheTwoPartsOfTheHandoverAndTheCourierProviderAreTheOnlyExportedParts() {
+        val exported = listOf("activity", "activity-alias", "service", "receiver", "provider").flatMap(::elements)
+            .filter { it.android("exported") == "true" }
+        assertEquals(
+            setOf(BudgetActivity::class.java.name, HANDOVER_SCREEN, STATUS_PROVIDER, COURIER_PROVIDER),
+            exported.map { it.android("name") }.toSet(),
+        )
+        assertEquals(4, exported.size)
+        exported.filter { it.android("name") != BudgetActivity::class.java.name }.forEach { part ->
+            assertEquals("${part.android("name")}: its own check is the gate", "", part.android("permission"))
+        }
+        mapOf(STATUS_PROVIDER to "$applicationId.keeper", COURIER_PROVIDER to "$applicationId.courier").forEach { (name, authority) ->
+            val provider = elements("provider").single { it.android("name") == name }
+            listOf("readPermission", "writePermission", "grantUriPermissions").forEach { assertEquals("$name $it", "", provider.android(it)) }
+            assertEquals(authority, provider.android("authorities"))
+        }
+    }
+
+    @Test
+    fun budgetSeesTheAppsWithAHandoverScreenAndTheSyncAppsCourier() {
+        val actions = elements("queries").flatMap { queries ->
+            queries.getElementsByTagName("action").let { nodes -> List(nodes.length) { (nodes.item(it) as Element).android("name") } }
+        }
+        assertEquals(listOf("app.shkriuss.action.HANDOVER"), actions)
+        assertEquals(0, elements("queries").sumOf { it.getElementsByTagName("package").length })
+        val providers = elements("queries").flatMap { queries ->
+            queries.getElementsByTagName("provider").let { nodes -> List(nodes.length) { (nodes.item(it) as Element).android("authorities") } }
+        }
+        assertEquals(listOf("app.shkriuss.sync.courier", "app.shkriuss.sync.preview.courier"), providers.sorted())
+    }
+
+    @Test
+    fun androidBackupIsOff() {
+        val application = elements("application").single()
+        assertEquals("false", application.android("allowBackup"))
+    }
+
+    companion object {
+        /** The variants whose merged manifests the build gives the tests: debug, preview and release. */
+        @JvmStatic
+        @Parameterized.Parameters(name = "{0}")
+        fun variants(): List<String> = MergedManifest.byVariant().keys.toList()
+
+        const val ANDROID = "http://schemas.android.com/apk/res/android"
+
+        const val HANDOVER_SCREEN = "app.shkriuss.core.security.HandoverActivity"
+
+        const val STATUS_PROVIDER = "app.shkriuss.core.security.KeeperStatusProvider"
+
+        const val COURIER_PROVIDER = "app.shkriuss.core.sync.CourierProvider"
+
+        /** The eight screens of core/security, written out here, so that a ninth fails this test first. */
+        val SECURITY_SCREENS = listOf(
+            "app.shkriuss.core.security.SecurityActivity",
+            "app.shkriuss.core.security.CreateRecoveryKeyActivity",
+            "app.shkriuss.core.security.EnterRecoveryKeyActivity",
+            "app.shkriuss.core.security.ShowRecoveryKeyActivity",
+            "app.shkriuss.core.security.AppLockActivity",
+            "app.shkriuss.core.security.TurnOnAppLockActivity",
+            HANDOVER_SCREEN,
+            "app.shkriuss.core.security.GetKeysActivity",
+        )
+    }
+}

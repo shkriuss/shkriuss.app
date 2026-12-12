@@ -1,0 +1,39 @@
+# Budget changelog
+
+Budget (`app.shkriuss.budget`) keeps what you spend and what you
+receive, each in a category and in its own currency, and shows each
+month against the limits you plan. Its specification is
+[docs/apps/budget/spec.md](../../../docs/apps/budget/spec.md).
+
+## Unreleased
+
+Not released yet.
+
+- The app starts, and shows one line: "Budget's screens are not built
+  yet." The screens replace it.
+- Everything Budget stores is in place, behind the screens that come
+  next: categories, entries, monthly limits and the settings currency,
+  in one database on the phone.
+- Money is whole minor units, never floating point: an amount is read
+  from what is typed, summed, compared with a limit and shown with
+  integer arithmetic only. The table of 155 currencies has the decimal
+  places of ISO 4217, not Android's.
+- The rules of the specification work as plain code, with tests: the
+  limits of every value; the cards, sections and lines of Month, with
+  what is left of a limit or how far it is over; the entries by day;
+  the shown month that Month and Entries share, which follows the clock
+  on the 1st; the limit that counts in a month; the entry form, which
+  writes only what changed; and the category, limit and currency
+  dialogs.
+- Deleting an entry, or a category with its limits, offers **Undo**.
+  When the Undo ends, what is still deleted is wiped. At every start
+  Budget wipes what a stop left.
+- Every screen of Budget is behind the app lock, and a test checks it
+  for every screen, from now on.
+- Permissions: the two of the app lock's screens
+  ([permissions.md](../../../docs/security/permissions.md#budget-appshkriussbudget)).
+  No notifications, no network, no storage.
+- No other app can reach any part of Budget but its screen, the two
+  parts of the handover between apps and the courier provider of sync.
+  The handover gives nothing, since Budget keeps no recovery key yet,
+  and the courier provider answers nothing until Budget syncs.
