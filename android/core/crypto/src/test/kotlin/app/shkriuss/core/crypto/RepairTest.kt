@@ -1,6 +1,7 @@
 package app.shkriuss.core.crypto
 
 import java.io.File
+import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -99,6 +100,31 @@ class RepairTest {
 
         assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
         assertEquals(setOf("record-1"), setAside(app).keys)
+        assertEverythingWorks(app.open(), fixture)
+    }
+
+    @Test
+    fun aDamagedFileThatCannotBeReadForTheCopyIsNotWrittenOver() {
+        val fixture = appWithKeys()
+        val app = fixture.app
+        val damaged = damage(File(app.folder, "backup"))
+        val before = app.snapshot()
+
+        // The first read of backup finds it damaged. The read for the copy fails, as storage can.
+        var backupReads = 0
+        val files = KeysetFiles(app.folder, readFile = { file ->
+            if (file.name == "backup" && ++backupReads > 1) throw IOException("The read stopped part way")
+            file.readBytes()
+        })
+        val crypto = ShkCrypto(KeyVault(TestKeys.water, files, app.hardware))
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.storeDerivedKeys(recoveryKey) })
+        assertEquals("the copy read the file again", 2, backupReads)
+        assertEquals("nothing is copied", emptyMap<String, String>(), setAside(app))
+        assertEquals("the damaged file is not written over", before, app.snapshot())
+
+        // Once the file can be read, the repair goes on as ever.
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+        assertArrayEquals(damaged, File(app.setAsideFolder, "backup-1").readBytes())
         assertEverythingWorks(app.open(), fixture)
     }
 

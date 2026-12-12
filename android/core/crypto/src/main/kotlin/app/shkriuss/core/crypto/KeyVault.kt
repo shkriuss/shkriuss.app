@@ -376,7 +376,8 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         is Stored.Open -> stored.keyset
         is Stored.Damaged -> throw BlobException(BlobAnswer.DAMAGED_OR_CHANGED)
         is Stored.Missing -> {
-            if (!create || isStored(KeysetName.RECORD)) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+            // A random file-key only in an app that Android says for certain has no record yet.
+            if (!create || !isMissing(KeysetName.RECORD)) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
             KeysetCodec.newRandom(KeysetType.SEALING).also {
                 wrapAndStore(KeysetName.FILE_KEY, it, keyFor(HardwareKeyKind.UNLOCKED))
             }

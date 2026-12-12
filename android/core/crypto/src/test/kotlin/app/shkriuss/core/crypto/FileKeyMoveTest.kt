@@ -1,5 +1,6 @@
 package app.shkriuss.core.crypto
 
+import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -264,6 +265,20 @@ class FileKeyMoveTest {
         val done = app.open()
         assertEveryFileOpens(done, files)
         assertTrue(done.appLock.canTurnOn())
+    }
+
+    @Test
+    fun noRandomFileKeyIsMadeWhileARecordThatAndroidCannotLookAtMayBeThere() {
+        val app = TestApp(temporary.newFolder())
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+
+        // file-key is gone. record is there, but Android cannot read its details now: a read finds nothing.
+        assertTrue(File(app.folder, "file-key").delete())
+        app.unreadable = setOf(KeysetName.RECORD)
+        val crypto = app.open()
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.files.wrap(fileIds[0], crypto.files.newFileKey()) })
+        assertEquals("a random key could never come back from the words", emptyList<String>(), app.store.changes)
+        assertFalse(File(app.folder, "file-key").exists())
     }
 
     @Test

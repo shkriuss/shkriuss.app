@@ -34,6 +34,8 @@ internal interface KeysetStore {
      * damaged keyset is written over or given up. The stored blob stays
      * where it is. A set-aside file is never written over, and a blob
      * whose exact bytes are set aside already is not copied again.
+     * Throws [BlobException] if the file may be there but cannot be read
+     * now: then nothing is copied, and the caller must not write over it.
      */
     fun setAside(name: KeysetName)
 
@@ -111,7 +113,8 @@ internal class KeysetFiles(
      * free number without replacing anything, and flushes the folder.
      */
     override fun setAside(name: KeysetName) {
-        val blob = read(name) ?: return
+        // Rule 2: damaged bytes are kept. A file that cannot be read now stops the caller before it writes over it.
+        val blob = read(name) ?: if (isMissing(name)) return else throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         setAsideFolder.mkdirs()
         val numbered = setAsideFolder.listFiles().orEmpty()
             .filter { it.isFile && it.name.startsWith("${name.text}-") }
