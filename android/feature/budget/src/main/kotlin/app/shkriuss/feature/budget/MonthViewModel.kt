@@ -36,7 +36,7 @@ data class MonthScreen(
     val loaded: Boolean,
     /** True if the database could not be read: "Could not open your budget." */
     val failed: Boolean = false,
-    /** The month bar. */
+    /** The month bar: before the first read, as [ShownMonth.current] has it; none if the database could not be read. */
     val bar: MonthBar? = null,
     /** A card for each currency that an entry of the shown month has, the settings currency first, then by code. */
     val cards: List<CurrencyCard> = emptyList(),
@@ -79,7 +79,7 @@ class MonthViewModel(
             )
         }
     }.onReadFailure { MonthScreen(loaded = true, failed = true) }
-        .stateIn(viewModelScope + work, SharingStarted.Eagerly, MonthScreen(loaded = false))
+        .stateIn(viewModelScope + work, SharingStarted.Eagerly, MonthScreen(loaded = false, bar = shownMonth.current))
 
     /** **Previous month**. */
     fun previousMonth() = shownMonth.previous()
@@ -97,7 +97,7 @@ data class EntriesScreen(
     val loaded: Boolean,
     /** True if the database could not be read: "Could not open your budget." */
     val failed: Boolean = false,
-    /** The month bar. */
+    /** The month bar, as on [MonthScreen.bar]. */
     val bar: MonthBar? = null,
     /** The entries of the shown month by day, the latest day first. With none: "No entries in December 2026." */
     val days: List<EntryDay> = emptyList(),
@@ -131,7 +131,7 @@ class EntriesViewModel(
             )
         }
     }.onReadFailure { EntriesScreen(loaded = true, failed = true) }
-        .stateIn(viewModelScope + work, SharingStarted.Eagerly, EntriesScreen(loaded = false))
+        .stateIn(viewModelScope + work, SharingStarted.Eagerly, EntriesScreen(loaded = false, bar = shownMonth.current))
 
     /** **Previous month**. */
     fun previousMonth() = shownMonth.previous()

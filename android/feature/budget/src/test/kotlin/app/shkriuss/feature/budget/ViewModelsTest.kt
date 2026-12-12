@@ -8,8 +8,11 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.Locale
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -88,6 +91,24 @@ class ViewModelsTest {
     }
 
     // Month.
+
+    /**
+     * Before the database answers, Month and Entries already have the
+     * shown month, so their title does not change at start and TalkBack
+     * announces only a move (spec, "TalkBack", point 6). Their work is
+     * held, so the database never answers here.
+     */
+    @Test
+    fun beforeTheDatabaseAnswersMonthAndEntriesHaveTheShownMonth() {
+        shownMonth.previous()
+        val held = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) = Unit
+        }
+        val november = MonthBar(DECEMBER - 1, isThisMonth = false)
+
+        assertEquals(MonthScreen(loaded = false, bar = november), MonthViewModel(repository, shownMonth, now, held) { Locale.ENGLISH }.state.value)
+        assertEquals(EntriesScreen(loaded = false, bar = november), EntriesViewModel(repository, shownMonth, now, held).state.value)
+    }
 
     @Test
     fun monthStartsOnThisMonthAndSaysWhenItIsEmpty() {

@@ -76,7 +76,7 @@ internal fun EntryFormSheet(models: BudgetModels) {
                     action = ShkStateAction(stringResource(R.string.budget_cancel), model::cancel),
                 )
             } else {
-                FormFields(form, shown, models)
+                FormFields(form, shown, models, closing = screen.form == null)
             }
         }
     }
@@ -88,9 +88,13 @@ internal fun EntryFormSheet(models: BudgetModels) {
  * field shows its words under it, and TalkBack announces them. A new
  * entry starts with the keyboard on the amount. The keyboard is asked not
  * to learn the amount or the note.
+ *
+ * The category dialog and the date picker show over the form while it is
+ * open. Once it is [closing], as when its entry is deleted elsewhere, they
+ * go at once, not after the sheet has slid down.
  */
 @Composable
-private fun FormFields(form: EntryForm, screen: EntryFormScreen, models: BudgetModels) {
+private fun FormFields(form: EntryForm, screen: EntryFormScreen, models: BudgetModels, closing: Boolean) {
     val model = models.form
     val format = rememberBudgetFormat()
     var open by rememberSaveable { mutableStateOf<FormPart?>(null) }
@@ -170,7 +174,7 @@ private fun FormFields(form: EntryForm, screen: EntryFormScreen, models: BudgetM
     Spacer(Modifier.height(ShkSpacing.Large))
 
     val close = { open = null }
-    when (open) {
+    when (open.takeUnless { closing }) {
         FormPart.CATEGORY -> CategoryPicker(form, screen, models, onClose = close)
         FormPart.DATE -> ShkDatePicker(
             title = stringResource(R.string.budget_date),

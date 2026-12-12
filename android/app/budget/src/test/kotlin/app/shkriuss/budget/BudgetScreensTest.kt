@@ -186,6 +186,33 @@ class BudgetScreensTest {
     }
 
     @Test
+    fun theAmountIsReadWithTheNameOfItsCurrency() {
+        start()
+        compose.tap(R.string.budget_add_entry)
+        compose.waitForText(words(R.string.budget_new_entry))
+
+        // The box shows "GEL"; TalkBack reads the name, with the label.
+        compose.field(words(R.string.budget_amount)).assert(hasText(format.currencyName("GEL"))).assert(!hasText("GEL"))
+    }
+
+    @Test
+    fun aDayChosenInTheDatePickerIsTheDayOfTheEntry() {
+        val tenth = TODAY.withDayOfMonth(10)
+        start()
+        compose.tap(R.string.budget_add_entry)
+        compose.tap(readsAs("${words(R.string.budget_date)}, ${format.formDate(TODAY)}"))
+        // Material 3 reads a day as "Thursday, December 10, 2026".
+        compose.tap(hasText("December 10, 2026", substring = true))
+        compose.tap(DesignR.string.shk_ok)
+
+        compose.waitFor(readsAs("${words(R.string.budget_date)}, ${format.formDate(tenth)}"))
+        compose.field(words(R.string.budget_amount)).performTextInput("3")
+        compose.tap(R.string.budget_save)
+        compose.waitForText(words(R.string.budget_entry_added))
+        assertEquals(tenth, storedEntries().single().day)
+    }
+
+    @Test
     fun aRowAgainstALimitIsOneItemAndItsBarIsNone() {
         val food = seed {
             val food = newCategory("Food")
@@ -273,6 +300,24 @@ class BudgetScreensTest {
         compose.waitForText("500.00 GEL a month\nFrom December 2026")
         pressBack()
         compose.waitForText("320.50 of 500.00 GEL · 179.50 left")
+    }
+
+    @Test
+    fun noLimitTakesAwayTheLimitThatCounts() {
+        seed {
+            val food = newCategory("Food")
+            setLimit(food.id, DECEMBER, Money(50_000, "GEL"))
+        }
+        start(ready = "Food")
+        compose.tap(rowMatcher("Food, "))
+        compose.tap(rowMatcher("${words(R.string.budget_limit)}, "))
+
+        compose.waitForText(words(R.string.budget_limit_for, "Food"))
+        compose.onNode(hasText("500.00") and IS_EDITABLE).assertExists()
+        compose.tap(inDialog(hasText(words(R.string.budget_no_limit))))
+
+        compose.waitFor(rowMatcher("${words(R.string.budget_limit)}, ${words(R.string.budget_no_limit)}"))
+        compose.onNode(hasText("500.00 GEL a month", substring = true)).assertDoesNotExist()
     }
 
     @Test
@@ -462,6 +507,56 @@ class BudgetScreensTest {
         compose.tap(R.string.budget_undo)
         compose.waitFor(readsAs(format.entrySpoken("Food", lunch)))
         assertEquals(listOf(lunch.id), storedEntries().map { it.id })
+    }
+
+    @Test
+    fun addAgainOpensANewEntryLikeTheStoredOneForToday() {
+        val earlier = TODAY.minusDays(3)
+        val lunch = seed { newEntry(1_250, newCategory("Food"), note = "Lunch", day = earlier) }
+        start(ready = "Food")
+        destination(R.string.budget_entries)
+        compose.tap(readsAs(format.entrySpoken("Food", lunch)))
+        compose.waitForText(words(R.string.budget_edit_entry))
+
+        // Only while the form has no change.
+        compose.field(words(R.string.budget_note)).performTextInput("!")
+        compose.waitForGone(hasText(words(R.string.budget_add_again)))
+        compose.field(words(R.string.budget_note)).performTextReplacement("Lunch")
+        compose.tap(R.string.budget_add_again)
+
+        compose.waitForText(words(R.string.budget_new_entry))
+        compose.onNode(hasText("12.50") and IS_EDITABLE).assertExists()
+        compose.onNode(hasText("Lunch") and IS_EDITABLE).assertExists()
+        compose.onNode(readsAs("${words(R.string.budget_category)}, Food")).assertExists()
+        compose.onNode(readsAs("${words(R.string.budget_date)}, ${format.formDate(TODAY)}")).assertExists()
+        assertEquals(listOf(lunch.id), storedEntries().map { it.id })
+        compose.tap(R.string.budget_save)
+
+        compose.waitForText(words(R.string.budget_entry_added))
+        val again = storedEntries().single { it.id != lunch.id }
+        assertEquals(listOf(lunch.money, lunch.categoryId, lunch.note, TODAY), listOf(again.money, again.categoryId, again.note, again.day))
+    }
+
+    @Test
+    fun whenItsEntryIsDeletedElsewhereTheDatePickerGoesWithTheForm() {
+        val lunch = seed { newEntry(1_250, newCategory("Food"), note = "Lunch") }
+        start(ready = "Food")
+        destination(R.string.budget_entries)
+        compose.tap(readsAs(format.entrySpoken("Food", lunch)))
+        compose.tap(rowMatcher("${words(R.string.budget_date)}, "))
+        val picker = hasText(words(DesignR.string.shk_ok)) and hasClickAction()
+        compose.waitFor(picker)
+
+        // Frame by frame: the picker goes at once, while the sheet still slides down.
+        compose.mainClock.autoAdvance = false
+        seed { deleteEntry(lunch.id) }
+        compose.waitUntil(5_000) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.onAllNodes(picker).fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNode(hasText(words(R.string.budget_edit_entry))).assertExists()
+        compose.mainClock.autoAdvance = true
+        compose.waitForGone(hasText(words(R.string.budget_edit_entry)))
     }
 
     @Test
