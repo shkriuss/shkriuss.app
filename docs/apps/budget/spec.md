@@ -787,7 +787,7 @@ notifications in `core/security`.
 
 The app's three rules: money as whole minor units, never floating
 point; currencies; no network price data
-([Money](#money)). And seven answers:
+([Money](#money)). And eight answers:
 
 1. Budget keeps spending and income in categories, with an optional
    monthly limit for each spending category. No accounts, balances or
@@ -812,6 +812,9 @@ point; currencies; no network price data
 7. A section of Month with no row, such as Income before any income
    category or income, is left out, heading and all
    ([Month](#month), point 4).
+8. Dates follow the phone's language through Android's patterns, as in
+   the other apps. The dates on this page are examples: in UK English
+   a date with its year is "Wed, 16 Dec 2026".
 
 ## Assumptions
 
