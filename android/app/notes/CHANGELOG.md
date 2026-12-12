@@ -7,6 +7,20 @@ again with search. Its specification is
 
 ## Unreleased
 
+- If Android cannot read one of Notes' key files for a moment, Notes now
+  waits until it can. It no longer offers **I do not have those words**,
+  which starts the setup over with new keys, and turning on the app lock
+  stops before it changes anything. Before, starting over could replace
+  keys that were still there, so earlier backups no longer opened, and
+  turning on the app lock could delete the key of the file it could not
+  read. A read of a key file that fails part way is now treated the same
+  way. Before, it closed Notes.
+- While the key of files you added before you had a recovery key moves
+  to the new key, and Android cannot read the old key file for a moment,
+  Notes now keeps that file and its key. It makes no backup, and the app
+  lock cannot be turned on, until Android can read it. Before, turning
+  on the app lock then deleted the key of those files, and they could
+  never be opened again.
 - If Notes leaves the screen, or you switch place, while a note you
   deleted or a file you removed waits for other work of Notes to end,
   such as the clean-up at start, its **Undo** now ends then and Notes

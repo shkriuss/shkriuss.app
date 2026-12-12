@@ -244,10 +244,12 @@ class KeySetup internal constructor(private val vault: KeyVault) {
     /**
      * True if a setup stopped half way: no `record`, no kept recovery key,
      * and a `backup` or a `file-key-old` file. Then only the same words
-     * finish it, or [startOver] begins again.
+     * finish it, or [startOver] begins again. "No" is Android's certain
+     * answer: a `record` or a kept key that Android cannot look at now
+     * may be there, and the setup counts as not unfinished.
      */
-    internal fun isUnfinished(): Boolean = !vault.isStored(KeysetName.RECORD) &&
-        !vault.isStored(KeysetName.RECOVERY) &&
+    internal fun isUnfinished(): Boolean = vault.isMissing(KeysetName.RECORD) &&
+        vault.isMissing(KeysetName.RECOVERY) &&
         (vault.isStored(KeysetName.BACKUP) || vault.isStored(KeysetName.FILE_KEY_OLD))
 
     /**
@@ -632,17 +634,20 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * makes no backup, sends no file records to sync and cannot turn the
      * app lock on.
      */
-    fun fileKeyMoveIsPending(): Boolean = vault.locked { vault.isStored(KeysetName.FILE_KEY_OLD) }
+    fun fileKeyMoveIsPending(): Boolean = vault.locked { !vault.isMissing(KeysetName.FILE_KEY_OLD) }
 
     /**
      * Deletes the old random file-key keyset. Call it only when no row is
      * left whose file key it sealed: after this, such a file key can never
      * be opened again. Only in an app that has its keys from a recovery
      * key; otherwise this throws [IllegalStateException]. A damaged old
-     * keyset is copied to the set-aside folder first.
+     * keyset is copied to the set-aside folder first. An old keyset file
+     * that Android cannot look at now stays, and this throws
+     * [BlobException]: it is removed once Android can look at it.
      */
     fun finishFileKeyMove() = vault.locked {
         check(vault.isStored(KeysetName.RECORD)) { "The app has no keys from a recovery key yet" }
+        if (vault.isNotUsableNow(KeysetName.FILE_KEY_OLD)) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         if (vault.look(KeysetName.FILE_KEY_OLD) is Stored.Damaged) vault.setAside(KeysetName.FILE_KEY_OLD)
         vault.remove(KeysetName.FILE_KEY_OLD)
         vault.forgetAll()

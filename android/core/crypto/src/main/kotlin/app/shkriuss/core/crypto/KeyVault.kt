@@ -99,6 +99,9 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     /** True only if Android says for certain that no file of [name] is there. */
     fun isMissing(name: KeysetName): Boolean = store.isMissing(name)
 
+    /** True if a file of [name] may be there, but Android cannot look at it now: [look] says [Stored.NotUsableNow]. */
+    fun isNotUsableNow(name: KeysetName): Boolean = store.read(name) == null && !store.isMissing(name)
+
     /** The stored bytes of [name], or null. */
     fun storedBlob(name: KeysetName): ByteArray? = store.read(name)
 
@@ -265,9 +268,15 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         return if (newest != null && hardware.exists(newest)) newest else newKey(kind)
     }
 
-    /** Deletes [key] if no keyset file names it. A failure is left for the next start. */
+    /**
+     * Deletes [key] if no keyset file names it. A keyset file that Android
+     * cannot look at now may be there and name it, so then nothing is
+     * deleted (rule 7 of "Rules for making, replacing and losing a
+     * hardware key" in crypto-design.md). A failure, and a key kept for
+     * that reason, is left for the next start.
+     */
     fun deleteIfUnnamed(key: HardwareKeyRef) {
-        if (KeysetName.entries.any { namedKeyOrNull(it) == key }) return
+        if (KeysetName.entries.any { namedKeyOrNull(it) == key || isNotUsableNow(it) }) return
         try {
             hardware.delete(key)
         } catch (_: HardwareKeyFailure) {
@@ -428,7 +437,10 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     /**
      * True if file keys may leave the phone: the app has its
      * recovery-key-derived keys, and no file key is still sealed by a key
-     * that exists only on this phone.
+     * that exists only on this phone. A `file-key-old` that Android cannot
+     * look at now still counts: only Android's certain answer makes it
+     * missing (rule 3 of "Rules for making, replacing and losing a
+     * hardware key").
      */
-    fun mayShareFileKeys(): Boolean = isStored(KeysetName.RECORD) && !isStored(KeysetName.FILE_KEY_OLD)
+    fun mayShareFileKeys(): Boolean = isStored(KeysetName.RECORD) && isMissing(KeysetName.FILE_KEY_OLD)
 }

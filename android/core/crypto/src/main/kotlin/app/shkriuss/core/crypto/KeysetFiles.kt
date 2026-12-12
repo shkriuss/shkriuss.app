@@ -2,6 +2,7 @@ package app.shkriuss.core.crypto
 
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -12,7 +13,7 @@ import java.nio.file.StandardOpenOption
  * [KeysetFiles]. Tests wrap it to stop in the middle of a change.
  */
 internal interface KeysetStore {
-    /** The stored blob of [name], or null if there is none. */
+    /** The stored blob of [name], or null if there is none, or if it cannot be read now. */
     fun read(name: KeysetName): ByteArray?
 
     /**
@@ -54,14 +55,23 @@ internal interface KeysetStore {
  * written over or given up, as `<name>-<n>`, and kept there. It is a
  * folder of its own, next to [folder], because [tidy] counts any file in
  * [folder] that it does not know as "could not read every header".
+ *
+ * [readFile] reads the bytes of one file. Tests give one that fails, as
+ * storage can when a file cannot be opened or a read stops part way.
  */
 internal class KeysetFiles(
     private val folder: File,
     private val setAsideFolder: File = File(folder.path + SET_ASIDE_SUFFIX),
+    private val readFile: (File) -> ByteArray = File::readBytes,
 ) : KeysetStore {
     override fun read(name: KeysetName): ByteArray? {
         val file = File(folder, name.text)
-        return if (file.isFile) file.readBytes() else null
+        // A file that cannot be opened or read now is one Android cannot look at: null, and isMissing stays false.
+        return try {
+            if (file.isFile) readFile(file) else null
+        } catch (_: IOException) {
+            null
+        }
     }
 
     // notExists is false both for a file that is there and for one whose details cannot be read.

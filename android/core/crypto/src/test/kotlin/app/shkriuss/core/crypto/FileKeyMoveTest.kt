@@ -231,6 +231,42 @@ class FileKeyMoveTest {
     }
 
     @Test
+    fun anOldFileKeyFileThatAndroidCannotLookAtKeepsTheMovePendingAndItsKey() {
+        val (app, files) = appWithFiles()
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+        val before = app.snapshot()
+        val keysBefore = app.hardware.existing()
+
+        // The file is there, but Android cannot read its details now: a read finds nothing.
+        app.unreadable = setOf(KeysetName.FILE_KEY_OLD)
+        val crypto = app.open()
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+        assertTrue(crypto.status().fileKeyMoveIsPending)
+        assertFalse("its file keys may still be sealed by a key that only this phone has", crypto.backups.mayMakeBackup())
+        assertFalse(crypto.appLock.canTurnOn())
+        try {
+            crypto.appLock.beginTurnOn(WordsProof(recoveryKey.keyId))
+            fail("turned the app lock on while file-key-old may still be there")
+        } catch (_: IllegalStateException) {
+            // Turning it on would delete the hardware key that wraps file-key-old.
+        }
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.finishFileKeyMove() })
+        assertEquals("nothing is written", emptyList<String>(), app.store.changes)
+        assertEquals(before, app.snapshot())
+        assertEquals("no hardware key is deleted", keysBefore, app.hardware.existing())
+
+        // Once Android can read it again, every file opens, and the move goes on as ever.
+        app.unreadable = emptySet()
+        val later = app.open()
+        assertEveryFileOpens(later, files)
+        fileIds.forEach { id -> files.wrapped[id] = later.files.sealAgain(id, files.wrapped.getValue(id)) }
+        later.setup.finishFileKeyMove()
+        val done = app.open()
+        assertEveryFileOpens(done, files)
+        assertTrue(done.appLock.canTurnOn())
+    }
+
+    @Test
     fun withoutARandomKeyNoFileKeyOldIsMade() {
         val app = TestApp(temporary.newFolder())
         val crypto = app.open()

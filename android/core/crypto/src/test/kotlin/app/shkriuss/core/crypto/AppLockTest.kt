@@ -284,6 +284,31 @@ class AppLockTest {
     }
 
     @Test
+    fun aKeysetFileThatAndroidCannotLookAtStopsTheTurnOnBeforeAnyChange() {
+        val fixture = appWithKeys()
+        val app = fixture.app
+        val before = app.snapshot()
+
+        // The backup file is there, but Android cannot read its details now: it could not move off the old key.
+        app.unreadable = setOf(KeysetName.BACKUP)
+        val crypto = app.open()
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.appLock.beginTurnOn(WordsProof(recoveryKey.keyId)) })
+        assertEquals("nothing is written", emptyList<String>(), app.store.changes)
+        assertEquals(before, app.snapshot())
+        assertEquals("no key is made or deleted", setOf("shk.background.1", "shk.unlocked.1"), app.hardware.existing())
+        assertEquals(AppLockState.OFF, crypto.appLock.state())
+
+        // Once Android can read it again, the app lock turns on as ever, and the backup keyset moves.
+        app.unreadable = emptySet()
+        val later = app.open()
+        later.appLock.beginTurnOn(WordsProof(recoveryKey.keyId)).finish()
+        assertEquals(AppLockState.ON, later.appLock.state())
+        assertEquals(HardwareKeyRef(HardwareKeyKind.UNLOCKED, 2), app.keyOf(KeysetName.BACKUP))
+        assertFilesOpen(later, fixture)
+        assertRecordsWork(later, fixture)
+    }
+
+    @Test
     fun theKeysetFilesSayMissingOnlyForAFileThatIsNotThere() {
         val fixture = appWithKeys()
         val files = KeysetFiles(fixture.app.folder)

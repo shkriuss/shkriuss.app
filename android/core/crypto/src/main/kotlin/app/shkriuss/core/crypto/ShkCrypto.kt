@@ -52,7 +52,7 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
             keepsRecoveryKey = vault.look(KeysetName.RECOVERY) is Stored.NeedsPrompt && !vault.isDamagedBehindPrompt(KeysetName.RECOVERY),
             appLock = appLock.state(),
             hasScreenLock = vault.hardware.hasScreenLock(),
-            fileKeyMoveIsPending = vault.isStored(KeysetName.FILE_KEY_OLD),
+            fileKeyMoveIsPending = !vault.isMissing(KeysetName.FILE_KEY_OLD),
             setupIsUnfinished = setup.isUnfinished(),
             needsRepair = setup.needsRepair(),
             filesCanBeGivenUp = setup.damagedFileKeysToGiveUp().isNotEmpty(),
