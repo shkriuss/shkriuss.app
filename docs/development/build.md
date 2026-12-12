@@ -1360,8 +1360,8 @@ second build must write the same mapping file, or the release stops. See
     locks the app over the form, new and to edit, its category dialog
     and its date picker, the currency dialog from the form, from the
     limit dialog and from Settings, New category from the form and from
-    Month's menu, a category's menu, Rename, the question of Delete
-    category and the limit dialog.
+    Month's menu, Month's menu, a category's menu, Rename, the question
+    of Delete category and the limit dialog.
   - `BudgetActivityTest`: the Undo of the snackbar ends when Budget
     leaves the screen, and the deleted entry is wiped, but a turn of the
     phone keeps it.

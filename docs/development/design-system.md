@@ -952,7 +952,8 @@ an icon button.
   the text at the end, in that order. With `onClick` it is also read as
   "button". Its icon is decorative. A selected list item is also read as
   "selected". Rows that are not selected say nothing about it, so a list
-  where nothing can be open never mentions selection.
+  where nothing can be open never mentions selection. A bar under its
+  text, `progress`, is not read: the text says how far it is.
 - A section header is read as a heading, so TalkBack users can jump from
   group to group.
 - A divider is not read.
@@ -975,7 +976,8 @@ an icon button.
   Leave it off, the default, when the state is simply what a screen shows
   when it opens, such as "No notes yet" (owner decision).
 - A top bar's title is read as a heading, so TalkBack users can jump to
-  it. The Back button is read as "Back", then "button". Each action is
+  it. With `announceTitle` it is also a polite live region, so a new
+  title is announced when it changes. The Back button is read as "Back", then "button". Each action is
   read by its label; `ShkTopBarAction` takes the label with the icon, so
   an action cannot be shown without one.
 - Each destination is read as its label, "tab", and whether it is
@@ -1486,8 +1488,8 @@ Components:
     selected.
 13. **Lists**: the list item with one line, with supporting text, with an
     icon, with trailing text, tappable, disabled, selected, with long
-    text, with an icon at the end, with a tick box open and ticked, and
-    with a small image; the
+    text, with an icon at the end, with a tick box open and ticked,
+    with a small image, and with a progress bar under the text; the
     section header with one line, with long text and above list items;
     the divider between list items.
 14. **Empty, loading and error**: the empty state with an icon and a
@@ -1497,8 +1499,9 @@ Components:
     without a button and with long text; then an error state to try,
     which turns into a loading state (owner decision).
 15. **Top bars**: the top bar with a title only, with Back, with actions,
-    with Back and an action, with an action turned off, and with a long
-    title. Each is in a frame that stands for the top of a screen.
+    with Back and an action, with an action turned off, with a title
+    that TalkBack says each time it changes, and with a long title. Each
+    is in a frame that stands for the top of a screen.
 16. **Navigation**: the bar and the rail, each with short labels and with
     a long one, then one to try. Each is in a frame that stands for a
     window. The samples are drawn for a fixed window width, so the bar

@@ -15,7 +15,8 @@ Not released yet.
   Entries shows the month's entries by day, the latest first.
   **Previous month**, **Next month** and **This month** move both.
 - A tap on a category opens it, with its limit and its entries: in
-  place on a phone, beside Month on a tablet. Its menu has **Rename**
+  place on a phone, beside Month on a wide screen, such as a tablet
+  held sideways. Its menu has **Rename**
   and **Delete category**.
 - **Add an entry** opens the form: spending or income, the amount,
   its currency, a category, the day and a note. On an entry, **Add

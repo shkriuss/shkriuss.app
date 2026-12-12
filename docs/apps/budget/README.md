@@ -19,8 +19,8 @@ Decisions:
 Code:
 
 - `android/feature/budget`: the data and logic, and the screens.
-  Backup and restore, the recovery key, the app lock and sync come
-  next.
+  Backup and restore, the recovery key, the app lock, Licences and
+  sync come next.
 - `android/app/budget`: the app.
 - What changed: [CHANGELOG.md](../../../android/app/budget/CHANGELOG.md).
 - How the modules fit together:
