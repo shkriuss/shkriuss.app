@@ -416,7 +416,7 @@ how each request uses them.
 |---|---|
 | 100,000 requests a day, for every Worker of the account together | Three phones that sync every 15 minutes use under 300. A first sync of many files uses more: a phone fetches one file a request, so 100,000 small files take each phone more than a day. |
 | 10 ms of CPU time for a request | Usually nothing: Sync sends less at a time when the server runs out of time. A request that cannot get smaller, such as the first of each run, ends the run instead. If that goes on, Sync says "Could not reach the server." ([Known limits](#known-limits), point 4) |
-| 100,000 row writes a day in D1, for every database of the account together | About 49,000 changed items a day when they go 100 at a time, and about 20,000 when each goes alone, if the server's database is the only one that writes. The first sync of an app with very many items takes days: 5,000 notes with 100,000 small files take a little over three. It goes on by itself. Large items fill the database first ([When the server is full](#when-the-server-is-full), point 2). |
+| 100,000 row writes a day in D1, for every database of the account together | About 49,000 changed items a day when they go 100 at a time, and up to about 20,000 when each goes alone, fewer with more devices: about 14,000 with three. This holds if the server's database is the only one that writes. The first sync of an app with very many items takes days: 5,000 notes with 100,000 small files take a little over three. It goes on by itself. Large items fill the database first ([When the server is full](#when-the-server-is-full), point 2). |
 | 5,000,000 row reads a day in D1, for every database of the account together | Nothing in normal use |
 | 500 MB in one D1 database | Then the server is full ([When the server is full](#when-the-server-is-full)) |
 | 5 GB in D1, for every database of the account together | Then the server is full too, even when its own database is smaller |
@@ -590,13 +590,14 @@ someone else took your server.
    old one first ([Delete everything](#delete-everything), steps 2 to
    5): the names are fixed, so one account holds one server. The old
    token was made for the old Worker, so it goes too.
-4. Deploy the new server from the same fork, or, for the owner, from
-   shkriuss.app itself
+4. If the new server is to be in another account, first note the
+   value of `SYNC_D1_DATABASE_ID` in the environment: step 8 checks it.
+   Then deploy the new server from the same fork, or, for the owner,
+   from shkriuss.app itself
    ([Deploy your server](#deploy-your-server), steps 3 to 8), with a
    new token. In the environment, replace the token and the database's
    ID. In another account, also replace the account ID
-   ([The environment](#7-the-environment)), and first note the old
-   database's ID: step 8 checks it. In shkriuss.app itself,
+   ([The environment](#7-the-environment)). In shkriuss.app itself,
    that account ID is also the hub site's, so there the new server
    stays in the same account.
 5. On one phone, tap **Join another server**, or **Join a server**, and
@@ -629,8 +630,10 @@ someone else took your server.
      the locked items. For 7 days, whoever controls your Cloudflare
      account can still restore the database.
    - If it is another ID, the server used the database of that ID, and
-     the locked items are there. Open that database and look at its
-     tables. Delete it, as above, only if it holds nothing but the
+     the locked items are there. That database is in this same
+     account: a database of another account, such as the new server's
+     after a move, is never the one to delete here. Open it and look
+     at its tables. Delete it, as above, only if it holds nothing but the
      server's tables: `server`, `device`, `app`, `told`, `record`,
      `device_code`, `used_setup_code`, `day_writes`, `guard` and
      `day_cap`. If it holds data of your own, keep it: this guide has

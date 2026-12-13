@@ -1813,8 +1813,10 @@ What that means:
    writes for one record. Each other device then fetches one page,
    which costs one row write.
 3. **A full batch** of 100 records costs 203 row writes. So a day
-   holds about 49,000 stored records in full batches, and about
-   20,000 when each record goes alone (point 2).
+   holds about 49,000 stored records in full batches. When each record
+   goes alone, each costs five row writes and one more for each other
+   device that fetches it (point 2): about 20,000 with one device, about
+   17,000 with two and about 14,000 with three.
 4. **A comparison of everything** is held to 70,000 row writes a day,
    about 34,000 records, so that ordinary changes still get through.
    The server counts the row writes it makes in a day. Notes with
