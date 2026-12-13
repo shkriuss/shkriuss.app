@@ -21,11 +21,19 @@ private val BUDGET: AppName = BudgetServices.APP_NAME
 /** The time the tests start at: Wednesday 16 December 2026 at 09:30, as in the spec's examples. */
 val THE_TIME: LocalDateTime = LocalDateTime.of(2026, 12, 16, 9, 30)
 
-/** What Budget's screens get from the app class, on a database in memory, with a clock the test controls. */
+/**
+ * What Budget's screens get from the app class, on a database in memory,
+ * with a clock the test controls. The database's work runs through
+ * [databaseWork], which a test can close.
+ */
 class TestBudget(
     app: Application,
     val clock: TestClock = TestClock(THE_TIME.toInstant(ZoneOffset.UTC).toEpochMilli()),
-    val database: BudgetDatabase = inMemoryTestDatabaseBuilder<BudgetDatabase>(app).addCallback(SecureDelete).build(),
+    val databaseWork: DatabaseGate = DatabaseGate(),
+    val database: BudgetDatabase = inMemoryTestDatabaseBuilder<BudgetDatabase>(app)
+        .setQueryCoroutineContext(databaseWork)
+        .addCallback(SecureDelete)
+        .build(),
     val ids: TestIdSource = TestIdSource(),
 ) {
     /** What the app class hands to the screens. */

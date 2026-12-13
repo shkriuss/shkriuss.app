@@ -98,11 +98,18 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("MonthNovember", config, LIST)
     }
 
-    /** What Month says when the database cannot be read. */
+    /**
+     * What Month says when the database cannot be read. As on a phone,
+     * Month draws the shown month before its first read fails, and its top
+     * bar keeps that month.
+     */
     @Test
     fun monthWhenTheDatabaseCannotBeRead() {
         runBlocking { testApp.test.database.useWriterConnection { it.executeSQL("DROP TABLE ${EntryEntity.TABLE}") } }
-        start(ready = words(R.string.budget_could_not_open))
+        testApp.test.databaseWork.close()
+        start(ready = "December 2026")
+        testApp.test.databaseWork.open()
+        compose.waitForText(words(R.string.budget_could_not_open))
         compose.captureWholeScreen("MonthCouldNotOpen", config)
     }
 
