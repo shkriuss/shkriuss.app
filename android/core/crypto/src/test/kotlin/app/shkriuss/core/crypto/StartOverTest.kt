@@ -104,7 +104,8 @@ class StartOverTest {
         // The record file is there, but Android cannot read its details now: a read finds nothing.
         app.unreadable = setOf(KeysetName.RECORD)
         val crypto = app.open()
-        assertFalse("Start over is not offered", crypto.status().setupIsUnfinished)
+        assertEquals("no screen offers a new recovery key", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.status() })
+        assertFalse("Start over is not offered", crypto.setup.isUnfinished())
         assertEquals(StartOverResult.NOT_UNFINISHED, crypto.setup.startOver(fresh))
         assertEquals("nothing is written", emptyList<String>(), app.store.changes)
         assertEquals(before, app.snapshot())
@@ -114,6 +115,20 @@ class StartOverTest {
         val later = app.open()
         assertEquals(lost.keyId, later.status().keyId)
         assertEveryFileOpens(later, files)
+    }
+
+    @Test
+    fun aStoppedSetupWhoseKeptKeyAndroidCannotLookAtIsNotUnfinished() {
+        val (app, _) = stoppedSetup()
+        val before = app.snapshot()
+
+        // There is no record. Android cannot say whether a file of a kept recovery key is there: a read finds nothing.
+        app.unreadable = setOf(KeysetName.RECOVERY)
+        val crypto = app.open()
+        assertFalse("Start over is not offered", crypto.status().setupIsUnfinished)
+        assertEquals(StartOverResult.NOT_UNFINISHED, crypto.setup.startOver(fresh))
+        assertEquals("nothing is written", emptyList<String>(), app.store.changes)
+        assertEquals(before, app.snapshot())
     }
 
     @Test

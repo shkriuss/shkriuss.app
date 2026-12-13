@@ -227,7 +227,7 @@ class HardwareKeyRulesTest {
         val vault = KeyVault(TestKeys.water, failing, app.hardware)
         assertEquals(Stored.NotUsableNow, vault.look(KeysetName.RECORD))
         assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { ShkCrypto(vault).records.seal(recordId, ByteArray(1)) })
-        assertFalse("the status reads without a failure", ShkCrypto(vault).status().hasDerivedKeys)
+        assertEquals("the status cannot tell whether the app has its keys", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { ShkCrypto(vault).status() })
         assertNotNull("and the files are as they were", app.open().records.seal(recordId, ByteArray(1)))
     }
 

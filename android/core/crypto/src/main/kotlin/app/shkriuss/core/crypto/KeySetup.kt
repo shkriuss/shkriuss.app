@@ -682,7 +682,8 @@ class KeySetup internal constructor(private val vault: KeyVault) {
     /** The file-key keysets that [giveUpDamagedFileKeys] would give up now. */
     internal fun damagedFileKeysToGiveUp(): List<KeysetName> = buildList {
         if (vault.look(KeysetName.FILE_KEY_OLD) is Stored.Damaged) add(KeysetName.FILE_KEY_OLD)
-        if (!vault.isStored(KeysetName.RECORD) && vault.look(KeysetName.FILE_KEY) is Stored.Damaged) {
+        // Only Android's certain answer says there is no record: a derived file-key is repaired with the words, never given up.
+        if (vault.isMissing(KeysetName.RECORD) && vault.look(KeysetName.FILE_KEY) is Stored.Damaged) {
             add(KeysetName.FILE_KEY)
         }
     }

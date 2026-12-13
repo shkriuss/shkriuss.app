@@ -35,7 +35,8 @@ internal interface KeysetStore {
      * where it is. A set-aside file is never written over, and a blob
      * whose exact bytes are set aside already is not copied again.
      * Throws [BlobException] if the file may be there but cannot be read
-     * now: then nothing is copied, and the caller must not write over it.
+     * now, or if no copy can be made or compared now: then the caller must
+     * not write over it.
      */
     fun setAside(name: KeysetName)
 
@@ -115,11 +116,20 @@ internal class KeysetFiles(
     override fun setAside(name: KeysetName) {
         // Rule 2: damaged bytes are kept. A file that cannot be read now stops the caller before it writes over it.
         val blob = read(name) ?: if (isMissing(name)) return else throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+        try {
+            copyAside(name, blob)
+        } catch (_: IOException) {
+            // No copy is sure: the caller stops before it writes over or removes the damaged file.
+            throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+        }
+    }
+
+    private fun copyAside(name: KeysetName, blob: ByteArray) {
         setAsideFolder.mkdirs()
         val numbered = setAsideFolder.listFiles().orEmpty()
             .filter { it.isFile && it.name.startsWith("${name.text}-") }
             .mapNotNull { file -> file.name.removePrefix("${name.text}-").toIntOrNull()?.let { it to file } }
-        if (numbered.any { (_, file) -> file.readBytes().contentEquals(blob) }) return
+        if (numbered.any { (_, file) -> readFile(file).contentEquals(blob) }) return
         val number = (numbered.maxOfOrNull { it.first } ?: 0) + 1
         val temporary = File(setAsideFolder, "${name.text}-$number$TEMPORARY")
         FileOutputStream(temporary).use { output ->

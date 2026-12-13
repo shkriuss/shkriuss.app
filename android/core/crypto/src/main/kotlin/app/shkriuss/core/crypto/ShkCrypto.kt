@@ -42,8 +42,17 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
      */
     fun onScreenOff() = vault.forgetFileKeys()
 
-    /** What the security screen shows. */
+    /** True if the phone has a screen lock. Unlike [status], it reads no keyset file. */
+    fun hasScreenLock(): Boolean = vault.hardware.hasScreenLock()
+
+    /**
+     * What the security screen shows. Throws [BlobException] while
+     * Android cannot read the `record` file now: whether the app has its
+     * keys cannot be told then, and no screen may offer a new recovery
+     * key.
+     */
     fun status(): KeyStatus = vault.locked {
+        if (vault.isNotUsableNow(KeysetName.RECORD)) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         val named = KeysetName.entries.mapNotNull { vault.namedKeyOrNull(it) }.distinct()
         KeyStatus(
             hasDerivedKeys = vault.isStored(KeysetName.RECORD),

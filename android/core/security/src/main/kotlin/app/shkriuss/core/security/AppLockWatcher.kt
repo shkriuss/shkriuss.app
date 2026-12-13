@@ -456,7 +456,7 @@ internal interface WordsScreen : ShieldedScreen
  * has nothing to wait for, and no prompt could open it. The watcher and
  * the app lock screen ask it, with the [read] their decision comes from.
  */
-internal fun ShkCrypto.appLockMayBeOnUnseen(read: AppLockRead = appLock.read()): Boolean = !read.isCertain && status().hasScreenLock
+internal fun ShkCrypto.appLockMayBeOnUnseen(read: AppLockRead = appLock.read()): Boolean = !read.isCertain && hasScreenLock()
 
 /**
  * True if the app lock is on, was reset, or may be on ([appLockMayBeOnUnseen]).

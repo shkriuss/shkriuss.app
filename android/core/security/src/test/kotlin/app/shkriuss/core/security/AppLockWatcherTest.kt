@@ -549,6 +549,15 @@ class AppLockWatcherTest {
     }
 
     @Test
+    fun aRecordFileThatCannotBeReadDoesNotLockAnAppWhoseAppLockCannotBeOn() {
+        turnOn()
+        app.keys.screenLock = false
+        // The status of the keys refuses while the record file cannot be read. The screen lock is read without it.
+        app.keys.keysetReadFails = { name -> name == "record" }
+        assertStartsOpen()
+    }
+
+    @Test
     fun aKeyFileThatCannotBeReadOnAPhoneWithoutAScreenLockLeavesTheGateOpen() {
         turnOn()
         app.keys.screenLock = false
