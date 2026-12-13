@@ -143,9 +143,10 @@ others that is inside Water, with its licence.
 
 When reminders come:
 
-- One interval after the latest of **From**, your last drink and the
-  last reminder, and never after **Until**. So the first one of a day
-  comes one interval after **From**, or later.
+- On the first whole interval that is still to come, counted from the
+  latest of **From**, your last drink of today, the last reminder and
+  the last **Later**, and never after **Until**. So the first one of a
+  day comes one interval after **From**, or later.
 - At their minute, also while the screen is off.
 - None once you reached today's goal.
 - A reminder says "Time for some water" and how much you drank, such as
@@ -218,8 +219,9 @@ Restore a backup:
 For every drink and goal, the newest edit stays. The settings of
 **Drinking** and **Reminders**, apart from the goal, stay together: the
 copy with the newest change of any of them comes back whole. A restore
-cannot undo a deletion or an edit you made after the backup, unless the
-phone that made the backup had its clock ahead
+cannot undo a deletion or an edit you made after the backup. Only an
+edit that this phone never had, made on a phone whose clock was ahead,
+can win over it
 ([What a restore does](backup.md#what-a-restore-does)).
 
 Restore on a new phone:

@@ -217,13 +217,14 @@ Restore a backup:
    holds it, or from its original.
 
 For every note and every file, the newest edit stays. A restore cannot
-undo a deletion or an edit you made after the backup, unless the phone
-that made the backup had its clock ahead
+undo a deletion or an edit you made after the backup. Only an edit that
+this phone never had, made on a phone whose clock was ahead, can win
+over it
 ([What a restore does](backup.md#what-a-restore-does)). A note you
-deleted comes back only if the backup holds a later edit of it, made
-in Notes on another phone, and then only with the files that phone
-added later. Adding a file, or bringing one back, counts as an edit of
-its note.
+deleted comes back only if the backup holds a later edit of it, made in
+Notes on another phone, and then only with the files that phone added
+later. Adding a file, or bringing one back, counts as an edit of its
+note.
 
 Restore on a new phone:
 
@@ -366,10 +367,13 @@ it stores, file by file, and what can leave the phone, is in the
 A deleted note or file is deleted for good when its **Undo** ends: its
 content is cleared and its file removed. A backup you made before that
 still holds it. Delete such a backup where you put it. A file of a
-deleted note that came by sync or a restore with the time of the
-note's deletion, or a later one, is not removed: it shows nowhere, but
-stays stored and goes into later backups, until a later version of its
-note comes and brings both back.
+deleted note that comes with the time of the note's deletion, or a
+later one, is not removed. If a restore brought it, it shows nowhere,
+but stays stored and goes into later backups. If sync brought it, only
+its record is stored, not its bytes, which stay on the server: a later
+backup counts it among the files that are not in the backup. Either
+way it stays until a later version of its note comes and brings both
+back.
 
 To delete everything: in Android's Settings, open **Apps**, then
 **Notes**, **Storage**, and tap **Clear storage**. That also deletes

@@ -110,7 +110,8 @@ Good to know:
 ## Past
 
 **Past** lists the one-time reminders whose time has passed, newest
-first, such as "Mon 16 Nov, 14:00". It is not a list of what showed: a
+first, such as "Mon 16 Nov, 14:00". One that is snoozed, or due and
+not shown yet, stays on Upcoming. Past is not a list of what showed: a
 reminder that a restore or sync brought after its time is here too,
 though it never showed on this phone. A one-time reminder stays here
 until you delete it or give it a new time.
@@ -238,8 +239,8 @@ Restore a backup:
 3. Tap **Restore**, or **Cancel** to change nothing.
 
 For every reminder, the newest edit stays. A restore cannot undo a
-deletion or an edit you made after the backup, unless the phone that
-made the backup had its clock ahead
+deletion or an edit you made after the backup. Only an edit that this
+phone never had, made on a phone whose clock was ahead, can win over it
 ([What a restore does](backup.md#what-a-restore-does)).
 
 After a restore, each reminder the restore took counts from that moment.

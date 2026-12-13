@@ -561,8 +561,9 @@ someone else took your server.
      no app of this version takes it, from the old server or the new
      one.
    - Notes shows "Not on this phone" for a file, on any device. Notes
-     keeps at most 1 GB of files on a phone, so a file past that is only
-     on the devices that hold it, and Sync still reads "Up to date." If
+     fetches files only while the phone holds less than 1 GB of them,
+     so a file past that is only on the devices that hold it, and Sync
+     still reads "Up to date." If
      it shows "Not on this phone" on every device that will join, only
      the old server holds it, and it goes when you delete the old
      server. To keep it, make room on one device first: use **Save a

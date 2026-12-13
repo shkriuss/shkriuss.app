@@ -260,8 +260,8 @@ Restore a backup:
 3. Tap **Restore**, or **Cancel** to change nothing.
 
 For every list and task, the newest edit stays. A restore cannot undo a
-deletion or an edit you made after the backup, unless the phone that
-made the backup had its clock ahead
+deletion or an edit you made after the backup. Only an edit that this
+phone never had, made on a phone whose clock was ahead, can win over it
 ([What a restore does](backup.md#what-a-restore-does)).
 
 After a restore, each task the restore took counts from that moment. A
@@ -524,7 +524,10 @@ Limits of backups:
     show again. A snoozed one still comes at the end of its snooze. The
     old ones, and those of this kind that were deleted before, stay on
     the phone, marked as deleted, but go into no backup and no sync.
-    Open Tasks once, then make a new backup.
+    Open Tasks once, then make a new backup. A list or task that breaks
+    a limit of Tasks, such as a title over 200 characters, is not
+    copied: while it is not deleted, a new backup still cannot be
+    restored.
     If two of your phones held the same list or task, you have it twice
     after sync ([Back up and restore](backup.md#known-problems), point 2).
 

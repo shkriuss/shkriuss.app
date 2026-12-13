@@ -177,8 +177,10 @@ backups, until a later version of its note comes
 ## What a restore does
 
 For every record, the newest edit wins. Newest means the time that the
-clock of the phone that made the edit gave it. So a backup from a phone
-whose clock was ahead can win over an edit made later on this phone.
+clock of the phone that made the edit gave it. A change on this phone
+always gets a later time than every version this phone held. So only an
+edit that this phone never had can win over a later change here, when
+the clock of the phone that made it was ahead.
 
 - A record that is in the backup and not in the app is added.
 - A record that is in both: the one that was changed last stays.
@@ -186,8 +188,9 @@ whose clock was ahead can win over an edit made later on this phone.
 - Restoring the same backup twice changes nothing the second time.
 
 **A restore cannot undo a deletion or an edit that you made after the
-backup**, unless the phone that made the backup had its clock ahead.
-The later change is the newer edit, so it stays. If you deleted
+backup.** The later change is the newer edit, so it stays. Only an edit
+that this phone never had, made on a phone whose clock was ahead, can
+win over it. If you deleted
 something by mistake after your last backup, restoring that backup into
 the same app does not bring it back.
 
@@ -255,8 +258,11 @@ has changed after these either:
    and its place on the screens. A reminder of the old task that is on
    screen goes, and does not show again. The old ones, and those of
    this kind that were deleted before, stay on the phone, marked as
-   deleted, but go into no backup and no sync.
+   deleted, but go into no backup and no sync. A list or task that
+   breaks a limit of Tasks, such as a title over 200 characters, is not
+   copied.
    Open Tasks once after the update, then make a new backup: it can be
-   restored. If two of your phones held the same list or task, each
+   restored, unless Tasks holds such a list or task that is not
+   deleted. If two of your phones held the same list or task, each
    makes its own copy. After sync, or a restore of the other phone's
    backup, you have it twice.

@@ -251,8 +251,9 @@ code, ignore a tap that comes through another app's window.
 4. Files move only on Wi-Fi and other networks that are not metered,
    unless **Files on mobile data** is on. A new file's own record waits
    until its bytes are on the server. The note it belongs to does not
-   wait: on your other phones, a note can come before its photo, which
-   says "Not on this phone" until it comes.
+   wait: on your other phones, a note can come without its photo. The
+   photo shows there once this phone has sent it, and says "Not on this
+   phone" until that phone has fetched it.
 5. Each run does what it can. A long first sync, or a large file, goes
    on at the next runs by itself.
 6. Once a day Sync also asks every app where it stands, and reads the
