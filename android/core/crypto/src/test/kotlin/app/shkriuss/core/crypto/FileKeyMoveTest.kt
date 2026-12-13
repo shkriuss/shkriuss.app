@@ -268,6 +268,23 @@ class FileKeyMoveTest {
     }
 
     @Test
+    fun theMoveIsNotFinishedWhileTheRecordFileCannotBeRead() {
+        val (app, _) = appWithFiles()
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+        val crypto = app.open()
+        val before = app.snapshot()
+
+        // Every read of record fails, as a read of storage can. The answer is "try again", not a crash.
+        app.readFails = { it == KeysetName.RECORD }
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.finishFileKeyMove() })
+        assertEquals("nothing is written", before, app.snapshot())
+
+        app.readFails = null
+        crypto.setup.finishFileKeyMove()
+        assertFalse(app.open().setup.fileKeyMoveIsPending())
+    }
+
+    @Test
     fun noRandomFileKeyIsMadeWhileARecordThatAndroidCannotLookAtMayBeThere() {
         val app = TestApp(temporary.newFolder())
         assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))

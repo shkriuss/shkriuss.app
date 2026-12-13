@@ -331,6 +331,36 @@ class AppLockTest {
     }
 
     @Test
+    fun aTurnOnLeavesNoKeysetOnTheOldKeyWhenOneReadOfAKeysetFails() {
+        for (n in 1..6) {
+            val fixture = appWithKeys()
+            val app = fixture.app
+            val before = app.snapshot()
+            val crypto = app.open()
+
+            // Only the nth read of backup from here on fails, as a read of storage can.
+            app.failOnlyRead(KeysetName.BACKUP, n)
+            val step = try {
+                crypto.appLock.beginTurnOn(WordsProof(recoveryKey.keyId))
+            } catch (refused: BlobException) {
+                assertEquals("read $n", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, refused.answer)
+                assertEquals("read $n: nothing is written", before, app.snapshot())
+                assertEquals(AppLockState.OFF, crypto.appLock.state())
+                continue
+            }
+            step.finish()
+            assertEquals(AppLockState.ON, crypto.appLock.state())
+            assertEquals("read $n: backup moved off the old key", HardwareKeyRef(HardwareKeyKind.UNLOCKED, 2), app.keyOf(KeysetName.BACKUP))
+
+            // The old key goes at once, or, if a read failed then, at the next start.
+            app.readFails = null
+            val later = app.open()
+            assertFalse("read $n: the old key is deleted", "shk.unlocked.1" in app.hardware.existing())
+            assertRecordsWork(later, fixture)
+        }
+    }
+
+    @Test
     fun theKeysetFilesSayMissingOnlyForAFileThatIsNotThere() {
         val fixture = appWithKeys()
         val files = KeysetFiles(fixture.app.folder)

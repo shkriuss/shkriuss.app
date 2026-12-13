@@ -145,14 +145,12 @@ class AppLock internal constructor(private val vault: KeyVault) {
 
     /**
      * Moves every keyset but `file-key` from [oldKey] to a new key of the
-     * same kind. A keyset file that Android cannot look at now may be
-     * one of them and could not move, so then nothing moves.
+     * same kind. Each file is judged from one read. A keyset file that
+     * Android cannot read now may be one of them and could not move, so
+     * then nothing moves.
      */
     private fun moveOtherKeysetsOff(oldKey: HardwareKeyRef) {
-        if (KeysetName.entries.any { it != KeysetName.FILE_KEY && vault.isNotUsableNow(it) }) {
-            throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
-        }
-        val names = KeysetName.entries.filter { it != KeysetName.FILE_KEY && vault.namedKeyOrNull(it) == oldKey }
+        val names = KeysetName.entries.filter { it != KeysetName.FILE_KEY && vault.namedKeyIfReadable(it) == oldKey }
         if (names.isEmpty()) return
         val opened = names.map { name ->
             name to (vault.look(name) as? Stored.Open ?: throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW))

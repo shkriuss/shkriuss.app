@@ -311,6 +311,31 @@ class RepairTest {
     }
 
     @Test
+    fun finishingTheMoveNeverRemovesADamagedFileKeyOldWithoutACopyWhenOneReadOfItFails() {
+        for (n in 1..3) {
+            val app = TestApp(temporary.newFolder())
+            app.open().files.wrap(randomFileId, app.open().files.newFileKey())
+            assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+            val damaged = damage(File(app.folder, "file-key-old"))
+            val crypto = app.open()
+
+            // Only the nth read of file-key-old from here on fails, as a read of storage can.
+            app.failOnlyRead(KeysetName.FILE_KEY_OLD, n)
+            val answer = TestKeys.answerOf { crypto.setup.finishFileKeyMove() }
+            val copy = File(app.setAsideFolder, "file-key-old-1")
+            if (answer == null) {
+                assertTrue("read $n: removed only after a copy", copy.exists())
+                assertArrayEquals(damaged, copy.readBytes())
+                assertFalse(File(app.folder, "file-key-old").exists())
+            } else {
+                assertEquals("read $n", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, answer)
+                assertArrayEquals("read $n: the file stays", damaged, File(app.folder, "file-key-old").readBytes())
+                assertFalse("read $n: no copy", copy.exists())
+            }
+        }
+    }
+
+    @Test
     fun aDamagedFileKeyOldCanBeGivenUpButNeverOneThatOpens() {
         val app = TestApp(temporary.newFolder())
         val randomWrapped = app.open().files.wrap(randomFileId, app.open().files.newFileKey())

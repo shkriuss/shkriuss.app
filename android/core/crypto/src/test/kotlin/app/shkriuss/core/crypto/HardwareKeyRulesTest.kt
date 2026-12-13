@@ -218,6 +218,20 @@ class HardwareKeyRulesTest {
     }
 
     @Test
+    fun rule7AKeyIsNotDeletedWhenOneReadOfAFileThatNamesItFails() {
+        val app = appWithKeys()
+        app.open(start = false)
+        // Each file is judged from one read: a read that failed, and a second one that worked, must not hide a name.
+        for (n in 1..3) {
+            app.failOnlyRead(KeysetName.RECORD, n)
+            app.vault.deleteIfUnnamed(background(1))
+            assertTrue("read $n: the key the record file names stays", "shk.background.1" in app.hardware.existing())
+        }
+        app.readFails = null
+        assertNotNull(app.open().records.seal(recordId, ByteArray(1)))
+    }
+
+    @Test
     fun aKeysetFileWhoseReadFailsCountsAsOneThatAndroidCannotLookAt() {
         val app = appWithKeys()
         val failing = KeysetFiles(app.folder, readFile = { throw IOException("The read stopped part way") })

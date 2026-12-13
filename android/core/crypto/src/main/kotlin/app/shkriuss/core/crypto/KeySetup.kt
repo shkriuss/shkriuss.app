@@ -641,14 +641,19 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * left whose file key it sealed: after this, such a file key can never
      * be opened again. Only in an app that has its keys from a recovery
      * key; otherwise this throws [IllegalStateException]. A damaged old
-     * keyset is copied to the set-aside folder first. An old keyset file
-     * that Android cannot look at now stays, and this throws
-     * [BlobException]: it is removed once Android can look at it.
+     * keyset is copied to the set-aside folder first. An old keyset that
+     * Android cannot look at now stays, and this throws [BlobException]:
+     * it is removed once Android can look at it. The same answer comes
+     * while the `record` file cannot be read.
      */
     fun finishFileKeyMove() = vault.locked {
-        check(vault.isStored(KeysetName.RECORD)) { "The app has no keys from a recovery key yet" }
-        if (vault.isNotUsableNow(KeysetName.FILE_KEY_OLD)) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
-        if (vault.look(KeysetName.FILE_KEY_OLD) is Stored.Damaged) vault.setAside(KeysetName.FILE_KEY_OLD)
+        check(vault.blobIfReadable(KeysetName.RECORD) != null) { "The app has no keys from a recovery key yet" }
+        // One look decides. A second read that failed would make a damaged file look like one to remove without a copy.
+        when (vault.look(KeysetName.FILE_KEY_OLD)) {
+            is Stored.NotUsableNow -> throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+            is Stored.Damaged -> vault.setAside(KeysetName.FILE_KEY_OLD)
+            else -> Unit
+        }
         vault.remove(KeysetName.FILE_KEY_OLD)
         vault.forgetAll()
     }

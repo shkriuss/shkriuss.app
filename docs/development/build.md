@@ -357,7 +357,7 @@ second build must write the same mapping file, or the release stops. See
   them too: one passes and two are skipped
   ([emulator-tests.md](emulator-tests.md#what-the-runner-writes)). It is
   owner-only, as the runner is.
-- `core/crypto` has 27 test classes with 273 tests. They are the items 1
+- `core/crypto` has 27 test classes with 279 tests. They are the items 1
   to 8 and 10 to 13 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
   the rules for hardware keys, and the example file of the backup format

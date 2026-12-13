@@ -80,9 +80,28 @@ internal class TestApp(
     /** True to make the list of the files fail in the next runs ([StoppingStore.listFails]). */
     var listFails = false
 
+    /**
+     * Says for each read of a keyset file in [folder] whether it fails, as
+     * a read of storage can: the read throws [IOException]. It is asked at
+     * each read, also by a run that started before it was set. Copies in
+     * the set-aside folder are not asked about. Null: no read fails.
+     */
+    var readFails: ((KeysetName) -> Boolean)? = null
+
+    /** Makes only the [n]th read of [name] from now on fail, counting from 1 ([readFails]). */
+    fun failOnlyRead(name: KeysetName, n: Int) {
+        var reads = 0
+        readFails = { it == name && ++reads == n }
+    }
+
     /** Starts the app. With [start] it also runs what an app does at start. */
     fun open(start: Boolean = true): ShkCrypto {
-        store = StoppingStore(KeysetFiles(folder)).also {
+        val files = KeysetFiles(folder, readFile = { file ->
+            val name = KeysetName.entries.firstOrNull { it.text == file.name && file.parentFile?.path == folder.path }
+            if (name != null && readFails?.invoke(name) == true) throw IOException("The read stopped part way")
+            file.readBytes()
+        })
+        store = StoppingStore(files).also {
             it.unreadable = unreadable
             it.listFails = listFails
         }

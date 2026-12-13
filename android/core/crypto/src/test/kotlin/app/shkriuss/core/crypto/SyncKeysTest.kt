@@ -261,6 +261,33 @@ class SyncKeysTest {
     }
 
     @Test
+    fun aDamagedNameKeyIsNeverDeletedWithoutACopyWhenOneReadOfItFails() {
+        val signed = signedJoin()
+        for (n in 1..4) {
+            val one = TestApp(temporary.newFolder(), SoftwareHardwareKeys(), RecoveryKeyDeriver.SYNC)
+            one.open().sync.storeNameKey(signed)
+            val file = java.io.File(one.folder, KeysetName.RECORD.text)
+            // The last byte is part of the tag: the Keystore refuses the file.
+            val damaged = file.readBytes().also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() }
+            file.writeBytes(damaged)
+            val keys = one.open().sync
+
+            // Only the nth read of the file from here on fails, as a read of storage can.
+            one.failOnlyRead(KeysetName.RECORD, n)
+            val answer = TestKeys.answerOf { keys.deleteNameKey() }
+            val copy = java.io.File(one.setAsideFolder, "${KeysetName.RECORD.text}-1")
+            if (answer == null) {
+                assertTrue("read $n: removed only after a copy", copy.exists())
+                assertArrayEquals(damaged, copy.readBytes())
+                assertFalse(file.exists())
+            } else {
+                assertEquals("read $n", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, answer)
+                assertArrayEquals("read $n: the file stays", damaged, file.readBytes())
+            }
+        }
+    }
+
+    @Test
     fun aNameIsSealedUnderItsDeviceIdAndOpensOnlyThere() {
         sync().storeNameKey(signedJoin())
         val one = sync().makeDeviceKey(1).deviceId

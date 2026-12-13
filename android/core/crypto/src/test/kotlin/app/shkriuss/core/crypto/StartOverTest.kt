@@ -118,6 +118,27 @@ class StartOverTest {
     }
 
     @Test
+    fun aFinishedSetupNeverLooksSetUpAgainWhenOneReadOfItsRecordFails() {
+        // A finished setup that keeps no recovery key: a supported choice.
+        val app = TestApp(temporary.newFolder())
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(lost))
+        val crypto = app.open()
+
+        // Only the nth read of record from here on fails, as a read of storage can.
+        for (n in 1..6) {
+            app.failOnlyRead(KeysetName.RECORD, n)
+            val status = try {
+                crypto.status()
+            } catch (refused: BlobException) {
+                assertEquals("read $n", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, refused.answer)
+                continue
+            }
+            assertTrue("read $n: no screen offers a new recovery key", status.hasDerivedKeys)
+            assertFalse("read $n: Start over is not offered", status.setupIsUnfinished)
+        }
+    }
+
+    @Test
     fun aStoppedSetupWhoseKeptKeyAndroidCannotLookAtIsNotUnfinished() {
         val (app, _) = stoppedSetup()
         val before = app.snapshot()

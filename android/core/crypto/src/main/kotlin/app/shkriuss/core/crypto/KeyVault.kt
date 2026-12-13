@@ -99,8 +99,15 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     /** True only if Android says for certain that no file of [name] is there. */
     fun isMissing(name: KeysetName): Boolean = store.isMissing(name)
 
-    /** True if a file of [name] may be there, but Android cannot look at it now: [look] says [Stored.NotUsableNow]. */
-    fun isNotUsableNow(name: KeysetName): Boolean = store.read(name) == null && !store.isMissing(name)
+    /**
+     * The stored bytes of [name] from one read, or null if Android says
+     * for certain that there is no file. Throws [BlobException] if the
+     * file may be there but Android cannot read it now. A decision that a
+     * second read could turn the other way reads through this: a read
+     * that failed must not make a file look missing.
+     */
+    fun blobIfReadable(name: KeysetName): ByteArray? =
+        store.read(name) ?: if (store.isMissing(name)) null else throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
 
     /** The stored bytes of [name], or null. */
     fun storedBlob(name: KeysetName): ByteArray? = store.read(name)
@@ -116,6 +123,19 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         namedKey(name)
     } catch (_: BlobException) {
         null
+    }
+
+    /**
+     * As [namedKeyOrNull], from one read through [blobIfReadable]: throws
+     * [BlobException] if the file may be there but Android cannot read it
+     * now, because then it may name any key.
+     */
+    fun namedKeyIfReadable(name: KeysetName): HardwareKeyRef? = blobIfReadable(name)?.let { blob ->
+        try {
+            WrappedKeyset.keyOf(blob, name)
+        } catch (_: BlobException) {
+            null
+        }
     }
 
     /** Reads the stored keyset [name] as far as that is possible without a prompt. */
@@ -269,14 +289,20 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     }
 
     /**
-     * Deletes [key] if no keyset file names it. A keyset file that Android
-     * cannot look at now may be there and name it, so then nothing is
-     * deleted (rule 7 of "Rules for making, replacing and losing a
-     * hardware key" in crypto-design.md). A failure, and a key kept for
-     * that reason, is left for the next start.
+     * Deletes [key] if no keyset file names it. Each file is judged from
+     * one read. A keyset file that Android cannot read now may be there
+     * and name it, so then nothing is deleted (rule 7 of "Rules for
+     * making, replacing and losing a hardware key" in crypto-design.md).
+     * A failure, and a key kept for that reason, is left for the next
+     * start.
      */
     fun deleteIfUnnamed(key: HardwareKeyRef) {
-        if (KeysetName.entries.any { namedKeyOrNull(it) == key || isNotUsableNow(it) }) return
+        val named = try {
+            KeysetName.entries.any { namedKeyIfReadable(it) == key }
+        } catch (_: BlobException) {
+            true
+        }
+        if (named) return
         try {
             hardware.delete(key)
         } catch (_: HardwareKeyFailure) {
