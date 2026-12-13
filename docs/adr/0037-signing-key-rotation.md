@@ -130,13 +130,16 @@
     1. Obtainium shows "Signing certificate mismatch" once for each app.
     2. They go on only when the release notes and the hub announce the
        new key.
-    3. Before **Install anyway**, they compare: the first downloaded hash
+    3. Users who typed fingerprints into Obtainium add the new one
+       before they update, and keep the old one. Obtainium blocks an
+       update with a certificate that is not in that list, and offers
+       no **Install anyway**.
+    4. Before **Install anyway**, they compare: the first downloaded hash
        is the expected one, and the last is the new fingerprint on the
        hub.
-    4. AppVerifier then shows two fingerprints. The last must be the new
+    5. AppVerifier then shows two fingerprints. The last must be the new
        one. With it, "Verify from clipboard" shows "Verification Status:
        SUCCESS".
-    5. Users who typed fingerprints into Obtainium add the new one.
     6. Nothing else. The data stays.
 
     The exact words are in [install.md](../user/install.md#when-the-signing-key-changes)

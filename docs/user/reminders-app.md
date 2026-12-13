@@ -109,9 +109,12 @@ Good to know:
 
 ## Past
 
-**Past** lists the one-time reminders that have shown, newest first,
-such as "Mon 16 Nov, 14:00". A one-time reminder stays here until you
-delete it or give it a new time.
+**Past** lists the one-time reminders whose time has passed, newest
+first, such as "Mon 16 Nov, 14:00". One that is snoozed, or due and
+not shown yet, stays on Upcoming. Past is not a list of what showed: a
+reminder that a restore or sync brought after its time is here too,
+though it never showed on this phone. A one-time reminder stays here
+until you delete it or give it a new time.
 
 1. Tap one to change it. A new time later than now moves it back to
    Upcoming.
@@ -236,7 +239,9 @@ Restore a backup:
 3. Tap **Restore**, or **Cancel** to change nothing.
 
 For every reminder, the newest edit stays. A restore cannot undo a
-deletion or an edit you made after the backup.
+deletion or an edit you made after the backup. Only an edit that this
+phone never had, made on a phone whose clock was ahead, can win over it
+([What a restore does](backup.md#what-a-restore-does)).
 
 After a restore, each reminder the restore took counts from that moment.
 A time that passed before the restore does not show late, and a
@@ -251,8 +256,10 @@ Restore on a new phone:
    opens by itself.
 3. Pick the file, and tap **Restore** at the question. Your reminders
    are back.
-4. Upcoming says "Reminders may not show notifications yet." Tap
-   **Allow**, then **Continue**, then **Allow** in Android's question.
+4. If a reminder is still to come, Upcoming says "Reminders may not
+   show notifications yet." Tap **Allow**, then **Continue**, then
+   **Allow** in Android's question. With none to come, Upcoming shows
+   no line: Reminders asks when you next save a reminder.
 
 In Reminders' backup: every reminder, with its title, date, time, repeat
 and days of the week, and the deleted ones, marked as deleted. Not in
@@ -367,7 +374,14 @@ Reminders its keys
 With sync on, your reminders, deleted ones too, also stay on your
 server and on your other phones. Deleting them on another phone keeps
 them there, and on the server, as deleted, with their titles.
-To delete them everywhere:
+
+To delete them everywhere, you delete the whole server. It holds what
+every app syncs, not only Reminders, and there is no way to delete only
+Reminders' items from it. So these steps also delete the server's copy
+of your drinks, tasks, notes and files, and stop sync for every app.
+Your apps keep what is on your phones. Before you start, check that
+each other app's items are on a phone you keep, or in a backup, and
+that no file in Notes says "Not on this phone".
 
 1. Close the server from the Sync app.
 2. In your Cloudflare account, delete the server's Worker, its

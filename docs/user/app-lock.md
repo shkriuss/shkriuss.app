@@ -180,7 +180,12 @@ If the phone's screen lock is removed while the app lock is on:
 1. The app lock is reset. The app says so.
 2. Your records, sync and reminders go on.
 3. **The app's files stay closed** until you enter your 24 words. Tap
-   **Enter the words** in the message, or on the app lock screen.
+   **Enter the words** in the message, or on the app lock screen. No
+   app keeps the recovery key once the screen lock is removed. After
+   you set a screen lock again and enter the words in one app of the
+   suite, which then keeps them, another app with the same recovery
+   key can tap **Get the keys from** that app instead of typing them
+   ([Get the keys from another app](recovery-key.md#get-the-keys-from-another-app)).
 4. Set a screen lock again, then turn the app lock on again.
 
 If the app was unlocked when the screen lock was removed, it keeps its

@@ -392,9 +392,11 @@ limits ([The limits](#the-limits)).
   you.
 - R2 is different: past its free amounts it bills the payment method
   you gave it, with no limit. In normal use it stays far below them.
-  Notes, the only app with files, keeps at most 1 GB of files on a
-  phone. R2's free storage is 10 GB-month a month: 10 GB kept all
-  month, or more for less of it ([The limits](#the-limits)).
+  Notes, the only app with files, lets you add files up to 1 GB on a
+  phone, and fetches files only within 1 GB. A restore can bring more,
+  and Notes sends them all. R2's free storage is 10 GB-month a month:
+  10 GB kept all month, or more for less of it
+  ([The limits](#the-limits)).
 - To hear of a bill before it grows, add a budget alert, once your
   account has a payment method. In the Cloudflare dashboard, open
   **Manage account**, **Billing**, then **Billable Usage**, and add a
@@ -559,8 +561,9 @@ someone else took your server.
      no app of this version takes it, from the old server or the new
      one.
    - Notes shows "Not on this phone" for a file, on any device. Notes
-     keeps at most 1 GB of files on a phone, so a file past that is only
-     on the devices that hold it, and Sync still reads "Up to date." If
+     fetches files only while the phone holds less than 1 GB of them,
+     so a file past that is only on the devices that hold it, and Sync
+     still reads "Up to date." If
      it shows "Not on this phone" on every device that will join, only
      the old server holds it, and it goes when you delete the old
      server. To keep it, make room on one device first: use **Save a

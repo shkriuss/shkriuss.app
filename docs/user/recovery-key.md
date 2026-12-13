@@ -153,7 +153,10 @@ What this means:
 On a new phone, after the app's data was cleared, or to keep the key on
 this phone again:
 
-1. Open the app's security screen and tap **I have a recovery key**.
+1. Open the app's security screen and tap **I have a recovery key**. An
+   app that has its keys but does not keep the words shows **Enter the
+   words to keep it here** instead, while the phone has a screen lock:
+   tap that.
 2. Type the first word. The words of the list that start with your
    letters show under the field. Tap the right one, or press the
    keyboard's next key once you have typed four letters.

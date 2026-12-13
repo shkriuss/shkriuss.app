@@ -1120,9 +1120,10 @@ The answer:
 4. The server looks at a blob only this far: its length, its first
    six bytes `53 48 4B 01 01 01`, and its key ID in bytes 6 to 9.
 5. A batch of a comparison of everything that would pass 70,000 row
-   writes of the day is answered `07` with `01`. A batch that is over
-   a limit of `info` is answered `0C`, but never a batch of one
-   record.
+   writes of the day, as the server counts them
+   ([The free plan](#the-free-plan), point 4), is answered `07` with
+   `01`. A batch that is over a limit of `info` is answered `0C`, but
+   never a batch of one record.
 6. The server remembers the head after the batch as the highest
    number it told this device for this app.
 7. A record that would be stored over one marked "its chunks are
@@ -1660,7 +1661,9 @@ cursor still moves past it.
    has another hash and so other names. Chunks are never changed.
 3. One request carries one or more chunks, at most 4,194,304 bytes
    together. So one chunk of a large file fills a request, and many
-   small files share one.
+   small files can share one. The Sync app sends small files together,
+   and fetches the chunks of one file a request
+   ([The free plan](#the-free-plan), point 5).
 
 ### Sending a file
 
@@ -1819,10 +1822,15 @@ What that means:
    17,000 with two and about 14,000 with three.
 4. **A comparison of everything** is held to 70,000 row writes a day,
    about 34,000 records, so that ordinary changes still get through.
-   The server counts the row writes it makes in a day. Notes with
-   5,000 notes and 20 files in each has 105,000 records. Its first sync
-   takes a little over three days and goes on by itself, if they fit:
-   5,000 notes of the largest size need about 2 GB (point 7).
+   The server counts only the row writes of the batches that store
+   records: two for each record stored and three for the batch. It
+   does not count its other writes, such as the one of each page that
+   moves what it told a device, or those of `files/delete`. So the
+   day's real writes can pass 70,000 before comparisons stop, and many
+   fetches or deleted files in a day leave less for ordinary changes.
+   Notes with 5,000 notes and 20 files in each has 105,000 records. Its
+   first sync takes a little over three days and goes on by itself, if
+   they fit: 5,000 notes of the largest size need about 2 GB (point 7).
 5. **Files.** 1 GB of files is at least 239 requests. 100,000 small
    files are sent 128 to a request, as `info` names now: about 782
    requests to ask which chunks the server has, 782 to send, and

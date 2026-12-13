@@ -132,17 +132,23 @@ Until this advisory says that the new key is out:
 - Do not install an APK of these apps that someone sends you.
 
 When the new key is out:
-1. Update each app in Obtainium. Obtainium shows "Signing certificate
+1. If you typed fingerprints into an app's settings in Obtainium, in
+   "Expected signing certificate hashes", first add the new fingerprint
+   below, on a line of its own, and keep the old one. Check first that
+   it is the same here, on https://shkriuss.app/verify/ and in
+   docs/security/fingerprints.md on GitHub. With only the old one,
+   Obtainium blocks the update and offers only "Okay".
+2. Update each app in Obtainium. Obtainium shows "Signing certificate
    mismatch". Tap "Install anyway" only if the last "Downloaded
    certificate hash" is the new fingerprint below, and the new
    fingerprint is the same here, on https://shkriuss.app/verify/ and in
    docs/security/fingerprints.md on GitHub. Otherwise tap "Don't
    install".
-2. Open AppVerifier and tap the app. The last fingerprint it shows must
+3. Open AppVerifier and tap the app. The last fingerprint it shows must
    be the new one. Copy the package name and the new fingerprint, as two
    lines, and tap "Verify from clipboard". It must show "Verification
    Status: SUCCESS".
-3. If it shows any other fingerprint last, or Android refuses the
+4. If it shows any other fingerprint last, or Android refuses the
    update with "App not installed", the app on your phone did not come
    from us. Uninstall it, install it again with Obtainium, and restore a
    backup that you made before <date>.

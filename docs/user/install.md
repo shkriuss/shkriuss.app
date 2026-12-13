@@ -63,25 +63,29 @@ Every app of the suite is signed with one key. The project may move to a
 new key, as a plan or after a theft. The release notes and the website
 then announce it, and Obtainium warns once for each app.
 
-1. In Obtainium, tap the app, then **Update**.
-2. Obtainium shows "Signing certificate mismatch". It says that
+1. If you typed fingerprints into the app's settings in Obtainium, in
+   **Expected signing certificate hashes**, add the new fingerprint
+   from <https://shkriuss.app/verify/> first, on a line of its own.
+   Keep the old one. With only the old one, Obtainium blocks the
+   update. It says "The downloaded file for" the app "does not match
+   the signing certificate hash you configured", with only **Okay**.
+2. In Obtainium, tap the app, then **Update**.
+3. Obtainium shows "Signing certificate mismatch". It says that
    installing it "will most likely fail". After a real key change, it
    works.
-3. Compare the hashes in that dialog. Every pair of characters must be
+4. Compare the hashes in that dialog. Every pair of characters must be
    the same.
    - The first line under "Downloaded certificate hash" must be the same
      as "Expected certificate hash". That is the key of the app on your
      phone now.
    - The last line under "Downloaded certificate hash" must be the new
      fingerprint on <https://shkriuss.app/verify/>.
-4. If both match, tap **Install anyway**. If Android asks whether to
+5. If both match, tap **Install anyway**. If Android asks whether to
    update the app, allow it. The app keeps its data.
-5. If either does not match, tap **Don't install**. Report it privately,
+6. If either does not match, tap **Don't install**. Report it privately,
    as the [security policy](../../SECURITY.md) explains.
-6. Check the app with AppVerifier, as
+7. Check the app with AppVerifier, as
    [After a new signing key](verify.md#after-a-new-signing-key) says.
-7. If you typed fingerprints into the app's settings in Obtainium, add
-   the new one.
 
 Why the last line matters: until you update, the app on your phone still
 has the old key. Anyone who holds the old key, for example a thief, could

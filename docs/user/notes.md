@@ -130,7 +130,7 @@ A file that cannot be opened says why in its row:
 
 | The row says | What it means | What you can do |
 |---|---|---|
-| Not on this phone | The file is not here, for example after a restore that could not bring it, or while sync has not brought it yet | Restore the backup again, or wait for sync. **Remove** removes it, on every phone that syncs |
+| Not on this phone | The file is not here, for example after a restore of a backup that did not hold it, or while sync has not brought it yet | Wait for sync, or restore a backup that holds the file. If a restore said some files could not be moved in, restore it again. **Remove** removes it, on every phone that syncs |
 | Notes cannot open its files now. Open Recovery key in Settings. | The app lock was reset, or a key file is damaged | Open **Recovery key** in Settings |
 | This file can no longer be opened | Its key was given up, or it needs another recovery key | **Remove** it |
 | This file is damaged | Its stored copy is cut or changed | **Remove** it, and add it again from the original |
@@ -194,10 +194,12 @@ Make a backup:
   "Notes could not finish deleting some notes first. Try again."
 - A file that is not on this phone, or whose stored copy has the wrong
   length, is left out of the backup. The note keeps it, and the dialog
-  says how many files are not in the backup. A file damaged in another
-  way goes into the backup as it is, and stays damaged after a restore:
-  Notes finds that only when it opens the file. Keep the original of a
-  file you need.
+  says how many files are not in the backup. A file that sync brought
+  before its note is in neither the backup nor that count until its
+  note is here: wait for the note before you rely on such a backup. A
+  file damaged in another way goes into the backup as it is, and stays
+  damaged after a restore: Notes finds that only when it opens the
+  file. Keep the original of a file you need.
 - A backup holds all your files, so it is about as large as they are:
   1 GB of files makes a backup of about 1 GB. Writing and checking it
   takes a while. Keep Notes open until it is done. If Android stops
@@ -210,13 +212,19 @@ Restore a backup:
    with when it was made and how many notes and files it holds.
 3. Tap **Restore**, or **Cancel** to change nothing. If some files
    could not be moved in, Notes says so after "Backup restored":
-   restore the same backup again to bring them.
+   restore the same backup again to bring them. A file whose bytes the
+   backup does not hold comes only by sync, from another backup that
+   holds it, or from its original.
 
 For every note and every file, the newest edit stays. A restore cannot
-undo a deletion or an edit you made after the backup. A note you
-deleted comes back only if the backup holds a later edit of it, made
-in Notes on another phone, and then only with the files that phone
-added later.
+undo a deletion or an edit you made after the backup. Only an edit that
+this phone never had, made on a phone whose clock was ahead, can win
+over it
+([What a restore does](backup.md#what-a-restore-does)). A note you
+deleted comes back only if the backup holds a later edit of it, made in
+Notes on another phone, and then only with the files that phone added
+later. Adding a file, or bringing one back, counts as an edit of its
+note.
 
 Restore on a new phone:
 
@@ -266,7 +274,9 @@ It works as [in Water](water.md#sync).
   change counts, for the whole note. The other one is lost.
 - A note that is open on this phone shows a change from another phone
   at once, unless you have typed something that is not saved yet: then
-  what you typed stays, and it is saved over the other change.
+  what you typed stays, and it is saved over the other change. If the
+  other phone deleted the note, it closes instead, and what you typed
+  that was not saved yet is lost: at most the last 10 seconds.
 - While you type in a note, Notes does not ask Sync to run at once. It
   does when you close the note or leave Notes, and 15 minutes after a
   change was saved if the note is still open then. So a note you leave
@@ -278,12 +288,13 @@ It works as [in Water](water.md#sync).
   Notes' limit of 1 GB. A file past it says "Not on this phone" until
   you remove other files and their **Undo** has ended; then it comes at
   Sync's next run.
-- If another phone added a file to a note that you deleted here before
-  that phone saw it, the file goes too, once the note is deleted for
-  good. If that phone then changed the note, before it saw your
-  deletion, the note comes back. Whether that file comes back with it
-  depends on which of the two reached your phone first; all your phones
-  end the same either way.
+- If another phone added a file to a note before you deleted the note
+  here, and had not sent it yet, the file goes too, once the note is
+  deleted for good. If that phone added a file or changed the note after
+  your deletion, before it saw it, the note comes back: adding a file
+  counts as a change of its note. Whether a file added before your
+  deletion comes back with it depends on which of the two reached your
+  phone first; all your phones end the same either way.
 - If your phone is full while a file comes, the file waits. Sync goes
   on where it stopped at a later run, once there is room.
 - When Notes has files to move and Sync waits for Wi-Fi, the line under
@@ -355,7 +366,14 @@ it stores, file by file, and what can leave the phone, is in the
 
 A deleted note or file is deleted for good when its **Undo** ends: its
 content is cleared and its file removed. A backup you made before that
-still holds it. Delete such a backup where you put it.
+still holds it. Delete such a backup where you put it. A file of a
+deleted note that comes with the time of the note's deletion, or a
+later one, is not removed. If a restore brought it, it shows nowhere,
+but stays stored and goes into later backups. If sync brought it, only
+its record is stored, not its bytes, which stay on the server: a later
+backup counts it among the files that are not in the backup. Either
+way it stays until a later version of its note comes and brings both
+back.
 
 To delete everything: in Android's Settings, open **Apps**, then
 **Notes**, **Storage**, and tap **Clear storage**. That also deletes
@@ -369,7 +387,13 @@ other phones. A note deleted on another phone is cleared there when its
 **Undo** ends, on the server once that phone has synced again, and on
 each of your other phones at its next sync after that; a mark that it
 was deleted stays.
-To delete them everywhere:
+
+To delete them everywhere, you delete the whole server. It holds what
+every app syncs, not only Notes, and there is no way to delete only
+Notes' items from it. So these steps also delete the server's copy of
+your drinks, reminders and tasks, and stop sync for every app. Your
+apps keep what is on your phones. Before you start, check that each
+other app's items are on a phone you keep, or in a backup.
 
 1. Close the server from the Sync app.
 2. In your Cloudflare account, delete the server's Worker, its
@@ -398,7 +422,9 @@ Not known yet:
 Limits of files:
 
 5. A file that a restore could not bring shows "Not on this phone".
-   Restoring the same backup again brings it.
+   If the restore could not move it in, restoring the same backup again
+   brings it. If the backup does not hold its bytes, it comes only by
+   sync, from another backup that holds it, or from its original.
 6. A copy you save holds everything the original held, such as where a
    photo was taken. Notes never reads or changes that.
 7. A copy that was cut short, for example because the phone stopped,
