@@ -32,7 +32,7 @@ import org.robolectric.RobolectricTestRunner
  * The ViewModels of Month, Entries, a category, the entry form, the
  * category, limit and currency dialogs and Settings, on a real database
  * in memory, at 09:30 on Wednesday 16 December 2026, in UTC, on an
- * English phone. Their work runs at once on the thread that starts it,
+ * English phone in Georgia. Their work runs at once on the thread that starts it,
  * and each test waits for the state it expects: Room's reads come a
  * moment later.
  */
@@ -40,7 +40,11 @@ import org.robolectric.RobolectricTestRunner
 class ViewModelsTest {
     private val database = memoryDatabase()
     private val clock: TestClock = clockAt()
-    private val repository = BudgetRepository(database, clock, TestIdSource(), checkpoint = { true }, defaultCurrency = { "GEL" })
+
+    /** The currency of the phone's region, which a test changes. */
+    @Volatile
+    private var region = "GEL"
+    private val repository = BudgetRepository(database, clock, TestIdSource(), checkpoint = { true }, defaultCurrency = { region })
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val snackbars = BudgetSnackbars(repository, scope, Dispatchers.Unconfined)
     private val waitEnds = Channel<Unit>(Channel.UNLIMITED)
@@ -68,7 +72,7 @@ class ViewModelsTest {
 
     private fun currencyDialog() = CurrencyDialogViewModel(repository, now, work) { Locale.ENGLISH }
 
-    private fun form() = EntryFormViewModel(repository, snackbars, now, work, { ENGLISH_MARKS }) { Locale.ENGLISH }
+    private fun form(work: CoroutineContext = this.work) = EntryFormViewModel(repository, snackbars, now, work, { ENGLISH_MARKS }) { Locale.ENGLISH }
 
     private fun settings() = SettingsViewModel(repository, snackbars, work)
 
@@ -115,7 +119,7 @@ class ViewModelsTest {
         val screen = month().state.await { it.loaded }
         assertEquals(MonthBar(DECEMBER, isThisMonth = true), screen.bar)
         assertTrue(screen.isEmpty)
-        assertEquals(NewEntryStart(Kind.SPENDING, NO_CATEGORY, DEC_16, "GEL"), screen.newEntry)
+        assertEquals(NewEntryStart(Kind.SPENDING, NO_CATEGORY, null, "GEL"), screen.newEntry)
     }
 
     @Test
@@ -140,7 +144,11 @@ class ViewModelsTest {
         month.previousMonth()
         val screen = entries.state.await { it.bar?.month == DECEMBER - 1 && it.days.isNotEmpty() }
         assertEquals(LocalDate.of(2026, 11, 20), screen.days.single().day)
-        assertEquals(LocalDate.of(2026, 11, 1), month.state.await { it.bar?.month == DECEMBER - 1 }.newEntry?.day)
+        val start = checkNotNull(month.state.await { it.bar?.month == DECEMBER - 1 }.newEntry)
+        assertEquals(DECEMBER - 1, start.month)
+        val form = form()
+        form.openNew(start)
+        assertEquals(LocalDate.of(2026, 11, 1), form.state.await { it.form != null }.form!!.day)
         entries.thisMonth()
         assertEquals(MonthBar(DECEMBER, isThisMonth = true), month.state.await { it.bar?.month == DECEMBER }.bar)
     }
@@ -152,6 +160,17 @@ class ViewModelsTest {
         database.refuseReadsOf("entry")
         addCategory("Food")
         assertTrue(month.state.await { it.failed }.failed)
+    }
+
+    @Test
+    fun addAnEntryReadsTheClockAtThePress() {
+        val start = checkNotNull(month().state.await { it.loaded }.newEntry)
+        assertNull("This month's new entry follows the clock", start.month)
+        // Past midnight, before the next whole minute reads the clock.
+        clock.setTo(LocalDateTime.of(2026, 12, 17, 0, 0, 5))
+        val form = form()
+        form.openNew(start)
+        assertEquals(LocalDate.of(2026, 12, 17), form.state.await { it.form != null }.form!!.day)
     }
 
     // Entries.
@@ -183,7 +202,7 @@ class ViewModelsTest {
         assertEquals(LimitRow(gel(50_000), DECEMBER, canChange = true), screen.limit)
         assertEquals(BigInteger.valueOf(17_950), (screen.line as CategoryLine.AgainstLimit).left)
         assertEquals(listOf(bread.id), screen.days.flatMap { it.rows }.map { it.entry.id })
-        assertEquals(NewEntryStart(Kind.SPENDING, food.id, DEC_16, "GEL"), screen.newEntry)
+        assertEquals(NewEntryStart(Kind.SPENDING, food.id, null, "GEL"), screen.newEntry)
         assertTrue(screen.canRenameAndDelete)
     }
 
@@ -197,7 +216,7 @@ class ViewModelsTest {
         assertNull(screen.category)
         assertFalse(screen.canRenameAndDelete)
         assertEquals(listOf(income.id), screen.days.flatMap { it.rows }.map { it.entry.id })
-        assertEquals(NewEntryStart(Kind.INCOME, NO_CATEGORY, DEC_16, "GEL"), screen.newEntry)
+        assertEquals(NewEntryStart(Kind.INCOME, NO_CATEGORY, null, "GEL"), screen.newEntry)
     }
 
     @Test
@@ -245,6 +264,19 @@ class ViewModelsTest {
 
         viewModel.open(CategoryKey(food.id, Kind.SPENDING))
         stays { viewModel.state.value.key == null }
+    }
+
+    @Test
+    fun afterAReadThatFailsBackStillClosesTheCategory() {
+        val food = addCategory("Food")
+        val viewModel = category()
+        viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+        viewModel.state.await { it.category != null }
+        database.refuseReadsOf("entry")
+        addCategory("Milk")
+        assertEquals(CategoryKey(food.id, Kind.SPENDING), viewModel.state.await { it.failed }.key)
+        viewModel.close()
+        assertTrue(viewModel.state.await { it.key == null }.failed)
     }
 
     // The category dialog.
@@ -475,7 +507,7 @@ class ViewModelsTest {
     fun aNewEntryIsCheckedSavedAndSaysEntryAdded() {
         val food = addCategory("Food")
         val form = form()
-        form.openNew(NewEntryStart(Kind.SPENDING, food.id, DEC_16, "GEL"))
+        form.openNew(NewEntryStart(Kind.SPENDING, food.id, null, "GEL"))
         form.state.await { it.form != null }
         form.save()
         form.state.await { it.form?.amountProblem == AmountProblem.EMPTY }
@@ -492,7 +524,7 @@ class ViewModelsTest {
     @Test
     fun eachWrongFieldShowsItsWords() {
         val form = form()
-        form.openNew(NewEntryStart(Kind.SPENDING, NO_CATEGORY, DEC_16, "JPY"))
+        form.openNew(NewEntryStart(Kind.SPENDING, NO_CATEGORY, null, "JPY"))
         form.state.await { it.form != null }
         form.onAmountChange("12.5")
         form.onNoteChange("n".repeat(101))
@@ -542,7 +574,7 @@ class ViewModelsTest {
         val food = addCategory("Food")
         val salary = addCategory("Salary", Kind.INCOME)
         val form = form()
-        form.openNew(NewEntryStart(Kind.SPENDING, food.id, DEC_16, "GEL"))
+        form.openNew(NewEntryStart(Kind.SPENDING, food.id, null, "GEL"))
         form.state.await { it.form != null }
         assertEquals(listOf(food), form.state.await { it.category == food }.categories)
         form.onKindChange(Kind.INCOME)
@@ -597,7 +629,7 @@ class ViewModelsTest {
     fun aRefusedSaveKeepsTheFormOpenWithWhatWasTyped() {
         database.refuseWritesTo("entry")
         val form = form()
-        form.openNew(NewEntryStart(Kind.SPENDING, NO_CATEGORY, DEC_16, "GEL"))
+        form.openNew(NewEntryStart(Kind.SPENDING, NO_CATEGORY, null, "GEL"))
         form.state.await { it.form != null }
         form.onAmountChange("12.5")
         form.save()
@@ -605,6 +637,65 @@ class ViewModelsTest {
         val shown = form.state.await { it.form?.saveFailed == true }.form!!
         assertFalse(shown.saving)
         assertEquals("12.5", shown.amount)
+    }
+
+    @Test
+    fun aSaveRefusedAfterTheSheetWasSwipedAwayOpensTheFormAgainWithWhatWasTyped() {
+        database.refuseWritesTo("entry")
+        val gate = Gate()
+        val form = form(gate)
+        form.openNew(NewEntryStart(Kind.SPENDING, NO_CATEGORY, null, "GEL"))
+        form.onAmountChange("12.5")
+        form.onNoteChange("Bread")
+        form.save()
+        form.dismissSheet()
+        gate.open()
+        val screen = form.state.await { it.form?.saveFailed == true && it.opening == 2 }
+        assertEquals(listOf("12.5", "Bread", false), listOf(screen.form!!.amount, screen.form.note, screen.form.saving))
+    }
+
+    @Test
+    fun aNewEntryRefusedFor100000AfterTheSheetWasSwipedAwayOpensTheFormAgainWithWhatWasTyped() {
+        database.keep100000Entries()
+        val gate = Gate()
+        val form = form(gate)
+        form.openNew(NewEntryStart(Kind.SPENDING, NO_CATEGORY, null, "GEL"))
+        form.onAmountChange("12.5")
+        form.save()
+        form.dismissSheet()
+        gate.open()
+        val screen = form.state.await { it.form?.limitError == true && it.opening == 2 }
+        assertEquals(listOf("12.5", false), listOf(screen.form!!.amount, screen.form.saving))
+    }
+
+    @Test
+    fun aRefusedSaveOfASwipedAwaySheetDoesNotOpenAgainAfterAnotherFormOpened() {
+        database.refuseWritesTo("entry")
+        val gate = Gate()
+        val form = form(gate)
+        form.openNew(NewEntryStart(Kind.SPENDING, NO_CATEGORY, null, "GEL"))
+        form.onAmountChange("12.5")
+        form.save()
+        form.dismissSheet()
+        form.openNew(NewEntryStart(Kind.INCOME, NO_CATEGORY, null, "GEL"))
+        form.cancel()
+        gate.open()
+        form.state.await { it.opening == 2 }
+        stays { form.state.value.form == null }
+    }
+
+    @Test
+    fun aNewEntrySavedAfterTheSheetWasSwipedAwayStillSaysEntryAdded() {
+        val gate = Gate()
+        val form = form(gate)
+        form.openNew(NewEntryStart(Kind.SPENDING, NO_CATEGORY, null, "GEL"))
+        form.onAmountChange("12.5")
+        form.save()
+        form.dismissSheet()
+        gate.open()
+        eventually { snackbars.current.value == BudgetMessage.EntryAdded }
+        assertEquals(gel(1250), recordsBecome { it.entries.isNotEmpty() }.entries.single().money)
+        assertNull(form.state.await { it.opening == 1 }.form)
     }
 
     // Settings.
@@ -620,6 +711,44 @@ class ViewModelsTest {
         settings.chooseCurrency("EUR")
         eventually { snackbars.current.value == BudgetMessage.CurrencyNotSaved }
         assertEquals("USD", settings.state.value.currency)
+    }
+
+    @Test
+    fun withNoSettingsRecordTheCurrencyFollowsAChangeOfTheRegion() {
+        val settings = settings()
+        val month = month()
+        assertEquals("GEL", settings.state.await { it.loaded }.currency)
+        region = "EUR"
+        repository.checkRegion()
+        settings.state.await { it.currency == "EUR" }
+        month.state.await { it.newEntry?.currency == "EUR" }
+        assertEquals(Written.NOTHING, runBlocking { repository.setCurrency("EUR") })
+        assertEquals(0, runBlocking { database.settings().every() }.size)
+    }
+
+    /**
+     * Work of a ViewModel that waits until [open], then runs one task at a
+     * time on another thread, as on the main thread. A test swipes a sheet
+     * away before a Save's write has even started. Holding the database's
+     * writer does not wait for sure here: Room finds a connection by the
+     * thread first, and with `Dispatchers.Unconfined` a thread can keep a
+     * connection that another coroutine holds.
+     */
+    private class Gate : CoroutineDispatcher() {
+        private val after = Dispatchers.Default.limitedParallelism(1)
+        private val waiting = ArrayList<Pair<CoroutineContext, Runnable>>()
+        private var isOpen = false
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) = synchronized(this) {
+            if (isOpen) after.dispatch(context, block) else waiting += context to block
+        }
+
+        /** Runs the work that waited, in order, and all work from now on. */
+        fun open() = synchronized(this) {
+            isOpen = true
+            waiting.forEach { (context, block) -> after.dispatch(context, block) }
+            waiting.clear()
+        }
     }
 
     /** Sync brings another phone's version of the entry [id], with the amount [minor], edited a minute later. */

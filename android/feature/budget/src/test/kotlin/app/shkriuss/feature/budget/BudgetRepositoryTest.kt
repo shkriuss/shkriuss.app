@@ -1,8 +1,6 @@
 package app.shkriuss.feature.budget
 
 import android.database.SQLException
-import androidx.room3.executeSQL
-import androidx.room3.useWriterConnection
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.testing.TestClock
@@ -106,13 +104,7 @@ class BudgetRepositoryTest {
 
     @Test
     fun theFormAddsNoEntryWhile100000AreKept() = runBlocking {
-        database.useWriterConnection { connection ->
-            connection.executeSQL(
-                "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 100000) " +
-                    "INSERT INTO entry (changeNumber, kind, amountMinor, currency, categoryId, day, note, id, createdAt, updatedAt, deletedAt) " +
-                    "SELECT x, 0, 100, 'GEL', '', 20803, '', printf('00000000-0000-4000-8000-%012x', x + 1000), 1, 1, NULL FROM n",
-            )
-        }
+        database.keep100000Entries()
         assertEquals(100_000, database.entries().liveCount())
         assertNull(repository.addEntry(NewEntry(Kind.SPENDING, gel(100), NO_CATEGORY, DEC_16, "")))
         assertEquals(100_000, database.entries().liveCount())
