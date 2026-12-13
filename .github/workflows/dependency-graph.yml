@@ -81,6 +81,10 @@ jobs:
       # Dependency verification stays on, as in every build of this
       # project: Gradle checks every file it downloads against
       # android/gradle/verification-metadata.xml. No caches.
+      # Maven Central sometimes refuses a download, and Gradle then
+      # cannot resolve a plugin. So a failed Gradle run is tried again,
+      # three tries in all, 30 seconds apart. A fault that is still
+      # there, such as a file that fails verification, fails all three.
       - name: List the release runtime class path of each app
         working-directory: android
         run: |
@@ -94,8 +98,18 @@ jobs:
               echo "::error::Unexpected app folder: android/app/$app"
               exit 1
             fi
-            ./gradlew --no-daemon --console=plain --no-build-cache --no-configuration-cache \
-              ":app:$app:dependencies" --configuration releaseRuntimeClasspath > "$out/$app.txt"
+            for try in 1 2 3; do
+              if ./gradlew --no-daemon --console=plain --no-build-cache --no-configuration-cache \
+                ":app:$app:dependencies" --configuration releaseRuntimeClasspath > "$out/$app.txt"; then
+                break
+              fi
+              if [ "$try" -eq 3 ]; then
+                echo "::error::Gradle failed three times for android/app/$app."
+                exit 1
+              fi
+              echo "::warning::Gradle failed for android/app/$app, try $try of 3. Trying again in 30 seconds."
+              sleep 30
+            done
           done
 
       - name: Write the snapshot
