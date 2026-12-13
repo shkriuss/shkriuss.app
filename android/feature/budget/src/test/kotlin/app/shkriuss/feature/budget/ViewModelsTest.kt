@@ -256,12 +256,17 @@ class ViewModelsTest {
     @Test
     fun aCategoryDeletedElsewhereClosesAndATapOnOneOpensNothing() {
         val food = addCategory("Food")
+        val bread = addEntry(gel(100), food.id)
         val viewModel = category()
         viewModel.open(CategoryKey(food.id, Kind.SPENDING))
         viewModel.state.await { it.category != null }
         runBlocking { repository.deleteCategory(food.id) }
         viewModel.state.await { it.key == null }
 
+        // The check of the first tap can close Food before the screen's read has the delete. Only a read
+        // that has it shows Bread under No category, so the tap below comes after the screen holds no Food.
+        viewModel.open(CategoryKey(NO_CATEGORY, Kind.SPENDING))
+        viewModel.state.await { screen -> screen.days.any { day -> day.rows.any { it.entry.id == bread.id } } }
         viewModel.open(CategoryKey(food.id, Kind.SPENDING))
         stays { viewModel.state.value.key == null }
     }
