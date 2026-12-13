@@ -829,9 +829,14 @@ class TasksRepositoryTest {
         takenByVersion1(oldBank)
         val pillsNumber = checkNotNull(TaskReminders.numberOf(oldPills))
         book.update(listOf(UPPER_CASE_ID)) { _, _ -> TaskEntry.countingFrom(pillsNumber, monday(8)) }
-        assertThrows("a save into the old list fails the limits of the table", IllegalArgumentException::class.java) {
+        assertThrows("a save into the old list fails as a refused write does, and the form says so", SQLException::class.java) {
             runBlocking { repository.addTask(NewTask("Sweep", VERSION_1_ID, null)) }
         }
+        assertThrows("so does a move of a task into it", SQLException::class.java) {
+            runBlocking { repository.changeTask(dishes.id, TaskEdit(listId = VERSION_1_ID)) }
+        }
+        assertEquals("nothing is written", listOf("Dishes", "Pills", "Call the bank"), liveRows().map { it.title })
+        assertEquals(INBOX, row(dishes.id).listId)
         val dishesBefore = row(dishes.id)
         changes.clear()
 
@@ -871,6 +876,11 @@ class TasksRepositoryTest {
         assertEquals("a record with a version 4 ID stays as it was", dishesBefore, row(dishes.id))
         changeNumbersAreRight()
         assertEquals("a save into the copy works", home.id, repository.addTask(NewTask("Sweep", home.id, null))?.listId)
+        assertEquals(
+            "a save from a form that still names the old list keeps the task, in Inbox, as for any deleted list",
+            INBOX,
+            repository.addTask(NewTask("Mop", VERSION_1_ID, null))?.listId,
+        )
     }
 
     @Test
@@ -1060,6 +1070,31 @@ class TasksRepositoryTest {
         assertEquals(emptyList<TaskChange>(), changes)
         database.acceptWritesTo(TaskEntity.TABLE)
         assertEquals("the next one copies both", 2, repository.copyRecordsWithOtherIds())
+    }
+
+    @Test
+    fun aCopyWhoseEntriesTheDiskRefusesChangesNoRecordAndTheNextOneCopies() = runBlocking {
+        val disk = RefusingFile(context.getSharedPreferences("refusing", Context.MODE_PRIVATE).also { check(it.edit().clear().commit()) })
+        val refusingBook = TaskBook(disk)
+        val refusingRepository = TasksRepository(database, clock, TestIdSource(), time, refusingBook, work = Dispatchers.Unconfined, onChange = { changes += it })
+        val oldPills = oldTask(UPPER_CASE_ID)
+        takenByVersion1(oldList(VERSION_1_ID))
+        takenByVersion1(oldPills)
+        val mark = TaskEntry.countingFrom(checkNotNull(TaskReminders.numberOf(oldPills)), monday(8))
+        refusingBook.update(listOf(UPPER_CASE_ID)) { _, _ -> mark }
+        val before = database.lists().all() + database.tasks().all()
+        changes.clear()
+        disk.refuse = true
+
+        assertThrows(SQLException::class.java) { runBlocking { refusingRepository.copyRecordsWithOtherIds() } }
+
+        assertEquals("no record changes, the list's copy neither", before, database.lists().all() + database.tasks().all())
+        assertEquals("the old task keeps its entries, and the copy has none", mapOf(UPPER_CASE_ID to mark), refusingBook.entries.value)
+        assertEquals(emptyList<TaskChange>(), changes)
+        disk.refuse = false
+        assertEquals("the next one copies both", 2, refusingRepository.copyRecordsWithOtherIds())
+        val pills = liveRows().single()
+        assertEquals("with the old task's mark, now on disk", mapOf(pills.record.id to mark), TaskBook(disk).entries.value)
     }
 
     @Test
