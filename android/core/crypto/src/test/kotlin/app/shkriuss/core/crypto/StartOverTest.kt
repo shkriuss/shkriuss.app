@@ -139,6 +139,33 @@ class StartOverTest {
     }
 
     @Test
+    fun aStoppedSetupWhoseBackupAndroidCannotReadOffersNoNewRecoveryKey() {
+        // No random file-key: only backup shows that the setup stopped.
+        val (app, _) = stoppedSetup(withRandomKey = false)
+        val before = app.snapshot()
+
+        app.readFails = { it == KeysetName.BACKUP }
+        val crypto = app.open()
+        assertEquals("no screen offers a new recovery key", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.status() })
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.startOver(fresh) })
+        assertEquals("nothing is written", before, app.snapshot())
+
+        // Only the nth read of backup from here on fails, as a read of storage can.
+        for (n in 1..6) {
+            app.failOnlyRead(KeysetName.BACKUP, n)
+            val status = try {
+                crypto.status()
+            } catch (refused: BlobException) {
+                assertEquals("read $n", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, refused.answer)
+                continue
+            }
+            assertTrue("read $n: the setup is unfinished", status.setupIsUnfinished)
+        }
+        app.readFails = null
+        assertTrue(app.open().status().setupIsUnfinished)
+    }
+
+    @Test
     fun aStoppedSetupWhoseKeptKeyAndroidCannotLookAtIsNotUnfinished() {
         val (app, _) = stoppedSetup()
         val before = app.snapshot()

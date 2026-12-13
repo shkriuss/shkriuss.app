@@ -246,11 +246,13 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * and a `backup` or a `file-key-old` file. Then only the same words
      * finish it, or [startOver] begins again. "No" is Android's certain
      * answer: a `record` or a kept key that Android cannot look at now
-     * may be there, and the setup counts as not unfinished.
+     * may be there, and the setup counts as not unfinished. Throws
+     * [BlobException] if a `backup` or `file-key-old` file may be there
+     * but Android cannot read it now: then nobody can tell.
      */
     internal fun isUnfinished(): Boolean = vault.isMissing(KeysetName.RECORD) &&
         vault.isMissing(KeysetName.RECOVERY) &&
-        (vault.isStored(KeysetName.BACKUP) || vault.isStored(KeysetName.FILE_KEY_OLD))
+        (vault.blobIfReadable(KeysetName.BACKUP) != null || vault.blobIfReadable(KeysetName.FILE_KEY_OLD) != null)
 
     /**
      * True if a keyset that the recovery words can bring back is damaged,

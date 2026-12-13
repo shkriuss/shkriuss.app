@@ -233,6 +233,32 @@ class AppLockViewModelsTest {
     }
 
     @Test
+    fun aReadOfTheKeyFileThatFailsWhileTheScreenDecidesNeverShowsTheAppLockAsOff() {
+        for (n in 1..12) {
+            val (app, _) = newApp()
+            withTheAppLockOn(app)
+            app.crypto.appLock.lock()
+            val model = appLockModel(app)
+            model.onAsk()
+            val prompt = (model.state.value as AppLockAsking).prompt!!
+
+            // After the prompt, and then at a refresh, only the nth read of file-key fails, as a read of storage can.
+            var reads = 0
+            app.keysetReadFails = { name -> name == "file-key" && ++reads == n }
+            model.onPromptResult(prompt, PromptOutcome.SUCCEEDED)
+            assertNotShownOff("read $n after the prompt", model.state.value)
+            reads = 0
+            model.refresh()
+            assertNotShownOff("read $n at a refresh", model.state.value)
+            app.keysetReadFails = null
+        }
+    }
+
+    private fun assertNotShownOff(message: String, screen: AppLockScreen) {
+        if (screen is AppLockSettingsScreen) assertEquals(message, AppLockState.ON, screen.state)
+    }
+
+    @Test
     fun aTurnOfThePhoneDuringThePromptAsksAgainAndALockWhileAwayAsksAgain() {
         val (app, _) = newApp()
         withTheAppLockOn(app)

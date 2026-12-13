@@ -264,11 +264,14 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * is made: if a key is there, the next number is taken, and if the
      * Keystore cannot say, this stops and makes nothing. The number of a
      * key that was invalidated and then deleted can come back: the new
-     * key under it is not invalidated.
+     * key under it is not invalidated. A keyset file that Android cannot
+     * read now may name any number, so then this throws [BlobException]
+     * and makes nothing (rule 4 of "Rules for making, replacing and
+     * losing a hardware key").
      */
     fun newKey(kind: HardwareKeyKind): HardwareKeyRef {
         val listed = hardware.aliases().mapNotNull { HardwareKeyRef.ofAlias(it) }
-        val named = KeysetName.entries.mapNotNull { namedKeyOrNull(it) }
+        val named = KeysetName.entries.mapNotNull { namedKeyIfReadable(it) }
         var number = (listed + named).filter { it.kind == kind }.maxOfOrNull { it.number }?.plus(1) ?: 1
         while (hardware.exists(HardwareKeyRef(kind, number))) number++
         val key = HardwareKeyRef(kind, number)
@@ -458,6 +461,8 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
             // The keyset stays in memory. The next use tries again.
         } catch (_: CannotMakeHardwareKeyException) {
             // The same.
+        } catch (_: BlobException) {
+            // The same: a keyset file that cannot be read now may name the number a new key would get.
         }
     }
 

@@ -232,6 +232,21 @@ class HardwareKeyRulesTest {
     }
 
     @Test
+    fun rule4NoKeyIsMadeWhileAFileThatMayNameItsNumberCannotBeRead() {
+        val app = appWithKeys()
+        // The record file names Background key 1. The key is gone, so only the file holds its number.
+        app.hardware.lose(background(1))
+        app.open(start = false)
+
+        app.readFails = { it == KeysetName.RECORD }
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { app.vault.newKey(HardwareKeyKind.BACKGROUND) })
+        assertFalse("number 1 does not come back while a file may name it", "shk.background.1" in app.hardware.existing())
+
+        app.readFails = null
+        assertEquals(background(2), app.vault.newKey(HardwareKeyKind.BACKGROUND))
+    }
+
+    @Test
     fun aKeysetFileWhoseReadFailsCountsAsOneThatAndroidCannotLookAt() {
         val app = appWithKeys()
         val failing = KeysetFiles(app.folder, readFile = { throw IOException("The read stopped part way") })
