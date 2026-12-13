@@ -82,8 +82,8 @@ from 0 to 253,402,300,799,999, the last millisecond of the year 9999
    it keeps it.
 3. A write that takes the clock's time holds it to these limits. A clock
    before 1970 gives 0, and a clock past the year 9999 gives the last
-   value. So a wrong clock never makes a record that a backup or another
-   phone refuses.
+   value. So a wrong clock never gives a record a time that a backup or
+   another phone refuses.
 4. The limit keeps a time away from the end of a 64-bit number, where
    "one millisecond later" does not exist. Without it, a record of a
    backup with such a time could move back at its next change, and the

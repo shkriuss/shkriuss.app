@@ -469,7 +469,7 @@ class RecordWriter<T : Record<T>>(
      * The clock's time, held to the times a record can hold
      * ([RecordTimes]). A clock before 1970 gives 0, and a clock past the
      * year 9999 gives the last time, so that a wrong clock never stamps a
-     * record that every backup check and every other phone refuse.
+     * record time that every backup check and every other phone refuse.
      */
     private fun clockTime(): Long = clock.nowMillis().coerceIn(0, RecordTimes.LAST_MILLIS)
 
