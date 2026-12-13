@@ -8,6 +8,7 @@ import java.math.BigInteger
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.Collections
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -18,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -308,6 +310,48 @@ class ViewModelsTest {
             elsewhere.close()
             context.deleteDatabase(BudgetDatabase.FILE_NAME)
         }
+    }
+
+    @Test
+    fun aTapOnTheCategoryAlreadyOpenLeavesItAsItIs() {
+        val food = addCategory("Food")
+        val key = CategoryKey(food.id, Kind.SPENDING)
+        val viewModel = category()
+        viewModel.open(key)
+        viewModel.state.await { it.category != null }
+        // Every state the screen passes through, as from 840dp, where Month stays beside the open category.
+        val shown = Collections.synchronizedList(ArrayList<CategoryKey?>())
+        val watching = scope.launch { viewModel.state.collect { shown += it.key } }
+
+        viewModel.open(key)
+        stays { viewModel.state.value.key == key }
+        watching.cancel()
+        assertEquals(listOf(key), shown.toList().distinct())
+    }
+
+    @Test
+    fun aTapWhoseCheckCannotReadTheDatabaseOpensTheCategory() {
+        val food = addCategory("Food")
+        val viewModel = category()
+        viewModel.state.await { it.loaded }
+        database.refuseReadsOf("category")
+
+        viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+        assertEquals(CategoryKey(food.id, Kind.SPENDING), viewModel.state.await { it.key != null }.key)
+    }
+
+    @Test
+    fun anOpenCategoryDeletedElsewhereStaysClosedWhenItComesBack() {
+        val food = addCategory("Food")
+        val viewModel = category()
+        viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+        viewModel.state.await { it.category != null }
+        val undo = runBlocking { checkNotNull(repository.deleteCategory(food.id)) }
+        viewModel.state.await { it.key == null }
+
+        assertTrue(runBlocking { repository.undo(undo) })
+        recordsBecome { it.categories.isNotEmpty() }
+        stays { viewModel.state.value.key == null }
     }
 
     // The category dialog.

@@ -136,10 +136,11 @@ class CategoryViewModel(
      * still holds it. Month can also show a row a moment before this
      * screen's read has it, so the database decides. A read that fails
      * opens it, and the screen shows the failure. No category needs no
-     * answer.
+     * answer. A tap on the category already open leaves it as it is.
      */
     fun open(key: CategoryKey) {
         question.value = null
+        if (tapped.value?.let { it.answered && it.key == key } == true) return
         val tap = Tap(key, answered = key.id == NO_CATEGORY)
         tapped.value = tap
         if (tap.answered) return
