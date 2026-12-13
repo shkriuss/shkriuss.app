@@ -7,6 +7,16 @@ year. Its specification is
 
 ## Unreleased
 
+- When the phone's storage is full, a reminder no longer closes Reminders
+  in the background. The notice that a reminder could not be shown
+  still comes, and the next reminder is still set. A reminder may then
+  show a second time when Reminders starts again. Before, the next reminder
+  came only once Reminders was started again.
+- With the phone's clock set before 1970 or past the year 9999, what
+  you save now gets the nearest time that Reminders can keep. Before, it got
+  the clock's time, which no backup and no other phone takes: every
+  backup after it said "This backup cannot be used", and your other
+  phones did not take the change.
 - If Android cannot read one of Reminders' key files for a moment,
   Reminders now waits until it can. The security screen says that the
   keys could not be read now. It no longer offers **I do not have those

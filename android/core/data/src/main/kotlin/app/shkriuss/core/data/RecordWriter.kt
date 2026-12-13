@@ -68,7 +68,9 @@ class SyncTaken(val answer: SyncTake, val changeNumber: Long) {
  * back: a write sets it to now, or to one millisecond after the record's
  * last `updatedAt` if that is later. It never passes the last time a
  * record can hold ([RecordTimes]): a record that holds that time keeps
- * it. The change number does not depend on the clock at all.
+ * it. Now is the clock's time held to those limits: a clock before 1970
+ * gives 0, and a clock past the year 9999 gives the last time. The
+ * change number does not depend on the clock at all.
  *
  * Two records written in one transaction can be tied in time: [update],
  * [markDeleted] and [restore] take a time that `updatedAt` must not be
@@ -148,7 +150,7 @@ class RecordWriter<T : Record<T>>(
         val current = dao.find(id)
         if (current == null || current.record.isDeleted) return@withWriteTransaction null
         val createdAt = current.record.createdAt
-        val updatedAt = maxOf(clock.nowMillis(), createdAt)
+        val updatedAt = maxOf(clockTime(), createdAt)
         val fields = RecordFields(id = ids.newId(), createdAt = createdAt, updatedAt = updatedAt, deletedAt = null)
         val copy = current.withRecord(fields, nextChangeNumber())
         dao.rawInsert(copy)
@@ -184,7 +186,7 @@ class RecordWriter<T : Record<T>>(
     private fun isReserved(id: String): Boolean = synchronized(reserved) { id in reserved }
 
     private suspend fun PooledConnection.insertNew(id: String, build: (fields: RecordFields, changeNumber: Long) -> T, at: Long): T {
-        val now = if (at == NO_TIME) clock.nowMillis() else at
+        val now = if (at == NO_TIME) clockTime() else at
         val fields = RecordFields(id = id, createdAt = now, updatedAt = now, deletedAt = null)
         val changeNumber = nextChangeNumber()
         val record = build(fields, changeNumber).withRecord(fields, changeNumber)
@@ -462,6 +464,14 @@ class RecordWriter<T : Record<T>>(
         if (last >= RecordTimes.LAST_MILLIS) return last
         return maxOf(clock.nowMillis(), last + 1, notBefore).coerceAtMost(RecordTimes.LAST_MILLIS)
     }
+
+    /**
+     * The clock's time, held to the times a record can hold
+     * ([RecordTimes]). A clock before 1970 gives 0, and a clock past the
+     * year 9999 gives the last time, so that a wrong clock never stamps a
+     * record that every backup check and every other phone refuse.
+     */
+    private fun clockTime(): Long = clock.nowMillis().coerceIn(0, RecordTimes.LAST_MILLIS)
 
     /** [time] is [NO_TIME], or a time a record can hold. */
     private fun requireTime(time: Long) {
