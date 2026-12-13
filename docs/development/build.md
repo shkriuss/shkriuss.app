@@ -1333,7 +1333,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has ten test classes with 133 tests: the schema,
+- `feature/budget` has ten test classes with 138 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1341,13 +1341,15 @@ second build must write the same mapping file, or the release stops. See
   (`MoneyTest`); the limits of every column, the wiped form, the
   settings in use and the limit that counts (`BudgetRulesTest`); days,
   months and the clock of the screens (`BudgetTimeTest`); the
-  repository, with Undo, the wipe, the sweep at start and the counts
-  (`BudgetRepositoryTest`); the cards, sections, lines and days of the
+  repository, with Undo, which keeps the limit that counts, the wipe,
+  the sweep at start and the counts (`BudgetRepositoryTest`); the cards, sections, lines and days of the
   screens (`BudgetSummariesTest`); the one snackbar, the end of its
   Undo, also for a delete that waited for its turn while Budget left
-  the screen, and a failed wipe, which the next end of an Undo tries
-  again (`BudgetSnackbarsTest`); the sweep that every start runs
-  (`BudgetServicesTest`); the ViewModels, also that Month and Entries
+  the screen, a pressed Undo that waits for its turn while Budget
+  leaves, another snackbar shows or a sweep runs, and a failed wipe, which the next
+  end of an Undo tries again (`BudgetSnackbarsTest`); the sweep that
+  every start runs, and tries again at the next end of an Undo after
+  it failed (`BudgetServicesTest`); the ViewModels, also that Month and Entries
   have their month before the database answers, and that the currency
   dialog and a new category close with the form or the limit dialog
   that opened them (`ViewModelsTest`); and how

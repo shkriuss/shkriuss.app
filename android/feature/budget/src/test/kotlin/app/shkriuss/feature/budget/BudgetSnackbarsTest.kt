@@ -107,6 +107,65 @@ class BudgetSnackbarsTest {
     }
 
     @Test
+    fun aPressedUndoCountsAlsoWhenBudgetLeavesBeforeItsWriteHasItsTurn() {
+        val bread = addEntry("Bread")
+        val message = deleteWithUndo(bread)
+        runBlocking {
+            val release = CompletableDeferred<Unit>()
+            // Another action, such as the sweep of a start, holds the turn.
+            val held = launch { snackbars.inTurn { release.await() } }
+            yield()
+            snackbars.undo(message)
+            assertNull("The snackbar goes at the press", snackbars.current.value)
+            // Budget leaves the screen while the press waits for its turn.
+            snackbars.endUndo()
+            release.complete(Unit)
+            held.join()
+        }
+        eventually { runBlocking { repository.findEntry(bread.id) }?.note == "Bread" }
+        stays { noteOf(bread) == "Bread" }
+    }
+
+    @Test
+    fun aPressedUndoCountsAlsoWhenAnotherSnackbarShowsBeforeItsWriteHasItsTurn() {
+        val bread = addEntry("Bread")
+        val milk = addEntry("Milk")
+        val first = deleteWithUndo(bread)
+        val second = runBlocking {
+            val release = CompletableDeferred<Unit>()
+            // The delete of Milk holds the turn while it writes, and then shows its own snackbar.
+            val delete = async { snackbars.offer { release.await().let { repository.deleteEntry(milk.id)?.let(BudgetMessage::EntryDeleted) } } }
+            yield()
+            snackbars.undo(first)
+            release.complete(Unit)
+            checkNotNull(delete.await())
+        }
+        eventually { runBlocking { repository.findEntry(bread.id) }?.note == "Bread" }
+        assertEquals(second, snackbars.current.value)
+        stays { noteOf(bread) == "Bread" && noteOf(milk) == "Milk" }
+    }
+
+    @Test
+    fun aSweepWhileAPressedUndoWaitsForItsTurnLeavesItsRecords() {
+        val bread = addEntry("Bread")
+        val message = deleteWithUndo(bread)
+        runBlocking {
+            val release = CompletableDeferred<Unit>()
+            val held = launch { snackbars.inTurn { release.await() } }
+            yield()
+            // The sweep waits for the turn before the press does, so it runs after the snackbar went and before the write.
+            val sweep = launch { snackbars.sweep() }
+            yield()
+            snackbars.undo(message)
+            release.complete(Unit)
+            held.join()
+            sweep.join()
+        }
+        eventually { runBlocking { repository.findEntry(bread.id) }?.note == "Bread" }
+        stays { noteOf(bread) == "Bread" }
+    }
+
+    @Test
     fun aPressThatArrivesAfterAnotherSnackbarTookItsPlaceCountsForNothing() {
         val bread = addEntry("Bread")
         val message = deleteWithUndo(bread)
