@@ -109,8 +109,10 @@ Deploy the server:
 6. tests the filter that keeps the server's address out of the log, on
    samples, then checks that the Worker exists;
 7. uploads that Worker unchanged, as a new version, and deploys it;
-8. checks what Wrangler reports, then asks the live server for `info`
-   until it answers.
+8. checks what Wrangler reports, tests on samples how it reads an
+   answer and that a try that gets no answer does not end the step, then
+   asks the live server for `info` until it answers, for up to two
+   minutes. A try that gets no answer at all is one more try.
 
 Its summary names the version of the Worker, and that the live server
 answers `info` as this version does. The repository and its runs are
