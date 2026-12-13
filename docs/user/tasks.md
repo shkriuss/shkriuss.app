@@ -260,7 +260,9 @@ Restore a backup:
 3. Tap **Restore**, or **Cancel** to change nothing.
 
 For every list and task, the newest edit stays. A restore cannot undo a
-deletion or an edit you made after the backup.
+deletion or an edit you made after the backup, unless the phone that
+made the backup had its clock ahead
+([What a restore does](backup.md#what-a-restore-does)).
 
 After a restore, each task the restore took counts from that moment. A
 reminder time that passed before the restore does not show late. Its
@@ -423,7 +425,14 @@ Tasks its keys
 With sync on, your lists and tasks, deleted ones too, also stay on your
 server and on your other phones. Deleting them on another phone keeps
 them there, and on the server, as deleted, with their names and titles.
-To delete them everywhere:
+
+To delete them everywhere, you delete the whole server. It holds what
+every app syncs, not only Tasks, and there is no way to delete only
+Tasks' items from it. So these steps also delete the server's copy of
+your drinks, reminders, notes and files, and stop sync for every app.
+Your apps keep what is on your phones. Before you start, check that
+each other app's items are on a phone you keep, or in a backup, and
+that no file in Notes says "Not on this phone".
 
 1. Close the server from the Sync app.
 2. In your Cloudflare account, delete the server's Worker, its
@@ -508,9 +517,14 @@ Limits of backups:
 20. A backup that Tasks 1.0.0 made cannot be restored if it holds a list
     or a task whose ID is not of the form Tasks makes. Tasks never makes
     one, but 1.0.0 took one from a backup made with your own keys,
-    outside the apps. On the phone, nothing is lost: when Tasks starts
-    after the update, it gives each such list and task a copy with a new
-    ID and deletes the old one. Open Tasks once, then make a new backup.
+    outside the apps. On the phone, your lists and tasks stay: when
+    Tasks starts after the update, it gives each such list and task that
+    is not deleted a copy with a new ID, and deletes the old one. A
+    reminder of such a task that is on screen then goes, and does not
+    show again. A snoozed one still comes at the end of its snooze. The
+    old ones, and those of this kind that were deleted before, stay on
+    the phone, marked as deleted, but go into no backup and no sync.
+    Open Tasks once, then make a new backup.
     If two of your phones held the same list or task, you have it twice
     after sync ([Back up and restore](backup.md#known-problems), point 2).
 

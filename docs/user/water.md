@@ -117,6 +117,10 @@ Tap an item to change it. A change takes effect at once.
   or 3 hours.
 - **From** and **Until**: the hours when reminders may come. "Until"
   must be at least 30 minutes after "From". They cannot cross midnight.
+  A reminder comes one interval after **From** at the earliest, so the
+  hours must hold one whole interval. If they do not, Settings says "No
+  reminder fits between From and Until. Choose a shorter interval or
+  longer hours." Then no reminder comes on any day.
 
 **Backup**: **Make a backup** and **Restore a backup**
 ([Back up and restore](#back-up-and-restore)).
@@ -139,8 +143,9 @@ others that is inside Water, with its licence.
 
 When reminders come:
 
-- Every interval you chose, counted from your last drink, between
-  **From** and **Until**.
+- One interval after the latest of **From**, your last drink and the
+  last reminder, and never after **Until**. So the first one of a day
+  comes one interval after **From**, or later.
 - At their minute, also while the screen is off.
 - None once you reached today's goal.
 - A reminder says "Time for some water" and how much you drank, such as
@@ -210,8 +215,12 @@ Restore a backup:
    with when it was made and how many drinks it holds.
 3. Tap **Restore**, or **Cancel** to change nothing.
 
-For every drink, goal and setting, the newest edit stays. A restore
-cannot undo a deletion or an edit you made after the backup.
+For every drink and goal, the newest edit stays. The settings of
+**Drinking** and **Reminders**, apart from the goal, stay together: the
+copy with the newest change of any of them comes back whole. A restore
+cannot undo a deletion or an edit you made after the backup, unless the
+phone that made the backup had its clock ahead
+([What a restore does](backup.md#what-a-restore-does)).
 
 Restore on a new phone:
 
@@ -250,6 +259,11 @@ cannot allow a phone to join a server: both come with its next version.
 - Your drinks, goals and settings sync, deleted drinks too. The reminder
   settings sync, so each phone with reminders on reminds you. **Drank**
   on one phone does not take away a reminder that shows on another.
+- The settings of **Drinking** and **Reminders**, apart from the goal,
+  sync together: the phone with the newest change of any of them sets
+  all of them. So if you turn reminders on on one phone, and later
+  change a quick amount on another before it has synced, reminders are
+  off again on both.
 - Water seals each record with your recovery key before the Sync app
   takes it. The server never sees an amount or the time of a drink. It
   can see when a record changes, as [Privacy](privacy.md#sync-and-your-server)
@@ -259,12 +273,16 @@ cannot allow a phone to join a server: both come with its next version.
   words your other apps use, or **Get the keys from** an app that keeps
   them.
 - If the line says "Water has another recovery key than your server, so
-  nothing of Water syncs.", Water has its own words. Water cannot change
-  its words today. To sync it, clear Water's storage and enter your
-  server's 24 words. That deletes Water's drinks on this phone: they
-  come back from the server only if another phone synced them. A
-  backup made before then is locked with Water's old words, so it
-  cannot bring those drinks into a Water that syncs.
+  nothing of Water syncs.", first open Sync and tap **Sync now**. The
+  line can also show when Water could not read its keys at Sync's last
+  run, and the next run clears it. If it stays once Sync says "Synced",
+  with a time after your tap, Water has its own words. Water cannot
+  change its words today. To sync it, clear Water's storage and enter
+  your server's 24 words: the words of an app that syncs. That deletes
+  Water's drinks on this phone: they come back from the server only if
+  another phone synced them. A backup made before then is locked with
+  Water's old words, so it cannot bring those drinks into a Water that
+  syncs.
 - The line under the switch says where sync stands, such as "Synced
   today at 14:05.", or what to do, such as "Sync has not joined a
   server. Open Sync to join one."
@@ -330,7 +348,14 @@ Water its keys
 With sync on, your drinks, goals and settings also stay on your server
 and on your other phones. Deleting a drink on another phone keeps it
 there, and on the server, as deleted, with its amount.
-To delete them everywhere:
+
+To delete them everywhere, you delete the whole server. It holds what
+every app syncs, not only Water, and there is no way to delete only
+Water's items from it. So these steps also delete the server's copy of
+your reminders, tasks, notes and files, and stop sync for every app.
+Your apps keep what is on your phones. Before you start, check that
+each other app's items are on a phone you keep, or in a backup, and
+that no file in Notes says "Not on this phone".
 
 1. Close the server from the Sync app.
 2. In your Cloudflare account, delete the server's Worker, its
@@ -386,8 +411,9 @@ Limits of the app lock:
 
 Limits of backups:
 
-12. A restore keeps the newest edit of each drink, goal and setting. It
-    cannot bring back exactly how Water was on the day of the backup.
+12. A restore keeps the newest edit of each drink and goal, and the
+    newest copy of the settings as a whole. It cannot bring back
+    exactly how Water was on the day of the backup.
 13. Some storage apps do not let Water read a file again right away,
     or hand back an older copy. Water then says "Backup written, not
     checked". Check such a file with **Restore a backup**, and tap

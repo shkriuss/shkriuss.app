@@ -52,7 +52,9 @@ What is not in a backup:
 - The app lock.
 - Files that are not on this phone. If the app knows of files that it
   has not fetched to this phone, it cannot put them in. It tells you how
-  many files are not in the backup.
+  many files are not in the backup. In Notes, a file that sync brought
+  before its note is in neither the backup nor that count until its
+  note is here.
 
 Which settings of each app are in its backup: each app's own guide says
 so. For Water, see [Back up and restore](water.md#back-up-and-restore) in
@@ -150,8 +152,9 @@ repeats (02:00 to 03:00 in Central Europe), a reminder whose time in
 that hour already went by once can show at once as "Missed"
 ([Reminders' known problems](reminders-app.md#known-problems), point 8).
 Its snooze ends, and its notification goes. If this phone does not
-allow Reminders' notifications yet, **Upcoming** says so and offers
-**Allow**.
+allow Reminders' notifications yet, and a reminder is still to come,
+**Upcoming** says so and offers **Allow**. A one-time reminder whose
+time passed before the restore goes to **Past** without showing.
 
 After a restore in Tasks, each task the restore took counts from that
 moment, as in Reminders: a reminder time that passed before the restore
@@ -161,14 +164,21 @@ whose time in that hour already went by once can remind at once as
 "Missed"
 ([Tasks' known problems](tasks.md#known-problems), point 7). Its snooze
 ends, and its notification goes. If this phone does not allow Tasks'
-notifications yet, **Today** says so and offers **Allow**.
+notifications yet, and a task has a reminder still to come, **Today**
+says so and offers **Allow**.
 
 After a restore in Notes, the files of the backup move in. A file of a
-note that is deleted is deleted for good, as at every start of Notes.
+note that is deleted, and older than the deletion, is deleted for good,
+as at every start of Notes. A file with the deletion's time or a later
+one stays: it shows nowhere, but stays stored and goes into later
+backups, until a later version of its note comes
+([Your data](notes.md#your-data)).
 
 ## What a restore does
 
-For every record, the newest edit wins.
+For every record, the newest edit wins. Newest means the time that the
+clock of the phone that made the edit gave it. So a backup from a phone
+whose clock was ahead can win over an edit made later on this phone.
 
 - A record that is in the backup and not in the app is added.
 - A record that is in both: the one that was changed last stays.
@@ -176,7 +186,8 @@ For every record, the newest edit wins.
 - Restoring the same backup twice changes nothing the second time.
 
 **A restore cannot undo a deletion or an edit that you made after the
-backup.** The later change is the newer edit, so it stays. If you deleted
+backup**, unless the phone that made the backup had its clock ahead.
+The later change is the newer edit, so it stays. If you deleted
 something by mistake after your last backup, restoring that backup into
 the same app does not bring it back.
 
@@ -237,11 +248,14 @@ has changed after these either:
    task. Tasks 1.0.0 took one from a backup made with your own keys,
    outside the apps. Later versions refuse it in a backup, so a backup
    that Tasks 1.0.0 made, and that holds one, cannot be restored: the
-   app says that it cannot read this backup. On the phone, nothing is
-   lost. When the new version starts, it gives each such list and task
-   a copy with a new ID and deletes the old one. The copy keeps its
-   name, or its title, dates and reminder, and its place on the
-   screens.
+   app says that it cannot read this backup. On the phone, your lists
+   and tasks stay. When the new version starts, it gives each such list
+   and task that is not deleted a copy with a new ID, and deletes the
+   old one. The copy keeps its name, or its title, dates and reminder,
+   and its place on the screens. A reminder of the old task that is on
+   screen goes, and does not show again. The old ones, and those of
+   this kind that were deleted before, stay on the phone, marked as
+   deleted, but go into no backup and no sync.
    Open Tasks once after the update, then make a new backup: it can be
    restored. If two of your phones held the same list or task, each
    makes its own copy. After sync, or a restore of the other phone's

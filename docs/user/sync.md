@@ -69,6 +69,14 @@ Sync opens on these steps until this phone has joined a server.
    keeps your recovery key. Enter the words in one of your apps." Tap
    **Enter the words in Water**, or in another app, and enter all 24
    words there. That app uses them once to sign, and keeps nothing.
+
+   Under each button is the short name of that app's recovery key, such
+   as "Key 1a2b3c4d". While any app keeps its recovery key, Sync lists
+   only the apps that keep one. So if the app that has your server's
+   key does not keep its words, it is not listed. Then open that app's
+   security screen, tap **Enter the words to keep it here** and enter
+   the 24 words. Come back to Sync, tap **Back**, and go on to this step
+   again: Sync asks the apps each time this step opens.
 6. Sync shows "Joining the server" while it joins.
 7. If you used a setup code, Sync says "This phone has joined. Now
    delete the secret SETUP_CODE of your Worker in the Cloudflare
@@ -77,7 +85,10 @@ Sync opens on these steps until this phone has joined a server.
 
 Then Sync opens on **Apps**. Now turn on **Sync with your server** in
 the Settings of each app that should sync, such as
-[Water](water.md#sync).
+[Water](water.md#sync). An app whose sync is still on from an earlier
+server starts at once with this one, and sends everything it holds,
+deleted items too. To keep an app off this server, turn its sync off
+before you join.
 
 What Sync can say while you join:
 
@@ -99,7 +110,7 @@ What Sync can say while you join:
 | "Install an app of shkriuss.app and set up its recovery key first." | Do so, then tap **Try again**. |
 | "Update both apps, Water and Sync." | Update both. |
 | "The code is wrong, used or too old." | A code from another device works once, for 10 minutes: get a new one. A setup code: "Check the secret SETUP_CODE in the dashboard: this code, with no spaces." |
-| "This server belongs to another recovery key, with the short name 1a2b3c4d. Join with an app that keeps that key, or deploy a new server." | Your apps have another recovery key than the one this server was first joined with. |
+| "This server belongs to another recovery key, with the short name 1a2b3c4d. Join with an app that keeps that key, or deploy a new server." | Your apps have another recovery key than the one this server was first joined with. If an app has that key but does not keep its words, make it keep them (step 5), then try again. |
 | "The server refused this phone. Try again later." | Try again later. |
 | "Could not reach the server." | Tap **Try again**. |
 | "Sync could not make a key for this phone. Try again." | Tap **Try again**. If it stays, restart the phone. |
@@ -194,7 +205,9 @@ it was last seen, such as "Added 2 Oct 2026 · Last seen 14 Nov".
 A device whose name this phone cannot read shows as "A device with a
 name this phone cannot read". If the list cannot be read, Devices says
 "Could not read the list of devices.", with **Try again**. A list it
-showed before stays, with that line above it.
+showed before stays, with that line above it. With no list, there is no
+device to tap, and so no **Leave the server**: to leave a server that
+cannot be reached, clear Sync's storage ([Your data](#your-data)).
 
 ## Settings
 
@@ -202,7 +215,8 @@ Network:
 
 - **Files on mobile data**: off at first. While it is off, files, and
   the changes that add or change a file, move only on Wi-Fi and other
-  networks that are not metered. Other changes always go on any network.
+  networks that are not metered. Other changes always go on any network,
+  such as the text of a note that has a new photo.
 
 Server:
 
@@ -235,8 +249,10 @@ code, ignore a tap that comes through another app's window.
    restart before you first unlock the phone. If you force-stop Sync, it
    does not run until you open it.
 4. Files move only on Wi-Fi and other networks that are not metered,
-   unless **Files on mobile data** is on. An item that comes with a
-   file, such as a note with a photo, waits with its file.
+   unless **Files on mobile data** is on. A new file's own record waits
+   until its bytes are on the server. The note it belongs to does not
+   wait: on your other phones, a note can come before its photo, which
+   says "Not on this phone" until it comes.
 5. Each run does what it can. A long first sync, or a large file, goes
    on at the next runs by itself.
 6. Once a day Sync also asks every app where it stands, and reads the
@@ -318,7 +334,8 @@ To delete it:
   the server**. Tap **Join again** or **Join another server** on Apps,
   which forgets the server and deletes this phone's keys. While Sync or
   the server needs an update, Apps offers neither: clear Sync's
-  storage.
+  storage. Clear it too while Devices shows only "Could not read the
+  list of devices.", with no device to tap.
 - In Android's Settings, open **Apps**, then **Sync**, **Storage**, and
   tap **Clear storage**, or uninstall Sync. The server keeps this phone
   in its list until another device removes it.

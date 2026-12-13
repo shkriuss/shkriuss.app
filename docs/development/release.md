@@ -378,15 +378,17 @@ What users do
 ([install.md](../user/install.md#when-the-signing-key-changes),
 [verify.md](../user/verify.md#after-a-new-signing-key)):
 
-9. They update as usual. Obtainium shows "Signing certificate mismatch"
-   once for each app. Before **Install anyway**, they check that the
-   first downloaded hash is the expected one, and that the last is the
-   new fingerprint on the hub.
-10. AppVerifier then shows two fingerprints, the old one first and the
+9. Users who typed fingerprints into an app's settings in Obtainium add
+   the new one first, and keep the old one. Obtainium blocks an update
+   with a certificate that is not in that list, and offers no **Install
+   anyway**.
+10. They update as usual. Obtainium shows "Signing certificate mismatch"
+    once for each app. Before **Install anyway**, they check that the
+    first downloaded hash is the expected one, and that the last is the
+    new fingerprint on the hub.
+11. AppVerifier then shows two fingerprints, the old one first and the
     new one last. With the new one, "Verify from clipboard" shows
     "Verification Status: SUCCESS".
-11. Users who typed fingerprints into an app's settings in Obtainium add
-    the new one.
 
 Their data stays. A phone that was never updated keeps the old key until
 it updates.
