@@ -151,7 +151,7 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
     fun theMenuOfACategory() {
         seedMonth()
         start(ready = "Food")
-        compose.tap(rowMatcher("Food, "))
+        compose.openCategory("Food")
         openMenu()
         captureWindows("CategoryMenu")
     }
@@ -161,7 +161,7 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
     fun theQuestionOfDeleteCategory() {
         seedMonth()
         start(ready = "Food")
-        compose.tap(rowMatcher("Food, "))
+        compose.openCategory("Food")
         openMenu()
         compose.tap(R.string.budget_delete_category)
         compose.waitForText(words(R.string.budget_delete_category_question, "Food"))
@@ -279,7 +279,7 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
     fun theDialogOfRenameWithItsError() {
         seedMonth()
         start(ready = "Food")
-        compose.tap(rowMatcher("Food, "))
+        compose.openCategory("Food")
         openMenu()
         compose.tap(R.string.budget_rename)
         compose.onNode(field(words(R.string.budget_name))).performTextInput(" and drinks at the market and the bakery")
@@ -327,7 +327,7 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
     fun theSnackbarOfDeleteCategory() {
         seedMonth()
         start(ready = "Food")
-        compose.tap(rowMatcher("Rent, "))
+        compose.openCategory("Rent")
         openMenu()
         compose.tap(R.string.budget_delete_category)
         compose.tap(R.string.budget_delete)

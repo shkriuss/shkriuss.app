@@ -374,7 +374,7 @@ class BudgetScreensTest {
             newEntry(2_000, food, day = TODAY.minusMonths(1))
         }
         start(ready = "Food")
-        compose.tap(rowMatcher("Food, "))
+        compose.openCategory("Food")
         openMenu()
         compose.tap(R.string.budget_delete_category)
 

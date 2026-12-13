@@ -114,7 +114,7 @@ class EveryScreenIsBehindTheAppLockTest {
     fun theMenuOfACategoryGoesWhenTheAppLocks() {
         seed { newCategory("Food") }
         openThenLock(ready = "Food") {
-            compose.tap(rowMatcher("Food, "))
+            compose.openCategory("Food")
             openMenu()
         }
     }
@@ -124,7 +124,7 @@ class EveryScreenIsBehindTheAppLockTest {
     fun theDialogOfRenameGoesWhenTheAppLocks() {
         seed { newCategory("Food") }
         openThenLock(ready = "Food") {
-            compose.tap(rowMatcher("Food, "))
+            compose.openCategory("Food")
             openMenu()
             tap(R.string.budget_rename)
         }
@@ -135,7 +135,7 @@ class EveryScreenIsBehindTheAppLockTest {
     fun theQuestionOfDeleteCategoryGoesWhenTheAppLocks() {
         seed { newCategory("Food") }
         openThenLock(ready = "Food") {
-            compose.tap(rowMatcher("Food, "))
+            compose.openCategory("Food")
             openMenu()
             tap(R.string.budget_delete_category)
             compose.waitForText(words(R.string.budget_delete_category_question, "Food"))

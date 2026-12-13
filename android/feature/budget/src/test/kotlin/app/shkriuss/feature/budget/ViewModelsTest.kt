@@ -3,10 +3,12 @@ package app.shkriuss.feature.budget
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.feature.budget.data.BudgetDatabase
 import java.math.BigInteger
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.Collections
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -17,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -282,6 +285,73 @@ class ViewModelsTest {
         assertEquals(CategoryKey(food.id, Kind.SPENDING), viewModel.state.await { it.failed }.key)
         viewModel.close()
         assertTrue(viewModel.state.await { it.key == null }.failed)
+    }
+
+    @Test
+    fun aTapOnACategoryDeletedBeforeTheScreensReadHasTheDeleteOpensNothing() {
+        // Two databases on one file: the screen's database does not hear of a write through the other one,
+        // so its read keeps Food, as in the moment between a delete and the screen's next read.
+        val screens = BudgetDatabase.open(context)
+        val elsewhere = BudgetDatabase.open(context)
+        try {
+            val stored = BudgetRepository(screens, clock, TestIdSource(), checkpoint = { true })
+            val food = runBlocking { checkNotNull(stored.addCategory("Food", Kind.SPENDING)) }
+            val viewModel = CategoryViewModel(stored, snackbars, shownMonth, now, work)
+            viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+            viewModel.state.await { it.category != null }
+            viewModel.close()
+            viewModel.state.await { it.key == null }
+            runBlocking { BudgetRepository(elsewhere, clock, TestIdSource(), checkpoint = { true }).deleteCategory(food.id) }
+
+            viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+            stays { viewModel.state.value.key == null }
+        } finally {
+            screens.close()
+            elsewhere.close()
+            context.deleteDatabase(BudgetDatabase.FILE_NAME)
+        }
+    }
+
+    @Test
+    fun aTapOnTheCategoryAlreadyOpenLeavesItAsItIs() {
+        val food = addCategory("Food")
+        val key = CategoryKey(food.id, Kind.SPENDING)
+        val viewModel = category()
+        viewModel.open(key)
+        viewModel.state.await { it.category != null }
+        // Every state the screen passes through, as from 840dp, where Month stays beside the open category.
+        val shown = Collections.synchronizedList(ArrayList<CategoryKey?>())
+        val watching = scope.launch { viewModel.state.collect { shown += it.key } }
+
+        viewModel.open(key)
+        stays { viewModel.state.value.key == key }
+        watching.cancel()
+        assertEquals(listOf(key), shown.toList().distinct())
+    }
+
+    @Test
+    fun aTapWhoseCheckCannotReadTheDatabaseOpensTheCategory() {
+        val food = addCategory("Food")
+        val viewModel = category()
+        viewModel.state.await { it.loaded }
+        database.refuseReadsOf("category")
+
+        viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+        assertEquals(CategoryKey(food.id, Kind.SPENDING), viewModel.state.await { it.key != null }.key)
+    }
+
+    @Test
+    fun anOpenCategoryDeletedElsewhereStaysClosedWhenItComesBack() {
+        val food = addCategory("Food")
+        val viewModel = category()
+        viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+        viewModel.state.await { it.category != null }
+        val undo = runBlocking { checkNotNull(repository.deleteCategory(food.id)) }
+        viewModel.state.await { it.key == null }
+
+        assertTrue(runBlocking { repository.undo(undo) })
+        recordsBecome { it.categories.isNotEmpty() }
+        stays { viewModel.state.value.key == null }
     }
 
     // The category dialog.
