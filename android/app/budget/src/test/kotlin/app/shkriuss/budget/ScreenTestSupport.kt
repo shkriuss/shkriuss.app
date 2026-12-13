@@ -9,6 +9,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.room3.executeSQL
@@ -135,6 +136,16 @@ fun rowMatcher(start: String): SemanticsMatcher =
     SemanticsMatcher("TalkBack reads \"$start…\"") { node ->
         node.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }.any { it.startsWith(start) }
     } and hasClickAction()
+
+/**
+ * Taps the row of the category [name] on Month and waits for its pane. A
+ * tapped category opens only once the database has answered for the tap,
+ * a moment after the tap.
+ */
+fun ComposeTestRule.openCategory(name: String) {
+    tap(rowMatcher("$name, "))
+    waitFor(hasText(name) and isHeading())
+}
 
 /** An item that TalkBack reads as exactly [words]. */
 fun readsAs(words: String): SemanticsMatcher = SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf(words))
