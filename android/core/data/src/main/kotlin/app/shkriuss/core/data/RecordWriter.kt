@@ -70,12 +70,13 @@ class SyncTaken(val answer: SyncTake, val changeNumber: Long) {
  * record can hold ([RecordTimes]): a record that holds that time keeps
  * it. The change number does not depend on the clock at all.
  *
- * Two records written in one transaction can be tied in time: [update]
- * and [restore] take a time that `updatedAt` must not be before,
- * `notBefore`, and `create` with a reserved ID and [restore] take the
- * exact time to write, `at`, the time of the other record. Notes writes a
- * note first, then its file with the note's time, so that the note is
- * never the older of the two (ADR 0046).
+ * Two records written in one transaction can be tied in time: [update],
+ * [markDeleted] and [restore] take a time that `updatedAt` must not be
+ * before, `notBefore`, and `create` with a reserved ID, [markDeleted] and
+ * [restore] take the exact time to write, `at`, the time of the other
+ * record. Notes writes a note first, then its files with the note's time,
+ * when a file is added or comes back and when a note is deleted, so that
+ * the note is never the older of the two (ADR 0046).
  *
  * Each write is one write transaction: it reads the stored record, takes a
  * change number and writes the record back, so two changes to the same
@@ -215,13 +216,28 @@ class RecordWriter<T : Record<T>>(
      * Marks the record with [id] as deleted. The row stays, with
      * `deletedAt` set, so the deletion can reach other devices later.
      *
+     * Its new `updatedAt` and `deletedAt` are not before [notBefore]; or
+     * they are [at], if that is given: the time of another record deleted
+     * in the same transaction, never the clock's, so that one action
+     * deletes several records at one time. [at] must be later than the
+     * record's last `updatedAt`, unless it is the last time a record can
+     * hold, which a record keeps.
+     *
      * Returns the deleted record, or null if there is no record with [id]
-     * or it was already deleted.
+     * or it was already deleted. Throws [IllegalArgumentException] if a
+     * time is outside the times a record can hold, if both are given, or
+     * if [at] is not later than the record's last `updatedAt`.
      */
-    suspend fun markDeleted(id: String): T? = database.withWriteTransaction {
+    suspend fun markDeleted(id: String, notBefore: Long = NO_TIME, at: Long = NO_TIME): T? = database.withWriteTransaction {
+        requireTime(notBefore)
+        requireTime(at)
+        require(notBefore == NO_TIME || at == NO_TIME) { "Either a time not to be before, or the time to write" }
         val current = dao.find(id)
         if (current == null || current.record.isDeleted) return@withWriteTransaction null
-        val now = nextUpdatedAt(current.record)
+        require(at == NO_TIME || at > current.record.updatedAt || at == RecordTimes.LAST_MILLIS) {
+            "The time to write must be later than the record's last"
+        }
+        val now = if (at == NO_TIME) nextUpdatedAt(current.record, notBefore) else at
         write(current.withRecord(current.record.copy(updatedAt = now, deletedAt = now), nextChangeNumber()))
     }
 

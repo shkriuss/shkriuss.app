@@ -304,8 +304,19 @@ class NoteViewModel(
      * The text field changed to [edit]. Line breaks are kept as `\n` and
      * control characters other than tab go. Enter at the end of an item
      * starts the next one. A change past 100,000 characters is refused.
+     *
+     * [drawn] is the text that the field showed when it made the change.
+     * When [edit] holds that same text, only the cursor or the selection
+     * moved: it moves on the text the note holds now, which a version from
+     * sync may have replaced before the field showed it, and nothing is
+     * saved. So a cursor move never brings back a text that sync replaced
+     * (docs/apps/notes/spec.md, "Sync", an open note).
      */
-    fun onBodyChange(edit: TextEdit) {
+    fun onBodyChange(edit: TextEdit, drawn: String? = null) {
+        if (edit.text == drawn) {
+            moveSelection(edit.start, edit.end)
+            return
+        }
         val cleaned = TextEdit(
             NoteText.body(edit.text),
             NoteText.body(edit.text.substring(0, edit.start.coerceIn(0, edit.text.length))).length,
@@ -337,6 +348,17 @@ class NoteViewModel(
     fun toggleBox(boxStart: Int) {
         val body = shown.value.body
         apply(body.copy(text = NoteFormatting.toggleBox(body.text, boxStart)))
+    }
+
+    /** Only the cursor or the selection moved, to [start] and [end], on the text the note holds now. Nothing is saved. */
+    private fun moveSelection(start: Int, end: Int) {
+        synchronized(edits) {
+            if (closing) return
+            shown.update {
+                val text = it.body.text
+                it.copy(body = TextEdit(text, start.coerceIn(0, text.length), end.coerceIn(0, text.length)))
+            }
+        }
     }
 
     private fun apply(edit: TextEdit) {
@@ -580,11 +602,16 @@ class NoteViewModel(
         adds.add(noteId, picked, notTried)
     }
 
-    /** **Remove** on [file]: "File removed", with **Undo**. Pressed twice, it removes once. */
+    /**
+     * **Remove** on [file]: "File removed", with **Undo**. Pressed twice, it
+     * removes once. It runs in [lasting], so a remove that waits for its
+     * turn goes on when the destination changes and this screen goes: its
+     * Undo then ends at once (docs/apps/notes/spec.md, "Files").
+     */
     fun removeFile(file: NoteFile) {
         // Read where the press arrives: a leave while the remove waits for other work ends its Undo.
         val pressed = snackbars.leaveCount()
-        viewModelScope.launch(work) {
+        lasting.launch(work) {
             try {
                 snackbars.offer(pressed) { repository.removeFile(file.id)?.let(NotesMessage::FileRemoved) }
             } catch (_: SQLException) {

@@ -294,13 +294,19 @@ class NotesRepository(
 
     /**
      * **Delete note**: marks the note [id] and its shown files deleted, in
-     * one transaction. Their content stays until the Undo ends. Null if it
-     * was deleted or not stored.
+     * one transaction, all at one time: the note's, later than each
+     * file's last time. So a file that another phone brings back after
+     * this deletion is never older than the file's deletion while its note
+     * is newer (spec, "A file of a deleted note"). Their content stays
+     * until the Undo ends. Null if it was deleted or not stored.
      */
     suspend fun deleteNote(id: String): Undo? = withContext(NonCancellable) {
         database.withWriteTransaction<Undo?> {
-            val note = noteWriter.markDeleted(id) ?: return@withWriteTransaction null
-            val files = attachments.shownOf(id).mapNotNull { fileWriter.markDeleted(it.record.id) }
+            val shown = attachments.shownOf(id)
+            // A file can hold the last time a record can: then the note takes that time too.
+            val after = shown.maxOfOrNull { minOf(it.record.updatedAt + 1, RecordTimes.LAST_MILLIS) } ?: RecordWriter.NO_TIME
+            val note = noteWriter.markDeleted(id, notBefore = after) ?: return@withWriteTransaction null
+            val files = shown.mapNotNull { fileWriter.markDeleted(it.record.id, at = note.record.updatedAt) }
             Undo(Undo.Action.NOTE_DELETED, UndoStep(id, note.changeNumber), files.map { UndoStep(it.record.id, it.changeNumber) })
         }?.also { changed() }
     }
@@ -361,8 +367,14 @@ class NotesRepository(
      * of each of them that is still deleted while it holds [streams]: sync
      * may have brought one back since the commit. A wipe, a stream or a
      * checkpoint that fails is tried again at the next start.
+     *
+     * [whenWiped] runs last in the transaction: from then on no Undo can
+     * bring the records back. So a page of sync, which takes its records
+     * in a transaction of its own, runs either before the wipe, whose
+     * transaction then deletes the files it brought, or after
+     * [whenWiped], and then deletes them itself.
      */
-    suspend fun wipe(undo: Undo) = withContext(NonCancellable) {
+    suspend fun wipe(undo: Undo, whenWiped: () -> Unit = {}) = withContext(NonCancellable) {
         var wroteAny = false
         val wiped = database.withWriteTransaction<List<String>> {
             // Only what this action deleted and nothing changed since: a file removed again after its Undo belongs to
@@ -376,6 +388,7 @@ class NotesRepository(
             }
             val withTheNote = if (noteEnded) deleteWithTheirNote(attachments.olderThanTheirWipedNote(undo.note.id)) else emptyList()
             if (noteEnded || files.isNotEmpty()) wroteAny = true
+            whenWiped()
             files + withTheNote
         }
         // The deletions wait on this phone until they are wiped: now they can go.
@@ -631,13 +644,19 @@ class NotesRepository(
      * The files whose wrapped key [needsNewSeal] says must be sealed again,
      * deleted ones that are not wiped too, without those in [leaveAlone]:
      * the records of an Undo that is still open (spec, "Before the
-     * recovery key: the file key move", point 3).
+     * recovery key: the file key move", point 3). Null if [mayGoOn] says
+     * no before a page of keys.
      */
-    internal suspend fun filesToSealAgain(leaveAlone: Set<String>, needsNewSeal: (ByteArray) -> Boolean): List<String> {
+    internal suspend fun filesToSealAgain(
+        leaveAlone: Set<String>,
+        mayGoOn: suspend () -> Boolean = { true },
+        needsNewSeal: (ByteArray) -> Boolean,
+    ): List<String>? {
         val ids = ArrayList<String>()
         // A page of keys is looked at before the next is read, so only a few are in memory. Nothing is written meanwhile.
         var after = ""
         do {
+            if (!mayGoOn()) return null
             val page = attachments.keysAfter(after, NoteLimits.FILES_AT_A_TIME)
             page.forEach { file -> if (file.id !in leaveAlone && needsNewSeal(file.wrappedKey)) ids += file.id }
             page.lastOrNull()?.let { after = it.id }

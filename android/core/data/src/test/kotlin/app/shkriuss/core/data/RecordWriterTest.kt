@@ -225,6 +225,46 @@ class RecordWriterTest {
     }
 
     @Test
+    fun aDeleteGivenATimeItMustNotBeBeforeOrTheTimeOfAnotherRecordWritesThatTime() = runBlocking {
+        val note = createNote("Milk")
+        val tag = tags.create { fields, number -> SampleTag(fields, number, name = "Shop") }
+        val later = clock.nowMillis + 5_000
+
+        val deletedNote = notes.markDeleted(note.record.id, notBefore = later)
+        val deletedTag = tags.markDeleted(tag.record.id, at = later)
+
+        assertEquals(RecordFields(note.record.id, note.record.createdAt, later, later), deletedNote?.record)
+        assertEquals("not the clock's", RecordFields(tag.record.id, tag.record.createdAt, later, later), deletedTag?.record)
+    }
+
+    @Test
+    fun aDeleteAtATimeThatIsNotLaterThanTheRecordsLastIsRefused() = runBlocking {
+        val note = createNote("Milk")
+        val last = note.record.updatedAt
+
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { notes.markDeleted(note.record.id, at = last) } }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { notes.markDeleted(note.record.id, notBefore = last, at = last + 1) }
+        }
+        assertThrows(IllegalArgumentException::class.java) { runBlocking { notes.markDeleted(note.record.id, at = -1) } }
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { notes.markDeleted(note.record.id, notBefore = RecordTimes.LAST_MILLIS + 1) }
+        }
+        assertEquals(listOf(note), database.notes().all())
+    }
+
+    @Test
+    fun aRecordAtTheLastTimeIsDeletedAtThatTime() = runBlocking {
+        clock.nowMillis = RecordTimes.LAST_MILLIS
+        val note = createNote("Milk")
+
+        val deleted = notes.markDeleted(note.record.id, at = RecordTimes.LAST_MILLIS)
+
+        assertEquals(RecordTimes.LAST_MILLIS, deleted?.record?.updatedAt)
+        assertEquals(RecordTimes.LAST_MILLIS, deleted?.record?.deletedAt)
+    }
+
+    @Test
     fun aRecordAtTheLastTimeIsRestoredAtThatTime() = runBlocking {
         val note = createNote("Milk")
         clock.nowMillis = RecordTimes.LAST_MILLIS

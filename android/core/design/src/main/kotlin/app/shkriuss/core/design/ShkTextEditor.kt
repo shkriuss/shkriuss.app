@@ -64,6 +64,11 @@ import androidx.compose.ui.unit.dp
  * from the caller, and every change goes to [onChange] with the new text
  * and selection. The caller may keep the text it had, or change it, as
  * when Enter continues a list: the editor shows what it is given.
+ * A change goes to the [onChange] of the composition that showed the text
+ * it was made on. So a caller can pass the [text] it gave along with it,
+ * and tell a cursor move on a text it no longer holds from typing, as
+ * Notes does. Keep it so: never hand [onChange] on through
+ * `rememberUpdatedState`.
  *
  * [looks] style ranges of the text, such as the marks of formatting in
  * the secondary colour ([ShkTextLook]). Showing never changes the text,
