@@ -146,9 +146,10 @@ to the database.
 It must be an account API token, not a user token.
 
 1. In the Cloudflare dashboard, open **Manage account**, then **Account
-   API tokens**.
-2. Tap **Create Token**. If Cloudflare offers templates, pick a custom
-   token.
+   API tokens**. If **Manage account** shows **Settings** instead, open
+   **Settings**, then **Account API tokens** under **Account settings**.
+2. Tap **Create Token**. If Cloudflare offers templates, tap **Start
+   from scratch**.
 3. Name it `shkriuss.app sync deploy`.
 4. Add one permission: **Workers**, with the scope **Specified
    Workers**. Pick `shkriuss-sync`. Pick the role **Editor**. Cloudflare
@@ -162,8 +163,8 @@ It must be an account API token, not a user token.
    fixed address.
 7. You may set an end date. Then make a new token before it ends, and
    replace the secret.
-8. Tap **Continue to summary**. Check that it shows only Editor on
-   `shkriuss-sync`. Tap **Create Token**.
+8. Tap **Review token**, or **Continue to summary**. Check that it shows
+   only Editor on `shkriuss-sync`. Tap **Create Token**.
 9. Copy the token. Cloudflare shows it only once.
 
 ### 7. The environment
@@ -182,8 +183,10 @@ environment that does not exist makes it, with no protection.
 5. Under **Environment variables**, tap **Add environment variable**.
    Name: `CLOUDFLARE_ACCOUNT_ID`. Value: the account ID. Tap **Add
    variable**.
-6. Add one more variable. Name: `SYNC_D1_DATABASE_ID`. Value: the
-   database's ID.
+6. Add one more variable. Name: `SYNC_D1_DATABASE_ID`. Value: the ID of
+   the database `shkriuss-sync`, from step 4. Not the ID of another
+   database: the server makes its tables in whichever database the ID
+   names, and the deploy cannot tell them apart.
 
 If the secret or a variable is already there, as after a new database,
 a new token or a move to another account, open it and replace its
@@ -197,6 +200,10 @@ value.
    summary says "Deployed the sync server", names the version, and says
    "The live server answers info as this version does." It does not
    name the address, because the runs of a public repository are public.
+   This shows that the server is reachable and speaks this version. It
+   does not show that a phone can join: a server that was closed still
+   answers it, and takes no phone again. After a close, deploy with a
+   new database ([Move to another server](#move-to-another-server)).
 3. The log of the step **Deploy to the Cloudflare Worker** may warn:
    "Skipping automatic provisioning for the following bindings because
    Wrangler does not have permission to check whether the resource
@@ -236,8 +243,9 @@ to an earlier day forgets it. Until you tap **Done**, Sync reminds you
 under "Setup codes".
 
 Your other phones join with a code from a phone that has joined: on it,
-open Sync, **Devices**, **Add a device**. That needs nothing in the
-dashboard.
+open Sync, **Devices**, **Add a device**, then **Show the code**. A code
+works once, for 10 minutes, so each new phone needs a new one. That
+needs nothing in the dashboard.
 
 The first phone that joins an empty server with its setup code owns
 it. If Sync says "This server belongs to another recovery key", and you
@@ -267,12 +275,21 @@ Open the failed run, and tap the failed step to see the message.
 | A newer commit is on main. | Not an error. The newer commit's run deploys. |
 | Any other message | Run the workflow again. If it happens again, report it, with the message. |
 
-To stop the server at once, open the Worker in the Cloudflare
-dashboard, then **Settings**, **Domains & Routes**, and turn off the
-`workers.dev` address. This lasts only until the next deploy. To keep
-the server stopped, also turn off **Backend** in your fork's
-**Actions**. Rolling back to an older version does not stop it: an
-older version still serves sync.
+To stop the server:
+
+1. To stop it at once, open the Worker in the Cloudflare dashboard,
+   then **Settings**, **Domains & Routes**, and turn off the
+   `workers.dev` address. This lasts only until the next deploy: each
+   deploy turns the address on again.
+2. To keep it stopped, turn off **Backend** in your fork's **Actions**,
+   as in [step 2](#2-turn-on-backend-and-only-backend). A run that has
+   started goes on, so open **Backend**, open each run that has not
+   finished, and tap **Cancel workflow**. Wait until none is left.
+3. Open **Domains & Routes** again. If the `workers.dev` address is on,
+   a run deployed meanwhile: turn it off again.
+
+Rolling back to an older version does not stop the server: an older
+version still serves sync.
 
 ## Update your server
 
@@ -327,9 +344,9 @@ as a device of its own, which your server would accept after a new
 deploy. So you move to a new server instead of deploying the old one
 again.
 
-1. In the Cloudflare dashboard, open **Manage account**, then **Account
-   API tokens**, and delete the token of your server. From then on,
-   nobody can deploy with it.
+1. In the Cloudflare dashboard, open **Account API tokens**
+   ([The token](#6-the-token), step 1), and delete the token of your
+   server. From then on, nobody can deploy with it.
 2. Delete your server's Worker at once: in the dashboard, open
    **Workers & Pages**, then `shkriuss-sync`, **Settings**, and delete
    the Worker. Turning off its address is not enough: a Worker that the
@@ -397,9 +414,9 @@ how each request uses them.
 
 | Limit | What you notice |
 |---|---|
-| 100,000 requests a day, for every Worker of the account together | Three phones that sync every 15 minutes use under 300. A first sync of many files uses more. |
-| 10 ms of CPU time for a request | Nothing. Sync sends less at a time when the server runs out of time. |
-| 100,000 row writes a day in D1, for every database of the account together | About 49,000 changed items a day, when the server's database is the only one that writes. The first sync of an app with very many items takes days: Notes at its limits takes a little over three. It goes on by itself. |
+| 100,000 requests a day, for every Worker of the account together | Three phones that sync every 15 minutes use under 300. A first sync of many files uses more: a phone fetches one file a request, so 100,000 small files take each phone more than a day. |
+| 10 ms of CPU time for a request | Usually nothing: Sync sends less at a time when the server runs out of time. A request that cannot get smaller, such as the first of each run, ends the run instead. If that goes on, Sync says "Could not reach the server." ([Known limits](#known-limits), point 4) |
+| 100,000 row writes a day in D1, for every database of the account together | About 49,000 changed items a day when they go 100 at a time, and up to about 20,000 when each goes alone, fewer with more devices: about 14,000 with three. This holds if the server's database is the only one that writes. The first sync of an app with very many items takes days: 5,000 notes with 100,000 small files take a little over three. It goes on by itself. Large items fill the database first ([When the server is full](#when-the-server-is-full), point 2). |
 | 5,000,000 row reads a day in D1, for every database of the account together | Nothing in normal use |
 | 500 MB in one D1 database | Then the server is full ([When the server is full](#when-the-server-is-full)) |
 | 5 GB in D1, for every database of the account together | Then the server is full too, even when its own database is smaller |
@@ -428,9 +445,10 @@ the server keeps its `workers.dev` address
 Sync says "The server is full. Changes wait on this phone. The
 self-hosting guide says what to do."
 
-1. Nothing is lost. The changes wait on your phones, and your phones
-   still fetch what the server has. Sync tries to send once a day, and
-   when you tap **Try again**.
+1. Nothing is lost. The changes wait on your phones. Your phones go on
+   fetching what the server has while it can still answer, but a full
+   database can refuse a fetch too, so a phone may lack what the others
+   sent. Sync tries to send once a day, and when you tap **Try again**.
 2. The database keeps the newest version of every item you ever synced,
    and a mark for each deleted one. It never shrinks by itself.
    500 MB holds, for example, 1,200 notes of the largest size, or
@@ -438,10 +456,12 @@ self-hosting guide says what to do."
 3. On the free plan, all D1 databases of your account together hold
    at most 5 GB, and the server says it is full when they reach that
    too. In the Cloudflare dashboard, open **Storage & databases**, then
-   **D1 SQL database**, and look at the size of each database. If
-   `shkriuss-sync` is under 500 MB, the others fill the account. Delete
-   what you no longer need there, and tap **Try again** in Sync. You do
-   not need the paid plan then.
+   **D1 SQL database**, and look at the size of each database. If they
+   come to nearly 5 GB together, and `shkriuss-sync` is well under
+   500 MB, the others fill the account. Delete what you no longer need
+   there, and tap **Try again** in Sync. You do not need the paid plan
+   then. If `shkriuss-sync` is near 500 MB, it is full itself, also a
+   little under it: one send can need more room than is left.
 4. To go on, your Cloudflare account needs the paid Workers plan,
    which allows a database of up to 10 GB, and no more. It has a
    monthly fee. Past the amounts it includes, Workers and D1 then bill
@@ -473,18 +493,25 @@ no way on ([Known limits](#known-limits)).
 ## A lost device
 
 1. On another device, open Sync, then **Devices**. Tap the lost device,
-   then **Remove**. Also remove every device that you do not know, or
-   that was added after you lost the phone: someone who can unlock the
-   lost phone can add one. From then on the server takes nothing from
-   them and gives them nothing.
+   then **Remove**, and **Remove** again to confirm. Its row goes once
+   the server took the removal. If Sync says "Could not reach the
+   server. Try again." or "Sync could not save. Try again.", the device
+   is still in: remove it again. Also
+   remove every device that you do not know, or that was added after
+   you lost the phone: someone who can unlock the lost phone can add
+   one. From then on the server takes nothing from them and gives them
+   nothing.
 2. Then tap **Add a device**, **Show the code** and **Done**. A code
    that the lost phone showed works for 10 minutes, and the new code
    ends it. Wait a minute: Sync reads the list again only once it is a
    minute old. Then open **Apps**, open **Devices** again, and remove
    any device that was added meanwhile. If you removed one, do this
    step again: such a device could have shown a code of its own, which
-   works even after it is removed, until a new code ends it. Stop when
-   the list shows no device that was added meanwhile.
+   works even after it is removed, until a new code ends it. If Devices
+   says "Could not read the list of devices.", the list it shows is
+   old: go back to **Apps**, open **Devices** again, and wait for a list
+   without that line. Stop only when such a list shows no device that
+   was added meanwhile.
 3. If you have no device left that has joined, set up a new phone: an
    app of shkriuss.app with your 24 words, and the Sync app. Join with a
    setup code, as for the first phone
@@ -503,22 +530,46 @@ For example to another Cloudflare account, or to start again after
 someone else took your server.
 
 1. If your devices still sync with the old server, bring them all up
-   to date first. On each one, open Sync, tap **Sync now**, and wait
-   until every app with sync on reads "Up to date." An app that reads
-   "Sync is off in Water." takes no part. Then do it once more on each
-   device, so that each has what the others sent. A device that does
-   not join the new server then holds nothing that the others lack.
-   That is not so when a line under an app says "not sent",
-   "skipped" or "did not match". Then join every device to the new
-   server, so that each brings what it holds. Before that, if a line
-   says "not sent" or "skipped", update the apps on every device and
-   tap **Sync now** on each again. Do not move while an app still says
-   "Update Water.": the old server may hold the only copy of what it
-   skipped. What stays skipped after that is damaged, not valid or
-   locked with another recovery key, and no app of this version takes
-   it, from the old server or the new one. If someone else took the
-   old server, skip this step and join every device to the new server:
-   such a server can say "Up to date." while it holds things back.
+   to date first. The new server gets only what your devices hold, so
+   the old server's copy of anything else goes when you delete it.
+   - Every app that ever synced with the old server must be on a device
+     that joins the new server, with sync on, also an app that only a
+     phone you no longer have used. Sync lists only the apps on its own
+     phone, so it cannot warn you of one that is missing. Install such
+     an app on a device, set it up with your recovery key, and turn on
+     its sync.
+   - On each device, open Sync and tap **Sync now**. Wait until the top
+     says "Synced", with a time after your tap, and every app with sync
+     on reads "Up to date." If the time does not move, the run failed:
+     tap **Sync now** again. An app that reads "Sync is off in Water."
+     takes no part.
+   - Then do it once more on each device, so that each has what the
+     others sent.
+
+   A device that does not join the new server then holds nothing that
+   the others lack, except in these cases. In each, join every device
+   to the new server, so that each brings what it holds:
+   - A line under an app says "not sent", "skipped" or "did not match".
+     Before you move, if a line says "not sent" or "skipped", update the
+     apps on every device and tap **Sync now** on each again. Do not
+     move while an app still says "Update Water.": the old server may
+     hold the only copy of what it skipped. What stays skipped after
+     that is damaged, not valid or locked with another recovery key, and
+     no app of this version takes it, from the old server or the new
+     one.
+   - Notes shows "Not on this phone" for a file, on any device. Notes
+     keeps at most 1 GB of files on a phone, so a file past that is only
+     on the devices that hold it, and Sync still reads "Up to date." If
+     it shows "Not on this phone" on every device that will join, only
+     the old server holds it, and it goes when you delete the old
+     server. To keep it, make room on one device first: use **Save a
+     copy** on other files, then **Remove** them, which removes them on
+     every phone. The copies you saved stay outside Notes. Once their
+     **Undo** has ended, the file comes at Sync's next run.
+
+   If someone else took the old server, skip this step and join every
+   device to the new server: such a server can say "Up to date." while
+   it holds things back.
 2. If someone else took the old server, do not close it: it can answer
    as it likes, and tell one phone that it closed while it goes on
    serving the others. Clear Sync's storage on every phone instead: in
@@ -532,14 +583,17 @@ someone else took your server.
    example because the old server was deleted, the close cannot end.
    Then leave the old server on each phone: open Sync, **Devices**, tap
    this phone, then **Leave the server**, **Leave** and **Leave
-   anyway**. If Sync shows another problem instead, clear Sync's
-   storage on that phone, as above.
+   anyway**. If Devices shows only "Could not read the list of
+   devices.", with no device to tap, or Sync shows another problem
+   instead, clear Sync's storage on that phone, as above.
 3. If the new server is to be in the same Cloudflare account, delete the
    old one first ([Delete everything](#delete-everything), steps 2 to
    5): the names are fixed, so one account holds one server. The old
    token was made for the old Worker, so it goes too.
-4. Deploy the new server from the same fork, or, for the owner, from
-   shkriuss.app itself
+4. If the new server is to be in another account, first note the
+   value of `SYNC_D1_DATABASE_ID` in the environment: step 8 checks it.
+   Then deploy the new server from the same fork, or, for the owner,
+   from shkriuss.app itself
    ([Deploy your server](#deploy-your-server), steps 3 to 8), with a
    new token. In the environment, replace the token and the database's
    ID. In another account, also replace the account ID
@@ -557,7 +611,9 @@ someone else took your server.
    fills from your phones. This can take a day or more.
 8. If the old server is in another account, delete it now
    ([Delete everything](#delete-everything), steps 2 to 5). Keep your
-   fork and its environment: the new server needs them.
+   fork and its environment: the new server needs them. If that account
+   has the paid Workers plan only for the old server, end it too
+   ([Delete everything](#delete-everything), step 8).
 
 ## Delete everything
 
@@ -565,16 +621,32 @@ someone else took your server.
    Every device stops syncing with it. Nothing on any phone is deleted.
 2. In the Cloudflare dashboard, open **Workers & Pages**, then
    `shkriuss-sync`, **Settings**, and delete the Worker.
-3. Open **Storage & databases**, **D1 SQL database**, `shkriuss-sync`,
-   **Settings**, and delete the database. This removes the locked
-   items. For 7 days, whoever controls your Cloudflare account can
-   still restore the database.
+3. Open **Storage & databases**, **D1 SQL database**, `shkriuss-sync`.
+   Check that its ID is the one the server used: the value of
+   `SYNC_D1_DATABASE_ID` in the `cloudflare` environment on GitHub, or,
+   for the old server after a move to another account, the ID you noted
+   ([Move to another server](#move-to-another-server), step 4).
+   - If it is, open **Settings**, and delete the database. This removes
+     the locked items. For 7 days, whoever controls your Cloudflare
+     account can still restore the database.
+   - If it is another ID, the server used the database of that ID, and
+     the locked items are there. That database is in this same
+     account: a database of another account, such as the new server's
+     after a move, is never the one to delete here. Open it and look
+     at its tables. Delete it, as above, only if it holds nothing but the
+     server's tables: `server`, `device`, `app`, `told`, `record`,
+     `device_code`, `used_setup_code`, `day_writes`, `guard` and
+     `day_cap`. If it holds data of your own, keep it: this guide has
+     no steps to take out only the server's tables
+     ([Known limits](#known-limits), point 13). Then delete
+     `shkriuss-sync` too: the server never used it.
 4. Open **R2 object storage**, then the bucket `shkriuss-sync`,
-   **Settings**. Tap **Empty Bucket** and confirm. When it is empty,
-   tap **Delete Bucket** and confirm. This removes the locked files. A
-   bucket must be empty before it can be deleted.
-5. Open **Manage account**, **Account API tokens**, and delete the token
-   `shkriuss.app sync deploy`.
+   **Settings**. Under **Empty Bucket**, tap **Empty** and confirm. When
+   it is empty, under **Delete Bucket**, tap **Delete** and confirm.
+   This removes the locked files. A bucket must be empty before it can
+   be deleted.
+5. Open **Account API tokens** ([The token](#6-the-token), step 1), and
+   delete the token `shkriuss.app sync deploy`.
 6. On GitHub, delete the environment `cloudflare` of your fork, or the
    whole fork: **Settings**, then **Delete this repository** at the
    end. In shkriuss.app itself, delete only the secret
@@ -583,15 +655,21 @@ someone else took your server.
 7. On each phone, clear Sync's storage, or uninstall it. Your apps keep
    everything. To delete their data too, see "Your data" in each app's
    guide, such as [Water](../user/water.md#your-data).
+8. If your account has the paid Workers plan only for this server, end
+   it: deleting the Worker does not. In the Cloudflare dashboard, open
+   **Manage account**, **Billing**, then **Subscriptions**. Find
+   Workers Paid, tap **Cancel**, pick a reason and tap **Confirm**. It
+   ends at the end of the billing period, and Cloudflare pays nothing
+   back for the rest of it. Do it at least a day before the billing
+   date, or the next period may be billed.
 
 Closing alone leaves your locked items and files on the server. It
 removes only your devices, the codes and the public key of your recovery
-key, and the
-server refuses every request after it. Deleting the database and the
-bucket is what removes your data. That also works without closing
-first: your phones then cannot reach the server, and say so. Deleting is
-a request: whoever controls the server, Cloudflare included, could keep
-a copy.
+key. After it, the server refuses every request but the one that tells
+Sync that it is closed. Deleting the database and the bucket is what
+removes your data. That also works without closing first: your phones
+then cannot reach the server, and say so. Deleting is a request:
+whoever controls the server, Cloudflare included, could keep a copy.
 
 ## Known limits
 
@@ -601,7 +679,7 @@ Not checked on a live server yet:
    Only the token's scope and role are confirmed, from the hub site's
    set-up.
 2. Whether R2 asks for a payment method on the free plan, and the steps
-   of a budget alert and of a spending limit.
+   of a budget alert, of a spending limit and of ending the paid plan.
 3. Whether the dashboard shows the scope **Specified Workers** as this
    guide says. Cloudflare says that every customer has it, and that
    Editor on the Worker is enough to deploy it with its database and its
@@ -645,3 +723,7 @@ Limits of this version:
     write into your database, for example a device of its own, which
     your server would accept after a new deploy. So after a takeover
     you move to a new server ([After a takeover](#after-a-takeover)).
+13. If `SYNC_D1_DATABASE_ID` named a database that holds data of your
+    own, the server made its tables there. This guide has no steps to
+    take out only those tables, so the locked items stay in that
+    database while you keep it.

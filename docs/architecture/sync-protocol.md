@@ -1813,17 +1813,25 @@ What that means:
    writes for one record. Each other device then fetches one page,
    which costs one row write.
 3. **A full batch** of 100 records costs 203 row writes. So a day
-   holds about 49,000 stored records.
+   holds about 49,000 stored records in full batches. When each record
+   goes alone, each costs five row writes and one more for each other
+   device that fetches it (point 2): about 20,000 with one device, about
+   17,000 with two and about 14,000 with three.
 4. **A comparison of everything** is held to 70,000 row writes a day,
    about 34,000 records, so that ordinary changes still get through.
-   The server counts the row writes it makes in a day. Notes at its
-   limits has 105,000 records. Its first sync takes a little over
-   three days and goes on by itself.
+   The server counts the row writes it makes in a day. Notes with
+   5,000 notes and 20 files in each has 105,000 records. Its first sync
+   takes a little over three days and goes on by itself, if they fit:
+   5,000 notes of the largest size need about 2 GB (point 7).
 5. **Files.** 1 GB of files is at least 239 requests. 100,000 small
-   files go 256 to a request, so about 400 requests and 100,000
-   writes in R2. If `info` allows only 40 to a request, they take
-   2,500 requests, which still fits in a day. Asking which chunks the
-   server has costs one reading operation of R2 for each chunk asked.
+   files are sent 128 to a request, as `info` names now: about 782
+   requests to ask which chunks the server has, 782 to send, and
+   100,000 writes in R2. If `info` allows only 40 to a request, they
+   take 2,500 requests of each kind. Asking which chunks the server
+   has costs one reading operation of R2 for each chunk asked. A
+   device fetches one file a request, so each device that fetches them
+   makes 100,000 requests: a day's limit, so their first sync takes
+   each device more than a day.
 6. **When a limit is reached**, the server says so
    ([Answers](#answers), `07` and `08`), or Cloudflare does. The
    device waits. Nothing is lost: the changes wait in the data apps.
