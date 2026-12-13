@@ -25,10 +25,12 @@ specification is
   a new ID, and the old one is deleted. The copy keeps its name, or its
   title, dates and reminder, and its place on the screens. A reminder that
   was still to show, or a snooze that was running, goes on with the
-  copy. Before, saving a task into such a list closed the app. A backup
-  made after the copy can be restored. One that version 1.0.0 made, and
-  that holds such a list or task, is refused, as the item above says:
-  make a new backup.
+  copy. If the reminders cannot be written at that moment, nothing is
+  copied, and the next start tries again. Before, saving a task into
+  such a list closed the app. Until the copy is made, Tasks now says
+  "Could not save the task. Try again." A backup made after the copy
+  can be restored. One that version 1.0.0 made, and that holds such a
+  list or task, is refused, as the item above says: make a new backup.
 - After **Delete list**, Inbox, Lists and Today no longer show the
   list's tasks for a moment as if they were in Inbox. Each screen now
   reads the tasks and the lists at the same moment.

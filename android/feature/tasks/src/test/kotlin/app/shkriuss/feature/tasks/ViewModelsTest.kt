@@ -1,5 +1,6 @@
 package app.shkriuss.feature.tasks
 
+import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
@@ -959,6 +960,25 @@ class ViewModelsTest {
         model.save()
         assertEquals("Call the bank", tasksBecome { it.isNotEmpty() }.single().title)
         assertTrue(model.state.await { it.form == null }.snackbar is TasksSnackbar.TaskAdded)
+    }
+
+    @Test
+    fun aSaveIntoAListThatTasks100TookWithAnotherKindOfIdKeepsTheFormOpenWithWhatWasTyped() {
+        // A version 1 UUID, which Tasks 1.0.0 took from a backup. The copy under a new ID has not run (spec, "Backup contents", point 5).
+        val version1Id = "0f8fad5b-d9cb-169f-a165-70867728950e"
+        runBlocking {
+            RecordWriter(database, database.lists(), TestClock(), TestIdSource()).takeFromBackup(TaskListEntity(RecordFields(version1Id, 1_000, 2_000, null), 0, "Home"))
+        }
+        val model = form()
+        model.openNewIn(version1Id)
+        model.onTitleChange("Sweep")
+        model.save()
+
+        // As any refused save: Tasks stays open, and the form says so.
+        val screen = model.state.await { it.form?.saveFailed == true }
+        assertEquals("Sweep", screen.form!!.title)
+        assertFalse(screen.form.saving)
+        assertTrue("nothing is written", tasksBecome { it.isEmpty() }.isEmpty())
     }
 
     @Test

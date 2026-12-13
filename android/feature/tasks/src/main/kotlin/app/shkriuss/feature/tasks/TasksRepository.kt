@@ -1,5 +1,6 @@
 package app.shkriuss.feature.tasks
 
+import android.database.SQLException
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.data.Clock
@@ -642,6 +643,13 @@ class TasksRepository(
      * entries stay: the caller removes them once the copies are stored.
      * The caller has its turn on [turns]. Sync forgets what it kept of
      * the copies.
+     *
+     * A write that the disk refuses leaves the book as it was and throws
+     * [SQLException], so that the transaction rolls back: no record
+     * changes, the old tasks keep their entries, and the next start
+     * copies again (spec, "A write fails"). Otherwise the copies would be
+     * stored with entries that only the book held, lost if Tasks stopped
+     * before its next write.
      */
     private fun giveEntries(now: ClockReading, copied: CopiedRecords) {
         if (copied.newTasks.isEmpty()) return
@@ -652,7 +660,9 @@ class TasksRepository(
                 TaskEntry(number, old.mark ?: now.currentMinute, old.snoozeMillis)
             }
         }
-        book.update(entries.keys) { id, _ -> entries[id] ?: TaskEntry() }
+        if (!book.updateIfWritten(entries.keys) { id, _ -> entries[id] ?: TaskEntry() }) {
+            throw SQLException("The phone-only file refused the entries of the copies")
+        }
         entriesMoved(entries.keys)
     }
 
@@ -701,12 +711,24 @@ class TasksRepository(
      * (docs/apps/tasks/spec.md, "Data", point 2): a save that
      * comes just after its list was deleted, from a form opened before,
      * keeps the task, in Inbox.
+     *
+     * A list that Tasks 1.0.0 took with an ID that is not a version 4
+     * UUID, and that is not copied yet, throws [SQLException], so the
+     * save fails as a refused write does and nothing is written (spec,
+     * "Backup contents", point 5): its ID breaks the limits of the
+     * task's table. Once [copyRecordsWithOtherIds] has marked it deleted,
+     * a save into it keeps the task, in Inbox, as for any deleted list.
      */
-    private suspend fun listToWrite(listId: String): String = when {
-        // Not an ID at all: the limits of the table refuse it, and nothing is written.
-        listId == INBOX || !TaskRules.isListId(listId) -> listId
-        lists.find(listId)?.record?.isDeleted == false -> listId
-        else -> INBOX
+    private suspend fun listToWrite(listId: String): String {
+        if (listId == INBOX) return listId
+        val list = lists.find(listId)
+        return when {
+            // Not an ID at all, and no list has it: the limits of the table refuse it, and nothing is written.
+            list == null && !TaskRules.isId(listId) -> listId
+            list == null || list.record.isDeleted -> INBOX
+            !TaskRules.isId(listId) -> throw SQLException("The list is not copied under a version 4 ID yet")
+            else -> listId
+        }
     }
 
     /**
