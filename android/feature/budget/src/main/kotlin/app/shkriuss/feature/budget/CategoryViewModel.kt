@@ -92,7 +92,7 @@ class CategoryViewModel(
     now: BudgetNow,
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
-    private val openKey = MutableStateFlow<CategoryKey?>(null)
+    private val tapped = MutableStateFlow<Tap?>(null)
     private val question = MutableStateFlow<DeleteCategoryQuestion?>(null)
 
     /**
@@ -103,7 +103,9 @@ class CategoryViewModel(
     val state: StateFlow<CategoryScreen> = shownMonth.bar.flatMapLatest { bar ->
         // Before each read reaches the state, a deleted open category closes ([closeIfGone]). A read that fails gives null.
         val read = repository.month(bar.month).onEach(::closeIfGone).map<MonthRecords, MonthRecords?> { it }.onReadFailure { null }
-        combine(read, now.reading, openKey, question) { records, reading, key, asked ->
+        combine(read, now.reading, tapped, question) { records, reading, tap, asked ->
+            // A tap shows only once the database has answered for it ([open]).
+            val key = tap?.takeIf { it.answered }?.key
             if (records == null) return@combine CategoryScreen(loaded = true, failed = true, key = key, month = bar.month)
             val category = key?.id?.let { id -> records.categories.firstOrNull { it.id == id && it.kind == key.kind } }
             val shownKey = key?.takeIf { it.id == NO_CATEGORY || category != null }
@@ -127,26 +129,34 @@ class CategoryViewModel(
         }
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, CategoryScreen(loaded = false))
 
-    /** A tap on a row of Month: the category of [key]. One deleted in that moment opens nothing. */
+    /**
+     * A tap on a row of Month: the category of [key]. It opens only once
+     * the database has answered that the category is there, so one
+     * deleted in that moment opens nothing, even while this screen's read
+     * still holds it. Month can also show a row a moment before this
+     * screen's read has it, so the database decides. A read that fails
+     * opens it, and the screen shows the failure. No category needs no
+     * answer.
+     */
     fun open(key: CategoryKey) {
         question.value = null
-        openKey.value = key
-        if (key.id == NO_CATEGORY) return
-        // Month can show a row a moment before this screen's read has it, so the database decides. A read that fails closes nothing.
+        val tap = Tap(key, answered = key.id == NO_CATEGORY)
+        tapped.value = tap
+        if (tap.answered) return
         viewModelScope.launch(work) {
-            val stored = try {
-                repository.findCategory(key.id)
+            val isThere = try {
+                repository.findCategory(key.id)?.kind == key.kind
             } catch (_: SQLException) {
-                return@launch
+                true
             }
-            if (stored == null || stored.kind != key.kind) closeIfOpen(key)
+            if (isThere) tapped.compareAndSet(tap, Tap(key, answered = true)) else close(tap)
         }
     }
 
     /** Back from the open category: Month again. */
     fun close() {
         question.value = null
-        openKey.value = null
+        tapped.value = null
     }
 
     /**
@@ -157,14 +167,20 @@ class CategoryViewModel(
      * than its row's is not the one that was tapped: it closes too.
      */
     private fun closeIfGone(records: MonthRecords) {
-        val key = openKey.value ?: return
-        if (key.id == NO_CATEGORY) return
-        if (records.categories.none { it.id == key.id && it.kind == key.kind }) closeIfOpen(key)
+        val tap = tapped.value ?: return
+        if (tap.key.id == NO_CATEGORY) return
+        if (records.categories.none { it.id == tap.key.id && it.kind == tap.key.kind }) close(tap)
+    }
+
+    /** The category of [tap] is gone. If that tap is still the last one, it closes with its question. */
+    private fun close(tap: Tap) {
+        if (tapped.compareAndSet(tap, null)) question.value = null
     }
 
     /** The category of [key] is gone. If it is open, it closes with its question. */
     private fun closeIfOpen(key: CategoryKey) {
-        if (openKey.compareAndSet(key, null)) question.value = null
+        val tap = tapped.value ?: return
+        if (tap.key == key) close(tap)
     }
 
     /**
@@ -181,7 +197,7 @@ class CategoryViewModel(
                 snackbars.show(BudgetMessage.CouldNotChange)
                 return@launch
             }
-            if (openKey.value?.id == category.id) question.value = DeleteCategoryQuestion(category, count)
+            if (tapped.value?.key?.id == category.id) question.value = DeleteCategoryQuestion(category, count)
         }
     }
 
@@ -210,3 +226,11 @@ class CategoryViewModel(
         }
     }
 }
+
+/**
+ * The category of a tap, and whether the database has answered that it
+ * is there. Each tap is its own object, compared by identity, so the
+ * answer for an earlier tap never opens a later one, even of the same
+ * category.
+ */
+private class Tap(val key: CategoryKey, val answered: Boolean)

@@ -3,6 +3,7 @@ package app.shkriuss.feature.budget
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.feature.budget.data.BudgetDatabase
 import java.math.BigInteger
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -282,6 +283,31 @@ class ViewModelsTest {
         assertEquals(CategoryKey(food.id, Kind.SPENDING), viewModel.state.await { it.failed }.key)
         viewModel.close()
         assertTrue(viewModel.state.await { it.key == null }.failed)
+    }
+
+    @Test
+    fun aTapOnACategoryDeletedBeforeTheScreensReadHasTheDeleteOpensNothing() {
+        // Two databases on one file: the screen's database does not hear of a write through the other one,
+        // so its read keeps Food, as in the moment between a delete and the screen's next read.
+        val screens = BudgetDatabase.open(context)
+        val elsewhere = BudgetDatabase.open(context)
+        try {
+            val stored = BudgetRepository(screens, clock, TestIdSource(), checkpoint = { true })
+            val food = runBlocking { checkNotNull(stored.addCategory("Food", Kind.SPENDING)) }
+            val viewModel = CategoryViewModel(stored, snackbars, shownMonth, now, work)
+            viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+            viewModel.state.await { it.category != null }
+            viewModel.close()
+            viewModel.state.await { it.key == null }
+            runBlocking { BudgetRepository(elsewhere, clock, TestIdSource(), checkpoint = { true }).deleteCategory(food.id) }
+
+            viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+            stays { viewModel.state.value.key == null }
+        } finally {
+            screens.close()
+            elsewhere.close()
+            context.deleteDatabase(BudgetDatabase.FILE_NAME)
+        }
     }
 
     // The category dialog.
