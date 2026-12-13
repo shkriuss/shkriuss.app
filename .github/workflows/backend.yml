@@ -376,15 +376,37 @@ jobs:
             exit 1
           fi
 
-          # Each try starts with no file, so that it never reads the answer
-          # of the try before. No try starts once two minutes have passed.
+          # One try: asks the server at $1 for info, and sets status and
+          # answered. It starts with no file, so that it never reads the
+          # answer of the try before. It never fails, so that a try with no
+          # answer, or with no answer file, never ends the step.
+          try_info() {
+            answered=false
+            rm -f "$body"
+            status="$(curl -sS --max-time 20 -A "$agent" -o "$body" -w '%{http_code}' "$1/v1/info" || true)"
+            if [ "$status" = 200 ] && answers_info "$body"; then
+              answered=true
+            fi
+          }
+
+          # The self-test of try_info, outside any if, so that a read that
+          # fails in it ends the step here. A file address that does not
+          # exist writes no answer file, as a try that cannot connect does,
+          # with no network.
+          echo "Self-test of the live check: a try that gets no answer."
+          try_info "file://$samples/no-server"
+          if [ "$answered" != false ]; then
+            echo "::error::The self-test of the live check fails: a try that gets no answer counts as an answer to info."
+            exit 1
+          fi
+
+          # No try starts once two minutes have passed.
           end=$((SECONDS + 120))
           attempt=0
           while :; do
             attempt=$((attempt + 1))
-            rm -f "$body"
-            status="$(curl -sS --max-time 20 -A "$agent" -o "$body" -w '%{http_code}' "$server/v1/info" || true)"
-            if [ "$status" = 200 ] && answers_info "$body"; then
+            try_info "$server"
+            if [ "$answered" = true ]; then
               state="$(od -An -tu1 -j 27 -N 1 "$body" | tr -d ' ')"
               case "$state" in
                 0 | 1 | 2) ;;

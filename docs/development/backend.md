@@ -110,8 +110,9 @@ Deploy the server:
    samples, then checks that the Worker exists;
 7. uploads that Worker unchanged, as a new version, and deploys it;
 8. checks what Wrangler reports, tests on samples how it reads an
-   answer, then asks the live server for `info` until it answers, for up
-   to two minutes. A try that gets no answer at all is one more try.
+   answer and that a try that gets no answer does not end the step, then
+   asks the live server for `info` until it answers, for up to two
+   minutes. A try that gets no answer at all is one more try.
 
 Its summary names the version of the Worker, and that the live server
 answers `info` as this version does. The repository and its runs are

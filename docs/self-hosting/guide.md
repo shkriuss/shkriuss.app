@@ -271,7 +271,7 @@ Open the failed run, and tap the failed step to see the message.
 | A Wrangler error that names D1, R2, a binding, "Authentication error" or code 10000 | Check that the database and the bucket are named exactly `shkriuss-sync`, and that the database's ID is right. Cloudflare says that Editor on the Worker is enough to deploy it with them, so do not widen the token. If the names and the ID are right, report it on the repository's issues, with the message and no secret. |
 | The self-test of this step fails: the sample ... | Nothing was deployed. The filter that keeps the server's address out of the log no longer works. Report it, with the message. |
 | The Worker built here is not the one the job Check the server tested. | Nothing was deployed. Run the workflow again. |
-| The self-test of the live check fails: the sample ... | The new version is deployed, but the step can no longer tell an answer from none. Report it, with the message. |
+| The self-test of the live check fails: ..., or the step ends just after "Self-test of the live check: a try that gets no answer." | The new version is deployed, but the step can no longer tell an answer from none. Report it, with the message. |
 | The live server did not answer info as the sync server within two minutes. | The new version may need longer. Run the workflow again. |
 | A newer commit is on main. | Not an error. The newer commit's run deploys. |
 | Any other message | Run the workflow again. If it happens again, report it, with the message. |
