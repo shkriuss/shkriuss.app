@@ -1333,7 +1333,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has ten test classes with 144 tests: the schema,
+- `feature/budget` has ten test classes with 145 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1353,9 +1353,10 @@ second build must write the same mapping file, or the release stops. See
   have their month before the database answers, that the currency
   dialog and a new category close with the form or the limit dialog
   that opened them, that Back closes a category after a failed read,
-  that a save refused after its sheet was swiped away opens the form
-  again, that **Add an entry** reads the clock at the press, and that
-  the settings currency follows a change of the region
+  that a save refused after its sheet was swiped away, by the database
+  or at 100,000 entries, opens the form again, that **Add an entry**
+  reads the clock at the press, and that the settings currency follows
+  a change of the region
   (`ViewModelsTest`); and how
   the screens write months, days, amounts, lines and the problems of an
   amount, and what TalkBack reads for them, also in German

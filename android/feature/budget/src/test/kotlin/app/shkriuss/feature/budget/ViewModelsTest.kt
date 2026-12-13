@@ -655,6 +655,20 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aNewEntryRefusedFor100000AfterTheSheetWasSwipedAwayOpensTheFormAgainWithWhatWasTyped() {
+        database.keep100000Entries()
+        val gate = Gate()
+        val form = form(gate)
+        form.openNew(NewEntryStart(Kind.SPENDING, NO_CATEGORY, null, "GEL"))
+        form.onAmountChange("12.5")
+        form.save()
+        form.dismissSheet()
+        gate.open()
+        val screen = form.state.await { it.form?.limitError == true && it.opening == 2 }
+        assertEquals(listOf("12.5", false), listOf(screen.form!!.amount, screen.form.saving))
+    }
+
+    @Test
     fun aRefusedSaveOfASwipedAwaySheetDoesNotOpenAgainAfterAnotherFormOpened() {
         database.refuseWritesTo("entry")
         val gate = Gate()
