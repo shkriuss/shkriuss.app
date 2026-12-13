@@ -1,6 +1,7 @@
 package app.shkriuss.core.crypto
 
 import java.io.File
+import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -99,6 +100,31 @@ class RepairTest {
 
         assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
         assertEquals(setOf("record-1"), setAside(app).keys)
+        assertEverythingWorks(app.open(), fixture)
+    }
+
+    @Test
+    fun aDamagedFileThatCannotBeReadForTheCopyIsNotWrittenOver() {
+        val fixture = appWithKeys()
+        val app = fixture.app
+        val damaged = damage(File(app.folder, "backup"))
+        val before = app.snapshot()
+
+        // The first read of backup finds it damaged. The read for the copy fails, as storage can.
+        var backupReads = 0
+        val files = KeysetFiles(app.folder, readFile = { file ->
+            if (file.name == "backup" && ++backupReads > 1) throw IOException("The read stopped part way")
+            file.readBytes()
+        })
+        val crypto = ShkCrypto(KeyVault(TestKeys.water, files, app.hardware))
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.storeDerivedKeys(recoveryKey) })
+        assertEquals("the copy read the file again", 2, backupReads)
+        assertEquals("nothing is copied", emptyMap<String, String>(), setAside(app))
+        assertEquals("the damaged file is not written over", before, app.snapshot())
+
+        // Once the file can be read, the repair goes on as ever.
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+        assertArrayEquals(damaged, File(app.setAsideFolder, "backup-1").readBytes())
         assertEverythingWorks(app.open(), fixture)
     }
 
@@ -285,6 +311,31 @@ class RepairTest {
     }
 
     @Test
+    fun finishingTheMoveNeverRemovesADamagedFileKeyOldWithoutACopyWhenOneReadOfItFails() {
+        for (n in 1..3) {
+            val app = TestApp(temporary.newFolder())
+            app.open().files.wrap(randomFileId, app.open().files.newFileKey())
+            assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+            val damaged = damage(File(app.folder, "file-key-old"))
+            val crypto = app.open()
+
+            // Only the nth read of file-key-old from here on fails, as a read of storage can.
+            app.failOnlyRead(KeysetName.FILE_KEY_OLD, n)
+            val answer = TestKeys.answerOf { crypto.setup.finishFileKeyMove() }
+            val copy = File(app.setAsideFolder, "file-key-old-1")
+            if (answer == null) {
+                assertTrue("read $n: removed only after a copy", copy.exists())
+                assertArrayEquals(damaged, copy.readBytes())
+                assertFalse(File(app.folder, "file-key-old").exists())
+            } else {
+                assertEquals("read $n", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, answer)
+                assertArrayEquals("read $n: the file stays", damaged, File(app.folder, "file-key-old").readBytes())
+                assertFalse("read $n: no copy", copy.exists())
+            }
+        }
+    }
+
+    @Test
     fun aDamagedFileKeyOldCanBeGivenUpButNeverOneThatOpens() {
         val app = TestApp(temporary.newFolder())
         val randomWrapped = app.open().files.wrap(randomFileId, app.open().files.newFileKey())
@@ -362,6 +413,51 @@ class RepairTest {
             assertNull(app.keyOf(KeysetName.FILE_KEY_OLD))
             assertTrue(app.open().status().hasDerivedKeys)
         }
+    }
+
+    @Test
+    fun aSetAsideCopyThatCannotBeReadStopsTheGiveUpAndKeepsTheFile() {
+        val app = TestApp(temporary.newFolder())
+        app.open().files.wrap(randomFileId, app.open().files.newFileKey())
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+        damage(File(app.folder, "file-key-old"))
+        // An earlier copy is in the set-aside folder, and storage fails its read.
+        app.setAsideFolder.mkdirs()
+        File(app.setAsideFolder, "file-key-old-1").writeBytes(ByteArray(8))
+        val before = app.snapshot()
+        val files = KeysetFiles(app.folder, readFile = { file ->
+            if (file.name == "file-key-old-1") throw IOException("The read stopped part way")
+            file.readBytes()
+        })
+        val crypto = ShkCrypto(KeyVault(TestKeys.water, files, app.hardware))
+        assertTrue(crypto.status().filesCanBeGivenUp)
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.giveUpDamagedFileKeys() })
+        assertEquals("the damaged file stays", before, app.snapshot())
+        assertEquals("nothing more is set aside", setOf("file-key-old-1"), setAside(app).keys)
+
+        // Once the copy can be read, the give-up goes on as ever.
+        app.open().setup.giveUpDamagedFileKeys()
+        assertFalse(File(app.folder, "file-key-old").exists())
+        assertEquals(setOf("file-key-old-1", "file-key-old-2"), setAside(app).keys)
+    }
+
+    @Test
+    fun aDamagedFileKeyOfAFinishedSetupWhoseRecordCannotBeReadIsNotGivenUp() {
+        val app = appWithKeys().app
+        damage(File(app.folder, "file-key"))
+        val before = app.snapshot()
+
+        // The record file is there, but Android cannot read its details now: a read finds nothing.
+        app.unreadable = setOf(KeysetName.RECORD)
+        val crypto = app.open()
+        assertEquals("the words repair this file-key", emptyList<KeysetName>(), crypto.setup.damagedFileKeysToGiveUp())
+        try {
+            crypto.setup.giveUpDamagedFileKeys()
+            fail("gave up the file-key of a finished setup")
+        } catch (_: IllegalStateException) {
+            // The record may be there.
+        }
+        assertEquals(before, app.snapshot())
     }
 
     @Test

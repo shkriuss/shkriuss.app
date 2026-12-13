@@ -147,12 +147,21 @@ class SyncKeys internal constructor(private val vault: KeyVault) {
 
     /**
      * Deletes the name key and the Background key that wraps it. A damaged
-     * file is first copied to the set-aside folder.
+     * file is first copied to the set-aside folder. A name key that
+     * Android cannot look at now stays, and this throws [BlobException].
      */
     fun deleteNameKey() = sync {
         val key = vault.namedKeyOrNull(KeysetName.RECORD)
-        if (vault.look(KeysetName.RECORD) is Stored.Damaged) vault.setAside(KeysetName.RECORD)
-        if (vault.isStored(KeysetName.RECORD)) vault.remove(KeysetName.RECORD)
+        // One look decides. A second read that failed would make a damaged file look like one to remove without a copy.
+        when (vault.look(KeysetName.RECORD)) {
+            is Stored.Missing -> Unit
+            is Stored.NotUsableNow -> throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+            is Stored.Damaged -> {
+                vault.setAside(KeysetName.RECORD)
+                vault.remove(KeysetName.RECORD)
+            }
+            else -> vault.remove(KeysetName.RECORD)
+        }
         key?.let { vault.deleteIfUnnamed(it) }
     }
 

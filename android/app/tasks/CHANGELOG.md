@@ -7,6 +7,15 @@ specification is
 
 ## Unreleased
 
+- If Android cannot read one of Tasks' key files for a moment, Tasks now
+  waits until it can. The security screen says that the keys could not
+  be read now. It no longer offers **I do not have those words**, which
+  starts the setup over with a new recovery key, and turning on the app
+  lock stops before it changes anything. Before, starting over could
+  replace keys that were still there, so earlier backups no longer
+  opened, and turning on the app lock could delete the key of the file
+  it could not read. A read of a key file that fails part way is now
+  treated the same way. Before, it closed Tasks.
 - A backup or a synced change with a list or a task whose ID is not of
   the form Tasks makes is now refused, as any record Tasks cannot read.
   Before, such a list was taken, and saving a task into it closed the

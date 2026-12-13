@@ -93,6 +93,93 @@ class StartOverTest {
     }
 
     @Test
+    fun aFinishedSetupWhoseRecordAndroidCannotLookAtIsNotUnfinished() {
+        // A finished setup that keeps no recovery key: a supported choice.
+        val app = TestApp(temporary.newFolder())
+        val files = Files()
+        addFile(app.open(), files, fileId(1))
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(lost))
+        val before = app.snapshot()
+
+        // The record file is there, but Android cannot read its details now: a read finds nothing.
+        app.unreadable = setOf(KeysetName.RECORD)
+        val crypto = app.open()
+        assertEquals("no screen offers a new recovery key", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.status() })
+        assertFalse("Start over is not offered", crypto.setup.isUnfinished())
+        assertEquals(StartOverResult.NOT_UNFINISHED, crypto.setup.startOver(fresh))
+        assertEquals("nothing is written", emptyList<String>(), app.store.changes)
+        assertEquals(before, app.snapshot())
+
+        // Once Android can read it again, the keys are the ones of before.
+        app.unreadable = emptySet()
+        val later = app.open()
+        assertEquals(lost.keyId, later.status().keyId)
+        assertEveryFileOpens(later, files)
+    }
+
+    @Test
+    fun aFinishedSetupNeverLooksSetUpAgainWhenOneReadOfItsRecordFails() {
+        // A finished setup that keeps no recovery key: a supported choice.
+        val app = TestApp(temporary.newFolder())
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(lost))
+        val crypto = app.open()
+
+        // Only the nth read of record from here on fails, as a read of storage can.
+        for (n in 1..6) {
+            app.failOnlyRead(KeysetName.RECORD, n)
+            val status = try {
+                crypto.status()
+            } catch (refused: BlobException) {
+                assertEquals("read $n", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, refused.answer)
+                continue
+            }
+            assertTrue("read $n: no screen offers a new recovery key", status.hasDerivedKeys)
+            assertFalse("read $n: Start over is not offered", status.setupIsUnfinished)
+        }
+    }
+
+    @Test
+    fun aStoppedSetupWhoseBackupAndroidCannotReadOffersNoNewRecoveryKey() {
+        // No random file-key: only backup shows that the setup stopped.
+        val (app, _) = stoppedSetup(withRandomKey = false)
+        val before = app.snapshot()
+
+        app.readFails = { it == KeysetName.BACKUP }
+        val crypto = app.open()
+        assertEquals("no screen offers a new recovery key", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.status() })
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.startOver(fresh) })
+        assertEquals("nothing is written", before, app.snapshot())
+
+        // Only the nth read of backup from here on fails, as a read of storage can.
+        for (n in 1..6) {
+            app.failOnlyRead(KeysetName.BACKUP, n)
+            val status = try {
+                crypto.status()
+            } catch (refused: BlobException) {
+                assertEquals("read $n", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, refused.answer)
+                continue
+            }
+            assertTrue("read $n: the setup is unfinished", status.setupIsUnfinished)
+        }
+        app.readFails = null
+        assertTrue(app.open().status().setupIsUnfinished)
+    }
+
+    @Test
+    fun aStoppedSetupWhoseKeptKeyAndroidCannotLookAtIsNotUnfinished() {
+        val (app, _) = stoppedSetup()
+        val before = app.snapshot()
+
+        // There is no record. Android cannot say whether a file of a kept recovery key is there: a read finds nothing.
+        app.unreadable = setOf(KeysetName.RECOVERY)
+        val crypto = app.open()
+        assertFalse("Start over is not offered", crypto.status().setupIsUnfinished)
+        assertEquals(StartOverResult.NOT_UNFINISHED, crypto.setup.startOver(fresh))
+        assertEquals("nothing is written", emptyList<String>(), app.store.changes)
+        assertEquals(before, app.snapshot())
+    }
+
+    @Test
     fun startingOverKeepsEveryOldFileKeyAndTakesTheNewKey() {
         val (app, files) = stoppedSetup()
         val random = KeysetCodec.keyIds(keysetOf(app, KeysetName.FILE_KEY_OLD)).single()

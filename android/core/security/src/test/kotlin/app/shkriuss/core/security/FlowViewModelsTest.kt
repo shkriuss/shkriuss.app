@@ -549,6 +549,22 @@ class FlowViewModelsTest {
     }
 
     @Test
+    fun whileTheRecordFileCannotBeReadNoScreenOffersANewRecoveryKey() {
+        val (app, _) = newApp()
+        app.crypto.setup.storeDerivedKeys(app.crypto.setup.createRecoveryKey())
+        // Storage fails each read of the record file for a moment.
+        app.keysetReadFails = { name -> name == "record" }
+        val model = SecurityViewModel(app.crypto, inline)
+        model.refresh()
+        assertTrue("the keys could not be read now", model.state.value.failed)
+        assertEquals("no new words are shown", FlowFailed(SecurityProblem.NOT_NOW), create(app).state.value)
+
+        app.keysetReadFails = null
+        model.refresh()
+        assertEquals(RecoveryKeyState.SET_UP, model.state.value.recoveryKey)
+    }
+
+    @Test
     fun theSecurityScreenSaysWhenASetupStopped() {
         val (app, folder) = newApp()
         stoppedSetup(app, folder, app.crypto.setup.createRecoveryKey())

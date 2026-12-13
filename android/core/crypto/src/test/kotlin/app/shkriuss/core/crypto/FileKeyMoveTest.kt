@@ -1,5 +1,6 @@
 package app.shkriuss.core.crypto
 
+import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -228,6 +229,73 @@ class FileKeyMoveTest {
         app.unreadable = emptySet()
         assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
         assertEveryFileOpens(app.open(), files)
+    }
+
+    @Test
+    fun anOldFileKeyFileThatAndroidCannotLookAtKeepsTheMovePendingAndItsKey() {
+        val (app, files) = appWithFiles()
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+        val before = app.snapshot()
+        val keysBefore = app.hardware.existing()
+
+        // The file is there, but Android cannot read its details now: a read finds nothing.
+        app.unreadable = setOf(KeysetName.FILE_KEY_OLD)
+        val crypto = app.open()
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+        assertTrue(crypto.status().fileKeyMoveIsPending)
+        assertFalse("its file keys may still be sealed by a key that only this phone has", crypto.backups.mayMakeBackup())
+        assertFalse(crypto.appLock.canTurnOn())
+        try {
+            crypto.appLock.beginTurnOn(WordsProof(recoveryKey.keyId))
+            fail("turned the app lock on while file-key-old may still be there")
+        } catch (_: IllegalStateException) {
+            // Turning it on would delete the hardware key that wraps file-key-old.
+        }
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.finishFileKeyMove() })
+        assertEquals("nothing is written", emptyList<String>(), app.store.changes)
+        assertEquals(before, app.snapshot())
+        assertEquals("no hardware key is deleted", keysBefore, app.hardware.existing())
+
+        // Once Android can read it again, every file opens, and the move goes on as ever.
+        app.unreadable = emptySet()
+        val later = app.open()
+        assertEveryFileOpens(later, files)
+        fileIds.forEach { id -> files.wrapped[id] = later.files.sealAgain(id, files.wrapped.getValue(id)) }
+        later.setup.finishFileKeyMove()
+        val done = app.open()
+        assertEveryFileOpens(done, files)
+        assertTrue(done.appLock.canTurnOn())
+    }
+
+    @Test
+    fun theMoveIsNotFinishedWhileTheRecordFileCannotBeRead() {
+        val (app, _) = appWithFiles()
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+        val crypto = app.open()
+        val before = app.snapshot()
+
+        // Every read of record fails, as a read of storage can. The answer is "try again", not a crash.
+        app.readFails = { it == KeysetName.RECORD }
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.finishFileKeyMove() })
+        assertEquals("nothing is written", before, app.snapshot())
+
+        app.readFails = null
+        crypto.setup.finishFileKeyMove()
+        assertFalse(app.open().setup.fileKeyMoveIsPending())
+    }
+
+    @Test
+    fun noRandomFileKeyIsMadeWhileARecordThatAndroidCannotLookAtMayBeThere() {
+        val app = TestApp(temporary.newFolder())
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+
+        // file-key is gone. record is there, but Android cannot read its details now: a read finds nothing.
+        assertTrue(File(app.folder, "file-key").delete())
+        app.unreadable = setOf(KeysetName.RECORD)
+        val crypto = app.open()
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.files.wrap(fileIds[0], crypto.files.newFileKey()) })
+        assertEquals("a random key could never come back from the words", emptyList<String>(), app.store.changes)
+        assertFalse(File(app.folder, "file-key").exists())
     }
 
     @Test

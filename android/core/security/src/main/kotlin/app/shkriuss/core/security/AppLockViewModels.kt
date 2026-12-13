@@ -174,17 +174,25 @@ class AppLockViewModel internal constructor(
     fun refresh() {
         val now = screen.value
         if (now is AppLockClosed || (now is AppLockAsking && now.prompt != null)) return
-        work {
-            val status = crypto.status()
-            when {
-                // Nobody can tell whether the app lock is on: no setting can be judged, and only the words repair the file.
-                crypto.appLockMayBeOnUnseen() -> screen.value = AppLockDamaged
-                status.appLock == AppLockState.ON && (!opened || crypto.appLock.isLocked()) -> {
-                    opened = false
-                    screen.value = AppLockAsking()
-                }
-                else -> screen.value = settingsOf(status, crypto.appLock.canTurnOn())
+        work { screen.value = keysNow() }
+    }
+
+    /**
+     * What the screen shows, from the keys as they are now. One read of
+     * the app lock decides and gives the state shown: a read that fails
+     * between two would make the state look certainly off.
+     */
+    private fun keysNow(): AppLockScreen {
+        val status = crypto.status()
+        val appLock = crypto.appLock.read()
+        return when {
+            // Nobody can tell whether the app lock is on: no setting can be judged, and only the words repair the file.
+            crypto.appLockMayBeOnUnseen(appLock) -> AppLockDamaged
+            appLock.state == AppLockState.ON && (!opened || appLock.isLocked) -> {
+                opened = false
+                AppLockAsking()
             }
+            else -> settingsOf(status, appLock.state, crypto.appLock.canTurnOn())
         }
     }
 
@@ -217,7 +225,7 @@ class AppLockViewModel internal constructor(
                             if (!counted && screen.value == AppLockLoading) screen.value = AppLockAsking()
                         }
                     }
-                    if (counts) screen.value = settingsOf(crypto.status(), crypto.appLock.canTurnOn())
+                    if (counts) screen.value = keysNow()
                 }
             }
             PromptOutcome.GONE -> {
@@ -270,10 +278,10 @@ class AppLockViewModel internal constructor(
         screen.value = settings.copy(notificationText = on)
     }
 
-    private fun settingsOf(status: KeyStatus, canTurnOn: Boolean) = AppLockSettingsScreen(
-        state = status.appLock,
+    private fun settingsOf(status: KeyStatus, state: AppLockState, canTurnOn: Boolean) = AppLockSettingsScreen(
+        state = state,
         cannotTurnOn = when {
-            status.appLock != AppLockState.OFF || canTurnOn -> null
+            state != AppLockState.OFF || canTurnOn -> null
             !status.hasScreenLock -> CannotTurnOn.NO_SCREEN_LOCK
             status.setupIsUnfinished -> CannotTurnOn.SETUP_UNFINISHED
             !status.hasDerivedKeys -> CannotTurnOn.NO_RECOVERY_KEY

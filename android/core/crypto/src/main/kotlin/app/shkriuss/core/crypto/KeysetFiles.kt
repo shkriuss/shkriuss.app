@@ -2,6 +2,7 @@ package app.shkriuss.core.crypto
 
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -12,7 +13,7 @@ import java.nio.file.StandardOpenOption
  * [KeysetFiles]. Tests wrap it to stop in the middle of a change.
  */
 internal interface KeysetStore {
-    /** The stored blob of [name], or null if there is none. */
+    /** The stored blob of [name], or null if there is none, or if it cannot be read now. */
     fun read(name: KeysetName): ByteArray?
 
     /**
@@ -33,6 +34,9 @@ internal interface KeysetStore {
      * damaged keyset is written over or given up. The stored blob stays
      * where it is. A set-aside file is never written over, and a blob
      * whose exact bytes are set aside already is not copied again.
+     * Throws [BlobException] if the file may be there but cannot be read
+     * now, or if no copy can be made or compared now: then the caller must
+     * not write over it.
      */
     fun setAside(name: KeysetName)
 
@@ -54,14 +58,23 @@ internal interface KeysetStore {
  * written over or given up, as `<name>-<n>`, and kept there. It is a
  * folder of its own, next to [folder], because [tidy] counts any file in
  * [folder] that it does not know as "could not read every header".
+ *
+ * [readFile] reads the bytes of one file. Tests give one that fails, as
+ * storage can when a file cannot be opened or a read stops part way.
  */
 internal class KeysetFiles(
     private val folder: File,
     private val setAsideFolder: File = File(folder.path + SET_ASIDE_SUFFIX),
+    private val readFile: (File) -> ByteArray = File::readBytes,
 ) : KeysetStore {
     override fun read(name: KeysetName): ByteArray? {
         val file = File(folder, name.text)
-        return if (file.isFile) file.readBytes() else null
+        // A file that cannot be opened or read now is one Android cannot look at: null, and isMissing stays false.
+        return try {
+            if (file.isFile) readFile(file) else null
+        } catch (_: IOException) {
+            null
+        }
     }
 
     // notExists is false both for a file that is there and for one whose details cannot be read.
@@ -101,12 +114,22 @@ internal class KeysetFiles(
      * free number without replacing anything, and flushes the folder.
      */
     override fun setAside(name: KeysetName) {
-        val blob = read(name) ?: return
+        // Rule 2: damaged bytes are kept. A file that cannot be read now stops the caller before it writes over it.
+        val blob = read(name) ?: if (isMissing(name)) return else throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+        try {
+            copyAside(name, blob)
+        } catch (_: IOException) {
+            // No copy is sure: the caller stops before it writes over or removes the damaged file.
+            throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+        }
+    }
+
+    private fun copyAside(name: KeysetName, blob: ByteArray) {
         setAsideFolder.mkdirs()
         val numbered = setAsideFolder.listFiles().orEmpty()
             .filter { it.isFile && it.name.startsWith("${name.text}-") }
             .mapNotNull { file -> file.name.removePrefix("${name.text}-").toIntOrNull()?.let { it to file } }
-        if (numbered.any { (_, file) -> file.readBytes().contentEquals(blob) }) return
+        if (numbered.any { (_, file) -> readFile(file).contentEquals(blob) }) return
         val number = (numbered.maxOfOrNull { it.first } ?: 0) + 1
         val temporary = File(setAsideFolder, "${name.text}-$number$TEMPORARY")
         FileOutputStream(temporary).use { output ->

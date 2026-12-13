@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.shkriuss.core.crypto.AppLockRead
 import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.crypto.ShkCrypto
 import java.util.concurrent.Executor
@@ -172,8 +173,9 @@ class AppLockWatcher(
      * thread may call it; `core/notify` calls it on its worker thread.
      */
     fun hidesNotificationText(): Boolean = try {
-        val appLock = crypto.appLock
-        !appLock.isStateCertain() || (appLock.state() == AppLockState.ON && !settings.notificationText)
+        // One read decides: a read that fails between two would make the state look certainly off.
+        val appLock = crypto.appLock.read()
+        !appLock.isCertain || (appLock.state == AppLockState.ON && !settings.notificationText)
     } catch (_: Exception) {
         true
     }
@@ -186,7 +188,8 @@ class AppLockWatcher(
         val asked = generation
         background.execute {
             val read = try {
-                Read(crypto.appLock.state(), crypto.appLock.isLocked(), crypto.appLock.isStateCertain(), crypto.appLockMayBeOnUnseen())
+                val appLock = crypto.appLock.read()
+                Read(appLock.state, appLock.isLocked, appLock.isCertain, crypto.appLockMayBeOnUnseen(appLock))
             } catch (_: Exception) {
                 null
             }
@@ -451,16 +454,16 @@ internal interface WordsScreen : ShieldedScreen
  * (`AppLock.isStateCertain`). It can be on only while the phone has a
  * screen lock: removing it deletes the Lock key. Without one, the gate
  * has nothing to wait for, and no prompt could open it. The watcher and
- * the app lock screen ask it.
+ * the app lock screen ask it, with the [read] their decision comes from.
  */
-internal fun ShkCrypto.appLockMayBeOnUnseen(): Boolean = !appLock.isStateCertain() && status().hasScreenLock
+internal fun ShkCrypto.appLockMayBeOnUnseen(read: AppLockRead = appLock.read()): Boolean = !read.isCertain && hasScreenLock()
 
 /**
  * True if the app lock is on, was reset, or may be on ([appLockMayBeOnUnseen]).
  * The words and the handover ask it before they store keys: storing repairs a
  * damaged key file, and the app lock is off afterwards ([appLockIsSurelyOff]).
  */
-internal fun ShkCrypto.appLockMayBeOn(): Boolean = appLock.state() != AppLockState.OFF || appLockMayBeOnUnseen()
+internal fun ShkCrypto.appLockMayBeOn(): Boolean = appLock.read().let { it.state != AppLockState.OFF || appLockMayBeOnUnseen(it) }
 
 /** True if the app lock is off, and its key file says so. */
-internal fun ShkCrypto.appLockIsSurelyOff(): Boolean = appLock.state() == AppLockState.OFF && appLock.isStateCertain()
+internal fun ShkCrypto.appLockIsSurelyOff(): Boolean = appLock.read().let { it.state == AppLockState.OFF && it.isCertain }

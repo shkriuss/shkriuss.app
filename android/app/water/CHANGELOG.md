@@ -7,6 +7,15 @@ get reminders during the hours you choose. Its specification is
 
 ## Unreleased
 
+- If Android cannot read one of Water's key files for a moment, Water
+  now waits until it can. The security screen says that the keys could
+  not be read now. It no longer offers **I do not have those words**,
+  which starts the setup over with a new recovery key, and turning on
+  the app lock stops before it changes anything. Before, starting over
+  could replace keys that were still there, so earlier backups no longer
+  opened, and turning on the app lock could delete the key of the file
+  it could not read. A read of a key file that fails part way is now
+  treated the same way. Before, it closed Water.
 - A backup or a synced change with a record whose ID is not of the form
   Water makes is now refused, as any record Water cannot read. Before,
   such a record was taken.

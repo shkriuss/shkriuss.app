@@ -2,10 +2,12 @@ package app.shkriuss.core.crypto
 
 import app.shkriuss.core.crypto.fixtures.SoftwareHardwareKeys
 import java.io.File
+import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -191,6 +193,71 @@ class HardwareKeyRulesTest {
 
         assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { KeySetup(vault).storeDerivedKeys(recoveryKey) })
         assertEquals("no file was written", emptyList<String>(), folder.list()!!.toList())
+    }
+
+    @Test
+    fun rule7AKeyIsNotDeletedWhileAKeysetFileThatAndroidCannotLookAtMayNameIt() {
+        val app = appWithKeys()
+        app.hardware.put(background(5), ByteArray(32))
+
+        // The record file is there, but Android cannot read its details now: a read finds nothing.
+        app.unreadable = setOf(KeysetName.RECORD)
+        app.open(start = false)
+        app.vault.deleteIfUnnamed(background(1))
+        app.vault.deleteIfUnnamed(background(5))
+        assertTrue("the key the record file names", "shk.background.1" in app.hardware.existing())
+        assertTrue("any key: the file may name it", "shk.background.5" in app.hardware.existing())
+
+        app.unreadable = emptySet()
+        app.open(start = false)
+        app.vault.deleteIfUnnamed(background(1))
+        app.vault.deleteIfUnnamed(background(5))
+        assertTrue("a key that a file names stays", "shk.background.1" in app.hardware.existing())
+        assertFalse("with every file read, a key that no file names goes", "shk.background.5" in app.hardware.existing())
+        assertNotNull(app.open().records.seal(recordId, ByteArray(1)))
+    }
+
+    @Test
+    fun rule7AKeyIsNotDeletedWhenOneReadOfAFileThatNamesItFails() {
+        val app = appWithKeys()
+        app.open(start = false)
+        // Each file is judged from one read: a read that failed, and a second one that worked, must not hide a name.
+        for (n in 1..3) {
+            app.failOnlyRead(KeysetName.RECORD, n)
+            app.vault.deleteIfUnnamed(background(1))
+            assertTrue("read $n: the key the record file names stays", "shk.background.1" in app.hardware.existing())
+        }
+        app.readFails = null
+        assertNotNull(app.open().records.seal(recordId, ByteArray(1)))
+    }
+
+    @Test
+    fun rule4NoKeyIsMadeWhileAFileThatMayNameItsNumberCannotBeRead() {
+        val app = appWithKeys()
+        // The record file names Background key 1. The key is gone, so only the file holds its number.
+        app.hardware.lose(background(1))
+        app.open(start = false)
+
+        app.readFails = { it == KeysetName.RECORD }
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { app.vault.newKey(HardwareKeyKind.BACKGROUND) })
+        assertFalse("number 1 does not come back while a file may name it", "shk.background.1" in app.hardware.existing())
+
+        app.readFails = null
+        assertEquals(background(2), app.vault.newKey(HardwareKeyKind.BACKGROUND))
+    }
+
+    @Test
+    fun aKeysetFileWhoseReadFailsCountsAsOneThatAndroidCannotLookAt() {
+        val app = appWithKeys()
+        val failing = KeysetFiles(app.folder, readFile = { throw IOException("The read stopped part way") })
+        assertNull(failing.read(KeysetName.RECORD))
+        assertFalse("it may be there", failing.isMissing(KeysetName.RECORD))
+
+        val vault = KeyVault(TestKeys.water, failing, app.hardware)
+        assertEquals(Stored.NotUsableNow, vault.look(KeysetName.RECORD))
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { ShkCrypto(vault).records.seal(recordId, ByteArray(1)) })
+        assertEquals("the status cannot tell whether the app has its keys", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { ShkCrypto(vault).status() })
+        assertNotNull("and the files are as they were", app.open().records.seal(recordId, ByteArray(1)))
     }
 
     @Test

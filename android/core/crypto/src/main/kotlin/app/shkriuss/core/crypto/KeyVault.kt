@@ -99,6 +99,16 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     /** True only if Android says for certain that no file of [name] is there. */
     fun isMissing(name: KeysetName): Boolean = store.isMissing(name)
 
+    /**
+     * The stored bytes of [name] from one read, or null if Android says
+     * for certain that there is no file. Throws [BlobException] if the
+     * file may be there but Android cannot read it now. A decision that a
+     * second read could turn the other way reads through this: a read
+     * that failed must not make a file look missing.
+     */
+    fun blobIfReadable(name: KeysetName): ByteArray? =
+        store.read(name) ?: if (store.isMissing(name)) null else throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+
     /** The stored bytes of [name], or null. */
     fun storedBlob(name: KeysetName): ByteArray? = store.read(name)
 
@@ -113,6 +123,19 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         namedKey(name)
     } catch (_: BlobException) {
         null
+    }
+
+    /**
+     * As [namedKeyOrNull], from one read through [blobIfReadable]: throws
+     * [BlobException] if the file may be there but Android cannot read it
+     * now, because then it may name any key.
+     */
+    fun namedKeyIfReadable(name: KeysetName): HardwareKeyRef? = blobIfReadable(name)?.let { blob ->
+        try {
+            WrappedKeyset.keyOf(blob, name)
+        } catch (_: BlobException) {
+            null
+        }
     }
 
     /** Reads the stored keyset [name] as far as that is possible without a prompt. */
@@ -241,11 +264,14 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * is made: if a key is there, the next number is taken, and if the
      * Keystore cannot say, this stops and makes nothing. The number of a
      * key that was invalidated and then deleted can come back: the new
-     * key under it is not invalidated.
+     * key under it is not invalidated. A keyset file that Android cannot
+     * read now may name any number, so then this throws [BlobException]
+     * and makes nothing (rule 4 of "Rules for making, replacing and
+     * losing a hardware key").
      */
     fun newKey(kind: HardwareKeyKind): HardwareKeyRef {
         val listed = hardware.aliases().mapNotNull { HardwareKeyRef.ofAlias(it) }
-        val named = KeysetName.entries.mapNotNull { namedKeyOrNull(it) }
+        val named = KeysetName.entries.mapNotNull { namedKeyIfReadable(it) }
         var number = (listed + named).filter { it.kind == kind }.maxOfOrNull { it.number }?.plus(1) ?: 1
         while (hardware.exists(HardwareKeyRef(kind, number))) number++
         val key = HardwareKeyRef(kind, number)
@@ -265,9 +291,21 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         return if (newest != null && hardware.exists(newest)) newest else newKey(kind)
     }
 
-    /** Deletes [key] if no keyset file names it. A failure is left for the next start. */
+    /**
+     * Deletes [key] if no keyset file names it. Each file is judged from
+     * one read. A keyset file that Android cannot read now may be there
+     * and name it, so then nothing is deleted (rule 7 of "Rules for
+     * making, replacing and losing a hardware key" in crypto-design.md).
+     * A failure, and a key kept for that reason, is left for the next
+     * start.
+     */
     fun deleteIfUnnamed(key: HardwareKeyRef) {
-        if (KeysetName.entries.any { namedKeyOrNull(it) == key }) return
+        val named = try {
+            KeysetName.entries.any { namedKeyIfReadable(it) == key }
+        } catch (_: BlobException) {
+            true
+        }
+        if (named) return
         try {
             hardware.delete(key)
         } catch (_: HardwareKeyFailure) {
@@ -367,7 +405,8 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         is Stored.Open -> stored.keyset
         is Stored.Damaged -> throw BlobException(BlobAnswer.DAMAGED_OR_CHANGED)
         is Stored.Missing -> {
-            if (!create || isStored(KeysetName.RECORD)) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+            // A random file-key only in an app that Android says for certain has no record yet.
+            if (!create || !isMissing(KeysetName.RECORD)) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
             KeysetCodec.newRandom(KeysetType.SEALING).also {
                 wrapAndStore(KeysetName.FILE_KEY, it, keyFor(HardwareKeyKind.UNLOCKED))
             }
@@ -422,13 +461,18 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
             // The keyset stays in memory. The next use tries again.
         } catch (_: CannotMakeHardwareKeyException) {
             // The same.
+        } catch (_: BlobException) {
+            // The same: a keyset file that cannot be read now may name the number a new key would get.
         }
     }
 
     /**
      * True if file keys may leave the phone: the app has its
      * recovery-key-derived keys, and no file key is still sealed by a key
-     * that exists only on this phone.
+     * that exists only on this phone. A `file-key-old` that Android cannot
+     * look at now still counts: only Android's certain answer makes it
+     * missing (rule 3 of "Rules for making, replacing and losing a
+     * hardware key").
      */
-    fun mayShareFileKeys(): Boolean = isStored(KeysetName.RECORD) && !isStored(KeysetName.FILE_KEY_OLD)
+    fun mayShareFileKeys(): Boolean = isStored(KeysetName.RECORD) && isMissing(KeysetName.FILE_KEY_OLD)
 }

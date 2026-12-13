@@ -549,6 +549,15 @@ class AppLockWatcherTest {
     }
 
     @Test
+    fun aRecordFileThatCannotBeReadDoesNotLockAnAppWhoseAppLockCannotBeOn() {
+        turnOn()
+        app.keys.screenLock = false
+        // The status of the keys refuses while the record file cannot be read. The screen lock is read without it.
+        app.keys.keysetReadFails = { name -> name == "record" }
+        assertStartsOpen()
+    }
+
+    @Test
     fun aKeyFileThatCannotBeReadOnAPhoneWithoutAScreenLockLeavesTheGateOpen() {
         turnOn()
         app.keys.screenLock = false
@@ -660,6 +669,27 @@ class AppLockWatcherTest {
         }
         watcher.refresh()
         assertEquals("a read that works again hides nothing more", before + 1, app.textHidden)
+    }
+
+    @Test
+    fun aReadOfTheKeyFileThatFailsInTheMiddleOfADecisionNeitherShowsTheTextNorSaysTheAppLockWentOff() {
+        turnOn()
+        leave(screen())
+        assertLocked()
+        watcher.showsNotificationText = false
+        for (failing in 1..12) {
+            // Only read number [failing] of the file-key file fails, as storage can for a moment.
+            var reads = 0
+            app.keys.keysetReadFails = { name -> name == "file-key" && ++reads == failing }
+            assertTrue("read $failing", watcher.hidesNotificationText())
+            reads = 0
+            watcher.refresh()
+            assertNull("read $failing", watcher.notice)
+            assertEquals("read $failing", AppGate.LOCKED, watcher.gate.value)
+
+            app.keys.keysetReadFails = null
+            watcher.refresh()
+        }
     }
 
     @Test

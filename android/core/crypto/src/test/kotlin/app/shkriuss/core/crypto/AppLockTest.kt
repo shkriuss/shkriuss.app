@@ -2,6 +2,7 @@ package app.shkriuss.core.crypto
 
 import app.shkriuss.core.crypto.fixtures.SoftwareHardwareKeys
 import java.io.File
+import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -248,6 +249,27 @@ class AppLockTest {
     }
 
     @Test
+    fun oneReadOfTheFileKeyFileGivesTheStateAndWhetherItIsCertain() {
+        val fixture = appWithKeys()
+        val app = fixture.app
+        app.open().appLock.beginTurnOn(WordsProof(recoveryKey.keyId)).finish()
+        val read = app.open().appLock.read()
+        assertEquals(AppLockState.ON, read.state)
+        assertTrue(read.isCertain)
+        assertTrue("a new run has no file keys in memory", read.isLocked)
+
+        // A read of the file that fails, as storage can, says nothing for certain.
+        val failing = KeysetFiles(app.folder, readFile = { file ->
+            if (file.name == "file-key") throw IOException("The read stopped part way")
+            file.readBytes()
+        })
+        val unread = ShkCrypto(KeyVault(TestKeys.water, failing, app.hardware)).appLock.read()
+        assertEquals("no Lock key can be named, so the state reads as off", AppLockState.OFF, unread.state)
+        assertFalse("but it is not certain", unread.isCertain)
+        assertFalse(unread.isLocked)
+    }
+
+    @Test
     fun aLockKeyThatAndroidCallsPermanentlyInvalidatedWhenThePromptFinishesResetsTheAppLock() {
         val fixture = appWithKeys()
         val app = fixture.app
@@ -281,6 +303,82 @@ class AppLockTest {
 
         assertEquals(HardwareKeyRef(HardwareKeyKind.LOCK, 1), app.keyOf(KeysetName.FILE_KEY))
         assertEquals("the new key is not taken for the one that was invalidated", AppLockState.ON, crypto.appLock.state())
+    }
+
+    @Test
+    fun aKeysetFileThatAndroidCannotLookAtStopsTheTurnOnBeforeAnyChange() {
+        val fixture = appWithKeys()
+        val app = fixture.app
+        val before = app.snapshot()
+
+        // The backup file is there, but Android cannot read its details now: it could not move off the old key.
+        app.unreadable = setOf(KeysetName.BACKUP)
+        val crypto = app.open()
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.appLock.beginTurnOn(WordsProof(recoveryKey.keyId)) })
+        assertEquals("nothing is written", emptyList<String>(), app.store.changes)
+        assertEquals(before, app.snapshot())
+        assertEquals("no key is made or deleted", setOf("shk.background.1", "shk.unlocked.1"), app.hardware.existing())
+        assertEquals(AppLockState.OFF, crypto.appLock.state())
+
+        // Once Android can read it again, the app lock turns on as ever, and the backup keyset moves.
+        app.unreadable = emptySet()
+        val later = app.open()
+        later.appLock.beginTurnOn(WordsProof(recoveryKey.keyId)).finish()
+        assertEquals(AppLockState.ON, later.appLock.state())
+        assertEquals(HardwareKeyRef(HardwareKeyKind.UNLOCKED, 2), app.keyOf(KeysetName.BACKUP))
+        assertFilesOpen(later, fixture)
+        assertRecordsWork(later, fixture)
+    }
+
+    @Test
+    fun aTurnOnLeavesNoKeysetOnTheOldKeyWhenOneReadOfAKeysetFails() {
+        for (n in 1..6) {
+            val fixture = appWithKeys()
+            val app = fixture.app
+            val crypto = app.open()
+
+            // Only the nth read of backup from here on fails, as a read of storage can.
+            app.failOnlyRead(KeysetName.BACKUP, n)
+            try {
+                crypto.appLock.beginTurnOn(WordsProof(recoveryKey.keyId)).finish()
+            } catch (refused: BlobException) {
+                // A refusal leaves what a stop at that step leaves: the app lock is off, and turning it on again works.
+                assertEquals("read $n", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, refused.answer)
+                assertEquals(AppLockState.OFF, crypto.appLock.state())
+                app.readFails = null
+                app.open().appLock.beginTurnOn(WordsProof(recoveryKey.keyId)).finish()
+            }
+            assertEquals(HardwareKeyKind.LOCK, app.keyOf(KeysetName.FILE_KEY)?.kind)
+            assertEquals("read $n: backup moved off the old key", HardwareKeyRef(HardwareKeyKind.UNLOCKED, 2), app.keyOf(KeysetName.BACKUP))
+
+            // The old key goes at once, or, if a read failed then, at the next start.
+            app.readFails = null
+            val later = app.open()
+            assertFalse("read $n: the old key is deleted", "shk.unlocked.1" in app.hardware.existing())
+            assertRecordsWork(later, fixture)
+        }
+    }
+
+    @Test
+    fun aGoneLockKeyWhileAKeysetFileCannotBeReadKeepsTheFilesOpenAndMakesNoKey() {
+        val fixture = appWithKeys()
+        val app = fixture.app
+        val crypto = app.open()
+        crypto.appLock.beginTurnOn(WordsProof(recoveryKey.keyId)).finish()
+        app.hardware.lose(app.keyOf(KeysetName.FILE_KEY)!!)
+        val keysBefore = app.hardware.existing()
+
+        // backup names the Unlocked key that file-key would move to, but Android cannot read it now.
+        app.readFails = { it == KeysetName.BACKUP }
+        assertEquals(AppLockState.RESET, crypto.appLock.state())
+        assertEquals("no key is made", keysBefore, app.hardware.existing())
+        assertFilesOpen(crypto, fixture)
+
+        // Once it can be read, file-key moves to that key, and the app lock is off.
+        app.readFails = null
+        assertEquals(AppLockState.OFF, crypto.appLock.state())
+        assertEquals(app.keyOf(KeysetName.BACKUP), app.keyOf(KeysetName.FILE_KEY))
+        assertFilesOpen(app.open(), fixture)
     }
 
     @Test

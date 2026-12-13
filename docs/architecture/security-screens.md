@@ -560,8 +560,10 @@ class WaterActivity : ComponentActivity() {
    of an app that locked meanwhile.
 9. If the first bytes of the `file-key` keyset file cannot be read, no
    Lock key can be named, so nobody can tell whether the app lock is on
-   (`AppLock.isStateCertain`). If the phone has a screen lock, it may be
-   on, and the watcher counts it as on:
+   (`AppLock.isStateCertain`). The state and whether it is certain come
+   from one read of the file (`AppLock.read`): a read that fails
+   between two would make it look certainly off. If the phone has a
+   screen lock, it may be on, and the watcher counts it as on:
    - the gate is `LOCKED`, and a read of the keys never opens it;
    - the lock screen says that a key file is damaged and the app cannot
      tell whether its app lock is on, with "Unlock" and a button to the

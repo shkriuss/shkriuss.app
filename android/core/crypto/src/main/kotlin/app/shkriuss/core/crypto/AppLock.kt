@@ -18,6 +18,13 @@ enum class AppLockState {
 }
 
 /**
+ * What one read of the `file-key` keyset file says of the app lock
+ * ([AppLock.read]): [state] as [AppLock.state], [isLocked] as
+ * [AppLock.isLocked] and [isCertain] as [AppLock.isStateCertain].
+ */
+class AppLockRead internal constructor(val state: AppLockState, val isLocked: Boolean, val isCertain: Boolean)
+
+/**
  * The optional app lock, as far as keys go ("The app lock" in
  * crypto-design.md). With it on, the `file-key` keyset is wrapped by a
  * Lock key that needs the system prompt: one prompt, one operation, one
@@ -25,15 +32,7 @@ enum class AppLockState {
  */
 class AppLock internal constructor(private val vault: KeyVault) {
     /** The state of the app lock. */
-    fun state(): AppLockState = vault.locked {
-        vault.keepFilesIfLockKeyIsGone()
-        val key = vault.namedKeyOrNull(KeysetName.FILE_KEY)
-        when {
-            key?.kind != HardwareKeyKind.LOCK -> AppLockState.OFF
-            vault.isGone(key) -> AppLockState.RESET
-            else -> AppLockState.ON
-        }
-    }
+    fun state(): AppLockState = read().state
 
     /**
      * False if the `file-key` keyset file is there but its first bytes
@@ -43,19 +42,42 @@ class AppLock internal constructor(private val vault: KeyVault) {
      * then ("If the state cannot be read, the text is hidden" in
      * crypto-design.md).
      */
-    fun isStateCertain(): Boolean = vault.locked {
-        if (vault.isStored(KeysetName.FILE_KEY)) {
-            vault.namedKeyOrNull(KeysetName.FILE_KEY) != null
-        } else {
-            vault.isMissing(KeysetName.FILE_KEY)
-        }
-    }
+    fun isStateCertain(): Boolean = read().isCertain
 
     /**
      * True if the app lock is on and the app is locked: the file keys are
      * not in memory, and the next use of a file needs [beginUnlock].
      */
-    fun isLocked(): Boolean = vault.locked { state() == AppLockState.ON && vault.fileKeyInMemory() == null }
+    fun isLocked(): Boolean = read().isLocked
+
+    /**
+     * [state], [isLocked] and [isStateCertain] from one read of the
+     * `file-key` file. Each of those reads the file again, and a read that
+     * fails between two of them could make a state that is not certain
+     * look certainly off. A decision that needs more than one of them
+     * takes them from here.
+     */
+    fun read(): AppLockRead = vault.locked {
+        vault.keepFilesIfLockKeyIsGone()
+        val blob = vault.storedBlob(KeysetName.FILE_KEY)
+        val key = blob?.let {
+            try {
+                WrappedKeyset.keyOf(it, KeysetName.FILE_KEY)
+            } catch (_: BlobException) {
+                null
+            }
+        }
+        val state = when {
+            key?.kind != HardwareKeyKind.LOCK -> AppLockState.OFF
+            vault.isGone(key) -> AppLockState.RESET
+            else -> AppLockState.ON
+        }
+        AppLockRead(
+            state = state,
+            isLocked = state == AppLockState.ON && vault.fileKeyInMemory() == null,
+            isCertain = if (blob != null) key != null else vault.isMissing(KeysetName.FILE_KEY),
+        )
+    }
 
     /**
      * True if the app lock can be turned on: it is off, the phone has a
@@ -121,9 +143,14 @@ class AppLock internal constructor(private val vault: KeyVault) {
         )
     }
 
-    /** Moves every keyset but `file-key` from [oldKey] to a new key of the same kind. */
+    /**
+     * Moves every keyset but `file-key` from [oldKey] to a new key of the
+     * same kind. Each file is judged from one read. A keyset file that
+     * Android cannot read now may be one of them and could not move, so
+     * then nothing moves.
+     */
     private fun moveOtherKeysetsOff(oldKey: HardwareKeyRef) {
-        val names = KeysetName.entries.filter { it != KeysetName.FILE_KEY && vault.namedKeyOrNull(it) == oldKey }
+        val names = KeysetName.entries.filter { it != KeysetName.FILE_KEY && vault.namedKeyIfReadable(it) == oldKey }
         if (names.isEmpty()) return
         val opened = names.map { name ->
             name to (vault.look(name) as? Stored.Open ?: throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW))
