@@ -4,6 +4,7 @@ import java.math.BigInteger
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -37,9 +38,18 @@ class BudgetSummariesTest {
 
     @Test
     fun totalsAreExactPast64Bits() {
-        val many = (1..20).map { entry(it, Kind.SPENDING, gel(BudgetLimits.MOST_AMOUNT_MINOR)) }
-        val card = BudgetSummaries.cards(month(*many.toTypedArray())).single()
-        assertEquals(BigInteger.valueOf(BudgetLimits.MOST_AMOUNT_MINOR).multiply(BigInteger.valueOf(20)), card.spent)
+        // Just enough entries of the largest amount to pass 64 bits: one entry, which the list gives again at each place.
+        val count = 9_223_373
+        val largest = entry(1, Kind.SPENDING, gel(BudgetLimits.MOST_AMOUNT_MINOR))
+        val many = object : AbstractList<Entry>() {
+            override val size = count
+
+            override fun get(index: Int): Entry = largest
+        }
+        val total = BigInteger.valueOf(BudgetLimits.MOST_AMOUNT_MINOR).multiply(BigInteger.valueOf(count.toLong()))
+        assertTrue("Past 64 bits", total > BigInteger.valueOf(Long.MAX_VALUE))
+        val card = BudgetSummaries.cards(MonthRecords(DECEMBER, emptyList(), emptyList(), many, "GEL")).single()
+        assertEquals(total, card.spent)
     }
 
     @Test

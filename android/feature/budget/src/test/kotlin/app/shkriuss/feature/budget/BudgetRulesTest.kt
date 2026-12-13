@@ -138,6 +138,7 @@ class BudgetRulesTest {
         assertEquals(decemberLater, BudgetRules.limitThatCounts(listOf(december, decemberLater), 683))
         val decemberLargerId = december.copy(id = ID_3)
         assertEquals(decemberLargerId, BudgetRules.limitThatCounts(listOf(decemberLargerId, december), 683))
+        assertEquals("In either order", decemberLargerId, BudgetRules.limitThatCounts(listOf(december, decemberLargerId), 683))
     }
 
     private fun category(name: String, kind: Int) = CategoryEntity(RECORD, 1, name, kind)
