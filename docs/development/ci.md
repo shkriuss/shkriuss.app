@@ -627,7 +627,7 @@ Two jobs:
 
 | Job | Token | What it does |
 |---|---|---|
-| List | `contents: read` | Runs the tests of the snapshot script. Runs `./gradlew :app:<app>:dependencies --configuration releaseRuntimeClasspath` for every app in `android/app/`, with dependency verification on and no caches. A failed Gradle run is tried again, three tries in all, 30 seconds apart, because Maven Central sometimes refuses a download. Turns the reports into one snapshot with `tools/dependency-graph/snapshot.py`, and uploads it with its SHA-256. |
+| List | `contents: read` | Runs the tests of the snapshot script. Runs `./gradlew :app:<app>:dependencies --configuration releaseRuntimeClasspath` for every app in `android/app/`, with dependency verification on and no caches. A failed Gradle run is tried again, three tries in all, 2 minutes after the first and 5 minutes after the second, because Maven Central sometimes refuses a download or answers "not found" for a few minutes. Turns the reports into one snapshot with `tools/dependency-graph/snapshot.py`, and uploads it with its SHA-256. |
 | Submit | `contents: write`, only to send | Checks out nothing and runs no code of the build. Checks the snapshot's SHA-256 and form, then sends it to GitHub's dependency submission API with `gh`. Its summary shows GitHub's answer and links to the alerts. |
 
 What the snapshot holds: every library on each app's release runtime
