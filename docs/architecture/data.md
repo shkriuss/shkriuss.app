@@ -152,13 +152,15 @@ the table's DAO, a `Clock` and an `IdSource` through its constructor.
    `updatedAt` if that is later. It stops at the last time a record can
    hold ([Record fields](#record-fields)), and it never moves back. One
    write takes another record's time instead of now: see point 12.
-   Two records written in one transaction can be tied in time: `update`
-   and `restore` can be given a time that `updatedAt` must not be
-   before, `notBefore`, and `create` with a reserved ID and `restore` the
-   exact time to write, `at`, which is the other record's time and never
-   the clock's. A restore with `at` must still move `updatedAt` forward.
-   Notes writes a note first, then its file with the note's time, so that
-   the note is never the older of the two
+   Two records written in one transaction can be tied in time: `update`,
+   `markDeleted` and `restore` can be given a time that `updatedAt` must
+   not be before, `notBefore`, and `create` with a reserved ID,
+   `markDeleted` and `restore` the exact time to write, `at`, which is the
+   other record's time and never the clock's. A delete or a restore with
+   `at` must still move `updatedAt` forward. Notes writes a note first,
+   then its files with the note's time, when a file is added or comes
+   back and when a note is deleted, so that the note is never the older
+   of the two
    ([ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
 9. `takeFromBackup(record)` takes one record of a backup, and
    `takeFromSync(record, tie)` one record that came through sync. They

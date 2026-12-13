@@ -470,6 +470,12 @@ phone's time zone and format.
    (`fileKeyMoveIsPending()`), it moves the keys: at every start, when it
    comes back from a screen of `core/security`, when an **Undo** ends,
    pressed or not, and before it goes on after the first-need dialog.
+   It moves them only while Notes is on the screen and its gate is open,
+   as an add does. Otherwise the move does not start, or it stops before
+   the next file, and it goes on by itself once Notes is on the screen
+   again
+   ([crypto-design.md](../../security/crypto-design.md#keys-in-memory),
+   point 5).
 3. For each file whose wrapped key is not sealed by the current key,
    deleted ones that are not wiped too, it seals the key again
    (`FileCrypto.sealAgain`) through the `RecordWriter` function for

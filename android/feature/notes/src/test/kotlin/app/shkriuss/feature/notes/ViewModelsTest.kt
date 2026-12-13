@@ -435,6 +435,25 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aCursorMoveFromTheTextShownBeforeAVersionFromSyncKeepsThatVersion() {
+        val id = phone.note("Trip", "Passport and tickets")
+        val note = open(id)
+        note.state.await { !it.loading }
+        val drawn = note.state.value.body.text
+
+        fromSync(id, "Trip", "Passport")
+        note.state.await { it.body.text == "Passport" }
+        // Before the field shows the new text, it sends a cursor move made on the text it still shows.
+        note.onBodyChange(TextEdit(drawn, 3), drawn)
+
+        assertEquals("Passport", note.state.value.body.text)
+        assertEquals("the cursor moves on the text the note holds", 3, note.state.value.body.start)
+        assertTrue("nothing to save: the version from sync is what is stored", runBlocking { note.saveNow() })
+        assertEquals("Passport", stored(id)?.body)
+        assertTrue("no save waits", pauses.isEmpty())
+    }
+
+    @Test
     fun anOpenNoteKeepsWhatIsTypedOverAVersionFromSyncAndItsSaveWins() {
         val id = phone.note("Trip", "Passport")
         val note = open(id)
@@ -1440,6 +1459,32 @@ class ViewModelsTest {
         held.runUntil { snackbars.current.value != null || wiped() }
         assertNull("No snackbar shows after the leave", snackbars.current.value)
         eventually { wiped() }
+    }
+
+    @Test
+    fun aRemoveThatWaitsForItsTurnGoesOnWhenTheScreenGoes() {
+        val id = phone.note("Trip", "Plan")
+        adds.add(id, listOf(TestPick("plan.pdf")))
+        adds.adding.await { it.isEmpty() }
+        val file = runBlocking { repository.filesOf(id).first() }.single()
+        val store = ViewModelStore()
+        val note = ViewModelProvider.create(store, viewModelFactory { initializer { open(id) } })[NoteViewModel::class]
+        note.state.await { !it.loading }
+        val release = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        // Other work holds the turn, so Remove waits for it.
+        val other = scope.launch { snackbars.inTurn { started.complete(Unit); release.await() } }
+        runBlocking { started.await() }
+
+        note.removeFile(file)
+        // The destination changes: its Undo ends, and the note's screen goes, as when OpenNoteViewModel clears it.
+        snackbars.endUndo()
+        store.clear()
+        release.complete(Unit)
+        runBlocking { other.join() }
+
+        eventually { runBlocking { phone.database.attachments().find(file.id) }?.let(NoteRules::isWiped) == true }
+        assertNull("No snackbar shows after the leave", snackbars.current.value)
     }
 
     @Test

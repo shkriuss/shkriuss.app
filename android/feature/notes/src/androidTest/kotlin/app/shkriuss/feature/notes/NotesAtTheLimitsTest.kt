@@ -214,7 +214,7 @@ class NotesAtTheLimitsTest {
             assertEquals(0L, sink.files)
         }
         timed(test, "the read of the move of the file keys") {
-            assertEquals("No key needs a new seal", 0, repository.filesToSealAgain(emptySet()) { false }.size)
+            assertEquals("No key needs a new seal", 0, checkNotNull(repository.filesToSealAgain(emptySet()) { false }).size)
         }
         timed(test, "the wipe of $SWEPT notes") {
             val writer = RecordWriter(database, database.notes(), clock, ids)

@@ -68,7 +68,7 @@ class NoteFilesTest {
             return action(openUndo)
         }
     }
-    private val keyMove by lazy { FileKeyMove(repository, crypto, fileKeys, undoTurns, Dispatchers.IO) }
+    private val keyMove by lazy { FileKeyMove(repository, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope) }
 
     @After
     fun close() {
@@ -474,7 +474,7 @@ class NoteFilesTest {
             override suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T = throw java.io.IOException("The disk is full")
         }
 
-        assertFalse(FileKeyMove(repository, crypto, fileKeys, failing, Dispatchers.IO).run())
+        assertFalse(FileKeyMove(repository, crypto, fileKeys, failing, Dispatchers.IO, canStart, scope).run())
 
         assertTrue(crypto.setup.fileKeyMoveIsPending())
         assertTrue("It goes on later", keyMove.run())
@@ -749,12 +749,12 @@ class NoteFilesTest {
         }
         val all = phone.database.attachments().every().map { it.record.id }
 
-        val found = repository.filesToSealAgain(emptySet()) { true }
+        val found = checkNotNull(repository.filesToSealAgain(emptySet()) { true })
 
         assertEquals("Each file once", 520, found.size)
         assertEquals(all.toSet(), found.toSet())
         val open = setOf(all[3], all[510])
-        assertEquals("The records of an open Undo are left alone", all.toSet() - open, repository.filesToSealAgain(open) { true }.toSet())
+        assertEquals("The records of an open Undo are left alone", all.toSet() - open, repository.filesToSealAgain(open) { true }?.toSet())
         assertEquals("A key that needs no new seal is not found", emptyList<String>(), repository.filesToSealAgain(emptySet()) { false })
     }
 
@@ -814,7 +814,7 @@ class NoteFilesTest {
             }
         }
 
-        assertFalse(FileKeyMove(repository, crypto, fileKeys, deleting, Dispatchers.IO).run())
+        assertFalse(FileKeyMove(repository, crypto, fileKeys, deleting, Dispatchers.IO, canStart, scope).run())
 
         assertTrue("The Undo still counts for both files", repository.undo(checkNotNull(deleting.undo)))
         assertEquals(setOf(first.id, second.id), shown(id).map { it.id }.toSet())
@@ -849,6 +849,63 @@ class NoteFilesTest {
         assertTrue(keyMove.run())
         assertFalse(crypto.setup.fileKeyMoveIsPending())
         assertEquals(FileState.READY, reader.stateOf(shown(id).single()))
+    }
+
+    @Test
+    fun aPendingMoveLoadsNoFileKeyWhileNotesIsAwayAndGoesOnByItselfOnceNotesIsBack() = runBlocking {
+        val id = phone.note()
+        add(id, TestPick("good.jpg"), TestPick("damaged.jpg"))
+        val damaged = shown(id).last()
+        val row = checkNotNull(phone.database.attachments().find(damaged.id))
+        RecordWriterForTests(phone).sealKey(damaged.id, row.wrappedKey.copyOf().also { it[60] = (it[60] + 1).toByte() })
+        crypto.getRecoveryKey()
+        assertFalse("A damaged key keeps the move pending", keyMove.run())
+
+        // Notes leaves the screen with the app lock off: the file keys are dropped. Then an Undo ends.
+        canStart.value = false
+        crypto.appLock.lock()
+        val read = CopyOnWriteArrayList<String>()
+        keys.keysetReadFails = { name ->
+            read += name
+            false
+        }
+        val askedBefore = asked
+        assertFalse(keyMove.run())
+        keys.keysetReadFails = null
+
+        assertEquals("No keyset of file keys is read", emptyList<String>(), read.filter { it.startsWith("file-key") })
+        assertEquals("No file is sealed again", askedBefore, asked)
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+
+        repository.wipe(checkNotNull(repository.removeFile(damaged.id)))
+        canStart.value = true
+        eventually { !crypto.setup.fileKeyMoveIsPending() }
+        assertEquals(FileState.READY, reader.stateOf(shown(id).single()))
+    }
+
+    @Test
+    fun aMoveStopsBeforeTheNextFileWhenNotesLeavesAndGoesOnOnceNotesIsBack() = runBlocking {
+        val id = phone.note()
+        add(id, TestPick("a.jpg"), TestPick("b.jpg"))
+        crypto.getRecoveryKey()
+        // Notes leaves the screen while the first file is sealed again.
+        val leaving = object : UndoTurns {
+            var turns = 0
+
+            override suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T {
+                turns++
+                return action(emptySet()).also { if (turns == 1) canStart.value = false }
+            }
+        }
+
+        assertFalse(FileKeyMove(repository, crypto, fileKeys, leaving, Dispatchers.IO, canStart, scope).run())
+
+        assertEquals("Only the first file", 1, leaving.turns)
+        assertEquals(1, files(id).count { !crypto.files.isSealedByCurrentKey(it.wrappedKey) })
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+        canStart.value = true
+        eventually { !crypto.setup.fileKeyMoveIsPending() }
+        assertEquals(2, leaving.turns)
     }
 
     @Test

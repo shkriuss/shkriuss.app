@@ -546,6 +546,38 @@ class NotesSyncContentTest {
     }
 
     @Test
+    fun aFileThatComesOnceTheWipeOfItsNoteIsWrittenGoesWhileTheWipeStillWaitsForTheStreams() = runBlocking<Unit> {
+        val phone = syncingPhone()
+        val tablet = syncingPhone()
+        val id = tablet.notes.note("Trip")
+        phone.takeOne(checkNotNull(tablet.notes.database.notes().find(id)).copy(changeNumber = 0))
+        val file = tablet.notes.add(id, picked("ticket.jpg", 1_000)).single().copy(changeNumber = 0)
+        phone.notes.clock.advanceBy(60_000)
+        val snackbars = phone.notes.services.snackbars
+        val deleted = checkNotNull(snackbars.offer(snackbars.leaveCount()) { phone.repository.deleteNote(id)?.let(NotesMessage::NoteDeleted) })
+
+        phone.repository.streams.lock()
+        val take = try {
+            snackbars.gone(deleted)
+            // The wipe is written; its end still waits for the streams.
+            eventually { runBlocking { phone.notes.database.notes().find(id) }?.let(NoteRules::isWiped) == true }
+            // The tidying after the page waits for the streams too.
+            async(Dispatchers.Default) { phone.takeOne(file) }.also {
+                eventually { runBlocking { phone.notes.database.attachments().find(file.record.id) }?.record?.deletedAt != null }
+            }
+        } finally {
+            phone.repository.streams.unlock()
+        }
+        assertEquals(SyncTake.TAKEN, take.await())
+
+        val deletedAt = checkNotNull(phone.notes.database.notes().find(id)).record.updatedAt
+        val there = checkNotNull(phone.notes.database.attachments().find(file.record.id))
+        assertEquals("no Undo can bring the note back: its file goes with its time", deletedAt, there.record.deletedAt)
+        assertEquals(deletedAt, there.record.updatedAt)
+        assertTrue(NoteRules.isWiped(there))
+    }
+
+    @Test
     fun aFilesStreamIsWantedOnlyWhileItsNoteIsHereAndNotDeleted() = runBlocking<Unit> {
         val tablet = syncingPhone()
         val id = tablet.notes.note("Trip")

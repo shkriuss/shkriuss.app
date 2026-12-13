@@ -152,6 +152,45 @@ class NotesRepositoryTest {
     }
 
     @Test
+    fun deletingANoteDeletesItAndItsFilesAtOneTimeThoughTheClockMovesBetweenTheWrites() = runBlocking {
+        // Forward between two reads, as a real clock goes; then back, as when the phone's time is set back.
+        for (step in listOf(2L, -60_000L)) {
+            val id = phone.note("Trip", "Passport")
+            val ticket = file(id)
+            // A restore or sync can bring a file whose time is later than its note's.
+            val later = phone.clock.nowMillis + 10_000
+            val passport = AttachmentEntity(RecordFields(repository.reserveFileId(), later, later, null), 0, id, "passport.pdf", "application/pdf", 10, key)
+            RecordWriter(phone.database, phone.database.attachments(), phone.clock, phone.ids).takeFromBackup(passport)
+            phone.clock.stepEachRead = step
+
+            checkNotNull(repository.deleteNote(id))
+
+            phone.clock.stepEachRead = 0
+            val note = checkNotNull(stored(id))
+            assertEquals("step $step: later than each file's last time", later + 1, note.record.deletedAt)
+            for (fileId in listOf(ticket, passport.record.id)) {
+                val file = checkNotNull(storedFile(fileId))
+                assertEquals("step $step: one time for the note and its files", note.record.deletedAt, file.record.deletedAt)
+                assertEquals(note.record.updatedAt, file.record.updatedAt)
+                assertTrue("step $step: the note is written first", note.changeNumber < file.changeNumber)
+            }
+        }
+    }
+
+    @Test
+    fun deletingANoteWhoseFileHoldsTheLastTimeARecordCanDeletesBothAtThatTime() = runBlocking {
+        val id = phone.note("Trip", "Passport")
+        val last = RecordTimes.LAST_MILLIS
+        val ticket = AttachmentEntity(RecordFields(repository.reserveFileId(), last, last, null), 0, id, "ticket.jpg", "image/jpeg", 10, key)
+        RecordWriter(phone.database, phone.database.attachments(), phone.clock, phone.ids).takeFromBackup(ticket)
+
+        checkNotNull(repository.deleteNote(id))
+
+        assertEquals(last, stored(id)?.record?.deletedAt)
+        assertEquals(last, storedFile(ticket.record.id)?.record?.deletedAt)
+    }
+
+    @Test
     fun undoBringsBackANoteWhoseFileHoldsTheLastTimeARecordCan() = runBlocking {
         val id = phone.note("Trip", "Passport")
         // A restore or sync can bring a file with the last time a record can hold.

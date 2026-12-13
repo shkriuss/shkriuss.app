@@ -103,8 +103,12 @@ class NotesServices(
     /** The one snackbar of Notes. When its Undo ends, the move of the file keys goes on. */
     val snackbars: NotesSnackbars = NotesSnackbars(repository, { keyMove.run() }, scope, work, isAdding = { adds.isAddingTo(it) })
 
-    /** The move of the file keys to the recovery key. Once it finished, the records of the files may go: a poke. */
-    val keyMove: FileKeyMove = FileKeyMove(repository, crypto, fileKeys, snackbars, work, moved = { sync.poke() })
+    /**
+     * The move of the file keys to the recovery key, only while Notes may
+     * use the file keys. Once it finished, the records of the files may go:
+     * a poke.
+     */
+    val keyMove: FileKeyMove = FileKeyMove(repository, crypto, fileKeys, snackbars, work, fileKeysUsable, scope, moved = { sync.poke() })
 
     /** The adds of files, one at a time, while Notes is on the screen and the gate is open. */
     val adds: FileAdds = FileAdds(

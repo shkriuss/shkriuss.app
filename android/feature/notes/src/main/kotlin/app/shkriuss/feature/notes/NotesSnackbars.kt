@@ -6,9 +6,12 @@ import app.shkriuss.core.crypto.ShkCrypto
 import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -410,16 +413,23 @@ class NotesSnackbars(
 
     /**
      * Wipes what is still deleted of [undo]. A wipe that fails is tried
-     * again at the next start, and nothing shows. Only then do its records
-     * stop counting as open.
+     * again at the next start, and nothing shows. Its records stop
+     * counting as open in the wipe's transaction, or when the wipe fails:
+     * not after the streams go, so that a file that sync brings for its
+     * note meanwhile is not left as it came (spec, "A file of a deleted
+     * note", point 4).
      */
     private suspend fun end(undo: Undo) {
+        var stopped = false
         try {
-            repository.wipe(undo)
+            repository.wipe(undo) {
+                stopEnding(undo)
+                stopped = true
+            }
         } catch (_: SQLException) {
             // The next start wipes it (spec, "A write fails").
         } finally {
-            stopEnding(undo)
+            if (!stopped) stopEnding(undo)
         }
         if (undo.action == Undo.Action.FILE_REMOVED) lookAgain(undo.note.id)
         afterUndo()
@@ -432,6 +442,12 @@ class NotesSnackbars(
  * file key move"). Notes runs it at every start, when it comes back from
  * a screen of `core/security`, when an Undo ends, pressed or not, and
  * before it goes on after the first-need dialog.
+ *
+ * It loads the file keys only while [fileKeysUsable] is true: while
+ * Notes is on the screen and its gate is open. Otherwise it does not
+ * start, or it stops before the next page of keys or the next file, and
+ * it goes on in [scope] once Notes may use the keys again
+ * (docs/security/crypto-design.md, "Keys in memory", point 5).
  *
  * For each file whose wrapped key is not sealed by the current key,
  * deleted ones that are not wiped too, it seals the key again, one record
@@ -453,14 +469,26 @@ class FileKeyMove(
     private val fileKeys: Mutex,
     private val undoTurns: UndoTurns,
     private val work: CoroutineContext,
+    private val fileKeysUsable: Flow<Boolean>,
+    scope: CoroutineScope,
     private val moved: () -> Unit = {},
 ) {
     private val moving = Mutex()
+
+    /** True while a move waits to go on, because Notes could not use the file keys when it was to load them. */
+    private val waits = MutableStateFlow(false)
+
+    init {
+        scope.launch(work) {
+            combine(fileKeysUsable, waits) { usable, waiting -> usable && waiting }.collect { goOn -> if (goOn) run() }
+        }
+    }
 
     /** Moves what it can. True if no move is pending after it. With [poke], the end of the move tells the Sync app. */
     suspend fun run(poke: Boolean = true): Boolean = withContext(work) {
         moving.withLock {
             finished = false
+            waits.value = false
             try {
                 move()
             } catch (_: BlobException) {
@@ -485,11 +513,14 @@ class FileKeyMove(
     private suspend fun move(): Boolean {
         val setup = crypto.setup
         if (!setup.fileKeyMoveIsPending()) return true
+        if (!mayLoadKeys()) return false
         if (!crypto.status().hasDerivedKeys) return false
         val files = crypto.files
         val needsNewSeal = { wrapped: ByteArray -> !files.isSealedByCurrentKey(wrapped) }
         var allSealed = true
-        repository.filesToSealAgain(emptySet(), needsNewSeal).forEach { id ->
+        val toSeal = repository.filesToSealAgain(emptySet(), ::mayLoadKeys, needsNewSeal) ?: return false
+        for (id in toSeal) {
+            if (!mayLoadKeys()) return false
             try {
                 // Asked again for each record, in the turn of the Undo: an Undo made meanwhile keeps its change numbers.
                 undoTurns.inTurn { openUndo -> if (id !in openUndo) repository.sealAgain(id, needsNewSeal, files::sealAgain) }
@@ -501,7 +532,8 @@ class FileKeyMove(
         if (!allSealed) return false
         return fileKeys.withLock {
             // No add runs now: each holds the lock from its key to its record. A key wrapped meanwhile is checked here.
-            if (repository.filesToSealAgain(emptySet(), needsNewSeal).isNotEmpty()) {
+            val left = repository.filesToSealAgain(emptySet(), ::mayLoadKeys, needsNewSeal)
+            if (left == null || left.isNotEmpty()) {
                 false
             } else {
                 // Water finishes the move at once, because it stores no files. Notes finishes it only here, once no
@@ -511,5 +543,12 @@ class FileKeyMove(
                 true
             }
         }
+    }
+
+    /** True if Notes may load the file keys now. If not, the move waits until it may. */
+    private suspend fun mayLoadKeys(): Boolean {
+        if (fileKeysUsable.first()) return true
+        waits.value = true
+        return false
     }
 }

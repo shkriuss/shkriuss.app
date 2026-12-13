@@ -7,6 +7,24 @@ again with search. Its specification is
 
 ## Unreleased
 
+- When sync brings a newer version of the note you have open, a tap
+  that only moves the cursor at that moment no longer brings back the
+  text from before. Before, Notes could save that text over the change
+  from the other phone.
+- If you tap **Remove** on a file and then go to Settings while the
+  remove waits for other work of Notes, the file is now removed, and
+  deleted for good. Before, it could stay in the note without a word.
+- A file that sync brings for a note you deleted, just as the note's
+  **Undo** ends, now goes with the note at once. Before, its name and
+  key could stay on this phone until the next start of Notes.
+- **Delete note** now gives the note and its files one time of
+  deletion. Before, a file could be deleted a moment after its note.
+  If another phone brought a file of that note back in that moment, the
+  note came back everywhere without that file.
+- While the keys of the files you added before you had a recovery key
+  move to that key, the move now waits while Notes is not on the screen
+  or is locked, and goes on when you are back. Before, it could load
+  the keys of your files again after Notes left the screen.
 - If Android cannot read one of Notes' key files for a moment, Notes now
   waits until it can. The security screen says that the keys could not
   be read now. It no longer offers **I do not have those words**, which
