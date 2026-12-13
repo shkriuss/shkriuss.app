@@ -236,10 +236,10 @@ private fun tooLong(words: Int, most: Int, format: NotesFormat): String = plural
  * colour, headings, bold, italic, and the text of a done item dimmed and
  * struck through. A tap on the box of an item ticks it or opens it again,
  * and the cursor does not move. While the cursor is on an item, TalkBack
- * offers "Tick" or "Open again".
+ * offers "Tick" or "Open again". Internal for its test (BodyEditorTest).
  */
 @Composable
-private fun BodyEditor(body: TextEdit, model: NoteViewModel, errorText: String?, modifier: Modifier) {
+internal fun BodyEditor(body: TextEdit, model: NoteViewModel, errorText: String?, modifier: Modifier) {
     val looks = remember(body.text) { looksOf(body.text) }
     val boxes = remember(body.text) { NoteFormatting.boxes(body.text) }
     val item = NoteFormatting.itemAt(body.text, body.end)

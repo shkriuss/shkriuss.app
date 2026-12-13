@@ -70,12 +70,13 @@ class SyncTaken(val answer: SyncTake, val changeNumber: Long) {
  * record can hold ([RecordTimes]): a record that holds that time keeps
  * it. The change number does not depend on the clock at all.
  *
- * Two records written in one transaction can be tied in time: [update]
- * and [restore] take a time that `updatedAt` must not be before,
- * `notBefore`, and `create` with a reserved ID and [restore] take the
- * exact time to write, `at`, the time of the other record. Notes writes a
- * note first, then its file with the note's time, so that the note is
- * never the older of the two (ADR 0046).
+ * Two records written in one transaction can be tied in time: [update],
+ * [markDeleted] and [restore] take a time that `updatedAt` must not be
+ * before, `notBefore`, and `create` with a reserved ID, [markDeleted] and
+ * [restore] take the exact time to write, `at`, the time of the other
+ * record. Notes writes a note first, then its files with the note's time,
+ * when a file is added or comes back and when a note is deleted, so that
+ * the note is never the older of the two (ADR 0046).
  *
  * Each write is one write transaction: it reads the stored record, takes a
  * change number and writes the record back, so two changes to the same
