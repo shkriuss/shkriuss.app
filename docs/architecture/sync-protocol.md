@@ -1492,7 +1492,8 @@ The steps:
 
 1. The cursor and Known are 0. The comparison is "fetching". The seen
    IDs are empty. Every stream counts as not known to be on the
-   server, also one whose file's record the fetching takes.
+   server, also one whose file's record a fetch takes before its
+   stream is checked.
 2. Fetch every page. For each record whose server copy the app took,
    or found the same as its own, the app adds the ID to the seen IDs.
 3. The page that says that no more wait ends the fetching. In the
@@ -1696,10 +1697,15 @@ cursor still moves past it.
    So an honest server never has a record whose file is missing.
 5. A send that stops goes on at the first chunk that is not stored.
 6. The app forgets that the server has a stream when a comparison of
-   everything starts, when the file's record was refused, and when
-   the file's record, not deleted, won over a deleted one
+   everything starts, when the file's record was refused, when the
+   answer to its batch was `04`, when a fetch finds the file's record
+   "the same" while it is still in **To send** ([Sending](#sending)),
+   and when the file's record, not deleted, won over a deleted one
    ([Conflict rules](#conflict-rules)). It then lists the stream
    again. Another device may have asked the server to delete it.
+   Taking another version of the file's record keeps what the app
+   knew of its stream. A stream new to the app counts as on the
+   server, except while a comparison fetches.
 
 ### Fetching a file
 

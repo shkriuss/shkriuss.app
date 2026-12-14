@@ -992,10 +992,12 @@ class SyncClient(
     }
 
     /**
-     * What sync keeps of a file's record that it took. While a comparison
-     * [fetching], the stream does not count as on the server for that:
-     * every stream is checked against the server, and the chunks it lacks
-     * are sent ("Comparing everything", points 1 and 5).
+     * What sync keeps of a file's record that it took. Taking the record
+     * keeps what the app knew of the same stream, so a stream that a
+     * comparison has not checked yet stays not known to be on the server
+     * until `streams` lists it, also after the fetching ended ("Comparing
+     * everything", points 1 and 5). A stream new to the app counts as on
+     * the server, unless a comparison is [fetching].
      */
     private suspend fun SyncStore.tookFile(record: SyncRecord, part: StreamPart?, fetching: Boolean) {
         if (!record.isFile) return
@@ -1010,8 +1012,9 @@ class SyncClient(
         if (part != null) {
             val hash = Hex.of(part.hash)
             val doesNotFit = (stream?.hash != null && stream.hash != hash) || (stream?.doesNotFit == true && stream.hash == hash)
-            // A stream sent in this comparison stays known.
-            val onServer = !fetching || (stream?.onServer == true && stream.hash == hash)
+            // What the app knows of the same stream stays: a comparison checks it, and an answer may have said that the
+            // server lacks it. A stream new to the app counts as on the server, unless a comparison fetches.
+            val onServer = if (stream != null && stream.hash == hash) stream.onServer else !fetching
             putStream(
                 StreamState(
                     fileId = record.id,

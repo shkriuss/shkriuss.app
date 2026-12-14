@@ -522,6 +522,26 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aComparisonThatTakesANewerVersionAfterItsLastPageButBeforeStreamsSendsTheChunksTheServerLacks() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.moveStreams()
+
+        // The server loses the chunks. The tablet asks for a comparison; its run ends after the last page.
+        server.streams.clear()
+        tablet.client.compare(tablet.call())
+        tablet.fetchAll()
+
+        // The phone renames the file meanwhile. The tablet's next run fetches that newer version first.
+        clock.advanceBy(10)
+        phone.attachments.update(id) { it.copy(name = "beach.jpg") }
+        phone.runUntilQuiet()
+        tablet.runUntilQuiet()
+
+        assertEquals(phone.records(), tablet.records())
+        assertEquals("the chunks are on the server again", TestDevice.sha256(bytes), server.streams.values.singleOrNull()?.let(TestDevice::sha256))
+    }
+
+    @Test
     fun aFetchedStreamIsNotMovedInForARecordDeletedJustBefore() = runBlocking {
         val (_, tablet, id) = fileOnTheServer()
         tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes) }
