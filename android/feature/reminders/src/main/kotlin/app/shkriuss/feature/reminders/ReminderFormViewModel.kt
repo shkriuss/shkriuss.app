@@ -284,7 +284,8 @@ class ReminderFormViewModel(
      * writes, closes, the snackbar says when the reminder shows next, and
      * [onSaved] runs.
      * A new reminder while 500 are kept is refused: the form stays, with
-     * its words.
+     * its words, and opens again if its sheet was swiped away while it
+     * wrote ([dismissSheet]).
      */
     fun save() {
         val open = form.value ?: return
@@ -313,6 +314,7 @@ class ReminderFormViewModel(
         val schedule = FormRules.scheduleOf(open, now.today)
         val writing = checked.copy(saving = true)
         form.value = writing
+        val opening = opened.value
         viewModelScope.launch(work) {
             // The mark is the minute the time was checked in, so a time that was later than it stays later.
             // A new title alone keeps the schedule as it is stored now, and a new time alone the title, also one another
@@ -323,9 +325,9 @@ class ReminderFormViewModel(
                 newTime -> repository.change(stored.id, title, schedule, now)
                 else -> repository.changeTitle(stored.id, title)
             }
-            // Only the form that was saved closes, or says it was refused. A form opened, or one closed, while it wrote stays as it is.
+            // Only the form that was saved closes, or says it was refused. A form opened while it wrote stays as it is.
             if (saved == null && stored == null) {
-                form.compareAndSet(writing, checked.copy(limitError = true))
+                stayOpen(writing, opening, checked.copy(limitError = true))
                 return@launch
             }
             form.compareAndSet(writing, null)
@@ -333,6 +335,17 @@ class ReminderFormViewModel(
             onSaved()
             savedSnackbarOf(saved)?.let { snackbar.value = it }
         }
+    }
+
+    /**
+     * The save of [writing] was refused and wrote nothing: its form stays
+     * open as [refused], with what was typed and its words. If
+     * [dismissSheet] closed it while it wrote, it opens again, unless
+     * another form opened since [opening].
+     */
+    private fun stayOpen(writing: ReminderForm, opening: Int, refused: ReminderForm) {
+        if (form.compareAndSet(writing, refused)) return
+        if (opened.value == opening && form.compareAndSet(null, refused)) opened.update { it + 1 }
     }
 
     /**
@@ -359,7 +372,9 @@ class ReminderFormViewModel(
      * tap above it. The sheet is gone from the screen, so the form closes
      * at once, also while Save writes: that save goes on, and its snackbar
      * says when the reminder shows. So a form opened next opens a sheet
-     * of its own.
+     * of its own. If the save is refused, because 500 reminders are kept,
+     * the form opens again with what was typed and says so, unless another
+     * form opened meanwhile.
      */
     fun dismissSheet() {
         form.value = null

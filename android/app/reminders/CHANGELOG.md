@@ -7,6 +7,9 @@ year. Its specification is
 
 ## Unreleased
 
+- If you swipe the reminder form away, or close it with Back, while it
+  saves, and 500 reminders are kept, the form now opens again with what
+  you typed and says so. Before, what you typed was lost without a word.
 - While Reminders cannot read whether the app lock is on, and the phone
   has a screen lock, the row **App lock** in Settings now says "Needs
   repair", as the app lock screen does. Before, it said "Off", while

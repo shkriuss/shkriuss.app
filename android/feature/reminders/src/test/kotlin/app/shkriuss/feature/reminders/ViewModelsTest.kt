@@ -11,8 +11,11 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
@@ -64,7 +67,7 @@ class ViewModelsTest {
 
     private fun past() = PastViewModel(repository, now, Dispatchers.Unconfined)
 
-    private fun form() = ReminderFormViewModel(repository, time, now, Dispatchers.Unconfined)
+    private fun form(work: CoroutineContext = Dispatchers.Unconfined) = ReminderFormViewModel(repository, time, now, work)
 
     private fun add(title: String, schedule: Schedule): Reminder = runBlocking { checkNotNull(repository.add(title, schedule)) }
 
@@ -725,6 +728,44 @@ class ViewModelsTest {
         }
     }
 
+    /**
+     * A 501st reminder refused after its sheet was swiped away: the form
+     * opens again with what was typed, and says why.
+     */
+    @Test
+    fun aReminderRefusedFor500AfterTheSheetWasSwipedAwayOpensTheFormAgainWithWhatWasTyped() {
+        runBlocking { repeat(ReminderLimits.MOST_REMINDERS) { repository.add("Reminder $it", pills()) } }
+        val gate = Gate()
+        val model = form(gate)
+        model.openNew()
+        model.onTitleChange("One more")
+        model.save()
+        model.dismissSheet()
+        gate.open()
+
+        val open = model.state.await { it.form?.limitError == true && it.opening == 2 }.form!!
+        assertEquals(listOf("One more", false), listOf(open.title, open.saving))
+        assertEquals(ReminderLimits.MOST_REMINDERS, live().size)
+    }
+
+    /** A refused save of a swiped-away sheet opens nothing once another form opened meanwhile. */
+    @Test
+    fun aRefusedSaveOfASwipedAwaySheetDoesNotOpenAgainAfterAnotherFormOpened() {
+        runBlocking { repeat(ReminderLimits.MOST_REMINDERS) { repository.add("Reminder $it", pills()) } }
+        val gate = Gate()
+        val model = form(gate)
+        model.openNew()
+        model.onTitleChange("One more")
+        model.save()
+        model.dismissSheet()
+        model.openNew()
+        model.cancel()
+        gate.open()
+
+        model.state.await { it.opening == 2 }
+        stays { model.state.value.form == null }
+    }
+
     /** Each form opened is counted, so the screen starts it afresh, also a new form opened over a new form. */
     @Test
     fun eachFormOpenedIsCounted() {
@@ -770,5 +811,30 @@ class ViewModelsTest {
         model.cancel()
         model.state.await { it.form == null }
         assertEquals(emptyList<Reminder>(), live())
+    }
+
+    /**
+     * Work of a ViewModel that waits until [open], then runs one task at a
+     * time on another thread, as on the main thread. A test swipes a sheet
+     * away before a Save's write has even started. Holding the database's
+     * writer does not wait for sure here: Room finds a connection by the
+     * thread first, and with `Dispatchers.Unconfined` a thread can keep a
+     * connection that another coroutine holds.
+     */
+    private class Gate : CoroutineDispatcher() {
+        private val after = Dispatchers.Default.limitedParallelism(1)
+        private val waiting = ArrayList<Pair<CoroutineContext, Runnable>>()
+        private var isOpen = false
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) = synchronized(this) {
+            if (isOpen) after.dispatch(context, block) else waiting += context to block
+        }
+
+        /** Runs the work that waited, in order, and all work from now on. */
+        fun open() = synchronized(this) {
+            isOpen = true
+            waiting.forEach { (context, block) -> after.dispatch(context, block) }
+            waiting.clear()
+        }
     }
 }

@@ -725,7 +725,7 @@ second build must write the same mapping file, or the release stops. See
   - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the
     Sync app installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/reminders` has 15 test classes with 275 tests: the occurrences
+- `feature/reminders` has 15 test classes with 277 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -740,7 +740,9 @@ second build must write the same mapping file, or the release stops. See
   (`RemindersAlarmsTest`, `NotificationsViewModelTest`), backup and
   restore and the licences (`BackupViewModelTest`, `LicencesTest`), and
   sync (`RemindersSyncContentTest`). The ViewModels run their work at
-  once, as Water's do.
+  once, as Water's do. The tests of a form whose sheet was swiped away
+  while Save wrote hold its work until then: a save refused at 500
+  reminders opens the form again, unless another form opened meanwhile.
   - `RemindersDatabaseTest` migrates a database of version 1 with rows
     to version 2, as Water's does.
   - `RemindersSyncContentTest` sends a phone's reminders through
@@ -802,7 +804,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 16 test classes with 358 tests: the dates of each
+- `feature/tasks` has 16 test classes with 364 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -818,7 +820,11 @@ second build must write the same mapping file, or the release stops. See
   as Reminders' tests build it (`AlarmsSetup`), and backup and restore
   and the licences (`TasksBackupContentTest`, `BackupViewModelTest`,
   `LicencesTest`), and sync (`TasksSyncContentTest`). The
-  ViewModels run their work at once, as Water's do. A trigger that
+  ViewModels run their work at once, as Water's do. The tests of a form
+  whose sheet was swiped away while Save wrote hold its work until
+  then: a save refused by the database, at 5,000 tasks or by a due date
+  that sync changed opens the form again, unless another form opened
+  meanwhile, and a new task saved then still says "Task added". A trigger that
   aborts every write to a table stands for a disk that refuses a
   write, and a table that is gone for a database that cannot be read:
   the tests check that nothing changes and what the screen says.

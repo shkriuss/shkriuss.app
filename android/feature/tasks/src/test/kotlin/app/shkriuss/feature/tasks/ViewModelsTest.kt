@@ -15,8 +15,11 @@ import java.time.ZoneId
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,7 +76,7 @@ class ViewModelsTest {
 
     private fun list() = ListViewModel(repository, time, now, Dispatchers.Unconfined)
 
-    private fun form() = TaskFormViewModel(repository, time, now, Dispatchers.Unconfined) { saved += it }
+    private fun form(work: CoroutineContext = Dispatchers.Unconfined) = TaskFormViewModel(repository, time, now, work) { saved += it }
 
     private fun add(title: String, due: Due? = null, listId: String = INBOX): Task =
         runBlocking { checkNotNull(repository.addTask(NewTask(title, listId, due))) }
@@ -962,6 +965,107 @@ class ViewModelsTest {
         assertTrue(model.state.await { it.form == null }.snackbar is TasksSnackbar.TaskAdded)
     }
 
+    /** A save the database refuses after its sheet was swiped away: the form opens again with what was typed, and says so. */
+    @Test
+    fun aSaveRefusedAfterTheSheetWasSwipedAwayOpensTheFormAgainWithWhatWasTyped() {
+        database.refuseWritesTo(TaskEntity.TABLE)
+        val gate = Gate()
+        val model = form(gate)
+        model.openNewIn(INBOX)
+        model.onTitleChange("Call the bank")
+        model.save()
+        model.dismissSheet()
+        gate.open()
+
+        val open = model.state.await { it.form?.saveFailed == true && it.opening == 2 }.form!!
+        assertEquals(listOf("Call the bank", false), listOf(open.title, open.saving))
+        assertTrue(tasksBecome { it.isEmpty() }.isEmpty())
+    }
+
+    @Test
+    fun aNewTaskRefusedFor5000AfterTheSheetWasSwipedAwayOpensTheFormAgainWithWhatWasTyped() {
+        runBlocking { repeat(TaskLimits.MOST_TASKS) { repository.addTask(NewTask("Task $it", INBOX, null)) } }
+        val gate = Gate()
+        val model = form(gate)
+        model.openNewIn(INBOX)
+        model.onTitleChange("One more")
+        model.save()
+        model.dismissSheet()
+        gate.open()
+
+        val open = model.state.await { it.form?.limitError == true && it.opening == 2 }.form!!
+        assertEquals(listOf("One more", false), listOf(open.title, open.saving))
+    }
+
+    @Test
+    fun aDueDateThatSyncRemovedFoundAfterTheSheetWasSwipedAwayOpensTheFormAgainAndAsksForADate() {
+        val pills = add("Pills", Due(day(1), repeat(Repeat.DAILY, day(1)), 9 * 60))
+        val gate = Gate()
+        val model = form(gate)
+        model.openEdit(pills)
+        model.onTitleChange("Vitamins")
+        model.onTimeChange(LocalTime.of(10, 0))
+        syncBrings(pills.id) { it.copy(dueDay = null, repeat = Repeat.ONCE.code, weekdays = Weekdays.NONE, repeatFrom = null, remindMinute = null) }
+        model.save()
+        model.dismissSheet()
+        gate.open()
+
+        val open = model.state.await { it.form?.dueDateGone == DueDateNeededFor.REMINDER && it.opening == 2 }.form!!
+        assertEquals(listOf("Vitamins", null, false), listOf(open.title, open.date, open.saving))
+        assertEquals("Pills", checkNotNull(find(pills.id)).title)
+    }
+
+    @Test
+    fun aReminderTimeThatPassedFoundAfterTheSheetWasSwipedAwayOpensTheFormAgainWithThatDate() {
+        val pills = add("Pills", Due(day(1), null, 10 * 60))
+        val gate = Gate()
+        val model = form(gate)
+        model.openEdit(pills)
+        model.onTitleChange("Vitamins")
+        model.onTimeChange(LocalTime.of(9, 0))
+        syncBrings(pills.id) { it.copy(dueDay = MONDAY.toEpochDay().toInt()) }
+        model.save()
+        model.dismissSheet()
+        gate.open()
+
+        val open = model.state.await { it.form?.timeError == true && it.opening == 2 }.form!!
+        assertEquals(listOf("Vitamins", MONDAY, 9 * 60, false), listOf(open.title, open.date, open.remindMinute, open.saving))
+        assertEquals("Pills", checkNotNull(find(pills.id)).title)
+    }
+
+    @Test
+    fun aRefusedSaveOfASwipedAwaySheetDoesNotOpenAgainAfterAnotherFormOpened() {
+        database.refuseWritesTo(TaskEntity.TABLE)
+        val gate = Gate()
+        val model = form(gate)
+        model.openNewIn(INBOX)
+        model.onTitleChange("Call the bank")
+        model.save()
+        model.dismissSheet()
+        model.openNewIn(INBOX)
+        model.cancel()
+        gate.open()
+
+        model.state.await { it.opening == 2 }
+        stays { model.state.value.form == null }
+    }
+
+    @Test
+    fun aNewTaskSavedAfterTheSheetWasSwipedAwayStillSaysTaskAdded() {
+        val gate = Gate()
+        val model = form(gate)
+        model.openNewIn(INBOX)
+        model.onTitleChange("Call the bank")
+        model.save()
+        model.dismissSheet()
+        gate.open()
+
+        val screen = model.state.await { it.snackbar != null }
+        assertTrue(screen.snackbar is TasksSnackbar.TaskAdded)
+        assertEquals(listOf(null, 1), listOf(screen.form, screen.opening))
+        assertEquals("Call the bank", tasksBecome { it.isNotEmpty() }.single().title)
+    }
+
     @Test
     fun aSaveIntoAListThatTasks100TookWithAnotherKindOfIdKeepsTheFormOpenWithWhatWasTyped() {
         // A version 1 UUID, which Tasks 1.0.0 took from a backup. The copy under a new ID has not run (spec, "Backup contents", point 5).
@@ -1105,5 +1209,30 @@ class ViewModelsTest {
         assertEquals(MONDAY, model.openForm { it.date != null }.date)
         model.onDateChange(LocalDate.of(2200, 1, 1))
         model.openForm { it.date == LocalDate.of(2100, 12, 31) }
+    }
+
+    /**
+     * Work of a ViewModel that waits until [open], then runs one task at a
+     * time on another thread, as on the main thread. A test swipes a sheet
+     * away before a Save's write has even started. Holding the database's
+     * writer does not wait for sure here: Room finds a connection by the
+     * thread first, and with `Dispatchers.Unconfined` a thread can keep a
+     * connection that another coroutine holds.
+     */
+    private class Gate : CoroutineDispatcher() {
+        private val after = Dispatchers.Default.limitedParallelism(1)
+        private val waiting = ArrayList<Pair<CoroutineContext, Runnable>>()
+        private var isOpen = false
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) = synchronized(this) {
+            if (isOpen) after.dispatch(context, block) else waiting += context to block
+        }
+
+        /** Runs the work that waited, in order, and all work from now on. */
+        fun open() = synchronized(this) {
+            isOpen = true
+            waiting.forEach { (context, block) -> after.dispatch(context, block) }
+            waiting.clear()
+        }
     }
 }
