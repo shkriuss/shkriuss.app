@@ -4,6 +4,7 @@ import android.database.SQLException
 import android.net.Uri
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
@@ -208,6 +209,22 @@ class BackupViewModelTest {
         // Without a screen lock the app lock cannot be on, and the gate does not count it as on either.
         assertEquals(AppLockLine.OFF, state.appLock)
         assertTrue(state.loaded)
+    }
+
+    @Test
+    fun afterAResetTheAppLockSaysOff() {
+        val key = giveKeys()
+        crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
+        model.refresh()
+        assertEquals(AppLockLine.ON, state.appLock)
+
+        // The app is locked, and the user removes the phone's screen lock: Android deletes the key of the app lock.
+        crypto.appLock.lock()
+        setup.keys.screenLock = false
+        model.refresh()
+
+        assertEquals(AppLockState.RESET, crypto.appLock.state())
+        assertEquals("as the notice of core/security says: the app lock is off", AppLockLine.OFF, state.appLock)
     }
 
     // Going on, once the recovery key is there.
