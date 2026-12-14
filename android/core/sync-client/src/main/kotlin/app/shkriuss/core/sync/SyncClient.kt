@@ -872,8 +872,7 @@ class SyncClient(
                 if (entry.deletedFile) {
                     val known = stream ?: StreamState.of(id, 0, here = false)
                     putStream(known.copy(toDelete = true, deletedNumber = outcome.number))
-                } else if (outcome.result == SendResult.STORED_SEND_STREAM_AGAIN && stream != null && isHere(stream)) {
-                    // A stream that is not here, this phone cannot send: it still counts as on the server.
+                } else if (outcome.result == SendResult.STORED_SEND_STREAM_AGAIN && stream != null) {
                     putStream(stream.copy(onServer = false))
                 }
             }
@@ -989,7 +988,9 @@ class SyncClient(
                     val known = stream(came.id) ?: StreamState.of(came.id, stream.length, here = content.hasStream(came.id, stream.length))
                     putStream(known.copy(hash = Hex.of(stream.hash)))
                 }
-                if (stored != null && stored.isFile && !stored.isDeleted) countOnServerIfNotHere(came.id)
+                // Only over a live version: one that won over a deleted one waits for its stream, which the deletion
+                // may have deleted from the server and from every phone ("Sending a file", point 7).
+                if (!record.isDeleted && stored != null && stored.isFile && !stored.isDeleted) countOnServerIfNotHere(came.id)
             }
         }
         return Step(state, taken.answer == SyncTake.TAKEN)
@@ -1002,9 +1003,8 @@ class SyncClient(
      * The stream of a live file's record that the server has, and that is
      * not on this phone, counts as on the server: this phone cannot send
      * it, and its own later versions of the record go only while their
-     * stream counts as on the server. So neither a comparison, which
-     * forgot every stream, nor a live version that won over a deleted one
-     * holds them back ("Sending a file", point 7).
+     * stream counts as on the server. So a comparison, which forgot every
+     * stream, does not hold them back ("Sending a file", point 7).
      */
     private suspend fun SyncStore.countOnServerIfNotHere(fileId: String) {
         stream(fileId)?.takeIf { !it.onServer && !isHere(it) }?.let { putStream(it.copy(onServer = true)) }

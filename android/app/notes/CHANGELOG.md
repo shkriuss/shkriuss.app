@@ -8,11 +8,10 @@ again with search. Its specification is
 ## Unreleased
 
 - A file that is not on this phone, for example one past Notes' room
-  of 1 GB, no longer holds back what you change in it on this phone,
-  such as **Undo** after **Remove**: also after **Compare everything**,
-  and when another phone deleted it at the same time. Before, the
-  change waited until the file was on this phone, which might never
-  happen, and Sync kept showing "Has changes to send."
+  of 1 GB, no longer holds back what you change in it on this phone
+  after **Compare everything**, such as **Undo** after **Remove**.
+  Before, the change waited until the file was on this phone, which
+  might never happen, and Sync kept showing "Has changes to send."
 - A file that comes back on this phone, for example with **Undo**,
   while sync deletes it from the server because another phone deleted
   it, now goes to the server again also when the server's answer to

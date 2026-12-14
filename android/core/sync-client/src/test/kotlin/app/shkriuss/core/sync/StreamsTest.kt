@@ -655,34 +655,30 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
-    fun aFileThatIsNotHereStillSendsItsVersionThatWinsOverADeletionAndTheNextOneAfterThe04() = runBlocking {
+    fun aFileThatIsNotHereHoldsBackItsVersionThatWinsOverADeletion() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         // The tablet has the file's record, but the file is past its room for files.
         tablet.content.wantsStreams = { false }
         tablet.runUntilQuiet()
 
-        // The phone deletes the file, and its chunks are deleted on the server.
+        // The phone deletes the file and, as Notes does, its bytes. Its chunks are deleted on the server.
         clock.advanceBy(10)
         phone.deleteFile(id)
         phone.wipeFile(id)
+        phone.content.streamFile(id).delete()
         phone.runUntilQuiet()
         assertTrue("the chunks are deleted", server.streams.isEmpty())
 
         // Before it fetched that deletion, the tablet removes the file and taps Undo: its version is newer, and wins.
+        // No phone has the stream any more, so that version waits for it, and the deletion stays on the server.
         clock.advanceBy(10)
         tablet.deleteFile(id)
         tablet.attachments.restore(id)
         tablet.run()
-        assertFalse("the restored version went out", tablet.status().hasOrdinaryChanges)
-
-        // The server stored it with 04. Remove and Undo again: that version goes too.
-        clock.advanceBy(10)
-        tablet.deleteFile(id)
-        tablet.attachments.restore(id)
-        tablet.run()
-        assertFalse("the next version went out", tablet.status().hasOrdinaryChanges)
+        assertTrue("the restored version waits", tablet.status().hasOrdinaryChanges)
         phone.runUntilQuiet()
-        assertEquals(phone.records(), tablet.records())
+        assertTrue("the phone keeps the deletion", phone.database.attachments().find(id)?.record?.deletedAt != null)
+        assertTrue("the phone lists no stream", listed(phone).isEmpty())
     }
 
     @Test
