@@ -26,13 +26,18 @@ internal data class AlarmState(
 internal class AlarmRegistry(private val preferences: SharedPreferences) {
     fun read(): AlarmState = AlarmState(registered = read(REGISTERED), fired = read(FIRED))
 
-    /** Replaces the stored state with [state], in one write that is on disk when this returns. */
-    fun write(state: AlarmState) {
+    /**
+     * Replaces the stored state with [state], in one write that is on disk
+     * when this returns. Returns false if the disk refused it, as when it
+     * is full. Each write holds the whole state, so the next write that
+     * the disk takes brings the file up to date.
+     */
+    fun write(state: AlarmState): Boolean {
         val editor = preferences.edit()
         preferences.all.keys.filter { it.startsWith(REGISTERED) || it.startsWith(FIRED) }.forEach(editor::remove)
         state.registered.forEach { (id, at) -> editor.putLong(REGISTERED + id.value, at) }
         state.fired.forEach { (id, at) -> editor.putLong(FIRED + id.value, at) }
-        check(editor.commit()) { "The alarm registry could not be written" }
+        return editor.commit()
     }
 
     private fun read(prefix: String): Map<AlarmId, Long> = preferences.all

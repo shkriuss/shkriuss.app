@@ -197,7 +197,7 @@ When Android fires an alarm:
    failure would stop the app's process in the background, and the next
    reminder would be set only at the next start of the app.
 
-Three more rules:
+Four more rules:
 
 - **The clock was set back.** An alarm that is written down as fired at
   a time that is now in the future is due again. The mark is dropped
@@ -211,6 +211,13 @@ Three more rules:
   next sync asks the app again. An alarm that fires meanwhile runs the
   handler as usual; if that fails too, the user sees the notice
   (point 5).
+- **The file cannot be written.** If the disk refuses a write of the
+  file, as when it is full, nothing stops. The alarms that a sync set
+  stay set. After an alarm fires, the notice of a failed handler still
+  shows, and the sync still runs. The next write that the disk takes
+  brings the file up to date. An alarm whose "fired" was not written
+  may fire again at the next start of the app, as after a stop inside
+  the handler (point 3).
 
 ## When alarms are registered again
 
@@ -460,7 +467,7 @@ Unit tests, on the JVM. They are in `core/notify/src/test/`:
 
 | Test class | What it checks |
 |---|---|
-| `AlarmSyncTest` | The rules of "How alarms are kept right", with a clock the test moves and a stand-in for Android's alarms: what is registered, that an alarm fires once and not before its time, changed and removed reminders, a reminder that repeats, a reboot, a missed alarm, the clock set forward and back, a new time zone, more than 100 alarms, a handler that fails (the notice, and the sync after it), an app that cannot name its alarms, and that a change in the app does not set the other alarms again. |
+| `AlarmSyncTest` | The rules of "How alarms are kept right", with a clock the test moves and a stand-in for Android's alarms: what is registered, that an alarm fires once and not before its time, changed and removed reminders, a reminder that repeats, a reboot, a missed alarm, the clock set forward and back, a new time zone, more than 100 alarms, a handler that fails (the notice, and the sync after it), an app that cannot name its alarms, a file that the disk refuses to write (the notice, the sync and the alarms set), and that a change in the app does not set the other alarms again. |
 | `AlarmManagerSchedulerTest` | What is asked of `AlarmManager`: exact, on the wall clock, waking the device, one alarm for each id, a broadcast that only this app can send and that carries only the id. |
 | `NotifyTest` | `Notify` as an app uses it, on Robolectric's Android: the channels, a notification when an alarm fires, the four states and the settings pages, and that the alarms are registered again after each of the four broadcasts. The broadcasts reach the receivers through the module's manifest. The hidden form while the app lock is on, also when `hidesText` fails, and the shown notifications posted again in it with the same key and tap target and no new alert, also at the next start, also when a post, a removal, a step or the timer fails. The buttons: their labels, the unlock, their pending intents and what a press carries, a press through the receiver, at most three, none in the hidden form. An old button keeps its own time and value after the next notification with the same key, and a button that was kept does nothing while the text is hidden, or once its notification was swiped away. The end of a notification, kept in the hidden form, also when it is a millisecond away. The notice when a handler fails, and that the next alarm still comes. |
 | `ManifestTest` | The module's manifest: the three permissions and no other, three receivers, not exported, nothing that runs before the first unlock, exactly the four broadcasts, and no intent filter on the receivers of alarms and buttons. |

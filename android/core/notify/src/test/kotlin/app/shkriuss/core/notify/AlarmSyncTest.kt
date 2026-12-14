@@ -1,5 +1,6 @@
 package app.shkriuss.core.notify
 
+import android.content.SharedPreferences
 import app.shkriuss.core.testing.TestClock
 import java.time.LocalTime
 import java.time.ZoneId
@@ -40,10 +41,10 @@ class AlarmSyncTest {
         sync = newSync()
     }
 
-    /** What a new start of the app builds: the same file, nothing kept in memory. */
-    private fun newSync(): AlarmSync {
+    /** What a new start of the app builds: the same file, [store], nothing kept in memory. */
+    private fun newSync(store: SharedPreferences = RuntimeEnvironment.getApplication().notifyStore()): AlarmSync {
         val context = RuntimeEnvironment.getApplication()
-        return AlarmSync(app, app, Notifications(context, hidesText = { false }, clock, later = { _, step -> step() }), android, AlarmRegistry(context.notifyStore()), clock) {
+        return AlarmSync(app, app, Notifications(context, hidesText = { false }, clock, later = { _, step -> step() }), android, AlarmRegistry(store), clock) {
             failures += it
         }
     }
@@ -404,6 +405,39 @@ class AlarmSyncTest {
     }
 
     @Test
+    fun aFileTheDiskRefusesStopsNeitherTheNoticeNorTheSyncAndTheAlarmsStaySet() {
+        app.reminders += TestReminder.Once(a, start + HOUR)
+        app.reminders += TestReminder.Once(b, start + 2 * HOUR)
+        appChanged()
+        val disk = RefusingStore(RuntimeEnvironment.getApplication().notifyStore())
+        sync = newSync(disk)
+        disk.refuse = true
+        app.failure = IllegalStateException("the record cannot be read")
+
+        // The write of "fired" is refused: the notice still shows, and the sync after it still runs.
+        advanceBy(HOUR)
+
+        assertEquals(listOf(Alarm(a, start + HOUR)), failures)
+        assertEquals(mapOf(b to start + 2 * HOUR), android.waiting)
+
+        // A change: the sync sets the new alarm, though the disk refuses its write too.
+        app.failure = null
+        val c = AlarmId("c")
+        app.reminders += TestReminder.Once(c, start + 3 * HOUR)
+        appChanged()
+        assertEquals(mapOf(b to start + 2 * HOUR, c to start + 3 * HOUR), android.waiting)
+
+        // The app stops before the disk takes a write, so the file is as it was. At the next start the alarm fires again,
+        // as after a stop inside the handler, and the others are set.
+        disk.refuse = false
+        appStarts()
+        android.fireDue(clock, sync::fired)
+        assertEquals(listOf(Alarm(a, start + HOUR), Alarm(a, start + HOUR)), app.handled)
+        assertEquals(mapOf(b to start + 2 * HOUR, c to start + 3 * HOUR), android.waiting)
+        assertEquals(1, failures.size)
+    }
+
+    @Test
     fun aHandlerThatWorksShowsNoNotice() {
         app.reminders += TestReminder.Once(a, start + HOUR)
         appChanged()
@@ -484,5 +518,22 @@ class AlarmSyncTest {
         listOf("", "a b", "a/b", "a:b", "é", "x".repeat(65)).forEach { value ->
             assertThrows(IllegalArgumentException::class.java) { AlarmId(value) }
         }
+    }
+}
+
+/** The file of [store] on a disk that can refuse writes, as when it is full. While [refuse] is true, a commit fails and changes nothing. */
+private class RefusingStore(private val store: SharedPreferences) : SharedPreferences by store {
+    var refuse = false
+
+    override fun edit(): SharedPreferences.Editor = Editor(store.edit())
+
+    private inner class Editor(private val editor: SharedPreferences.Editor) : SharedPreferences.Editor by editor {
+        override fun putLong(key: String?, value: Long): SharedPreferences.Editor = apply { editor.putLong(key, value) }
+
+        override fun remove(key: String?): SharedPreferences.Editor = apply { editor.remove(key) }
+
+        override fun commit(): Boolean = !refuse && editor.commit()
+
+        override fun apply() = error("The registry is written with commit")
     }
 }

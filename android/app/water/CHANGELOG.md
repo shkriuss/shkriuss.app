@@ -7,6 +7,18 @@ get reminders during the hours you choose. Its specification is
 
 ## Unreleased
 
+- When the phone's storage is full, a reminder no longer closes Water
+  in the background. The notice that a reminder could not be shown
+  still comes, and the next reminder is still set. A reminder may then
+  show a second time when Water starts again. Before, the next reminder
+  came only once Water was started again.
+- With the phone's clock set before 1970 or past the year 9999, what
+  you save now gets the nearest time that Water can keep. Before, it got
+  the clock's time, which no backup and no other phone takes. A drink or
+  a goal still gets the phone's own day: one saved on a day before 1970
+  or after the year 9999 is still refused, and every backup after it
+  says "This backup cannot be used". What was saved that way before
+  this version stays as it was.
 - If Android cannot read one of Water's key files for a moment, Water
   now waits until it can. The security screen says that the keys could
   not be read now. It no longer offers **I do not have those words**,

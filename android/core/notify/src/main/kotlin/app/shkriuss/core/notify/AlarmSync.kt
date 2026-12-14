@@ -42,6 +42,11 @@ internal class AlarmSync(
      * with [setAll] they are set again. The next sync asks the app again.
      * The failure would otherwise stop the app's process, also when
      * Android started it in the background, for an alarm or a broadcast.
+     *
+     * If the disk refuses the write of the file, the alarms set here stay
+     * set, and the next write that the disk takes brings the file up to
+     * date. An alarm the file does not list that fires is dropped, and a
+     * sync that sets every alarm again follows.
      */
     fun sync(setAll: Boolean) {
         val now = clock.nowMillis()
@@ -67,6 +72,7 @@ internal class AlarmSync(
         (before.registered.keys - next.map { it.id }.toSet()).forEach(scheduler::cancel)
         // Setting an alarm twice leaves one alarm.
         next.filter { setAll || before.registered[it.id] != it.atMillis }.forEach(scheduler::set)
+        // A write that the disk refuses leaves the alarms set: the next write that it takes catches up.
         registry.write(AlarmState(registered = next.associate { it.id to it.atMillis }, fired = fired))
     }
 
@@ -79,7 +85,10 @@ internal class AlarmSync(
      *
      * If the handler fails, [failed] shows the user a notice in place of
      * the reminder, and the alarms are registered again all the same, so
-     * the next reminder still comes (the owner's decision).
+     * the next reminder still comes (the owner's decision). A write of
+     * "fired" that the disk refuses stops neither. The alarm may then
+     * fire again at the next start of the app, as after a stop inside
+     * the handler.
      */
     fun fired(id: AlarmId) {
         val state = registry.read()
@@ -96,7 +105,8 @@ internal class AlarmSync(
                 // Written after the handler: if the app stops inside the
                 // handler, the alarm fires again. Written also when the
                 // handler fails, so that a broken reminder cannot fail at
-                // every start of the app.
+                // every start of the app. A write that the disk refuses
+                // stops neither the notice nor the sync.
                 registry.write(state.copy(registered = state.registered - id, fired = state.fired + (id to at)))
             }
             if (handlerFailed) tellTheUser(alarm)

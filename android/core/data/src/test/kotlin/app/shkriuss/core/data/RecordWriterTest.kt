@@ -478,6 +478,33 @@ class RecordWriterTest {
     }
 
     @Test
+    fun aClockBefore1970OrPastTheYear9999StampsTheNearestTimeARecordCanHoldSoABackupTakesTheRecords() = runBlocking {
+        val last = RecordTimes.LAST_MILLIS
+        clock.nowMillis = -1
+        val early = createNote("Milk")
+        clock.nowMillis = last + 1
+        val late = createNote("Bread")
+        val copy = checkNotNull(notes.createCopy(early.record.id))
+        clock.nowMillis = Long.MAX_VALUE
+        val latest = createNote("Tea")
+
+        assertEquals(RecordFields(early.record.id, createdAt = 0, updatedAt = 0, deletedAt = null), early.record)
+        assertEquals(RecordFields(late.record.id, createdAt = last, updatedAt = last, deletedAt = null), late.record)
+        assertEquals("the copy keeps createdAt", RecordFields(copy.record.id, createdAt = 0, updatedAt = last, deletedAt = null), copy.record)
+        assertEquals(RecordFields(latest.record.id, createdAt = last, updatedAt = last, deletedAt = null), latest.record)
+
+        // A restore on another phone takes every one of them.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val other = inMemoryTestDatabaseBuilder<SampleDatabase>(context).build()
+        try {
+            val restore = RecordWriter(other, other.notes(), clock, ids)
+            listOf(early, late, copy, latest).forEach { assertEquals(it.toString(), BackupTake.TAKEN, restore.takeFromBackup(it)) }
+        } finally {
+            other.close()
+        }
+    }
+
+    @Test
     fun updatedAtStopsAtTheLastTimeARecordCanHoldSoADeletionStaysTheNewestEdit() = runBlocking {
         val last = RecordTimes.LAST_MILLIS
         val fromBackup = SampleNote(
