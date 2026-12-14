@@ -993,11 +993,14 @@ class SyncClient(
 
     /**
      * What sync keeps of a file's record that it took. Taking the record
-     * keeps what the app knew of the same stream, so a stream that a
-     * comparison has not checked yet stays not known to be on the server
-     * until `streams` lists it, also after the fetching ended ("Comparing
-     * everything", points 1 and 5). A stream new to the app counts as on
-     * the server, unless a comparison is [fetching].
+     * keeps what the app knew of the same stream on this phone, so a
+     * stream that a comparison has not checked yet stays not known to be
+     * on the server until `streams` lists it, also after the fetching
+     * ended ("Comparing everything", points 1 and 5). A stream new to the
+     * app counts as on the server, unless a comparison is [fetching]. A
+     * stream that is not on this phone counts as on the server: this
+     * phone cannot send it, and its own later versions of the record go
+     * only while their stream counts as on the server.
      */
     private suspend fun SyncStore.tookFile(record: SyncRecord, part: StreamPart?, fetching: Boolean) {
         if (!record.isFile) return
@@ -1012,16 +1015,24 @@ class SyncClient(
         if (part != null) {
             val hash = Hex.of(part.hash)
             val doesNotFit = (stream?.hash != null && stream.hash != hash) || (stream?.doesNotFit == true && stream.hash == hash)
-            // What the app knows of the same stream stays: a comparison checks it, and an answer may have said that the
-            // server lacks it. A stream new to the app counts as on the server, unless a comparison fetches.
-            val onServer = if (stream != null && stream.hash == hash) stream.onServer else !fetching
+            val here = !doesNotFit && content.hasStream(record.id, part.length)
+            val onServer = when {
+                // This phone cannot send a stream that is not here, so it counts as on the server, as the version that
+                // came says: its own versions of the record are not held back for it.
+                !here -> true
+                // What the app knows of the same stream stays: a comparison checks it, and an answer may have said that
+                // the server lacks it.
+                stream != null && stream.hash == hash -> stream.onServer
+                // A stream new to the app counts as on the server, unless a comparison fetches.
+                else -> !fetching
+            }
             putStream(
                 StreamState(
                     fileId = record.id,
                     length = part.length,
                     hash = hash,
                     onServer = onServer,
-                    here = !doesNotFit && content.hasStream(record.id, part.length),
+                    here = here,
                     doesNotFit = doesNotFit,
                     toDelete = false,
                     deletedNumber = null,

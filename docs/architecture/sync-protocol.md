@@ -1492,8 +1492,8 @@ The steps:
 
 1. The cursor and Known are 0. The comparison is "fetching". The seen
    IDs are empty. Every stream counts as not known to be on the
-   server, also one whose file's record a fetch takes before its
-   stream is checked.
+   server, also one on this phone whose file's record a fetch takes
+   before its stream is checked.
 2. Fetch every page. For each record whose server copy the app took,
    or found the same as its own, the app adds the ID to the seen IDs.
 3. The page that says that no more wait ends the fetching. In the
@@ -1704,8 +1704,10 @@ cursor still moves past it.
    ([Conflict rules](#conflict-rules)). It then lists the stream
    again. Another device may have asked the server to delete it.
    Taking another version of the file's record keeps what the app
-   knew of its stream. A stream new to the app counts as on the
-   server, except while a comparison fetches.
+   knew of its stream on this phone. A stream new to the app counts as
+   on the server, except while a comparison fetches. A stream that is
+   not on this phone counts as on the server when the app takes its
+   record: this phone cannot send it.
 
 ### Fetching a file
 

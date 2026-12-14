@@ -542,6 +542,52 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aFileThatAJoiningPhoneDoesNotFetchStillSendsItsRestoredRecord() = runBlocking {
+        val phone = device("phone")
+        val id = phone.addFile("photo.jpg", bytes).record.id
+        phone.runUntilQuiet()
+        // The tablet joins now. Its first comparison takes the file, which is past its room for files.
+        val tablet = device("tablet", join = false)
+        tablet.content.wantsStreams = { false }
+        tablet.runUntilQuiet()
+
+        // Remove, then Undo.
+        clock.advanceBy(10)
+        tablet.deleteFile(id)
+        tablet.attachments.restore(id)
+        tablet.run()
+
+        assertFalse("the restored version went out", tablet.status().hasOrdinaryChanges)
+        phone.runUntilQuiet()
+        assertEquals(phone.records(), tablet.records())
+    }
+
+    @Test
+    fun aFileThatIsNotHereAndWhoseNewerRecordAComparisonTakesStillSendsItsRestoredRecord() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        // The tablet has the file's record, but the file is past its room for files.
+        tablet.content.wantsStreams = { false }
+        tablet.runUntilQuiet()
+
+        // The phone renames the file. The tablet compares everything, and takes that newer version.
+        clock.advanceBy(10)
+        phone.attachments.update(id) { it.copy(name = "beach.jpg") }
+        phone.runUntilQuiet()
+        tablet.client.compare(tablet.call())
+        tablet.runUntilQuiet()
+
+        // Remove, then Undo.
+        clock.advanceBy(10)
+        tablet.deleteFile(id)
+        tablet.attachments.restore(id)
+        tablet.run()
+
+        assertFalse("the restored version went out", tablet.status().hasOrdinaryChanges)
+        phone.runUntilQuiet()
+        assertEquals(phone.records(), tablet.records())
+    }
+
+    @Test
     fun aFetchedStreamIsNotMovedInForARecordDeletedJustBefore() = runBlocking {
         val (_, tablet, id) = fileOnTheServer()
         tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes) }
