@@ -1698,17 +1698,21 @@ cursor still moves past it.
 5. A send that stops goes on at the first chunk that is not stored.
 6. The app forgets that the server has a stream when a comparison of
    everything starts, when the file's record was refused, when the
-   answer to its batch was `04`, when a fetch finds the file's record
-   "the same" while it is still in **To send** and the stream is on
-   this phone ([Sending](#sending)),
+   answer to its batch was `04` and the stream is on this phone, when
+   a fetch finds the file's record "the same" while it is still in
+   **To send** and the stream is on this phone ([Sending](#sending)),
    and when the file's record, not deleted, won over a deleted one
    ([Conflict rules](#conflict-rules)). It then lists the stream
    again. Another device may have asked the server to delete it.
    Taking another version of the file's record keeps what the app
    knew of its stream on this phone. A stream new to the app counts as
-   on the server, except while a comparison fetches. A stream that is
-   not on this phone counts as on the server when the app takes its
-   record: this phone cannot send it.
+   on the server, except while a comparison fetches.
+7. A stream that is not on this phone, this phone cannot send. It
+   counts as on the server again whenever a fetch takes the file's
+   live record, finds it "the same", or finds this phone's live
+   version newer. So the phone's own later versions of the record,
+   such as the one that **Undo** brings back, are not held back for a
+   stream that it does not have.
 
 ### Fetching a file
 
