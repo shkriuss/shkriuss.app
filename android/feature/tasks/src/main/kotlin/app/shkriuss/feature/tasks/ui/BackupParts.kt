@@ -26,6 +26,7 @@ import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.security.SecurityScreens
 import app.shkriuss.core.sync.SyncSectionViewModel
+import app.shkriuss.feature.tasks.AppLockLine
 import app.shkriuss.feature.tasks.BackupOpen
 import app.shkriuss.feature.tasks.BackupRefusal
 import app.shkriuss.feature.tasks.BackupScreen
@@ -87,7 +88,13 @@ internal fun ColumnScope.BackupAndSecuritySections(
     )
     SettingItem(
         name = stringResource(R.string.tasks_app_lock),
-        value = stringResource(if (screen.appLockOn) R.string.tasks_app_lock_on else R.string.tasks_app_lock_off),
+        value = stringResource(
+            when (screen.appLock) {
+                AppLockLine.OFF -> R.string.tasks_app_lock_off
+                AppLockLine.ON -> R.string.tasks_app_lock_on
+                AppLockLine.NEEDS_REPAIR -> R.string.tasks_app_lock_needs_repair
+            },
+        ),
         onClick = { firstNeed.start(RecoveryKeyNeed.APP_LOCK) },
     )
 }

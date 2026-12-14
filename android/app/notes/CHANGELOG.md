@@ -7,6 +7,10 @@ again with search. Its specification is
 
 ## Unreleased
 
+- While Notes cannot read whether the app lock is on, and the phone has
+  a screen lock, the row **App lock** in Settings now says "Needs
+  repair", as the app lock screen does. Before, it said "Off", while
+  Notes locked as if the app lock were on.
 - A file that is not on this phone, for example one past Notes' room
   of 1 GB, no longer holds back what you change in it on this phone
   after **Compare everything**, such as **Undo** after **Remove**.

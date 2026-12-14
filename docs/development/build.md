@@ -631,7 +631,7 @@ second build must write the same mapping file, or the release stops. See
   - `AppLockGateTest` and `AppLockActivitiesTest` wait for the state
     they read
     ([Tests that wait for a background thread](#tests-that-wait-for-a-background-thread)).
-- `feature/water` has 14 test classes with 261 tests: the units, the
+- `feature/water` has 14 test classes with 263 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the
@@ -725,7 +725,7 @@ second build must write the same mapping file, or the release stops. See
   - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the
     Sync app installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/reminders` has 15 test classes with 272 tests: the occurrences
+- `feature/reminders` has 15 test classes with 274 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -802,7 +802,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 16 test classes with 355 tests: the dates of each
+- `feature/tasks` has 16 test classes with 357 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -896,7 +896,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 16 test classes with 309 tests: the limits of every
+- `feature/notes` has 17 test classes with 322 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -927,6 +927,9 @@ second build must write the same mapping file, or the release stops. See
   something typed waits, and its one poke when it closes, and which
   note is open, also after Android
   stopped Notes (`OpenNoteViewModelTest`);
+  that a cursor move the text field sends before it draws a version
+  from sync is not taken for typing over it, with the real field
+  (`BodyEditorTest`);
   the clock of the screens (`NotesNowTest`); how far the image view
   lets an image be dragged (`PanLimitsTest`); how the screens write
   times, dates, sizes and percents, and what TalkBack reads for them
@@ -1333,7 +1336,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has ten test classes with 145 tests: the schema,
+- `feature/budget` has ten test classes with 149 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of

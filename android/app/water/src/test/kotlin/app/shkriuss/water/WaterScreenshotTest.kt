@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.design.R as DesignR
@@ -18,6 +19,7 @@ import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.feature.water.BackupViewModel
 import app.shkriuss.feature.water.R
 import app.shkriuss.feature.water.SettingsRules
 import app.shkriuss.feature.water.WaterReminders
@@ -388,6 +390,23 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
     fun settingsAfterASetupThatStopped() {
         openSettings()
         compose.captureWholeScreen("SettingsSetupNotFinished", config)
+    }
+
+    /**
+     * While nobody can tell whether the app lock is on, its row says
+     * "Needs repair", as the app lock screen does. The first bytes of the
+     * file that says so are cut off while Settings shows, and Settings
+     * reads the keys again, as on the way back from a screen of the
+     * recovery key. Leaving Water would lock it.
+     */
+    @Test
+    fun settingsWhenTheAppLockCannotBeRead() {
+        openSettings()
+        val fileKey = File(RuntimeEnvironment.getApplication().filesDir, "shk-keys/file-key")
+        fileKey.writeBytes(fileKey.readBytes().copyOf(4))
+        checkNotNull(scenario).onActivity { ViewModelProvider(it)[BackupViewModel::class.java].refresh() }
+        compose.waitFor(hasContentDescription("App lock, Needs repair"))
+        compose.captureWholeScreen("SettingsAppLockNeedsRepair", config)
     }
 
     // Sync.

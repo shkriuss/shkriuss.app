@@ -87,6 +87,9 @@ class BackupViewModelTest {
 
     private fun keyFile(name: String) = File(phone.keysFolder, name)
 
+    /** Keeps only the first four bytes of [file], as a write that was cut short would. */
+    private fun cutShort(file: File) = file.writeBytes(file.readBytes().copyOf(4))
+
     /** A phone of another copy of Notes, with the same recovery key as this one, unless it is given others. */
     private fun anotherPhone(sameKey: RecoveryKey? = null): NotesPhone =
         NotesPhone(temporary.newFolder(), phone.clock).also { other ->
@@ -115,18 +118,47 @@ class BackupViewModelTest {
     fun theRowsSayWhereTheRecoveryKeyStandsAndWhetherTheAppLockIsOn() {
         model.refresh()
         model.state.await { it.loaded }
-        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.NOT_SET_UP, appLockOn = false), state)
+        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.NOT_SET_UP, appLock = AppLockLine.OFF), state)
 
         val key = giveKeys()
         model.refresh()
         model.state.await { it.recoveryKey == RecoveryKeyLine.SET_UP }
         crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
         model.refresh()
-        model.state.await { it.appLockOn }
+        model.state.await { it.appLock == AppLockLine.ON }
 
         assertTrue(keyFile("record").delete())
         model.refresh()
         model.state.await { it.recoveryKey == RecoveryKeyLine.UNFINISHED }
+    }
+
+    @Test
+    fun whileNobodyCanTellWhetherTheAppLockIsOnItSaysNeedsRepair() {
+        val key = giveKeys()
+        crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
+        model.refresh()
+        model.state.await { it.appLock == AppLockLine.ON }
+
+        // Android can no longer read the first bytes of the file that says whether the app lock is on.
+        cutShort(keyFile("file-key"))
+        model.refresh()
+        model.state.await { it.appLock == AppLockLine.NEEDS_REPAIR }
+
+        assertEquals(AppLockLine.NEEDS_REPAIR, state.appLock)
+        assertEquals("the recovery key stands", RecoveryKeyLine.SET_UP, state.recoveryKey)
+    }
+
+    @Test
+    fun onAPhoneWithoutAScreenLockAnAppLockThatCannotBeReadSaysOff() {
+        giveKeys()
+        cutShort(keyFile("file-key"))
+        phone.keys.screenLock = false
+        model.refresh()
+        model.state.await { it.loaded }
+
+        // Without a screen lock the app lock cannot be on, and the gate does not count it as on either.
+        assertEquals(AppLockLine.OFF, state.appLock)
+        assertTrue(state.loaded)
     }
 
     // Going on, once the recovery key is there.

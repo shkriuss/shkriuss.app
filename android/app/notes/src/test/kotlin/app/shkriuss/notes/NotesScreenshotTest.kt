@@ -33,6 +33,7 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ActivityScenario
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.feature.notes.BackupViewModel
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import app.shkriuss.feature.notes.AddProblem
@@ -709,6 +710,23 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
     fun settingsAfterASetupThatStopped() {
         openSettings()
         compose.captureWholeScreen("SettingsSetupNotFinished", config)
+    }
+
+    /**
+     * While nobody can tell whether the app lock is on, its row says
+     * "Needs repair", as the app lock screen does. The first bytes of the
+     * file that says so are cut off while Settings shows, and Settings
+     * reads the keys again, as on the way back from a screen of the
+     * recovery key. Leaving Notes would lock it.
+     */
+    @Test
+    fun settingsWhenTheAppLockCannotBeRead() {
+        openSettings()
+        val fileKey = File(RuntimeEnvironment.getApplication().filesDir, "shk-keys/file-key")
+        fileKey.writeBytes(fileKey.readBytes().copyOf(4))
+        checkNotNull(scenario).onActivity { ViewModelProvider(it)[BackupViewModel::class.java].refresh() }
+        compose.waitFor(hasContentDescription("App lock, Needs repair"))
+        compose.captureWholeScreen("SettingsAppLockNeedsRepair", config)
     }
 
     // Sync.

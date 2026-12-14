@@ -35,8 +35,8 @@ data class BackupScreen(
     val loaded: Boolean = false,
     /** Where the recovery key stands: the row "Recovery key", and the note at the top of "Backup". */
     val recoveryKey: RecoveryKeyLine = RecoveryKeyLine.NOT_SET_UP,
-    /** True while the app lock is on: the row "App lock" says "On". */
-    val appLockOn: Boolean = false,
+    /** What the row "App lock" says: "Off", "On" or "Needs repair". */
+    val appLock: AppLockLine = AppLockLine.OFF,
     /** The dialog of a backup or a restore that shows now, or null. */
     val step: BackupStep? = null,
     /** A screen to open once. The screen opens it and calls [BackupViewModel.opened]. */
@@ -86,7 +86,7 @@ class BackupViewModel(
 
     private suspend fun readKeys() {
         val keys = backups.keys() ?: return
-        screen.update { it.copy(loaded = true, recoveryKey = keys.recoveryKey, appLockOn = keys.appLockOn) }
+        screen.update { it.copy(loaded = true, recoveryKey = keys.recoveryKey, appLock = keys.appLock) }
     }
 
     /**

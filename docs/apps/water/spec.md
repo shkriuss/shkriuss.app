@@ -329,11 +329,16 @@ otherwise below.
 | Item | Shows | Opens |
 |---|---|---|
 | Recovery key | "Not set up", "Setup not finished", or "Set up" | The security screen of `core/security` (`SecurityScreens.securityIntent`), always |
-| App lock | "Off" or "On" | The first-need dialog if there is no recovery key, otherwise the app lock screen (`SecurityScreens.appLockIntent`) |
+| App lock | "Off", "On" or "Needs repair" | The first-need dialog if there is no recovery key, otherwise the app lock screen (`SecurityScreens.appLockIntent`) |
 
 - "App lock" says "On" only while the app lock is on. After a reset,
   when the phone's screen lock was removed, it says "Off", as the notice
   of `core/security` does ("so the app lock is off"). Owner's decision.
+- "App lock" says "Needs repair" while Water cannot read whether the
+  app lock is on and the phone has a screen lock, as the app lock screen
+  of `core/security` does. The app lock then works as if it were on.
+  Without a screen lock it says "Off": the app lock cannot be on then.
+  Owner's decision.
 
 **About**
 
@@ -991,6 +996,9 @@ recovery key. Four things do:
 | Security, "Recovery key" | "Not set up" | "Setup not finished" | "Set up" |
 | Security, "App lock" | "Off" | "Off" | "Off" or "On" |
 
+- In each column, "App lock" says "Needs repair" instead while Water
+  cannot read whether the app lock is on and the phone has a screen
+  lock ([Settings screen](#settings-screen)).
 - "Make a backup" and "Restore a backup" stay enabled. They lead to the
   dialog below.
 - "Recovery key" always opens the security screen, where the key can
@@ -1549,6 +1557,7 @@ The owner's decisions on this page. Each is built into the page above.
 | Reminders | **A handler that fails**: `core/notify` shows a notice in place of the reminder, for every app: the channel's name and "A reminder could not be shown. Open the app to see it.", no buttons, no content of the app, and a tap opens the app. The next reminder still comes and replaces it ([How Water uses core/notify](#how-water-uses-corenotify), point 5; [Open](#open), item 2). **An alarm that is due while Water moves it**: a grace of one minute. A reminder Water set an alarm for stays the next one until one minute after its time, unless its handler ran or something answered it; the handler shows it only while the rule still gives its time ([rule 7](#when-the-next-reminder-comes); [Open](#open), item 3). Without it most reminders would be lost: when Android starts Water for an alarm, the start of the app moves the alarm first. **The reminder line**: Settings shows the same line as Today, also "Next reminder at 14:30" while notifications are allowed; Today says "No more reminders today." when no reminder fits between "From" and "Until" on any day. **The dialog before Android's question** has the title "Allow notifications". |
 | Limits and ties | The words for a goal and for a quick amount outside their limits ([Settings screen](#settings-screen)). Three rules, accepted: on the same `updatedAt` the larger `id` counts, which the sync design keeps ([Open](#open), item 7); a change of "From" that leaves less than 30 minutes before "Until" is refused, like a change of "Until"; setting the goal to the value it already has writes nothing. The receiver of `androidx.profileinstaller` is removed from Water's manifest ([Permissions](#permissions)). |
 | Backup and restore | **When a backup is checked**: after every backup, by itself. Water reads the file again and checks it to its last byte. There is no item to check a file on its own; **Restore a backup** checks first and can be cancelled ([Backup and restore screens](#backup-and-restore-screens); [Open](#open), item 4). **How many drinks a backup holds**: `core/backup` counts the records of each type name that are not deleted, and Water shows the count of `intake`. No change to the file format. **Two dialogs the design system lacked**: `ShkProgressDialog` and a third button for `ShkDialog`, added to `core/design`. The owner also accepted: the same progress dialog while a restore runs; the three outcomes of the check after a backup, and that Water does not delete a file that fails it; which reminder "no longer fits" after a restore ([After a restore](#after-a-restore)); "Off" for the app lock after a reset; that Water goes on when the flow's screen closes and the keys are there, however it was closed; that the first-need dialog is checked behind the app lock in `core/security`, because it can never show while the app lock is on; Licences as one entry per project, opened in place of Settings; and the words of the dialogs. |
+| The app lock that cannot be read | Settings says "Needs repair" in the row "App lock", as the app lock screen does, and not "Off" ([Settings screen](#settings-screen)). Reminders, Tasks and Notes show the same row. |
 | Water 1.0.0 | **Accessibility checks on an emulator**: none for Water 1.0 ([Open](#open), item 8). **Two tables of this page**: the app lock's on and off is not in `core/security`'s file but is which key wraps `file-key`, and "Lock the app" starts at "When it leaves the screen" ([Settings](#settings)); "On this phone only" names `core/notify`'s fired times and its question flag, the set-aside key files and the restore staging folder ([On this phone only](#on-this-phone-only)). **Reminders and a watch**: a known problem of 1.0.0, decided after its release ([Open](#open), item 9). |
 
 ## Assumptions

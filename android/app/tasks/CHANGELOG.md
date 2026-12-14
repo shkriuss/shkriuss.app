@@ -7,6 +7,10 @@ specification is
 
 ## Unreleased
 
+- While Tasks cannot read whether the app lock is on, and the phone has
+  a screen lock, the row **App lock** in Settings now says "Needs
+  repair", as the app lock screen does. Before, it said "Off", while
+  Tasks locked as if the app lock were on.
 - When the phone's storage is full, a reminder no longer closes Tasks
   in the background. The notice that a reminder could not be shown
   still comes, and the next reminder is still set. A reminder may then
