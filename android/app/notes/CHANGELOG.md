@@ -7,6 +7,21 @@ again with search. Its specification is
 
 ## Unreleased
 
+- A file that comes back on this phone, for example with **Undo**,
+  while sync deletes it from the server because another phone deleted
+  it, now goes to the server again also when the server's answer to
+  this phone was lost. Before, your other phones could show it as "Not
+  on this phone" until **Compare everything**.
+- **Compare everything** now sends again every file that the server
+  lost, also one whose newest version comes from another phone during
+  the comparison. Before, that file could stay off the server, and
+  phones that did not have it yet showed "Not on this phone".
+- A file that you deleted just before your server's database was put
+  back to an earlier day is still deleted from the server. Before, its
+  encrypted bytes could stay there.
+- With more than 200,000 files waiting to move, Notes now hands Sync
+  the first 200,000 and the rest after those. Before, Sync refused the
+  whole list, and none of them moved.
 - With the phone's clock set before 1970 or past the year 9999, what
   you save now gets the nearest time that Notes can keep. Before, it got
   the clock's time, which no backup and no other phone takes: every

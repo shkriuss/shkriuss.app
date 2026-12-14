@@ -1,5 +1,7 @@
 package app.shkriuss.core.sync
 
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import app.shkriuss.core.crypto.KeyId
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -243,6 +245,27 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aListOfStreamsStopsAtTheMostTheSyncAppReadsAndNamesTheRestOnceThoseAreDone() = runBlocking {
+        val phone = device("phone")
+        val most = StreamListLayout.MOST_STREAMS
+        // Chunks of more files to delete than one list may name.
+        phone.database.useWriterConnection {
+            it.executeSQL(
+                "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${most + 1}) " +
+                    "INSERT INTO sync_stream (fileId, length, hash, onServer, here, doesNotFit, toDelete, deletedNumber, wrongAt, toRemove, recordDeleted) " +
+                    "SELECT printf('00000000-0000-4000-8000-%012d', i), 0, NULL, 0, 0, 0, 1, i, NULL, 0, 1 FROM n",
+            )
+        }
+
+        val first = StreamListLayout.read(ByteArrayOutputStream().also { phone.client.streams(phone.call(), it) }.toByteArray())
+        assertEquals("as many as the Sync app reads", most, first?.size)
+
+        phone.database.useWriterConnection { it.executeSQL("UPDATE sync_stream SET toDelete = 0, deletedNumber = NULL WHERE deletedNumber <= $most") }
+        val next = StreamListLayout.read(ByteArrayOutputStream().also { phone.client.streams(phone.call(), it) }.toByteArray())
+        assertEquals(listOf("00000000-0000-4000-8000-%012d".format(most + 1)), next?.map { it.fileId })
+    }
+
+    @Test
     fun aDeletedFileIsRemovedOnTheOtherDevicesAndItsChunksAreDeleted() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         tablet.moveStreams()
@@ -274,6 +297,39 @@ class StreamsTest : SyncTest() {
         phone.runUntilQuiet()
         assertTrue("the chunks are deleted", server.streams.isEmpty())
         assertEquals(TestServer.Mark.DELETED, server.copyOf(LISTS.value, id)?.mark)
+    }
+
+    @Test
+    fun aFileThatCameBackWhileTheChunksWereBeingDeletedSendsThemAgainAlsoWhenTheAnswerToItsBatchWasLost() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.moveStreams()
+        phone.runUntilQuiet()
+        clock.advanceBy(10)
+        tablet.deleteFile(id)
+        tablet.wipeFile(id)
+        tablet.sendAll(comparison = false)
+        server.mark(LISTS.value, id, TestServer.Mark.BEING_DELETED)
+
+        // The phone undoes its own deletion later. Its version waits while the chunks are being deleted.
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.attachments.restore(id)
+        phone.run()
+        assertTrue("not stored while the chunks are being deleted", phone.status().hasOrdinaryChanges)
+        server.streams.keys.removeAll { it.first == id }
+        server.mark(LISTS.value, id, TestServer.Mark.DELETED)
+
+        // The server stores it with 04, and the answer does not come back.
+        val batch = phone.client.export(phone.call(), ExportRequest(false, 100, server.mostBytes)) as ExportResult.Batch
+        val answer = server.send(LISTS.value, phone.deviceId, batch.bytes.copyOfRange(17, batch.bytes.size))
+        assertEquals("stored, send the stream again", 0x04, answer[1 + 16 + 8 + 8 + 4].toInt())
+
+        // The next run fetches first, finds its own version there, and sends the chunks again.
+        phone.runUntilQuiet()
+        assertEquals("the stream is on the server again", TestDevice.sha256(bytes), server.streams.entries.single().value.let(TestDevice::sha256))
+        tablet.runUntilQuiet()
+        assertEquals(phone.records(), tablet.records())
+        assertEquals(TestDevice.sha256(bytes), tablet.storedStreams()[id])
     }
 
     @Test
@@ -449,6 +505,23 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aComparisonThatTakesANewerVersionOfAFileSendsTheChunksTheServerLacks() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.moveStreams()
+        clock.advanceBy(10)
+        phone.attachments.update(id) { it.copy(name = "beach.jpg") }
+        phone.runUntilQuiet()
+
+        // The server loses the chunks. The tablet asks for a comparison, and takes the newer version of the record.
+        server.streams.clear()
+        tablet.client.compare(tablet.call())
+        tablet.runUntilQuiet()
+
+        assertEquals(phone.records(), tablet.records())
+        assertEquals("the chunks are on the server again", TestDevice.sha256(bytes), server.streams.values.single().let(TestDevice::sha256))
+    }
+
+    @Test
     fun aFetchedStreamIsNotMovedInForARecordDeletedJustBefore() = runBlocking {
         val (_, tablet, id) = fileOnTheServer()
         tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes) }
@@ -554,6 +627,23 @@ class StreamsTest : SyncTest() {
         phone.deviceId = SyncId(ByteArray(16) { 7 })
         phone.runUntilQuiet()
         assertTrue("the chunks are deleted", server.streams.isEmpty())
+    }
+
+    @Test
+    fun aNewEpochKeepsTheDeletionOfChunksThatWasDue() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.moveStreams()
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.wipeFile(id)
+        phone.sendAll(comparison = false)
+
+        // The server starts a new epoch before the phone asked for the deletion. Its copy of the record is still that
+        // deletion, so the comparison finds it the same.
+        server.newEpoch()
+        phone.runUntilQuiet()
+        assertTrue("the chunks are deleted", server.streams.isEmpty())
+        assertEquals(TestServer.Mark.DELETED, server.copyOf(LISTS.value, id)?.mark)
     }
 
     @Test

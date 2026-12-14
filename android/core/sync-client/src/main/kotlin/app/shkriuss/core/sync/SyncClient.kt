@@ -291,7 +291,7 @@ class SyncClient(
             if (!state.isOn) throw CourierRefused(Refusal.OFF)
             // The user asks to try everything again: a stop after the server refused the app's key is lifted too.
             val again = if (state.stopped == Stop.NEEDS_NEW_KEY) state.copy(stopped = Stop.NONE, stoppedKeyId = null) else state
-            store.save(store.startComparison(again, forgetDeletions = false))
+            store.save(store.startComparison(again, numbersMoved = false))
         }
     }
 
@@ -339,9 +339,10 @@ class SyncClient(
             var state = store.begin(call).state
             if (!state.isOn || token != state.lastToken) return@withWriteTransaction ExportedResult.IGNORED
             val batch = store.batch()
-            store.clearBatch()
             val sent = SendAnswer.read(answer, batch.size)
+            // An answer that is not the server's answer to this batch changes nothing: the token stays good for the right one.
             if (batch.isEmpty() || sent == null || sent.epoch.hex != state.epoch) return@withWriteTransaction ExportedResult.IGNORED
+            store.clearBatch()
             batch.zip(sent.outcomes).forEach { (entry, outcome) -> state = store.applyOutcome(state, entry, outcome, call.serverKeyId) }
             state = state.copy(
                 known = maxOf(state.known, sent.headAfter),
@@ -382,7 +383,7 @@ class SyncClient(
                     // The last fetch before the new key ended: from now on the app syncs with it, seals its file keys
                     // again under it, and compares everything.
                     val switched = state.copy(syncKeyId = begun.keyIds.current.value, stopped = Stop.NONE, stoppedKeyId = null, sealFileKeys = true)
-                    state = store.startComparison(switched, forgetDeletions = false)
+                    state = store.startComparison(switched, numbersMoved = false)
                 } else if (state.comparison == Comparison.FETCHING) {
                     state = store.finishFetching(state)
                 }
@@ -452,7 +453,8 @@ class SyncClient(
         if (!begun.state.isOn) return@withLock
         var afterId = ""
         var moves = false
-        while (true) {
+        var count = 0
+        listing@ while (true) {
             val page = database.withWriteTransaction {
                 val store = SyncStore(this)
                 store.streamPage(afterId, STREAM_PAGE).map { stream ->
@@ -463,14 +465,15 @@ class SyncClient(
                 }
             }
             if (page.isEmpty()) break
-            page.forEach { (stream, work) ->
+            for ((stream, work) in page) {
                 afterId = stream.fileId
                 // While the app sends no record, it sends no stream either. Fetches and deletions go on.
                 val listedWork = if (work == StreamWork.SEND && !begun.canSend) null else work
-                listed(stream, listedWork)?.let {
-                    writer.write(it)
-                    if (listedWork != StreamWork.DELETE) moves = true
-                }
+                val entry = listed(stream, listedWork) ?: continue
+                writer.write(entry)
+                if (listedWork != StreamWork.DELETE) moves = true
+                // The Sync app refuses a longer list as a whole. The rest are listed once these are done.
+                if (++count == StreamListLayout.MOST_STREAMS) break@listing
             }
         }
         streamsToMove = moves
@@ -657,12 +660,12 @@ class SyncClient(
             // The numbers of deleted files' records mean nothing on another server or epoch. On the same server and
             // epoch, with only another device ID, they are still the server's numbers.
             val numbersMoved = state.serverId != call.serverId.hex || state.epoch != call.epoch.hex
-            state = startComparison(moved, forgetDeletions = numbersMoved)
+            state = startComparison(moved, numbersMoved = numbersMoved)
         }
         if (keyIds != null && state.syncKeyId == null && call.serverKeyId == keyIds.current) {
             // The first time the app can sync: it syncs with its current key. What it skipped before is fetched again.
             state = state.copy(syncKeyId = keyIds.current.value)
-            if (state.skippedFrom != null) state = startComparison(state, forgetDeletions = false)
+            if (state.skippedFrom != null) state = startComparison(state, numbersMoved = false)
         }
         if (state.stopped == Stop.NEEDS_NEW_KEY && state.stoppedKeyId != call.serverKeyId.value) {
             // The server refused the app's key while the Sync app named another key of the server's. It names
@@ -707,17 +710,19 @@ class SyncClient(
      * is seen yet, and no stream is known to be on the server. Every
      * record stored now is looked at by the comparison, so the send mark
      * moves past them. Local changes made from now on are "ordinary".
-     * After another server or epoch, the numbers of deleted files mean
-     * nothing there, and are forgotten too.
+     * After another server or epoch, [numbersMoved], the numbers of
+     * deleted files mean nothing there, and are forgotten too. A deletion
+     * of chunks that was due stays due: it waits for the number that the
+     * comparison finds or gets for the deleted record.
      */
-    private suspend fun SyncStore.startComparison(state: SyncState, forgetDeletions: Boolean): SyncState {
+    private suspend fun SyncStore.startComparison(state: SyncState, numbersMoved: Boolean): SyncState {
         val mark = maxOf(state.sendMark, lastChangeNumber())
         clearSeen()
         unsendAll(SendKind.COMPARISON)
         clearBatch()
         forgetStreamsOnServer()
         dropTakenUpTo(mark)
-        if (forgetDeletions) forgetDeletions()
+        if (numbersMoved) forgetDeletedNumbers()
         return state.copy(
             cursor = 0,
             known = 0,
@@ -942,16 +947,25 @@ class SyncClient(
                     unsend(came.id)
                 }
                 if (fetching) addSeen(came.id)
-                tookFile(record, stream)
+                tookFile(record, stream, fetching)
             }
             SyncTake.SAME -> {
-                // This phone's own deletion of a file, stored by the server, whose answer did not come back (`exported`):
-                // the page names the number it was stored under, so the chunks are deleted as after the answer.
-                val ownDeletion = record.isFile && record.isDeleted && isQueued(came.id)
+                // This phone's own version of a file, stored by the server, whose answer did not come back (`exported`).
+                val ownFile = record.isFile && isQueued(came.id)
                 unsend(came.id)
-                if (ownDeletion) {
+                if (ownFile && record.isDeleted) {
+                    // A deletion: the page names the number it was stored under, so the chunks are deleted as after
+                    // the answer.
                     val known = stream(came.id) ?: StreamState.of(came.id, 0, here = false)
                     putStream(known.copy(toDelete = true, deletedNumber = came.number))
+                } else if (ownFile) {
+                    // A live file: the answer may have been `04`, so its stream counts as not known to be on the
+                    // server, as after that answer. The Sync app sends the chunks that the server lacks.
+                    stream(came.id)?.let { putStream(it.copy(onServer = false)) }
+                } else if (record.isFile && record.isDeleted) {
+                    // This phone's own deletion, whose number a new epoch or server made the app forget: the server's
+                    // copy is that deletion, so the page names its number, and the chunks go.
+                    stream(came.id)?.takeIf { it.toDelete && it.deletedNumber == null }?.let { putStream(it.copy(deletedNumber = came.number)) }
                 }
                 if (fetching) addSeen(came.id)
                 // A file this phone had before sync was on, for example from a backup, gets its stream listed: it may
@@ -977,8 +991,13 @@ class SyncClient(
         return Step(state, taken.answer == SyncTake.TAKEN)
     }
 
-    /** What sync keeps of a file's record that it took. */
-    private suspend fun SyncStore.tookFile(record: SyncRecord, part: StreamPart?) {
+    /**
+     * What sync keeps of a file's record that it took. While a comparison
+     * [fetching], the stream does not count as on the server for that:
+     * every stream is checked against the server, and the chunks it lacks
+     * are sent ("Comparing everything", points 1 and 5).
+     */
+    private suspend fun SyncStore.tookFile(record: SyncRecord, part: StreamPart?, fetching: Boolean) {
         if (!record.isFile) return
         val stream = stream(record.id)
         if (record.isDeleted) {
@@ -991,12 +1010,14 @@ class SyncClient(
         if (part != null) {
             val hash = Hex.of(part.hash)
             val doesNotFit = (stream?.hash != null && stream.hash != hash) || (stream?.doesNotFit == true && stream.hash == hash)
+            // A stream sent in this comparison stays known.
+            val onServer = !fetching || (stream?.onServer == true && stream.hash == hash)
             putStream(
                 StreamState(
                     fileId = record.id,
                     length = part.length,
                     hash = hash,
-                    onServer = true,
+                    onServer = onServer,
                     here = !doesNotFit && content.hasStream(record.id, part.length),
                     doesNotFit = doesNotFit,
                     toDelete = false,
@@ -1078,7 +1099,8 @@ class SyncClient(
      * record that is brought back.
      */
     private suspend fun SyncStore.workFor(stream: StreamState): StreamWork? {
-        if (stream.toDelete) return StreamWork.DELETE
+        // A deletion waits for the number its record was stored under: a new epoch or server made the app forget it.
+        if (stream.toDelete && stream.deletedNumber != null) return StreamWork.DELETE
         val record = content.find(stream.fileId)
         if (record == null) {
             removeStream(stream.fileId)

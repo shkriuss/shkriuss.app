@@ -169,13 +169,17 @@ internal object SyncSql {
             "doesNotFit = excluded.doesNotFit, toDelete = excluded.toDelete, deletedNumber = excluded.deletedNumber, " +
             "wrongAt = excluded.wrongAt, toRemove = excluded.toRemove, recordDeleted = excluded.recordDeleted"
     const val READ_STREAM = "SELECT $STREAM_COLUMNS FROM $STREAM WHERE fileId = ?"
-    /** The streams that may have work: to delete on the server, or of a live record and not known to be both here and there. */
-    private const val MAY_HAVE_WORK = "(toDelete = 1 OR (recordDeleted = 0 AND (onServer = 0 OR here = 0 OR doesNotFit = 1)))"
+    /**
+     * The streams that may have work: to delete on the server, with the number the deleted record was stored under, or of
+     * a live record and not known to be both here and there.
+     */
+    private const val MAY_HAVE_WORK =
+        "((toDelete = 1 AND deletedNumber IS NOT NULL) OR (recordDeleted = 0 AND (onServer = 0 OR here = 0 OR doesNotFit = 1)))"
     const val STREAM_PAGE = "SELECT $STREAM_COLUMNS FROM $STREAM WHERE $MAY_HAVE_WORK AND fileId > ? ORDER BY fileId LIMIT ?"
     const val STREAMS_TO_REMOVE = "SELECT $STREAM_COLUMNS FROM $STREAM WHERE toRemove = 1 ORDER BY fileId"
     const val REMOVE_STREAM = "DELETE FROM $STREAM WHERE fileId = ?"
     const val FORGET_STREAMS_ON_SERVER = "UPDATE $STREAM SET onServer = 0"
-    const val FORGET_DELETIONS = "UPDATE $STREAM SET toDelete = 0, deletedNumber = NULL"
+    const val FORGET_DELETED_NUMBERS = "UPDATE $STREAM SET deletedNumber = NULL"
 
     /** Reads, never writes, the change counter of `core/data`. */
     const val LAST_CHANGE = ChangeCounter.READ_SQL
@@ -367,7 +371,7 @@ internal class SyncStore(private val connection: PooledConnection) {
 
     suspend fun forgetStreamsOnServer() = run(SyncSql.FORGET_STREAMS_ON_SERVER) {}
 
-    suspend fun forgetDeletions() = run(SyncSql.FORGET_DELETIONS) {}
+    suspend fun forgetDeletedNumbers() = run(SyncSql.FORGET_DELETED_NUMBERS) {}
 
     private suspend fun run(sql: String, bind: (SQLiteStatement) -> Unit) {
         connection.usePrepared(sql) {

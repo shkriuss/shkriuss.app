@@ -64,18 +64,17 @@ class SendRulesTest : SyncTest() {
         val first = phone.client.export(phone.call(), ExportRequest(false, 100, server.mostBytes)) as ExportResult.Batch
         val second = phone.client.export(phone.call(), ExportRequest(false, 100, server.mostBytes)) as ExportResult.Batch
         val answer = server.send(LISTS.value, phone.deviceId, second.bytes.copyOfRange(17, second.bytes.size))
+        val otherEpoch = answer.copyOf().also { SyncId(ByteArray(16) { 9 }).toBytes().copyInto(it, 1) }
 
         assertEquals(ExportedResult.IGNORED, phone.client.exported(phone.call(), first.token, answer))
         assertEquals("not an answer", ExportedResult.IGNORED, phone.client.exported(phone.call(), second.token, byteArrayOf(0, 1, 2)))
-        assertEquals("the token was used up", ExportedResult.IGNORED, phone.client.exported(phone.call(), second.token, answer))
+        assertEquals("an answer of another epoch", ExportedResult.IGNORED, phone.client.exported(phone.call(), second.token, otherEpoch))
         assertTrue(phone.status().hasOrdinaryChanges)
 
-        val third = phone.client.export(phone.call(), ExportRequest(false, 100, server.mostBytes)) as ExportResult.Batch
-        val otherEpoch = server.send(LISTS.value, phone.deviceId, third.bytes.copyOfRange(17, third.bytes.size)).also {
-            SyncId(ByteArray(16) { 9 }).toBytes().copyInto(it, 1)
-        }
-        assertEquals("an answer of another epoch", ExportedResult.IGNORED, phone.client.exported(phone.call(), third.token, otherEpoch))
-        assertTrue(phone.status().hasOrdinaryChanges)
+        // The wrong answers changed nothing: the token still takes the server's answer, once.
+        assertEquals(ExportedResult.TAKEN, phone.client.exported(phone.call(), second.token, answer))
+        assertFalse(phone.status().hasOrdinaryChanges)
+        assertEquals("the token was used up", ExportedResult.IGNORED, phone.client.exported(phone.call(), second.token, answer))
     }
 
     @Test
