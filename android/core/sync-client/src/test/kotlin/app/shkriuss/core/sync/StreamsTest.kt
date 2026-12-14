@@ -563,6 +563,32 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aFileThatIsNotHereStillSendsItsNextVersionAfterTheAnswerToItsBatchWasLost() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        // The tablet has the file's record, but the file is past its room for files.
+        tablet.content.wantsStreams = { false }
+        tablet.runUntilQuiet()
+
+        // Remove, then Undo. The server stores that version, and the answer does not come back.
+        clock.advanceBy(10)
+        tablet.deleteFile(id)
+        tablet.attachments.restore(id)
+        val batch = tablet.client.export(tablet.call(), ExportRequest(false, 100, server.mostBytes)) as ExportResult.Batch
+        server.send(LISTS.value, tablet.deviceId, batch.bytes.copyOfRange(17, batch.bytes.size))
+        tablet.runUntilQuiet()
+
+        // Remove and Undo again: that version goes too.
+        clock.advanceBy(10)
+        tablet.deleteFile(id)
+        tablet.attachments.restore(id)
+        tablet.run()
+
+        assertFalse("the next version went out", tablet.status().hasOrdinaryChanges)
+        phone.runUntilQuiet()
+        assertEquals(phone.records(), tablet.records())
+    }
+
+    @Test
     fun aFileThatIsNotHereAndWhoseNewerRecordAComparisonTakesStillSendsItsRestoredRecord() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         // The tablet has the file's record, but the file is past its room for files.

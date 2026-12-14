@@ -1456,8 +1456,8 @@ If the Sync app stops between a batch and its `exported`, the records
 are still in **To send**. They go again and are refused with `01`,
 and the fetch that follows finds them "the same". A file's record that
 a fetch finds "the same" while it is still in **To send** may have got
-`04`: its stream then counts as not known to be on the server, and the
-Sync app sends the chunks that the server lacks.
+`04`: if its stream is on this phone, it then counts as not known to be
+on the server, and the Sync app sends the chunks that the server lacks.
 
 ### Fetching
 
@@ -1699,7 +1699,8 @@ cursor still moves past it.
 6. The app forgets that the server has a stream when a comparison of
    everything starts, when the file's record was refused, when the
    answer to its batch was `04`, when a fetch finds the file's record
-   "the same" while it is still in **To send** ([Sending](#sending)),
+   "the same" while it is still in **To send** and the stream is on
+   this phone ([Sending](#sending)),
    and when the file's record, not deleted, won over a deleted one
    ([Conflict rules](#conflict-rules)). It then lists the stream
    again. Another device may have asked the server to delete it.

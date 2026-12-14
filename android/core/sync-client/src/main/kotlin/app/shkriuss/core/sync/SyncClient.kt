@@ -960,8 +960,11 @@ class SyncClient(
                     putStream(known.copy(toDelete = true, deletedNumber = came.number))
                 } else if (ownFile) {
                     // A live file: the answer may have been `04`, so its stream counts as not known to be on the
-                    // server, as after that answer. The Sync app sends the chunks that the server lacks.
-                    stream(came.id)?.let { putStream(it.copy(onServer = false)) }
+                    // server, as after that answer. The Sync app sends the chunks that the server lacks. A stream that
+                    // is not here, this phone cannot send: it still counts as on the server ("Sending a file", point 6).
+                    stream(came.id)
+                        ?.takeIf { !it.doesNotFit && content.hasStream(came.id, it.length) }
+                        ?.let { putStream(it.copy(onServer = false)) }
                 } else if (record.isFile && record.isDeleted) {
                     // This phone's own deletion, whose number a new epoch or server made the app forget: the server's
                     // copy is that deletion, so the page names its number, and the chunks go.
