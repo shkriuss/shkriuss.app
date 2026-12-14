@@ -614,6 +614,102 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aFileThatIsNotHereStillSendsItsRestoredRecordAfterAComparisonFoundItTheSame() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        // The tablet has the file's record, but the file is past its room for files.
+        tablet.content.wantsStreams = { false }
+        tablet.runUntilQuiet()
+
+        // The tablet compares everything, and finds the record the same.
+        tablet.client.compare(tablet.call())
+        tablet.runUntilQuiet()
+
+        // Remove, then Undo.
+        clock.advanceBy(10)
+        tablet.deleteFile(id)
+        tablet.attachments.restore(id)
+        tablet.run()
+
+        assertFalse("the restored version went out", tablet.status().hasOrdinaryChanges)
+        phone.runUntilQuiet()
+        assertEquals(phone.records(), tablet.records())
+    }
+
+    @Test
+    fun aFileThatIsNotHereStillSendsItsNewerVersionThatAComparisonFinds() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        // The tablet has the file's record, but the file is past its room for files.
+        tablet.content.wantsStreams = { false }
+        tablet.runUntilQuiet()
+
+        // The tablet asks for a comparison. Before it runs, the user removes the file and taps Undo.
+        tablet.client.compare(tablet.call())
+        clock.advanceBy(10)
+        tablet.deleteFile(id)
+        tablet.attachments.restore(id)
+        tablet.run()
+
+        assertFalse("the restored version went out", tablet.status().hasOrdinaryChanges)
+        phone.runUntilQuiet()
+        assertEquals(phone.records(), tablet.records())
+    }
+
+    @Test
+    fun aFileThatIsNotHereHoldsBackItsVersionThatWinsOverADeletion() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        // The tablet has the file's record, but the file is past its room for files.
+        tablet.content.wantsStreams = { false }
+        tablet.runUntilQuiet()
+
+        // The phone deletes the file and, as Notes does, its bytes. Its chunks are deleted on the server.
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.wipeFile(id)
+        phone.content.streamFile(id).delete()
+        phone.runUntilQuiet()
+        assertTrue("the chunks are deleted", server.streams.isEmpty())
+
+        // Before it fetched that deletion, the tablet removes the file and taps Undo: its version is newer, and wins.
+        // No phone has the stream any more, so that version waits for it, and the deletion stays on the server.
+        clock.advanceBy(10)
+        tablet.deleteFile(id)
+        tablet.attachments.restore(id)
+        tablet.run()
+        assertTrue("the restored version waits", tablet.status().hasOrdinaryChanges)
+        phone.runUntilQuiet()
+        assertTrue("the phone keeps the deletion", phone.database.attachments().find(id)?.record?.deletedAt != null)
+        assertTrue("the phone lists no stream", listed(phone).isEmpty())
+    }
+
+    @Test
+    fun aFileThatIsNotHereHoldsBackItsVersionThatUndoBringsBackAfterADeletionCame() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        // The tablet has the file's record, but the file is past its room for files.
+        tablet.content.wantsStreams = { false }
+        tablet.runUntilQuiet()
+
+        // The phone deletes the file and, as Notes does, its bytes. Its chunks are deleted on the server.
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.wipeFile(id)
+        phone.content.streamFile(id).delete()
+        phone.runUntilQuiet()
+        assertTrue("the chunks are deleted", server.streams.isEmpty())
+
+        // The tablet removes the file too, and syncs while Undo is still open: its own deletion is newer, and wins.
+        clock.advanceBy(10)
+        tablet.deleteFile(id)
+        tablet.run()
+        // Then Undo. No phone has the stream any more, so the version that it brings back waits for it.
+        tablet.attachments.restore(id)
+        tablet.run()
+        assertTrue("the restored version waits", tablet.status().hasOrdinaryChanges)
+        phone.runUntilQuiet()
+        assertTrue("the phone keeps the deletion", phone.database.attachments().find(id)?.record?.deletedAt != null)
+        assertTrue("the phone lists no stream", listed(phone).isEmpty())
+    }
+
+    @Test
     fun aFetchedStreamIsNotMovedInForARecordDeletedJustBefore() = runBlocking {
         val (_, tablet, id) = fileOnTheServer()
         tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes) }

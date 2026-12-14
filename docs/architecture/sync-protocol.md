@@ -1529,7 +1529,7 @@ own). It gets a record that passed
 |---|---|---|
 | Taken | No record with this ID is stored, or the one that came wins | The record that came. It gets a new change number, which goes into **Just taken**. The ID leaves **To send**. |
 | The same | The stored record and the one that came are the same | Nothing. The ID leaves **To send**. |
-| The stored one wins | The stored record wins | Nothing to the record. The ID goes into **To send** as "ordinary". If the stored record is a file's and not deleted, and the one that came is deleted, the file's stream counts as not known to be on the server. |
+| The stored one wins | The stored record wins | Nothing to the record. The ID goes into **To send** as "ordinary". If the stored record is a file's, deleted or not, and the one that came is deleted, the file's stream counts as not known to be on the server. |
 
 Which record wins:
 
@@ -1701,14 +1701,22 @@ cursor still moves past it.
    answer to its batch was `04`, when a fetch finds the file's record
    "the same" while it is still in **To send** and the stream is on
    this phone ([Sending](#sending)),
-   and when the file's record, not deleted, won over a deleted one
+   and when the file's record, deleted or not, won over a deleted one
    ([Conflict rules](#conflict-rules)). It then lists the stream
    again. Another device may have asked the server to delete it.
    Taking another version of the file's record keeps what the app
    knew of its stream on this phone. A stream new to the app counts as
-   on the server, except while a comparison fetches. A stream that is
-   not on this phone counts as on the server when the app takes its
-   record: this phone cannot send it.
+   on the server, except while a comparison fetches.
+7. A stream that is not on this phone, this phone cannot send. It
+   counts as on the server again whenever a fetch takes the file's
+   live record, finds it "the same", or finds this phone's live
+   version newer than a live one. So after a comparison of everything,
+   the phone's own later versions of the record, such as the one that
+   **Undo** brings back, are not held back for a stream that it does
+   not have. A live version that won over a deleted one still waits
+   for its stream, and so does a version that **Undo** brings back
+   after this phone's deletion won over another one: the deletion
+   may have deleted the stream from the server and from every phone.
 
 ### Fetching a file
 

@@ -961,10 +961,8 @@ class SyncClient(
                 } else if (ownFile) {
                     // A live file: the answer may have been `04`, so its stream counts as not known to be on the
                     // server, as after that answer. The Sync app sends the chunks that the server lacks. A stream that
-                    // is not here, this phone cannot send: it still counts as on the server ("Sending a file", point 6).
-                    stream(came.id)
-                        ?.takeIf { !it.doesNotFit && content.hasStream(came.id, it.length) }
-                        ?.let { putStream(it.copy(onServer = false)) }
+                    // is not here, this phone cannot send: it still counts as on the server ("Sending a file", point 7).
+                    stream(came.id)?.takeIf { isHere(it) }?.let { putStream(it.copy(onServer = false)) }
                 } else if (record.isFile && record.isDeleted) {
                     // This phone's own deletion, whose number a new epoch or server made the app forget: the server's
                     // copy is that deletion, so the page names its number, and the chunks go.
@@ -977,10 +975,13 @@ class SyncClient(
                     val length = stream.length
                     putStream(StreamState.of(came.id, length, here = content.hasStream(came.id, length)).copy(hash = Hex.of(stream.hash)))
                 }
+                if (record.isFile && !record.isDeleted) countOnServerIfNotHere(came.id)
             }
             SyncTake.STORED_WINS -> {
                 sendOrdinary(came.id, taken.changeNumber)
-                if (record.isDeleted && stored != null && stored.isFile && !stored.isDeleted) {
+                // A deleted version came and lost: it may have deleted the stream. The stored version, or one that Undo
+                // brings back after a deleted stored one, goes only once the stream is known to be on the server again.
+                if (record.isDeleted && stored != null && stored.isFile) {
                     stream(came.id)?.let { putStream(it.copy(onServer = false)) }
                 }
                 // The stored version goes out, and its plaintext names its stream's hash. A file's stream is the same
@@ -989,9 +990,26 @@ class SyncClient(
                     val known = stream(came.id) ?: StreamState.of(came.id, stream.length, here = content.hasStream(came.id, stream.length))
                     putStream(known.copy(hash = Hex.of(stream.hash)))
                 }
+                // Only over a live version: one that won over a deleted one waits for its stream, which the deletion
+                // may have deleted from the server and from every phone ("Sending a file", point 7).
+                if (!record.isDeleted && stored != null && stored.isFile && !stored.isDeleted) countOnServerIfNotHere(came.id)
             }
         }
         return Step(state, taken.answer == SyncTake.TAKEN)
+    }
+
+    /** True if the stream of [stream]'s file is on this phone and fits its record: only such a stream can this phone send. */
+    private fun isHere(stream: StreamState): Boolean = !stream.doesNotFit && content.hasStream(stream.fileId, stream.length)
+
+    /**
+     * The stream of a live file's record that the server has, and that is
+     * not on this phone, counts as on the server: this phone cannot send
+     * it, and its own later versions of the record go only while their
+     * stream counts as on the server. So a comparison, which forgot every
+     * stream, does not hold them back ("Sending a file", point 7).
+     */
+    private suspend fun SyncStore.countOnServerIfNotHere(fileId: String) {
+        stream(fileId)?.takeIf { !it.onServer && !isHere(it) }?.let { putStream(it.copy(onServer = true)) }
     }
 
     /**
