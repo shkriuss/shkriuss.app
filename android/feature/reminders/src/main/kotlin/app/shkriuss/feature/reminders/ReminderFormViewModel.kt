@@ -95,6 +95,14 @@ sealed interface FormSnackbar {
 
     /** "Reminder deleted", with Undo, which brings the reminder [reminderId] back. */
     data class Deleted(val reminderId: String) : FormSnackbar
+
+    /**
+     * "Could not change your reminders. Try again.": a Delete or an Undo
+     * that the database refused, as on a full disk. Nothing changed. Each
+     * refusal is a snackbar of its own, equal only to itself, so a second
+     * one shows again.
+     */
+    class CouldNotChange : FormSnackbar
 }
 
 /**
@@ -404,7 +412,8 @@ class ReminderFormViewModel(
      * Delete in "Edit reminder": the form closes, the reminder is marked as
      * deleted, and the snackbar offers Undo. While Save writes it does
      * nothing: the save has begun, and a delete then would race it, so its
-     * Undo could be lost.
+     * Undo could be lost. A delete that the database refuses changes
+     * nothing, and the snackbar says so ([FormSnackbar.CouldNotChange]).
      */
     fun delete() {
         val open = form.value ?: return
@@ -412,15 +421,27 @@ class ReminderFormViewModel(
         val id = open.reminderId ?: return
         form.value = null
         viewModelScope.launch(work) {
-            repository.delete(listOf(id)).firstOrNull()?.let { snackbar.value = FormSnackbar.Deleted(it.id) }
+            changing { repository.delete(listOf(id)) }?.firstOrNull()?.let { snackbar.value = FormSnackbar.Deleted(it.id) }
         }
     }
 
-    /** Undo in the snackbar "Reminder deleted": the reminder comes back, counting from now. */
+    /**
+     * Undo in the snackbar "Reminder deleted": the reminder comes back,
+     * counting from now. An Undo that the database refuses changes nothing,
+     * and the snackbar says so.
+     */
     fun undo() {
         val shown = snackbar.value as? FormSnackbar.Deleted ?: return
         snackbar.value = null
-        viewModelScope.launch(work) { repository.bringBack(listOf(shown.reminderId)) }
+        viewModelScope.launch(work) { changing { repository.bringBack(listOf(shown.reminderId)) } }
+    }
+
+    /** Runs [write]. If the database refuses it, nothing changed, and the snackbar says so. */
+    private suspend fun <T> changing(write: suspend () -> T): T? = try {
+        write()
+    } catch (_: SQLException) {
+        snackbar.value = FormSnackbar.CouldNotChange()
+        null
     }
 
     /** The snackbar went away without Undo. */

@@ -10,6 +10,9 @@ year. Its specification is
 - A save that fails, as when the phone's storage is full, now keeps the
   form open with what you typed, and says "Could not save the reminder.
   Try again." Before, Reminders could close.
+- A delete, **Delete all** or an **Undo** that fails, as when the
+  phone's storage is full, now changes nothing and says "Could not
+  change your reminders. Try again." Before, Reminders could close.
 - If you swipe the reminder form away, or close it with Back, while it
   saves, and the save fails, the form now opens again with what you
   typed and says why. Before, what you typed was lost without a word.

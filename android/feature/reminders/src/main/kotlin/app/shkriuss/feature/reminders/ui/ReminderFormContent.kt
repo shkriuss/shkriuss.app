@@ -280,8 +280,9 @@ private fun titleProblemText(problem: TitleProblem, format: RemindersFormat): St
 
 /**
  * Shows the snackbar of the form on [host]: "Reminder set for Wed 18 Nov,
- * 18:30." after a Save, or "Reminder deleted" with Undo after a Delete.
- * TalkBack announces it with its action.
+ * 18:30." after a Save, "Reminder deleted" with Undo after a Delete, or
+ * "Could not change your reminders. Try again." after a Delete or an Undo
+ * that the database refused. TalkBack announces it with its action.
  */
 @Composable
 private fun FormSnackbars(screen: FormScreen, model: ReminderFormViewModel, host: ShkSnackbarHostState, format: RemindersFormat, today: LocalDate) {
@@ -289,6 +290,7 @@ private fun FormSnackbars(screen: FormScreen, model: ReminderFormViewModel, host
     val message = when (snackbar) {
         is FormSnackbar.Saved -> stringResource(R.string.reminders_saved, format.dateTime(snackbar.at, today))
         is FormSnackbar.Deleted -> stringResource(R.string.reminders_deleted)
+        is FormSnackbar.CouldNotChange -> stringResource(R.string.reminders_could_not_change)
         null -> null
     }
     val undo = if (snackbar is FormSnackbar.Deleted) stringResource(R.string.reminders_undo) else null

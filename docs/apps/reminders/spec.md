@@ -97,7 +97,10 @@ Each part below is as Water's spec says, with the change named.
    it shows."
 4. **Delete all** asks "Delete all past reminders?", "This deletes 12
    reminders.", with **Delete** and **Cancel**. Then a snackbar, "12
-   reminders deleted", with **Undo**.
+   reminders deleted", with **Undo**. A **Delete all** or an **Undo**
+   that the database refuses, as on a full disk, changes nothing: the
+   snackbar says "Could not change your reminders. Try again.", with no
+   **Undo**.
 
 Both lists, by width: under 840dp one list, with the form as a bottom
 sheet. From 840dp `ShkListDetailScaffold`: the list, 360dp wide, and the
@@ -149,7 +152,9 @@ tomorrow at 00:00). Choosing Every week selects the day of the date.
    sheet over the bottom of the screen, where a snackbar would be
    hidden. The words stay until the next Save.
 7. Delete closes the form, with the snackbar "Reminder deleted" and
-   **Undo**.
+   **Undo**. A delete or an **Undo** that the database refuses changes
+   nothing: the snackbar says "Could not change your reminders. Try
+   again.", with no **Undo**.
 
 ## Data
 

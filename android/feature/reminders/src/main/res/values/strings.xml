@@ -95,6 +95,7 @@
     <!-- The snackbars after a Save and a Delete in the form. -->
     <string name="reminders_saved">Reminder set for %1$s.</string>
     <string name="reminders_deleted">Reminder deleted</string>
+    <string name="reminders_could_not_change">Could not change your reminders. Try again.</string>
     <string name="reminders_undo">Undo</string>
 
     <!-- Settings. A row with a value under its name is read as both: "Recovery key, Not set up". -->

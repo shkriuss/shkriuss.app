@@ -196,7 +196,7 @@ class ViewModelsTest {
         model.askDeleteAll()
         model.confirmDeleteAll()
         val deleted = model.state.await { it.snackbar != null && it.rows.isEmpty() }
-        assertEquals(2, deleted.snackbar!!.count)
+        assertEquals(2, (deleted.snackbar as PastSnackbar.AllDeleted).count)
         assertNull(deleted.question)
         assertEquals(listOf(pills), live())
 
@@ -206,6 +206,48 @@ class ViewModelsTest {
         // Undo counts from now: they stay past.
         entryBecomes(early.id, ReminderEntry(mark = monday(12)))
         entryBecomes(late.id, ReminderEntry(mark = monday(12)))
+    }
+
+    @Test
+    fun deleteAllThatTheDatabaseRefusesChangesNothingAndSaysSo() {
+        val early = add("Early", schedule(Repeat.ONCE, MONDAY, 10))
+        val late = add("Late", schedule(Repeat.ONCE, MONDAY, 11))
+        clockTo(monday(12))
+        book.update(listOf(early.id, late.id)) { _, entry -> entry.copy(mark = monday(12)) }
+        val model = past()
+        model.rows(2)
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        model.askDeleteAll()
+        model.state.await { it.question != null }
+        model.confirmDeleteAll()
+
+        val screen = model.state.await { it.snackbar != null }
+        assertTrue(screen.snackbar is PastSnackbar.CouldNotChange)
+        assertNull(screen.question)
+        assertEquals(listOf(late, early), screen.rows.map { it.reminder })
+        assertEquals(ReminderEntry(mark = monday(12)), book.entryOf(early.id))
+        // It offers no Undo.
+        model.undo()
+        assertTrue(model.state.value.snackbar is PastSnackbar.CouldNotChange)
+    }
+
+    @Test
+    fun anUndoOfDeleteAllThatTheDatabaseRefusesChangesNothingAndSaysSo() {
+        val early = add("Early", schedule(Repeat.ONCE, MONDAY, 10))
+        clockTo(monday(12))
+        book.update(early.id) { it.copy(mark = monday(12)) }
+        val model = past()
+        model.rows(1)
+        model.askDeleteAll()
+        model.state.await { it.question != null }
+        model.confirmDeleteAll()
+        model.state.await { it.snackbar is PastSnackbar.AllDeleted }
+
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        model.undo()
+
+        assertTrue(model.state.await { it.snackbar is PastSnackbar.CouldNotChange }.rows.isEmpty())
+        assertEquals(emptyList<Reminder>(), live())
     }
 
     @Test
@@ -225,7 +267,7 @@ class ViewModelsTest {
         model.confirmDeleteAll()
 
         val deleted = model.state.await { it.snackbar != null }
-        assertEquals("only the one still past", 1, deleted.snackbar!!.count)
+        assertEquals("only the one still past", 1, (deleted.snackbar as PastSnackbar.AllDeleted).count)
         assertEquals(listOf("Late"), live().map { it.title })
         assertEquals("its snooze stays", snoozeEnd, book.entryOf(late.id).snoozeMillis)
     }
@@ -592,6 +634,36 @@ class ViewModelsTest {
         assertEquals(listOf("Vitamins", 10 * 60, false), listOf(open.title, open.minuteOfDay, open.saving))
         assertEquals(listOf(pills), live())
         assertEquals(ReminderEntry(mark = monday(9, 30)), book.entryOf(pills.id))
+    }
+
+    @Test
+    fun aDeleteTheDatabaseRefusesChangesNothingAndSaysSo() {
+        val pills = add("Pills", pills())
+        val model = form()
+        model.openEdit(pills)
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        model.delete()
+
+        val screen = model.state.await { it.snackbar != null }
+        assertTrue(screen.snackbar is FormSnackbar.CouldNotChange)
+        assertNull(screen.form)
+        assertEquals(listOf(pills), live())
+        assertEquals(ReminderEntry(mark = monday(9, 30)), book.entryOf(pills.id))
+    }
+
+    @Test
+    fun anUndoTheDatabaseRefusesChangesNothingAndSaysSo() {
+        val pills = add("Pills", pills())
+        val model = form()
+        model.openEdit(pills)
+        model.delete()
+        model.state.await { it.snackbar is FormSnackbar.Deleted }
+
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        model.undo()
+
+        model.state.await { it.snackbar is FormSnackbar.CouldNotChange }
+        assertEquals(emptyList<Reminder>(), live())
     }
 
     @Test

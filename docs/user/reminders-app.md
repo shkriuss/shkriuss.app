@@ -108,6 +108,9 @@ Good to know:
    leaves its notification as it is.
 3. Or tap **Delete**. A message says "Reminder deleted". Tap **Undo** to
    bring it back.
+4. If a delete or an **Undo** fails, for example because the phone's
+   storage is full, nothing changes. A message says "Could not change
+   your reminders. Try again."
 
 ## Past
 
@@ -126,6 +129,8 @@ until you delete it or give it a new time.
    snoozed from its notification meanwhile stays.
 3. A message says, for example, "12 reminders deleted". Tap **Undo** to
    bring them back.
+4. If **Delete all** or its **Undo** fails, nothing changes. A message
+   says "Could not change your reminders. Try again."
 
 ## Settings
 

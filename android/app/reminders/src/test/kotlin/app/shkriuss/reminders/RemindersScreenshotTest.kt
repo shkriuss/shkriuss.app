@@ -320,6 +320,25 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         captureWindows("PastDeletedSnackbar")
     }
 
+    /** Past after a **Delete all** that the database refused: the rows stay, with "Could not change your reminders. Try again." and no Undo. */
+    @Test
+    fun pastWithTheSnackbarAfterARefusedDeleteAll() {
+        seedPast()
+        start()
+        compose.tap(R.string.reminders_past)
+        compose.waitForText("Dentist")
+        runBlocking {
+            testApp.test.database.useWriterConnection {
+                it.executeSQL("CREATE TRIGGER refuse BEFORE UPDATE ON ${ReminderEntity.TABLE} BEGIN SELECT RAISE(ABORT, 'refused'); END")
+            }
+        }
+        compose.tap(R.string.reminders_delete_all)
+        compose.waitForText(words(R.string.reminders_delete_all_question))
+        compose.tap(R.string.reminders_delete)
+        compose.waitForText(words(R.string.reminders_could_not_change))
+        captureWindows("PastNotChangedSnackbar")
+    }
+
     // Settings, Backup, Security and Licences.
 
     @Test
