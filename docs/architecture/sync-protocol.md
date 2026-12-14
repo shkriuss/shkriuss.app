@@ -542,6 +542,9 @@ Each entry:
 | 8 | For `02`, how many bytes of a fetch are here. Else 0. |
 | 8 | For `03`, the number under which this phone's batch stored the file's deleted record. Else 0. |
 
+A list names at most 200,000 streams, the most that the Sync app
+reads. The rest are listed once those are done.
+
 ### A batch
 
 What `export` gives. The Sync app sends it to the server as it is,
@@ -1414,7 +1417,8 @@ transaction.
 
 `exported` takes an answer only if its head after is the number of the
 last record it stored, or the head before when it stored none, as the
-Sync app checks too. Any other answer is ignored. `exported` then, in
+Sync app checks too. Any other answer is ignored, and changes nothing:
+the token still takes the server's answer. `exported` then, in
 one transaction, for the batch its token names:
 
 1. takes each stored record out of **To send**, and keeps the number
@@ -1450,7 +1454,10 @@ into **To send** again.
 
 If the Sync app stops between a batch and its `exported`, the records
 are still in **To send**. They go again and are refused with `01`,
-and the fetch that follows finds them "the same".
+and the fetch that follows finds them "the same". A file's record that
+a fetch finds "the same" while it is still in **To send** may have got
+`04`: if its stream is on this phone, it then counts as not known to be
+on the server, and the Sync app sends the chunks that the server lacks.
 
 ### Fetching
 
@@ -1485,7 +1492,8 @@ The steps:
 
 1. The cursor and Known are 0. The comparison is "fetching". The seen
    IDs are empty. Every stream counts as not known to be on the
-   server.
+   server, also one on this phone whose file's record a fetch takes
+   before its stream is checked.
 2. Fetch every page. For each record whose server copy the app took,
    or found the same as its own, the app adds the ID to the seen IDs.
 3. The page that says that no more wait ends the fetching. In the
@@ -1689,10 +1697,18 @@ cursor still moves past it.
    So an honest server never has a record whose file is missing.
 5. A send that stops goes on at the first chunk that is not stored.
 6. The app forgets that the server has a stream when a comparison of
-   everything starts, when the file's record was refused, and when
-   the file's record, not deleted, won over a deleted one
+   everything starts, when the file's record was refused, when the
+   answer to its batch was `04`, when a fetch finds the file's record
+   "the same" while it is still in **To send** and the stream is on
+   this phone ([Sending](#sending)),
+   and when the file's record, not deleted, won over a deleted one
    ([Conflict rules](#conflict-rules)). It then lists the stream
    again. Another device may have asked the server to delete it.
+   Taking another version of the file's record keeps what the app
+   knew of its stream on this phone. A stream new to the app counts as
+   on the server, except while a comparison fetches. A stream that is
+   not on this phone counts as on the server when the app takes its
+   record: this phone cannot send it.
 
 ### Fetching a file
 
@@ -1739,7 +1755,10 @@ cursor still moves past it.
    delete", with the number that record got. If the answer to that
    batch was lost, the record is still in **To send** when a page
    brings the same record back: the app then takes the number from
-   the page. The Sync app calls
+   the page. After another server ID or epoch, the app forgets the
+   number, but the delete stays due. It is listed again once the
+   app has a number: from a page that brings the same deleted record,
+   or from the answer to a batch that stores it. The Sync app calls
    `files/delete`. After the answer `00` or `01` for a file it calls
    `streamDeleted`. After `02`, or with no answer, it asks again at
    a later run. Taking a version of the file's record that is not
