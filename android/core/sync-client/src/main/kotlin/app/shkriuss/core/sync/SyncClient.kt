@@ -979,7 +979,9 @@ class SyncClient(
             }
             SyncTake.STORED_WINS -> {
                 sendOrdinary(came.id, taken.changeNumber)
-                if (record.isDeleted && stored != null && stored.isFile && !stored.isDeleted) {
+                // A deleted version came and lost: it may have deleted the stream. The stored version, or one that Undo
+                // brings back after a deleted stored one, goes only once the stream is known to be on the server again.
+                if (record.isDeleted && stored != null && stored.isFile) {
                     stream(came.id)?.let { putStream(it.copy(onServer = false)) }
                 }
                 // The stored version goes out, and its plaintext names its stream's hash. A file's stream is the same
