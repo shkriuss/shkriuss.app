@@ -191,6 +191,7 @@
     <string name="tasks_app_lock">App lock</string>
     <string name="tasks_app_lock_off">Off</string>
     <string name="tasks_app_lock_on">On</string>
+    <string name="tasks_app_lock_needs_repair">Needs repair</string>
 
     <!-- The dialogs of a backup and a restore. While it works, a progress circle with one of these three. -->
     <string name="tasks_backup_writing">Writing the backup</string>

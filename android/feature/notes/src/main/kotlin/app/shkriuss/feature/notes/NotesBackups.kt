@@ -42,8 +42,24 @@ enum class RecoveryKeyLine {
     SET_UP,
 }
 
-/** What Settings shows about the keys: the recovery key, and whether the app lock is on. */
-data class KeysNow(val recoveryKey: RecoveryKeyLine, val appLockOn: Boolean)
+/** What the row "App lock" of Settings says ("Settings screen" of docs/apps/water/spec.md, which Notes follows). */
+enum class AppLockLine {
+    /** The app lock is off, also after a reset. Settings says "Off". */
+    OFF,
+
+    /** The app lock is on. Settings says "On". */
+    ON,
+
+    /**
+     * Notes cannot read whether the app lock is on, and the phone has a
+     * screen lock, so it may be on. Settings says "Needs repair", as the
+     * app lock screen of `core/security` does.
+     */
+    NEEDS_REPAIR,
+}
+
+/** What Settings shows about the keys: the recovery key, and the app lock. */
+data class KeysNow(val recoveryKey: RecoveryKeyLine, val appLock: AppLockLine)
 
 /** Why Notes does not take a file, as docs/user/backup.md names it ("If the app does not take a file"). */
 sealed interface BackupRefusal {
@@ -214,11 +230,27 @@ class NotesBackups(
                     status.hasDerivedKeys -> RecoveryKeyLine.SET_UP
                     else -> RecoveryKeyLine.NOT_SET_UP
                 }
-                KeysNow(line, appLockOn = status.appLock == AppLockState.ON)
+                KeysNow(line, appLockLine(status.hasScreenLock))
             } catch (_: BlobException) {
                 // The keys cannot be read now. Settings keeps what it showed, and the next start of the screen asks again.
                 null
             }
+        }
+    }
+
+    /**
+     * The row "App lock", from one read of the app lock. While the first
+     * bytes of its key file cannot be read, the app lock may be on only if
+     * the phone has a screen lock ([hasScreenLock]): then the gate of
+     * `core/security` counts it as on, and its screen says that it needs
+     * repair.
+     */
+    private fun appLockLine(hasScreenLock: Boolean): AppLockLine {
+        val read = crypto.appLock.read()
+        return when {
+            read.state == AppLockState.ON -> AppLockLine.ON
+            !read.isCertain && hasScreenLock -> AppLockLine.NEEDS_REPAIR
+            else -> AppLockLine.OFF
         }
     }
 

@@ -176,6 +176,7 @@
     <string name="notes_app_lock">App lock</string>
     <string name="notes_app_lock_off">Off</string>
     <string name="notes_app_lock_on">On</string>
+    <string name="notes_app_lock_needs_repair">Needs repair</string>
 
     <!--
         The dialogs of a backup and a restore. While Notes works, one of these three, with a progress bar and the

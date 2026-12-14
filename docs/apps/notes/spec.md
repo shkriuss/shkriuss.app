@@ -1113,6 +1113,14 @@ For sync, nine more:
     either
     ([What syncs](#what-syncs), point 6).
 
+For the app lock, one more:
+
+25. **The app lock that cannot be read**: the row **App lock** of
+    Settings says "Needs repair" while Notes cannot read whether the app
+    lock is on and the phone has a screen lock, as the app lock screen
+    of `core/security` does
+    ([Settings screen](../water/spec.md#settings-screen) of Water).
+
 ## Assumptions
 
 Choices this page made without a decision by the owner on that point.

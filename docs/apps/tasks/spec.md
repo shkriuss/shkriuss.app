@@ -757,6 +757,13 @@ For the records that Tasks 1.0.0 took, three more:
     where a screen sorts by age. Its ID and its `updatedAt` are new
     ([Backup contents](#backup-contents), point 5).
 
+For the app lock, one more:
+
+17. The row **App lock** of Settings says "Needs repair" while
+    Tasks cannot read whether the app lock is on and the phone has a
+    screen lock, as the app lock screen of `core/security` does
+    ([Settings screen](../water/spec.md#settings-screen) of Water).
+
 ## Assumptions
 
 Choices this page made without a decision by the owner on that point.

@@ -4,6 +4,7 @@ import android.database.SQLException
 import android.net.Uri
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
@@ -114,6 +115,9 @@ class BackupViewModelTest {
 
     private fun keyFile(name: String) = File(setup.app.filesDir, "shk-keys/$name")
 
+    /** Keeps only the first four bytes of [file], as a write that was cut short would. */
+    private fun cutShort(file: File) = file.writeBytes(file.readBytes().copyOf(4))
+
     /** Every list and task stored, deleted ones too, as text, without the change numbers. */
     private fun everything(): List<String> = runBlocking {
         val lists = setup.database.lists().all().map { it.copy(changeNumber = 0).toString() }
@@ -152,7 +156,7 @@ class BackupViewModelTest {
     fun anAppWithNoRecoveryKeySaysNotSetUpAndTheAppLockIsOff() {
         model.refresh()
 
-        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.NOT_SET_UP, appLockOn = false), state)
+        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.NOT_SET_UP, appLock = AppLockLine.OFF), state)
     }
 
     @Test
@@ -163,21 +167,64 @@ class BackupViewModelTest {
         model.refresh()
 
         assertEquals(RecoveryKeyLine.UNFINISHED, state.recoveryKey)
-        assertFalse(state.appLockOn)
+        assertEquals(AppLockLine.OFF, state.appLock)
     }
 
     @Test
     fun withARecoveryKeyItSaysSetUpAndTheAppLockFollowsTheKeys() {
         val key = giveKeys()
         model.refresh()
-        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.SET_UP, appLockOn = false), state)
+        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.SET_UP, appLock = AppLockLine.OFF), state)
 
         // As on the way back from the app lock screen, where the user turned it on.
         crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
         model.refresh()
 
-        assertTrue(state.appLockOn)
+        assertEquals(AppLockLine.ON, state.appLock)
         assertFalse("reading the keys never locks the app", crypto.appLock.isLocked())
+    }
+
+    @Test
+    fun whileNobodyCanTellWhetherTheAppLockIsOnItSaysNeedsRepair() {
+        val key = giveKeys()
+        crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
+        model.refresh()
+        assertEquals(AppLockLine.ON, state.appLock)
+
+        // Android can no longer read the first bytes of the file that says whether the app lock is on.
+        cutShort(keyFile("file-key"))
+        model.refresh()
+
+        assertEquals(AppLockLine.NEEDS_REPAIR, state.appLock)
+        assertEquals("the recovery key stands", RecoveryKeyLine.SET_UP, state.recoveryKey)
+    }
+
+    @Test
+    fun onAPhoneWithoutAScreenLockAnAppLockThatCannotBeReadSaysOff() {
+        giveKeys()
+        cutShort(keyFile("file-key"))
+        setup.keys.screenLock = false
+        model.refresh()
+
+        // Without a screen lock the app lock cannot be on, and the gate does not count it as on either.
+        assertEquals(AppLockLine.OFF, state.appLock)
+        assertTrue(state.loaded)
+    }
+
+    @Test
+    fun afterAResetTheAppLockSaysOff() {
+        val key = giveKeys()
+        crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
+        model.refresh()
+        assertEquals(AppLockLine.ON, state.appLock)
+
+        // The app is locked, and the user removes the phone's screen lock: Android deletes the key of the app lock.
+        crypto.appLock.lock()
+        setup.keys.screenLock = false
+        model.refresh()
+
+        assertEquals(AppLockState.RESET, crypto.appLock.state())
+        assertEquals("as the notice of core/security says: the app lock is off", AppLockLine.OFF, state.appLock)
     }
 
     // Going on, once the recovery key is there.

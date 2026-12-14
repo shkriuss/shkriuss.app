@@ -686,6 +686,13 @@ For sync, two more:
     after a restore. A time that passed before then does not show on
     this phone ([Every phone reminds](#every-phone-reminds)).
 
+For the app lock, one more:
+
+16. The row **App lock** of Settings says "Needs repair" while
+    Reminders cannot read whether the app lock is on and the phone has a
+    screen lock, as the app lock screen of `core/security` does
+    ([Settings screen](../water/spec.md#settings-screen) of Water).
+
 ## Assumptions
 
 Choices this page made without a decision by the owner on that point.

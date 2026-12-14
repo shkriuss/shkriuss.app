@@ -7,8 +7,10 @@ lock. It is off until you turn it on.
 Water, Reminders, Tasks and Notes have it.
 
 Where it is: open the app's **Settings**. Under **Security**, tap **App
-lock**. The row says **On** or **Off**. Later apps have the same row in
-their settings. The security screen has a button **App lock** too.
+lock**. The row says **On** or **Off**, or **Needs repair** when the
+app cannot read whether the app lock is on
+([If the key file of the app lock is damaged](#if-the-key-file-of-the-app-lock-is-damaged)).
+Later apps have the same row in their settings. The security screen has a button **App lock** too.
 
 The app lock needs your recovery key. If the app has none yet, it says
 "Set up your recovery key first" when you tap **App lock**. Tap **Create
@@ -199,8 +201,9 @@ so, and you can turn it on again.
 
 Sometimes the damage hides whether the app lock is on. The app then
 stays locked, also if you never turned the app lock on, and shows blank
-in the list of recent apps. Notifications hide their text, and the app
-lock screen shows no setting until the file is repaired:
+in the list of recent apps. Notifications hide their text. The app lock
+screen shows no setting, and the row **App lock** in **Settings** says
+**Needs repair**, until the file is repaired:
 
 1. Tap **Unlock** and answer the prompt. The app opens. It locks again
    as soon as you leave it.
