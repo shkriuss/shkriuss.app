@@ -187,6 +187,10 @@ private fun FormFields(form: ReminderForm, next: LocalDateTime?, model: Reminder
         val most = ReminderLimits.MOST_REMINDERS
         ErrorLine(pluralStringResource(R.plurals.reminders_limit, most, format.number(most)))
     }
+    if (form.saveFailed) {
+        Spacer(Modifier.height(ShkSpacing.Small))
+        ErrorLine(stringResource(R.string.reminders_reminder_not_saved))
+    }
 
     Spacer(Modifier.height(ShkSpacing.Large))
     FlowRow(

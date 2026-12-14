@@ -725,7 +725,7 @@ second build must write the same mapping file, or the release stops. See
   - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the
     Sync app installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/reminders` has 15 test classes with 277 tests: the occurrences
+- `feature/reminders` has 15 test classes with 280 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -741,8 +741,10 @@ second build must write the same mapping file, or the release stops. See
   restore and the licences (`BackupViewModelTest`, `LicencesTest`), and
   sync (`RemindersSyncContentTest`). The ViewModels run their work at
   once, as Water's do. The tests of a form whose sheet was swiped away
-  while Save wrote hold its work until then: a save refused at 500
-  reminders opens the form again, unless another form opened meanwhile.
+  while Save wrote hold its work until then: a save refused by the
+  database or at 500 reminders opens the form again, unless another
+  form opened meanwhile. A trigger that aborts every write to the
+  table stands for a disk that refuses a write.
   - `RemindersDatabaseTest` migrates a database of version 1 with rows
     to version 2, as Water's does.
   - `RemindersSyncContentTest` sends a phone's reminders through

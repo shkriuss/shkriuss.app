@@ -2,6 +2,7 @@ package app.shkriuss.feature.reminders
 
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.feature.reminders.data.ReminderEntity
 import app.shkriuss.feature.reminders.data.RemindersDatabase
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -557,6 +558,43 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aSaveTheDatabaseRefusesKeepsTheFormOpenWithWhatWasTyped() {
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        val model = form()
+        model.openNew()
+        model.onTitleChange("Call the bank")
+        model.save()
+
+        // The form is a sheet over the bottom of the screen, so it says so itself, not in a snackbar.
+        val screen = model.state.await { it.form?.saveFailed == true }
+        assertNull(screen.snackbar)
+        assertEquals(listOf("Call the bank", false), listOf(screen.form!!.title, screen.form.saving))
+        assertEquals(emptyList<Reminder>(), live())
+
+        // The next Save tries again, and the words go.
+        database.acceptWritesTo(ReminderEntity.TABLE)
+        model.save()
+        assertTrue(model.state.await { it.form == null }.snackbar is FormSnackbar.Saved)
+        assertEquals(listOf("Call the bank"), live().map { it.title })
+    }
+
+    @Test
+    fun aChangeTheDatabaseRefusesKeepsTheFormOpenAndTheReminderAsItWas() {
+        val pills = add("Pills", pills())
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        val model = form()
+        model.openEdit(pills)
+        model.onTitleChange("Vitamins")
+        model.onTimeChange(LocalTime.of(10, 0))
+        model.save()
+
+        val open = model.openForm { it.saveFailed }
+        assertEquals(listOf("Vitamins", 10 * 60, false), listOf(open.title, open.minuteOfDay, open.saving))
+        assertEquals(listOf(pills), live())
+        assertEquals(ReminderEntry(mark = monday(9, 30)), book.entryOf(pills.id))
+    }
+
+    @Test
     fun deleteClosesTheFormAndUndoBringsTheReminderBack() {
         val pills = add("Pills", pills())
         val model = form()
@@ -746,6 +784,23 @@ class ViewModelsTest {
         val open = model.state.await { it.form?.limitError == true && it.opening == 2 }.form!!
         assertEquals(listOf("One more", false), listOf(open.title, open.saving))
         assertEquals(ReminderLimits.MOST_REMINDERS, live().size)
+    }
+
+    /** A save the database refused after its sheet was swiped away: the form opens again with what was typed, and says so. */
+    @Test
+    fun aSaveRefusedAfterTheSheetWasSwipedAwayOpensTheFormAgainWithWhatWasTyped() {
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        val gate = Gate()
+        val model = form(gate)
+        model.openNew()
+        model.onTitleChange("Call the bank")
+        model.save()
+        model.dismissSheet()
+        gate.open()
+
+        val open = model.state.await { it.form?.saveFailed == true && it.opening == 2 }.form!!
+        assertEquals(listOf("Call the bank", false), listOf(open.title, open.saving))
+        assertEquals(emptyList<Reminder>(), live())
     }
 
     /** A refused save of a swiped-away sheet opens nothing once another form opened meanwhile. */

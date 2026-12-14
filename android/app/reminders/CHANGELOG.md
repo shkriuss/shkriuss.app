@@ -7,9 +7,14 @@ year. Its specification is
 
 ## Unreleased
 
+- A save that fails, as when the phone's storage is full, now keeps the
+  form open with what you typed, and says "Could not save the reminder.
+  Try again." Before, Reminders could close.
 - If you swipe the reminder form away, or close it with Back, while it
-  saves, and 500 reminders are kept, the form now opens again with what
-  you typed and says so. Before, what you typed was lost without a word.
+  saves, and the save fails, the form now opens again with what you
+  typed and says why. Before, what you typed was lost without a word.
+  This is so when the phone's storage is full, and when 500 reminders
+  are kept.
 - While Reminders cannot read whether the app lock is on, and the phone
   has a screen lock, the row **App lock** in Settings now says "Needs
   repair", as the app lock screen does. Before, it said "Off", while

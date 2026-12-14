@@ -15,6 +15,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
@@ -28,6 +30,7 @@ import app.shkriuss.feature.reminders.RemindersAlarms
 import app.shkriuss.feature.reminders.Repeat
 import app.shkriuss.feature.reminders.Schedule
 import app.shkriuss.feature.reminders.Weekdays
+import app.shkriuss.feature.reminders.data.ReminderEntity
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
@@ -226,6 +229,22 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.reminders_save)
         compose.waitForText(words(R.string.reminders_choose_a_day))
         compose.captureWholeWindows("FormErrors", config, FORM)
+    }
+
+    /** A save that the database refused: the words above the buttons, and what was typed. */
+    @Test
+    fun theFormAfterASaveThatFailed() {
+        start()
+        compose.tap(R.string.reminders_add)
+        compose.field(words(R.string.reminders_title)).performTextInput("Call the bank")
+        runBlocking {
+            testApp.test.database.useWriterConnection {
+                it.executeSQL("CREATE TRIGGER refuse BEFORE INSERT ON ${ReminderEntity.TABLE} BEGIN SELECT RAISE(ABORT, 'refused'); END")
+            }
+        }
+        compose.tap(R.string.reminders_save)
+        compose.waitForText(words(R.string.reminders_reminder_not_saved))
+        compose.captureWholeWindows("FormNotSaved", config, FORM)
     }
 
     /** The time picker after a time that has passed: "That time has passed.", and it stays open. */

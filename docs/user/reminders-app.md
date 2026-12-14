@@ -92,6 +92,8 @@ Good to know:
 - Every week needs at least one day: "Choose at least one day."
 - Reminders keeps up to 500 reminders: "Reminders keeps 500 reminders.
   Delete one to add another."
+- If a save fails, the form stays open with what you typed, and says
+  "Could not save the reminder. Try again."
 - A reminder counts from the minute you save it. A daily 09:00 saved at
   09:30 comes first tomorrow.
 - Every month on the 31st comes on the last day of a shorter month.

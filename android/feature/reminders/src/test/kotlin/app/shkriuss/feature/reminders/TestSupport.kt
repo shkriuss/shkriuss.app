@@ -84,6 +84,14 @@ internal fun RemindersDatabase.refuseWritesTo(table: String) = runBlocking {
     }
 }
 
+/** Lets SQLite write to [table] again. */
+internal fun RemindersDatabase.acceptWritesTo(table: String) = runBlocking {
+    useWriterConnection { connection ->
+        connection.executeSQL("DROP TRIGGER refuse_insert_$table")
+        connection.executeSQL("DROP TRIGGER refuse_update_$table")
+    }
+}
+
 /**
  * Makes every read of [table] fail from now on, as when the database
  * cannot be read: the table is gone. Room throws an
