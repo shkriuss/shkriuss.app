@@ -724,7 +724,8 @@ class WaterRemindersTest {
         clock.nowMillis = due.atMillis
         reminders.onAlarm(due, water.app.notify.notifications)
         water.app.notify.sync()
-        checkNotNull(water.reminder())
+        // It stays until 1 January 1970 ends: 28 hours, to 00:00 on 2 January on the clock.
+        assertEquals(28 * 3_600_000L, checkNotNull(water.reminder()).timeoutAfterMillis)
         clock.nowMillis = due.atMillis + 5 * 60_000
 
         runBlocking { repository.changeSettings { it.copy(cup1Ml = 400) } }
@@ -734,6 +735,25 @@ class WaterRemindersTest {
         val shown = checkNotNull(water.reminder())
         assertEquals(due.atMillis, shown.atMillis)
         assertTrue("shown again with no new sound", shown.alertsOnlyOnce)
+    }
+
+    @Test
+    fun withTheClockBefore1970TheReminderAfterADrinkShowsWithTheTotalOfTheFirstOfJanuary1970() {
+        // 19:10 on 31 December 1969 five hours west: ten minutes after the clock's start in UTC.
+        water.zone = ZoneOffset.ofHours(-5)
+        clock.nowMillis = 10 * 60_000L
+        remindersOn()
+        drink(19, 10, 300, on = LocalDate.of(1970, 1, 1))
+        val due = named().single()
+        assertEquals("one hour after the drink", water.millisOf(LocalDateTime.of(1969, 12, 31, 20, 10)), due.atMillis)
+
+        clock.nowMillis = due.atMillis
+        reminders.onAlarm(due, water.app.notify.notifications)
+        water.app.notify.sync()
+
+        val shown = checkNotNull(water.reminder()) { "the reminder of 20:10 shows" }
+        assertEquals(due.atMillis, shown.atMillis)
+        assertEquals("300 of 2,000 ml today", shown.text)
     }
 
     @Test
