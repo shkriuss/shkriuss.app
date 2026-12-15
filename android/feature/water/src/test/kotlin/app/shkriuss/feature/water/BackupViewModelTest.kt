@@ -355,6 +355,57 @@ class BackupViewModelTest {
         assertEquals("Water's own checks refuse the backup it just wrote", BackupStep.WrittenNotUsable, state.step)
     }
 
+    /** What Water 1.0.0 could store while the phone's clock was before 1970: drinks created before it. */
+    private fun drinksThatAnOlderVersionStampedBefore1970() = runBlocking {
+        water.database.useWriterConnection { it.executeSQL("UPDATE ${IntakeEntity.TABLE} SET createdAt = -1") }
+    }
+
+    @Test
+    fun theStartOfTheAppRepairsDrinksThatAnOlderVersionStampedBefore1970SoABackupPassesItsCheck() {
+        giveKeys()
+        twoDrinksAndMore()
+        drinksThatAnOlderVersionStampedBefore1970()
+        write(document)
+        assertEquals("no phone could restore it", BackupStep.WrittenNotUsable, state.step)
+        model.close()
+
+        runBlocking { water.services.start().join() }
+        write(document)
+
+        assertEquals(BackupStep.Written(drinks = 2), state.step)
+    }
+
+    @Test
+    fun aStartWhoseRepairTheDatabaseRefusesFailsNothingAndTheNextStartRepairs() {
+        giveKeys()
+        twoDrinksAndMore()
+        drinksThatAnOlderVersionStampedBefore1970()
+        // An error that reaches no handler would stop the app.
+        val uncaught = CopyOnWriteArrayList<Throwable>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, error -> uncaught += error }
+        try {
+            water.database.refuseWritesTo(IntakeEntity.TABLE)
+
+            runBlocking { water.services.start().join() }
+
+            assertEquals("the start failed nothing", emptyList<Throwable>(), uncaught.toList())
+            write(document)
+            assertEquals("nothing was repaired", BackupStep.WrittenNotUsable, state.step)
+            model.close()
+            water.database.acceptWritesTo(IntakeEntity.TABLE)
+
+            water.startTheApp()
+            runBlocking { water.services.start().join() }
+            write(document)
+
+            assertEquals("the next start repairs them", BackupStep.Written(drinks = 2), state.step)
+            assertEquals("no start failed", emptyList<Throwable>(), uncaught.toList())
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+    }
+
     // Restoring a backup.
 
     @Test

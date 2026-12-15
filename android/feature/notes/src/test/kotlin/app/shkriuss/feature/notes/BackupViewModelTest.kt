@@ -329,8 +329,9 @@ class BackupViewModelTest {
     fun aBackupOfARecordNotesCannotRestoreIsNamedAtOnce() {
         giveKeys()
         phone.note("Kept")
-        // A stored note whose creation time is outside what a record can hold. The backup takes it as it is.
-        runBlocking { phone.database.useWriterConnection { it.executeSQL("UPDATE ${NoteEntity.TABLE} SET createdAt = -1") } }
+        // A stored note whose count of file changes is outside its limits. The sweep before the backup repairs only times,
+        // so the backup takes it as it is.
+        runBlocking { phone.database.useWriterConnection { it.executeSQL("UPDATE ${NoteEntity.TABLE} SET fileChanges = -1") } }
 
         write(document)
 

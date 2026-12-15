@@ -22,6 +22,7 @@ import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -156,12 +157,22 @@ class TasksServices(
      * of the file keys, which Tasks may do because it stores no files
      * (docs/apps/tasks/spec.md, "As in Water and Reminders", files), and
      * copies each list and task whose own ID is not a version 4 UUID under
-     * a new one (spec, "Backup contents", point 5).
+     * a new one (spec, "Backup contents", point 5). Before that it repairs
+     * the records that an older version stored with a time outside the
+     * limits (point 6).
+     *
+     * Returns the job of the repair and the copy. The app does not wait for
+     * it; a test does.
      */
-    fun start() {
+    fun start(): Job {
         backups.start()
         scope.launch { backups.keys() }
-        scope.launch {
+        return scope.launch {
+            try {
+                repository.repairRecordsOutsideLimits()
+            } catch (_: SQLException) {
+                // The records repaired so far stay so. The next start repairs the rest.
+            }
             try {
                 repository.copyRecordsWithOtherIds()
             } catch (_: SQLException) {

@@ -19,6 +19,20 @@ object RecordSql {
      */
     const val CHANGED_SINCE: String =
         "changeNumber > :afterChangeNumber ORDER BY changeNumber LIMIT :limit"
+
+    /**
+     * A condition, after `WHERE`, that holds for a record with a time
+     * outside the times a record can hold ([RecordTimes]): an older
+     * version stored it while the phone's clock was before 1970 or past
+     * the year 9999. A DAO writes
+     * `@Query("SELECT id FROM <table> WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS)`,
+     * and the app repairs each such record with [RecordWriter.repair]. The
+     * condition is in brackets, so a DAO can add its own with `OR`.
+     */
+    const val TIMES_OUTSIDE_LIMITS: String =
+        "(createdAt < 0 OR createdAt > ${RecordTimes.LAST_MILLIS}" +
+            " OR updatedAt < 0 OR updatedAt > ${RecordTimes.LAST_MILLIS}" +
+            " OR deletedAt < 0 OR deletedAt > ${RecordTimes.LAST_MILLIS})"
 }
 
 /**

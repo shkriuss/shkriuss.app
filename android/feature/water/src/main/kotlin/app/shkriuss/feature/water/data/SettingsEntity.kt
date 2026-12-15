@@ -72,4 +72,12 @@ interface SettingsDao : RecordDao<SettingsEntity> {
     /** Every stored settings record, deleted ones included, for a backup. */
     @Query("SELECT * FROM settings ORDER BY changeNumber")
     suspend fun all(): List<SettingsEntity>
+
+    /**
+     * The IDs of the settings records with a time outside the times a
+     * record can hold, which an older version stored. The repository
+     * repairs them at start.
+     */
+    @Query("SELECT id FROM settings WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS)
+    suspend fun idsOutsideLimits(): List<String>
 }

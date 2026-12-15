@@ -1,6 +1,7 @@
 # 0027 How the record fields are stored and stamped
 
-- Status: Accepted
+- Status: Accepted. Point 5 has one exception, the repair of a time
+  outside the limits ([0049](0049-repair-of-record-times-outside-the-limits.md)).
 - Date: 2026-11-12
 - Source: proposed in Phase 1, step 3 ([PROMPTS.md](../development/PROMPTS.md)),
   and the owner's decisions on

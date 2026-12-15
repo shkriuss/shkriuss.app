@@ -324,6 +324,30 @@ class RemindersRepository(
     }
 
     /**
+     * Repairs the reminders that an older version of Reminders stored
+     * while the phone's clock was before 1970 or past the year 9999 (ADR
+     * 0049; docs/apps/reminders/spec.md, "Backup contents", point 5).
+     * A time before 1970 becomes 0, and a time past the year 9999 becomes
+     * now (`RecordWriter.repair`). Every backup and every other phone
+     * refuse such a record. Each repaired
+     * record gets a new change number, so sync sends it. No date, time or
+     * repeat changes, so no entry and no notification moves. A start runs
+     * it, and pokes the Sync app if it repaired any.
+     *
+     * Each record is repaired in its own write. Throws the database's
+     * `SQLException` if one is refused: the records repaired before it stay
+     * so, and the next start repairs the rest. Returns how many records it
+     * repaired.
+     */
+    suspend fun repairRecordsOutsideLimits(): Int {
+        var repaired = 0
+        for (id in reminders.idsOutsideLimits()) {
+            if (writer.repair(id) != null) repaired++
+        }
+        return repaired
+    }
+
+    /**
      * Runs after each page of a fetch of sync, and after its last page,
      * with the reminders that the entries must follow, [taken], as sync
      * took them (docs/apps/reminders/spec.md, "Every phone reminds"). Sync

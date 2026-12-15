@@ -1,6 +1,8 @@
 package app.shkriuss.feature.reminders
 
 import android.net.Uri
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
 import app.shkriuss.core.backup.Backups
@@ -12,6 +14,7 @@ import app.shkriuss.core.backup.RestoreResult
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordTimes
+import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.reminders.data.ReminderEntity
@@ -279,6 +282,43 @@ class RemindersBackupContentTest {
             RecordFields(id, createdAt = 1_000, updatedAt = RecordTimes.LAST_MILLIS + 1, deletedAt = null),
             RecordFields(id, createdAt = 1_000, updatedAt = 2_000, deletedAt = Long.MAX_VALUE),
         ).forEach { assertRefused(listOf(RemindersBackupCodec.encode(row(fields = it)))) }
+    }
+
+    @Test
+    fun remindersThatAnOlderVersionStampedOutsideTheLimitsAreRepairedSoTheBackupCanBeUsed() = runBlocking {
+        val (early, late, deleted, kept) = listOf(fields(1), fields(2), fields(3, deletedAt = 1_500), fields(4))
+        val writer = RecordWriter(database, database.reminders(), clock, TestIdSource())
+        writer.takeFromBackup(row(fields = early))
+        writer.takeFromBackup(row(title = "Gym", fields = late))
+        writer.takeFromBackup(row(title = "Bank", fields = deleted))
+        writer.takeFromBackup(row(title = "Tea", fields = kept))
+        val last = RecordTimes.LAST_MILLIS
+        // What Reminders 1.0.1 could store while the clock was before 1970 or past the year 9999.
+        database.useWriterConnection {
+            it.executeSQL("UPDATE reminder SET createdAt = -60000, updatedAt = -60000 WHERE id = '${early.id}'")
+            it.executeSQL("UPDATE reminder SET updatedAt = ${Long.MAX_VALUE} WHERE id = '${late.id}'")
+            it.executeSQL("UPDATE reminder SET updatedAt = ${last + 1}, deletedAt = ${last + 1} WHERE id = '${deleted.id}'")
+        }
+        assertThrows("the backup cannot be used", UnreadableBackupException::class.java) { check(content, listed()) }
+        val keptBefore = database.reminders().find(kept.id)
+
+        assertEquals(3, repository.repairRecordsOutsideLimits())
+
+        val stored = database.reminders().all().associateBy { it.record.id }
+        assertEquals(RecordFields(early.id, 0, 0, null), stored.getValue(early.id).record)
+        val now = clock.nowMillis
+        assertEquals("a time past the year 9999 becomes now", RecordFields(late.id, 1_000, now, null), stored.getValue(late.id).record)
+        assertEquals(RecordFields(deleted.id, 1_000, now, now), stored.getValue(deleted.id).record)
+        assertEquals("a reminder within the limits is left alone", keptBefore, stored.getValue(kept.id))
+        assertEquals("nothing else changes", row(fields = RecordFields(early.id, 0, 0, null)), stored.getValue(early.id).copy(changeNumber = 0))
+        assertEquals("new change numbers, so sync sends them", listOf(5L, 6L, 7L), listOf(early, late, deleted).map { stored.getValue(it.id).changeNumber })
+        assertEquals("no entry moves", emptyMap<String, ReminderEntry>(), repository.entries.value)
+
+        val other = otherDatabase()
+        restore(RemindersBackupContent(other, clock, TestIdSource()), listed())
+        assertEquals(everything(database), everything(other))
+
+        assertEquals("nothing is left to repair", 0, repository.repairRecordsOutsideLimits())
     }
 
     @Test

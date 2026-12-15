@@ -9,6 +9,7 @@ import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.testing.TestDocuments
@@ -849,6 +850,57 @@ class BackupViewModelTest {
 
             waitForTheCopy()
             assertTrue("the next start copies it under a version 4 ID", TaskRules.isId(liveTaskIds().single()))
+            assertEquals("no start failed", emptyList<Throwable>(), uncaught.toList())
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+    }
+
+    /** What Tasks 1.0.0 could store while the phone's clock was past the year 9999: tasks changed after it. */
+    private fun tasksThatAnOlderVersionStampedPastTheYear9999() = runBlocking {
+        setup.database.useWriterConnection { it.executeSQL("UPDATE ${TaskEntity.TABLE} SET updatedAt = ${RecordTimes.LAST_MILLIS + 1}") }
+    }
+
+    @Test
+    fun theStartOfTheAppRepairsTasksThatAnOlderVersionStampedPastTheYear9999SoABackupPassesItsCheck() {
+        giveKeys()
+        twoTasksAndADeletedOne()
+        tasksThatAnOlderVersionStampedPastTheYear9999()
+        write(document)
+        assertEquals("no phone could restore it", BackupStep.WrittenNotUsable, state.step)
+        model.close()
+
+        runBlocking { setup.services.start().join() }
+        write(document)
+
+        assertEquals(BackupStep.Written(tasks = 2), state.step)
+    }
+
+    @Test
+    fun aStartWhoseRepairTheDatabaseRefusesFailsNothingAndTheNextStartRepairs() {
+        giveKeys()
+        twoTasksAndADeletedOne()
+        tasksThatAnOlderVersionStampedPastTheYear9999()
+        // An error that reaches no handler would stop the app.
+        val uncaught = CopyOnWriteArrayList<Throwable>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, error -> uncaught += error }
+        try {
+            setup.database.refuseWritesTo(TaskEntity.TABLE)
+
+            runBlocking { setup.services.start().join() }
+
+            assertEquals("the start failed nothing", emptyList<Throwable>(), uncaught.toList())
+            write(document)
+            assertEquals("nothing was repaired", BackupStep.WrittenNotUsable, state.step)
+            model.close()
+            setup.database.acceptWritesTo(TaskEntity.TABLE)
+
+            setup.startTheApp()
+            runBlocking { setup.services.start().join() }
+            write(document)
+
+            assertEquals("the next start repairs them", BackupStep.Written(tasks = 2), state.step)
             assertEquals("no start failed", emptyList<Throwable>(), uncaught.toList())
         } finally {
             Thread.setDefaultUncaughtExceptionHandler(before)

@@ -631,7 +631,7 @@ second build must write the same mapping file, or the release stops. See
   - `AppLockGateTest` and `AppLockActivitiesTest` wait for the state
     they read
     ([Tests that wait for a background thread](#tests-that-wait-for-a-background-thread)).
-- `feature/water` has 14 test classes with 270 tests: the units, the
+- `feature/water` has 14 test classes with 273 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the
@@ -725,7 +725,7 @@ second build must write the same mapping file, or the release stops. See
   - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the
     Sync app installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/reminders` has 15 test classes with 284 tests: the occurrences
+- `feature/reminders` has 15 test classes with 287 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -808,7 +808,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 16 test classes with 364 tests: the dates of each
+- `feature/tasks` has 16 test classes with 367 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -906,7 +906,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 17 test classes with 323 tests: the limits of every
+- `feature/notes` has 17 test classes with 326 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -917,8 +917,10 @@ second build must write the same mapping file, or the release stops. See
   1 to 2, `secure_delete` on the
   connection that writes and the checkpoint that cuts the write-ahead
   file to zero, on a database in a file (`NotesDatabaseTest`); the
-  repository, with Undo, the wipe, the sweep at start, which deletes a
-  file of a deleted note only with the note's time, and the pokes
+  repository, with Undo, the wipe, the sweep at start, which first
+  repairs the times that Notes 1.0.0 stored outside the limits, and
+  deletes a file of a deleted note only with the note's time, and the
+  pokes
   (`NotesRepositoryTest`); the adds of files, reading them back, the
   state of each row, **Save a copy**, which never deletes its document,
   so that nothing logs its name, the type of a picked file read without
