@@ -555,11 +555,14 @@ class RecordWriterTest {
             )
         }
 
+        clock.advanceBy(60_000)
+        val now = clock.nowMillis
+
         val heldEarly = checkNotNull(notes.repair(early.record.id))
         val heldLate = checkNotNull(notes.repair(late.record.id) { it.copy(title = "") })
 
         assertEquals(RecordFields(early.record.id, createdAt = 0, updatedAt = 0, deletedAt = null), heldEarly.record)
-        assertEquals(RecordFields(late.record.id, createdAt = last, updatedAt = last, deletedAt = last), heldLate.record)
+        assertEquals("a time past the year 9999 becomes now", RecordFields(late.record.id, createdAt = now, updatedAt = now, deletedAt = now), heldLate.record)
         assertEquals("Milk", heldEarly.title)
         assertEquals("repaired changes the content", "", heldLate.title)
         assertEquals("a new change number, so sync sends it", listOf(4L, 5L), listOf(heldEarly.changeNumber, heldLate.changeNumber))
@@ -574,6 +577,62 @@ class RecordWriterTest {
         } finally {
             other.close()
         }
+    }
+
+    @Test
+    fun repairKeepsTheTimesWithinTheLimitsAndTheirOrder() = runBlocking {
+        val last = RecordTimes.LAST_MILLIS
+        val now = clock.nowMillis
+        val noteIds = (1..5).map { createNote("Note $it").record.id }
+        suspend fun store(id: String, createdAt: Long, updatedAt: Long, deletedAt: Long?) = database.useWriterConnection {
+            it.executeSQL("UPDATE sample_note SET createdAt = $createdAt, updatedAt = $updatedAt, deletedAt = ${deletedAt ?: "NULL"} WHERE id = '$id'")
+        }
+        // Created while the clock was ahead of now, then changed past the year 9999.
+        store(noteIds[0], createdAt = now + 50_000, updatedAt = last + 1, deletedAt = null)
+        // Only createdAt, or only deletedAt, past the year 9999: each stays at or before updatedAt.
+        store(noteIds[1], createdAt = last + 1, updatedAt = now - 10_000, deletedAt = null)
+        store(noteIds[2], createdAt = now - 20_000, updatedAt = now - 10_000, deletedAt = last + 1)
+        // Before 1970, and past the year 9999.
+        store(noteIds[3], createdAt = -1, updatedAt = last + 1, deletedAt = last + 1)
+        store(noteIds[4], createdAt = -1, updatedAt = last + 1, deletedAt = null)
+
+        val repaired = noteIds.take(4).map { checkNotNull(notes.repair(it)).record }
+        val given = checkNotNull(notes.repair(noteIds[4], at = now + 7)).record
+
+        assertEquals(RecordFields(noteIds[0], createdAt = now + 50_000, updatedAt = now + 50_000, deletedAt = null), repaired[0])
+        assertEquals(RecordFields(noteIds[1], createdAt = now - 10_000, updatedAt = now - 10_000, deletedAt = null), repaired[1])
+        assertEquals(RecordFields(noteIds[2], createdAt = now - 20_000, updatedAt = now - 10_000, deletedAt = now - 10_000), repaired[2])
+        assertEquals(RecordFields(noteIds[3], createdAt = 0, updatedAt = now, deletedAt = now), repaired[3])
+        assertEquals("the time it is given", RecordFields(noteIds[4], createdAt = 0, updatedAt = now + 7, deletedAt = null), given)
+    }
+
+    @Test
+    fun aRecordRepairedFromPastTheYear9999CanBeChangedAndDeletedLater() = runBlocking {
+        val last = RecordTimes.LAST_MILLIS
+        val note = createNote("Milk")
+        database.useWriterConnection {
+            it.executeSQL("UPDATE sample_note SET createdAt = ${last + 1}, updatedAt = ${last + 1} WHERE id = '${note.record.id}'")
+        }
+        // The repair runs while the clock is past the year 9999 too, or is given such a time: it holds it to the limits.
+        clock.nowMillis = Long.MAX_VALUE
+        assertEquals(last, notes.repair(note.record.id)?.record?.updatedAt)
+        clock.nowMillis = 1_000_000
+        suspend fun storedPastTheLimits() = database.useWriterConnection {
+            it.executeSQL("UPDATE sample_note SET createdAt = ${last + 1}, updatedAt = ${last + 1} WHERE id = '${note.record.id}'")
+        }
+        storedPastTheLimits()
+        assertEquals(last, notes.repair(note.record.id, at = Long.MAX_VALUE)?.record?.updatedAt)
+
+        storedPastTheLimits()
+        val repaired = checkNotNull(notes.repair(note.record.id))
+        clock.advanceBy(1_000)
+        val changed = checkNotNull(notes.update(note.record.id) { it.copy(title = "Bread") })
+        clock.advanceBy(1_000)
+        val deleted = checkNotNull(notes.markDeleted(note.record.id))
+
+        assertEquals(1_000_000L, repaired.record.updatedAt)
+        assertEquals("a later edit moves it forward", 1_001_000L, changed.record.updatedAt)
+        assertEquals("a later delete too", 1_002_000L, deleted.record.deletedAt)
     }
 
     @Test

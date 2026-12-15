@@ -197,13 +197,15 @@ class WaterRepository(
     suspend fun settingsNow(): WaterSettings = SettingsRules.settingsOf(SettingsRules.inUse(settings.live()))
 
     /**
-     * Repairs the records that an older version of Water stored while the
-     * phone's clock was before 1970 or past the year 9999 (ADR 0049; spec,
-     * "The database", point 6). Their times move to the nearest times a
-     * record can hold, and the day of a drink and the first day of a goal
-     * to the nearest day in [WATER_DAYS]. Every backup and every other
-     * phone refuse such a record. Each repaired record gets a new change number,
-     * so sync sends it. Water runs this at every start.
+     * Repairs the records whose times or days are outside the limits,
+     * stored while the phone's clock was before 1970 or past the year 9999
+     * (ADR 0049; spec, "The database", point 6). A time before 1970 becomes
+     * 0, and a time past the year 9999 becomes now (`RecordWriter.repair`).
+     * The day of a drink and the first day of a goal move to the nearest
+     * day in [WATER_DAYS], and their times stay if they are within the
+     * limits. Every backup and every other phone refuse such a record.
+     * Each repaired record gets a new change number, so sync sends it.
+     * Water runs this at every start.
      *
      * Each record is repaired in its own write. Throws the database's
      * `SQLException` if one is refused: the records repaired before it stay

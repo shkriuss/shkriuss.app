@@ -449,10 +449,10 @@ phone's time zone and format.
      clock. So a clock before 1970 or past the year 9999 gave a note or
      a file a `createdAt`, `updatedAt` or `deletedAt` that no record can
      hold. A backup that holds one fails its check, and other phones skip
-     it in sync. The repair moves each such time to the nearest time a
-     record can hold
-     ([data.md](../../architecture/data.md#record-fields)), deleted
-     records too. The record gets a new change number, so sync sends it.
+     it in sync. The repair makes a time before 1970 into 0, and a time
+     past the year 9999 into the time of the repair, the same for every
+     record of one sweep
+     ([data.md](../../architecture/data.md#the-repair-of-times-outside-the-limits)), deleted records too. The record gets a new change number, so sync sends it.
      Nothing else in it changes. A record of the **Undo** that is open is
      left for the next sweep, so that the **Undo** still brings it back.
      Until a note is repaired, its files do not take its time

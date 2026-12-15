@@ -292,15 +292,17 @@ class NotesBackupContentTest {
             }
         }
 
+        val now = first.clock.nowMillis
+
         assertEquals(BackupStep.Written(notes = 1, files = 1, leftOut = 0), backUp(first))
         assertEquals(BackupStep.Restored, restore(second))
 
         val notes = first.notes().associateBy { it.record.id }
         assertEquals(RecordFields(trip, 0, 0, null), notes.getValue(trip).record)
         assertEquals("Passport", notes.getValue(trip).body)
-        assertEquals(last, notes.getValue(gone).record.updatedAt)
-        assertEquals(last, notes.getValue(gone).record.deletedAt)
-        assertEquals(last, first.files().single().record.updatedAt)
+        assertEquals("a time past the year 9999 becomes now", now, notes.getValue(gone).record.updatedAt)
+        assertEquals(now, notes.getValue(gone).record.deletedAt)
+        assertEquals(now, first.files().single().record.updatedAt)
         assertEquals(first.notes().map { it.copy(changeNumber = 0) }.toSet(), second.notes().map { it.copy(changeNumber = 0) }.toSet())
         assertEquals(first.files().map { it.copy(changeNumber = 0) }.toSet(), second.files().map { it.copy(changeNumber = 0) }.toSet())
     }

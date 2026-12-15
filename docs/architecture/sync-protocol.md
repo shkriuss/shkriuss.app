@@ -1557,8 +1557,12 @@ Rules that keep every device ending the same:
 
 4. A write that keeps `updatedAt` must make a record that wins step 2
    over the one it replaced. A wipe does (step 2.2). Sealing a file
-   key again under the current key does (step 2.3). No other write
-   keeps `updatedAt`.
+   key again under the current key does (step 2.3). The repair of a
+   record outside the limits keeps it when only `createdAt` or a day is
+   outside them. It need not win, because no device takes the record
+   it replaces
+   ([data.md](data.md#the-repair-of-times-outside-the-limits)). No
+   other write keeps `updatedAt`.
 5. The record keeps its `id`, `createdAt`, `updatedAt` and
    `deletedAt` as they came. The clock and the ID source are not
    used. It gets the next change number of this database only when it
@@ -1580,8 +1584,8 @@ Rules that keep every device ending the same:
 10. An app writes to a record only for the user's own action on that
     record, to wipe it, to seal its file key again, to delete it with
     the time of the record it belongs to, as below, or to repair a time
-    that an older version stored outside the limits, which no device
-    takes ([data.md](data.md#the-repair-of-times-outside-the-limits)).
+    or a day stored outside the limits, which no device takes
+    ([data.md](data.md#the-repair-of-times-outside-the-limits)).
     It never deletes or changes a record with the time of now because
     another record is deleted or missing. Such a write would carry the time of now, win
     on every device, and could destroy a record that another device

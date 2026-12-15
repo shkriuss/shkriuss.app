@@ -388,8 +388,9 @@ class TasksBackupContentTest {
 
         assertEquals(RecordFields(list.id, 0, 0, null), database.lists().find(list.id)!!.record)
         assertEquals(RecordFields(early.id, 0, 0, null), database.tasks().find(early.id)!!.record)
-        assertEquals(RecordFields(late.id, 1_000, last, null), database.tasks().find(late.id)!!.record)
-        assertEquals(RecordFields(deleted.id, 1_000, last, last), database.tasks().find(deleted.id)!!.record)
+        val now = clock.nowMillis
+        assertEquals("a time past the year 9999 becomes now", RecordFields(late.id, 1_000, now, null), database.tasks().find(late.id)!!.record)
+        assertEquals(RecordFields(deleted.id, 1_000, now, now), database.tasks().find(deleted.id)!!.record)
         assertEquals("a task within the limits is left alone", keptBefore, database.tasks().find(kept.id))
         assertEquals("nothing else changes", taskRow(listId = list.id, fields = RecordFields(early.id, 0, 0, null)),
             database.tasks().find(early.id)!!.copy(changeNumber = 0))

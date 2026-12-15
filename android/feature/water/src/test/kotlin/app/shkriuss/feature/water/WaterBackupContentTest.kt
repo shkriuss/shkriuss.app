@@ -303,41 +303,57 @@ class WaterBackupContentTest {
         val early = repairing.addDrink(THE_DAY, 600, 250)
         val late = repairing.addDrink(THE_DAY, 610, 300)
         val kept = repairing.addDrink(THE_DAY, 620, 150)
+        val dayOnly = repairing.addDrink(THE_DAY, 630, 200)
         repairing.setGoal(THE_DAY, 2_500)
-        repairing.changeSettings { it.copy(remindersOn = true) }
         val goal = database.goals().all().single().record.id
+        repairing.setGoal(THE_DAY.plusDays(1), 3_000)
+        val dayOnlyGoal = database.goals().all().single { it.record.id != goal }.record.id
+        repairing.changeSettings { it.copy(remindersOn = true) }
         val settings = database.settings().all().single().record.id
         val last = RecordTimes.LAST_MILLIS
-        // What Water 1.0.2 could store while the clock was before 1970 or past the year 9999.
+        // What Water could store while the clock was before 1970 or past the year 9999: times, days, or only a day.
         database.useWriterConnection {
             it.executeSQL("UPDATE intake SET createdAt = -86400000, updatedAt = -86400000, day = -1 WHERE id = '${early.id}'")
             it.executeSQL(
                 "UPDATE intake SET createdAt = ${last + 1}, updatedAt = ${last + 1}, deletedAt = ${Long.MAX_VALUE}," +
                     " day = ${WATER_DAYS.last + 1} WHERE id = '${late.id}'",
             )
+            it.executeSQL("UPDATE intake SET day = ${WATER_DAYS.last + 1} WHERE id = '${dayOnly.id}'")
             it.executeSQL("UPDATE goal SET updatedAt = ${Long.MAX_VALUE}, fromDay = ${Int.MAX_VALUE} WHERE id = '$goal'")
+            it.executeSQL("UPDATE goal SET fromDay = -1 WHERE id = '$dayOnlyGoal'")
             it.executeSQL("UPDATE settings SET createdAt = -1 WHERE id = '$settings'")
         }
         assertThrows("the backup cannot be used", UnreadableBackupException::class.java) { check(content, listed()) }
         val keptBefore = database.intake().find(kept.id)
+        val dayOnlyBefore = database.intake().find(dayOnly.id)!!
+        val dayOnlyGoalBefore = database.goals().find(dayOnlyGoal)!!
+        val numberBefore = listOf(
+            database.intake().all().maxOf { it.changeNumber },
+            database.goals().all().maxOf { it.changeNumber },
+            database.settings().all().maxOf { it.changeNumber },
+        ).max()
+        val now = clock.nowMillis
         changes.clear()
 
-        assertEquals(4, repairing.repairRecordsOutsideLimits())
+        assertEquals(6, repairing.repairRecordsOutsideLimits())
 
         val drinks = database.intake().all().associateBy { it.record.id }
         assertEquals(RecordFields(early.id, 0, 0, null), drinks.getValue(early.id).record)
         assertEquals(0, drinks.getValue(early.id).day)
-        assertEquals(RecordFields(late.id, last, last, last), drinks.getValue(late.id).record)
+        assertEquals("a time past the year 9999 becomes now", RecordFields(late.id, now, now, now), drinks.getValue(late.id).record)
         assertEquals(WATER_DAYS.last, drinks.getValue(late.id).day)
         assertEquals("a drink within the limits is left alone", keptBefore, drinks.getValue(kept.id))
+        assertEquals("only the day is held, and the times stay", dayOnlyBefore.copy(day = WATER_DAYS.last), drinks.getValue(dayOnly.id).copy(changeNumber = dayOnlyBefore.changeNumber))
         val repairedGoal = database.goals().find(goal)!!
-        assertEquals(last, repairedGoal.record.updatedAt)
+        assertEquals(now, repairedGoal.record.updatedAt)
         assertEquals(WATER_DAYS.last, repairedGoal.fromDay)
+        val repairedDayOnlyGoal = database.goals().find(dayOnlyGoal)!!
+        assertEquals(dayOnlyGoalBefore.copy(fromDay = WATER_DAYS.first), repairedDayOnlyGoal.copy(changeNumber = dayOnlyGoalBefore.changeNumber))
         assertEquals(0L, database.settings().find(settings)!!.record.createdAt)
-        assertEquals("new change numbers, so sync sends them", listOf(6L, 7L, 8L, 9L), listOf(
-            drinks.getValue(early.id).changeNumber, drinks.getValue(late.id).changeNumber,
-            repairedGoal.changeNumber, database.settings().find(settings)!!.changeNumber,
-        ))
+        assertEquals("new change numbers, so sync sends them", (numberBefore + 1..numberBefore + 6).toList(), listOf(
+            drinks.getValue(early.id).changeNumber, drinks.getValue(late.id).changeNumber, drinks.getValue(dayOnly.id).changeNumber,
+            repairedGoal.changeNumber, repairedDayOnlyGoal.changeNumber, database.settings().find(settings)!!.changeNumber,
+        ).sorted())
         assertEquals("the reminders follow", listOf(WaterChange.REPAIRED), changes)
 
         val other = otherDatabase()

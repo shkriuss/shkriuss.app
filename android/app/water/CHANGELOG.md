@@ -24,9 +24,10 @@ get reminders during the hours you choose. Its specification is
   says "This backup cannot be used", until Water starts again.
 - At each start, Water now repairs what was saved with the phone's
   clock set before 1970 or past the year 9999, also by an older
-  version. Each such time moves to the nearest time that Water can
-  keep, and the day of a drink or a goal to 1 January 1970 or 31
-  December 9999. Sync then sends it to your other phones. Before, every
+  version. A time before 1970 becomes 1 January 1970, and a time past
+  the year 9999 becomes the time of the repair, so you can still change
+  or delete it later. The day of a drink or a goal moves to 1 January
+  1970 or 31 December 9999. Sync then sends it to your other phones. Before, every
   backup after it said "This backup cannot be used", and your other
   phones did not take it.
 - If Android cannot read one of Water's key files for a moment, Water

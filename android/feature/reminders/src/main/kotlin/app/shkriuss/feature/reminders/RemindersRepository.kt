@@ -327,8 +327,9 @@ class RemindersRepository(
      * Repairs the reminders that an older version of Reminders stored
      * while the phone's clock was before 1970 or past the year 9999 (ADR
      * 0049; docs/apps/reminders/spec.md, "Backup contents", point 5).
-     * Their times move to the nearest times a record can hold. Every
-     * backup and every other phone refuse such a record. Each repaired
+     * A time before 1970 becomes 0, and a time past the year 9999 becomes
+     * now (`RecordWriter.repair`). Every backup and every other phone
+     * refuse such a record. Each repaired
      * record gets a new change number, so sync sends it. No date, time or
      * repeat changes, so no entry and no notification moves. A start runs
      * it, and pokes the Sync app if it repaired any.

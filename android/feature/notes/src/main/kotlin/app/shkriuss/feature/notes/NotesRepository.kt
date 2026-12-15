@@ -110,7 +110,7 @@ enum class FileAdded {
  */
 class NotesRepository(
     private val database: NotesDatabase,
-    clock: Clock,
+    private val clock: Clock,
     ids: IdSource,
     /** The streams of the files. */
     val store: NoteFileStore,
@@ -528,17 +528,22 @@ class NotesRepository(
      * Repairs, inside the caller's transaction, each note and file that an
      * older version of Notes stored while the phone's clock was before
      * 1970 or past the year 9999 (ADR 0049; docs/apps/notes/spec.md,
-     * "Removing a file, and the wipe", point 3). Their times move to the
-     * nearest times a record can hold. Every backup and every other phone
-     * refuse such a record, and a note with such an `updatedAt` cannot
-     * give its time to its files. Each repaired record gets a new change
-     * number, so sync sends it. The records of the Undo that is open,
-     * [openUndo], are left alone, so that the Undo still brings them back:
-     * the next sweep repairs them. Returns how many records it repaired.
+     * "Removing a file, and the wipe", point 3). A time before 1970
+     * becomes 0, and a time past the year 9999 becomes now
+     * (`RecordWriter.repair`): one time for every record of the sweep, so
+     * that a note and its files that held such times keep their order.
+     * Every backup and every other phone refuse such a record, and a note
+     * with such an `updatedAt` cannot give its time to its files. Each
+     * repaired record gets a new change number, so sync sends it. The
+     * records of the Undo that is open, [openUndo], are left alone, so
+     * that the Undo still brings them back: the next sweep repairs them.
+     * Returns how many records it repaired.
      */
-    private suspend fun repairOutsideLimits(openUndo: Set<String>): Int =
-        notes.idsOutsideLimits().filter { it !in openUndo }.count { noteWriter.repair(it) != null } +
-            attachments.idsOutsideLimits().filter { it !in openUndo }.count { fileWriter.repair(it) != null }
+    private suspend fun repairOutsideLimits(openUndo: Set<String>): Int {
+        val at = clock.nowMillis()
+        return notes.idsOutsideLimits().filter { it !in openUndo }.count { noteWriter.repair(it, at) != null } +
+            attachments.idsOutsideLimits().filter { it !in openUndo }.count { fileWriter.repair(it, at) != null }
+    }
 
     /**
      * Deletes and wipes each of [files] with its note's time

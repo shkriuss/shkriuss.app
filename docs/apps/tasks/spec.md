@@ -519,9 +519,10 @@ at 14:05 in Tbilisi:
    before 1970 or past the year 9999 gave a list or a task a
    `createdAt`, `updatedAt` or `deletedAt` that no record can hold. A
    backup that holds one fails its check, and other phones skip it in
-   sync. So at every start, before the copy of point 5, Tasks moves each
-   such time to the nearest time a record can hold
-   ([data.md](../../architecture/data.md#record-fields)), deleted
+   sync. So at every start, before the copy of point 5, Tasks makes a
+   time before 1970 into 0, and a time past the year 9999 into the time
+   of the repair
+   ([data.md](../../architecture/data.md#the-repair-of-times-outside-the-limits)), deleted
    records too. The record gets a new change number, so sync sends it.
    Nothing else in it changes, so no reminder moves. If a repair is
    refused, for example because the phone's storage is full, the next

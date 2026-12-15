@@ -483,29 +483,39 @@ class NotesRepositoryTest {
         val ofEarly = file(early)
         val gone = phone.note("Gone", "Secret")
         val ofGone = file(gone)
+        val addedLater = file(gone, name = "later.jpg")
         val kept = phone.note("Kept", "Kept")
         RecordWriter(phone.database, phone.database.notes(), phone.clock, phone.ids).markDeleted(gone)
-        val last = RecordTimes.LAST_MILLIS
-        // What Notes 1.0.0 could store while the clock was before 1970 or past the year 9999.
+        // What Notes 1.0.0 could store while the clock was before 1970 or past the year 9999: here a file added to the
+        // note past the year 9999, after the note was deleted, also past it.
         phone.database.useWriterConnection {
             it.executeSQL("UPDATE note SET createdAt = -1, updatedAt = -1 WHERE id = '$early'")
             it.executeSQL("UPDATE attachment SET createdAt = -1, updatedAt = -1 WHERE id = '$ofEarly'")
-            it.executeSQL("UPDATE note SET updatedAt = ${Long.MAX_VALUE}, deletedAt = ${Long.MAX_VALUE} WHERE id = '$gone'")
+            it.executeSQL("UPDATE note SET updatedAt = ${Long.MAX_VALUE - 1}, deletedAt = ${Long.MAX_VALUE - 1} WHERE id = '$gone'")
+            it.executeSQL("UPDATE attachment SET updatedAt = ${Long.MAX_VALUE} WHERE id = '$addedLater'")
         }
         val keptBefore = stored(kept)
+        phone.clock.advanceBy(60_000)
+        val now = phone.clock.nowMillis
+        // The clock moves back at each read: every record of the sweep still gets the same time.
+        phone.clock.stepEachRead = -1
 
         assertTrue(poking.sweep(NoUndo))
+        phone.clock.stepEachRead = 0
 
         assertEquals(RecordFields(early, 0, 0, null), stored(early)?.record)
         assertEquals("Text", stored(early)?.body)
         assertEquals(RecordFields(ofEarly, 0, 0, null), storedFile(ofEarly)?.record)
         assertTrue(phone.store.has(ofEarly))
         val note = checkNotNull(stored(gone))
-        assertEquals(last, note.record.updatedAt)
-        assertEquals(last, note.record.deletedAt)
+        assertEquals("a time past the year 9999 becomes now", now, note.record.updatedAt)
+        assertEquals(now, note.record.deletedAt)
         assertTrue(NoteRules.isWiped(note))
-        assertEquals("the file goes with the repaired time of its note", last, storedFile(ofGone)?.record?.deletedAt)
+        assertEquals("the file goes with the repaired time of its note", now, storedFile(ofGone)?.record?.deletedAt)
         assertFalse(phone.store.has(ofGone))
+        val later = checkNotNull(storedFile(addedLater))
+        assertEquals("the file added later has the note's time, so it stays", now, later.record.updatedAt)
+        assertNull(later.record.deletedAt)
         assertEquals("a note within the limits is left alone", keptBefore, stored(kept))
         assertEquals("a sweep that wrote pokes once", 1, pokes)
         assertTrue("A second sweep finds nothing to do", poking.sweep(NoUndo))

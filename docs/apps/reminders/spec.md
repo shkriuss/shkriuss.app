@@ -509,9 +509,9 @@ and Fri at 18:30 from 2026-11-16:
    So a clock before 1970 or past the year 9999 gave a reminder a
    `createdAt`, `updatedAt` or `deletedAt` that no record can hold. A
    backup that holds one fails its check, and other phones skip it in
-   sync. So at every start, Reminders moves each such time to the
-   nearest time a record can hold
-   ([data.md](../../architecture/data.md#record-fields)), deleted
+   sync. So at every start, Reminders makes a time before 1970 into 0,
+   and a time past the year 9999 into the time of the repair
+   ([data.md](../../architecture/data.md#the-repair-of-times-outside-the-limits)), deleted
    reminders too. The reminder gets a new change number, so sync sends
    it, and the Sync app is poked. Nothing else in it changes, so no
    notification moves. If a repair is refused, for example because the

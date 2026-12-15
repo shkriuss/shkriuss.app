@@ -44,8 +44,9 @@ again with search. Its specification is
   phones did not take the change.
 - At each start, Notes now repairs the notes and files saved with the
   phone's clock set before 1970 or past the year 9999, also by Notes
-  1.0.0. Each such time moves to the nearest time that Notes can keep,
-  and sync then sends it to your other phones. Nothing else in it
+  1.0.0. A time before 1970 becomes 1 January 1970, and a time past
+  the year 9999 becomes the time of the repair, so you can still change
+  or delete it later. Sync then sends it to your other phones. Nothing else in it
   changes. Before, every backup after it said "This backup cannot be
   used", and your other phones did not take it.
 - When sync brings a newer version of the note you have open, a tap

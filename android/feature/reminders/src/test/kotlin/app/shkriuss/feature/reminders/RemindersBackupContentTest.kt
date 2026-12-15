@@ -306,8 +306,9 @@ class RemindersBackupContentTest {
 
         val stored = database.reminders().all().associateBy { it.record.id }
         assertEquals(RecordFields(early.id, 0, 0, null), stored.getValue(early.id).record)
-        assertEquals(RecordFields(late.id, 1_000, last, null), stored.getValue(late.id).record)
-        assertEquals(RecordFields(deleted.id, 1_000, last, last), stored.getValue(deleted.id).record)
+        val now = clock.nowMillis
+        assertEquals("a time past the year 9999 becomes now", RecordFields(late.id, 1_000, now, null), stored.getValue(late.id).record)
+        assertEquals(RecordFields(deleted.id, 1_000, now, now), stored.getValue(deleted.id).record)
         assertEquals("a reminder within the limits is left alone", keptBefore, stored.getValue(kept.id))
         assertEquals("nothing else changes", row(fields = RecordFields(early.id, 0, 0, null)), stored.getValue(early.id).copy(changeNumber = 0))
         assertEquals("new change numbers, so sync sends them", listOf(5L, 6L, 7L), listOf(early, late, deleted).map { stored.getValue(it.id).changeNumber })

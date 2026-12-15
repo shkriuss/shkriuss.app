@@ -189,8 +189,9 @@ the table's DAO, a `Clock` and an `IdSource` through its constructor.
 13. `createCopy(id)` stores a copy of a record under a new ID, with the
     record's own `createdAt`. See
     [A copy under a new ID](#a-copy-under-a-new-id).
-14. `repair(id) { current -> repaired }` holds the times of a record
-    that an older version stored outside the limits. See
+14. `repair(id, at) { current -> repaired }` repairs a record that an
+    older version stored with times outside the limits, or with a value
+    of the app outside its limits, such as a day in Water. See
     [The repair of times outside the limits](#the-repair-of-times-outside-the-limits).
 
 ### Records from a backup
@@ -333,10 +334,16 @@ phone refuse such a record. So each app repairs them
    `@Query("SELECT id FROM <table> WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS)`.
    The condition is in brackets, so a DAO can add a limit of its own
    with `OR`, such as the day of a drink in Water.
-2. `repair(id) { current -> repaired }` writes the record again, in one
-   write transaction, with each time held to the nearest time a record
-   can hold: a time before 1970 becomes 0, and one past the year 9999
-   the last time. So the order of the three times stays. The function
+2. `repair(id, at) { current -> repaired }` writes the record again, in
+   one write transaction. A time before 1970 becomes 0. A time past the
+   year 9999 becomes `at`, the time of the repair, or the latest of the
+   record's times within the limits if that is later. So a later edit or
+   delete, on this phone or another, still wins over the repaired
+   record. A time within the limits stays. `createdAt` and `deletedAt`
+   stay at or before `updatedAt`. `at` is held to the limits, and
+   without it the repair takes the clock's time. Notes gives every
+   record of one sweep the same `at`, so that a note and its files keep
+   the order of their times. The function
    returns the record with its other values held to their limits, if
    the app has such a value; it is called with the stored record, and a
    change it makes to the record fields or the change number is
@@ -350,9 +357,10 @@ phone refuse such a record. So each app repairs them
    and Reminders in a task of their own, Notes as the first step of its
    sweep. A write that is refused leaves the rest for the next start.
 
-It is the only write that changes `createdAt`, or moves `updatedAt`
-back. It acts only on a time that no backup and no other phone takes,
-so no copy of the record anywhere holds the time it replaces.
+It is the only write that changes `createdAt`. It moves `updatedAt`
+back only from a time past the year 9999. It acts only on a time that
+no backup and no other phone takes, so no copy of the record anywhere
+holds the time it replaces.
 
 ### Clock and IDs
 
@@ -597,7 +605,7 @@ a wrong migration and a missing step fail.
 
 | Test | Module | What it checks |
 |---|---|---|
-| `RecordWriterTest` | `core/data` | Stamping on create, update, delete and restore; deletes only mark; `updatedAt` moves forward when the clock is set back, stops at the last time a record can hold and never moves back; a clock before 1970 or past the year 9999 stamps the nearest time a record can hold, and a backup takes those records; every write gets a new change number, across the tables of a database; a number is not used again after a purge; a failed write transaction rolls back, its numbers with it. For `takeFromBackup`: each of its three answers, the record fields kept, a change number only for a write, a deletion as an edit like any other, the same records taken twice, several calls that roll back together, and a time that no record can hold refused. For `wipe` and `sealFileKeyAgain`: the four record fields kept, `updatedAt` too, a new change number, the record fields the caller changes ignored, a deleted record sealed again, nothing written when there is nothing to do, and a wipe that does not change which edit wins in a restore. For a reserved ID: it comes from the writer's `IdSource`, a create stores the record under it, only an ID this writer reserved and that is not stored is taken, and a create that rolls back keeps the ID reserved. For `createCopy`: a new ID and change number, the content and `createdAt` kept, `updatedAt` now and never before `createdAt`, the record it copies left as it is, nothing written for a missing or deleted record, and a copy that rolls back with its transaction. For `repair`: each time before 1970 or past the year 9999 held to the nearest time a record can hold, a deleted record too, the content the function changes, a new change number, and a backup on another phone that takes the repaired records; nothing written for a record within the limits or a missing one, and the record fields and the change number the function changes ignored. |
+| `RecordWriterTest` | `core/data` | Stamping on create, update, delete and restore; deletes only mark; `updatedAt` moves forward when the clock is set back, stops at the last time a record can hold and never moves back; a clock before 1970 or past the year 9999 stamps the nearest time a record can hold, and a backup takes those records; every write gets a new change number, across the tables of a database; a number is not used again after a purge; a failed write transaction rolls back, its numbers with it. For `takeFromBackup`: each of its three answers, the record fields kept, a change number only for a write, a deletion as an edit like any other, the same records taken twice, several calls that roll back together, and a time that no record can hold refused. For `wipe` and `sealFileKeyAgain`: the four record fields kept, `updatedAt` too, a new change number, the record fields the caller changes ignored, a deleted record sealed again, nothing written when there is nothing to do, and a wipe that does not change which edit wins in a restore. For a reserved ID: it comes from the writer's `IdSource`, a create stores the record under it, only an ID this writer reserved and that is not stored is taken, and a create that rolls back keeps the ID reserved. For `createCopy`: a new ID and change number, the content and `createdAt` kept, `updatedAt` now and never before `createdAt`, the record it copies left as it is, nothing written for a missing or deleted record, and a copy that rolls back with its transaction. For `repair`: a time before 1970 held to 0 and one past the year 9999 moved to the time of the repair, or to a later time of the record within the limits, `createdAt` and `deletedAt` never after `updatedAt`, a given time, a later edit and delete that still move forward, a deleted record too, the content the function changes, a new change number, and a backup on another phone that takes the repaired records; nothing written for a record within the limits or a missing one, and the record fields and the change number the function changes ignored. |
 | `ChangedSinceTest` | `core/data` | Paging reads every change once, in order, deleted records included; a clock set back hides no change; a write that commits while a reader is paging is read after it; the query plan uses the index. |
 | `SampleMigrationTest` | `core/data` | The example migration with its change numbers and counter, Room opening the migrated file and counting on, every version migrating to the newest, the record conventions, and that a wrong migration and a missing step fail, the missing step with Room's own message. |
 | `RecordConventionsTest` | `core/testing` | The conventions check passes a good database and names each problem; the change number check finds shared and too high numbers. |

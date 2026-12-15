@@ -522,13 +522,13 @@ shows its notice in full. Built from
 4. All writes go through one `RecordWriter` per table. Deleting only
    marks. Nothing is ever purged in version 1.0.
 5. Every read that shows records filters out deleted ones.
-6. At every start, Water repairs each record that an older version
-   stored with a time or a day outside its limits. That happened while
-   the phone's clock was before 1970 or past the year 9999. Each such
-   time moves to the nearest time a record can hold
-   ([data.md](../../architecture/data.md#record-fields)). The `day` of a
+6. At every start, Water repairs each record stored with a time or a
+   day outside its limits. That happens while the phone's clock is
+   before 1970 or past the year 9999. A time before 1970 becomes 0, and
+   a time past the year 9999 becomes the time of the repair
+   ([data.md](../../architecture/data.md#the-repair-of-times-outside-the-limits)). The `day` of a
    drink and the `fromDay` of a goal move to the nearest day from
-   1970-01-01 to 9999-12-31. The record gets a new change number, so
+   1970-01-01 to 9999-12-31, and times within the limits stay. The record gets a new change number, so
    sync sends it. Until it is repaired, every backup says "This backup
    cannot be used", and other devices skip the record in sync. Two
    goals can then start on the same day: the rule of
@@ -572,7 +572,7 @@ One row per change of the goal.
    `fromDay`, the one with the later `updatedAt` counts. If they also
    have the same `updatedAt`, the one with the larger `id` counts, on
    every device ([Open](#open), item 7). Only a restore, sync or the
-   repair of goals that an older version stored
+   repair of goals stored outside the limits
    ([The database](#the-database), point 6) can bring such a tie.
 3. If there is none, the goal is 2,000 ml.
 

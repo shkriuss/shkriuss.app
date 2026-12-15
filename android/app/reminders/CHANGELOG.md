@@ -34,8 +34,9 @@ year. Its specification is
   phones did not take the change.
 - At each start, Reminders now repairs the reminders saved with the
   phone's clock set before 1970 or past the year 9999, also by an older
-  version. Each such time moves to the nearest time that Reminders can
-  keep, and sync then sends it to your other phones. Nothing else in it
+  version. A time before 1970 becomes 1 January 1970, and a time past
+  the year 9999 becomes the time of the repair, so you can still change
+  or delete it later. Sync then sends it to your other phones. Nothing else in it
   changes. Before, every backup after it said "This backup cannot be
   used", and your other phones did not take it.
 - If Android cannot read one of Reminders' key files for a moment,
