@@ -682,7 +682,8 @@ Water stores no files and has no table with a wrapped file key.
     History, the goal and the reminders all use it. A drink logged now
     is saved on it at the clock's minute, and a reminder counts the
     drinks of that day. Reminders still come at their times on the
-    clock.
+    clock. A reminder shown before 1970 stays until 1 January 1970
+    ends, and one shown after 9999 until the clock's next midnight.
 
 ## Reminders
 
@@ -802,8 +803,9 @@ does not move the count.
      met,
    - reminders are turned off,
    - the goal is met,
-   - midnight comes. Android's notification timeout removes it, so
-     yesterday's numbers never show as today's,
+   - midnight comes, at the end of Water's day ([Units](#units), point
+     12). Android's notification timeout removes it, so yesterday's
+     numbers never show as today's,
    - Water starts, or the clock or the time zone changes, and it is from
      an earlier day, or it is not the reminder Water stored as showing:
      Water stopped before it removed or replaced it.
