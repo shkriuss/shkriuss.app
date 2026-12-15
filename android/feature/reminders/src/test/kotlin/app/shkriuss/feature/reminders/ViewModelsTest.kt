@@ -201,8 +201,10 @@ class ViewModelsTest {
         assertEquals(listOf(pills), live())
 
         model.undo()
-        assertEquals(listOf(late, early), model.rows(2).map { it.reminder })
-        assertNull(model.state.value.snackbar)
+        // The snackbar and the rows reach the screen's state each by itself, on the thread that changed it: wait for the
+        // state that has both.
+        val back = model.state.await { it.rows.size == 2 && it.snackbar == null }
+        assertEquals(listOf(late, early), back.rows.map { it.reminder })
         // Undo counts from now: they stay past.
         entryBecomes(early.id, ReminderEntry(mark = monday(12)))
         entryBecomes(late.id, ReminderEntry(mark = monday(12)))
