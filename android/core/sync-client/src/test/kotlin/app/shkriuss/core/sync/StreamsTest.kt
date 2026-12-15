@@ -740,6 +740,28 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aSyncAppThatSaysThatGoodBytesHereDoNotFitCannotMakeTheFileGo() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.moveStreams()
+
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.wipeFile(id)
+        phone.content.streamFile(id).delete()
+        phone.runUntilQuiet()
+
+        // A Sync app that was taken over says that the tablet's bytes do not fit their hash. They do.
+        tablet.client.streamSent(tablet.call(), id, MessageDigest.getInstance("SHA-256").digest(bytes), fits = false)
+
+        clock.advanceBy(10)
+        tablet.deleteFile(id)
+        tablet.attachments.restore(id)
+        tablet.run()
+        assertNull("the tablet keeps its version", tablet.database.attachments().find(id)?.record?.deletedAt)
+        assertEquals("and its bytes", TestDevice.sha256(bytes), tablet.storedStreams()[id])
+    }
+
+    @Test
     fun aFileThatIsNotHereComesBackFromAPhoneThatHasItAfterItTookTheDeletion() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         tablet.content.wantsStreams = { false }

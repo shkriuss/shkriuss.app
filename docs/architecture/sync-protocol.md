@@ -1621,15 +1621,16 @@ Rules that keep every device ending the same:
 14. A deleted file's record that came wins over the stored version of
     that file when the stored version is not deleted, would win, and
     this device does not hold the file's stream: the stream is not on
-    this device, or does not fit the record. Such a version could never
-    go if it waits in **To send**: the deletion may have deleted the
-    stream from the server and from every device. A version that is
-    already on the server gives way too, when an older deletion comes:
-    from an honest server only after its database was put back to an
-    earlier day, from a hostile one at any time
-    ([Attacks considered](#attacks-considered)). The device takes the deletion as it came, with
-    its `updatedAt`, so the stored record moves back to that time
-    ([ADR 0050](../adr/0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md)).
+    this device, or does not fit the record. Where the Sync app said that
+    the stream does not fit, the data app hashes it itself first. Such a
+    version could never go if it waits in **To send**: the deletion may
+    have deleted the stream from the server and from every device. A
+    version that is already on the server gives way too, when an older
+    deletion comes: from an honest server only after its database was
+    put back to an earlier day, from a hostile one at any time
+    ([Attacks considered](#attacks-considered)). The device takes the
+    deletion as it came, with its `updatedAt`, so the stored record
+    moves back to that time ([ADR 0050](../adr/0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md)).
     A device that holds the stream keeps its version, sends the stream
     again and then the record, and every device takes it, as it is
     later than the deletion. So every device ends with the file deleted,
@@ -2258,7 +2259,8 @@ The server:
    back on a device without its stream, which gives way to the deletion
    there, also when a comparison of everything brings the deletion
    again, and which waits for its stream when a restore brings it back,
-   while a device with its stream brings it back everywhere.
+   while a device with its stream brings it back everywhere, also when
+   the Sync app said that its stream does not fit.
 9. A new recovery key: the three key IDs in every combination. S
    never moves to an older key.
 
@@ -2437,6 +2439,7 @@ A Sync app that was taken over, for example by a harmful library:
 | Feeds data apps bad pages. | A page is checked as if it came from a hostile server. |
 | Asks a keeper to sign an attacker's device. | The keeper's own screen names the server and asks the user, and the system prompt follows. If the user allows it: **does not fully fail**, the attacker's device is in. It gets ciphertext, and can close the server or remove devices. |
 | Closes the server, or removes every device. | Nothing on a phone is lost. The user joins again, or deploys a new server, and the devices fill it. |
+| Says that a file's bytes on a phone do not fit their hash, then gives that phone an old deletion of the file. | Before the phone's version gives way to the deletion ([Conflict rules](#conflict-rules), point 14), the data app hashes its bytes itself. Bytes that fit, or that cannot be read, are kept, and so is the version. |
 | Deletes the chunks of a file that is not deleted, with the number a page gave it. | **Does not fully fail.** The server checks only that its copy has that number, not that it is deleted. Every phone keeps its own copy of the file. A phone without it sees "Not on this phone" until a phone that has it sends it again, at the file's next change or a comparison of everything. |
 | Stores records under 256 app names or more. | **Does not fully fail.** `heads` names at most 255 apps, so it fails from then on, and sync stops on every phone, as after a close. Nothing on a phone is lost. The user deploys a new server, and the devices fill it. A server that has had more than 1,000 devices, removed ones included, stops sync in the same way: a phone takes no list of more than 1,000 devices. |
 

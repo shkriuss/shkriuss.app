@@ -37,7 +37,11 @@
    does not hold the file's stream, the stored version gives way: the
    phone takes the deletion as it came, with its own `updatedAt`.
 2. "Holds the stream" means: the stream is on this phone and fits the
-   record's length and hash. A record with no stream holds it.
+   record's length and hash. A record with no stream holds it. Where
+   the Sync app said that the bytes do not fit their hash, the phone
+   hashes them itself before its version gives way, and bytes that
+   cannot be read are kept. So a Sync app that was taken over cannot
+   make a phone remove a file that it holds.
 3. A phone that holds the stream keeps its version, as before. It sends
    the stream again and then the record, so the file comes back on every
    phone, also on one that took the deletion: its version is later than

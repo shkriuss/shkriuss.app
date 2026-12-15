@@ -1008,11 +1008,22 @@ class SyncClient(
     /**
      * True if the stream of [file], a file's record, is on this phone and
      * fits it, or if it has no stream: only then can this phone send its
-     * live version.
+     * live version. A version that does not hold its stream gives way to
+     * a deletion, which removes the bytes here. So when the row says that
+     * the bytes do not fit, which the Sync app may have said, this phone
+     * hashes them itself: a Sync app that was taken over cannot make it
+     * remove a file it holds. Bytes that cannot be read now are kept.
      */
     private suspend fun SyncStore.holdsStream(file: SyncRecord): Boolean {
         val length = file.streamLength ?: return true
-        return stream(file.id)?.doesNotFit != true && content.hasStream(file.id, length)
+        if (!content.hasStream(file.id, length)) return false
+        val stream = stream(file.id)
+        if (stream?.doesNotFit != true) return true
+        return try {
+            content.openStream(file.id).use(::sha256) == stream.hash
+        } catch (_: IOException) {
+            true
+        }
     }
 
     /**
