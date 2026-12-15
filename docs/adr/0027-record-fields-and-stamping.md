@@ -1,7 +1,8 @@
 # 0027 How the record fields are stored and stamped
 
-- Status: Accepted. Point 5 has one exception, a file's version that
-  gives way to its deletion in sync
+- Status: Accepted. Point 5 has two exceptions: the repair of a time
+  outside the limits ([0049](0049-repair-of-record-times-outside-the-limits.md)),
+  and a file's version that gives way to its deletion in sync
   ([0050](0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md)).
 - Date: 2026-11-12
 - Source: proposed in Phase 1, step 3 ([PROMPTS.md](../development/PROMPTS.md)),

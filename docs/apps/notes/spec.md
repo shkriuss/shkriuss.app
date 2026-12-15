@@ -434,16 +434,29 @@ phone's time zone and format.
    when the **Undo** is over and no snackbar shows. If several wait,
    only the last shows.
 3. At every start, before a backup lists its records, and after a
-   restore, Notes sweeps, in this order: it wipes every deleted record
-   that is not wiped yet; deletes and wipes, with its note's time, each
-   file of a deleted and wiped note that is older than the note
-   ([A file of a deleted note](#a-file-of-a-deleted-note)); and removes
-   every stream that no unwiped file names. So a stop between any two
-   of these steps is mended at the next start. At
-   start it also deletes every `.part` file. No stream is removed while
+   restore, Notes sweeps, in this order: it repairs each note and file
+   that Notes 1.0.0 stored with a time outside its limits; it wipes
+   every deleted record that is not wiped yet; deletes and wipes, with
+   its note's time, each file of a deleted and wiped note that is older
+   than the note ([A file of a deleted note](#a-file-of-a-deleted-note));
+   and removes every stream that no unwiped file names. So a stop
+   between any two of these steps is mended at the next start. At start
+   it also deletes every `.part` file. No stream is removed while
    a backup is written. The sweep before a backup and after a restore
    leaves alone the part and the stream of an add that is running: its
    `id` is reserved, and its record may not be written yet.
+   - **The repair.** Notes 1.0.0 stamped a record with the phone's
+     clock. So a clock before 1970 or past the year 9999 gave a note or
+     a file a `createdAt`, `updatedAt` or `deletedAt` that no record can
+     hold. A backup that holds one fails its check, and other phones skip
+     it in sync. The repair makes a time before 1970 into 0, and a time
+     past the year 9999 into the time of the repair, the same for every
+     record of one sweep
+     ([data.md](../../architecture/data.md#the-repair-of-times-outside-the-limits)), deleted records too. The record gets a new change number, so sync sends it.
+     Nothing else in it changes. A record of the **Undo** that is open is
+     left for the next sweep, so that the **Undo** still brings it back.
+     Until a note is repaired, its files do not take its time
+     ([ADR 0049](../../adr/0049-repair-of-record-times-outside-the-limits.md)).
 4. Notes opens `notes.db` with SQLite's `secure_delete` on, so the
    cleared bytes are written over in `notes.db`. After a wipe, and at
    every start whether or not anything was wiped, it checkpoints the

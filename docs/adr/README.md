@@ -116,7 +116,7 @@ How a record may be edited or replaced is in point 7 of
 | 0024 | [Own adaptive layouts, no Material 3 adaptive libraries](0024-own-adaptive-layouts.md) | Accepted |
 | 0025 | [Secure app spawning in the GrapheneOS checklist](0025-secure-app-spawning-in-grapheneos-checklist.md) | Superseded by 0039 |
 | 0026 | [Room's build tools and committed schemas](0026-room-build-tools.md) | Accepted |
-| 0027 | [How the record fields are stored and stamped](0027-record-fields-and-stamping.md) | Accepted; an exception to point 5 in 0050 |
+| 0027 | [How the record fields are stored and stamped](0027-record-fields-and-stamping.md) | Accepted; exceptions to point 5 in 0049 and 0050 |
 | 0028 | [Instrumented tests: own runner, emulator started by shell steps](0028-instrumented-tests-own-runner-and-shell-steps.md) | Accepted; its required emulator checks superseded by 0040 |
 | 0029 | [Test fixtures for the Keystore stand-in](0029-test-fixtures-for-the-keystore-stand-in.md) | Accepted |
 | 0030 | [How core/notify keeps alarms, and what it adds to an app](0030-how-core-notify-keeps-alarms.md) | Accepted; point 7 extended by 0034; the minimum in point 9 superseded by 0040 |
@@ -138,4 +138,5 @@ How a record may be edited or replaced is in point 7 of
 | 0046 | [A file of a deleted note goes with the note's time](0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md) | Accepted |
 | 0047 | [Tasks leaves out a deleted record with another kind of ID](0047-tasks-leaves-out-a-deleted-record-with-another-kind-of-id.md) | Accepted |
 | 0048 | [Money as whole minor units](0048-money-as-whole-minor-units.md) | Accepted |
+| 0049 | [The repair of record times outside the limits](0049-repair-of-record-times-outside-the-limits.md) | Accepted |
 | 0050 | [A file that cannot be sent gives way to its deletion](0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md) | Accepted |

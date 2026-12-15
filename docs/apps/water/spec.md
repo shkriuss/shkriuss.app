@@ -522,6 +522,21 @@ shows its notice in full. Built from
 4. All writes go through one `RecordWriter` per table. Deleting only
    marks. Nothing is ever purged in version 1.0.
 5. Every read that shows records filters out deleted ones.
+6. At every start, Water repairs each record stored with a time or a
+   day outside its limits. An older version stored such a record while
+   the phone's clock was before 1970 or past the year 9999. A time
+   before 1970 becomes 0, and a time past the year 9999 becomes the time
+   of the repair
+   ([data.md](../../architecture/data.md#the-repair-of-times-outside-the-limits)).
+   The `day` of a drink and the `fromDay` of a goal move to the nearest
+   day from 1970-01-01 to 9999-12-31, and times within the limits stay.
+   The record gets a new change number, so sync sends it. Until it is repaired, every backup says "This backup
+   cannot be used", and other devices skip the record in sync. Two
+   goals can then start on the same day: the rule of
+   [The goal of a day](#the-goal-of-a-day) picks the one that counts.
+   If a repair is refused, for example because the phone's storage is
+   full, the next start repairs the rest
+   ([ADR 0049](../../adr/0049-repair-of-record-times-outside-the-limits.md)).
 
 ### Table `intake`
 
@@ -557,8 +572,9 @@ One row per change of the goal.
 2. The one with the latest `fromDay` counts. If two have the same
    `fromDay`, the one with the later `updatedAt` counts. If they also
    have the same `updatedAt`, the one with the larger `id` counts, on
-   every device ([Open](#open), item 7). Only a restore or sync can
-   bring such a tie.
+   every device ([Open](#open), item 7). Only a restore, sync or the
+   repair of goals stored outside the limits
+   ([The database](#the-database), point 6) can bring such a tie.
 3. If there is none, the goal is 2,000 ml.
 
 Changing the goal:
@@ -676,6 +692,20 @@ Water stores no files and has no table with a wrapped file key.
    defaults of the new one. Amounts you chose yourself stay as they are.
 10. Times are shown in the phone's 12-hour or 24-hour format.
 11. A day starts at midnight on the phone's clock.
+12. Water keeps the days from 1 January 1970 to 31 December 9999, the
+    days a backup takes. When the phone's clock shows a date before
+    1970 or after 9999, today is the nearer of those two days. Today,
+    History, the goal and the reminders all use it. A drink logged now
+    is saved on it at the clock's minute, and a reminder counts the
+    drinks of that day. Reminders still come at their times on the
+    clock. A reminder shown before 1970 stays until 1 January 1970
+    ends, and one shown after 9999 until the clock's next midnight.
+    Before 1970, the evening of 31 December 1969 and 1 January 1970
+    are one day in Water. If the clock is still wrong when it reaches
+    its own 1 January, the drinks of that evening still count. The
+    count of the reminders starts at the latest of them, so that day
+    may have no reminder. A change of such a drink is refused, as a
+    time that has not come yet, until the clock passes its time.
 
 ## Reminders
 
@@ -795,8 +825,9 @@ does not move the count.
      met,
    - reminders are turned off,
    - the goal is met,
-   - midnight comes. Android's notification timeout removes it, so
-     yesterday's numbers never show as today's,
+   - midnight comes, at the end of Water's day ([Units](#units), point
+     12). Android's notification timeout removes it, so yesterday's
+     numbers never show as today's,
    - Water starts, or the clock or the time zone changes, and it is from
      an earlier day, or it is not the reminder Water stored as showing:
      Water stopped before it removed or replaced it.
@@ -1558,6 +1589,7 @@ The owner's decisions on this page. Each is built into the page above.
 | Limits and ties | The words for a goal and for a quick amount outside their limits ([Settings screen](#settings-screen)). Three rules, accepted: on the same `updatedAt` the larger `id` counts, which the sync design keeps ([Open](#open), item 7); a change of "From" that leaves less than 30 minutes before "Until" is refused, like a change of "Until"; setting the goal to the value it already has writes nothing. The receiver of `androidx.profileinstaller` is removed from Water's manifest ([Permissions](#permissions)). |
 | Backup and restore | **When a backup is checked**: after every backup, by itself. Water reads the file again and checks it to its last byte. There is no item to check a file on its own; **Restore a backup** checks first and can be cancelled ([Backup and restore screens](#backup-and-restore-screens); [Open](#open), item 4). **How many drinks a backup holds**: `core/backup` counts the records of each type name that are not deleted, and Water shows the count of `intake`. No change to the file format. **Two dialogs the design system lacked**: `ShkProgressDialog` and a third button for `ShkDialog`, added to `core/design`. The owner also accepted: the same progress dialog while a restore runs; the three outcomes of the check after a backup, and that Water does not delete a file that fails it; which reminder "no longer fits" after a restore ([After a restore](#after-a-restore)); "Off" for the app lock after a reset; that Water goes on when the flow's screen closes and the keys are there, however it was closed; that the first-need dialog is checked behind the app lock in `core/security`, because it can never show while the app lock is on; Licences as one entry per project, opened in place of Settings; and the words of the dialogs. |
 | The app lock that cannot be read | Settings says "Needs repair" in the row "App lock", as the app lock screen does, and not "Off" ([Settings screen](#settings-screen)). Reminders, Tasks and Notes show the same row. |
+| A clock before 1970 or after 9999 | Today is held to the days Water keeps, 1 January 1970 to 31 December 9999, as Budget holds its dates. A drink or a goal is saved on that day, not refused ([Units](#units), point 12). When the clock stays wrong past its midnight, the drinks of 31 December 1969 count for its 1 January, which may then have no reminder: accepted, and the reminder rule does not change. |
 | Water 1.0.0 | **Accessibility checks on an emulator**: none for Water 1.0 ([Open](#open), item 8). **Two tables of this page**: the app lock's on and off is not in `core/security`'s file but is which key wraps `file-key`, and "Lock the app" starts at "When it leaves the screen" ([Settings](#settings)); "On this phone only" names `core/notify`'s fired times and its question flag, the set-aside key files and the restore staging folder ([On this phone only](#on-this-phone-only)). **Reminders and a watch**: a known problem of 1.0.0, decided after its release ([Open](#open), item 9). |
 
 ## Assumptions

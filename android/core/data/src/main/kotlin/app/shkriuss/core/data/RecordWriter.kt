@@ -60,6 +60,10 @@ class SyncTaken(val answer: SyncTake, val changeNumber: Long) {
  *   record a new change number.
  * - [deleteAndWipeAt] deletes and wipes a record with the time of the
  *   record it belongs to, not now (ADR 0046).
+ * - [repair] holds the times of a record that an older version stored
+ *   outside the limits to the nearest times a record can hold (ADR 0049).
+ *   It is the only write that changes `createdAt`. It moves `updatedAt`
+ *   back only from a time past the year 9999.
  * - [reserveId] hands out the ID of a record before it is created, for a
  *   record whose file must be written first. [create] with that ID stores
  *   it.
@@ -332,6 +336,41 @@ class RecordWriter<T : Record<T>>(
     }
 
     /**
+     * Writes the record with [id] again with its three times held to the
+     * times a record can hold ([RecordTimes]), and with [repaired] applied
+     * to its content, under a new change number, so that sync sends it
+     * (ADR 0049, docs/architecture/data.md, "Record fields"). It is for a
+     * record that an older version stored while the phone's clock was
+     * before 1970 or past the year 9999. Every backup check and every
+     * other phone refuse such a record.
+     *
+     * A time before 1970 becomes 0. A time past the year 9999 becomes
+     * [at], the time of the repair, or the latest of the record's times
+     * that are within the limits if that is later. So a later edit or
+     * delete, on this phone or another, still wins over the repaired
+     * record. `createdAt` and `deletedAt` stay at or before `updatedAt`.
+     * [at] is held to the limits; [NO_TIME] takes the clock's time. A
+     * caller that repairs records whose times are compared, such as a
+     * note and its files, gives them one [at]. It is the only write that
+     * changes `createdAt`. It moves `updatedAt` back only from a time
+     * past the year 9999. [repaired] gets the
+     * stored record and returns it with its other values held to their
+     * limits, such as a day. Any change it makes to the [RecordFields] or
+     * the change number is ignored.
+     *
+     * Returns the written record, or null if there is no record with [id],
+     * or its times are within the limits and [repaired] changed nothing:
+     * then nothing was written.
+     */
+    suspend fun repair(id: String, at: Long = NO_TIME, repaired: (T) -> T = { it }): T? = database.withWriteTransaction {
+        val current = dao.find(id) ?: return@withWriteTransaction null
+        val held = current.record.heldToLimits(if (at == NO_TIME) clockTime() else at.coerceIn(0, RecordTimes.LAST_MILLIS))
+        val changed = repaired(current).withRecord(held, current.changeNumber)
+        if (changed == current) return@withWriteTransaction null
+        write(changed.withRecord(held, nextChangeNumber()))
+    }
+
+    /**
      * Writes the record with [id] with its wrapped file key sealed again by
      * the key that seals file keys now (crypto-design.md, "The file-key
      * keyset without a recovery key", point 6). [sealedAgain] gets the
@@ -480,6 +519,24 @@ class RecordWriter<T : Record<T>>(
      * record time that every backup check and every other phone refuse.
      */
     private fun clockTime(): Long = clock.nowMillis().coerceIn(0, RecordTimes.LAST_MILLIS)
+
+    /**
+     * These fields as [repair] writes them: a time before 1970 becomes 0,
+     * and a time past the year 9999 becomes [at], or the latest of the
+     * other times if that is later. `createdAt` and `deletedAt` stay at or
+     * before `updatedAt`. A time within the limits stays as it is.
+     */
+    private fun RecordFields.heldToLimits(at: Long): RecordFields {
+        val latestWithin = listOfNotNull(createdAt, updatedAt, deletedAt).filter { it <= RecordTimes.LAST_MILLIS }.maxOrNull() ?: 0
+        val pastTheLimits = maxOf(at, latestWithin)
+        fun Long.held(): Long = if (this > RecordTimes.LAST_MILLIS) pastTheLimits else coerceAtLeast(0)
+        val updated = updatedAt.held()
+        return copy(
+            createdAt = minOf(createdAt.held(), updated),
+            updatedAt = updated,
+            deletedAt = deletedAt?.held()?.let { minOf(it, updated) },
+        )
+    }
 
     /** [time] is [NO_TIME], or a time a record can hold. */
     private fun requireTime(time: Long) {

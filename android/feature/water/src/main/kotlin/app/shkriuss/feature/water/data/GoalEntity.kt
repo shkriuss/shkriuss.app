@@ -59,4 +59,12 @@ interface GoalDao : RecordDao<GoalEntity> {
     /** Every stored goal, deleted ones included, for a backup. */
     @Query("SELECT * FROM goal ORDER BY changeNumber")
     suspend fun all(): List<GoalEntity>
+
+    /**
+     * The IDs of the goals with a time outside the times a record can hold,
+     * or a first day before [firstDay] or after [lastDay], which an older
+     * version stored. The repository repairs them at start.
+     */
+    @Query("SELECT id FROM goal WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS + " OR fromDay < :firstDay OR fromDay > :lastDay")
+    suspend fun idsOutsideLimits(firstDay: Int, lastDay: Int): List<String>
 }

@@ -202,6 +202,14 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
     )
     suspend fun deletedNotWipedIds(): List<String>
 
+    /**
+     * The `id`s of the files, deleted ones included, with a time outside
+     * the times a record can hold, which an older version stored. The
+     * sweep repairs them.
+     */
+    @Query("SELECT id FROM attachment WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS)
+    suspend fun idsOutsideLimits(): List<String>
+
     /** The `id` of every file that is not wiped: each one names a stream the phone keeps. */
     @Query(
         "SELECT id FROM attachment WHERE deletedAt IS NULL " +

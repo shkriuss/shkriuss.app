@@ -515,6 +515,19 @@ at 14:05 in Tbilisi:
    with two copies once sync or a restore brings one phone's copy to
    the other. On a phone that never took such a record, the start finds
    none and writes nothing.
+6. Tasks 1.0.0 stamped a record with the phone's clock. So a clock
+   before 1970 or past the year 9999 gave a list or a task a
+   `createdAt`, `updatedAt` or `deletedAt` that no record can hold. A
+   backup that holds one fails its check, and other phones skip it in
+   sync. So at every start, before the copy of point 5, Tasks makes a
+   time before 1970 into 0, and a time past the year 9999 into the time
+   of the repair
+   ([data.md](../../architecture/data.md#the-repair-of-times-outside-the-limits)), deleted
+   records too. The record gets a new change number, so sync sends it.
+   Nothing else in it changes, so no reminder moves. If a repair is
+   refused, for example because the phone's storage is full, the next
+   start repairs the rest
+   ([ADR 0049](../../adr/0049-repair-of-record-times-outside-the-limits.md)).
 
 ## Sync
 

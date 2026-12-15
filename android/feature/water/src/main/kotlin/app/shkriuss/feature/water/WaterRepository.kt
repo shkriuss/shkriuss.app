@@ -60,6 +60,14 @@ enum class WaterChange {
      * now, so it does not answer a reminder by itself.
      */
     RESTORED,
+
+    /**
+     * Records that an older version stored outside their limits were
+     * repaired at start ([WaterRepository.repairRecordsOutsideLimits]).
+     * The day of a drink, the first day of a goal, or the settings in use
+     * may have changed. No drink was logged now.
+     */
+    REPAIRED,
 }
 
 /**
@@ -187,6 +195,39 @@ class WaterRepository(
 
     /** The settings in use, read once. */
     suspend fun settingsNow(): WaterSettings = SettingsRules.settingsOf(SettingsRules.inUse(settings.live()))
+
+    /**
+     * Repairs the records whose times or days are outside the limits,
+     * stored while the phone's clock was before 1970 or past the year 9999
+     * (ADR 0049; spec, "The database", point 6). A time before 1970 becomes
+     * 0, and a time past the year 9999 becomes now (`RecordWriter.repair`).
+     * The day of a drink and the first day of a goal move to the nearest
+     * day in [WATER_DAYS], and their times stay if they are within the
+     * limits. Every backup and every other phone refuse such a record.
+     * Each repaired record gets a new change number, so sync sends it.
+     * Water runs this at every start.
+     *
+     * Each record is repaired in its own write. Throws the database's
+     * `SQLException` if one is refused: the records repaired before it stay
+     * so, and the next start repairs the rest. Returns how many records it
+     * repaired.
+     */
+    suspend fun repairRecordsOutsideLimits(): Int {
+        val first = WATER_DAYS.first
+        val last = WATER_DAYS.last
+        var repaired = 0
+        for (id in intake.idsOutsideLimits(first, last)) {
+            if (drinkWriter.repair(id) { it.copy(day = it.day.coerceIn(WATER_DAYS)) } != null) repaired++
+        }
+        for (id in goals.idsOutsideLimits(first, last)) {
+            if (goalWriter.repair(id) { it.copy(fromDay = it.fromDay.coerceIn(WATER_DAYS)) } != null) repaired++
+        }
+        for (id in settings.idsOutsideLimits()) {
+            if (settingsWriter.repair(id) != null) repaired++
+        }
+        if (repaired > 0) onChange(WaterChange.REPAIRED)
+        return repaired
+    }
 
     private fun requireDrink(minuteOfDay: Int, amountMl: Int) {
         require(amountMl in Amounts.DRINK_ML) { "A drink is from 1 to 3,000 ml" }

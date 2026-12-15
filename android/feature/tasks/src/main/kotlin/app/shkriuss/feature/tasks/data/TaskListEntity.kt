@@ -71,4 +71,12 @@ interface TaskListDao : RecordDao<TaskListEntity> {
     /** Every stored list, deleted ones included, for a backup. */
     @Query("SELECT * FROM task_list ORDER BY changeNumber")
     suspend fun all(): List<TaskListEntity>
+
+    /**
+     * The IDs of the lists, deleted ones included, with a time outside the
+     * times a record can hold, which an older version stored. The
+     * repository repairs them at start.
+     */
+    @Query("SELECT id FROM task_list WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS)
+    suspend fun idsOutsideLimits(): List<String>
 }

@@ -12,10 +12,11 @@ import app.shkriuss.feature.water.data.GoalEntity
  * the goal is 2,000 ml.
  *
  * Two goals with the same `fromDay` and the same `updatedAt` can only come
- * from a restore or, later, from sync. Then the larger `id` counts, so that
- * every screen and every reminder agree, until the sync design decides
- * ties (the
- * spec's "Open", item 7; owner's decision).
+ * from a restore, from sync, or from the repair of goals that an older
+ * version stored outside the limits
+ * ([WaterRepository.repairRecordsOutsideLimits]). Then the larger `id`
+ * counts, so that every screen and every reminder agree (the spec's
+ * "Open", item 7; owner's decision).
  */
 object GoalRules {
     /** The goal with no goal record. */
