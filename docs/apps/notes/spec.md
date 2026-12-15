@@ -753,7 +753,7 @@ is off at first. Notes is the first app that syncs files.
    ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
    point 14). The owner decided it (point 26). A version that **Undo**
    brings back after that deletion came still waits, until the file is
-   removed again
+   removed again or until **Compare everything**
    ([Sending a file](../../architecture/sync-protocol.md#sending-a-file),
    point 7).
 4. Two versions of one record follow the protocol's

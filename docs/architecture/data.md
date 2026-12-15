@@ -154,7 +154,9 @@ the table's DAO, a `Clock` and an `IdSource` through its constructor.
 8. `updatedAt` always moves forward, even when the clock was set back. A
    write sets it to now, or to one millisecond after the record's last
    `updatedAt` if that is later. It stops at the last time a record can
-   hold ([Record fields](#record-fields)), and it never moves back. One
+   hold ([Record fields](#record-fields)), and it never moves back, but
+   by `takeFromSync` when a file gives way to its deletion
+   ([Records from sync](#records-from-sync), point 2). One
    write takes another record's time instead of now: see point 12.
    Two records written in one transaction can be tied in time: `update`,
    `markDeleted` and `restore` can be given a time that `updatedAt` must
@@ -235,10 +237,10 @@ written ([sync-protocol.md](sync-protocol.md#conflict-rules)).
 2. A stored record that would win is still written over when the
    function `yields` that the caller gives returns true for it. Sync
    passes true only for a file's version that is not deleted, whose
-   stream is not on this phone, when that file's deletion comes
+   stream is not on this phone or does not fit it, when that file's
+   deletion comes
    ([sync-protocol.md](sync-protocol.md#conflict-rules), point 14).
-   The stored `updatedAt` then moves back to the one that came. It is
-   the only write that moves `updatedAt` back.
+   The stored `updatedAt` then moves back to the one that came.
 3. As for a backup, the record keeps its four fields, gets the next
    change number only when it is written, and is refused with
    `IllegalArgumentException` if a time is outside the limits.

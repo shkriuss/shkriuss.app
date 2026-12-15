@@ -43,9 +43,12 @@
    phone, also on one that took the deletion: its version is later than
    the deletion.
 4. The rule holds whatever the stored version is: one that waits in
-   **To send**, or one that the server stored before a deletion with an
-   earlier `updatedAt` came, for example from a phone whose clock was
-   behind.
+   **To send**, or one that is already on the server and on the other
+   phones. An honest server sends a deletion older than a version it
+   has only after its database was put back to an earlier day, when
+   every app compares everything
+   ([sync-protocol.md](../architecture/sync-protocol.md#attacks-considered)).
+   A hostile server can send one at any time (consequence 4).
 5. This is conflict rule 14 of the protocol. The order of
    [Conflict rules](../architecture/sync-protocol.md#conflict-rules),
    steps 1 and 2, does not change, and neither does the plaintext's
@@ -56,10 +59,13 @@
 7. The rule acts only when a deletion comes. A version that **Undo**
    brings back after this phone's own deletion already won over the
    other phone's still waits for its stream, as the owner chose in pull
-   request 222: no deletion comes after it, and a phone never deletes a
-   record on its own with the time of now
+   request 222: no new deletion comes after it, and a phone never
+   deletes a record on its own with the time of now
    ([Conflict rules](../architecture/sync-protocol.md#conflict-rules),
-   point 10).
+   point 10). It waits until the user removes the file again, or until
+   **Compare everything**, which fetches every record again
+   ([Comparing everything](../architecture/sync-protocol.md#comparing-everything)):
+   the deletion then comes again, and the version gives way to it.
 
 ## Options rejected
 
@@ -81,16 +87,22 @@
 
 1. Every phone ends with the file deleted, unless a phone that holds its
    bytes brought it back, and then every phone ends with the file. The
-   line "Has changes to send." clears, but for the case of point 7.
+   line "Has changes to send." clears, but for the case of point 7,
+   which clears with **Compare everything** or the user's **Remove**.
 2. A file that a phone without its bytes brought back is removed again
    on that phone, even if a third phone with the bytes had brought it
    back too and had not synced yet. Once that third phone syncs, the
    file comes back everywhere.
-3. A stored record can now move back to an earlier `updatedAt`, but only
-   for this rule. The next edit on this phone still wins over it.
+3. A stored record can now move back to an earlier `updatedAt` by this
+   rule, an exception to point 5 of
+   [0027](0027-record-fields-and-stamping.md). The next edit on this
+   phone still wins over it.
 4. A server that sends an old deletion of a file can make a phone that
-   does not hold the file's bytes remove the file there. It reaches no
-   bytes, and no other phone changes
+   does not hold the file's bytes remove the file there, even when the
+   file's version is already on the server and on the other phones.
+   That phone gets the file back only with the record's next change, or
+   with **Compare everything**. The server reaches no bytes, and no
+   other phone changes
    ([threat-model.md](../security/threat-model.md#a-compromised-or-curious-sync-server)).
 5. The protocol's conflict rules and "Sending a file", data.md, the
    threat model, Notes' specification, its user guide and its changelog

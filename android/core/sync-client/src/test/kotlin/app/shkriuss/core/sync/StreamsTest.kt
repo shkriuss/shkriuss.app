@@ -779,6 +779,33 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aVersionThatUndoBroughtBackAfterADeletionCameGivesWayWhenTheTabletComparesEverything() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.content.wantsStreams = { false }
+        tablet.runUntilQuiet()
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.wipeFile(id)
+        phone.content.streamFile(id).delete()
+        phone.runUntilQuiet()
+        clock.advanceBy(10)
+        tablet.deleteFile(id)
+        tablet.run()
+        tablet.attachments.restore(id)
+        tablet.run()
+        assertTrue("the restored version waits", tablet.status().hasOrdinaryChanges)
+
+        // A comparison fetches every page again, and with it the deletion.
+        tablet.client.compare(tablet.call())
+        tablet.runUntilQuiet()
+
+        assertTrue("the tablet takes the deletion", tablet.database.attachments().find(id)?.record?.deletedAt != null)
+        assertFalse("nothing waits", tablet.status().hasOrdinaryChanges)
+        phone.runUntilQuiet()
+        assertEquals(phone.records(), tablet.records())
+    }
+
+    @Test
     fun aFetchedStreamIsNotMovedInForARecordDeletedJustBefore() = runBlocking {
         val (_, tablet, id) = fileOnTheServer()
         tablet.client.writeStream(tablet.call(), id, 0)!!.use { it.write(bytes) }

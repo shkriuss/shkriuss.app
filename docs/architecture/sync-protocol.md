@@ -1622,8 +1622,12 @@ Rules that keep every device ending the same:
     that file when the stored version is not deleted, would win, and
     this device does not hold the file's stream: the stream is not on
     this device, or does not fit the record. Such a version could never
-    go: the deletion may have deleted the stream from the server and
-    from every device. The device takes the deletion as it came, with
+    go if it waits in **To send**: the deletion may have deleted the
+    stream from the server and from every device. A version that is
+    already on the server gives way too, when an older deletion comes:
+    from an honest server only after its database was put back to an
+    earlier day, from a hostile one at any time
+    ([Attacks considered](#attacks-considered)). The device takes the deletion as it came, with
     its `updatedAt`, so the stored record moves back to that time
     ([ADR 0050](../adr/0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md)).
     A device that holds the stream keeps its version, sends the stream
@@ -1731,9 +1735,11 @@ cursor still moves past it.
    stream is not on this phone: it gives way to the deletion
    ([Conflict rules](#conflict-rules), point 14). A version that
    **Undo** brings back after this phone's deletion won over another
-   one still waits for its stream, as no deletion comes after it: the
-   deletion may have deleted the stream from the server and from every
-   phone. Decided by the owner.
+   one still waits for its stream, as no new deletion comes after it:
+   the deletion may have deleted the stream from the server and from
+   every phone. It waits until the user removes the file again, or
+   until a comparison of everything fetches the deletion again, and the
+   version gives way to it. Decided by the owner.
 
 ### Fetching a file
 
@@ -2245,7 +2251,8 @@ The server:
    device asked the server to delete its chunks, a stored stream
    that no longer fits its hash, which is not sent, and a file brought
    back on a device without its stream, which gives way to the deletion
-   there, while a device with its stream brings it back everywhere.
+   there, also when a comparison of everything brings the deletion
+   again, while a device with its stream brings it back everywhere.
 9. A new recovery key: the three key IDs in every combination. S
    never moves to an older key.
 
@@ -2358,7 +2365,7 @@ The server, or whoever took over the Cloudflare account:
 | Changes a blob. | Tink refuses it. The record is skipped, and a device that has it sends its own again. |
 | Hands out a blob under another record's ID, or another app's. | The record ID is bound to the blob and is inside it. Each app has its own key. |
 | Hands out other bytes for a file, or a part of them. | The length and the hash are inside the file's sealed record. The file ID is bound to the stream. |
-| Hands out an older version of a record. | **Does not fully fail.** On a device that has a newer one, it loses by `updatedAt`, but for an old deletion of a file on a device that does not hold the file's stream (rule 14). That device removes the file, whose version it could not send anyway. The server reaches no bytes, and no other device changes. |
+| Hands out an older version of a record. | **Does not fully fail.** On a device that has a newer one, it loses by `updatedAt`, but for an old deletion of a file on a device that does not hold the file's stream (rule 14). That device removes the file, even when its version is already on the server and on the other devices, and gets it back only with the record's next change or **Compare everything**. The server reaches no bytes, and no other device changes. |
 | Hands out a record that was deleted since. | On a device that holds the marker, the marker is newer. Markers are never purged. |
 | Changes the order, or sends a record many times. | **Does not fully fail.** The end does not depend on the order, but for one case in Notes: a file added on one device while another deletes its note, after which the first device edits the note before it sees the deletion. Handed out before that edit, the file goes on every device with its note's time; after it, the file stays (rule 10). The server can use that race when it happens, not cause it, and it touches only such a file. The same record twice writes nothing. |
 | Holds records back, or shows a device an older state. | **Does not fully fail.** It cannot be told from "the other device is offline". Nothing on a device is lost. When the server shows everything again, the devices end the same, except where a record was left out before the end of a page: honest numbers have gaps, so a device cannot tell, and its cursor moves past it. That record reaches the device again only with its next change, or a comparison of everything. |

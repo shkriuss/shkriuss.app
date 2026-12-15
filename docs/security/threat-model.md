@@ -530,8 +530,10 @@ What does not:
    ([ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
 6. Handing out an old deletion of a file in Notes. A phone that does
    not hold the file's bytes takes the deletion over its own later
-   version, which it could not send anyway, and removes the file. The
-   server reaches no bytes, and no other phone changes. The owner chose
+   version and removes the file, even when that version is already on
+   the server and on the other phones. It gets the file back only with
+   the record's next change, or with **Compare everything**. The server
+   reaches no bytes, and no other phone changes. The owner chose
    that a deletion wins over such a version
    ([ADR 0050](../adr/0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md)).
 
