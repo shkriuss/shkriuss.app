@@ -62,7 +62,8 @@ phone's clock or time zone, every screen follows within a minute.
 
 If the phone's clock shows a date before 1970 or after the year 9999,
 Today shows 1 January 1970 or 31 December 9999, and what you log is
-saved on that day. Set the time in Android's settings.
+saved on that day. Until you set the time in Android's settings,
+reminders may not come.
 
 ## Change or delete a drink
 
