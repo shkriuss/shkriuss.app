@@ -1,6 +1,8 @@
 package app.shkriuss.feature.tasks
 
 import android.net.Uri
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
 import app.shkriuss.core.backup.Backups
@@ -355,6 +357,54 @@ class TasksBackupContentTest {
         val other = otherDatabase()
         restore(TasksBackupContent(other, clock, TestIdSource()), records)
         assertEquals("the copies come back", everything(database).filterNot { version1 in it }, everything(other))
+    }
+
+    @Test
+    fun recordsThatAnOlderVersionStampedOutsideTheLimitsAreRepairedSoTheBackupCanBeUsed() = runBlocking {
+        var pokes = 0
+        val repairing = TasksRepository(
+            database, clock, ids, TasksTime(clock) { UTC }, emptyBook(), work = Dispatchers.Unconfined, listsChanged = { pokes++ },
+        )
+        val list = fields(50)
+        val (early, late, deleted, kept) = listOf(fields(1), fields(2), fields(3, deletedAt = 1_500), fields(4))
+        RecordWriter(database, database.lists(), clock, TestIdSource()).takeFromBackup(listRow(fields = list))
+        val taskWriter = RecordWriter(database, database.tasks(), clock, TestIdSource())
+        taskWriter.takeFromBackup(taskRow(listId = list.id, fields = early))
+        taskWriter.takeFromBackup(taskRow(title = "Milk", fields = late))
+        taskWriter.takeFromBackup(taskRow(title = "Bread", fields = deleted))
+        taskWriter.takeFromBackup(taskRow(title = "Tea", fields = kept))
+        val last = RecordTimes.LAST_MILLIS
+        // What Tasks 1.0.0 could store while the clock was before 1970 or past the year 9999.
+        database.useWriterConnection {
+            it.executeSQL("UPDATE task_list SET createdAt = -1, updatedAt = -1 WHERE id = '${list.id}'")
+            it.executeSQL("UPDATE task SET createdAt = -60000, updatedAt = -60000 WHERE id = '${early.id}'")
+            it.executeSQL("UPDATE task SET updatedAt = ${Long.MAX_VALUE} WHERE id = '${late.id}'")
+            it.executeSQL("UPDATE task SET updatedAt = ${last + 1}, deletedAt = ${last + 1} WHERE id = '${deleted.id}'")
+        }
+        assertThrows("the backup cannot be used", UnreadableBackupException::class.java) { check(content, listed()) }
+        val keptBefore = database.tasks().find(kept.id)
+
+        assertEquals(4, repairing.repairRecordsOutsideLimits())
+
+        assertEquals(RecordFields(list.id, 0, 0, null), database.lists().find(list.id)!!.record)
+        assertEquals(RecordFields(early.id, 0, 0, null), database.tasks().find(early.id)!!.record)
+        assertEquals(RecordFields(late.id, 1_000, last, null), database.tasks().find(late.id)!!.record)
+        assertEquals(RecordFields(deleted.id, 1_000, last, last), database.tasks().find(deleted.id)!!.record)
+        assertEquals("a task within the limits is left alone", keptBefore, database.tasks().find(kept.id))
+        assertEquals("nothing else changes", taskRow(listId = list.id, fields = RecordFields(early.id, 0, 0, null)),
+            database.tasks().find(early.id)!!.copy(changeNumber = 0))
+        assertEquals("new change numbers, so sync sends them", listOf(6L, 7L, 8L, 9L), listOf(
+            database.lists().find(list.id)!!.changeNumber, database.tasks().find(early.id)!!.changeNumber,
+            database.tasks().find(late.id)!!.changeNumber, database.tasks().find(deleted.id)!!.changeNumber,
+        ))
+        assertEquals("the Sync app is poked once", 1, pokes)
+
+        val other = otherDatabase()
+        restore(TasksBackupContent(other, clock, TestIdSource()), listed())
+        assertEquals(everything(database), everything(other))
+
+        assertEquals("nothing is left to repair", 0, repairing.repairRecordsOutsideLimits())
+        assertEquals(1, pokes)
     }
 
     @Test

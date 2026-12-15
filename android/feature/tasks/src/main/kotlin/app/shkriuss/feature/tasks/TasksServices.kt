@@ -156,12 +156,19 @@ class TasksServices(
      * of the file keys, which Tasks may do because it stores no files
      * (docs/apps/tasks/spec.md, "As in Water and Reminders", files), and
      * copies each list and task whose own ID is not a version 4 UUID under
-     * a new one (spec, "Backup contents", point 5).
+     * a new one (spec, "Backup contents", point 5). Before that it repairs
+     * the records that an older version stored with a time outside the
+     * limits (point 6).
      */
     fun start() {
         backups.start()
         scope.launch { backups.keys() }
         scope.launch {
+            try {
+                repository.repairRecordsOutsideLimits()
+            } catch (_: SQLException) {
+                // The records repaired so far stay so. The next start repairs the rest.
+            }
             try {
                 repository.copyRecordsWithOtherIds()
             } catch (_: SQLException) {

@@ -81,4 +81,12 @@ interface IntakeDao : RecordDao<IntakeEntity> {
     /** Every stored drink, deleted ones included, for a backup. */
     @Query("SELECT * FROM intake ORDER BY changeNumber")
     suspend fun all(): List<IntakeEntity>
+
+    /**
+     * The IDs of the drinks with a time outside the times a record can
+     * hold, or a day before [firstDay] or after [lastDay], which an older
+     * version stored. The repository repairs them at start.
+     */
+    @Query("SELECT id FROM intake WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS + " OR day < :firstDay OR day > :lastDay")
+    suspend fun idsOutsideLimits(firstDay: Int, lastDay: Int): List<String>
 }

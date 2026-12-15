@@ -74,4 +74,12 @@ interface ReminderDao : RecordDao<ReminderEntity> {
     /** Every stored reminder, deleted ones included, for a backup. */
     @Query("SELECT * FROM reminder ORDER BY changeNumber")
     suspend fun all(): List<ReminderEntity>
+
+    /**
+     * The IDs of the reminders, deleted ones included, with a time outside
+     * the times a record can hold, which an older version stored. The
+     * repository repairs them at start.
+     */
+    @Query("SELECT id FROM reminder WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS)
+    suspend fun idsOutsideLimits(): List<String>
 }

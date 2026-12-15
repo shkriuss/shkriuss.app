@@ -541,6 +541,63 @@ class RecordWriterTest {
     }
 
     @Test
+    fun repairHoldsTimesThatAnOlderVersionStoredOutsideTheLimitsSoABackupTakesTheRecords() = runBlocking {
+        val last = RecordTimes.LAST_MILLIS
+        val early = createNote("Milk")
+        val late = createNote("Bread")
+        notes.markDeleted(late.record.id)
+        // What an older version could store while the clock was before 1970 or past the year 9999.
+        database.useWriterConnection {
+            it.executeSQL("UPDATE sample_note SET createdAt = -5, updatedAt = -1 WHERE id = '${early.record.id}'")
+            it.executeSQL(
+                "UPDATE sample_note SET createdAt = ${last + 1}, updatedAt = ${Long.MAX_VALUE}, deletedAt = ${Long.MAX_VALUE}" +
+                    " WHERE id = '${late.record.id}'",
+            )
+        }
+
+        val heldEarly = checkNotNull(notes.repair(early.record.id))
+        val heldLate = checkNotNull(notes.repair(late.record.id) { it.copy(title = "") })
+
+        assertEquals(RecordFields(early.record.id, createdAt = 0, updatedAt = 0, deletedAt = null), heldEarly.record)
+        assertEquals(RecordFields(late.record.id, createdAt = last, updatedAt = last, deletedAt = last), heldLate.record)
+        assertEquals("Milk", heldEarly.title)
+        assertEquals("repaired changes the content", "", heldLate.title)
+        assertEquals("a new change number, so sync sends it", listOf(4L, 5L), listOf(heldEarly.changeNumber, heldLate.changeNumber))
+        assertEquals(listOf(heldEarly, heldLate), database.notes().all().sortedBy { it.changeNumber })
+
+        // A restore on another phone takes both of them.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val other = inMemoryTestDatabaseBuilder<SampleDatabase>(context).build()
+        try {
+            val restore = RecordWriter(other, other.notes(), clock, ids)
+            listOf(heldEarly, heldLate).forEach { assertEquals(it.toString(), BackupTake.TAKEN, restore.takeFromBackup(it)) }
+        } finally {
+            other.close()
+        }
+    }
+
+    @Test
+    fun repairWritesNothingForARecordWithinTheLimitsUnlessRepairedChangesIt() = runBlocking {
+        val note = createNote("Milk")
+
+        assertNull(notes.repair(note.record.id))
+        assertNull("repaired gave it back as it was", notes.repair(note.record.id) { it.copy() })
+        assertNull("no such record", notes.repair("missing"))
+        assertNull("a change only to the times and the change number changes nothing", notes.repair(note.record.id) {
+            it.copy(record = it.record.copy(createdAt = 7, updatedAt = 8), changeNumber = 99)
+        })
+        assertEquals(note, database.notes().find(note.record.id))
+
+        val changed = notes.repair(note.record.id) {
+            it.copy(record = it.record.copy(createdAt = 7, updatedAt = 8), changeNumber = 99, title = "Bread")
+        }
+
+        assertEquals("the times and the change number are not repaired's", note.record, changed?.record)
+        assertEquals("Bread", changed?.title)
+        assertEquals(2L, changed?.changeNumber)
+    }
+
+    @Test
     fun wipeClearsTheContentOfADeletedRecordAndKeepsAllFourRecordFields() = runBlocking {
         val note = createNote("Diary", pinned = true)
         clock.advanceBy(1_000)

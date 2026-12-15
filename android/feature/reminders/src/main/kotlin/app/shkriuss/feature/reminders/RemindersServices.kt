@@ -3,6 +3,7 @@ package app.shkriuss.feature.reminders
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.database.SQLException
 import app.shkriuss.core.backup.Backups
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
@@ -151,11 +152,20 @@ class RemindersServices(
      * which empties what a restore left behind when the app stopped in the
      * middle of it. Then, off the main thread, it finishes a pending move
      * of the file keys, which Reminders may do because it stores no files
-     * (docs/apps/reminders/spec.md, "As in Water", files).
+     * (docs/apps/reminders/spec.md, "As in Water", files), and repairs the
+     * reminders that an older version stored with a time outside the
+     * limits. If it repaired any, it pokes the Sync app.
      */
     fun start() {
         backups.start()
         scope.launch { backups.keys() }
+        scope.launch {
+            try {
+                if (repository.repairRecordsOutsideLimits() > 0) sync.poke()
+            } catch (_: SQLException) {
+                // The reminders repaired so far stay so. The next start repairs the rest.
+            }
+        }
     }
 
     companion object {

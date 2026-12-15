@@ -1,11 +1,14 @@
 package app.shkriuss.feature.notes
 
 import android.net.Uri
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
 import app.shkriuss.core.backup.BackupSummary
 import app.shkriuss.core.backup.ExportResult
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestDocuments
@@ -270,6 +273,36 @@ class NotesBackupContentTest {
         assertEquals(FileState.NOT_ON_PHONE, second.stateOf(restored.getValue(ticket.record.id)))
         assertEquals(FileState.NOT_ON_PHONE, second.stateOf(restored.getValue(map.record.id)))
         assertArrayEquals(first.read(photo), second.read(restored.getValue(photo.record.id)))
+    }
+
+    @Test
+    fun theTimesThatNotes100StoredOutsideTheLimitsAreRepairedBeforeABackupSoItCanBeUsed() {
+        val (first, second) = twoPhones()
+        val trip = first.note("Trip", "Passport")
+        val ticket = first.add(trip, picked("ticket.jpg", 2_400)).single().record.id
+        val gone = first.note("Gone", "Secret")
+        runBlocking { first.repository.wipe(checkNotNull(first.repository.deleteNote(gone))) }
+        val last = RecordTimes.LAST_MILLIS
+        // What Notes 1.0.0 could store while the clock was before 1970 or past the year 9999.
+        runBlocking {
+            first.database.useWriterConnection {
+                it.executeSQL("UPDATE note SET createdAt = -1, updatedAt = -1 WHERE id = '$trip'")
+                it.executeSQL("UPDATE attachment SET updatedAt = ${Long.MAX_VALUE} WHERE id = '$ticket'")
+                it.executeSQL("UPDATE note SET updatedAt = ${last + 1}, deletedAt = ${last + 1} WHERE id = '$gone'")
+            }
+        }
+
+        assertEquals(BackupStep.Written(notes = 1, files = 1, leftOut = 0), backUp(first))
+        assertEquals(BackupStep.Restored, restore(second))
+
+        val notes = first.notes().associateBy { it.record.id }
+        assertEquals(RecordFields(trip, 0, 0, null), notes.getValue(trip).record)
+        assertEquals("Passport", notes.getValue(trip).body)
+        assertEquals(last, notes.getValue(gone).record.updatedAt)
+        assertEquals(last, notes.getValue(gone).record.deletedAt)
+        assertEquals(last, first.files().single().record.updatedAt)
+        assertEquals(first.notes().map { it.copy(changeNumber = 0) }.toSet(), second.notes().map { it.copy(changeNumber = 0) }.toSet())
+        assertEquals(first.files().map { it.copy(changeNumber = 0) }.toSet(), second.files().map { it.copy(changeNumber = 0) }.toSet())
     }
 
     @Test

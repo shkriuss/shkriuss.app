@@ -20,8 +20,13 @@ year. Its specification is
   you save now gets the nearest time that Reminders can keep. Before, it got
   the clock's time, which no backup and no other phone takes: every
   backup after it said "This backup cannot be used", and your other
-  phones did not take the change. What was saved that way before this
-  version stays as it was.
+  phones did not take the change.
+- At each start, Reminders now repairs the reminders saved with the
+  phone's clock set before 1970 or past the year 9999, also by an older
+  version. Each such time moves to the nearest time that Reminders can
+  keep, and sync then sends it to your other phones. Nothing else in it
+  changes. Before, every backup after it said "This backup cannot be
+  used", and your other phones did not take it.
 - If Android cannot read one of Reminders' key files for a moment,
   Reminders now waits until it can. The security screen says that the
   keys could not be read now. It no longer offers **I do not have those

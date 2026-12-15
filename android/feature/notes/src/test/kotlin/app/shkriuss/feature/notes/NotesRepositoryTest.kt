@@ -476,6 +476,67 @@ class NotesRepositoryTest {
     }
 
     @Test
+    fun theSweepRepairsTimesThatNotes100StoredOutsideTheLimitsBeforeAFileTakesItsNotesTime() = runBlocking {
+        var pokes = 0
+        val poking = NotesRepository(phone.database, phone.clock, phone.ids, phone.store, changed = { pokes++ })
+        val early = phone.note("Early", "Text")
+        val ofEarly = file(early)
+        val gone = phone.note("Gone", "Secret")
+        val ofGone = file(gone)
+        val kept = phone.note("Kept", "Kept")
+        RecordWriter(phone.database, phone.database.notes(), phone.clock, phone.ids).markDeleted(gone)
+        val last = RecordTimes.LAST_MILLIS
+        // What Notes 1.0.0 could store while the clock was before 1970 or past the year 9999.
+        phone.database.useWriterConnection {
+            it.executeSQL("UPDATE note SET createdAt = -1, updatedAt = -1 WHERE id = '$early'")
+            it.executeSQL("UPDATE attachment SET createdAt = -1, updatedAt = -1 WHERE id = '$ofEarly'")
+            it.executeSQL("UPDATE note SET updatedAt = ${Long.MAX_VALUE}, deletedAt = ${Long.MAX_VALUE} WHERE id = '$gone'")
+        }
+        val keptBefore = stored(kept)
+
+        assertTrue(poking.sweep(NoUndo))
+
+        assertEquals(RecordFields(early, 0, 0, null), stored(early)?.record)
+        assertEquals("Text", stored(early)?.body)
+        assertEquals(RecordFields(ofEarly, 0, 0, null), storedFile(ofEarly)?.record)
+        assertTrue(phone.store.has(ofEarly))
+        val note = checkNotNull(stored(gone))
+        assertEquals(last, note.record.updatedAt)
+        assertEquals(last, note.record.deletedAt)
+        assertTrue(NoteRules.isWiped(note))
+        assertEquals("the file goes with the repaired time of its note", last, storedFile(ofGone)?.record?.deletedAt)
+        assertFalse(phone.store.has(ofGone))
+        assertEquals("a note within the limits is left alone", keptBefore, stored(kept))
+        assertEquals("a sweep that wrote pokes once", 1, pokes)
+        assertTrue("A second sweep finds nothing to do", poking.sweep(NoUndo))
+        assertEquals(1, pokes)
+    }
+
+    @Test
+    fun theSweepLeavesTheRepairOfARecordOfTheUndoThatIsOpenForTheNextSweep() = runBlocking {
+        val id = phone.note("Trip", "Secret")
+        val ticket = file(id)
+        val undo = checkNotNull(repository.deleteNote(id))
+        phone.database.useWriterConnection {
+            it.executeSQL("UPDATE note SET createdAt = -1 WHERE id = '$id'")
+            it.executeSQL("UPDATE attachment SET createdAt = -1 WHERE id = '$ticket'")
+        }
+        val open = object : UndoTurns {
+            override suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T = action(undo.ids)
+        }
+
+        repository.sweep(open)
+
+        assertEquals(-1L, stored(id)?.record?.createdAt)
+        assertEquals(-1L, storedFile(ticket)?.record?.createdAt)
+        assertTrue("Its Undo still counts", repository.undo(undo))
+        repository.sweep(NoUndo)
+        assertEquals(0L, stored(id)?.record?.createdAt)
+        assertEquals(0L, storedFile(ticket)?.record?.createdAt)
+        assertEquals("Secret", stored(id)?.body)
+    }
+
+    @Test
     fun aCheckpointThatCannotFinishIsTriedAgainShortlyWithoutKeepingTheCallerWaiting() = runBlocking {
         val results = ArrayDeque(listOf(false, false, true))
         val pauses = mutableListOf<Long>()

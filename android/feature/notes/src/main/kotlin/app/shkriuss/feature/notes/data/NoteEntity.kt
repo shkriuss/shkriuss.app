@@ -83,6 +83,14 @@ interface NoteDao : RecordDao<NoteEntity> {
     /** The `id`s of the deleted notes that are not in the wiped form yet (docs/apps/notes/spec.md, "The wiped form"). */
     @Query("SELECT id FROM note WHERE deletedAt IS NOT NULL AND (title != '' OR body != '' OR pinned != 0 OR fileChanges != 0)")
     suspend fun deletedNotWipedIds(): List<String>
+
+    /**
+     * The `id`s of the notes, deleted ones included, with a time outside
+     * the times a record can hold, which an older version stored. The
+     * sweep repairs them.
+     */
+    @Query("SELECT id FROM note WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS)
+    suspend fun idsOutsideLimits(): List<String>
 }
 
 /** What the list reads of every shown note at once: which note it is, and a number that moves when the note changes. */

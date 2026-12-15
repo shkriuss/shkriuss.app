@@ -489,7 +489,9 @@ class NotesRepository(
     /**
      * What Notes does at every start, before a backup lists its records,
      * and after a restore, in this order (spec, "Removing a file, and the
-     * wipe", point 3): it wipes every deleted record that is not wiped
+     * wipe", point 3): it repairs each note and file that an older version
+     * stored with a time outside the limits ([repairOutsideLimits]); it
+     * wipes every deleted record that is not wiped
      * yet; deletes and wipes, with its note's time, each file of a deleted
      * and wiped note that is older than the note ("A file of a deleted
      * note", ADR 0046); removes every stream that no unwiped file names;
@@ -509,11 +511,12 @@ class NotesRepository(
     suspend fun sweep(turns: UndoTurns): Boolean = withContext(NonCancellable) {
         val wrote = turns.inTurn { openUndo ->
             database.withWriteTransaction {
+                val repaired = repairOutsideLimits(openUndo)
                 val notesWiped = notes.deletedNotWipedIds().filter { it !in openUndo }.count { noteWriter.wipe(it, NoteRules::wiped) != null }
                 val filesWiped = attachments.deletedNotWipedIds().filter { it !in openUndo }.count { fileWriter.wipe(it, NoteRules::wiped) != null }
                 // An empty note that is deleted looks wiped while its Undo is open: its files wait for the end of the Undo.
                 val withTheirNote = deleteWithTheirNote(attachments.olderThanTheirWipedNote().filter { it.noteId !in openUndo })
-                notesWiped + filesWiped + withTheirNote.size > 0
+                repaired + notesWiped + filesWiped + withTheirNote.size > 0
             }
         }
         if (wrote) changed()
@@ -522,13 +525,32 @@ class NotesRepository(
     }
 
     /**
+     * Repairs, inside the caller's transaction, each note and file that an
+     * older version of Notes stored while the phone's clock was before
+     * 1970 or past the year 9999 (ADR 0049; docs/apps/notes/spec.md,
+     * "Removing a file, and the wipe", point 3). Their times move to the
+     * nearest times a record can hold. Every backup and every other phone
+     * refuse such a record, and a note with such an `updatedAt` cannot
+     * give its time to its files. Each repaired record gets a new change
+     * number, so sync sends it. The records of the Undo that is open,
+     * [openUndo], are left alone, so that the Undo still brings them back:
+     * the next sweep repairs them. Returns how many records it repaired.
+     */
+    private suspend fun repairOutsideLimits(openUndo: Set<String>): Int =
+        notes.idsOutsideLimits().filter { it !in openUndo }.count { noteWriter.repair(it) != null } +
+            attachments.idsOutsideLimits().filter { it !in openUndo }.count { fileWriter.repair(it) != null }
+
+    /**
      * Deletes and wipes each of [files] with its note's time
      * (`RecordWriter.deleteAndWipeAt`), inside the caller's transaction.
      * Returns the `id`s of those it wrote: a file that changed since the
-     * read is left as it is.
+     * read is left as it is. So is a file whose note has a time that no
+     * record can hold: it waits for the sweep that repairs the note
+     * ([repairOutsideLimits]).
      */
     private suspend fun deleteWithTheirNote(files: List<FileOfWipedNote>): List<String> =
-        files.mapNotNull { file -> fileWriter.deleteAndWipeAt(file.id, file.noteUpdatedAt, NoteRules::wiped)?.record?.id }
+        files.filter { RecordTimes.allows(it.noteUpdatedAt) }
+            .mapNotNull { file -> fileWriter.deleteAndWipeAt(file.id, file.noteUpdatedAt, NoteRules::wiped)?.record?.id }
 
     /**
      * In the transaction of a page of sync that took the note [noteId] or

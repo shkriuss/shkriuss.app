@@ -215,7 +215,8 @@ data class TaskEdit(
  * thread.
  *
  * Every write of a list calls [listsChanged], and every write of a task
- * calls [onChange], so that the Sync app is poked. What sync takes comes
+ * calls [onChange], so that the Sync app is poked. The repair of records
+ * at a start ([repairRecordsOutsideLimits]) calls [listsChanged]. What sync takes comes
  * in past this repository; [afterSync] lets the entries follow it.
  *
  * Once a write has begun, it runs to its end, from the database through
@@ -241,7 +242,12 @@ class TasksRepository(
      * (docs/apps/tasks/spec.md, "Every phone reminds", point 4).
      */
     private val entriesMoved: (ids: Collection<String>) -> Unit = {},
-    /** Runs after a write of a list that wrote no task: a new list, a new name, or **Undo** that brought back only lists. */
+    /**
+     * Runs after a write of a list that wrote no task: a new list, a new
+     * name, or **Undo** that brought back only lists. It also runs once
+     * after [repairRecordsOutsideLimits] repaired anything, which moves no
+     * reminder.
+     */
     private val listsChanged: () -> Unit = {},
     private val onChange: suspend (TaskChange) -> Unit = {},
 ) {
@@ -627,6 +633,34 @@ class TasksRepository(
             listsChanged()
         }
         copied.lists + copied.newTasks.size
+    }
+
+    /**
+     * Repairs the lists and the tasks that an older version of Tasks
+     * stored while the phone's clock was before 1970 or past the year 9999
+     * (ADR 0049; docs/apps/tasks/spec.md, "Backup contents", point 6).
+     * Their times move to the nearest times a record can hold. Every
+     * backup and every other phone refuse such a record. Each repaired
+     * record gets a new change number, so sync sends it, and then
+     * [listsChanged] pokes the Sync app. No content changes, so no
+     * reminder moves. A start runs it, before [copyRecordsWithOtherIds],
+     * so that a copy takes the repaired times.
+     *
+     * Each record is repaired in its own write. Throws the database's
+     * `SQLException` if one is refused: the records repaired before it stay
+     * so, and the next start repairs the rest. Returns how many records it
+     * repaired.
+     */
+    suspend fun repairRecordsOutsideLimits(): Int {
+        var repaired = 0
+        for (id in lists.idsOutsideLimits()) {
+            if (listWriter.repair(id) != null) repaired++
+        }
+        for (id in tasks.idsOutsideLimits()) {
+            if (taskWriter.repair(id) != null) repaired++
+        }
+        if (repaired > 0) listsChanged()
+        return repaired
     }
 
     /** What [copyRecordsWithOtherIds] wrote: how many lists, and the old tasks' IDs with their copies, in the same order. */

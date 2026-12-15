@@ -1578,10 +1578,12 @@ Rules that keep every device ending the same:
    first device, and **Undo** would bring back an empty record. Today
    Notes and Budget wipe.
 10. An app writes to a record only for the user's own action on that
-    record, to wipe it, to seal its file key again, or to delete it with
-    the time of the record it belongs to, as below. It never deletes or
-    changes a record with the time of now because another record is
-    deleted or missing. Such a write would carry the time of now, win
+    record, to wipe it, to seal its file key again, to delete it with
+    the time of the record it belongs to, as below, or to repair a time
+    that an older version stored outside the limits, which no device
+    takes ([data.md](data.md#the-repair-of-times-outside-the-limits)).
+    It never deletes or changes a record with the time of now because
+    another record is deleted or missing. Such a write would carry the time of now, win
     on every device, and could destroy a record that another device
     just added. The one write with another record's time is
     `deleteAndWipeAt` of `RecordWriter`

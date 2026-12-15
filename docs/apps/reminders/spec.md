@@ -495,6 +495,18 @@ and Fri at 18:30 from 2026-11-16:
    same step, as in [Water](../water/spec.md#after-a-restore).
 4. A reminder with a 20-byte title takes 39 + 8 + 32 = 79 bytes in the
    body. 500 reminders take about 40 KB.
+5. Reminders 1.0.1 and older stamped a record with the phone's clock.
+   So a clock before 1970 or past the year 9999 gave a reminder a
+   `createdAt`, `updatedAt` or `deletedAt` that no record can hold. A
+   backup that holds one fails its check, and other phones skip it in
+   sync. So at every start, Reminders moves each such time to the
+   nearest time a record can hold
+   ([data.md](../../architecture/data.md#record-fields)), deleted
+   reminders too. The reminder gets a new change number, so sync sends
+   it, and the Sync app is poked. Nothing else in it changes, so no
+   notification moves. If a repair is refused, for example because the
+   phone's storage is full, the next start repairs the rest
+   ([ADR 0049](../../adr/0049-repair-of-record-times-outside-the-limits.md)).
 
 ## Sync
 

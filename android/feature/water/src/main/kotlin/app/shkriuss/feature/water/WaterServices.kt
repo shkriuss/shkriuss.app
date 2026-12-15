@@ -3,6 +3,7 @@ package app.shkriuss.feature.water
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.database.SQLException
 import app.shkriuss.core.backup.Backups
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
@@ -117,11 +118,20 @@ class WaterServices(
      * which empties what a restore left behind when the app stopped in the
      * middle of it. Then, off the main thread, it finishes a pending move
      * of the file keys, which Water may do because it stores no files
-     * (docs/apps/water/spec.md, "Files", point 3).
+     * (docs/apps/water/spec.md, "Files", point 3), and repairs the records
+     * that an older version stored outside their limits (spec, "The
+     * database", point 6).
      */
     fun start() {
         backups.start()
         scope.launch { backups.keys() }
+        scope.launch {
+            try {
+                repository.repairRecordsOutsideLimits()
+            } catch (_: SQLException) {
+                // The records repaired so far stay so. The next start repairs the rest.
+            }
+        }
     }
 
     companion object {

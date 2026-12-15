@@ -63,8 +63,8 @@ Every table that stores records has these columns (ADR 0027).
 | Column | SQL type | What it holds | Changes | In a backup and in sync |
 |---|---|---|---|---|
 | `id` | `TEXT NOT NULL`, the primary key | A random UUID (version 4), 36 characters, lower case | Never | Yes |
-| `createdAt` | `INTEGER NOT NULL` | When the record was created, in milliseconds since 1970-01-01T00:00:00Z. A copy under a new ID holds the one of the record it copies ([A copy under a new ID](#a-copy-under-a-new-id)). | Never | Yes |
-| `updatedAt` | `INTEGER NOT NULL` | When the record last changed, deletion included, in the same unit | Only forward | Yes |
+| `createdAt` | `INTEGER NOT NULL` | When the record was created, in milliseconds since 1970-01-01T00:00:00Z. A copy under a new ID holds the one of the record it copies ([A copy under a new ID](#a-copy-under-a-new-id)). | Never, but by the repair of a time outside the limits ([The repair](#the-repair-of-times-outside-the-limits)) | Yes |
+| `updatedAt` | `INTEGER NOT NULL` | When the record last changed, deletion included, in the same unit | Only forward, but by the repair of a time outside the limits | Yes |
 | `deletedAt` | `INTEGER`, may be null | When the record was deleted, or null | Set by a delete, cleared by a restore | Yes |
 | `changeNumber` | `INTEGER NOT NULL`, with a unique index | The record's place in the order of changes in this database | On every write, to a new, higher number | No |
 
@@ -88,6 +88,10 @@ from 0 to 253,402,300,799,999, the last millisecond of the year 9999
    "one millisecond later" does not exist. Without it, a record of a
    backup with such a time could move back at its next change, and the
    same backup could then bring a deleted record back.
+5. Older versions of the apps stamped the clock's time as it was. A
+   record they stored with a time outside the limits is repaired at
+   every start
+   ([The repair of times outside the limits](#the-repair-of-times-outside-the-limits)).
 
 There is no index on `updatedAt`. An app that needs one, for example to
 sort by the last change, adds its own.
@@ -150,12 +154,14 @@ the table's DAO, a `Clock` and an `IdSource` through its constructor.
 7. The callers never set the record fields or the change number. `create`
    and `update` ignore any change a caller makes to them. One write keeps
    a `createdAt` that is not now: `createCopy` gives a new record the one
-   of the stored record it copies (point 13).
+   of the stored record it copies (point 13). One write changes
+   `createdAt`: `repair` (point 14).
 8. `updatedAt` always moves forward, even when the clock was set back. A
    write sets it to now, or to one millisecond after the record's last
    `updatedAt` if that is later. It stops at the last time a record can
-   hold ([Record fields](#record-fields)), and it never moves back. One
-   write takes another record's time instead of now: see point 12.
+   hold ([Record fields](#record-fields)), and it never moves back, but
+   by `repair` (point 14). One write takes another record's time
+   instead of now: see point 12.
    Two records written in one transaction can be tied in time: `update`,
    `markDeleted` and `restore` can be given a time that `updatedAt` must
    not be before, `notBefore`, and `create` with a reserved ID,
@@ -183,6 +189,9 @@ the table's DAO, a `Clock` and an `IdSource` through its constructor.
 13. `createCopy(id)` stores a copy of a record under a new ID, with the
     record's own `createdAt`. See
     [A copy under a new ID](#a-copy-under-a-new-id).
+14. `repair(id) { current -> repaired }` holds the times of a record
+    that an older version stored outside the limits. See
+    [The repair of times outside the limits](#the-repair-of-times-outside-the-limits).
 
 ### Records from a backup
 
@@ -309,6 +318,41 @@ version 4 UUID this way
    marks it deleted in the same transaction.
 4. It returns null, and writes nothing, when there is no record with
    `id` or it is deleted.
+
+### The repair of times outside the limits
+
+Older versions of the apps stamped the clock's time as it was. With the
+clock set before 1970 or past the year 9999, a record got a
+`createdAt`, `updatedAt` or `deletedAt` outside the limits
+([Record fields](#record-fields)). Every backup check and every other
+phone refuse such a record. So each app repairs them
+([ADR 0049](../adr/0049-repair-of-record-times-outside-the-limits.md)).
+
+1. Each record table's DAO lists the IDs of such records, deleted ones
+   too, with the condition `RecordSql.TIMES_OUTSIDE_LIMITS`:
+   `@Query("SELECT id FROM <table> WHERE " + RecordSql.TIMES_OUTSIDE_LIMITS)`.
+   The condition is in brackets, so a DAO can add a limit of its own
+   with `OR`, such as the day of a drink in Water.
+2. `repair(id) { current -> repaired }` writes the record again, in one
+   write transaction, with each time held to the nearest time a record
+   can hold: a time before 1970 becomes 0, and one past the year 9999
+   the last time. So the order of the three times stays. The function
+   returns the record with its other values held to their limits, if
+   the app has such a value; it is called with the stored record, and a
+   change it makes to the record fields or the change number is
+   ignored.
+3. The record gets a new change number, so sync sends it. Nothing else
+   changes.
+4. It returns null, and writes nothing, when there is no record with
+   `id`, or its times are within the limits and the function changed
+   nothing.
+5. Each app runs it at every start, one record per write: Water, Tasks
+   and Reminders in a task of their own, Notes as the first step of its
+   sweep. A write that is refused leaves the rest for the next start.
+
+It is the only write that changes `createdAt`, or moves `updatedAt`
+back. It acts only on a time that no backup and no other phone takes,
+so no copy of the record anywhere holds the time it replaces.
 
 ### Clock and IDs
 
@@ -553,7 +597,7 @@ a wrong migration and a missing step fail.
 
 | Test | Module | What it checks |
 |---|---|---|
-| `RecordWriterTest` | `core/data` | Stamping on create, update, delete and restore; deletes only mark; `updatedAt` moves forward when the clock is set back, stops at the last time a record can hold and never moves back; a clock before 1970 or past the year 9999 stamps the nearest time a record can hold, and a backup takes those records; every write gets a new change number, across the tables of a database; a number is not used again after a purge; a failed write transaction rolls back, its numbers with it. For `takeFromBackup`: each of its three answers, the record fields kept, a change number only for a write, a deletion as an edit like any other, the same records taken twice, several calls that roll back together, and a time that no record can hold refused. For `wipe` and `sealFileKeyAgain`: the four record fields kept, `updatedAt` too, a new change number, the record fields the caller changes ignored, a deleted record sealed again, nothing written when there is nothing to do, and a wipe that does not change which edit wins in a restore. For a reserved ID: it comes from the writer's `IdSource`, a create stores the record under it, only an ID this writer reserved and that is not stored is taken, and a create that rolls back keeps the ID reserved. For `createCopy`: a new ID and change number, the content and `createdAt` kept, `updatedAt` now and never before `createdAt`, the record it copies left as it is, nothing written for a missing or deleted record, and a copy that rolls back with its transaction. |
+| `RecordWriterTest` | `core/data` | Stamping on create, update, delete and restore; deletes only mark; `updatedAt` moves forward when the clock is set back, stops at the last time a record can hold and never moves back; a clock before 1970 or past the year 9999 stamps the nearest time a record can hold, and a backup takes those records; every write gets a new change number, across the tables of a database; a number is not used again after a purge; a failed write transaction rolls back, its numbers with it. For `takeFromBackup`: each of its three answers, the record fields kept, a change number only for a write, a deletion as an edit like any other, the same records taken twice, several calls that roll back together, and a time that no record can hold refused. For `wipe` and `sealFileKeyAgain`: the four record fields kept, `updatedAt` too, a new change number, the record fields the caller changes ignored, a deleted record sealed again, nothing written when there is nothing to do, and a wipe that does not change which edit wins in a restore. For a reserved ID: it comes from the writer's `IdSource`, a create stores the record under it, only an ID this writer reserved and that is not stored is taken, and a create that rolls back keeps the ID reserved. For `createCopy`: a new ID and change number, the content and `createdAt` kept, `updatedAt` now and never before `createdAt`, the record it copies left as it is, nothing written for a missing or deleted record, and a copy that rolls back with its transaction. For `repair`: each time before 1970 or past the year 9999 held to the nearest time a record can hold, a deleted record too, the content the function changes, a new change number, and a backup on another phone that takes the repaired records; nothing written for a record within the limits or a missing one, and the record fields and the change number the function changes ignored. |
 | `ChangedSinceTest` | `core/data` | Paging reads every change once, in order, deleted records included; a clock set back hides no change; a write that commits while a reader is paging is read after it; the query plan uses the index. |
 | `SampleMigrationTest` | `core/data` | The example migration with its change numbers and counter, Room opening the migrated file and counting on, every version migrating to the newest, the record conventions, and that a wrong migration and a missing step fail, the missing step with Room's own message. |
 | `RecordConventionsTest` | `core/testing` | The conventions check passes a good database and names each problem; the change number check finds shared and too high numbers. |

@@ -1,5 +1,7 @@
 package app.shkriuss.feature.water
 
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
 import app.shkriuss.core.backup.Backups
@@ -292,6 +294,58 @@ class WaterBackupContentTest {
         restore(content, backup)
 
         assertEquals("the deleted drink does not come back", 0, repository.factsOf(THE_DAY).totalMl)
+    }
+
+    @Test
+    fun recordsThatAnOlderVersionStoredOutsideTheLimitsAreRepairedSoTheBackupCanBeUsed() = runBlocking {
+        val changes = mutableListOf<WaterChange>()
+        val repairing = WaterRepository(database, clock, ids) { changes += it }
+        val early = repairing.addDrink(THE_DAY, 600, 250)
+        val late = repairing.addDrink(THE_DAY, 610, 300)
+        val kept = repairing.addDrink(THE_DAY, 620, 150)
+        repairing.setGoal(THE_DAY, 2_500)
+        repairing.changeSettings { it.copy(remindersOn = true) }
+        val goal = database.goals().all().single().record.id
+        val settings = database.settings().all().single().record.id
+        val last = RecordTimes.LAST_MILLIS
+        // What Water 1.0.2 could store while the clock was before 1970 or past the year 9999.
+        database.useWriterConnection {
+            it.executeSQL("UPDATE intake SET createdAt = -86400000, updatedAt = -86400000, day = -1 WHERE id = '${early.id}'")
+            it.executeSQL(
+                "UPDATE intake SET createdAt = ${last + 1}, updatedAt = ${last + 1}, deletedAt = ${Long.MAX_VALUE}," +
+                    " day = ${WATER_DAYS.last + 1} WHERE id = '${late.id}'",
+            )
+            it.executeSQL("UPDATE goal SET updatedAt = ${Long.MAX_VALUE}, fromDay = ${Int.MAX_VALUE} WHERE id = '$goal'")
+            it.executeSQL("UPDATE settings SET createdAt = -1 WHERE id = '$settings'")
+        }
+        assertThrows("the backup cannot be used", UnreadableBackupException::class.java) { check(content, listed()) }
+        val keptBefore = database.intake().find(kept.id)
+        changes.clear()
+
+        assertEquals(4, repairing.repairRecordsOutsideLimits())
+
+        val drinks = database.intake().all().associateBy { it.record.id }
+        assertEquals(RecordFields(early.id, 0, 0, null), drinks.getValue(early.id).record)
+        assertEquals(0, drinks.getValue(early.id).day)
+        assertEquals(RecordFields(late.id, last, last, last), drinks.getValue(late.id).record)
+        assertEquals(WATER_DAYS.last, drinks.getValue(late.id).day)
+        assertEquals("a drink within the limits is left alone", keptBefore, drinks.getValue(kept.id))
+        val repairedGoal = database.goals().find(goal)!!
+        assertEquals(last, repairedGoal.record.updatedAt)
+        assertEquals(WATER_DAYS.last, repairedGoal.fromDay)
+        assertEquals(0L, database.settings().find(settings)!!.record.createdAt)
+        assertEquals("new change numbers, so sync sends them", listOf(6L, 7L, 8L, 9L), listOf(
+            drinks.getValue(early.id).changeNumber, drinks.getValue(late.id).changeNumber,
+            repairedGoal.changeNumber, database.settings().find(settings)!!.changeNumber,
+        ))
+        assertEquals("the reminders follow", listOf(WaterChange.REPAIRED), changes)
+
+        val other = otherDatabase()
+        restore(WaterBackupContent(other, clock, ids), listed())
+        assertEquals(everything(database), everything(other))
+
+        assertEquals("nothing is left to repair", 0, repairing.repairRecordsOutsideLimits())
+        assertEquals(listOf(WaterChange.REPAIRED), changes)
     }
 
     @Test
