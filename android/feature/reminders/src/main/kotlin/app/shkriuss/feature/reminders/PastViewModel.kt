@@ -1,5 +1,6 @@
 package app.shkriuss.feature.reminders
 
+import android.database.SQLException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
@@ -23,8 +24,8 @@ data class PastScreen(
     val rows: List<PastRow> = emptyList(),
     /** The question "Delete all past reminders?", while it shows. */
     val question: DeleteAllQuestion? = null,
-    /** The snackbar "12 reminders deleted", with Undo, while it shows. */
-    val snackbar: AllDeleted? = null,
+    /** The snackbar "12 reminders deleted", with Undo, or "Could not change your reminders. Try again.", while it shows. */
+    val snackbar: PastSnackbar? = null,
 ) {
     /** True with no past reminder: "No past reminders. A one-time reminder moves here after it shows." */
     val isEmpty: Boolean
@@ -45,21 +46,33 @@ data class DeleteAllQuestion(
         get() = ids.size
 }
 
-/** The snackbar after **Delete all**: "12 reminders deleted". Undo brings the reminders [ids] back. */
-data class AllDeleted(
-    /** The reminders that were deleted. */
-    val ids: List<String>,
-) {
-    /** How many were deleted, for "12 reminders deleted". */
-    val count: Int
-        get() = ids.size
+/** The snackbars of Past (docs/apps/reminders/spec.md, "Past", point 4). */
+sealed interface PastSnackbar {
+    /** The snackbar after **Delete all**: "12 reminders deleted". Undo brings the reminders [ids] back. */
+    data class AllDeleted(
+        /** The reminders that were deleted. */
+        val ids: List<String>,
+    ) : PastSnackbar {
+        /** How many were deleted, for "12 reminders deleted". */
+        val count: Int
+            get() = ids.size
+    }
+
+    /**
+     * "Could not change your reminders. Try again.": **Delete all** or its
+     * Undo that the database refused, as on a full disk. Nothing changed.
+     * Each refusal is a snackbar of its own, equal only to itself, so a
+     * second one shows again.
+     */
+    class CouldNotChange : PastSnackbar
 }
 
 /**
  * The ViewModel of Past. The list follows the database, the phone-only
  * entries and [now], the one source of the clock. **Delete all** asks
  * first, then marks every past reminder as deleted in one write, and the
- * snackbar offers Undo, which brings them back counting from now. The
+ * snackbar offers Undo, which brings them back counting from now. A write
+ * that the database refuses changes nothing, and the snackbar says so. The
  * form is the [ReminderFormViewModel].
  *
  * Every change runs in [work] on top of the ViewModel's scope. Tests pass
@@ -71,7 +84,7 @@ class PastViewModel(
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
     private val question = MutableStateFlow<DeleteAllQuestion?>(null)
-    private val snackbar = MutableStateFlow<AllDeleted?>(null)
+    private val snackbar = MutableStateFlow<PastSnackbar?>(null)
 
     /** What the screen shows. */
     val state: StateFlow<PastScreen> = combine(
@@ -108,26 +121,35 @@ class PastViewModel(
      * and says how many went. One snoozed from its notification while the
      * question was open is upcoming again, and stays. A form open on a
      * deleted one closes by itself ([ReminderFormViewModel]); one open on
-     * a reminder that stays keeps what it holds.
+     * a reminder that stays keeps what it holds. A delete that the database
+     * refuses changes nothing, and the snackbar says so.
      */
     fun confirmDeleteAll() {
         val asked = question.value ?: return
         question.value = null
         viewModelScope.launch(work) {
-            val deleted = repository.deletePast(asked.ids)
-            if (deleted.isNotEmpty()) snackbar.value = AllDeleted(deleted.map { it.id })
+            val deleted = changing { repository.deletePast(asked.ids) } ?: return@launch
+            if (deleted.isNotEmpty()) snackbar.value = PastSnackbar.AllDeleted(deleted.map { it.id })
         }
     }
 
-    /** Undo in the snackbar: the deleted reminders come back. */
+    /** Undo in the snackbar: the deleted reminders come back. An Undo that the database refuses changes nothing, and the snackbar says so. */
     fun undo() {
-        val shown = snackbar.value ?: return
+        val shown = snackbar.value as? PastSnackbar.AllDeleted ?: return
         snackbar.value = null
-        viewModelScope.launch(work) { repository.bringBack(shown.ids) }
+        viewModelScope.launch(work) { changing { repository.bringBack(shown.ids) } }
     }
 
     /** The snackbar went away without Undo. */
     fun snackbarDismissed() {
         snackbar.value = null
+    }
+
+    /** Runs [write]. If the database refuses it, nothing changed, and the snackbar says so. */
+    private suspend fun <T> changing(write: suspend () -> T): T? = try {
+        write()
+    } catch (_: SQLException) {
+        snackbar.value = PastSnackbar.CouldNotChange()
+        null
     }
 }

@@ -218,7 +218,8 @@ object FormRules {
  * Save and Delete take one press at a time and close the form after it.
  * A save the database refuses changes nothing: the form stays open with
  * what was typed, and says "Could not save the task. Try again."
- * ([TaskForm.saveFailed]). [onSaved] runs after each new or changed task is written, so
+ * ([TaskForm.saveFailed]), and opens again if its sheet was swiped away
+ * while it wrote ([dismissSheet]). [onSaved] runs after each new or changed task is written, so
  * that the question for notifications can follow it.
  *
  * A form open on a task that is deleted elsewhere closes. Every change
@@ -365,7 +366,9 @@ class TaskFormViewModel(
      * change it closes and writes nothing. Otherwise it writes and closes;
      * a new task shows "Task added". A new task while 5,000 are kept is
      * refused: the form stays, with its words. A write the database
-     * refuses keeps the form open with what was typed.
+     * refuses keeps the form open with what was typed. A refused save
+     * opens the form again if its sheet was swiped away while it wrote
+     * ([dismissSheet]).
      */
     fun save() {
         val open = form.value ?: return
@@ -399,6 +402,7 @@ class TaskFormViewModel(
         }
         val writing = checked.copy(saving = true)
         form.value = writing
+        val opening = opened.value
         viewModelScope.launch(work) {
             val saved = try {
                 if (stored == null) {
@@ -420,20 +424,20 @@ class TaskFormViewModel(
                 }
             } catch (_: SQLException) {
                 // Nothing changed. Only the form that was saved stays open, with what was typed, and says so.
-                form.compareAndSet(writing, checked.copy(saveFailed = true))
+                stayOpen(writing, opening, checked.copy(saveFailed = true))
                 return@launch
             } catch (gone: NoDueDateException) {
                 // Nothing changed. The task has no due date now: the form shows none, keeps the title and the list, and asks for one.
-                form.compareAndSet(writing, withoutDueDate(checked, if (gone.forRepeat) DueDateNeededFor.REPEAT else DueDateNeededFor.REMINDER))
+                stayOpen(writing, opening, withoutDueDate(checked, if (gone.forRepeat) DueDateNeededFor.REPEAT else DueDateNeededFor.REMINDER))
                 return@launch
             } catch (passed: ReminderPassedException) {
                 // Nothing changed. Sync changed the due date, and there the time has passed: the form shows what Save would write.
-                form.compareAndSet(writing, withStoredDue(checked, passed.due, passed.stored))
+                stayOpen(writing, opening, withStoredDue(checked, passed.due, passed.stored))
                 return@launch
             }
-            // Only the form that was saved closes, or says it was refused. A form opened, or one closed, while it wrote stays as it is.
+            // Only the form that was saved closes, or says it was refused. A form opened while it wrote stays as it is.
             if (saved == null && stored == null) {
-                form.compareAndSet(writing, checked.copy(limitError = true))
+                stayOpen(writing, opening, checked.copy(limitError = true))
                 return@launch
             }
             form.compareAndSet(writing, null)
@@ -478,6 +482,17 @@ class TaskFormViewModel(
         timeError = true,
     )
 
+    /**
+     * The save of [writing] was refused and wrote nothing: its form stays
+     * open as [refused], with what was typed and its words. If
+     * [dismissSheet] closed it while it wrote, it opens again, unless
+     * another form opened since [opening].
+     */
+    private fun stayOpen(writing: TaskForm, opening: Int, refused: TaskForm) {
+        if (form.compareAndSet(writing, refused)) return
+        if (opened.value == opening && form.compareAndSet(null, refused)) opened.update { it + 1 }
+    }
+
     /** Cancel: the form closes and nothing is written. While Save writes it does nothing: the form closes when the write ends. */
     fun cancel() {
         if (form.value?.saving == true) return
@@ -487,7 +502,10 @@ class TaskFormViewModel(
     /**
      * The sheet of the form was swiped away, or closed with Back or by a
      * tap above it. The sheet is gone from the screen, so the form closes
-     * at once, also while Save writes: that save goes on.
+     * at once, also while Save writes: that save goes on, and a new task
+     * it adds still shows "Task added". If the save is refused, the form
+     * opens again with what was typed and its words, unless another form
+     * opened meanwhile.
      */
     fun dismissSheet() {
         form.value = null

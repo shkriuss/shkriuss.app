@@ -84,6 +84,14 @@ internal fun RemindersDatabase.refuseWritesTo(table: String) = runBlocking {
     }
 }
 
+/** Lets SQLite write to [table] again. */
+internal fun RemindersDatabase.acceptWritesTo(table: String) = runBlocking {
+    useWriterConnection { connection ->
+        connection.executeSQL("DROP TRIGGER refuse_insert_$table")
+        connection.executeSQL("DROP TRIGGER refuse_update_$table")
+    }
+}
+
 /**
  * Makes every read of [table] fail from now on, as when the database
  * cannot be read: the table is gone. Room throws an
@@ -100,4 +108,13 @@ internal fun emptyBook(name: String = ReminderBook.FILE): ReminderBook =
 /** Waits up to five seconds for a state that [condition] accepts, and returns it. */
 internal fun <T> StateFlow<T>.await(condition: (T) -> Boolean): T = runBlocking {
     withTimeout(5_000) { first(condition) }
+}
+
+/** Checks for a second that [condition] stays true: for what must not happen, such as a lookup that runs on another thread. */
+internal fun stays(condition: () -> Boolean) {
+    val end = System.currentTimeMillis() + 1_000
+    while (System.currentTimeMillis() < end) {
+        check(condition()) { "Changed while it had to stay as it was" }
+        Thread.sleep(5)
+    }
 }

@@ -90,10 +90,12 @@
         <item quantity="one">Reminders keeps %1$s reminder. Delete one to add another.</item>
         <item quantity="other">Reminders keeps %1$s reminders. Delete one to add another.</item>
     </plurals>
+    <string name="reminders_reminder_not_saved">Could not save the reminder. Try again.</string>
 
     <!-- The snackbars after a Save and a Delete in the form. -->
     <string name="reminders_saved">Reminder set for %1$s.</string>
     <string name="reminders_deleted">Reminder deleted</string>
+    <string name="reminders_could_not_change">Could not change your reminders. Try again.</string>
     <string name="reminders_undo">Undo</string>
 
     <!-- Settings. A row with a value under its name is read as both: "Recovery key, Not set up". -->

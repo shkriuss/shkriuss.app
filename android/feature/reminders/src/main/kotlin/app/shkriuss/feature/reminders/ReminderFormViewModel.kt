@@ -1,5 +1,6 @@
 package app.shkriuss.feature.reminders
 
+import android.database.SQLException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.DayOfWeek
@@ -46,6 +47,13 @@ data class ReminderForm(
     val daysError: Boolean = false,
     /** After a Save of a new reminder while 500 are kept: "Reminders keeps 500 reminders. Delete one to add another." */
     val limitError: Boolean = false,
+    /**
+     * After a Save that the database refused, as on a full disk: "Could not
+     * save the reminder. Try again.", in the form, above its buttons. The
+     * form is a sheet over the bottom of the screen, where a snackbar would
+     * be hidden. Nothing was written. It stays until the next Save.
+     */
+    val saveFailed: Boolean = false,
     /** True while Save writes. Another Save does nothing then, and the form takes no change. */
     val saving: Boolean = false,
     /** The reminder as stored when the form opened, for Edit. A Save with no change writes nothing. */
@@ -87,6 +95,14 @@ sealed interface FormSnackbar {
 
     /** "Reminder deleted", with Undo, which brings the reminder [reminderId] back. */
     data class Deleted(val reminderId: String) : FormSnackbar
+
+    /**
+     * "Could not change your reminders. Try again.": a Delete or an Undo
+     * that the database refused, as on a full disk. Nothing changed. Each
+     * refusal is a snackbar of its own, equal only to itself, so a second
+     * one shows again.
+     */
+    class CouldNotChange : FormSnackbar
 }
 
 /**
@@ -194,8 +210,11 @@ object FormRules {
  * on its row. It checks the form as the spec says, writes through
  * [repository], and shows the snackbar of a Save or a Delete.
  *
- * [onSaved] runs after each Save that passed its checks, also one with
- * no change, so that the question for notifications can follow it. Every change runs in [work] on top of the
+ * [onSaved] runs after each Save that wrote, and one with no change, so
+ * that the question for notifications can follow it. A save that is
+ * refused, at 500 reminders or by the database, keeps the form open with
+ * what was typed, and opens it again if its sheet was swiped away while it
+ * wrote ([dismissSheet]). Every change runs in [work] on top of the
  * ViewModel's scope. Tests pass `Dispatchers.Unconfined`.
  *
  * A form open on a reminder that is deleted closes, wherever the delete
@@ -284,7 +303,10 @@ class ReminderFormViewModel(
      * writes, closes, the snackbar says when the reminder shows next, and
      * [onSaved] runs.
      * A new reminder while 500 are kept is refused: the form stays, with
-     * its words.
+     * its words. A write the database refuses changes nothing: the form
+     * stays open with what was typed ([ReminderForm.saveFailed]). A refused
+     * save opens the form again if its sheet was swiped away while it wrote
+     * ([dismissSheet]).
      */
     fun save() {
         val open = form.value ?: return
@@ -305,6 +327,7 @@ class ReminderFormViewModel(
             // A change of the title alone keeps a past time.
             timeError = newTime && open.repeat == Repeat.ONCE && FormRules.hasPassed(open.date, open.minuteOfDay, now),
             limitError = false,
+            saveFailed = false,
         )
         if (checked.titleError != null || checked.daysError || checked.timeError) {
             form.value = checked
@@ -313,19 +336,26 @@ class ReminderFormViewModel(
         val schedule = FormRules.scheduleOf(open, now.today)
         val writing = checked.copy(saving = true)
         form.value = writing
+        val opening = opened.value
         viewModelScope.launch(work) {
             // The mark is the minute the time was checked in, so a time that was later than it stays later.
             // A new title alone keeps the schedule as it is stored now, and a new time alone the title, also one another
             // form changed meanwhile.
-            val saved = when {
-                stored == null -> repository.add(title, schedule, now)
-                newTime && title == stored.title -> repository.changeSchedule(stored.id, schedule, now)
-                newTime -> repository.change(stored.id, title, schedule, now)
-                else -> repository.changeTitle(stored.id, title)
+            val saved = try {
+                when {
+                    stored == null -> repository.add(title, schedule, now)
+                    newTime && title == stored.title -> repository.changeSchedule(stored.id, schedule, now)
+                    newTime -> repository.change(stored.id, title, schedule, now)
+                    else -> repository.changeTitle(stored.id, title)
+                }
+            } catch (_: SQLException) {
+                // Nothing changed. Only the form that was saved stays open, with what was typed, and says so.
+                stayOpen(writing, opening, checked.copy(saveFailed = true))
+                return@launch
             }
-            // Only the form that was saved closes, or says it was refused. A form opened, or one closed, while it wrote stays as it is.
+            // Only the form that was saved closes, or says it was refused. A form opened while it wrote stays as it is.
             if (saved == null && stored == null) {
-                form.compareAndSet(writing, checked.copy(limitError = true))
+                stayOpen(writing, opening, checked.copy(limitError = true))
                 return@launch
             }
             form.compareAndSet(writing, null)
@@ -333,6 +363,17 @@ class ReminderFormViewModel(
             onSaved()
             savedSnackbarOf(saved)?.let { snackbar.value = it }
         }
+    }
+
+    /**
+     * The save of [writing] was refused and wrote nothing: its form stays
+     * open as [refused], with what was typed and its words. If
+     * [dismissSheet] closed it while it wrote, it opens again, unless
+     * another form opened since [opening].
+     */
+    private fun stayOpen(writing: ReminderForm, opening: Int, refused: ReminderForm) {
+        if (form.compareAndSet(writing, refused)) return
+        if (opened.value == opening && form.compareAndSet(null, refused)) opened.update { it + 1 }
     }
 
     /**
@@ -359,7 +400,9 @@ class ReminderFormViewModel(
      * tap above it. The sheet is gone from the screen, so the form closes
      * at once, also while Save writes: that save goes on, and its snackbar
      * says when the reminder shows. So a form opened next opens a sheet
-     * of its own.
+     * of its own. If the save is refused, by the database or because 500
+     * reminders are kept, the form opens again with what was typed and
+     * says so, unless another form opened meanwhile.
      */
     fun dismissSheet() {
         form.value = null
@@ -369,7 +412,8 @@ class ReminderFormViewModel(
      * Delete in "Edit reminder": the form closes, the reminder is marked as
      * deleted, and the snackbar offers Undo. While Save writes it does
      * nothing: the save has begun, and a delete then would race it, so its
-     * Undo could be lost.
+     * Undo could be lost. A delete that the database refuses changes
+     * nothing, and the snackbar says so ([FormSnackbar.CouldNotChange]).
      */
     fun delete() {
         val open = form.value ?: return
@@ -377,15 +421,27 @@ class ReminderFormViewModel(
         val id = open.reminderId ?: return
         form.value = null
         viewModelScope.launch(work) {
-            repository.delete(listOf(id)).firstOrNull()?.let { snackbar.value = FormSnackbar.Deleted(it.id) }
+            changing { repository.delete(listOf(id)) }?.firstOrNull()?.let { snackbar.value = FormSnackbar.Deleted(it.id) }
         }
     }
 
-    /** Undo in the snackbar "Reminder deleted": the reminder comes back, counting from now. */
+    /**
+     * Undo in the snackbar "Reminder deleted": the reminder comes back,
+     * counting from now. An Undo that the database refuses changes nothing,
+     * and the snackbar says so.
+     */
     fun undo() {
         val shown = snackbar.value as? FormSnackbar.Deleted ?: return
         snackbar.value = null
-        viewModelScope.launch(work) { repository.bringBack(listOf(shown.reminderId)) }
+        viewModelScope.launch(work) { changing { repository.bringBack(listOf(shown.reminderId)) } }
+    }
+
+    /** Runs [write]. If the database refuses it, nothing changed, and the snackbar says so. */
+    private suspend fun <T> changing(write: suspend () -> T): T? = try {
+        write()
+    } catch (_: SQLException) {
+        snackbar.value = FormSnackbar.CouldNotChange()
+        null
     }
 
     /** The snackbar went away without Undo. */

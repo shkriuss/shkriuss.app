@@ -92,6 +92,8 @@ Good to know:
 - Every week needs at least one day: "Choose at least one day."
 - Reminders keeps up to 500 reminders: "Reminders keeps 500 reminders.
   Delete one to add another."
+- If a save fails, the form stays open with what you typed, and says
+  "Could not save the reminder. Try again."
 - A reminder counts from the minute you save it. A daily 09:00 saved at
   09:30 comes first tomorrow.
 - Every month on the 31st comes on the last day of a shorter month.
@@ -106,6 +108,9 @@ Good to know:
    leaves its notification as it is.
 3. Or tap **Delete**. A message says "Reminder deleted". Tap **Undo** to
    bring it back.
+4. If a delete or an **Undo** fails, for example because the phone's
+   storage is full, nothing changes. A message says "Could not change
+   your reminders. Try again."
 
 ## Past
 
@@ -124,6 +129,8 @@ until you delete it or give it a new time.
    snoozed from its notification meanwhile stays.
 3. A message says, for example, "12 reminders deleted". Tap **Undo** to
    bring them back.
+4. If **Delete all** or its **Undo** fails, nothing changes. A message
+   says "Could not change your reminders. Try again."
 
 ## Settings
 
