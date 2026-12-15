@@ -693,6 +693,50 @@ class WaterRemindersTest {
     }
 
     @Test
+    fun withTheClockBefore1970DrankSavesTheDrinkOnTheFirstOfJanuary1970() {
+        // The clock was reset to its start, 00:00 on 1 January 1970 in UTC: 19:00 on 31 December 1969 five hours west.
+        water.zone = ZoneOffset.ofHours(-5)
+        clock.nowMillis = 0
+        remindersOn()
+        val due = named().single()
+        assertEquals("20:00 on the clock", water.millisOf(LocalDateTime.of(1969, 12, 31, 20, 0)), due.atMillis)
+        clock.nowMillis = due.atMillis
+        reminders.onAlarm(due, water.app.notify.notifications)
+        water.app.notify.sync()
+        checkNotNull(water.reminder())
+
+        clock.nowMillis = due.atMillis + 3 * 60_000
+        reminders.onButton(ButtonPress(WaterReminders.KEY, WaterReminders.DRANK, due.atMillis, 150), water.app.notify.notifications)
+
+        val drinks = runBlocking { repository.drinksOf(LocalDate.of(1970, 1, 1)).first() }
+        assertEquals(listOf(20 * 60 + 3 to 150), drinks.map { it.minuteOfDay to it.amountMl })
+        assertNull(water.reminder())
+        assertEquals("one hour after the drink", listOf(water.millisOf(LocalDateTime.of(1969, 12, 31, 21, 3))), water.waiting())
+    }
+
+    @Test
+    fun withTheClockBefore1970AReminderStaysAfterAChangeOfASettingAndOfTheTime() {
+        // The clock was reset to its start, 00:00 on 1 January 1970 in UTC: 19:00 on 31 December 1969 five hours west.
+        water.zone = ZoneOffset.ofHours(-5)
+        clock.nowMillis = 0
+        remindersOn()
+        val due = named().single()
+        clock.nowMillis = due.atMillis
+        reminders.onAlarm(due, water.app.notify.notifications)
+        water.app.notify.sync()
+        checkNotNull(water.reminder())
+        clock.nowMillis = due.atMillis + 5 * 60_000
+
+        runBlocking { repository.changeSettings { it.copy(cup1Ml = 400) } }
+        assertEquals("of the same day Water keeps", due.atMillis, checkNotNull(water.reminder()).atMillis)
+
+        water.device.send("android.intent.action.TIME_SET")
+        val shown = checkNotNull(water.reminder())
+        assertEquals(due.atMillis, shown.atMillis)
+        assertTrue("shown again with no new sound", shown.alertsOnlyOnce)
+    }
+
+    @Test
     fun aDrankWithAnAmountOutsideTheLimitsLogsNothing() {
         remindersOn()
         alarmComes(at(9, 0))

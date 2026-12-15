@@ -60,6 +60,10 @@ why, with a button to fix it ([Reminders](#reminders)).
 At midnight Today moves to the new day by itself. After a change of the
 phone's clock or time zone, every screen follows within a minute.
 
+If the phone's clock shows a date before 1970 or after the year 9999,
+Today shows 1 January 1970 or 31 December 9999, and what you log is
+saved on that day. Set the time in Android's settings.
+
 ## Change or delete a drink
 
 1. Tap the drink in the list. The sheet **Edit drink** opens.
