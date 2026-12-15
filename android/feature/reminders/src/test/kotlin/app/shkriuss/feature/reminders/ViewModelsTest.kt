@@ -2,6 +2,7 @@ package app.shkriuss.feature.reminders
 
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.feature.reminders.data.ReminderEntity
 import app.shkriuss.feature.reminders.data.RemindersDatabase
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -11,8 +12,11 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
@@ -64,7 +68,7 @@ class ViewModelsTest {
 
     private fun past() = PastViewModel(repository, now, Dispatchers.Unconfined)
 
-    private fun form() = ReminderFormViewModel(repository, time, now, Dispatchers.Unconfined)
+    private fun form(work: CoroutineContext = Dispatchers.Unconfined) = ReminderFormViewModel(repository, time, now, work)
 
     private fun add(title: String, schedule: Schedule): Reminder = runBlocking { checkNotNull(repository.add(title, schedule)) }
 
@@ -192,7 +196,7 @@ class ViewModelsTest {
         model.askDeleteAll()
         model.confirmDeleteAll()
         val deleted = model.state.await { it.snackbar != null && it.rows.isEmpty() }
-        assertEquals(2, deleted.snackbar!!.count)
+        assertEquals(2, (deleted.snackbar as PastSnackbar.AllDeleted).count)
         assertNull(deleted.question)
         assertEquals(listOf(pills), live())
 
@@ -202,6 +206,48 @@ class ViewModelsTest {
         // Undo counts from now: they stay past.
         entryBecomes(early.id, ReminderEntry(mark = monday(12)))
         entryBecomes(late.id, ReminderEntry(mark = monday(12)))
+    }
+
+    @Test
+    fun deleteAllThatTheDatabaseRefusesChangesNothingAndSaysSo() {
+        val early = add("Early", schedule(Repeat.ONCE, MONDAY, 10))
+        val late = add("Late", schedule(Repeat.ONCE, MONDAY, 11))
+        clockTo(monday(12))
+        book.update(listOf(early.id, late.id)) { _, entry -> entry.copy(mark = monday(12)) }
+        val model = past()
+        model.rows(2)
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        model.askDeleteAll()
+        model.state.await { it.question != null }
+        model.confirmDeleteAll()
+
+        val screen = model.state.await { it.snackbar != null }
+        assertTrue(screen.snackbar is PastSnackbar.CouldNotChange)
+        assertNull(screen.question)
+        assertEquals(listOf(late, early), screen.rows.map { it.reminder })
+        assertEquals(ReminderEntry(mark = monday(12)), book.entryOf(early.id))
+        // It offers no Undo.
+        model.undo()
+        assertTrue(model.state.value.snackbar is PastSnackbar.CouldNotChange)
+    }
+
+    @Test
+    fun anUndoOfDeleteAllThatTheDatabaseRefusesChangesNothingAndSaysSo() {
+        val early = add("Early", schedule(Repeat.ONCE, MONDAY, 10))
+        clockTo(monday(12))
+        book.update(early.id) { it.copy(mark = monday(12)) }
+        val model = past()
+        model.rows(1)
+        model.askDeleteAll()
+        model.state.await { it.question != null }
+        model.confirmDeleteAll()
+        model.state.await { it.snackbar is PastSnackbar.AllDeleted }
+
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        model.undo()
+
+        assertTrue(model.state.await { it.snackbar is PastSnackbar.CouldNotChange }.rows.isEmpty())
+        assertEquals(emptyList<Reminder>(), live())
     }
 
     @Test
@@ -221,7 +267,7 @@ class ViewModelsTest {
         model.confirmDeleteAll()
 
         val deleted = model.state.await { it.snackbar != null }
-        assertEquals("only the one still past", 1, deleted.snackbar!!.count)
+        assertEquals("only the one still past", 1, (deleted.snackbar as PastSnackbar.AllDeleted).count)
         assertEquals(listOf("Late"), live().map { it.title })
         assertEquals("its snooze stays", snoozeEnd, book.entryOf(late.id).snoozeMillis)
     }
@@ -554,6 +600,73 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aSaveTheDatabaseRefusesKeepsTheFormOpenWithWhatWasTyped() {
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        val model = form()
+        model.openNew()
+        model.onTitleChange("Call the bank")
+        model.save()
+
+        // The form is a sheet over the bottom of the screen, so it says so itself, not in a snackbar.
+        val screen = model.state.await { it.form?.saveFailed == true }
+        assertNull(screen.snackbar)
+        assertEquals(listOf("Call the bank", false), listOf(screen.form!!.title, screen.form.saving))
+        assertEquals(emptyList<Reminder>(), live())
+
+        // The next Save tries again, and the words go.
+        database.acceptWritesTo(ReminderEntity.TABLE)
+        model.save()
+        assertTrue(model.state.await { it.form == null }.snackbar is FormSnackbar.Saved)
+        assertEquals(listOf("Call the bank"), live().map { it.title })
+    }
+
+    @Test
+    fun aChangeTheDatabaseRefusesKeepsTheFormOpenAndTheReminderAsItWas() {
+        val pills = add("Pills", pills())
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        val model = form()
+        model.openEdit(pills)
+        model.onTitleChange("Vitamins")
+        model.onTimeChange(LocalTime.of(10, 0))
+        model.save()
+
+        val open = model.openForm { it.saveFailed }
+        assertEquals(listOf("Vitamins", 10 * 60, false), listOf(open.title, open.minuteOfDay, open.saving))
+        assertEquals(listOf(pills), live())
+        assertEquals(ReminderEntry(mark = monday(9, 30)), book.entryOf(pills.id))
+    }
+
+    @Test
+    fun aDeleteTheDatabaseRefusesChangesNothingAndSaysSo() {
+        val pills = add("Pills", pills())
+        val model = form()
+        model.openEdit(pills)
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        model.delete()
+
+        val screen = model.state.await { it.snackbar != null }
+        assertTrue(screen.snackbar is FormSnackbar.CouldNotChange)
+        assertNull(screen.form)
+        assertEquals(listOf(pills), live())
+        assertEquals(ReminderEntry(mark = monday(9, 30)), book.entryOf(pills.id))
+    }
+
+    @Test
+    fun anUndoTheDatabaseRefusesChangesNothingAndSaysSo() {
+        val pills = add("Pills", pills())
+        val model = form()
+        model.openEdit(pills)
+        model.delete()
+        model.state.await { it.snackbar is FormSnackbar.Deleted }
+
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        model.undo()
+
+        model.state.await { it.snackbar is FormSnackbar.CouldNotChange }
+        assertEquals(emptyList<Reminder>(), live())
+    }
+
+    @Test
     fun deleteClosesTheFormAndUndoBringsTheReminderBack() {
         val pills = add("Pills", pills())
         val model = form()
@@ -725,6 +838,61 @@ class ViewModelsTest {
         }
     }
 
+    /**
+     * A 501st reminder refused after its sheet was swiped away: the form
+     * opens again with what was typed, and says why.
+     */
+    @Test
+    fun aReminderRefusedFor500AfterTheSheetWasSwipedAwayOpensTheFormAgainWithWhatWasTyped() {
+        runBlocking { repeat(ReminderLimits.MOST_REMINDERS) { repository.add("Reminder $it", pills()) } }
+        val gate = Gate()
+        val model = form(gate)
+        model.openNew()
+        model.onTitleChange("One more")
+        model.save()
+        model.dismissSheet()
+        gate.open()
+
+        val open = model.state.await { it.form?.limitError == true && it.opening == 2 }.form!!
+        assertEquals(listOf("One more", false), listOf(open.title, open.saving))
+        assertEquals(ReminderLimits.MOST_REMINDERS, live().size)
+    }
+
+    /** A save the database refused after its sheet was swiped away: the form opens again with what was typed, and says so. */
+    @Test
+    fun aSaveRefusedAfterTheSheetWasSwipedAwayOpensTheFormAgainWithWhatWasTyped() {
+        database.refuseWritesTo(ReminderEntity.TABLE)
+        val gate = Gate()
+        val model = form(gate)
+        model.openNew()
+        model.onTitleChange("Call the bank")
+        model.save()
+        model.dismissSheet()
+        gate.open()
+
+        val open = model.state.await { it.form?.saveFailed == true && it.opening == 2 }.form!!
+        assertEquals(listOf("Call the bank", false), listOf(open.title, open.saving))
+        assertEquals(emptyList<Reminder>(), live())
+    }
+
+    /** A refused save of a swiped-away sheet opens nothing once another form opened meanwhile. */
+    @Test
+    fun aRefusedSaveOfASwipedAwaySheetDoesNotOpenAgainAfterAnotherFormOpened() {
+        runBlocking { repeat(ReminderLimits.MOST_REMINDERS) { repository.add("Reminder $it", pills()) } }
+        val gate = Gate()
+        val model = form(gate)
+        model.openNew()
+        model.onTitleChange("One more")
+        model.save()
+        model.dismissSheet()
+        model.openNew()
+        model.cancel()
+        gate.open()
+
+        model.state.await { it.opening == 2 }
+        stays { model.state.value.form == null }
+    }
+
     /** Each form opened is counted, so the screen starts it afresh, also a new form opened over a new form. */
     @Test
     fun eachFormOpenedIsCounted() {
@@ -770,5 +938,30 @@ class ViewModelsTest {
         model.cancel()
         model.state.await { it.form == null }
         assertEquals(emptyList<Reminder>(), live())
+    }
+
+    /**
+     * Work of a ViewModel that waits until [open], then runs one task at a
+     * time on another thread, as on the main thread. A test swipes a sheet
+     * away before a Save's write has even started. Holding the database's
+     * writer does not wait for sure here: Room finds a connection by the
+     * thread first, and with `Dispatchers.Unconfined` a thread can keep a
+     * connection that another coroutine holds.
+     */
+    private class Gate : CoroutineDispatcher() {
+        private val after = Dispatchers.Default.limitedParallelism(1)
+        private val waiting = ArrayList<Pair<CoroutineContext, Runnable>>()
+        private var isOpen = false
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) = synchronized(this) {
+            if (isOpen) after.dispatch(context, block) else waiting += context to block
+        }
+
+        /** Runs the work that waited, in order, and all work from now on. */
+        fun open() = synchronized(this) {
+            isOpen = true
+            waiting.forEach { (context, block) -> after.dispatch(context, block) }
+            waiting.clear()
+        }
     }
 }

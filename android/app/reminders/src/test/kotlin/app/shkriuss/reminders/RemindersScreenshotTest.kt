@@ -15,6 +15,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
@@ -28,6 +30,7 @@ import app.shkriuss.feature.reminders.RemindersAlarms
 import app.shkriuss.feature.reminders.Repeat
 import app.shkriuss.feature.reminders.Schedule
 import app.shkriuss.feature.reminders.Weekdays
+import app.shkriuss.feature.reminders.data.ReminderEntity
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
@@ -228,6 +231,22 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeWindows("FormErrors", config, FORM)
     }
 
+    /** A save that the database refused: the words above the buttons, and what was typed. */
+    @Test
+    fun theFormAfterASaveThatFailed() {
+        start()
+        compose.tap(R.string.reminders_add)
+        compose.field(words(R.string.reminders_title)).performTextInput("Call the bank")
+        runBlocking {
+            testApp.test.database.useWriterConnection {
+                it.executeSQL("CREATE TRIGGER refuse BEFORE INSERT ON ${ReminderEntity.TABLE} BEGIN SELECT RAISE(ABORT, 'refused'); END")
+            }
+        }
+        compose.tap(R.string.reminders_save)
+        compose.waitForText(words(R.string.reminders_reminder_not_saved))
+        compose.captureWholeWindows("FormNotSaved", config, FORM)
+    }
+
     /** The time picker after a time that has passed: "That time has passed.", and it stays open. */
     @Test
     fun theTimePickerRefusesATimeThatHasPassed() {
@@ -299,6 +318,25 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         compose.waitForText("4 reminders deleted")
         compose.waitForText(words(R.string.reminders_past_empty_title))
         captureWindows("PastDeletedSnackbar")
+    }
+
+    /** Past after a **Delete all** that the database refused: the rows stay, with "Could not change your reminders. Try again." and no Undo. */
+    @Test
+    fun pastWithTheSnackbarAfterARefusedDeleteAll() {
+        seedPast()
+        start()
+        compose.tap(R.string.reminders_past)
+        compose.waitForText("Dentist")
+        runBlocking {
+            testApp.test.database.useWriterConnection {
+                it.executeSQL("CREATE TRIGGER refuse BEFORE UPDATE ON ${ReminderEntity.TABLE} BEGIN SELECT RAISE(ABORT, 'refused'); END")
+            }
+        }
+        compose.tap(R.string.reminders_delete_all)
+        compose.waitForText(words(R.string.reminders_delete_all_question))
+        compose.tap(R.string.reminders_delete)
+        compose.waitForText(words(R.string.reminders_could_not_change))
+        captureWindows("PastNotChangedSnackbar")
     }
 
     // Settings, Backup, Security and Licences.

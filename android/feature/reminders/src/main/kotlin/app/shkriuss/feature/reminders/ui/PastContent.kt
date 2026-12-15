@@ -24,6 +24,7 @@ import app.shkriuss.core.design.rememberShkSnackbarHostState
 import app.shkriuss.feature.reminders.DeleteAllQuestion
 import app.shkriuss.feature.reminders.PastRow
 import app.shkriuss.feature.reminders.PastScreen
+import app.shkriuss.feature.reminders.PastSnackbar
 import app.shkriuss.feature.reminders.PastViewModel
 import app.shkriuss.feature.reminders.R
 import app.shkriuss.feature.reminders.ReminderFormViewModel
@@ -114,12 +115,21 @@ private fun DeleteAllDialog(question: DeleteAllQuestion, model: PastViewModel, f
     )
 }
 
-/** Shows the snackbar after **Delete all** on [host]: "12 reminders deleted", with Undo. TalkBack announces it with its action. */
+/**
+ * Shows the snackbar of Past on [host]: "12 reminders deleted", with Undo,
+ * after **Delete all**, or "Could not change your reminders. Try again."
+ * after a **Delete all** or an Undo that the database refused. TalkBack
+ * announces it with its action.
+ */
 @Composable
 private fun PastSnackbars(screen: PastScreen, model: PastViewModel, host: ShkSnackbarHostState, format: RemindersFormat) {
     val snackbar = screen.snackbar
-    val message = snackbar?.let { pluralStringResource(R.plurals.reminders_all_deleted, it.count, format.number(it.count)) }
-    val undo = stringResource(R.string.reminders_undo)
+    val message = when (snackbar) {
+        is PastSnackbar.AllDeleted -> pluralStringResource(R.plurals.reminders_all_deleted, snackbar.count, format.number(snackbar.count))
+        is PastSnackbar.CouldNotChange -> stringResource(R.string.reminders_could_not_change)
+        null -> null
+    }
+    val undo = if (snackbar is PastSnackbar.AllDeleted) stringResource(R.string.reminders_undo) else null
     LaunchedEffect(snackbar) {
         if (snackbar == null || message == null) return@LaunchedEffect
         when (host.show(message, undo)) {

@@ -7,6 +7,11 @@ specification is
 
 ## Unreleased
 
+- If you swipe the task form away, or close it with Back, while it
+  saves, and the save fails, the form now opens again with what you
+  typed and says why. Before, what you typed was lost without a word.
+  This is so when the phone's storage is full, when 5,000 tasks are
+  kept, and when another phone changed the task's due date meanwhile.
 - While Tasks cannot read whether the app lock is on, and the phone has
   a screen lock, the row **App lock** in Settings now says "Needs
   repair", as the app lock screen does. Before, it said "Off", while
