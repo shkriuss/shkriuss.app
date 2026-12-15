@@ -2,6 +2,8 @@ package app.shkriuss.feature.water
 
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.water.data.WaterDatabase
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.concurrent.CopyOnWriteArrayList
@@ -343,6 +345,54 @@ class ViewModelsTest {
         val drink = model.state.await { it.drinks.isNotEmpty() }.drinks.single()
         assertEquals(THE_DAY.plusDays(1), drink.day)
         assertEquals(4 * 60 + 5, drink.minuteOfDay)
+    }
+
+    @Test
+    fun withTheClockBefore1970TodayIsTheFirstOfJanuary1970AndDrinksAndTheGoalAreSavedOnIt() {
+        // The clock was reset to its start, 00:00 on 1 January 1970 in UTC: 19:00 on 31 December 1969 five hours west.
+        zone = ZoneOffset.ofHours(-5)
+        clock.nowMillis = 0
+        date.check()
+        val first = LocalDate.of(1970, 1, 1)
+
+        val model = today()
+        assertEquals(first, model.loaded().day)
+        model.addQuick(1)
+        model.state.await { it.drinks.size == 1 }
+        model.openAdd()
+        assertEquals("the clock's time, on the day Water keeps", 19 * 60, model.sheetThat().minuteOfDay)
+        model.onAmountChange("300")
+        model.save()
+        model.state.await { it.drinks.size == 2 }
+        val goal = settings()
+        assertTrue(goal.setGoal("1800", goal.state.await { it.loaded }.goalMl))
+
+        val days = runBlocking {
+            listOf(1L, 2L).map { checkNotNull(database.intake().find(TestIdSource.idNumber(it))).day }
+        }
+        assertEquals("a day that every backup takes", listOf(WATER_DAYS.first, WATER_DAYS.first), days)
+        assertEquals(1_800, runBlocking { repository.goals().first { it.goalOf(WATER_DAYS.first) == 1_800 }.goalOf(WATER_DAYS.first) })
+        val history = history().state.await { it.loaded && it.days.firstOrNull()?.goalMl == 1_800 }
+        assertEquals(listOf(HistoryDay(first, 550, 1_800)), history.days)
+    }
+
+    @Test
+    fun withTheClockPastTheYear9999TodayIsTheLastDayWaterKeepsAndTheSourceStillWaitsAMinute() {
+        clock.setTo(LocalDateTime.of(10_000, 1, 1, 5, 0))
+        date.check()
+        val last = LocalDate.of(9999, 12, 31)
+
+        val model = today()
+        assertEquals(last, model.loaded().day)
+        assertEquals("the clock's own midnight is far, so a minute", 60_000L, waits.last())
+        model.addQuick(0)
+
+        val drink = model.state.await { it.drinks.isNotEmpty() }.drinks.single()
+        assertEquals(Drink(TestIdSource.idNumber(1), last, 5 * 60, 150), drink)
+        assertEquals(WATER_DAYS.last, runBlocking { checkNotNull(database.intake().find(drink.id)).day })
+        val goal = settings()
+        assertTrue(goal.setGoal("1800", goal.state.await { it.loaded }.goalMl))
+        assertEquals(1_800, runBlocking { repository.goals().first { it.goalOf(WATER_DAYS.last) == 1_800 }.goalOf(WATER_DAYS.last) })
     }
 
     @Test

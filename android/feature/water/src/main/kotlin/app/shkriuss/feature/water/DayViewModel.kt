@@ -215,7 +215,7 @@ class DayViewModel(
         if (!screen.loaded) return
         val amount = screen.quickAmountsMl[index]
         val now = time.now()
-        add(now.toLocalDate(), now.hour * 60 + now.minute, amount)
+        add(time.dayOf(now), now.hour * 60 + now.minute, amount)
     }
 
     /** "Other amount" on Today, or "Add a drink" on a Day: the sheet, empty, at now on today and at 12:00 on another day. */

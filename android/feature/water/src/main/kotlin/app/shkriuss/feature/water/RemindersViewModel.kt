@@ -93,7 +93,7 @@ class RemindersViewModel(
             val next = reminders.next()
             when {
                 repository.factsOf(today).goalMet -> ReminderLine.GoalReached
-                next != null && next.toLocalDate() == today -> ReminderLine.NextAt(next.hour * MINUTES_PER_HOUR + next.minute)
+                next != null && next.toLocalDate().heldToWaterDays() == today -> ReminderLine.NextAt(next.hour * MINUTES_PER_HOUR + next.minute)
                 else -> ReminderLine.NoneLeftToday
             }
         }

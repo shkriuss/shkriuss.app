@@ -16,20 +16,21 @@ get reminders during the hours you choose. Its specification is
   still comes, and the next reminder is still set. A reminder may then
   show a second time when Water starts again. Before, the next reminder
   came only once Water was started again.
-- With the phone's clock set before 1970 or past the year 9999, what
-  you save now gets the nearest time that Water can keep. Before, it got
-  the clock's time, which no backup and no other phone takes. A drink or
-  a goal still gets the phone's own day: one saved on a day before 1970
-  or after the year 9999 is still refused, and every backup after it
-  says "This backup cannot be used", until Water starts again.
-- At each start, Water now repairs what was saved with the phone's
-  clock set before 1970 or past the year 9999, also by an older
-  version. A time before 1970 becomes 1 January 1970, and a time past
-  the year 9999 becomes the time of the repair, so you can still change
-  or delete it later. The day of a drink or a goal moves to 1 January
-  1970 or 31 December 9999. Sync then sends it to your other phones. Before, every
-  backup after it said "This backup cannot be used", and your other
-  phones did not take it.
+- With the phone's clock set before 1970 or past the year 9999, today
+  is now the nearest day that Water can keep: 1 January 1970 or 31
+  December 9999. Today shows that day, and a drink or a goal is saved
+  on it. What you save also gets the nearest time that Water can keep.
+  Before, it got the clock's day and time, which no backup and no other
+  phone takes, so every backup after it said "This backup cannot be
+  used".
+- At each start, Water now repairs what an older version saved with the
+  phone's clock set before 1970 or past the year 9999. A time before
+  1970 becomes 1 January 1970, and a time past the year 9999 becomes
+  the time of the repair, so you can still change or delete it later.
+  The day of a drink or a goal moves to 1 January 1970 or 31 December
+  9999. Sync then sends it to your other phones. Before, every backup
+  after it said "This backup cannot be used", and your other phones did
+  not take it.
 - If Android cannot read one of Water's key files for a moment, Water
   now waits until it can. The security screen says that the keys could
   not be read now. It no longer offers **I do not have those words**,

@@ -84,7 +84,7 @@ class WaterReminders(
     private suspend fun nextAt(): ZonedDateTime? {
         val now = time.nowZoned()
         val settings = repository.settingsNow()
-        val day = repository.factsOf(now.toLocalDate())
+        val day = repository.factsOf(time.dayOf(now.toLocalDateTime()))
         return NextReminder.after(now, settings, factsOf(now.toLocalDate(), day, entriesNow()))
     }
 
@@ -134,10 +134,9 @@ class WaterReminders(
                 book.update { it.copy(lastAlarm = alarm.atMillis) }
                 try {
                     val now = time.nowZoned()
-                    val today = now.toLocalDate()
                     val settings = repository.settingsNow()
-                    val day = repository.factsOf(today)
-                    val due = NextReminder.after(now, settings, factsOf(today, day, before))
+                    val day = repository.factsOf(time.dayOf(now.toLocalDateTime()))
+                    val due = NextReminder.after(now, settings, factsOf(now.toLocalDate(), day, before))
                     if (due == null || due.toInstant().toEpochMilli() != alarm.atMillis) return@withLock
                     book.update { it.copy(lastShown = alarm.atMillis, showing = alarm.atMillis, snooze = null) }
                     notifications.show(reminderOf(alarm.atMillis, settings, day))
@@ -211,7 +210,7 @@ class WaterReminders(
                 val drankMl = shown.buttonValues[DRANK]?.toInt()
                 when {
                     !current -> notifications.cancel(KEY)
-                    time.local(shown.atMillis).toLocalDate() != today -> {
+                    time.dayAt(shown.atMillis) != today -> {
                         book.update { it.copy(showing = null) }
                         notifications.cancel(KEY)
                     }
@@ -255,7 +254,7 @@ class WaterReminders(
             lock.withLock {
                 val showing = book.entries.value.showing
                 val isShowing = showing == press.atMillis
-                val inTime = isShowing && time.local(press.atMillis).toLocalDate() == time.today()
+                val inTime = isShowing && time.dayAt(press.atMillis) == time.today()
                 val taken = isShowing && !(inTime && logsADrink)
                 when {
                     inTime && press.action == LATER -> {
@@ -283,7 +282,7 @@ class WaterReminders(
      */
     private fun drank(amountMl: Int) {
         val now = time.now()
-        runBlocking { repository.addDrink(now.toLocalDate(), now.hour * MINUTES_PER_HOUR + now.minute, amountMl) }
+        runBlocking { repository.addDrink(time.dayOf(now), now.hour * MINUTES_PER_HOUR + now.minute, amountMl) }
     }
 
     /**
@@ -313,7 +312,7 @@ class WaterReminders(
                 val answered = change == WaterChange.DRINK_ADDED ||
                     !repository.settingsNow().remindersOn ||
                     repository.factsOf(today).goalMet ||
-                    time.local(showing).toLocalDate() != today
+                    time.dayAt(showing) != today
                 if (answered) {
                     book.update { it.copy(showing = null) }
                     notify().notifications.cancel(KEY)
@@ -344,7 +343,11 @@ class WaterReminders(
     /** The page of Android's settings that the line's **Open settings** opens. */
     fun settingsIntent(): Intent = notify().settingsIntent(CHANNEL)
 
-    /** The facts the rule needs about [day], from the database and the book. */
+    /**
+     * The facts the rule needs about [day], the clock's own date, from the
+     * database and the book. [facts] are those of the day that Water gives
+     * it, held to the days Water keeps ([WaterTime.dayOf]).
+     */
     private fun factsOf(day: LocalDate, facts: DayFacts, entries: ReminderEntries) = ReminderFacts(
         day = day,
         latestDrinkMinute = facts.latestDrinkMinute,

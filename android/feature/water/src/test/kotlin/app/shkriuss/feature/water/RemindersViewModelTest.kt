@@ -1,6 +1,7 @@
 package app.shkriuss.feature.water
 
 import android.provider.Settings
+import java.time.ZoneOffset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -62,6 +63,17 @@ class RemindersViewModelTest {
         remindersOn()
 
         assertEquals(ReminderLine.NextAt(9 * 60), model().line(ReminderLine.NextAt(9 * 60)))
+    }
+
+    @Test
+    fun withTheClockBefore1970AReminderLaterOnTheDayWaterKeepsIsNamedWithItsTime() {
+        // The clock was reset to its start, 00:00 on 1 January 1970 in UTC: 19:00 on 31 December 1969 five hours west.
+        water.zone = ZoneOffset.ofHours(-5)
+        clock.nowMillis = 0
+        date.check()
+        remindersOn()
+
+        assertEquals(ReminderLine.NextAt(20 * 60), model().line(ReminderLine.NextAt(20 * 60)))
     }
 
     @Test
