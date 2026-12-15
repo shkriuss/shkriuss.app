@@ -69,11 +69,15 @@ class WaterSyncContent(
         }
     }
 
-    override suspend fun take(record: SyncRecord, tie: (stored: SyncRecord, came: SyncRecord) -> Int): SyncTaken =
+    override suspend fun take(
+        record: SyncRecord,
+        yields: (stored: SyncRecord) -> Boolean,
+        tie: (stored: SyncRecord, came: SyncRecord) -> Int,
+    ): SyncTaken =
         when (val row = WaterBackupCodec.decode(record.entry)) {
-            is IntakeEntity -> drinks.takeFromSync(row) { stored, came -> tie(syncRecordOf(stored), syncRecordOf(came)) }
-            is GoalEntity -> goals.takeFromSync(row) { stored, came -> tie(syncRecordOf(stored), syncRecordOf(came)) }
-            is SettingsEntity -> settings.takeFromSync(row) { stored, came -> tie(syncRecordOf(stored), syncRecordOf(came)) }
+            is IntakeEntity -> drinks.takeFromSync(row, { yields(syncRecordOf(it)) }) { stored, came -> tie(syncRecordOf(stored), syncRecordOf(came)) }
+            is GoalEntity -> goals.takeFromSync(row, { yields(syncRecordOf(it)) }) { stored, came -> tie(syncRecordOf(stored), syncRecordOf(came)) }
+            is SettingsEntity -> settings.takeFromSync(row, { yields(syncRecordOf(it)) }) { stored, came -> tie(syncRecordOf(stored), syncRecordOf(came)) }
             else -> error("decode gives only the three record types")
         }
 

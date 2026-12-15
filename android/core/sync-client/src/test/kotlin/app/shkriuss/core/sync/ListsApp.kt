@@ -178,13 +178,21 @@ class ListsContent(
         else -> null
     }
 
-    override suspend fun take(record: SyncRecord, tie: (stored: SyncRecord, came: SyncRecord) -> Int): SyncTaken = also {
+    override suspend fun take(
+        record: SyncRecord,
+        yields: (stored: SyncRecord) -> Boolean,
+        tie: (stored: SyncRecord, came: SyncRecord) -> Int,
+    ): SyncTaken = also {
         if (afterTake != null) taken += record.id
-    }.let { takeRecord(record, tie) }
+    }.let { takeRecord(record, yields, tie) }
 
-    private suspend fun takeRecord(record: SyncRecord, tie: (stored: SyncRecord, came: SyncRecord) -> Int): SyncTaken = when (record.entry.type) {
-        ITEM -> items.takeFromSync(readItem(this.dataVersion, record.entry)!!) { s, c -> tie(syncRecordOf(s), syncRecordOf(c)) }
-        else -> attachments.takeFromSync(readAttachment(record.entry)!!) { s, c -> tie(syncRecordOf(s), syncRecordOf(c)) }
+    private suspend fun takeRecord(
+        record: SyncRecord,
+        yields: (stored: SyncRecord) -> Boolean,
+        tie: (stored: SyncRecord, came: SyncRecord) -> Int,
+    ): SyncTaken = when (record.entry.type) {
+        ITEM -> items.takeFromSync(readItem(this.dataVersion, record.entry)!!, { yields(syncRecordOf(it)) }) { s, c -> tie(syncRecordOf(s), syncRecordOf(c)) }
+        else -> attachments.takeFromSync(readAttachment(record.entry)!!, { yields(syncRecordOf(it)) }) { s, c -> tie(syncRecordOf(s), syncRecordOf(c)) }
     }
 
     override fun fileKeysOnlyOnThisPhone(): Boolean = fileKeysOnlyHere

@@ -249,6 +249,29 @@ class NotesSyncContentTest {
     }
 
     @Test
+    fun aFileThatIsNotOnThisPhoneAndThatUndoBroughtBackGivesWayToItsDeletionFromAnotherPhone() = runBlocking<Unit> {
+        val phone = syncingPhone()
+        val (_, file) = sentNoteWithFile(phone)
+        phone.sendStreams(file.record.id)
+        val tablet = syncingPhone()
+        tablet.take(phone.batch())
+        assertEquals("the tablet does not have the file", FileState.NOT_ON_PHONE, tablet.notes.stateOf(file))
+
+        // The phone removes the file. Before that deletion comes, the tablet removes it too and taps Undo: its version is
+        // later, but the tablet has no bytes to send with it.
+        phone.notes.clock.advanceBy(60_000)
+        phone.repository.wipe(checkNotNull(phone.repository.removeFile(file.record.id)))
+        val deletion = phone.batch()
+        tablet.notes.clock.advanceBy(120_000)
+        assertTrue(tablet.repository.undo(checkNotNull(tablet.repository.removeFile(file.record.id))))
+
+        tablet.take(deletion)
+        val ofTheFile = { records: List<String> -> records.filter { file.record.id in it } }
+        assertEquals("the deletion wins on the tablet", ofTheFile(phone.records()), ofTheFile(tablet.records()))
+        assertTrue(NoteRules.isWiped(checkNotNull(tablet.notes.database.attachments().find(file.record.id))))
+    }
+
+    @Test
     fun aFileAddedElsewhereToANoteDeletedHereGoesWithTheNotesTimeOnBothPhones() = runBlocking<Unit> {
         val phone = syncingPhone()
         val id = phone.notes.note("Trip", "Passport")

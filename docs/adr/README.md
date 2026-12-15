@@ -138,3 +138,4 @@ How a record may be edited or replaced is in point 7 of
 | 0046 | [A file of a deleted note goes with the note's time](0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md) | Accepted |
 | 0047 | [Tasks leaves out a deleted record with another kind of ID](0047-tasks-leaves-out-a-deleted-record-with-another-kind-of-id.md) | Accepted |
 | 0048 | [Money as whole minor units](0048-money-as-whole-minor-units.md) | Accepted |
+| 0050 | [A file that cannot be sent gives way to its deletion](0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md) | Accepted |

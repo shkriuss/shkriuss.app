@@ -1,0 +1,97 @@
+# 0050 A file that cannot be sent gives way to its deletion
+
+- Status: Accepted
+- Date: 2026-12-15
+- Source: the owner's choice "Deletion wins", for the case that
+  [pull request 222](https://github.com/shkriuss/shkriuss.app/pull/222)
+  left open
+
+## Context
+
+1. A file's record goes to the server only once the server has the
+   file's stream: the chunks of its encrypted bytes
+   ([sync-protocol.md](../architecture/sync-protocol.md#sending-a-file),
+   point 4). So an honest server never has a record whose file is
+   missing.
+2. When a phone takes a file's deletion, it removes its own copy of the
+   stream. The phone that sent the deletion asks the server to delete
+   the chunks.
+3. Phone A deletes a file, and its chunks go. At about the same time,
+   phone B, which never had the file's bytes, brings the file back, for
+   example with **Undo** after **Remove**. In Notes, B shows such a file
+   as "Not on this phone". B's version is later, so it wins over A's
+   deletion on B
+   ([Conflict rules](../architecture/sync-protocol.md#conflict-rules)).
+4. B cannot send that version: it has no bytes to send, and no phone
+   may have them any more. So the version waited on B for good, and the
+   Sync app showed "Has changes to send." until the user removed the
+   file again. A's deletion stayed on the server and on every other
+   phone.
+5. Sending B's version anyway would leave every other phone with a file
+   whose bytes no phone has.
+
+## Decision
+
+1. When a file's deletion comes through sync, and the stored version of
+   that file on this phone is not deleted and would win, and this phone
+   does not hold the file's stream, the stored version gives way: the
+   phone takes the deletion as it came, with its own `updatedAt`.
+2. "Holds the stream" means: the stream is on this phone and fits the
+   record's length and hash. A record with no stream holds it.
+3. A phone that holds the stream keeps its version, as before. It sends
+   the stream again and then the record, so the file comes back on every
+   phone, also on one that took the deletion: its version is later than
+   the deletion.
+4. The rule holds whatever the stored version is: one that waits in
+   **To send**, or one that the server stored before a deletion with an
+   earlier `updatedAt` came, for example from a phone whose clock was
+   behind.
+5. This is conflict rule 14 of the protocol. The order of
+   [Conflict rules](../architecture/sync-protocol.md#conflict-rules),
+   steps 1 and 2, does not change, and neither does the plaintext's
+   format: only the phone whose own version cannot go uses the rule.
+6. `RecordWriter.takeFromSync` gets the rule as its `yields` check, so
+   that it stays the only way a record from sync is written
+   ([data.md](../architecture/data.md#records-from-sync)).
+7. The rule acts only when a deletion comes. A version that **Undo**
+   brings back after this phone's own deletion already won over the
+   other phone's still waits for its stream, as the owner chose in pull
+   request 222: no deletion comes after it, and a phone never deletes a
+   record on its own with the time of now
+   ([Conflict rules](../architecture/sync-protocol.md#conflict-rules),
+   point 10).
+
+## Options rejected
+
+- **Send, let the server decide.** B sends its version. If the server
+  says that the bytes are gone, B writes a new deletion; if not, the
+  file comes back everywhere. Not chosen by the owner. It needs a new
+  column in the sync tables of every app, a schema change, so that a
+  hostile server cannot make a phone delete files, and much more code.
+- **Tell the user in Notes.** B keeps its version, and the file's row
+  says "Removed on another phone", with **Remove**. Not chosen by the
+  owner. Sync keeps showing "Has changes to send." until the user taps
+  **Remove** on that phone.
+- **Keep holding the version back.** What the apps did, by the owner's
+  earlier choice in pull request 222, which left this case open. The
+  owner then asked for it to be fixed: the version could never go, and
+  nothing cleared the line but the user's own **Remove**.
+
+## Consequences
+
+1. Every phone ends with the file deleted, unless a phone that holds its
+   bytes brought it back, and then every phone ends with the file. The
+   line "Has changes to send." clears, but for the case of point 7.
+2. A file that a phone without its bytes brought back is removed again
+   on that phone, even if a third phone with the bytes had brought it
+   back too and had not synced yet. Once that third phone syncs, the
+   file comes back everywhere.
+3. A stored record can now move back to an earlier `updatedAt`, but only
+   for this rule. The next edit on this phone still wins over it.
+4. A server that sends an old deletion of a file can make a phone that
+   does not hold the file's bytes remove the file there. It reaches no
+   bytes, and no other phone changes
+   ([threat-model.md](../security/threat-model.md#a-compromised-or-curious-sync-server)).
+5. The protocol's conflict rules and "Sending a file", data.md, the
+   threat model, Notes' specification, its user guide and its changelog
+   say so.

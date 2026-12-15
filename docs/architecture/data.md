@@ -64,7 +64,7 @@ Every table that stores records has these columns (ADR 0027).
 |---|---|---|---|---|
 | `id` | `TEXT NOT NULL`, the primary key | A random UUID (version 4), 36 characters, lower case | Never | Yes |
 | `createdAt` | `INTEGER NOT NULL` | When the record was created, in milliseconds since 1970-01-01T00:00:00Z. A copy under a new ID holds the one of the record it copies ([A copy under a new ID](#a-copy-under-a-new-id)). | Never | Yes |
-| `updatedAt` | `INTEGER NOT NULL` | When the record last changed, deletion included, in the same unit | Only forward | Yes |
+| `updatedAt` | `INTEGER NOT NULL` | When the record last changed, deletion included, in the same unit | Only forward, but when a file's version gives way to a deletion from sync ([Records from sync](#records-from-sync)) | Yes |
 | `deletedAt` | `INTEGER`, may be null | When the record was deleted, or null | Set by a delete, cleared by a restore | Yes |
 | `changeNumber` | `INTEGER NOT NULL`, with a unique index | The record's place in the order of changes in this database | On every write, to a new, higher number | No |
 
@@ -167,7 +167,7 @@ the table's DAO, a `Clock` and an `IdSource` through its constructor.
    of the two
    ([ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
 9. `takeFromBackup(record)` takes one record of a backup, and
-   `takeFromSync(record, tie)` one record that came through sync. They
+   `takeFromSync(record, yields, tie)` one record that came through sync. They
    are the writes that keep the record fields they are given, because
    such a record was stamped when it was first written. See below.
 10. Two writes are not edits by the user. They keep the four record
@@ -223,7 +223,7 @@ written ([sync-protocol.md](sync-protocol.md#conflict-rules)).
 
 | Answer (`SyncTake`) | When | What is written |
 |---|---|---|
-| `TAKEN` | No record with this ID is stored, or the one that came wins | The record that came |
+| `TAKEN` | No record with this ID is stored, or the one that came wins, or the stored one yields to it | The record that came |
 | `SAME` | The two are the same | Nothing |
 | `STORED_WINS` | The stored record wins | Nothing |
 
@@ -232,10 +232,17 @@ written ([sync-protocol.md](sync-protocol.md#conflict-rules)).
    protocol. It returns a positive number when the record that came
    wins, 0 when the two are the same, and a negative number when the
    stored one wins.
-2. As for a backup, the record keeps its four fields, gets the next
+2. A stored record that would win is still written over when the
+   function `yields` that the caller gives returns true for it. Sync
+   passes true only for a file's version that is not deleted, whose
+   stream is not on this phone, when that file's deletion comes
+   ([sync-protocol.md](sync-protocol.md#conflict-rules), point 14).
+   The stored `updatedAt` then moves back to the one that came. It is
+   the only write that moves `updatedAt` back.
+3. As for a backup, the record keeps its four fields, gets the next
    change number only when it is written, and is refused with
    `IllegalArgumentException` if a time is outside the limits.
-3. The answer carries the change number of the stored record, the new
+4. The answer carries the change number of the stored record, the new
    one after `TAKEN`. Sync keeps it in **Just taken**, so that it does
    not send the record back.
 

@@ -881,14 +881,43 @@ class RecordWriterTest {
     }
 
     @Test
+    fun takeFromSyncWritesOverAStoredRecordThatWouldWinOnlyWhenItYields() = runBlocking {
+        val note = createNote("Milk")
+        val time = note.record.updatedAt
+        val deletion = SampleNote(note.record.copy(updatedAt = time - 1, deletedAt = time - 1), changeNumber = 0, title = "", pinned = false)
+        val later = SampleNote(note.record.copy(updatedAt = time + 1), changeNumber = 0, title = "Oat milk", pinned = false)
+        val asked = mutableListOf<SampleNote>()
+
+        val kept = notes.takeFromSync(deletion, { asked += it; false }) { _, _ -> error("no tie between two times") }
+        assertEquals(SyncTake.STORED_WINS, kept.answer)
+        assertEquals("yields gets the stored record", listOf(note), asked)
+        assertEquals(listOf(note), database.notes().all())
+
+        val taken = notes.takeFromSync(deletion, { true }) { _, _ -> error("no tie between two times") }
+        assertEquals(SyncTake.TAKEN, taken.answer)
+        assertEquals("its updatedAt moves back to the one that came", listOf(deletion.copy(changeNumber = 2)), database.notes().all())
+
+        val byBytes: (SampleNote, SampleNote) -> Int = { s, c -> if (s.copy(changeNumber = 0) == c.copy(changeNumber = 0)) 0 else -1 }
+        assertEquals("taking it again writes nothing", SyncTake.SAME, notes.takeFromSync(deletion, { true }, byBytes).answer)
+        val tie = deletion.copy(title = "Tea")
+        assertEquals("a stored record that wins the tie yields too", SyncTake.TAKEN, notes.takeFromSync(tie, { true }, byBytes).answer)
+        assertEquals(tie.copy(changeNumber = 3), database.notes().find(note.record.id))
+
+        val other = notes.takeFromSync(later, { error("not asked when the one that came wins") }) { _, _ -> error("no tie between two times") }
+        assertEquals(SyncTake.TAKEN, other.answer)
+        val new = later.copy(record = later.record.copy(id = TestIdSource.idNumber(90)))
+        assertEquals(SyncTake.TAKEN, notes.takeFromSync(new, { error("not asked without a stored record") }) { _, _ -> 1 }.answer)
+    }
+
+    @Test
     fun takeFromSyncTwiceWritesNothingTheSecondTime() = runBlocking {
         val fields = RecordFields(TestIdSource.idNumber(50), createdAt = 1_000, updatedAt = 2_000, deletedAt = 2_000)
         val came = SampleNote(fields, changeNumber = 0, title = "Deleted elsewhere", pinned = false)
         val byBytes: (SampleNote, SampleNote) -> Int = { s, c -> if (s.copy(changeNumber = 0) == c.copy(changeNumber = 0)) 0 else 1 }
 
-        assertEquals(SyncTake.TAKEN, notes.takeFromSync(came, byBytes).answer)
+        assertEquals(SyncTake.TAKEN, notes.takeFromSync(came, tie = byBytes).answer)
         val stored = database.notes().all()
-        assertEquals(SyncTake.SAME, notes.takeFromSync(came, byBytes).answer)
+        assertEquals(SyncTake.SAME, notes.takeFromSync(came, tie = byBytes).answer)
         assertEquals(stored, database.notes().all())
     }
 

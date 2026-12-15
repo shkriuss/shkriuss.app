@@ -110,10 +110,14 @@ class RemindersSyncContent(
         }
     }
 
-    override suspend fun take(record: SyncRecord, tie: (stored: SyncRecord, came: SyncRecord) -> Int): SyncTaken {
+    override suspend fun take(
+        record: SyncRecord,
+        yields: (stored: SyncRecord) -> Boolean,
+        tie: (stored: SyncRecord, came: SyncRecord) -> Int,
+    ): SyncTaken {
         val came = RemindersBackupCodec.decode(record.entry)
         val before = database.reminders().find(came.record.id)
-        val result = reminders.takeFromSync(came) { stored, other -> tie(syncRecordOf(stored), syncRecordOf(other)) }
+        val result = reminders.takeFromSync(came, { yields(syncRecordOf(it)) }) { stored, other -> tie(syncRecordOf(stored), syncRecordOf(other)) }
         if (result.answer == SyncTake.TAKEN) note(before, came)
         return result
     }

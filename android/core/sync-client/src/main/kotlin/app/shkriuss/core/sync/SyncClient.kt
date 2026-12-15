@@ -925,7 +925,10 @@ class SyncClient(
 
         val stored = content.find(came.id)
         val storedHash = stored?.let { storedStreamHash(it) }
-        val taken = content.take(record) { kept, arrived ->
+        // Conflict rules, point 14: this phone's live version of a file whose stream it does not have can never go, as
+        // the deletion may have deleted the stream from the server and from every phone. That version gives way.
+        val unsendable = stored?.takeIf { record.isFile && record.isDeleted && it.isFile && !it.isDeleted && !holdsStream(it) }
+        val taken = content.take(record, { kept -> kept.changeNumber == unsendable?.changeNumber }) { kept, arrived ->
             SyncOrder.tie(
                 stored = kept,
                 came = arrived,
@@ -979,8 +982,9 @@ class SyncClient(
             }
             SyncTake.STORED_WINS -> {
                 sendOrdinary(came.id, taken.changeNumber)
-                // A deleted version came and lost: it may have deleted the stream. The stored version, or one that Undo
-                // brings back after a deleted stored one, goes only once the stream is known to be on the server again.
+                // A deleted version came and lost: it may have deleted the stream. The stored version, whose stream is on
+                // this phone, or one that Undo brings back after a deleted stored one, goes only once the stream is known
+                // to be on the server again.
                 if (record.isDeleted && stored != null && stored.isFile) {
                     stream(came.id)?.let { putStream(it.copy(onServer = false)) }
                 }
@@ -1000,6 +1004,16 @@ class SyncClient(
 
     /** True if the stream of [stream]'s file is on this phone and fits its record: only such a stream can this phone send. */
     private fun isHere(stream: StreamState): Boolean = !stream.doesNotFit && content.hasStream(stream.fileId, stream.length)
+
+    /**
+     * True if the stream of [file], a file's record, is on this phone and
+     * fits it, or if it has no stream: only then can this phone send its
+     * live version.
+     */
+    private suspend fun SyncStore.holdsStream(file: SyncRecord): Boolean {
+        val length = file.streamLength ?: return true
+        return stream(file.id)?.doesNotFit != true && content.hasStream(file.id, length)
+    }
 
     /**
      * The stream of a live file's record that the server has, and that is

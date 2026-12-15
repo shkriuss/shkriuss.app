@@ -745,7 +745,17 @@ is off at first. Notes is the first app that syncs files.
    phone until its stream is on the server, and while
    [the file key move](#before-the-recovery-key-the-file-key-move) is
    pending: a key sealed by the random key of this phone opens on no
-   other phone.
+   other phone. A version of a file that this phone cannot send,
+   because the file is not on this phone, gives way to the file's
+   deletion when it comes from another phone: the file is removed here
+   too, and nothing waits. A phone that has the file keeps its version
+   and sends it, and the file comes back on every phone
+   ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
+   point 14). The owner decided it (point 26). A version that **Undo**
+   brings back after that deletion came still waits, until the file is
+   removed again
+   ([Sending a file](../../architecture/sync-protocol.md#sending-a-file),
+   point 7).
 4. Two versions of one record follow the protocol's
    [conflict rules](../../architecture/sync-protocol.md#conflict-rules):
    the later edit wins as a whole. Two phones that edit one note at the
@@ -1120,6 +1130,12 @@ For the app lock, one more:
     lock is on and the phone has a screen lock, as the app lock screen
     of `core/security` does
     ([Settings screen](../water/spec.md#settings-screen) of Water).
+26. **A file that cannot be sent, and its deletion**: a phone whose own
+    version of a file cannot go, because the file is not on that phone,
+    takes the file's deletion from another phone. The file is removed
+    there too, and Sync no longer shows "Has changes to send." for it
+    ([What syncs](#what-syncs), point 3,
+    [ADR 0050](../../adr/0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md)).
 
 ## Assumptions
 

@@ -16,6 +16,11 @@ again with search. Its specification is
   after **Compare everything**, such as **Undo** after **Remove**.
   Before, the change waited until the file was on this phone, which
   might never happen, and Sync kept showing "Has changes to send."
+- A file that is not on this phone, brought back there with **Undo**
+  after **Remove** while another phone deleted it, now goes on this
+  phone too when that deletion comes. Before, it waited on this phone
+  for good, and Sync kept showing "Has changes to send." there. A phone
+  that has the file still brings it back on every phone.
 - **Undo** after **Remove**, on a phone that does not hold the file, no
   longer sends the file back without its bytes when Sync ran in
   between and another phone had deleted the file. Before, your other

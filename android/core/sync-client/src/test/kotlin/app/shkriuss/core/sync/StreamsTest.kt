@@ -5,6 +5,7 @@ import androidx.room3.useWriterConnection
 import app.shkriuss.core.crypto.KeyId
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -655,7 +656,7 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
-    fun aFileThatIsNotHereHoldsBackItsVersionThatWinsOverADeletion() = runBlocking {
+    fun aFileThatIsNotHereTakesTheDeletionOverItsVersionThatWouldWin() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         // The tablet has the file's record, but the file is past its room for files.
         tablet.content.wantsStreams = { false }
@@ -669,16 +670,84 @@ class StreamsTest : SyncTest() {
         phone.runUntilQuiet()
         assertTrue("the chunks are deleted", server.streams.isEmpty())
 
-        // Before it fetched that deletion, the tablet removes the file and taps Undo: its version is newer, and wins.
-        // No phone has the stream any more, so that version waits for it, and the deletion stays on the server.
+        // Before it fetched that deletion, the tablet removes the file and taps Undo: its version is newer. No phone has
+        // the stream any more, so that version could never go. It gives way to the deletion (conflict rules, point 14).
         clock.advanceBy(10)
         tablet.deleteFile(id)
         tablet.attachments.restore(id)
         tablet.run()
-        assertTrue("the restored version waits", tablet.status().hasOrdinaryChanges)
+        assertFalse("nothing waits", tablet.status().hasOrdinaryChanges)
         phone.runUntilQuiet()
-        assertTrue("the phone keeps the deletion", phone.database.attachments().find(id)?.record?.deletedAt != null)
-        assertTrue("the phone lists no stream", listed(phone).isEmpty())
+        tablet.runUntilQuiet()
+        assertEquals("every phone ends with the deletion", phone.records(), tablet.records())
+        assertTrue(tablet.database.attachments().find(id)?.record?.deletedAt != null)
+        assertTrue("no phone lists a stream", listed(phone).isEmpty() && listed(tablet).isEmpty())
+    }
+
+    @Test
+    fun aFileWhoseStreamHereDoesNotFitTakesTheDeletionOverItsVersionThatWouldWin() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.moveStreams()
+
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.wipeFile(id)
+        phone.content.streamFile(id).delete()
+        phone.runUntilQuiet()
+
+        // The tablet's copy of the bytes is damaged, with its length kept: the Sync app finds that it does not fit its
+        // hash. So the tablet cannot send it either.
+        tablet.content.streamFile(id).writeBytes(ByteArray(bytes.size))
+        tablet.client.streamSent(tablet.call(), id, MessageDigest.getInstance("SHA-256").digest(bytes), fits = false)
+
+        clock.advanceBy(10)
+        tablet.deleteFile(id)
+        tablet.attachments.restore(id)
+        tablet.run()
+        assertFalse("nothing waits", tablet.status().hasOrdinaryChanges)
+        assertTrue("the tablet takes the deletion", tablet.database.attachments().find(id)?.record?.deletedAt != null)
+    }
+
+    @Test
+    fun aFileThatIsNotHereComesBackFromAPhoneThatHasItAfterItTookTheDeletion() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.content.wantsStreams = { false }
+        tablet.runUntilQuiet()
+        // The laptop has the file and its bytes.
+        val laptop = device("laptop")
+        laptop.fetchAll()
+        laptop.moveStreams()
+
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.wipeFile(id)
+        phone.content.streamFile(id).delete()
+        phone.runUntilQuiet()
+
+        // The tablet and the laptop each remove the file and tap Undo before they fetch that deletion.
+        clock.advanceBy(10)
+        tablet.deleteFile(id)
+        tablet.attachments.restore(id)
+        clock.advanceBy(10)
+        laptop.deleteFile(id)
+        laptop.attachments.restore(id)
+
+        // The tablet cannot send its version, and takes the deletion. The laptop keeps its version and sends its bytes.
+        tablet.runUntilQuiet()
+        assertFalse("nothing waits on the tablet", tablet.status().hasOrdinaryChanges)
+        assertTrue(tablet.database.attachments().find(id)?.record?.deletedAt != null)
+        repeat(2) {
+            laptop.runUntilQuiet()
+            tablet.runUntilQuiet()
+            phone.runUntilQuiet()
+        }
+
+        // So the file comes back on every phone, with its bytes on the server.
+        assertEquals(laptop.records(), tablet.records())
+        assertEquals(laptop.records(), phone.records())
+        assertEquals(null, tablet.database.attachments().find(id)?.record?.deletedAt)
+        assertEquals("the stream is on the server again", TestDevice.sha256(bytes), server.streams.entries.single().value.let(TestDevice::sha256))
+        assertFalse("nothing waits on the tablet", tablet.status().hasOrdinaryChanges)
     }
 
     @Test
