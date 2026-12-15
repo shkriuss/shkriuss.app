@@ -22,6 +22,7 @@ import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -155,11 +156,14 @@ class RemindersServices(
      * (docs/apps/reminders/spec.md, "As in Water", files), and repairs the
      * reminders that an older version stored with a time outside the
      * limits. If it repaired any, it pokes the Sync app.
+     *
+     * Returns the job of the repair. The app does not wait for it; a test
+     * does.
      */
-    fun start() {
+    fun start(): Job {
         backups.start()
         scope.launch { backups.keys() }
-        scope.launch {
+        return scope.launch {
             try {
                 if (repository.repairRecordsOutsideLimits() > 0) sync.poke()
             } catch (_: SQLException) {

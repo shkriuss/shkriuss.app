@@ -22,6 +22,7 @@ import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
@@ -121,11 +122,14 @@ class WaterServices(
      * (docs/apps/water/spec.md, "Files", point 3), and repairs the records
      * that an older version stored outside their limits (spec, "The
      * database", point 6).
+     *
+     * Returns the job of the repair. The app does not wait for it; a test
+     * does.
      */
-    fun start() {
+    fun start(): Job {
         backups.start()
         scope.launch { backups.keys() }
-        scope.launch {
+        return scope.launch {
             try {
                 repository.repairRecordsOutsideLimits()
             } catch (_: SQLException) {

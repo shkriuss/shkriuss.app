@@ -38,10 +38,12 @@
 
 ## Decision
 
-1. At every start, each data app repairs each record, deleted or not,
-   with a `createdAt`, `updatedAt` or `deletedAt` outside the limits.
-   Notes does it as the first step of its sweep, which also runs before
-   a backup and after a restore.
+1. At every start, Water, Tasks, Reminders and Notes repair each
+   record, deleted or not, with a `createdAt`, `updatedAt` or
+   `deletedAt` outside the limits. Notes does it as the first step of
+   its sweep, which also runs before a backup and after a restore.
+   Budget has no repair: no version of it stamped the clock's time as
+   it was.
 2. A time before 1970 becomes 0. A time past the year 9999 becomes the
    time of the repair, held to the limits, or the latest of the
    record's times within the limits if that is later. A time within the

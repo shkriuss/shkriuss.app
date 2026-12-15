@@ -326,8 +326,11 @@ Older versions of the apps stamped the clock's time as it was. With the
 clock set before 1970 or past the year 9999, a record got a
 `createdAt`, `updatedAt` or `deletedAt` outside the limits
 ([Record fields](#record-fields)). Every backup check and every other
-phone refuse such a record. So each app repairs them
+phone refuse such a record. So Water, Tasks, Reminders and Notes
+repair them
 ([ADR 0049](../adr/0049-repair-of-record-times-outside-the-limits.md)).
+Budget has no repair: no version of it stamped the clock's time as it
+was.
 
 1. Each record table's DAO lists the IDs of such records, deleted ones
    too, with the condition `RecordSql.TIMES_OUTSIDE_LIMITS`:

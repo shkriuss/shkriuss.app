@@ -356,6 +356,68 @@ class BackupViewModelTest {
         assertEquals("Reminders' own checks refuse the backup it just wrote", BackupStep.WrittenNotUsable, state.step)
     }
 
+    /** What Reminders 1.0.0 could store while the phone's clock was before 1970: reminders created before it. */
+    private fun remindersThatAnOlderVersionStampedBefore1970() = runBlocking {
+        setup.database.useWriterConnection { it.executeSQL("UPDATE ${ReminderEntity.TABLE} SET createdAt = -1") }
+    }
+
+    /** Waits up to five seconds until the Sync app got [count] pokes: a poke runs off the thread of the repair. */
+    private fun awaitPokes(count: Int) {
+        val until = System.nanoTime() + 5_000_000_000L
+        while (setup.syncApp.pokes.get() < count && System.nanoTime() < until) Thread.sleep(10)
+        assertEquals(count, setup.syncApp.pokes.get())
+    }
+
+    @Test
+    fun theStartOfTheAppRepairsRemindersThatAnOlderVersionStampedBefore1970SoABackupPassesItsCheckAndSyncSendsThem() {
+        giveKeys()
+        runBlocking { setup.services.sync.setOn(true) }
+        twoRemindersAndADeletedOne()
+        // Turning sync on, three saves and a delete.
+        awaitPokes(5)
+        remindersThatAnOlderVersionStampedBefore1970()
+        write(document)
+        assertEquals("no phone could restore it", BackupStep.WrittenNotUsable, state.step)
+        model.close()
+
+        runBlocking { setup.services.start().join() }
+        write(document)
+
+        assertEquals(BackupStep.Written(reminders = 2), state.step)
+        awaitPokes(6)
+    }
+
+    @Test
+    fun aStartWhoseRepairTheDatabaseRefusesFailsNothingAndTheNextStartRepairs() {
+        giveKeys()
+        twoRemindersAndADeletedOne()
+        remindersThatAnOlderVersionStampedBefore1970()
+        // An error that reaches no handler would stop the app.
+        val uncaught = CopyOnWriteArrayList<Throwable>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, error -> uncaught += error }
+        try {
+            setup.database.refuseWritesTo(ReminderEntity.TABLE)
+
+            runBlocking { setup.services.start().join() }
+
+            assertEquals("the start failed nothing", emptyList<Throwable>(), uncaught.toList())
+            write(document)
+            assertEquals("nothing was repaired", BackupStep.WrittenNotUsable, state.step)
+            model.close()
+            setup.database.acceptWritesTo(ReminderEntity.TABLE)
+
+            setup.startTheApp()
+            runBlocking { setup.services.start().join() }
+            write(document)
+
+            assertEquals("the next start repairs them", BackupStep.Written(reminders = 2), state.step)
+            assertEquals("no start failed", emptyList<Throwable>(), uncaught.toList())
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+    }
+
     // Restoring a backup.
 
     @Test
