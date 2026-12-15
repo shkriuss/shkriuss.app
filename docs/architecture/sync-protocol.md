@@ -1719,12 +1719,13 @@ cursor still moves past it.
    answer to its batch was `04`, when a fetch finds the file's record
    "the same" while it is still in **To send** and the stream is on
    this phone ([Sending](#sending)),
-   and when the file's record, deleted or not, won over a deleted one
-   ([Conflict rules](#conflict-rules)). It then lists the stream
-   again. Another device may have asked the server to delete it.
-   Taking another version of the file's record keeps what the app
-   knew of its stream on this phone. A stream new to the app counts as
-   on the server, except while a comparison fetches.
+   when the file's record, deleted or not, won over a deleted one,
+   and when the app takes a deleted version of the file's record
+   ([Conflict rules](#conflict-rules)). Another device may have asked
+   the server to delete it. While the record is live, the app lists
+   the stream again. Taking a live version of the file's record keeps
+   what the app knew of its stream on this phone. A stream new to the
+   app counts as on the server, except while a comparison fetches.
 7. A stream that is not on this phone, this phone cannot send. It
    counts as on the server again whenever a fetch takes the file's
    live record, finds it "the same", or finds this phone's live
@@ -1739,7 +1740,11 @@ cursor still moves past it.
    the deletion may have deleted the stream from the server and from
    every phone. It waits until the user removes the file again, or
    until a comparison of everything fetches the deletion again, and the
-   version gives way to it. Decided by the owner.
+   version gives way to it. Decided by the owner. A backup made on this
+   phone before the deletion came may hold the version that gave way.
+   A restore brings that version back, as it is later than the
+   deletion, and it waits in the same way: its stream is not known to
+   be on the server since the deletion came (point 6).
 
 ### Fetching a file
 
@@ -2252,7 +2257,8 @@ The server:
    that no longer fits its hash, which is not sent, and a file brought
    back on a device without its stream, which gives way to the deletion
    there, also when a comparison of everything brings the deletion
-   again, while a device with its stream brings it back everywhere.
+   again, and which waits for its stream when a restore brings it back,
+   while a device with its stream brings it back everywhere.
 9. A new recovery key: the three key IDs in every combination. S
    never moves to an older key.
 
@@ -2447,7 +2453,7 @@ Old versions, clocks and accidents:
 | An older app writes over a field that a newer one added. | It stops sending when it meets a newer data version. |
 | A clock that is wrong. | More than 5 minutes: no sync. A wrong stamp does not last: the next edit on a device that has that version wins over it. |
 | A device comes back after a year. | It takes what came since. Its edits compete by `updatedAt`. What was deleted stays deleted. |
-| An old backup is restored on a device that syncs. | The restore rule: the newest edit wins. Markers are there. What the restore wrote is sent like any change. |
+| An old backup is restored on a device that syncs. | The restore rule: the newest edit wins. Markers are there. What the restore wrote is sent like any change. One exception: a file's version that gave way to an older deletion ([Conflict rules](#conflict-rules), point 14) is later than that marker, so a backup that holds it brings it back. It then waits for its stream ([Sending a file](#sending-a-file), point 7). |
 | The user puts the database back to an earlier day. | The first device that knows more than the server makes it start a new epoch, and every app compares everything. A device that was removed since is in again until a device that knows of the removal sees that the account revision moved, or reads the list of devices, at the latest a day later. It then removes that device again and tells the user. |
 | A file is deleted on one device and brought back on another at the same moment. | The record that brings it back is not stored while the chunks are being deleted. Stored after that, it makes its device send the stream again. |
 | The user force-stops a data app, or the Sync app. | Android may hold it stopped until the user opens it. A stopped data app is left out, and the Sync app says which app to open. A stopped Sync app does not run, and each data app says so. Nothing is lost: the changes wait. |

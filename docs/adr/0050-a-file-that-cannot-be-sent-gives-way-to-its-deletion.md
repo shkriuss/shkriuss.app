@@ -88,7 +88,8 @@
 1. Every phone ends with the file deleted, unless a phone that holds its
    bytes brought it back, and then every phone ends with the file. The
    line "Has changes to send." clears, but for the case of point 7,
-   which clears with **Compare everything** or the user's **Remove**.
+   which clears with **Compare everything** or the user's **Remove**,
+   and for a version that a restore brings back (consequence 3).
 2. A file that a phone without its bytes brought back is removed again
    on that phone, even if a third phone with the bytes had brought it
    back too and had not synced yet. Once that third phone syncs, the
@@ -96,7 +97,10 @@
 3. A stored record can now move back to an earlier `updatedAt` by this
    rule, an exception to point 5 of
    [0027](0027-record-fields-and-stamping.md). The next edit on this
-   phone still wins over it.
+   phone still wins over it. So does a restore of a backup made on this
+   phone before the deletion came, which holds the version that gave
+   way: that version comes back. It then waits for its stream, as in
+   point 7 of the decision, and the other phones keep the deletion.
 4. A server that sends an old deletion of a file can make a phone that
    does not hold the file's bytes remove the file there, even when the
    file's version is already on the server and on the other phones.
@@ -105,5 +109,5 @@
    other phone changes
    ([threat-model.md](../security/threat-model.md#a-compromised-or-curious-sync-server)).
 5. The protocol's conflict rules and "Sending a file", data.md, the
-   threat model, Notes' specification, its user guide and its changelog
-   say so.
+   restore rule of backup-format.md, the threat model, Notes'
+   specification, its user guide and its changelog say so.

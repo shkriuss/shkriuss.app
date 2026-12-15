@@ -1027,8 +1027,9 @@ class SyncClient(
     }
 
     /**
-     * What sync keeps of a file's record that it took. Taking the record
-     * keeps what the app knew of the same stream on this phone, so a
+     * What sync keeps of a file's record that it took. A deleted record
+     * leaves its stream not known to be on the server. Taking a live
+     * record keeps what the app knew of the same stream on this phone, so a
      * stream that a comparison has not checked yet stays not known to be
      * on the server until `streams` lists it, also after the fetching
      * ended ("Comparing everything", points 1 and 5). A stream new to the
@@ -1043,8 +1044,10 @@ class SyncClient(
         if (record.isDeleted) {
             // Every device removes its own copy of the stream when it takes the deleted record, wiped or not: once
             // this transaction has ended (finishPending). The row keeps the stream's hash for a record brought back.
+            // The device that deleted the file may have deleted its stream on the server, so it is no longer known to be
+            // there: a version that a restore brings back goes only once it is ("Sending a file", point 6).
             val known = stream ?: StreamState.of(record.id, part?.length ?: 0, here = false)
-            putStream(known.copy(hash = part?.let { Hex.of(it.hash) } ?: known.hash, toRemove = true))
+            putStream(known.copy(hash = part?.let { Hex.of(it.hash) } ?: known.hash, onServer = false, toRemove = true))
             return
         }
         if (part != null) {

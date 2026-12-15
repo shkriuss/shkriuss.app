@@ -685,6 +685,37 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aVersionThatGaveWayAndARestoreBringsBackWaitsForItsStream() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.content.wantsStreams = { false }
+        tablet.runUntilQuiet()
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.wipeFile(id)
+        phone.content.streamFile(id).delete()
+        phone.runUntilQuiet()
+
+        // The tablet removes the file and taps Undo. A backup made then holds that version, without the file's bytes,
+        // which the tablet does not have. The version then gives way to the deletion.
+        clock.advanceBy(10)
+        tablet.deleteFile(id)
+        tablet.attachments.restore(id)
+        val backup = tablet.database.attachments().find(id)!!.copy(changeNumber = 0)
+        tablet.run()
+        assertTrue("the version gave way", tablet.database.attachments().find(id)?.record?.deletedAt != null)
+
+        // The backup is restored. Its version is later than the deletion, so it comes back, but no phone has its stream.
+        tablet.attachments.takeFromBackup(backup)
+        tablet.run()
+
+        assertTrue("the version waits", tablet.status().hasOrdinaryChanges)
+        assertEquals("the server keeps the deletion", TestServer.Mark.DELETED, server.copyOf(LISTS.value, id)?.mark)
+        phone.runUntilQuiet()
+        assertTrue("the phone keeps the deletion", phone.database.attachments().find(id)?.record?.deletedAt != null)
+        assertTrue("the phone wants no stream", listed(phone).isEmpty())
+    }
+
+    @Test
     fun aFileWhoseStreamHereDoesNotFitTakesTheDeletionOverItsVersionThatWouldWin() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         tablet.moveStreams()

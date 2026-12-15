@@ -205,7 +205,10 @@ newest edit wins.
    gets the next one of this database, and only when it is written.
 3. A deleted record is taken like any other. So a record that was deleted
    after the backup stays deleted, and a deletion in the backup that is
-   newer deletes the stored record.
+   newer deletes the stored record. The one exception is a file's
+   version that gave way to an older deletion from sync
+   ([Records from sync](#records-from-sync)): it is later than that
+   deletion, so a backup made before the deletion came brings it back.
 4. Taking the same records twice writes nothing the second time.
 5. An app takes all records of a backup inside one write transaction.
    The calls join it, and a failure rolls all of them back.
