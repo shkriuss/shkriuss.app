@@ -35,6 +35,7 @@ class LicencesTest {
             val notice = String(bytes(part.notice))
             assertTrue("${part.id} says whose it is", notice.contains("Copyright"))
             assertTrue("${part.id} says where it comes from", notice.contains("Source: "))
+            OTHER_APPS.forEach { app -> assertTrue("${part.id} names no other app: $app", !notice.contains("In $app")) }
             assertTrue("${part.id} has the full text of its licence", bytes(part.text).size > 1_000)
         }
     }
@@ -75,5 +76,10 @@ class LicencesTest {
             "The word list's licence is not on the class path"
         }.use { it.readBytes() }
         assertTrue(shipped.contentEquals(bytes(R.raw.notes_licence_bip39)))
+    }
+
+    private companion object {
+        /** The other apps of the suite, whose notices start from the same text and say "In <app>:". */
+        val OTHER_APPS = listOf("Water", "Reminders", "Tasks", "Budget", "Sync", "Catalog")
     }
 }

@@ -987,7 +987,8 @@ second build must write the same mapping file, or the release stops. See
     what stops one before it is written, a backup that holds something
     Notes cannot read, the question, a restore, a restore that the
     database refuses, and the answers.
-  - `LicencesTest` is a copy of Tasks'.
+  - `LicencesTest` is a copy of Tasks'. It also checks that no notice
+    names another app of the suite.
   - `NotesSyncContentTest` sends a phone's notes and files through
     `core/sync-client` to another phone, on the real `NotesServices`: a
     batch of one phone becomes the page of the other, and the test moves

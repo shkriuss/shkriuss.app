@@ -6,4 +6,4 @@ Licensed under the Apache License, Version 2.0.
 
 Source: https://github.com/androidx/androidx
 
-In Tasks: Compose Animation, Foundation, Material ripple, Material 3, Runtime and UI.
+In Notes: Compose Animation, Foundation, Material ripple, Material 3, Runtime and UI.
