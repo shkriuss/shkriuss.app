@@ -71,7 +71,8 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   [apps/notes/spec.md](../apps/notes/spec.md).
 - `android/feature/budget/`: the data and logic of Budget: its
   database, with the committed schemas in `schemas/`, its rules, its
-  ViewModels, and its screens, in the package `ui`. See
+  ViewModels and its backup content, and its screens, in the package
+  `ui`. See
   [apps/budget/spec.md](../apps/budget/spec.md).
 - `android/app/catalog/`: the Catalog app, `app.shkriuss.catalog`, the
   design gallery.
@@ -1350,7 +1351,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has ten test classes with 149 tests: the schema,
+- `feature/budget` has 13 test classes with 226 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1377,18 +1378,46 @@ second build must write the same mapping file, or the release stops. See
   (`ViewModelsTest`); and how
   the screens write months, days, amounts, lines and the problems of an
   amount, and what TalkBack reads for them, also in German
-  (`BudgetFormatTest`). The
+  (`BudgetFormatTest`); and backup and restore and the licences
+  (`BudgetBackupContentTest`, `BackupViewModelTest`, `LicencesTest`).
+  The
   tests of the repository, the snackbar, the sweep and the ViewModels
   use a database in memory. Each test waits for the
   state it expects. A trigger that aborts every write to a table
   stands for a disk that refuses a write.
-- `app/budget` has five test classes:
+  - The tests of backup and restore use real keys from
+    `SoftwareKeysApp`, and a second phone with the same recovery key
+    (`AnotherPhone`), so that a test can restore what another phone
+    wrote. They write and read backups through `TestDocuments`.
+  - `BudgetBackupContentTest` checks the bytes of the spec's example,
+    of no category, of no limit and of the wiped forms, names and notes
+    at their limits, the order of the records, a deleted record not yet
+    wiped, which stops a backup, more entries than a backup reads at a
+    time, every limit and rule that a restore refuses, the newest edit
+    that wins, the sweep after a restore, and a whole backup that comes
+    back on another phone.
+  - `BackupViewModelTest`: the rows of Settings, going on after the
+    recovery key with the move of the file keys done first, a backup
+    and what stops one before it is written, also a wipe that the
+    database refuses and an Undo still open, each answer, the question
+    with when the backup was made in the phone's time zone, a restore,
+    and the refusals.
+  - `LicencesTest` is a copy of Tasks'. It also checks that no notice
+    names another app.
+- `app/budget` has six test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also
     locks the app over the form, new and to edit, its category dialog
     and its date picker, the currency dialog from the form, from the
     limit dialog and from Settings, New category from the form and from
     Month's menu, Month's menu, a category's menu, Rename, the question
-    of Delete category and the limit dialog.
+    of Delete category, the limit dialog, the dialogs of backup and
+    restore and the progress dialog, held open by the test, and the
+    Licences list and a notice.
+  - `BudgetBackupScreensTest`, a copy of Tasks' `TasksBackupScreensTest`
+    without sync: the rows of Backup and Security and what each opens,
+    the first-need dialog, a backup and a restore on the screen, a wipe
+    that the database refuses, and the Licences screen, where a notice
+    beside the list opens at its top.
   - `BudgetActivityTest`: the Undo of the snackbar ends when Budget
     leaves the screen, and the deleted entry is wiped, but a turn of the
     phone keeps it.
@@ -1419,7 +1448,10 @@ second build must write the same mapping file, or the release stops. See
     learn an amount, a note, a category's name or a search, in the
     windows of the sheet and the dialogs.
   - `BudgetScreenshotTest`: the screenshots of every screen, sheet,
-    dialog and menu, and of the snackbar of Delete category. The date
+    dialog and menu, and of the snackbar of Delete category, with each
+    dialog of backup and restore, Settings with each state of the
+    recovery key and the app lock, and Licences with the notice of a
+    part. Settings is captured to its end. The date
     picker shows June 2100, because Material's picker marks the real
     today in the month it shows.
 
@@ -1443,7 +1475,8 @@ Test helpers that the tests of other modules may use
    `src/testFixtures/`. Today `core/crypto` and `core/notify` do.
    `core/backup`, `core/security`, `feature/water`, `app/water`,
    `feature/reminders`, `app/reminders`, `feature/tasks`, `app/tasks`,
-   `feature/notes`, `app/notes` and `app/budget` use those of
+   `feature/notes`, `app/notes`, `feature/budget` and `app/budget`
+   use those of
    `core/crypto` in their
    tests, and `core/testing` compiles
    against them ([Shared test helpers](#shared-test-helpers)).
@@ -1576,8 +1609,8 @@ document as a file in a folder of the test. A test sets it up with
 Robolectric, gets a `content:` URI for a name, and can make the next
 open fail, to try a storage app that refuses. The tests of
 `feature/water`, `app/water`, `feature/reminders`, `app/reminders`,
-`feature/tasks`, `app/tasks`, `feature/notes` and `app/notes` write and
-read backups through it.
+`feature/tasks`, `app/tasks`, `feature/notes`, `app/notes`,
+`feature/budget` and `app/budget` write and read backups through it.
 
 ### Tests that wait for a background thread
 

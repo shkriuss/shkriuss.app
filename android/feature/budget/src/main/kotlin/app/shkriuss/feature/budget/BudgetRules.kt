@@ -1,5 +1,6 @@
 package app.shkriuss.feature.budget
 
+import app.shkriuss.core.data.isDeleted
 import app.shkriuss.feature.budget.data.CategoryEntity
 import app.shkriuss.feature.budget.data.EntryEntity
 import app.shkriuss.feature.budget.data.MonthLimitEntity
@@ -106,6 +107,27 @@ object BudgetRules {
 
     /** True if the settings [row] can be stored. A settings record is never deleted. */
     fun isStored(row: SettingsEntity): Boolean = Currencies.isCode(row.currency)
+
+    /**
+     * True if a restore may take the category [row]: its content is within
+     * the limits, deleted or not, or it is deleted and exactly in its wiped
+     * form. A deleted category that is partly wiped is refused (spec, "The
+     * wiped form", point 2). Its record fields are not checked here.
+     */
+    fun mayBeTaken(row: CategoryEntity): Boolean = isStored(row) || (row.record.isDeleted && row == wiped(row))
+
+    /** True if a restore may take the entry [row], as for a category: within the limits, or deleted and exactly wiped. */
+    fun mayBeTaken(row: EntryEntity): Boolean = isStored(row) || (row.record.isDeleted && row == wiped(row))
+
+    /** True if a restore may take the limit [row], as for a category: within the limits, or deleted and exactly wiped. */
+    fun mayBeTaken(row: MonthLimitEntity): Boolean = isStored(row) || (row.record.isDeleted && row == wiped(row))
+
+    /**
+     * True if a restore may take the settings [row]: within the limits and
+     * not deleted. Budget never deletes a settings record, so a deleted one
+     * would wait for a wipe that cannot come (spec, "Table `settings`").
+     */
+    fun mayBeTaken(row: SettingsEntity): Boolean = isStored(row) && !row.record.isDeleted
 
     /** True if [categoryId] is [NO_CATEGORY], or 36 characters, lower case, a version 4 UUID. */
     fun isCategoryId(categoryId: String): Boolean = categoryId == NO_CATEGORY || isId(categoryId)

@@ -132,6 +132,82 @@
     <string name="budget_currency_help">New entries and limits start in this currency.</string>
     <string name="budget_section_about">About</string>
     <string name="budget_version">Version</string>
+    <!-- When a backup was made, in the phone's long date format and its clock: "16 December 2026, 14:05". -->
+    <string name="budget_made_at">%1$s, %2$s</string>
+
+    <!-- Backup, in Settings. The note is text, not a button; it shows only while the app has no recovery key. -->
+    <string name="budget_section_backup">Backup</string>
+    <string name="budget_backup_note_no_key">Backups are locked with a recovery key. You set it up when you make your first backup.</string>
+    <string name="budget_backup_note_unfinished">Finish setting up your recovery key to make backups.</string>
+    <string name="budget_make_backup">Make a backup</string>
+    <string name="budget_restore_backup">Restore a backup</string>
+
+    <!-- Security, in Settings. Each row shows its state under its name. -->
+    <string name="budget_section_security">Security</string>
+    <string name="budget_recovery_key">Recovery key</string>
+    <string name="budget_recovery_key_not_set_up">Not set up</string>
+    <string name="budget_recovery_key_unfinished">Setup not finished</string>
+    <string name="budget_recovery_key_set_up">Set up</string>
+    <string name="budget_app_lock">App lock</string>
+    <string name="budget_app_lock_off">Off</string>
+    <string name="budget_app_lock_on">On</string>
+    <string name="budget_app_lock_needs_repair">Needs repair</string>
+
+    <!-- The dialogs of a backup and a restore. While it works, a progress circle with one of these three. -->
+    <string name="budget_backup_writing">Writing the backup</string>
+    <string name="budget_backup_checking">Checking the backup</string>
+    <string name="budget_backup_restoring">Restoring the backup</string>
+    <string name="budget_ok">OK</string>
+    <!-- A backup is read again and checked right after it is written, as in Water. -->
+    <string name="budget_backup_written_title">Backup written</string>
+    <plurals name="budget_backup_written_text">
+        <item quantity="one">The backup is written and checked. It holds %1$s entry.</item>
+        <item quantity="other">The backup is written and checked. It holds %1$s entries.</item>
+    </plurals>
+    <string name="budget_backup_not_usable_title">This backup cannot be used</string>
+    <string name="budget_backup_not_usable_text">Budget wrote the file, but could not read it back as a whole backup. Make the backup again, in another place.</string>
+    <string name="budget_backup_not_checked_title">Backup written, not checked</string>
+    <string name="budget_backup_not_checked_text">The backup is written. Budget could not read the file again to check it. To check it, choose Restore a backup, pick the file, and cancel at the question.</string>
+    <string name="budget_backup_not_written_title">The backup could not be written</string>
+    <string name="budget_backup_not_written_text">Writing the file failed, for example because the storage is full. If an unfinished file stays, delete it. It is never taken for a backup.</string>
+    <!-- Under the title of a backup that was not written: the wipe of what was deleted failed first. -->
+    <string name="budget_backup_not_wiped_text">Budget could not finish deleting some entries or categories first. Try again.</string>
+    <string name="budget_backup_no_keys_title">No backup was made</string>
+    <string name="budget_backup_no_keys_text">Budget cannot use its keys now. Open Recovery key in Settings, then try again. If an unfinished file stays, delete it. It is never taken for a backup.</string>
+    <!-- The question before a restore. The date and time are in the phone's format: "16 December 2026, 14:05". -->
+    <string name="budget_restore_question_title">Restore this backup?</string>
+    <plurals name="budget_restore_question_text">
+        <item quantity="one">Made on %2$s. It holds %1$s entry. A restore cannot undo a deletion or an edit you made after the backup.</item>
+        <item quantity="other">Made on %2$s. It holds %1$s entries. A restore cannot undo a deletion or an edit you made after the backup.</item>
+    </plurals>
+    <string name="budget_restore">Restore</string>
+    <string name="budget_restored_title">Backup restored</string>
+    <string name="budget_restored_text">For every record, the newest edit stays.</string>
+    <!-- When Budget does not take a file: the answers of docs/user/backup.md. In each case nothing has changed. -->
+    <string name="budget_refused_not_a_backup_title">Not a backup</string>
+    <string name="budget_refused_not_a_backup_text">The file is something else, for example a photo. Pick the backup file. Nothing in Budget has changed.</string>
+    <string name="budget_refused_newer_title">Made by a newer version of Budget</string>
+    <string name="budget_refused_newer_text">The backup comes from a newer version of Budget than the one on this phone. Update Budget, then restore. Nothing in Budget has changed.</string>
+    <string name="budget_refused_other_app_title">Backup of another app</string>
+    <string name="budget_refused_other_app_text">This is a backup of the app “%1$s”. Open the app the backup is from. Nothing in Budget has changed.</string>
+    <string name="budget_refused_other_key_title">Needs another recovery key</string>
+    <string name="budget_refused_other_key_text">The backup was made with other recovery words than Budget has. The short name of the key it needs is %1$s. Restore it in an app that is set up with those words. Nothing in Budget has changed.</string>
+    <string name="budget_refused_no_keys_title">No keys</string>
+    <string name="budget_refused_no_keys_text">Budget is not set up with a recovery key yet, or the phone was locked. Set up the recovery key, unlock the phone, and try again. Nothing in Budget has changed.</string>
+    <string name="budget_refused_damaged_title">Damaged or changed</string>
+    <string name="budget_refused_damaged_text">The file is cut short or was changed. Use another copy of the backup. Nothing in Budget has changed.</string>
+    <string name="budget_not_read_title">The file could not be read</string>
+    <string name="budget_not_read_text">Nothing in Budget has changed. Try again.</string>
+    <string name="budget_no_room_title">Not enough room on the phone</string>
+    <string name="budget_no_room_text">A restore needs free room for about the size of the backup. Nothing in Budget has changed.</string>
+    <string name="budget_unreadable_title">Budget cannot read this backup</string>
+    <string name="budget_unreadable_text">It holds something this version of Budget cannot read. Nothing in Budget has changed.</string>
+
+    <!-- Licences: every third-party part that ships in Budget, and its notice and licence in full. -->
+    <string name="budget_licences">Licences</string>
+    <string name="budget_licences_intro">Budget contains these parts made by others. Tap one to read its notice and its licence.</string>
+    <string name="budget_choose_a_part">Choose a part.</string>
+    <string name="budget_licence_notice">Notice</string>
 
     <!-- The snackbars. -->
     <string name="budget_entry_deleted">Entry deleted</string>

@@ -14,9 +14,9 @@ does not. It ends with the OWASP MASVS controls and every open question.
 - What exists today: Catalog, Water, Reminders, Tasks, Notes, Budget,
   and the core modules ([modules.md](../architecture/modules.md)).
   Water is the first data app, Reminders the second, Tasks the third,
-  Notes the fourth and Budget the fifth. Budget has its data and logic
-  and its screens, not yet its backup, the screens of its recovery key
-  and app lock, or sync. The sync server is built, in `backend/`, and so is what each
+  Notes the fourth and Budget the fifth. Budget has its data and logic,
+  its screens, its backup, and the screens of its recovery key and app
+  lock, not yet sync. The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
   and released. Water, Reminders, Tasks and Notes sync, each
@@ -228,7 +228,9 @@ What does not:
    Budget wipes the same way the content of a deleted entry, or of a
    deleted category and its limits, once the **Undo** has ended, and
    cuts the write-ahead file to zero
-   ([its spec](../apps/budget/spec.md#deleting-and-the-wipe)).
+   ([its spec](../apps/budget/spec.md#deleting-and-the-wipe)). Before a
+   backup, Budget too wipes every deleted record first, and makes no
+   backup if it cannot.
    What a wipe cannot reach: a backup made before it, and old blocks
    that the flash storage keeps, under Android's file-based encryption.
    An old block that held a wrapped key could still be opened with the
@@ -1804,11 +1806,13 @@ Status: **Partly met.**
   - The data stays on the phone unless the user sets up sync, makes a
     backup or, in Notes, saves a copy of a file.
   - Backup and restore to a file of the user's choice exist in
-    `core/backup`. Water, Reminders, Tasks and Notes have the screens
+    `core/backup`. Water, Reminders, Tasks, Notes and Budget have the
+    screens
     ([Water's spec](../apps/water/spec.md#backup-and-restore-screens),
     [Reminders' spec](../apps/reminders/spec.md#as-in-water),
     [Tasks' spec](../apps/tasks/spec.md#as-in-water-and-reminders),
-    [Notes' spec](../apps/notes/spec.md#backup-contents)). The
+    [Notes' spec](../apps/notes/spec.md#backup-contents),
+    [Budget's spec](../apps/budget/spec.md#backup-contents)). The
     app reads every backup again right after it is written and checks
     everything a restore checks, so a backup that cannot be restored is
     found on the day it is made.

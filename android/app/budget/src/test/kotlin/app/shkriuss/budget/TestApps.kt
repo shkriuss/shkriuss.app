@@ -2,8 +2,11 @@ package app.shkriuss.budget
 
 import android.app.Application
 import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.AppLockOnForTests
 import app.shkriuss.core.testing.LockedAppForTests
+import app.shkriuss.core.testing.NewAppForTests
+import app.shkriuss.core.testing.StoppedSetupAppForTests
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.UnlockedAppForTests
@@ -37,7 +40,8 @@ class TestBudget(
     val ids: TestIdSource = TestIdSource(),
 ) {
     /** What the app class hands to the screens. */
-    val services: BudgetServices = BudgetServices(database, clock, ids, zone = { ZoneOffset.UTC })
+    val services: BudgetServices =
+        BudgetServices(app, database, clock, ids, (app as SecurityHost).crypto, zone = { ZoneOffset.UTC })
 }
 
 /** The app class of every test of the screens. */
@@ -68,5 +72,19 @@ class AppLockOnBudgetApp : AppLockOnForTests(BUDGET), BudgetTestApp {
 
 /** Budget's app class with the app lock off, for screenshots and tests of the screens. */
 class UnlockedBudgetApp : UnlockedAppForTests(BUDGET), BudgetTestApp {
+    override val test: TestBudget by lazy { TestBudget(this) }
+}
+
+/**
+ * Budget's app class with no recovery key yet, as right after Budget was
+ * installed, for what Settings shows before the recovery key is first
+ * needed (Water's spec, "The recovery key when first needed").
+ */
+class NewBudgetApp : NewAppForTests(BUDGET), BudgetTestApp {
+    override val test: TestBudget by lazy { TestBudget(this) }
+}
+
+/** Budget's app class after a setup of the recovery key that stopped half way. */
+class StoppedSetupBudgetApp : StoppedSetupAppForTests(BUDGET), BudgetTestApp {
     override val test: TestBudget by lazy { TestBudget(this) }
 }
