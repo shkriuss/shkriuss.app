@@ -615,7 +615,7 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         openSettings()
         compose.tap(R.string.budget_licences)
         compose.waitForText(words(R.string.budget_licences_intro))
-        compose.captureWholeScreen("Licences", config)
+        compose.captureWholeScreen("Licences", config, LIST)
     }
 
     /** The shortest licence, so that the whole notice fits in a few images. */
@@ -625,7 +625,7 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.budget_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
-        compose.captureWholeScreen("LicenceNotice", config)
+        compose.captureWholeScreen("LicenceNotice", config, NOTICE)
     }
 
     /** Month right after **Delete category**, with "Category deleted" and Undo at the bottom. */
@@ -714,6 +714,10 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         /** Settings, the part that scrolls and holds Version: not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
         private val SETTINGS
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.budget_version)))
+
+        /** The notice of a part of Licences, with its licence: not the list beside it, or the navigation rail, on a tablet. */
+        private val NOTICE
+            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.budget_licence_notice)))
 
         /** The form, in its sheet: the part that scrolls and holds Save. */
         private val FORM

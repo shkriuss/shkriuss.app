@@ -1403,7 +1403,7 @@ second build must write the same mapping file, or the release stops. See
     with when the backup was made in the phone's time zone, a restore,
     and the refusals.
   - `LicencesTest` is a copy of Tasks'. It also checks that no notice
-    names another app.
+    names another app of the suite.
 - `app/budget` has six test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also
     locks the app over the form, new and to edit, its category dialog

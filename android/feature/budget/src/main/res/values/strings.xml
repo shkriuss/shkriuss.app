@@ -171,7 +171,7 @@
     <string name="budget_backup_not_written_title">The backup could not be written</string>
     <string name="budget_backup_not_written_text">Writing the file failed, for example because the storage is full. If an unfinished file stays, delete it. It is never taken for a backup.</string>
     <!-- Under the title of a backup that was not written: the wipe of what was deleted failed first. -->
-    <string name="budget_backup_not_wiped_text">Budget could not finish deleting some entries or categories first. Try again.</string>
+    <string name="budget_backup_not_wiped_text">Budget could not finish deleting some entries or categories first. Try again. If an unfinished file stays, delete it. It is never taken for a backup.</string>
     <string name="budget_backup_no_keys_title">No backup was made</string>
     <string name="budget_backup_no_keys_text">Budget cannot use its keys now. Open Recovery key in Settings, then try again. If an unfinished file stays, delete it. It is never taken for a backup.</string>
     <!-- The question before a restore. The date and time are in the phone's format: "16 December 2026, 14:05". -->
