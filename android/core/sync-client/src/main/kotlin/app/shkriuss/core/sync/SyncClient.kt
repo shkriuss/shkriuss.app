@@ -925,7 +925,10 @@ class SyncClient(
 
         val stored = content.find(came.id)
         val storedHash = stored?.let { storedStreamHash(it) }
-        val taken = content.take(record) { kept, arrived ->
+        // Conflict rules, point 14: this phone's live version of a file whose stream it does not have can never go, as
+        // the deletion may have deleted the stream from the server and from every phone. That version gives way.
+        val unsendable = stored?.takeIf { record.isFile && record.isDeleted && it.isFile && !it.isDeleted && !holdsStream(it) }
+        val taken = content.take(record, { kept -> kept.changeNumber == unsendable?.changeNumber }) { kept, arrived ->
             SyncOrder.tie(
                 stored = kept,
                 came = arrived,
@@ -979,8 +982,9 @@ class SyncClient(
             }
             SyncTake.STORED_WINS -> {
                 sendOrdinary(came.id, taken.changeNumber)
-                // A deleted version came and lost: it may have deleted the stream. The stored version, or one that Undo
-                // brings back after a deleted stored one, goes only once the stream is known to be on the server again.
+                // A deleted version came and lost: it may have deleted the stream. The stored version, whose stream is on
+                // this phone, or one that Undo brings back after a deleted stored one, goes only once the stream is known
+                // to be on the server again.
                 if (record.isDeleted && stored != null && stored.isFile) {
                     stream(came.id)?.let { putStream(it.copy(onServer = false)) }
                 }
@@ -1002,6 +1006,27 @@ class SyncClient(
     private fun isHere(stream: StreamState): Boolean = !stream.doesNotFit && content.hasStream(stream.fileId, stream.length)
 
     /**
+     * True if the stream of [file], a file's record, is on this phone and
+     * fits it, or if it has no stream: only then can this phone send its
+     * live version. A version that does not hold its stream gives way to
+     * a deletion, which removes the bytes here. So when the row says that
+     * the bytes do not fit, which the Sync app may have said, this phone
+     * hashes them itself: a Sync app that was taken over cannot make it
+     * remove a file it holds. Bytes that cannot be read now are kept.
+     */
+    private suspend fun SyncStore.holdsStream(file: SyncRecord): Boolean {
+        val length = file.streamLength ?: return true
+        if (!content.hasStream(file.id, length)) return false
+        val stream = stream(file.id)
+        if (stream?.doesNotFit != true) return true
+        return try {
+            content.openStream(file.id).use(::sha256) == stream.hash
+        } catch (_: IOException) {
+            true
+        }
+    }
+
+    /**
      * The stream of a live file's record that the server has, and that is
      * not on this phone, counts as on the server: this phone cannot send
      * it, and its own later versions of the record go only while their
@@ -1013,8 +1038,9 @@ class SyncClient(
     }
 
     /**
-     * What sync keeps of a file's record that it took. Taking the record
-     * keeps what the app knew of the same stream on this phone, so a
+     * What sync keeps of a file's record that it took. A deleted record
+     * leaves its stream not known to be on the server. Taking a live
+     * record keeps what the app knew of the same stream on this phone, so a
      * stream that a comparison has not checked yet stays not known to be
      * on the server until `streams` lists it, also after the fetching
      * ended ("Comparing everything", points 1 and 5). A stream new to the
@@ -1029,8 +1055,10 @@ class SyncClient(
         if (record.isDeleted) {
             // Every device removes its own copy of the stream when it takes the deleted record, wiped or not: once
             // this transaction has ended (finishPending). The row keeps the stream's hash for a record brought back.
+            // The device that deleted the file may have deleted its stream on the server, so it is no longer known to be
+            // there: a version that a restore brings back goes only once it is ("Sending a file", point 6).
             val known = stream ?: StreamState.of(record.id, part?.length ?: 0, here = false)
-            putStream(known.copy(hash = part?.let { Hex.of(it.hash) } ?: known.hash, toRemove = true))
+            putStream(known.copy(hash = part?.let { Hex.of(it.hash) } ?: known.hash, onServer = false, toRemove = true))
             return
         }
         if (part != null) {

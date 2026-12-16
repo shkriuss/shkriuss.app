@@ -134,14 +134,18 @@ class TasksSyncContent(
         }
     }
 
-    override suspend fun take(record: SyncRecord, tie: (stored: SyncRecord, came: SyncRecord) -> Int): SyncTaken {
+    override suspend fun take(
+        record: SyncRecord,
+        yields: (stored: SyncRecord) -> Boolean,
+        tie: (stored: SyncRecord, came: SyncRecord) -> Int,
+    ): SyncTaken {
         if (record.entry.type == TaskListEntity.TABLE) {
             val came = TasksBackupCodec.decodeList(record.entry)
-            return lists.takeFromSync(came) { stored, other -> tie(syncRecordOf(stored), syncRecordOf(other)) }
+            return lists.takeFromSync(came, { yields(syncRecordOf(it)) }) { stored, other -> tie(syncRecordOf(stored), syncRecordOf(other)) }
         }
         val came = TasksBackupCodec.decodeTask(record.entry)
         val before = database.tasks().find(came.record.id)
-        val result = tasks.takeFromSync(came) { stored, other -> tie(syncRecordOf(stored), syncRecordOf(other)) }
+        val result = tasks.takeFromSync(came, { yields(syncRecordOf(it)) }) { stored, other -> tie(syncRecordOf(stored), syncRecordOf(other)) }
         if (result.answer == SyncTake.TAKEN) note(before, came)
         return result
     }

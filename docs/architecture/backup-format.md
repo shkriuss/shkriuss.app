@@ -624,7 +624,12 @@ three answers:
      [The answers](#the-answers).
 2. A deleted record is a record like any other. If the stored record was
    deleted after the backup, it stays deleted. If the backup's deletion
-   is newer, the record becomes deleted.
+   is newer, the record becomes deleted. The one exception comes from
+   sync: a file's version that gave way to an older deletion
+   ([sync-protocol.md](sync-protocol.md#conflict-rules), point 14) is
+   later than that deletion. So a backup made before the deletion came
+   brings the version back. It then waits for its stream
+   ([Sending a file](sync-protocol.md#sending-a-file), point 7).
 3. Records that are stored and not in the backup are left as they are.
 4. Restoring the same backup twice changes nothing the second time.
 5. A file's stream is moved in when its record was "taken". It is also
@@ -635,7 +640,9 @@ three answers:
 What this rule cannot do, said plainly:
 
 - **A restore cannot undo a deletion or an edit made after the backup.**
-  The later change is the newer edit, so it wins. A deleted record is
+  The later change is the newer edit, so it wins. A file's deletion that
+  sync took after the backup, but that is older than the file's version
+  in the backup, is the one exception (point 2). A deleted record is
   still stored, as its deletion marker, and `RecordWriter.restore` can
   bring it back. Whether an app offers that on a screen is for that app.
 - Into an app with no data, for example on a new phone, a restore gives

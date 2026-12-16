@@ -493,8 +493,9 @@ What stops it:
    does not depend on the order in which records arrive, but for one
    case in Notes (below).
 4. An older version that is handed out again loses on a device that
-   has a newer one. Deletion markers are never purged, so a deleted
-   record does not come back on a device that holds its marker.
+   has a newer one, but for one case in Notes (below). Deletion markers
+   are never purged, so a deleted record does not come back on a device
+   that holds its marker.
 5. A device fetches only a file that a sealed record names, up to the
    length that record gives, and keeps it only if its hash fits. So
    the server cannot fill a phone with bytes that never open. A file
@@ -527,6 +528,14 @@ What does not:
    server can use this race when it happens, but cannot cause it, and
    it touches only such a file. The owner kept it as a known limit
    ([ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
+6. Handing out an old deletion of a file in Notes. A phone that does
+   not hold the file's bytes takes the deletion over its own later
+   version and removes the file, even when that version is already on
+   the server and on the other phones. It gets the file back only with
+   the record's next change, or with **Compare everything**. The server
+   reaches no bytes, and no other phone changes. The owner chose
+   that a deletion wins over such a version
+   ([ADR 0050](../adr/0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md)).
 
 The design is [sync-protocol.md](../architecture/sync-protocol.md). Its server and the apps' side are built. It lists every
 attack that was considered, and marks the ones that do not fail

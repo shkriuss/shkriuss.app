@@ -459,21 +459,29 @@ class RecordWriter<T : Record<T>>(
      *   negative number when the stored one wins. Its order is the one of
      *   the protocol, which every device follows, so that every device
      *   ends with the same record whatever the order in which they came.
+     * - A stored record that would win is still written over when
+     *   [yields] returns true for it: the deletion of a file whose stream
+     *   this phone does not have (protocol, conflict rules, point 14). Its
+     *   `updatedAt` then moves back to the one that came.
      *
      * So taking the same record twice writes nothing the second time.
      * A record whose times are not ones a record can hold ([RecordTimes])
      * is refused with [IllegalArgumentException], and nothing is written.
      */
-    suspend fun takeFromSync(record: T, tie: (stored: T, came: T) -> Int): SyncTaken = database.withWriteTransaction {
+    suspend fun takeFromSync(
+        record: T,
+        yields: (stored: T) -> Boolean = { false },
+        tie: (stored: T, came: T) -> Int,
+    ): SyncTaken = database.withWriteTransaction {
         require(record.record.timesAreWithinLimits) { "A record's times are from 0 to ${RecordTimes.LAST_MILLIS}" }
         val stored = dao.find(record.record.id)
         val cameWins = when {
             stored == null -> true
-            record.record.updatedAt != stored.record.updatedAt -> record.record.updatedAt > stored.record.updatedAt
+            record.record.updatedAt != stored.record.updatedAt -> record.record.updatedAt > stored.record.updatedAt || yields(stored)
             else -> {
                 val order = tie(stored, record)
                 if (order == 0) return@withWriteTransaction SyncTaken(SyncTake.SAME, stored.changeNumber)
-                order > 0
+                order > 0 || yields(stored)
             }
         }
         when {

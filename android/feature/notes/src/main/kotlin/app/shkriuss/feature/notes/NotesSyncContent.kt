@@ -105,10 +105,14 @@ class NotesSyncContent(
         }
     }
 
-    override suspend fun take(record: SyncRecord, tie: (stored: SyncRecord, came: SyncRecord) -> Int): SyncTaken {
+    override suspend fun take(
+        record: SyncRecord,
+        yields: (stored: SyncRecord) -> Boolean,
+        tie: (stored: SyncRecord, came: SyncRecord) -> Int,
+    ): SyncTaken {
         if (record.entry.type == NoteEntity.TABLE) {
             val came = NotesBackupCodec.decodeNote(record.entry)
-            val result = notes.takeFromSync(came) { stored, other -> tie(syncRecordOf(stored), syncRecordOf(other)) }
+            val result = notes.takeFromSync(came, { yields(syncRecordOf(it)) }) { stored, other -> tie(syncRecordOf(stored), syncRecordOf(other)) }
             if (result.answer == SyncTake.TAKEN && came.record.isDeleted) {
                 // Its content is gone from this phone too: the write-ahead file still holds it until the checkpoint.
                 tidy = true
@@ -117,7 +121,7 @@ class NotesSyncContent(
             return result
         }
         val came = NotesBackupCodec.decodeFile(record.entry)
-        val result = files.takeFromSync(came) { stored, other -> tie(syncRecordOf(stored), syncRecordOf(other)) }
+        val result = files.takeFromSync(came, { yields(syncRecordOf(it)) }) { stored, other -> tie(syncRecordOf(stored), syncRecordOf(other)) }
         if (result.answer == SyncTake.TAKEN) {
             // A file that came for a note deleted and wiped here goes with the note's time, if it is older. Not while an Undo may
             // bring the note back: its wipe at the end of the Undo, or the next sweep, does it then.

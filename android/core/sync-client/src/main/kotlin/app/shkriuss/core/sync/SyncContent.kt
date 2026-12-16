@@ -54,10 +54,16 @@ interface SyncContent {
     /**
      * Writes [record], which [read] gave, with `RecordWriter.takeFromSync`
      * of its table. [tie] gets the stored record and [record], both as
-     * [SyncRecord], when their `updatedAt` is the same. The app passes its
-     * answer on.
+     * [SyncRecord], when their `updatedAt` is the same. [yields] gets the
+     * stored record, as [SyncRecord], when it would win: true writes
+     * [record] over it all the same. The app passes both answers on, and
+     * the answer of the write.
      */
-    suspend fun take(record: SyncRecord, tie: (stored: SyncRecord, came: SyncRecord) -> Int): SyncTaken
+    suspend fun take(
+        record: SyncRecord,
+        yields: (stored: SyncRecord) -> Boolean = { false },
+        tie: (stored: SyncRecord, came: SyncRecord) -> Int,
+    ): SyncTaken
 
     /**
      * True while a file key is sealed by a key that exists only on this

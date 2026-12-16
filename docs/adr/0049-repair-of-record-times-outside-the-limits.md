@@ -107,5 +107,6 @@
   point 6) and Notes
   ([Removing a file, and the wipe](../apps/notes/spec.md#removing-a-file-and-the-wipe),
   point 3).
-- [0027](0027-record-fields-and-stamping.md), point 5, has this one
-  exception.
+- [0027](0027-record-fields-and-stamping.md), point 5, has this
+  exception, and the one in
+  [0050](0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md).

@@ -1527,11 +1527,11 @@ own). It gets a record that passed
 
 | Answer | When | What is written |
 |---|---|---|
-| Taken | No record with this ID is stored, or the one that came wins | The record that came. It gets a new change number, which goes into **Just taken**. The ID leaves **To send**. |
+| Taken | No record with this ID is stored, or the one that came wins, or the stored record gives way to it (point 14) | The record that came. It gets a new change number, which goes into **Just taken**. The ID leaves **To send**. |
 | The same | The stored record and the one that came are the same | Nothing. The ID leaves **To send**. |
 | The stored one wins | The stored record wins | Nothing to the record. The ID goes into **To send** as "ordinary". If the stored record is a file's, deleted or not, and the one that came is deleted, the file's stream counts as not known to be on the server. |
 
-Which record wins:
+Which record wins, but for point 14:
 
 1. The one with the later `updatedAt`.
 2. With the same `updatedAt`, the first of these that tells them
@@ -1624,6 +1624,25 @@ Rules that keep every device ending the same:
     ([ADR 0036](../adr/0036-app-settings-as-records.md), point 2), the
     one with the larger `id` counts, as Water's specification says.
     Every device picks the same.
+14. A deleted file's record that came wins over the stored version of
+    that file when the stored version is not deleted, would win, and
+    this device does not hold the file's stream: the stream is not on
+    this device, or does not fit the record. Where the Sync app said that
+    the stream does not fit, the data app hashes it itself first. Such a
+    version could never go if it waits in **To send**: the deletion may
+    have deleted the stream from the server and from every device. A
+    version that is already on the server gives way too, when an older
+    deletion comes: from an honest server only after its database was
+    put back to an earlier day, from a hostile one at any time
+    ([Attacks considered](#attacks-considered)). The device takes the
+    deletion as it came, with its `updatedAt`, so the stored record
+    moves back to that time ([ADR 0050](../adr/0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md)).
+    A device that holds the stream keeps its version, sends the stream
+    again and then the record, and every device takes it, as it is
+    later than the deletion. So every device ends with the file deleted,
+    or, when one that holds the stream brought it back, with the file.
+    The order of steps 1 and 2 does not change: only the device whose
+    own version cannot go uses this rule. Decided by the owner.
 
 What follows for the user: the last edit of a record wins as a whole.
 Two devices that edit the same note at the same time keep one of the
@@ -1707,22 +1726,32 @@ cursor still moves past it.
    answer to its batch was `04`, when a fetch finds the file's record
    "the same" while it is still in **To send** and the stream is on
    this phone ([Sending](#sending)),
-   and when the file's record, deleted or not, won over a deleted one
-   ([Conflict rules](#conflict-rules)). It then lists the stream
-   again. Another device may have asked the server to delete it.
-   Taking another version of the file's record keeps what the app
-   knew of its stream on this phone. A stream new to the app counts as
-   on the server, except while a comparison fetches.
+   when the file's record, deleted or not, won over a deleted one,
+   and when the app takes a deleted version of the file's record
+   ([Conflict rules](#conflict-rules)). Another device may have asked
+   the server to delete it. While the record is live, the app lists
+   the stream again. Taking a live version of the file's record keeps
+   what the app knew of its stream on this phone. A stream new to the
+   app counts as on the server, except while a comparison fetches.
 7. A stream that is not on this phone, this phone cannot send. It
    counts as on the server again whenever a fetch takes the file's
    live record, finds it "the same", or finds this phone's live
    version newer than a live one. So after a comparison of everything,
    the phone's own later versions of the record, such as the one that
    **Undo** brings back, are not held back for a stream that it does
-   not have. A live version that won over a deleted one still waits
-   for its stream, and so does a version that **Undo** brings back
-   after this phone's deletion won over another one: the deletion
-   may have deleted the stream from the server and from every phone.
+   not have. A live version does not win over a deleted one while its
+   stream is not on this phone: it gives way to the deletion
+   ([Conflict rules](#conflict-rules), point 14). A version that
+   **Undo** brings back after this phone's deletion won over another
+   one still waits for its stream, as no new deletion comes after it:
+   the deletion may have deleted the stream from the server and from
+   every phone. It waits until the user removes the file again, or
+   until a comparison of everything fetches the deletion again, and the
+   version gives way to it. Decided by the owner. A backup made on this
+   phone before the deletion came may hold the version that gave way.
+   A restore brings that version back, as it is later than the
+   deletion, and it waits in the same way: its stream is not known to
+   be on the server since the deletion came (point 6).
 
 ### Fetching a file
 
@@ -2231,8 +2260,13 @@ The server:
    cut.
 8. Streams: a wrong hash, a wrong length, a fetch that stops and
    goes on, a file that came back before, while and after another
-   device asked the server to delete its chunks, and a stored stream
-   that no longer fits its hash, which is not sent.
+   device asked the server to delete its chunks, a stored stream
+   that no longer fits its hash, which is not sent, and a file brought
+   back on a device without its stream, which gives way to the deletion
+   there, also when a comparison of everything brings the deletion
+   again, and which waits for its stream when a restore brings it back,
+   while a device with its stream brings it back everywhere, also when
+   the Sync app said that its stream does not fit.
 9. A new recovery key: the three key IDs in every combination. S
    never moves to an older key.
 
@@ -2313,6 +2347,7 @@ one is wrong, the fix is a change to this page first.
 | Which settings stay on one device ([ADR 0036](../adr/0036-app-settings-as-records.md), point 5) | None. Every record syncs, Water's settings record too. Every device that has the app reminds. Marks, snoozes and Done on a notification stay on one device. In Tasks, Done on a notification ticks the task, a change of its record, so it reaches every device, and the notification goes there too ([Tasks' spec](../apps/tasks/spec.md#every-phone-reminds)). To silence one device, the user turns off that app's notifications there. |
 | How the list of devices names a device | A name that the server stores sealed. The Sync app holds one key for it, made from the recovery key, which opens nothing else ([The name key](#the-name-key)). |
 | A deletion and an edit with the same `updatedAt` | The edit wins, on every device ([Conflict rules](#conflict-rules)). |
+| A file's version that a device cannot send, because the file's stream is not on it, when the file's deletion comes | The deletion wins on that device. A device that holds the stream keeps its version and sends it again, and then the file comes back on every device ([Conflict rules](#conflict-rules), point 14, [ADR 0050](../adr/0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md)). |
 | A file of a note that another device deleted | Once the note is deleted and wiped, each of its files that is not deleted and is older than the note is deleted and wiped with the note's `updatedAt`, not the time of now. Every device writes the same record ([Conflict rules](#conflict-rules), point 10, [ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)). |
 | A hostile server that shows a new device a record that was deleted since | Kept as a known limit of this version. Nothing proves to a new device that it was shown everything ([Attacks considered](#attacks-considered), [Open questions](#open-questions), question 5). |
 | The stop after a refusal `02`, a page's bytes, a blob whose header names a newer version, a deleted file's record | The stop ends with another key ID of the server, another server, epoch or device, or a comparison the user asks for ([Sending](#sending)). A page whose blobs pass 524,288 bytes, with more than one record, is dropped ([A page](#a-page)). Such a blob is "damaged" ([What a reader checks](#what-a-reader-checks)). A deleted file's record never waits for its stream ([Sending](#sending)). |
@@ -2344,7 +2379,7 @@ The server, or whoever took over the Cloudflare account:
 | Changes a blob. | Tink refuses it. The record is skipped, and a device that has it sends its own again. |
 | Hands out a blob under another record's ID, or another app's. | The record ID is bound to the blob and is inside it. Each app has its own key. |
 | Hands out other bytes for a file, or a part of them. | The length and the hash are inside the file's sealed record. The file ID is bound to the stream. |
-| Hands out an older version of a record. | On a device that has a newer one, it loses by `updatedAt`. |
+| Hands out an older version of a record. | **Does not fully fail.** On a device that has a newer one, it loses by `updatedAt`, but for an old deletion of a file on a device that does not hold the file's stream (rule 14). That device removes the file, even when its version is already on the server and on the other devices, and gets it back only with the record's next change or **Compare everything**. The server reaches no bytes, and no other device changes. |
 | Hands out a record that was deleted since. | On a device that holds the marker, the marker is newer. Markers are never purged. |
 | Changes the order, or sends a record many times. | **Does not fully fail.** The end does not depend on the order, but for one case in Notes: a file added on one device while another deletes its note, after which the first device edits the note before it sees the deletion. Handed out before that edit, the file goes on every device with its note's time; after it, the file stays (rule 10). The server can use that race when it happens, not cause it, and it touches only such a file. The same record twice writes nothing. |
 | Holds records back, or shows a device an older state. | **Does not fully fail.** It cannot be told from "the other device is offline". Nothing on a device is lost. When the server shows everything again, the devices end the same, except where a record was left out before the end of a page: honest numbers have gaps, so a device cannot tell, and its cursor moves past it. That record reaches the device again only with its next change, or a comparison of everything. |
@@ -2410,6 +2445,7 @@ A Sync app that was taken over, for example by a harmful library:
 | Feeds data apps bad pages. | A page is checked as if it came from a hostile server. |
 | Asks a keeper to sign an attacker's device. | The keeper's own screen names the server and asks the user, and the system prompt follows. If the user allows it: **does not fully fail**, the attacker's device is in. It gets ciphertext, and can close the server or remove devices. |
 | Closes the server, or removes every device. | Nothing on a phone is lost. The user joins again, or deploys a new server, and the devices fill it. |
+| Says that a file's bytes on a phone do not fit their hash, then gives that phone an old deletion of the file. | Before the phone's version gives way to the deletion ([Conflict rules](#conflict-rules), point 14), the data app hashes its bytes itself. Bytes that fit, or that cannot be read, are kept, and so is the version. |
 | Deletes the chunks of a file that is not deleted, with the number a page gave it. | **Does not fully fail.** The server checks only that its copy has that number, not that it is deleted. Every phone keeps its own copy of the file. A phone without it sees "Not on this phone" until a phone that has it sends it again, at the file's next change or a comparison of everything. |
 | Stores records under 256 app names or more. | **Does not fully fail.** `heads` names at most 255 apps, so it fails from then on, and sync stops on every phone, as after a close. Nothing on a phone is lost. The user deploys a new server, and the devices fill it. A server that has had more than 1,000 devices, removed ones included, stops sync in the same way: a phone takes no list of more than 1,000 devices. |
 
@@ -2426,7 +2462,7 @@ Old versions, clocks and accidents:
 | An older app writes over a field that a newer one added. | It stops sending when it meets a newer data version. |
 | A clock that is wrong. | More than 5 minutes: no sync. A wrong stamp does not last: the next edit on a device that has that version wins over it. |
 | A device comes back after a year. | It takes what came since. Its edits compete by `updatedAt`. What was deleted stays deleted. |
-| An old backup is restored on a device that syncs. | The restore rule: the newest edit wins. Markers are there. What the restore wrote is sent like any change. |
+| An old backup is restored on a device that syncs. | The restore rule: the newest edit wins. Markers are there. What the restore wrote is sent like any change. One exception: a file's version that gave way to an older deletion ([Conflict rules](#conflict-rules), point 14) is later than that marker, so a backup that holds it brings it back. It then waits for its stream ([Sending a file](#sending-a-file), point 7). |
 | The user puts the database back to an earlier day. | The first device that knows more than the server makes it start a new epoch, and every app compares everything. A device that was removed since is in again until a device that knows of the removal sees that the account revision moved, or reads the list of devices, at the latest a day later. It then removes that device again and tells the user. |
 | A file is deleted on one device and brought back on another at the same moment. | The record that brings it back is not stored while the chunks are being deleted. Stored after that, it makes its device send the stream again. |
 | The user force-stops a data app, or the Sync app. | Android may hold it stopped until the user opens it. A stopped data app is left out, and the Sync app says which app to open. A stopped Sync app does not run, and each data app says so. Nothing is lost: the changes wait. |

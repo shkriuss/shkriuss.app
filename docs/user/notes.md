@@ -295,6 +295,12 @@ It works as [in Water](water.md#sync).
   counts as a change of its note. Whether a file added before your
   deletion comes back with it depends on which of the two reached your
   phone first; all your phones end the same either way.
+- If you bring back a file that is "Not on this phone", for example
+  with **Undo** after **Remove**, while another phone deletes it, the
+  deletion wins on this phone when it comes: the file goes here too.
+  This phone has no copy of the file to send. If a phone that has the
+  file brought it back too, the file comes back on every phone once
+  that phone syncs.
 - If your phone is full while a file comes, the file waits. Sync goes
   on where it stopped at a later run, once there is room.
 - When Notes has files to move and Sync waits for Wi-Fi, the line under
