@@ -751,11 +751,11 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     companion object {
-        /** Settings, the part that scrolls and holds Version: not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
+        /** Settings, the part that scrolls and holds Version: not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val SETTINGS
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.water_version)))
 
-        /** The list of parts of Licences: the part that scrolls and is a list, not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
+        /** The list of parts of Licences: the part that scrolls and is a list, not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val LIST = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
 
         /** The notice of a part of Licences, with its licence: not the list beside it, or the navigation rail, on a tablet. */

@@ -545,7 +545,7 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         /** The day the tests start on: Monday 16 November 2026. */
         private val TODAY: LocalDate = THE_TIME.toLocalDate()
 
-        /** Settings, the part that scrolls and holds Version: not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
+        /** Settings, the part that scrolls and holds Version: not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val SETTINGS
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.reminders_version)))
 
@@ -555,8 +555,8 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
 
         /**
          * The list of Upcoming, of Past or of the parts of Licences: the
-         * part that scrolls and is a list. On a tablet at font scale 2.0 the
-         * navigation rail beside it scrolls too, and is not a list.
+         * part that scrolls and is a list. On a tablet the navigation rail
+         * beside it has a scroll action too, and is not a list.
          */
         private val LIST = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
 
