@@ -1042,7 +1042,7 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         /** The day the tests start on: Monday 16 November 2026. */
         private val TODAY: LocalDate = THE_TIME.toLocalDate()
 
-        /** Settings, the part that scrolls and holds Version: not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
+        /** Settings, the part that scrolls and holds Version: not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val SETTINGS
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.tasks_version)))
 
@@ -1054,7 +1054,7 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         private val FORM
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.tasks_save)))
 
-        /** A list of rows, not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
+        /** A list of rows, not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val IS_A_LIST = SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
 
         /** The list of Today, or of Licences: the part that scrolls and is a list. */
