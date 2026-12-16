@@ -474,7 +474,7 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         openSettings()
         compose.tap(R.string.reminders_licences)
         compose.waitForText(words(R.string.reminders_licences_intro))
-        compose.captureWholeScreen("Licences", config)
+        compose.captureWholeScreen("Licences", config, LIST)
     }
 
     /** The shortest licence, so that the whole notice fits in a few images. */
@@ -484,7 +484,7 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.reminders_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
-        compose.captureWholeScreen("LicenceNotice", config)
+        compose.captureWholeScreen("LicenceNotice", config, NOTICE)
     }
 
     /** Starts Reminders, waits until Upcoming shows [ready], and opens Settings, with all of its sections. */
@@ -550,11 +550,15 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.reminders_repeat)))
 
         /**
-         * The list of Upcoming or Past: the part that scrolls and is a
-         * list. On a tablet at font scale 2.0 the navigation rail beside it
-         * scrolls too, and is not a list.
+         * The list of Upcoming, of Past or of the parts of Licences: the
+         * part that scrolls and is a list. On a tablet at font scale 2.0 the
+         * navigation rail beside it scrolls too, and is not a list.
          */
         private val LIST = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
+
+        /** The notice of a part of Licences, with its licence: not the list beside it, or the navigation rail, on a tablet. */
+        private val NOTICE
+            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.reminders_licence_notice)))
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")

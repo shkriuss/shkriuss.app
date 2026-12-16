@@ -4,7 +4,9 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performTextReplacement
@@ -665,7 +667,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         openSettings()
         compose.tap(R.string.water_licences)
         compose.waitForText(words(R.string.water_licences_intro))
-        compose.captureWholeScreen("Licences", config)
+        compose.captureWholeScreen("Licences", config, LIST)
     }
 
     /** The shortest licence, so that the whole notice fits in a few images. */
@@ -675,7 +677,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.water_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
-        compose.captureWholeScreen("LicenceNotice", config)
+        compose.captureWholeScreen("LicenceNotice", config, NOTICE)
     }
 
     /** Starts Water and opens Settings, with all of its sections. */
@@ -749,6 +751,13 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     companion object {
+        /** The list of parts of Licences: the part that scrolls and is a list, not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
+        private val LIST = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
+
+        /** The notice of a part of Licences, with its licence: not the list beside it, or the navigation rail, on a tablet. */
+        private val NOTICE
+            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.water_licence_notice)))
+
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
         fun configs(): List<ScreenshotConfig> = ScreenshotConfig.all()
