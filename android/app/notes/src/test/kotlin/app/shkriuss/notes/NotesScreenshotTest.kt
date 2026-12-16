@@ -1099,7 +1099,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         openSettings()
         compose.tap(R.string.notes_licences)
         compose.waitForText(words(R.string.notes_licences_intro))
-        compose.captureWholeScreen("Licences", config)
+        compose.captureWholeScreen("Licences", config, LIST)
     }
 
     /** The shortest licence, so that the whole notice fits in a few images. */
@@ -1109,7 +1109,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.notes_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
-        compose.captureWholeScreen("LicenceNotice", config)
+        compose.captureWholeScreen("LicenceNotice", config, NOTICE)
     }
 
     /**
@@ -1201,8 +1201,12 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         private val SETTINGS
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.notes_version)))
 
-        /** The list of notes: the part that scrolls and is a list. */
+        /** The list of notes, or of Licences: the part that scrolls and is a list. */
         private val LIST = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
+
+        /** The notice of a part of Licences, with its licence: not the list beside it, or the navigation rail, on a tablet. */
+        private val NOTICE
+            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.notes_licence_notice)))
 
         /** The open note: the part that scrolls and holds its title. */
         private val NOTE
