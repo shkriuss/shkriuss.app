@@ -232,7 +232,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         start()
         compose.tap(R.string.water_settings)
         compose.waitForSettings()
-        compose.captureWholeScreen("Settings", config)
+        compose.captureWholeScreen("Settings", config, SETTINGS)
     }
 
     @Test
@@ -241,7 +241,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         start()
         compose.tap(R.string.water_settings)
         compose.waitForText(words(R.string.water_no_reminder_fits))
-        compose.captureWholeScreen("SettingsNoReminderFits", config)
+        compose.captureWholeScreen("SettingsNoReminderFits", config, SETTINGS)
     }
 
     // Reminders: the reminder line of Today in each of its six states, Settings with reminders on, and the question.
@@ -313,7 +313,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         start()
         compose.tap(R.string.water_settings)
         compose.waitForText("Next reminder at 15:00")
-        compose.captureWholeScreen("SettingsRemindersOn", config)
+        compose.captureWholeScreen("SettingsRemindersOn", config, SETTINGS)
     }
 
     @Test
@@ -324,7 +324,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         start()
         compose.tap(R.string.water_settings)
         compose.waitForText(words(R.string.water_reminder_denied))
-        compose.captureWholeScreen("SettingsDenied", config)
+        compose.captureWholeScreen("SettingsDenied", config, SETTINGS)
     }
 
     @Test
@@ -384,14 +384,14 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
     @Config(application = NewWaterApp::class)
     fun settingsWithNoRecoveryKey() {
         openSettings()
-        compose.captureWholeScreen("SettingsNoRecoveryKey", config)
+        compose.captureWholeScreen("SettingsNoRecoveryKey", config, SETTINGS)
     }
 
     @Test
     @Config(application = StoppedSetupWaterApp::class)
     fun settingsAfterASetupThatStopped() {
         openSettings()
-        compose.captureWholeScreen("SettingsSetupNotFinished", config)
+        compose.captureWholeScreen("SettingsSetupNotFinished", config, SETTINGS)
     }
 
     /**
@@ -408,7 +408,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         fileKey.writeBytes(fileKey.readBytes().copyOf(4))
         checkNotNull(scenario).onActivity { ViewModelProvider(it)[BackupViewModel::class.java].refresh() }
         compose.waitFor(hasContentDescription("App lock, Needs repair"))
-        compose.captureWholeScreen("SettingsAppLockNeedsRepair", config)
+        compose.captureWholeScreen("SettingsAppLockNeedsRepair", config, SETTINGS)
     }
 
     // Sync.
@@ -418,7 +418,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         syncOn(SyncAppAnswer.Answered(SyncAppState(true, THE_TIME.minusHours(2).toInstant(ZoneOffset.UTC).toEpochMilli(), SyncStop.NONE, 0, false)))
         openSettings()
         compose.waitForText(words(SyncR.string.appsync_synced, "today at 12:05"))
-        compose.captureWholeScreen("SettingsSyncOn", config)
+        compose.captureWholeScreen("SettingsSyncOn", config, SETTINGS)
     }
 
     @Test
@@ -426,7 +426,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         syncOn(SyncAppAnswer.NotInstalled, passes = false)
         openSettings()
         compose.waitForText(words(SyncR.string.appsync_install, "Water"))
-        compose.captureWholeScreen("SettingsSyncNoSyncApp", config)
+        compose.captureWholeScreen("SettingsSyncNoSyncApp", config, SETTINGS)
     }
 
     @Test
@@ -751,6 +751,10 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     companion object {
+        /** Settings, the part that scrolls and holds Version: not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
+        private val SETTINGS
+            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.water_version)))
+
         /** The list of parts of Licences: the part that scrolls and is a list, not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
         private val LIST = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
 
