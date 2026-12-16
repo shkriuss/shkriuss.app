@@ -15,8 +15,8 @@
     three of core/notify. It has no network, no storage and no camera
     permission (docs/apps/budget/spec.md, "Permissions").
 
-    Budget stores its data in its own database. Its backup is to be the
-    backup file of the suite only (docs/apps/budget/spec.md, "Backup
+    Budget stores its data in its own database and backs it up only into
+    the backup file of the suite (docs/apps/budget/spec.md, "Backup
     contents"), so Android backup and device-to-device transfer are turned
     off.
 -->

@@ -13,6 +13,7 @@ import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkTopBar
+import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.feature.budget.CurrencyOpener
 import app.shkriuss.feature.budget.R
 
@@ -21,13 +22,22 @@ import app.shkriuss.feature.budget.R
  * under section headers. The section **Money** has one row, **Currency**,
  * "Georgian lari (GEL)", with "New entries and limits start in this
  * currency." under it; a tap opens the currency dialog, and the currency
- * chosen there becomes the settings currency. Then About, with
- * [versionName], the version name of the installed app, such as `1.0.0`.
- * The [snackbar] says when a choice could not be saved.
+ * chosen there becomes the settings currency. Then Backup and Security
+ * ([BackupAndSecuritySections]), whose rows start [firstNeed], and About,
+ * with [versionName], the version name of the installed app, such as
+ * `1.0.0`, and Licences, which [onLicences] opens. The [snackbar] says
+ * when a choice could not be saved.
  */
 @Composable
-internal fun SettingsContent(models: BudgetModels, versionName: String, snackbar: ShkSnackbarHostState) {
+internal fun SettingsContent(
+    models: BudgetModels,
+    versionName: String,
+    snackbar: ShkSnackbarHostState,
+    firstNeed: RecoveryKeyFirstNeedState,
+    onLicences: () -> Unit,
+) {
     val money by models.settings.state.collectAsState()
+    val keys by models.backup.state.collectAsState()
     val format = rememberBudgetFormat()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.budget_settings)) }, scrollable = true, snackbarHostState = snackbar) {
         ShkSectionHeader(stringResource(R.string.budget_section_money))
@@ -48,7 +58,22 @@ internal fun SettingsContent(models: BudgetModels, versionName: String, snackbar
             }
         }
 
+        BackupAndSecuritySections(keys, firstNeed)
+
         ShkSectionHeader(stringResource(R.string.budget_section_about))
         ShkListItem(headline = stringResource(R.string.budget_version), supportingText = versionName)
+        ShkListItem(headline = stringResource(R.string.budget_licences), onClick = onLicences)
     }
+}
+
+/** One setting: its [name], and its [value] under it. TalkBack reads both: "Recovery key, Not set up". */
+@Composable
+internal fun SettingItem(name: String, value: String, onClick: () -> Unit) {
+    val spoken = stringResource(R.string.budget_field_spoken, name, value)
+    ShkListItem(
+        headline = name,
+        supportingText = value,
+        onClick = onClick,
+        modifier = Modifier.semantics { contentDescription = spoken },
+    )
 }

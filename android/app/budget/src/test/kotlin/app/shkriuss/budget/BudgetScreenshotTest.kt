@@ -1,5 +1,7 @@
 package app.shkriuss.budget
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
@@ -13,7 +15,12 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performTextInput
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
+import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.feature.budget.BackupViewModel
+import app.shkriuss.feature.budget.BudgetServices
 import app.shkriuss.feature.budget.Kind
 import app.shkriuss.feature.budget.Money
 import app.shkriuss.feature.budget.Months
@@ -21,9 +28,13 @@ import app.shkriuss.feature.budget.R
 import app.shkriuss.feature.budget.data.EntryEntity
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import java.io.File
+import java.io.FileNotFoundException
 import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneOffset
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
@@ -31,9 +42,11 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.security.R as SecurityR
 
 /**
  * Screenshots of every screen, sheet, dialog and menu of Budget
@@ -47,7 +60,8 @@ import app.shkriuss.core.design.R as DesignR
  * A screen that scrolls is captured to its end, in parts, and so is the
  * form, a bottom sheet at every width. On the phone an open category is
  * in place of Month; on the tablet it is beside Month. A dialog or a menu
- * is captured once, over the screen.
+ * is captured once, over the screen. Settings waits for its sections
+ * Backup and Security, which show once the keys were read.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(application = UnlockedBudgetApp::class)
@@ -60,8 +74,13 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
 
     private var scenario: ActivityScenario<BudgetActivity>? = null
 
+    /** Holds a backup that is being written, so that its progress dialog stays. Opened again at the end of the test. */
+    private val held = CountDownLatch(1)
+
     @After
     fun closeTheScreen() {
+        held.countDown()
+        TestDocuments.onOpen = {}
         scenario?.close()
     }
 
@@ -315,11 +334,298 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
 
     @Test
     fun settings() {
-        seed { setCurrency("GEL") }
-        start()
-        compose.tap(R.string.budget_settings)
-        compose.waitFor(rowMatcher("${words(R.string.budget_currency)}, "))
-        compose.captureWholeScreen("Settings", config)
+        openSettings()
+        compose.captureWholeScreen("Settings", config, SETTINGS)
+    }
+
+    @Test
+    @Config(application = NewBudgetApp::class)
+    fun settingsWithNoRecoveryKey() {
+        openSettings()
+        compose.captureWholeScreen("SettingsNoRecoveryKey", config, SETTINGS)
+    }
+
+    @Test
+    @Config(application = StoppedSetupBudgetApp::class)
+    fun settingsAfterASetupThatStopped() {
+        openSettings()
+        compose.captureWholeScreen("SettingsSetupNotFinished", config, SETTINGS)
+    }
+
+    /**
+     * While nobody can tell whether the app lock is on, its row says
+     * "Needs repair", as the app lock screen does. The first bytes of the
+     * file that says so are cut off while Settings shows, and Settings
+     * reads the keys again, as on the way back from a screen of the
+     * recovery key. Leaving Budget would lock it.
+     */
+    @Test
+    fun settingsWhenTheAppLockCannotBeRead() {
+        openSettings()
+        val fileKey = File(RuntimeEnvironment.getApplication().filesDir, "shk-keys/file-key")
+        fileKey.writeBytes(fileKey.readBytes().copyOf(4))
+        checkNotNull(scenario).onActivity { ViewModelProvider(it)[BackupViewModel::class.java].refresh() }
+        compose.waitFor(hasContentDescription("App lock, Needs repair"))
+        compose.captureWholeScreen("SettingsAppLockNeedsRepair", config, SETTINGS)
+    }
+
+    // Backup and restore.
+
+    /** With the owner's sentence about a recovery key made in another app. */
+    @Test
+    @Config(application = NewBudgetApp::class)
+    fun theDialogWhenTheRecoveryKeyIsFirstNeededForABackup() {
+        openSettings()
+        compose.tap(R.string.budget_make_backup)
+        compose.waitForText(words(SecurityR.string.sec_first_need_set_up_title))
+        captureWindows("FirstNeedBackup")
+    }
+
+    @Test
+    fun theProgressDialogWhileABackupIsWritten() {
+        pickerDocuments()
+        // The storage does not answer, so "Writing the backup" stays on screen.
+        TestDocuments.onOpen = { held.await() }
+        openSettings()
+        pick(R.string.budget_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(R.string.budget_backup_writing))
+        captureWindows("BackupWriting")
+    }
+
+    @Test
+    fun theDialogWhenABackupIsWrittenAndChecked() {
+        pickerDocuments()
+        seedMonth()
+        openSettings(ready = "Food")
+        pick(R.string.budget_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(R.string.budget_backup_written_title))
+        captureWindows("BackupWritten")
+    }
+
+    /** The wipe before the backup could not write, as on a full disk: no backup was made. */
+    @Test
+    fun theDialogWhenTheWipeBeforeABackupFails() {
+        pickerDocuments()
+        seed { deleteEntry(newEntry(1_250, note = "Lunch").id) }
+        openSettings()
+        refuseWritesTo(EntryEntity.TABLE)
+        pick(R.string.budget_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(R.string.budget_backup_not_wiped_text))
+        captureWindows("BackupNotWiped")
+    }
+
+    @Test
+    fun theDialogWhenABackupCannotBeWritten() {
+        pickerDocuments()
+        seedMonth()
+        TestDocuments.onOpen = { mode -> if (mode == "wt") throw FileNotFoundException("the storage app refuses") }
+        openSettings(ready = "Food")
+        pick(R.string.budget_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(R.string.budget_backup_not_written_text))
+        captureWindows("BackupNotWritten")
+    }
+
+    @Test
+    fun theDialogWhenABackupIsWrittenButCannotBeReadAgain() {
+        pickerDocuments()
+        seedMonth()
+        TestDocuments.onOpen = { mode -> if (mode == "r") throw FileNotFoundException("the storage app refuses to read") }
+        openSettings(ready = "Food")
+        pick(R.string.budget_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(R.string.budget_backup_not_checked_title))
+        captureWindows("BackupNotChecked")
+    }
+
+    @Test
+    fun theDialogWhenABackupIsWrittenButFailsItsCheck() {
+        pickerDocuments()
+        seedMonth()
+        // The storage loses the end of the file between the write and the check.
+        TestDocuments.onOpen = { mode ->
+            if (mode == "r") {
+                val file = TestDocuments.file(BACKUP_NAME)
+                file.writeBytes(file.readBytes().dropLast(10).toByteArray())
+            }
+        }
+        openSettings(ready = "Food")
+        pick(R.string.budget_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(R.string.budget_backup_not_usable_title))
+        captureWindows("BackupNotUsable")
+    }
+
+    @Test
+    fun theProgressDialogWhileAFileIsChecked() {
+        pickerDocuments()
+        seedMonth()
+        val backup = writeABackup()
+        // The storage does not answer, so "Checking the backup" stays on screen. Then the read fails, and nothing changes.
+        TestDocuments.onOpen = { mode ->
+            if (mode == "r") {
+                held.await()
+                throw FileNotFoundException("the test has ended")
+            }
+        }
+        openSettings(ready = "Food")
+        pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.budget_backup_checking))
+        captureWindows("BackupChecking")
+    }
+
+    @Test
+    fun theQuestionBeforeARestore() {
+        pickerDocuments()
+        seedMonth()
+        val backup = writeABackup()
+        openSettings(ready = "Food")
+        pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.budget_restore_question_title))
+        captureWindows("RestoreQuestion")
+    }
+
+    @Test
+    fun theProgressDialogWhileABackupIsRestored() {
+        pickerDocuments()
+        seedMonth()
+        val backup = writeABackup()
+        // The first read is the check before the question. The storage does not answer the next one, the restore, so
+        // "Restoring the backup" stays on screen. Then the read fails, and nothing changes.
+        val reads = AtomicInteger()
+        TestDocuments.onOpen = { mode ->
+            if (mode == "r" && reads.incrementAndGet() > 1) {
+                held.await()
+                throw FileNotFoundException("the test has ended")
+            }
+        }
+        openSettings(ready = "Food")
+        pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.tap(R.string.budget_restore)
+        compose.waitForText(words(R.string.budget_backup_restoring))
+        captureWindows("BackupRestoring")
+    }
+
+    @Test
+    fun theDialogWhenABackupIsRestored() {
+        pickerDocuments()
+        seedMonth()
+        val backup = writeABackup()
+        openSettings(ready = "Food")
+        pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.tap(R.string.budget_restore)
+        compose.waitForText(words(R.string.budget_restored_title))
+        captureWindows("BackupRestored")
+    }
+
+    @Test
+    fun theAnswerForAFileThatIsNoBackup() {
+        pickerDocuments()
+        TestDocuments.file("photo.jpg").writeText("not a backup")
+        openSettings()
+        pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
+        compose.waitForText(words(R.string.budget_refused_not_a_backup_title))
+        captureWindows("RestoreNotABackup")
+    }
+
+    @Test
+    fun theAnswerForABackupOfANewerVersion() {
+        pickerDocuments()
+        val backup = writeABackupOf(OtherContent(dataVersion = 2))
+        openSettings()
+        pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.budget_refused_newer_title))
+        captureWindows("RestoreNewerVersion")
+    }
+
+    @Test
+    fun theAnswerForABackupOfAnotherApp() {
+        pickerDocuments()
+        val water = AppName.of("water")
+        val backup = writeABackupOf(OtherContent(dataVersion = 1), crypto = keysOfOtherWords(water), appName = water)
+        openSettings()
+        pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.budget_refused_other_app_title))
+        captureWindows("RestoreOtherApp")
+    }
+
+    /** The longest words of a restore: the short name of the key comes from fixed words, so it is the same in every run. */
+    @Test
+    fun theAnswerForABackupMadeWithOtherWords() {
+        pickerDocuments()
+        val backup = writeABackupOf(OtherContent(dataVersion = 1), crypto = keysOfOtherWords(BudgetServices.APP_NAME))
+        openSettings()
+        pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.budget_refused_other_key_title))
+        captureWindows("RestoreOtherKey")
+    }
+
+    @Test
+    fun theAnswerForAFileThatIsCutShort() {
+        pickerDocuments()
+        seedMonth()
+        val backup = writeABackup()
+        val file = TestDocuments.file(BACKUP_NAME)
+        file.writeBytes(file.readBytes().dropLast(1).toByteArray())
+        openSettings(ready = "Food")
+        pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.budget_refused_damaged_title))
+        captureWindows("RestoreDamaged")
+    }
+
+    @Test
+    fun theAnswerForAFileThatCannotBeRead() {
+        pickerDocuments()
+        TestDocuments.onOpen = { throw FileNotFoundException("the storage app refuses") }
+        openSettings()
+        pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(R.string.budget_not_read_title))
+        captureWindows("RestoreNotRead")
+    }
+
+    @Test
+    fun theAnswerWhenTheBackupCannotBePutAside() {
+        pickerDocuments()
+        seedMonth()
+        val backup = writeABackup()
+        openSettings(ready = "Food")
+        pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.budget_restore_question_title))
+        // The staging folder cannot be made: a file stands in its place.
+        File(RuntimeEnvironment.getApplication().noBackupFilesDir, "shk-restore").apply {
+            deleteRecursively()
+            writeText("in the way")
+        }
+        compose.tap(R.string.budget_restore)
+        compose.waitForText(words(R.string.budget_no_room_title))
+        captureWindows("RestoreNoRoom")
+    }
+
+    @Test
+    fun theAnswerForABackupWithSomethingBudgetCannotRead() {
+        pickerDocuments()
+        val backup = writeABackupOf(OtherContent(dataVersion = 1, listOf(otherRecord("note"))))
+        openSettings()
+        pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.budget_unreadable_title))
+        captureWindows("RestoreUnreadable")
+    }
+
+    // Licences.
+
+    @Test
+    fun licences() {
+        openSettings()
+        compose.tap(R.string.budget_licences)
+        compose.waitForText(words(R.string.budget_licences_intro))
+        compose.captureWholeScreen("Licences", config, LIST)
+    }
+
+    /** The shortest licence, so that the whole notice fits in a few images. */
+    @Test
+    fun theNoticeOfOnePartOfLicences() {
+        openSettings()
+        compose.tap(R.string.budget_licences)
+        compose.tap("BIP-39 English word list")
+        compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
+        compose.captureWholeScreen("LicenceNotice", config, NOTICE)
     }
 
     /** Month right after **Delete category**, with "Category deleted" and Undo at the bottom. */
@@ -355,10 +661,27 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         captureScreenRoboImage("src/test/screenshots/${name}_${config.name}.png")
     }
 
-    /** Starts Budget on Month, and waits until it shows [ready]. */
+    /** Starts Budget on Month, and waits until it shows [ready]. The clock of the phone is the 24-hour one of the spec's examples. */
     private fun start(ready: String = words(R.string.budget_month_empty_body)) {
+        use24HourClock()
         scenario = ActivityScenario.launch(BudgetActivity::class.java)
         compose.waitForText(ready)
+    }
+
+    /** Starts Budget with GEL as the settings currency, waits until Month shows [ready], and opens Settings, with all of its sections. */
+    private fun openSettings(ready: String = words(R.string.budget_month_empty_body)) {
+        seed { setCurrency("GEL") }
+        start(ready)
+        compose.tap(R.string.budget_settings)
+        compose.waitForSettings()
+    }
+
+    /** Taps the row [row] of Settings and picks [document] in the file picker that Budget opens with [action]. */
+    private fun pick(row: Int, action: String, document: Uri) {
+        compose.tap(row)
+        val shown = checkNotNull(scenario)
+        compose.waitForOpened(shown) { it.action == action }
+        compose.theOpenedScreenCloses(shown, picked = document)
     }
 
     /**
@@ -388,6 +711,14 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     companion object {
+        /** Settings, the part that scrolls and holds Version: not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
+        private val SETTINGS
+            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.budget_version)))
+
+        /** The notice of a part of Licences, with its licence: not the list beside it, or the navigation rail, on a tablet. */
+        private val NOTICE
+            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.budget_licence_notice)))
+
         /** The form, in its sheet: the part that scrolls and holds Save. */
         private val FORM
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.budget_save)))

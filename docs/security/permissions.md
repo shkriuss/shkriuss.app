@@ -408,11 +408,12 @@ Budget's manifest removes one permission that a library asks for:
 
 Other components that libraries add, none of them a permission:
 
-- The eight screens of `core/security` ([Screens](#screens)). No screen
-  of Budget opens them yet. The handover screen is exported with no
-  permission, as in Water. A screen of the module needs both
-  permissions, and the APK rules check fails a build of Budget without
-  them. `BudgetManifestTest` checks that Budget's screens are its own
+- The eight screens of `core/security` ([Screens](#screens)). Budget's
+  Settings opens seven of them from **Recovery key** and **App lock**,
+  and from the dialog for the moment the recovery key is first needed.
+  The eighth, the handover screen, is exported with no permission, as
+  in Water. A screen of the module needs both permissions, and the APK
+  rules check fails a build of Budget without them. `BudgetManifestTest` checks that Budget's screens are its own
   and these eight, and that none but the handover screen is exported or
   has an intent filter.
 - The status provider of `core/security`, authority
@@ -442,8 +443,8 @@ Other components that libraries add, none of them a permission:
   of the suite have no permission. `BudgetActivity` has no intent filter
   but the launcher's.
 
-Budget stores its data in its own database. Its backup is to be the
-backup file of the suite only
+Budget stores its data in its own database and backs it up only into
+the backup file of the suite
 ([spec.md](../apps/budget/spec.md#backup-contents)), so Android backup
 and device-to-device transfer are turned off.
 

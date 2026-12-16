@@ -768,10 +768,11 @@ the Android Keystore holds.
 
 ## Budget (`app.shkriuss.budget`)
 
-Budget is in development. Its screens are in place: entries,
-categories, monthly limits and the settings currency are typed and kept
-on the phone. It makes no backup, does not sync and shows no
-notification. When it starts, it wipes what is still deleted.
+Budget is in development. On Budget's screens you type entries,
+categories, monthly limits and the currency of new entries. It stores
+them on the phone, and makes and restores backups. It does not sync yet
+and shows no notification. When it starts, it wipes what is still
+deleted.
 
 ### On the phone
 
@@ -780,18 +781,22 @@ Android Keystore holds.
 
 | What | Where | What it holds | In a backup |
 |---|---|---|---|
-| The database `budget.db` | Budget's database folder | Four record tables ([spec.md](../apps/budget/spec.md#data)). `category`, one row per category: its name and whether it is for spending or income. `entry`, one row per entry: spending or income, **the amount** in minor units, its currency, the random ID of its category, its day and **its note**. `month_limit`, one row for each category and month from which a monthly limit counts: the random ID of its category, that month, **the amount** or none, and its currency. `settings`, one row: the currency that new entries start in. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of categories and the notes of entries.** | No backup yet |
-| The preferences file `app.shkriuss.core.security` | Budget's preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Budget has no screen that changes them yet. | No |
-| Key files, `shk-keys/` | Budget's no-backup folder | As in Water. None of them exists before the recovery key is set up, and Budget has no screen for it yet ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
+| The database `budget.db` | Budget's database folder | Four record tables ([spec.md](../apps/budget/spec.md#data)). `category`, one row per category: its name and whether it is for spending or income. `entry`, one row per entry: spending or income, **the amount** in minor units, its currency, the random ID of its category, its day and **its note**. `month_limit`, one row for each category and month from which a monthly limit counts: the random ID of its category, that month, **the amount** or none, and its currency. `settings`, one row: the currency that new entries start in. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of categories and the notes of entries.** | `category`, `entry`, `month_limit` and `settings`: yes, deleted rows only in their wiped form. The change numbers, `change_counter` and the `sync_` tables: no |
+| The preferences file `app.shkriuss.core.security` | Budget's preferences folder | Two settings of the app lock: `lock-after` (when it locks) and `block-screenshots` ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Budget offers no choice about the text of notifications, so it never writes `notification-text`. Whether the app lock is on is not a setting in this file. It is which hardware key wraps the `file-key` keyset. | No |
+| Key files, `shk-keys/` | Budget's no-backup folder | As in Water. None of them exists before the recovery key is set up ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
 | Set-aside key files, `shk-keys-set-aside/` | Budget's no-backup folder | A copy of a keyset file that could not be read, kept before the file is written again. Still wrapped. | No |
 | Hardware keys | The Android Keystore, in StrongBox where the phone has it | As in Water ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
+| The restore staging folder, `shk-restore/` | Budget's no-backup folder | Only while a restore runs: the records of the backup, **not encrypted**, amounts, names and notes too, so that nothing changes until the whole file is checked. Deleted when the restore ends, well or badly, and again at every start of Budget. It is an ordinary delete ([backup-format.md](../architecture/backup-format.md#staging)). | Not applicable |
+
+- Budget stores no files: it never asks `core/crypto` for a file key.
 
 - **Deleted entries and categories are wiped.** A deleted entry, or a
   deleted category with its limits, keeps its content only while its
   **Undo** is open. Then its content is cleared in the database. What
   is left is the deletion marker: the random ID and the times
   ([spec.md](../apps/budget/spec.md#the-wiped-form)). A stop before the
-  wipe is mended at the next start.
+  wipe is mended at the next start. Before a backup, Budget wipes too,
+  and makes no backup if it cannot. A restore wipes what it brings.
 - `budget.db` is opened with SQLite's `secure_delete` on, so the bytes
   a write clears are written over. Android's SQLite keeps the
   write-ahead files `budget.db-wal` and `budget.db-shm` next to the
@@ -799,7 +804,8 @@ Android Keystore holds.
   SQLite writes them into `budget.db`. After a wipe, and at every
   start, Budget moves them into `budget.db` and cuts the write-ahead
   file to zero.
-- What a wipe cannot reach: old blocks that the flash storage keeps,
+- What a wipe cannot reach: a backup made before it, and old blocks
+  that the flash storage keeps,
   of `budget.db` and of its write-ahead file, under Android's
   file-based encryption.
 
@@ -808,9 +814,10 @@ Android also keeps some things for Budget, outside Budget's folders:
 - A picture of Budget's screen in the recent apps, which can show
   amounts, the names of categories and notes. While the app lock is
   on, or "Hide in recent apps and block screenshots" is on, the picture
-  is blank. Budget has no screen that turns either on yet.
+  is blank.
 - The saved state of Budget's screen while it waits in the background:
-  the place that is open, the dialog of the form that is open, with the
+  the place that is open, a part of Licences, the dialog of the form
+  that is open, with the
   day in an open date picker, and how far each list is scrolled. Never
   an amount, a name, a note or a search: the shown month, the open
   category, the form and the dialogs live only while Budget runs.
@@ -823,13 +830,56 @@ the request ([threat-model.md](threat-model.md#out-of-scope), point 3).
 
 ### What leaves the phone, and how
 
-Nothing. Budget makes no backup and does not sync yet. Its courier
-provider answers no call, and the handover between apps gives nothing,
-since Budget keeps no recovery key
+1. **A backup file**, only when you make one, to the place you pick in
+   Android's file picker. That place can be a USB stick or a cloud
+   storage app. Budget suggests the name `budget-<date>.shkbackup`, for
+   example `budget-2026-12-16.shkbackup`.
+   - In the clear, at its start: that it is a backup of the suite, its
+     format version, the app name `budget`, and the short name (key ID)
+     of the recovery key it needs
+     ([backup-format.md](../architecture/backup-format.md)).
+   - Encrypted with the backup key of the recovery key: when it was
+     made, Budget's data version, every record of `category`, `entry`,
+     `month_limit` and `settings`, deleted ones too in their wiped form,
+     with the names of categories, the amounts, currencies, days and
+     notes of entries, and the limits, and their counts
+     ([spec.md](../apps/budget/spec.md#backup-contents)).
+   - Not in it: the keysets, the recovery key, the preferences file,
+     change numbers.
+   - Its size shows roughly how many entries and categories it holds,
+     and how long their names and notes are. The date is in the
+     suggested name.
+2. **A restore** reads one file that you pick. It writes nothing outside
+   Budget.
+
+One more thing leaves Budget's storage. It stays inside the phone:
+
+3. **Keys to another app of the suite on the phone**, through the
+   handover between apps, as in Water: only when you allow it on
+   Budget's screen and answer the system prompt, only that app's own
+   keysets, made from the recovery key Budget keeps, and only to a data
+   app of the suite signed with exactly Budget's own current
+   certificate ([ADR 0041](../adr/0041-the-handover-between-apps.md)).
+   The check of four words, and the signature for the Sync app, work as
+   in Water. Its status provider says only whether Budget keeps the
+   recovery key now, and the short name of the key its keys come from,
+   to such an app and to the Sync app. Budget takes its own keys from a
+   keeper the same way.
+
+Budget does not sync yet. Its courier provider answers no call
 ([permissions.md](permissions.md#budget-appshkriussbudget)).
+
+Budget has no network permission. Android backup and device transfer
+are off. It writes no file outside its storage but the backup you make,
+shares nothing else with other apps, puts nothing on the clipboard
+itself and writes no log. The text fields offer the usual copy and
+paste, so a name or a note you copy goes to the clipboard.
 
 ### How to delete it
 
 - In Android's Settings, open **Apps**, then **Budget**, **Storage**,
   and tap **Clear storage**. Everything above goes, the keys too.
   Uninstalling Budget does the same.
+- Backup files stay where you put them. Delete them there.
+- Only your recovery key opens those backups: the 24 words, or an app
+  that holds its keys on a phone.

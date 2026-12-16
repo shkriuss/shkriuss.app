@@ -18,6 +18,7 @@ import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkSnackbarResult
 import app.shkriuss.core.design.rememberShkSnackbarHostState
+import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
 import app.shkriuss.feature.budget.BudgetMessage
 import app.shkriuss.feature.budget.BudgetSnackbars
 import app.shkriuss.feature.budget.R
@@ -32,13 +33,17 @@ import app.shkriuss.feature.budget.offeredUndo
  *   category, when the user switches between them. Changing the
  *   destination ends the **Undo** of a snackbar.
  * - Back from Entries or Settings goes to Month. A form, a dialog or a
- *   category open in place of Month closes first. Back from Month leaves
- *   the app.
+ *   category open in place of Month closes first, and so does Licences,
+ *   which Settings opens in its own place. Back from Month leaves the app.
  * - The one snackbar of Budget shows on the screen in front.
  * - The entry form and the dialogs of a category, a limit and a currency
  *   are drawn once, after the destinations, so each stays open over
  *   whatever shows, and a dialog that a form or a dialog opens comes over
  *   it.
+ * - A backup, a restore and the moment the recovery key is first needed
+ *   are drawn once, after the destinations ([BackupFlow]), so their
+ *   dialogs and the results of the file picker do not depend on which
+ *   destination shows.
  *
  * There is no navigation library (ADR 0003, point 2): the chosen
  * destination is saved state, and the open category, the form and the
@@ -50,6 +55,7 @@ import app.shkriuss.feature.budget.offeredUndo
 @Composable
 fun BudgetScreens(models: BudgetModels, versionName: String) {
     var destination by rememberSaveable { mutableStateOf(BudgetDestination.MONTH) }
+    var licencesOpen by rememberSaveable { mutableStateOf(false) }
     val go = { to: BudgetDestination ->
         if (to != destination) {
             models.snackbars.endUndo()
@@ -57,21 +63,28 @@ fun BudgetScreens(models: BudgetModels, versionName: String) {
         }
     }
     LaunchedEffect(models) { models.closeDialogsWithTheirOpeners() }
-    // Back from Entries or Settings goes to Month. On Month, an open category has its own Back.
+    // Back from Entries or Settings goes to Month. On Month, an open category has its own Back, and so has Licences.
     BackHandler(enabled = destination != BudgetDestination.MONTH) { go(BudgetDestination.MONTH) }
     val snackbar = rememberShkSnackbarHostState()
     BudgetSnackbar(models.snackbars, snackbar)
     val saved = rememberSaveableStateHolder()
+    val firstNeed = rememberRecoveryKeyFirstNeedState()
     ShkNavigationScaffold(
         destinations = BudgetDestination.entries.map { ShkDestination(stringResource(it.label), painterResource(it.icon)) },
         selectedIndex = destination.ordinal,
         onSelect = { go(BudgetDestination.entries[it]) },
     ) {
-        saved.SaveableStateProvider(destination.name) {
+        val licences = destination == BudgetDestination.SETTINGS && licencesOpen
+        // Licences has a saved state of its own, so Settings keeps its scroll position under it.
+        saved.SaveableStateProvider(if (licences) LICENCES_KEY else destination.name) {
             when (destination) {
                 BudgetDestination.MONTH -> MonthContent(models, snackbar)
                 BudgetDestination.ENTRIES -> EntriesContent(models, snackbar)
-                BudgetDestination.SETTINGS -> SettingsContent(models, versionName, snackbar)
+                BudgetDestination.SETTINGS -> if (licences) {
+                    LicencesContent(onBack = { licencesOpen = false })
+                } else {
+                    SettingsContent(models, versionName, snackbar, firstNeed, onLicences = { licencesOpen = true })
+                }
             }
         }
     }
@@ -80,7 +93,11 @@ fun BudgetScreens(models: BudgetModels, versionName: String) {
     LimitDialogContent(models)
     CategoryDialogContent(models)
     CurrencyDialogContent(models)
+    BackupFlow(models.backup, firstNeed)
 }
+
+/** The key of the saved state of Licences. No destination has this name. */
+private const val LICENCES_KEY = "licences"
 
 /** The three destinations of Budget, in the order the navigation shows them. */
 private enum class BudgetDestination(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {

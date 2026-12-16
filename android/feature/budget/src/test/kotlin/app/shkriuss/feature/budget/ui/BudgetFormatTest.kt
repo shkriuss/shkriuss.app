@@ -15,6 +15,7 @@ import app.shkriuss.feature.budget.Progress
 import app.shkriuss.feature.budget.Total
 import java.math.BigInteger
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -139,6 +140,16 @@ class BudgetFormatTest {
     fun theExampleAmountTakesThePhonesDecimalMark() {
         val german = BudgetFormat(resources, Locale.GERMANY)
         assertEquals("Enter the amount in digits, such as 12,50.", german.amountProblem(AmountProblem.NOT_DIGITS, "EUR"))
+    }
+
+    @Test
+    fun aBackupSaysWhenItWasMadeInThePhonesClockAndHowManyEntriesItHolds() {
+        // The question before a restore: "Made on 16 December 2026, 09:30. It holds 420 entries."
+        val us = BudgetFormat(resources, Locale.US, is24Hour = false)
+        assertEquals("16 December 2026, 09:30", format.madeAt(LocalDateTime.of(2026, 12, 16, 9, 30)))
+        assertEquals("December 16, 2026, 2:05 PM", us.madeAt(LocalDateTime.of(2026, 12, 16, 14, 5)))
+        assertEquals("420", format.count(420))
+        assertEquals("100,000", format.count(100_000))
     }
 
     private fun againstLimit(spent: Long, limit: Long, also: List<Total> = emptyList()): CategoryLine.AgainstLimit {

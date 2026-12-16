@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.feature.budget.BackupViewModel
 import app.shkriuss.feature.budget.BudgetNow
 import app.shkriuss.feature.budget.BudgetServices
 import app.shkriuss.feature.budget.BudgetSnackbars
@@ -43,6 +44,7 @@ class BudgetModels(owner: ViewModelStoreOwner, services: BudgetServices) {
             initializer { LimitDialogViewModel(services.repository, services.snackbars, services.now) }
             initializer { CurrencyDialogViewModel(services.repository, services.now) }
             initializer { SettingsViewModel(services.repository, services.snackbars) }
+            initializer { BackupViewModel(services.backups) }
         },
     )
 
@@ -70,6 +72,9 @@ class BudgetModels(owner: ViewModelStoreOwner, services: BudgetServices) {
     /** Settings: the section Money. */
     val settings: SettingsViewModel = provider[SettingsViewModel::class.java]
 
+    /** Backup and restore, and the rows "Recovery key" and "App lock" of Settings. */
+    val backup: BackupViewModel = provider[BackupViewModel::class.java]
+
     /** The one snackbar of Budget. */
     val snackbars: BudgetSnackbars = services.snackbars
 
@@ -83,12 +88,15 @@ class BudgetModels(owner: ViewModelStoreOwner, services: BudgetServices) {
      * month, a shown month that follows it, and the settings currency
      * while no settings record is stored, are right at once, also if the
      * clock, the time zone, the phone's language or its region changed
-     * while Budget was away. The activity calls it each time it comes to
+     * while Budget was away. Settings reads the keys again: on the way
+     * back from a screen of `core/security` the recovery key or the app
+     * lock may have changed. The activity calls it each time it comes to
      * the front.
      */
     fun check() {
         now.check()
         repository.checkRegion()
+        backup.refresh()
     }
 
     /**

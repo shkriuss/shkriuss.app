@@ -24,8 +24,21 @@ Not released yet.
   why under the field.
 - **New category**, the limit of a category from this month on, and the
   currency dialog, with a search and the currencies in use first.
-- Settings: the currency that new entries and limits start in, and the
-  version.
+- Settings: the currency that new entries and limits start in,
+  **Backup**, **Security**, **About** with the version, and
+  **Licences**.
+- **Make a backup** writes one encrypted file to the place you pick,
+  and then reads it again to check it. **Restore a backup** checks the
+  file first, then asks "Restore this backup?" with when it was made
+  and how many entries it holds. A backup holds the categories, the
+  entries, the monthly limits and the settings, and deleted ones only
+  in their wiped form. Before a backup, Budget wipes what is still
+  deleted, and makes no backup if it cannot.
+- **Recovery key** and **App lock**, as in the other apps. A backup, a
+  restore or the app lock asks you to set up the recovery key first, if
+  it is not set up yet.
+- **Licences** lists the open-source parts that ship in Budget, each
+  with its licence.
 - TalkBack reads each card, row and entry as one item, with amounts in
   words and the currency's full name, and announces the new month
   after a move. The keyboard is asked not to learn amounts, notes,
@@ -53,5 +66,6 @@ Not released yet.
   No notifications, no network, no storage.
 - No other app can reach any part of Budget but its screen, the two
   parts of the handover between apps and the courier provider of sync.
-  The handover gives nothing, since Budget keeps no recovery key yet,
-  and the courier provider answers nothing until Budget syncs.
+  The handover gives an app of the suite its keys only when you allow
+  it in Budget, and the courier provider answers nothing until Budget
+  syncs.

@@ -14,8 +14,13 @@ dependencies {
     // core/data, so the module shows core/data to the app.
     api(project(":core:data"))
     // AppName, the name of the app in keys and backups
-    // (BudgetServices.APP_NAME). The app class makes its ShkCrypto with it.
+    // (BudgetServices.APP_NAME). The app class makes its ShkCrypto with it,
+    // and BudgetBackups reads the recovery key and the app lock through it.
     implementation(project(":core:crypto"))
+    // Backup and restore: Budget's records in a backup (BudgetBackupContent),
+    // and Backups, which writes, checks and restores the file the user
+    // picks.
+    implementation(project(":core:backup"))
     implementation(libs.lifecycle.viewmodel)
     // The screens: the Shk* components, and the Compose runtime that the
     // Compose compiler of this module needs. No navigation library: Budget
@@ -25,6 +30,11 @@ dependencies {
     // core/sync-client first, Gradle reads the metadata of an old Compose UI
     // before the Compose BOM settles the version.
     implementation(project(":core:design"))
+    // The recovery key and the app lock: Settings opens the screens of
+    // core/security through SecurityScreens, and shows its dialog for the
+    // moment the recovery key is first needed (ADR 0035). It comes after
+    // core/design, as in the build files of the apps.
+    implementation(project(":core:security"))
     // Sync: the seven sync_ tables of budget.db, there from the first
     // version (ADR 0044).
     implementation(project(":core:sync-client"))
@@ -33,4 +43,7 @@ dependencies {
     implementation(libs.activity.compose)
 
     testImplementation(project(":core:testing"))
+    // Real keys for the backup round trip, where no Android Keystore
+    // exists (ADR 0029). Test fixtures are never part of an app.
+    testImplementation(testFixtures(project(":core:crypto")))
 }

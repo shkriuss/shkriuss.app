@@ -662,7 +662,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
         compose.waitForText(words(R.string.notes_no_files))
-        compose.captureWholeScreen("SettingsNoFiles", config)
+        compose.captureWholeScreen("SettingsNoFiles", config, SETTINGS)
     }
 
     /** Settings when the files cannot be counted: the error state in the section Files, and the other sections under it. */
@@ -673,7 +673,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
         compose.waitForText(words(R.string.notes_could_not_open))
-        compose.captureWholeScreen("SettingsCouldNotCount", config)
+        compose.captureWholeScreen("SettingsCouldNotCount", config, SETTINGS)
     }
 
     @Test
@@ -684,7 +684,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.notes_settings)
         compose.waitForSettings()
         waitForFilesCounted(2)
-        compose.captureWholeScreen("Settings", config)
+        compose.captureWholeScreen("Settings", config, SETTINGS)
     }
 
     // Backup, Security and Licences.
@@ -695,21 +695,21 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
     fun settingsWithTheAppLockOn() {
         openSettings()
         compose.waitFor(hasContentDescription("App lock, On"))
-        compose.captureWholeScreen("SettingsAppLockOn", config)
+        compose.captureWholeScreen("SettingsAppLockOn", config, SETTINGS)
     }
 
     @Test
     @Config(application = NewNotesApp::class)
     fun settingsWithNoRecoveryKey() {
         openSettings()
-        compose.captureWholeScreen("SettingsNoRecoveryKey", config)
+        compose.captureWholeScreen("SettingsNoRecoveryKey", config, SETTINGS)
     }
 
     @Test
     @Config(application = StoppedSetupNotesApp::class)
     fun settingsAfterASetupThatStopped() {
         openSettings()
-        compose.captureWholeScreen("SettingsSetupNotFinished", config)
+        compose.captureWholeScreen("SettingsSetupNotFinished", config, SETTINGS)
     }
 
     /**
@@ -726,7 +726,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         fileKey.writeBytes(fileKey.readBytes().copyOf(4))
         checkNotNull(scenario).onActivity { ViewModelProvider(it)[BackupViewModel::class.java].refresh() }
         compose.waitFor(hasContentDescription("App lock, Needs repair"))
-        compose.captureWholeScreen("SettingsAppLockNeedsRepair", config)
+        compose.captureWholeScreen("SettingsAppLockNeedsRepair", config, SETTINGS)
     }
 
     // Sync.
@@ -736,7 +736,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         syncOn(SyncAppAnswer.Answered(SyncAppState(true, syncedAt(hoursBefore = 2), SyncStop.NONE, 0, false)))
         openSettings()
         compose.waitForText(words(SyncR.string.appsync_synced, "today at 07:30"))
-        compose.captureWholeScreen("SettingsSyncOn", config)
+        compose.captureWholeScreen("SettingsSyncOn", config, SETTINGS)
     }
 
     /**
@@ -774,7 +774,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.waitForText(words(SyncR.string.appsync_files_wait))
         // The plan's line, not one counted before the file came.
         compose.waitForText(words(R.string.notes_files_line, oneFile(), "2.4 MB", "1 GB"))
-        compose.captureWholeScreen("SettingsSyncFilesWait", config)
+        compose.captureWholeScreen("SettingsSyncFilesWait", config, SETTINGS)
     }
 
     @Test
@@ -782,7 +782,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         syncOn(SyncAppAnswer.NotInstalled, passes = false)
         openSettings()
         compose.waitForText(words(SyncR.string.appsync_install, "Notes"))
-        compose.captureWholeScreen("SettingsSyncNoSyncApp", config)
+        compose.captureWholeScreen("SettingsSyncNoSyncApp", config, SETTINGS)
     }
 
     @Test
@@ -1197,6 +1197,10 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         LocalDateTime.of(year, month, day, hour, minute).toInstant(ZoneOffset.UTC).toEpochMilli()
 
     companion object {
+        /** Settings, the part that scrolls and holds Version: not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
+        private val SETTINGS
+            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.notes_version)))
+
         /** The list of notes: the part that scrolls and is a list. */
         private val LIST = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
 

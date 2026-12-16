@@ -7,6 +7,9 @@ again with search. Its specification is
 
 ## Unreleased
 
+- In **Licences**, the notices of the AndroidX libraries and of Jetpack
+  Compose and Material 3 now say "In Notes:". Before, they said "In
+  Tasks:".
 - While Notes cannot read whether the app lock is on, and the phone has
   a screen lock, the row **App lock** in Settings now says "Needs
   repair", as the app lock screen does. Before, it said "Off", while
