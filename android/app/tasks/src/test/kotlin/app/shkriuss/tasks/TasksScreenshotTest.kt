@@ -958,7 +958,7 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         openSettings()
         compose.tap(R.string.tasks_licences)
         compose.waitForText(words(R.string.tasks_licences_intro))
-        compose.captureWholeScreen("Licences", config)
+        compose.captureWholeScreen("Licences", config, LIST)
     }
 
     /** The shortest licence, so that the whole notice fits in a few images. */
@@ -968,7 +968,7 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.tasks_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
-        compose.captureWholeScreen("LicenceNotice", config)
+        compose.captureWholeScreen("LicenceNotice", config, NOTICE)
     }
 
     /** Starts Tasks, waits until Today shows [ready], and opens Settings, with all of its sections. */
@@ -1046,6 +1046,10 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         private val SETTINGS
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.tasks_version)))
 
+        /** The notice of a part of Licences, with its licence: not the list beside it, or the navigation rail, on a tablet. */
+        private val NOTICE
+            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.tasks_licence_notice)))
+
         /** The form, in its sheet: the part that scrolls and holds Save. */
         private val FORM
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.tasks_save)))
@@ -1053,7 +1057,7 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         /** A list of rows, not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
         private val IS_A_LIST = SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
 
-        /** The list of Today: the part that scrolls and is a list. */
+        /** The list of Today, or of Licences: the part that scrolls and is a list. */
         private val LIST = hasScrollAction() and IS_A_LIST
 
         /** The rows of Lists: the part that scrolls, is a list and holds Inbox. */
