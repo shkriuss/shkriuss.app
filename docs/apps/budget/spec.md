@@ -634,7 +634,7 @@ Sync is off at first.
 
 ### What syncs
 
-1. Every category, entry and limit, and the settings record. A deleted
+1. Every category, entry and limit, and every settings record. A deleted
    record goes only in its [wiped form](#the-wiped-form). It waits on
    this phone while its **Undo** is open, and goes once it is wiped
    ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
