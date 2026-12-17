@@ -47,7 +47,7 @@ class BudgetActivityTest {
             checkNotNull(services.repository.addEntry(NewEntry(Kind.SPENDING, Money(1250, "GEL"), NO_CATEGORY, THE_TIME.toLocalDate(), "Bread")))
         }
         ActivityScenario.launch(BudgetActivity::class.java).use { scenario ->
-            val message = runBlocking { services.snackbars.offer { services.repository.deleteEntry(bread.id)?.let(BudgetMessage::EntryDeleted) } }
+            val message = runBlocking { services.snackbars.offer(services.snackbars.leaveCount()) { services.repository.deleteEntry(bread.id)?.let(BudgetMessage::EntryDeleted) } }
             assertEquals(message, services.snackbars.current.value)
             assertEquals("Bread", noteOf(bread))
 
@@ -66,7 +66,7 @@ class BudgetActivityTest {
             checkNotNull(services.repository.addEntry(NewEntry(Kind.SPENDING, Money(1250, "GEL"), NO_CATEGORY, THE_TIME.toLocalDate(), "Bread")))
         }
         ActivityScenario.launch(BudgetActivity::class.java).use { scenario ->
-            val message = runBlocking { services.snackbars.offer { services.repository.deleteEntry(bread.id)?.let(BudgetMessage::EntryDeleted) } }
+            val message = runBlocking { services.snackbars.offer(services.snackbars.leaveCount()) { services.repository.deleteEntry(bread.id)?.let(BudgetMessage::EntryDeleted) } }
 
             // The activity is made again, as when the phone turns: Budget stays on the screen.
             scenario.recreate()

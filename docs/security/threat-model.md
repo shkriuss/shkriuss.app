@@ -1367,8 +1367,7 @@ Status: **Met for what is built.**
 - MASWE-0018, components: met for what is built. Nothing is exported
   except the launcher screen, the two parts of the handover and, in
   Water, Reminders, Tasks, Notes and Budget, the courier provider of
-  `core/sync-client`, which answers only the Sync app, and in Budget
-  nothing yet. The two parts
+  `core/sync-client`, which answers only the Sync app. The two parts
   of the handover and the courier providers have no permission: each
   checks the caller's certificate first, and gives a refused caller
   nothing. The Sync app exports its screen,
@@ -1465,8 +1464,7 @@ Status: **Met for what is built.**
   screen, the two parts of the handover, the courier provider of each
   app and, in the Sync app, its job service are exported. Water,
   Reminders, Tasks, Notes and Budget each have the courier provider of
-  `core/sync-client`, which answers only the Sync app, and in Budget
-  nothing yet. The handover
+  `core/sync-client`, which answers only the Sync app. The handover
   screen, the status provider and every courier provider have no
   permission. They check the caller's certificate first, take the
   asking app's name only from Android, and read the request only after

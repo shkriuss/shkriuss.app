@@ -1352,16 +1352,19 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 14 test classes with 237 tests: the schema,
+- `feature/budget` has 14 test classes with 245 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
-  currencies, what is typed, the totals and how an amount is shown
+  currencies of each data version, what is typed, the decimal mark of
+  the phone's language, the totals and how an amount is shown
   (`MoneyTest`); the limits of every column, the wiped form, the
   settings in use and the limit that counts (`BudgetRulesTest`); days,
   months and the clock of the screens (`BudgetTimeTest`); the
   repository, with Undo, which keeps the limit that counts, the wipe,
-  the sweep at start and the counts (`BudgetRepositoryTest`); the cards, sections, lines and days of the
+  the sweep at start, which checkpoints also when the database refuses
+  it, the counts, which a deleted record leaves and Undo can pass, and
+  the poke of each write (`BudgetRepositoryTest`); the cards, sections, lines and days of the
   screens (`BudgetSummariesTest`); the one snackbar, the end of its
   Undo, also for a delete that waited for its turn while Budget left
   the screen, a pressed Undo that waits for its turn while Budget
@@ -1371,7 +1374,11 @@ second build must write the same mapping file, or the release stops. See
   it failed (`BudgetServicesTest`); the ViewModels, also that Month and Entries
   have their month before the database answers, that the currency
   dialog and a new category close with the form or the limit dialog
-  that opened them, that Back closes a category after a failed read,
+  that opened them, that **No limit** follows a limit that a write
+  elsewhere brings or takes away while the limit dialog is open, that a
+  leave after **Delete** or **Delete category** was pressed ends its
+  Undo, that Back closes a category
+  after a failed read,
   that a save refused after its sheet was swiped away, by the database
   or at 100,000 entries, opens the form again, that **Add an entry**
   reads the clock at the press, and that the settings currency follows
@@ -1441,10 +1448,10 @@ second build must write the same mapping file, or the release stops. See
     phone keeps it.
   - `BudgetManifestTest` names everything Budget's merged manifest
     lets another app reach: two permissions and none that it defines,
-    no receiver, Budget's screen and the eight of `core/security`, and
-    as the only exported parts Budget's screen, the two parts of the
-    handover and the courier provider, with the queries for the Sync
-    app's courier.
+    no receiver, Budget's screen, with the launcher's intent filter and
+    no other, and the eight of `core/security`, and as the only exported
+    parts Budget's screen, the two parts of the handover and the courier
+    provider, with the queries for the Sync app's courier.
   - `BudgetScreensTest`: what the screens do and what TalkBack hears,
     on a phone and on a tablet: the month that Month and Entries share,
     **This month** and the last month that can be shown, an entry
@@ -1471,9 +1478,15 @@ second build must write the same mapping file, or the release stops. See
     dialog of backup and restore, Settings with each state of the
     recovery key and the app lock and with sync on, with and without
     the Sync app, the first-need dialog for sync, and Licences with the
-    notice of a part. Settings is captured to its end. The date
-    picker shows June 2100, because Material's picker marks the real
-    today in the month it shows.
+    notice of a part. It also captures what goes wrong: Month, Entries,
+    an open category, the form and Settings when the database cannot
+    be read; the form, New category and the limit dialog when the
+    database refuses a save; the form at 100,000 entries, New category
+    at 100 categories and the limit dialog with an amount too large;
+    and the snackbars of a refused Undo, of a limit saved after its
+    month ended and of a refused currency. Settings is captured to its
+    end. The date picker shows June 2100, because Material's picker
+    marks the real today in the month it shows.
 
 ### Instrumented tests
 

@@ -67,7 +67,7 @@ class ViewModelsTest {
 
     private fun entries() = EntriesViewModel(repository, shownMonth, now, work)
 
-    private fun category() = CategoryViewModel(repository, snackbars, shownMonth, now, work)
+    private fun category(work: CoroutineContext = this.work) = CategoryViewModel(repository, snackbars, shownMonth, now, work)
 
     private fun categoryDialog() = CategoryDialogViewModel(repository, work)
 
@@ -254,6 +254,25 @@ class ViewModelsTest {
         snackbars.undo(message)
         recordsBecome { it.categories.isNotEmpty() && it.limits.isNotEmpty() }
         stays { viewModel.state.value.key == null }
+    }
+
+    @Test
+    fun aLeaveAfterDeleteCategoryWasPressedEndsItsUndo() {
+        val food = addCategory("Food")
+        val gate = Gate()
+        val viewModel = category(gate)
+        gate.open()
+        viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+        viewModel.state.await { it.category != null }
+        viewModel.askDelete()
+        viewModel.state.await { it.question != null }
+        gate.close()
+        viewModel.confirmDelete()
+        // Budget leaves the screen after the press, before the delete's work has started.
+        snackbars.endUndo()
+        gate.open()
+        eventually { runBlocking { database.categories().find(food.id) }?.name == "" }
+        assertNull(snackbars.current.value)
     }
 
     @Test
@@ -472,6 +491,22 @@ class ViewModelsTest {
     }
 
     @Test
+    fun noLimitShowsAndHidesAsALimitComesToCountInTheDialogsMonthOrStops() {
+        val food = addCategory("Food")
+        val dialog = limitDialog()
+        dialog.open(food, DECEMBER, null, "GEL")
+        // A write elsewhere, as sync makes one, while the dialog is open: a limit from November counts in December.
+        runBlocking { repository.setLimit(food.id, DECEMBER - 1, gel(50_000)) }
+        dialog.state.await { it?.hasLimit == true }
+        // Then no limit from December on.
+        runBlocking { repository.setLimit(food.id, DECEMBER, null) }
+        dialog.state.await { it?.hasLimit == false }
+        dialog.noLimit()
+        assertEquals("No limit does nothing once none counts", false, dialog.state.value?.saving)
+        assertEquals("", dialog.state.value?.amount)
+    }
+
+    @Test
     fun noLimitSetsNoLimitFromTheDialogsMonth() {
         val food = addCategory("Food")
         runBlocking { repository.setLimit(food.id, DECEMBER, gel(50_000)) }
@@ -677,6 +712,20 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aLeaveAfterDeleteWasPressedEndsItsUndo() {
+        val entry = addEntry(gel(1250), note = "Bread")
+        val gate = Gate()
+        val form = form(gate)
+        form.openEdit(EntryRow(entry, null))
+        form.delete()
+        // Budget leaves the screen after the press, before the delete's work has started.
+        snackbars.endUndo()
+        gate.open()
+        eventually { runBlocking { database.entries().find(entry.id) }?.note == "" }
+        assertNull(snackbars.current.value)
+    }
+
+    @Test
     fun addAgainOpensANewFormWithTheEntryAsStoredAndTodaysDate() {
         val food = addCategory("Food")
         val entry = addEntry(gel(1250), food.id, day = LocalDate.of(2026, 12, 2), note = "Bread")
@@ -804,10 +853,10 @@ class ViewModelsTest {
     /**
      * Work of a ViewModel that waits until [open], then runs one task at a
      * time on another thread, as on the main thread. A test swipes a sheet
-     * away before a Save's write has even started. Holding the database's
-     * writer does not wait for sure here: Room finds a connection by the
-     * thread first, and with `Dispatchers.Unconfined` a thread can keep a
-     * connection that another coroutine holds.
+     * away, or leaves the screen, before a write has even started. Holding
+     * the database's writer does not wait for sure here: Room finds a
+     * connection by the thread first, and with `Dispatchers.Unconfined` a
+     * thread can keep a connection that another coroutine holds.
      */
     private class Gate : CoroutineDispatcher() {
         private val after = Dispatchers.Default.limitedParallelism(1)
@@ -823,6 +872,11 @@ class ViewModelsTest {
             isOpen = true
             waiting.forEach { (context, block) -> after.dispatch(context, block) }
             waiting.clear()
+        }
+
+        /** Holds the work from now on until the next [open]. */
+        fun close() = synchronized(this) {
+            isOpen = false
         }
     }
 

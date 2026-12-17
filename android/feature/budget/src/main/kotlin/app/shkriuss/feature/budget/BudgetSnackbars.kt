@@ -114,23 +114,29 @@ class BudgetSnackbars(
         get() = shown.value?.offeredUndo?.ids.orEmpty() + synchronized(ending) { ending.flatMap { it.ids } }
 
     /**
+     * The count of the times Budget left the screen or the destination
+     * changed. A press of an action with **Undo** reads it where the press
+     * arrives, before any of its work, and gives it to [offer].
+     */
+    fun leaveCount(): Long = synchronized(leaveLock) { leaves }
+
+    /**
      * Runs [write], an action with **Undo** such as **Delete category**,
-     * and shows the snackbar it gives, in one turn. Null when it wrote
+     * and shows the snackbar it gives, in one turn. [leavesAtPress] is the
+     * [leaveCount] read where the press arrived. Null when it wrote
      * nothing. A refusal of the database goes to the caller. If Budget
-     * left the screen, or the destination changed, while [write] waited
-     * for its turn or ran, its snackbar would show after the leave: its
+     * left the screen, or the destination changed, between the press and
+     * the end of [write], its snackbar would show after the leave: its
      * Undo ends at once instead.
      */
-    suspend fun offer(write: suspend () -> BudgetMessage?): BudgetMessage? {
-        val leavesBefore = synchronized(leaveLock) { leaves }
-        return turns.withLock { offerInTurn(leavesBefore, write) }
-    }
+    suspend fun offer(leavesAtPress: Long, write: suspend () -> BudgetMessage?): BudgetMessage? =
+        turns.withLock { offerInTurn(leavesAtPress, write) }
 
-    private suspend fun offerInTurn(leavesBefore: Long, write: suspend () -> BudgetMessage?): BudgetMessage? {
+    private suspend fun offerInTurn(leavesAtPress: Long, write: suspend () -> BudgetMessage?): BudgetMessage? {
         val message = write() ?: return null
         synchronized(leaveLock) {
             val undo = message.offeredUndo
-            if (leaves == leavesBefore || undo == null) {
+            if (leaves == leavesAtPress || undo == null) {
                 show(message)
             } else {
                 startEnding(undo)

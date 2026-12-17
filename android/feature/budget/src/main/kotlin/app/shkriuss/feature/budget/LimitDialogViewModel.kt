@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** The limit dialog, "Limit for Food" (docs/apps/budget/spec.md, "The limit dialog"). */
@@ -25,7 +26,7 @@ data class LimitDialog(
     val amount: String,
     /** The currency. A tap opens the currency dialog. */
     val currency: String,
-    /** True while a limit counts in [month]: **No limit** shows. */
+    /** True while a limit counts in [month]: **No limit** shows. It follows the database, also what sync brings, but not while a write runs. */
     val hasLimit: Boolean,
     /** After a Save with a wrong amount: the words under the field, in [currency]. */
     val amountProblem: AmountProblem? = null,
@@ -43,7 +44,9 @@ data class LimitDialog(
  * midnight on the 1st, they write nothing, the dialog closes, and the
  * snackbar says so. A write the database refuses keeps the dialog open
  * and says so under the field. The dialog closes if its category is
- * deleted elsewhere while it is open.
+ * deleted elsewhere while it is open, and **No limit** shows or hides as
+ * a limit comes to count in its month or stops counting, also one that
+ * sync brings or takes away.
  *
  * [marks] are the phone's decimal marks, read at each use, so they follow
  * the phone's format. Every change runs in [work] on top of the
@@ -58,6 +61,9 @@ class LimitDialogViewModel(
 ) : ViewModel() {
     private val dialog = MutableStateFlow<LimitDialog?>(null)
 
+    /** Whether a limit counts in the open dialog's month, as the database last said. */
+    private val counting = MutableStateFlow<Counting?>(null)
+
     /** The dialog, while it is open. */
     val state: StateFlow<LimitDialog?> = dialog.asStateFlow()
 
@@ -66,6 +72,18 @@ class LimitDialogViewModel(
         viewModelScope.launch(work) {
             dialog.map { it?.category?.id }.distinctUntilChanged().collectLatest { id ->
                 if (id != null) repository.category(id).ignoreReadFailure().filter { it == null }.collect { closeIfOpenOn(id) }
+            }
+        }
+        // **No limit** follows the limit that counts in the dialog's month. A read that fails changes nothing.
+        viewModelScope.launch(work) {
+            dialog.map { open -> open?.let { it.category.id to it.month } }.distinctUntilChanged().collectLatest { opened ->
+                if (opened == null) return@collectLatest
+                val (id, month) = opened
+                repository.limitIn(id, month).ignoreReadFailure().collect { limit ->
+                    val now = Counting(id, month, hasLimit = limit != null)
+                    counting.value = now
+                    dialog.update { it?.following(now) }
+                }
             }
         }
     }
@@ -144,7 +162,7 @@ class LimitDialogViewModel(
                 repository.setLimit(open.category.id, open.month, money)
                 null
             } catch (_: SQLException) {
-                writing.copy(saveFailed = true, saving = false)
+                writing.copy(saveFailed = true, saving = false).following(counting.value)
             }
             dialog.compareAndSet(writing, after)
         }
@@ -158,6 +176,17 @@ class LimitDialogViewModel(
 
     private fun problemOf(text: String, currency: String): AmountProblem? =
         (AmountText.read(text, currency, marks()) as? TypedAmount.Refused)?.problem
+
+    /**
+     * This dialog with **No limit** as [now] says, if [now] was read for
+     * its category and month. While a write runs, it stays as it is, so
+     * the write's end finds it.
+     */
+    private fun LimitDialog.following(now: Counting?): LimitDialog =
+        if (now != null && !saving && category.id == now.categoryId && month == now.month) copy(hasLimit = now.hasLimit) else this
+
+    /** Whether a limit counts in [month] for the category [categoryId]. */
+    private data class Counting(val categoryId: String, val month: Int, val hasLimit: Boolean)
 
     /** Changes the open dialog by [edit]. While a write runs, it takes no change. */
     private fun change(edit: (LimitDialog) -> LimitDialog) {

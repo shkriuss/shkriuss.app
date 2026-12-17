@@ -175,6 +175,17 @@ class BudgetRepository(
     fun category(id: String): Flow<Category?> =
         database.invalidationTracker.createFlow(CategoryEntity.TABLE).map { findCategory(id) }
 
+    /**
+     * The limit of the category [categoryId] that counts in [month], read
+     * again after each write of a limit: null while none counts, or the
+     * one that counts is "no limit". The limit dialog follows it for **No
+     * limit**.
+     */
+    fun limitIn(categoryId: String, month: Int): Flow<Money?> =
+        database.invalidationTracker.createFlow(MonthLimitEntity.TABLE).map {
+            BudgetRules.limitThatCounts(limits.liveOf(categoryId).map(::limitOf), month)?.money
+        }
+
     /** The entry with [id], or null if there is none or it is deleted. */
     suspend fun findEntry(id: String): Entry? = entries.find(id)?.takeUnless { it.record.isDeleted }?.let(::entryOf)
 
@@ -425,16 +436,23 @@ class BudgetRepository(
      * Wipes every deleted record that is not wiped yet, but those of an
      * Undo that is still open, [openUndo], in one transaction, then
      * checkpoints the write-ahead file (spec, "Deleting and the wipe",
-     * point 4). It runs at every start, before a backup lists its records
-     * and after a restore, so a stop before a wipe is mended. If it wrote,
-     * the Sync app is poked. Returns false if the checkpoint could not
-     * finish now.
+     * points 4 and 5). It runs at every start, before a backup lists its
+     * records and after a restore, so a stop before a wipe or its
+     * checkpoint is mended. If it wrote, the Sync app is poked. Returns
+     * false if the checkpoint could not finish now. If the database
+     * refuses the wipe, it still checkpoints, then throws the refusal.
      */
     suspend fun sweep(openUndo: Set<String> = emptySet()): Boolean = withContext(NonCancellable) {
-        val wiped = database.withWriteTransaction<Int> {
-            categories.deletedNotWipedIds().filter { it !in openUndo }.count { categoryWriter.wipe(it, BudgetRules::wiped) != null } +
-                entries.deletedNotWipedIds().filter { it !in openUndo }.count { entryWriter.wipe(it, BudgetRules::wiped) != null } +
-                limits.deletedNotWipedIds().filter { it !in openUndo }.count { limitWriter.wipe(it, BudgetRules::wiped) != null }
+        val wiped = try {
+            database.withWriteTransaction<Int> {
+                categories.deletedNotWipedIds().filter { it !in openUndo }.count { categoryWriter.wipe(it, BudgetRules::wiped) != null } +
+                    entries.deletedNotWipedIds().filter { it !in openUndo }.count { entryWriter.wipe(it, BudgetRules::wiped) != null } +
+                    limits.deletedNotWipedIds().filter { it !in openUndo }.count { limitWriter.wipe(it, BudgetRules::wiped) != null }
+            }
+        } catch (refused: SQLException) {
+            // The content of an earlier wipe may still be in the write-ahead file.
+            checkpointOrRetry()
+            throw refused
         }
         if (wiped > 0) changed()
         checkpointOrRetry()

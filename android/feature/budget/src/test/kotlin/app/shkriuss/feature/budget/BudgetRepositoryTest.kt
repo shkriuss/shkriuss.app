@@ -66,6 +66,16 @@ class BudgetRepositoryTest {
     }
 
     @Test
+    fun aDeletedCategoryDoesNotCountAndUndoBringsItBackPast100() = runBlocking {
+        val first = checkNotNull(repository.addCategory("Category 0", Kind.SPENDING))
+        repeat(99) { checkNotNull(repository.addCategory("Category ${it + 1}", Kind.SPENDING)) }
+        val deleted = checkNotNull(repository.deleteCategory(first.id))
+        assertNotNull("The deleted category does not count", repository.addCategory("One more", Kind.SPENDING))
+        assertTrue(repository.undo(deleted))
+        assertEquals(101, database.categories().liveCount())
+    }
+
+    @Test
     fun renameWritesOnlyAChangeAndNothingForAGoneCategory() = runBlocking {
         val food = checkNotNull(repository.addCategory("Food", Kind.SPENDING))
         assertEquals(Written.WRITTEN, repository.renameCategory(food.id, "Groceries"))
@@ -108,6 +118,16 @@ class BudgetRepositoryTest {
         assertEquals(100_000, database.entries().liveCount())
         assertNull(repository.addEntry(NewEntry(Kind.SPENDING, gel(100), NO_CATEGORY, DEC_16, "")))
         assertEquals(100_000, database.entries().liveCount())
+    }
+
+    @Test
+    fun aDeletedEntryDoesNotCountAndUndoBringsItBackPast100000() = runBlocking {
+        database.keep100000Entries()
+        val kept = database.entries().every().first().record.id
+        val deleted = checkNotNull(repository.deleteEntry(kept))
+        assertNotNull("The deleted entry does not count", repository.addEntry(NewEntry(Kind.SPENDING, gel(100), NO_CATEGORY, DEC_16, "")))
+        assertTrue(repository.undo(deleted))
+        assertEquals(100_001, database.entries().liveCount())
     }
 
     @Test
@@ -355,6 +375,24 @@ class BudgetRepositoryTest {
     }
 
     @Test
+    fun aSweepTheDatabaseRefusesStillCheckpoints() = runBlocking {
+        val bread = checkNotNull(repository.addEntry(NewEntry(Kind.SPENDING, gel(1250), NO_CATEGORY, DEC_16, "Bread")))
+        repository.deleteEntry(bread.id)
+        database.refuseWritesTo("entry")
+        val checkpointsBefore = checkpoints
+        val pokesBefore = pokes
+        try {
+            repository.sweep()
+            fail("The sweep was refused")
+        } catch (_: SQLException) {
+        }
+        // A wipe whose checkpoint was not made before Budget stopped is mended here (spec, "Deleting and the wipe", point 5).
+        assertEquals(checkpointsBefore + 1, checkpoints)
+        assertEquals("Bread", database.entries().find(bread.id)?.note)
+        assertEquals("Nothing was written: no poke", pokesBefore, pokes)
+    }
+
+    @Test
     fun aCheckpointThatCannotFinishIsTriedAgainLater() = runBlocking {
         var tries = 0
         val waits = mutableListOf<Long>()
@@ -370,6 +408,30 @@ class BudgetRepositoryTest {
         // The retries run in this scope, after a pause each.
         while (tries < 3) yield()
         assertEquals(listOf(1_000L, 5_000L), waits)
+    }
+
+    // Pokes.
+
+    @Test
+    fun eachWriteThatWritesPokesTheSyncAppOnce() = runBlocking {
+        suspend fun pokesOf(write: suspend () -> Unit): Int {
+            val before = pokes
+            write()
+            return pokes - before
+        }
+        lateinit var food: Category
+        lateinit var bread: Entry
+        lateinit var deleted: Undo
+        assertEquals("New category", 1, pokesOf { food = checkNotNull(repository.addCategory("Food", Kind.SPENDING)) })
+        assertEquals("Rename", 1, pokesOf { repository.renameCategory(food.id, "Groceries") })
+        assertEquals("A save of a new entry", 1, pokesOf { bread = checkNotNull(repository.addEntry(NewEntry(Kind.SPENDING, gel(1250), food.id, DEC_16, "Bread"))) })
+        assertEquals("A save of a change", 1, pokesOf { repository.changeEntry(bread.id, EntryEdit(note = "Bread and milk")) })
+        assertEquals("A limit", 1, pokesOf { repository.setLimit(food.id, DECEMBER, gel(50_000)) })
+        assertEquals("The currency", 1, pokesOf { repository.setCurrency("USD") })
+        assertEquals("Delete", 1, pokesOf { deleted = checkNotNull(repository.deleteEntry(bread.id)) })
+        assertEquals("Undo", 1, pokesOf { repository.undo(deleted) })
+        assertEquals("Delete category", 1, pokesOf { deleted = checkNotNull(repository.deleteCategory(food.id)) })
+        assertEquals("The wipe", 1, pokesOf { repository.wipe(deleted) })
     }
 
     // A write fails.

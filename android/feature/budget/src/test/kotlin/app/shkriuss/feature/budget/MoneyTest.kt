@@ -21,8 +21,9 @@ class MoneyTest {
 
     @Test
     fun theTableHoldsEachCurrentCurrencyOnceWithItsDecimalPlaces() {
-        assertEquals(155, ISO_4217.split(' ').size)
-        assertEquals(ISO_4217, Currencies.codes.joinToString(" ") { "$it:${Currencies.placesOf(it)}" })
+        assertEquals(155, DATA_VERSION_1.split(' ').size)
+        // A new code raises the data version ("Money", point 4), with a table of its own here.
+        assertEquals(TABLES.getValue(BudgetBackupContent.DATA_VERSION), Currencies.codes.joinToString(" ") { "$it:${Currencies.placesOf(it)}" })
     }
 
     @Test
@@ -90,6 +91,12 @@ class MoneyTest {
         val german = DecimalMarks(decimal = ',', grouping = '.')
         assertEquals(TypedAmount.Refused(AmountProblem.NOT_DIGITS), AmountText.read("1.250", "GEL", german))
         assertEquals(TypedAmount.Amount(1250), AmountText.read("12,5", "GEL", german))
+    }
+
+    @Test
+    fun theMarksAreThoseOfThePhonesLanguage() {
+        assertEquals(DecimalMarks(decimal = '.', grouping = ','), DecimalMarks.of(Locale.US))
+        assertEquals(DecimalMarks(decimal = ',', grouping = '.'), DecimalMarks.of(Locale.GERMANY))
     }
 
     @Test
@@ -207,12 +214,14 @@ class MoneyTest {
         val PAST_64_BITS: BigInteger = BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE)
 
         /**
-         * Each code of ISO 4217's list of current currencies with its
-         * decimal places, from A to Z, less the codes that the spec leaves
-         * out ("Money", point 2). A code's decimal places never change once
-         * Budget ships it (point 4), so only a new code changes this list.
+         * The table of data version 1: each code of ISO 4217's list of
+         * current currencies with its decimal places, from A to Z, less
+         * the codes that the spec leaves out ("Money", point 2). It never
+         * changes. A code's decimal places never change once Budget ships
+         * it, and a new code comes with a new data version (point 4) and a
+         * table of its own in [TABLES].
          */
-        const val ISO_4217 =
+        const val DATA_VERSION_1 =
             "AED:2 AFN:2 ALL:2 AMD:2 AOA:2 ARS:2 AUD:2 AWG:2 AZN:2 BAM:2 BBD:2 " +
             "BDT:2 BHD:3 BIF:0 BMD:2 BND:2 BOB:2 BRL:2 BSD:2 BTN:2 BWP:2 BYN:2 " +
             "BZD:2 CAD:2 CDF:2 CHF:2 CLP:0 CNY:2 COP:2 CRC:2 CUP:2 CVE:2 CZK:2 " +
@@ -228,5 +237,8 @@ class MoneyTest {
             "TRY:2 TTD:2 TWD:2 TZS:2 UAH:2 UGX:0 USD:2 UYU:2 UZS:2 VED:2 VES:2 " +
             "VND:0 VUV:0 WST:2 XAF:0 XCD:2 XCG:2 XOF:0 XPF:0 YER:2 ZAR:2 ZMW:2 " +
             "ZWG:2"
+
+        /** The table of currencies of each data version, as it shipped. */
+        val TABLES: Map<Int, String> = mapOf(1 to DATA_VERSION_1)
     }
 }

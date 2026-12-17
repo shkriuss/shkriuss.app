@@ -299,9 +299,11 @@ class EntryFormViewModel(
         if (open.saving) return
         val id = open.entryId ?: return
         form.value = null
+        // Read where the press arrives: a leave while the delete waits for other work ends its Undo.
+        val pressed = snackbars.leaveCount()
         viewModelScope.launch(work) {
             try {
-                snackbars.offer { repository.deleteEntry(id)?.let(BudgetMessage::EntryDeleted) }
+                snackbars.offer(pressed) { repository.deleteEntry(id)?.let(BudgetMessage::EntryDeleted) }
             } catch (_: SQLException) {
                 snackbars.show(BudgetMessage.CouldNotChange)
             }
