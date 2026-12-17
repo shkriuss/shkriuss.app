@@ -6,6 +6,8 @@ import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.security.AppLockWatcher
 import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.CourierAnswers
+import app.shkriuss.core.sync.CourierHost
 import app.shkriuss.feature.budget.BudgetHost
 import app.shkriuss.feature.budget.BudgetServices
 import app.shkriuss.feature.budget.data.BudgetDatabase
@@ -19,8 +21,10 @@ import app.shkriuss.feature.budget.data.BudgetDatabase
  * [crypto], and [onCreate] starts it (docs/architecture/backup-format.md,
  * "Staging"). When it starts, Budget sweeps: it wipes what is still
  * deleted (docs/apps/budget/spec.md, "Deleting and the wipe", point 4).
+ * The courier provider of `core/sync-client` reaches Budget's answers to
+ * the Sync app through [courier].
  */
-class BudgetApp : Application(), SecurityHost, BudgetHost {
+class BudgetApp : Application(), SecurityHost, BudgetHost, CourierHost {
     override val crypto: ShkCrypto by lazy { ShkCrypto.create(this, BudgetServices.APP_NAME).also { it.start() } }
 
     // Budget shows no notifications: there is no text the app lock must hide, and its screen offers no choice about it.
@@ -29,6 +33,8 @@ class BudgetApp : Application(), SecurityHost, BudgetHost {
     override val budget: BudgetServices by lazy {
         BudgetServices(this, BudgetDatabase.open(this), Clock.System, IdSource.RandomUuid, crypto)
     }
+
+    override val courier: CourierAnswers get() = budget.courier
 
     override fun onCreate() {
         super.onCreate()

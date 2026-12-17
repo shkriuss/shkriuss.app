@@ -25,7 +25,7 @@ Not released yet.
 - **New category**, the limit of a category from this month on, and the
   currency dialog, with a search and the currencies in use first.
 - Settings: the currency that new entries and limits start in,
-  **Backup**, **Security**, **About** with the version, and
+  **Backup**, **Sync**, **Security**, **About** with the version, and
   **Licences**.
 - **Make a backup** writes one encrypted file to the place you pick,
   and then reads it again to check it. **Restore a backup** checks the
@@ -35,8 +35,8 @@ Not released yet.
   in their wiped form. Before a backup, Budget wipes what is still
   deleted, and makes no backup if it cannot.
 - **Recovery key** and **App lock**, as in the other apps. A backup, a
-  restore or the app lock asks you to set up the recovery key first, if
-  it is not set up yet.
+  restore, the app lock or turning on sync asks you to set up the
+  recovery key first, if it is not set up yet.
 - **Licences** lists the open-source parts that ship in Budget, each
   with its licence.
 - TalkBack reads each card, row and entry as one item, with amounts in
@@ -67,5 +67,13 @@ Not released yet.
 - No other app can reach any part of Budget but its screen, the two
   parts of the handover between apps and the courier provider of sync.
   The handover gives an app of the suite its keys only when you allow
-  it in Budget, and the courier provider answers nothing until Budget
-  syncs.
+  it in Budget, and the courier provider answers only the Sync app.
+- Sync with your own server, through the Sync app, off at first. Turn
+  it on under **Sync** in Settings. Categories, entries, monthly limits
+  and the settings currency sync, each locked with your recovery key.
+  A deleted entry or category goes only once its **Undo** has ended
+  and it is wiped, so the deletion holds no amount, name or note.
+  While sync is on, each write of Budget, a wipe and a restore ask the
+  Sync app to run. The line under the switch says where sync stands,
+  and **Open Sync** opens the Sync app.
+- The user guide, [budget.md](../../../docs/user/budget.md).

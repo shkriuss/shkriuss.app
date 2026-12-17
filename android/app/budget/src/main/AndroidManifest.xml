@@ -50,8 +50,7 @@
             that module's manifest. Two of them are exported, for the handover
             between apps: the handover screen and the status provider (ADR
             0041). The courier provider of core/sync-client comes from that
-            module's manifest, exported. It answers only the Sync app, and
-            nothing at all while the app class is no CourierHost.
+            module's manifest, exported, and answers only the Sync app.
             BudgetManifestTest checks that these four are the only exported
             parts.
         -->

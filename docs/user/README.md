@@ -31,6 +31,12 @@ One guide per app:
   problems of 1.0.0. On the hub website at `/sync/`. The server itself
   is in the [self-hosting guide](../self-hosting/guide.md), on the hub
   website at `/self-hosting/`.
+- [Budget](budget.md): keep what you spend and what you receive, each
+  in a category and in its own currency, and see each month against
+  the limits you plan. Month, a category, Entries, the entry form,
+  categories, limits, currencies, Settings, backup and restore, sync,
+  the two permissions, and the known problems. Budget is not released
+  yet, so the hub website does not show this guide.
 
 Pages:
 

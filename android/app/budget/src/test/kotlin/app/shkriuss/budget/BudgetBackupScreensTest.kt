@@ -21,6 +21,7 @@ import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.feature.budget.R
 import app.shkriuss.feature.budget.data.EntryEntity
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -238,6 +239,9 @@ class BudgetBackupScreensTest {
             newEntry(1_250, food, note = "Lunch")
             newEntry(150, note = "Bus")
         }
+        // Sync is on: a restore pokes the Sync app, which sends the restored records. Turning it on pokes once.
+        runBlocking { testApp.test.services.sync.setOn(true) }
+        val pokes = testApp.test.syncApp.pokes
         openSettings()
 
         compose.tap(R.string.budget_restore_backup)
@@ -259,6 +263,7 @@ class BudgetBackupScreensTest {
         assertNotShown(words(R.string.budget_restored_title))
         assertEquals(listOf("Bus", "Lunch"), notes())
         assertEquals(listOf("Food"), storedCategories().map { it.name })
+        compose.waitUntil(5_000) { pokes.get() == 2 }
         // Month shows them at once: it reads the database through a flow.
         compose.tap(R.string.budget_month)
         compose.waitFor(rowMatcher("Food, "))

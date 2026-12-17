@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -31,14 +32,20 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.sync.R as SyncR
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.feature.budget.CategoryLine
 import app.shkriuss.feature.budget.CurrencyCard
 import app.shkriuss.feature.budget.Kind
 import app.shkriuss.feature.budget.Money
 import app.shkriuss.feature.budget.Months
 import app.shkriuss.feature.budget.NO_CATEGORY
+import app.shkriuss.feature.budget.NewEntry
 import app.shkriuss.feature.budget.Progress
 import app.shkriuss.feature.budget.R
 import app.shkriuss.feature.budget.ui.BudgetFormat
@@ -47,6 +54,7 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneOffset
 import java.util.Locale
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,6 +64,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import app.shkriuss.core.design.R as DesignR
@@ -717,6 +726,61 @@ class BudgetScreensTest {
         compose.waitFor(hasError(words(R.string.budget_category_not_saved)))
         compose.onNode(hasText("Food") and IS_EDITABLE).assertExists()
         assertTrue(storedCategories().isEmpty())
+    }
+
+    // Sync.
+
+    @Test
+    fun theSwitchTurnsSyncOnAndThenEachWriteOfBudgetPokesTheSyncApp() {
+        val sync = testApp.test.syncApp
+        sync.passes = true
+        sync.answer = SyncAppAnswer.Answered(SyncAppState(true, 0, SyncStop.NONE, 0, filesWaitForUnmetered = false))
+        start()
+        destination(R.string.budget_settings)
+        compose.waitForSettings()
+        compose.tap(SyncR.string.appsync_switch)
+        // The settings record of the set-up waits to be sent.
+        compose.waitForText(words(SyncR.string.appsync_has_changes))
+        assertTrue(runBlocking { testApp.test.services.sync.now()!!.isOn })
+        assertEquals("turning on pokes", 1, sync.pokes.get())
+
+        val food = seed { checkNotNull(addCategory("Food", Kind.SPENDING)) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 2 }
+        val lunch = seed { checkNotNull(addEntry(NewEntry(Kind.SPENDING, Money(1_250, "GEL"), food.id, TODAY, "Lunch"))) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 3 }
+        seed { setLimit(food.id, DECEMBER, Money(50_000, "GEL")) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 4 }
+        seed { setCurrency("USD") }
+        compose.waitUntil(5_000) { sync.pokes.get() == 5 }
+        val undo = seed { checkNotNull(deleteEntry(lunch.id)) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 6 }
+        // The wipe lets the deletion go.
+        seed { wipe(undo) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 7 }
+
+        // The switch turns it off again. That a write then pokes nothing is checked without timing in DataAppSyncTest of core/sync-client.
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitUntil(5_000) { runBlocking { testApp.test.services.sync.now(withLine = false)?.isOn == false } }
+    }
+
+    @Test
+    fun openSyncShowsOnlyWhileTheSyncAppPasses() {
+        start()
+        destination(R.string.budget_settings)
+        compose.waitForSettings()
+        compose.onAllNodes(hasText(words(SyncR.string.appsync_open_sync))).assertCountEquals(0)
+
+        testApp.test.syncApp.passes = true
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.tap(SyncR.string.appsync_open_sync)
+        // The Sync app is checked again off the main thread before it opens.
+        compose.waitUntil(5_000) {
+            var opened: android.content.Intent? = null
+            scenario.onActivity { opened = shadowOf(it).peekNextStartedActivity() }
+            opened != null
+        }
+        scenario.onActivity { assertEquals("open.sync", shadowOf(it).nextStartedActivity.action) }
     }
 
     @Test
