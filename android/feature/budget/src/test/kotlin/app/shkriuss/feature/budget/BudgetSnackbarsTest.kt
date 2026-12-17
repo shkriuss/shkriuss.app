@@ -42,7 +42,7 @@ class BudgetSnackbarsTest {
         runBlocking { checkNotNull(repository.addEntry(NewEntry(Kind.SPENDING, gel(1250), NO_CATEGORY, DEC_16, note))) }
 
     private fun deleteWithUndo(entry: Entry): BudgetMessage =
-        checkNotNull(runBlocking { snackbars.offer { repository.deleteEntry(entry.id)?.let(BudgetMessage::EntryDeleted) } })
+        checkNotNull(runBlocking { snackbars.offer(snackbars.leaveCount()) { repository.deleteEntry(entry.id)?.let(BudgetMessage::EntryDeleted) } })
 
     private fun noteOf(entry: Entry): String? = runBlocking { database.entries().find(entry.id)?.note }
 
@@ -134,7 +134,8 @@ class BudgetSnackbarsTest {
         val second = runBlocking {
             val release = CompletableDeferred<Unit>()
             // The delete of Milk holds the turn while it writes, and then shows its own snackbar.
-            val delete = async { snackbars.offer { release.await().let { repository.deleteEntry(milk.id)?.let(BudgetMessage::EntryDeleted) } } }
+            val pressed = snackbars.leaveCount()
+            val delete = async { snackbars.offer(pressed) { release.await().let { repository.deleteEntry(milk.id)?.let(BudgetMessage::EntryDeleted) } } }
             yield()
             snackbars.undo(first)
             release.complete(Unit)
@@ -232,7 +233,8 @@ class BudgetSnackbarsTest {
             val release = CompletableDeferred<Unit>()
             // Another action, such as the sweep of a start, holds the turn.
             val held = launch { snackbars.inTurn { release.await() } }
-            val delete = async { snackbars.offer { repository.deleteEntry(bread.id)?.let(BudgetMessage::EntryDeleted) } }
+            val pressed = snackbars.leaveCount()
+            val delete = async { snackbars.offer(pressed) { repository.deleteEntry(bread.id)?.let(BudgetMessage::EntryDeleted) } }
             yield()
             // Budget leaves the screen while the delete waits.
             snackbars.endUndo()
@@ -248,7 +250,7 @@ class BudgetSnackbarsTest {
     fun anUndoThatEndsWhileItsActionWritesIsWipedAtOnce() {
         val bread = addEntry("Bread")
         val shown = runBlocking {
-            snackbars.offer {
+            snackbars.offer(snackbars.leaveCount()) {
                 // Budget left the screen while the delete wrote.
                 snackbars.endUndo()
                 repository.deleteEntry(bread.id)?.let(BudgetMessage::EntryDeleted)

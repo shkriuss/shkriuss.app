@@ -75,8 +75,9 @@ new month by itself. A month you chose stays.
 A part with no row is left out, heading and all. **No category** holds
 the entries that are in no category.
 
-Tap a row to open the category. On a phone it opens in place of Month.
-On a tablet held sideways it opens beside Month.
+Tap a row to open the category. On a narrow screen it opens in place of
+Month. On a wide screen, such as a tablet held sideways, it opens beside
+Month.
 
 The menu at the top of Month has **New category**.
 
@@ -84,7 +85,7 @@ The menu at the top of Month has **New category**.
 
 An open category shows the same line and bar as its row on Month, and
 its entries of the month, the latest day first. A row has the date,
-such as "Wed, 16 Dec", the note under it and the amount at the end.
+such as "Wed 16 Dec", the note under it and the amount at the end.
 
 A spending category also has the row **Limit**
 ([Limits](#limits)).
@@ -528,6 +529,13 @@ Other:
 16. Two dialogs have no screenshot test, because a test cannot reach
     them: "No backup was made" and the answer "No keys" of a restore.
     Their words were not checked at a large font size.
+17. TalkBack reads the code of a currency, not its name, in the words
+    under the amount field, such as "GEL has 2 decimal places."
+18. If sync brings or takes away this month's limit while the limit
+    dialog is open, the dialog shows or hides **No limit** only when
+    you open it again.
+19. If you change the phone's language or number format while a form
+    holds an amount, Budget may not take that amount. Type it again.
 
 Not in this version:
 

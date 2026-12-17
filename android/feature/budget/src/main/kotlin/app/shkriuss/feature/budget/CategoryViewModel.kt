@@ -217,9 +217,11 @@ class CategoryViewModel(
     fun confirmDelete() {
         val asked = question.value ?: return
         question.value = null
+        // Read where the press arrives: a leave while the delete waits for other work ends its Undo.
+        val pressed = snackbars.leaveCount()
         viewModelScope.launch(work) {
             try {
-                snackbars.offer { repository.deleteCategory(asked.category.id)?.let(BudgetMessage::CategoryDeleted) }
+                snackbars.offer(pressed) { repository.deleteCategory(asked.category.id)?.let(BudgetMessage::CategoryDeleted) }
                 closeIfOpen(CategoryKey(asked.category.id, asked.category.kind))
             } catch (_: SQLException) {
                 snackbars.show(BudgetMessage.CouldNotChange)

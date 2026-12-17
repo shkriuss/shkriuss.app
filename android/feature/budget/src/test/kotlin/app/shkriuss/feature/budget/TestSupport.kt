@@ -96,14 +96,19 @@ internal fun BudgetDatabase.acceptWritesTo(table: String) = runBlocking {
 /**
  * Fills the table with 100,000 entries that are not deleted, the most
  * Budget keeps, in one statement: adding them one by one would take
- * minutes.
+ * minutes. They take the next 100,000 change numbers, so a later write
+ * gets one of its own.
  */
 internal fun BudgetDatabase.keep100000Entries() = runBlocking {
     useWriterConnection { connection ->
         connection.executeSQL(
             "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 100000) " +
                 "INSERT INTO entry (changeNumber, kind, amountMinor, currency, categoryId, day, note, id, createdAt, updatedAt, deletedAt) " +
-                "SELECT x, 0, 100, 'GEL', '', 20803, '', printf('00000000-0000-4000-8000-%012x', x + 1000), 1, 1, NULL FROM n",
+                "SELECT (SELECT IFNULL(MAX(lastNumber), 0) FROM change_counter) + x, 0, 100, 'GEL', '', 20803, '', " +
+                "printf('00000000-0000-4000-8000-%012x', x + 1000), 1, 1, NULL FROM n",
+        )
+        connection.executeSQL(
+            "INSERT INTO change_counter (id, lastNumber) VALUES (1, 100000) ON CONFLICT (id) DO UPDATE SET lastNumber = lastNumber + 100000",
         )
     }
 }

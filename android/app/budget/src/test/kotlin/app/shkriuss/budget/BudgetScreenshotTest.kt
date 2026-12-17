@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.lifecycle.ViewModelProvider
@@ -29,7 +30,11 @@ import app.shkriuss.feature.budget.Kind
 import app.shkriuss.feature.budget.Money
 import app.shkriuss.feature.budget.Months
 import app.shkriuss.feature.budget.R
+import app.shkriuss.feature.budget.data.CategoryEntity
 import app.shkriuss.feature.budget.data.EntryEntity
+import app.shkriuss.feature.budget.data.MonthLimitEntity
+import app.shkriuss.feature.budget.data.SettingsEntity
+import app.shkriuss.feature.budget.ui.BudgetFormat
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
@@ -37,6 +42,7 @@ import java.io.FileNotFoundException
 import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneOffset
+import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
@@ -56,7 +62,9 @@ import app.shkriuss.core.security.R as SecurityR
 
 /**
  * Screenshots of every screen, sheet, dialog and menu of Budget
- * (docs/apps/budget/spec.md, "Screens"), in the four standard
+ * (docs/apps/budget/spec.md, "Screens"), also as they show when the
+ * database cannot be read or refuses a write, a count is full or a month
+ * has ended, and the snackbars of those, in the four standard
  * configurations: phone light at font scale 1.0, phone dark at 2.0,
  * tablet light at 2.0 and tablet dark at 1.0. Each starts the real
  * activity with the app lock off, on a database written as the user
@@ -188,6 +196,19 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("CategoryPastMonth", config, LIST.takeIf { config.device == ScreenshotConfig.Device.Phone })
     }
 
+    /** An open category when the database cannot be read: "Could not open your budget." in its pane. */
+    @Test
+    fun aCategoryWhenTheDatabaseCannotBeRead() {
+        seedMonth()
+        start(ready = "Food")
+        compose.tap(rowMatcher("Food, "))
+        compose.waitForText("Groceries")
+        refuseReadsOf(EntryEntity.TABLE)
+        compose.waitForGone(hasText("Groceries"))
+        compose.waitForText(words(R.string.budget_could_not_open))
+        compose.captureWholeScreen("CategoryCouldNotOpen", config)
+    }
+
     /** The menu of a category, with **Rename** and **Delete category**. */
     @Test
     fun theMenuOfACategory() {
@@ -213,12 +234,29 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
     /** "Limit for Food", with the limit that counts, and **No limit**. */
     @Test
     fun theLimitDialog() {
-        seedMonth()
-        start(ready = "Food")
-        compose.tap(rowMatcher("Food, "))
-        compose.tap(rowMatcher("${words(R.string.budget_limit)}, "))
-        compose.waitForText(words(R.string.budget_limit_for, "Food"))
+        openTheLimitOfFood()
         captureWindows("LimitDialog")
+    }
+
+    /** The limit dialog with an amount past the largest: "An amount is at most 9,999,999,999.99 GEL." under it. */
+    @Test
+    fun theLimitDialogWithAnAmountTooLarge() {
+        openTheLimitOfFood()
+        compose.onNode(field(words(R.string.budget_amount))).performTextReplacement("10000000000")
+        compose.tap(R.string.budget_save)
+        compose.waitFor(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
+        captureWindows("LimitAmountTooLarge")
+    }
+
+    /** A limit the database refuses: "Could not save the limit. Try again." under the amount, and the dialog stays. */
+    @Test
+    fun theLimitDialogWhenTheDatabaseRefuses() {
+        openTheLimitOfFood()
+        compose.onNode(field(words(R.string.budget_amount))).performTextReplacement("600")
+        refuseWritesTo(MonthLimitEntity.TABLE)
+        compose.tap(R.string.budget_save)
+        compose.waitFor(hasError(words(R.string.budget_limit_not_saved)))
+        captureWindows("LimitNotSaved")
     }
 
     // Entries.
@@ -239,6 +277,19 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.budget_entries)
         compose.waitForText(words(R.string.budget_no_entries, "December 2026"))
         compose.captureWholeScreen("EntriesEmpty", config)
+    }
+
+    /** Entries when the database cannot be read: "Could not open your budget." under the month. */
+    @Test
+    fun entriesWhenTheDatabaseCannotBeRead() {
+        seedMonth()
+        start(ready = "Food")
+        compose.tap(R.string.budget_entries)
+        compose.waitForText("Groceries")
+        refuseReadsOf(EntryEntity.TABLE)
+        compose.waitForGone(hasText("Groceries"))
+        compose.waitForText(words(R.string.budget_could_not_open))
+        compose.captureWholeScreen("EntriesCouldNotOpen", config)
     }
 
     // The entry form.
@@ -295,6 +346,46 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeWindows("FormErrors", config, FORM)
     }
 
+    /** A save the database refuses: "Could not save the entry. Try again." above the buttons, and the form stays with what was typed. */
+    @Test
+    fun theFormWhenTheDatabaseRefuses() {
+        seed { setCurrency("GEL") }
+        start()
+        refuseWritesTo(EntryEntity.TABLE)
+        compose.tap(R.string.budget_add_entry)
+        compose.onNode(field(words(R.string.budget_amount))).performTextInput("12.50")
+        compose.onNode(field(words(R.string.budget_note))).performTextInput("Bread")
+        compose.tap(R.string.budget_save)
+        compose.waitForText(words(R.string.budget_entry_not_saved))
+        compose.captureWholeWindows("FormNotSaved", config, FORM)
+    }
+
+    /** A new entry while 100,000 are kept: the words above the buttons, and the form stays with what was typed. */
+    @Test
+    fun theFormWhen100000EntriesAreKept() {
+        seed { setCurrency("GEL") }
+        keep100000Entries()
+        start()
+        compose.tap(R.string.budget_add_entry)
+        compose.onNode(field(words(R.string.budget_amount))).performTextInput("12.50")
+        compose.tap(R.string.budget_save)
+        compose.waitForText("Budget keeps 100,000 entries. Delete some to add more.")
+        compose.captureWholeWindows("FormEntriesLimit", config, FORM)
+    }
+
+    /** The form while the database cannot be read: "Could not open your budget.", with Cancel. */
+    @Test
+    fun theFormWhenTheDatabaseCannotBeRead() {
+        seed { setCurrency("GEL") }
+        start()
+        compose.tap(R.string.budget_add_entry)
+        compose.waitFor(field(words(R.string.budget_amount)))
+        refuseReadsOf(SettingsEntity.TABLE)
+        compose.waitForGone(field(words(R.string.budget_amount)))
+        compose.waitForText(words(R.string.budget_could_not_open))
+        captureWindows("FormCouldNotOpen")
+    }
+
     /** The dialog of the field Category: No category and each spending category, with **New category**. */
     @Test
     fun theCategoryDialogOfTheForm() {
@@ -332,6 +423,36 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.budget_new_category)
         compose.waitFor(field(words(R.string.budget_name)))
         captureWindows("NewCategory")
+    }
+
+    /** A new category the database refuses: "Could not save the category. Try again." under the name. */
+    @Test
+    fun theDialogOfNewCategoryWhenTheDatabaseRefuses() {
+        seed { setCurrency("GEL") }
+        start()
+        openMenu()
+        compose.tap(R.string.budget_new_category)
+        compose.onNode(field(words(R.string.budget_name))).performTextInput("Food")
+        refuseWritesTo(CategoryEntity.TABLE)
+        compose.tap(R.string.budget_save)
+        compose.waitFor(hasError(words(R.string.budget_category_not_saved)))
+        captureWindows("NewCategoryNotSaved")
+    }
+
+    /** A new category while 100 are kept: "Budget keeps 100 categories. Delete one to add another." under the name. */
+    @Test
+    fun theDialogOfNewCategoryWhen100AreKept() {
+        seed {
+            setCurrency("GEL")
+            repeat(100) { newCategory("Category ${it + 1}") }
+        }
+        start(ready = "Category 1")
+        openMenu()
+        compose.tap(R.string.budget_new_category)
+        compose.onNode(field(words(R.string.budget_name))).performTextInput("One more")
+        compose.tap(R.string.budget_save)
+        compose.waitFor(hasError("Budget keeps 100 categories. Delete one to add another."))
+        captureWindows("NewCategoryCategoriesLimit")
     }
 
     /** "Rename category", with a name too long. */
@@ -377,6 +498,15 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
     fun settings() {
         openSettings()
         compose.captureWholeScreen("Settings", config, SETTINGS)
+    }
+
+    /** Settings when the database cannot be read: "Could not open your budget." in place of the currency. */
+    @Test
+    fun settingsWhenTheDatabaseCannotBeRead() {
+        openSettings()
+        refuseReadsOf(SettingsEntity.TABLE)
+        compose.waitForText(words(R.string.budget_could_not_open))
+        compose.captureWholeScreen("SettingsCouldNotOpen", config, SETTINGS)
     }
 
     @Test
@@ -716,6 +846,56 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         compose.waitForText(words(R.string.budget_category_deleted))
         compose.waitForGone(rowMatcher("Rent, "))
         captureWindows("CategoryDeleted")
+    }
+
+    /** An Undo the database refuses: "Could not change your budget. Try again.", still with Undo. */
+    @Test
+    fun theSnackbarOfAnUndoTheDatabaseRefuses() {
+        seedMonth()
+        start(ready = "Food")
+        compose.openCategory("Rent")
+        openMenu()
+        compose.tap(R.string.budget_delete_category)
+        compose.tap(R.string.budget_delete)
+        compose.waitForText(words(R.string.budget_category_deleted))
+        refuseWritesTo(CategoryEntity.TABLE)
+        compose.tap(R.string.budget_undo)
+        compose.waitForText(words(R.string.budget_could_not_change))
+        captureWindows("UndoFailedSnackbar")
+    }
+
+    /** A limit saved after its month ended: "December 2026 has ended. Nothing was changed." */
+    @Test
+    fun theSnackbarOfALimitSavedAfterItsMonthEnded() {
+        openTheLimitOfFood()
+        compose.onNode(field(words(R.string.budget_amount))).performTextReplacement("600")
+        // After December ended.
+        testApp.test.clock.nowMillis = LocalDateTime.of(2027, 1, 2, 0, 30).toInstant(ZoneOffset.UTC).toEpochMilli()
+        compose.tap(R.string.budget_save)
+        compose.waitForText(words(R.string.budget_month_ended, "December 2026"))
+        compose.waitForGone(hasText(words(R.string.budget_limit_for, "Food")))
+        captureWindows("MonthEndedSnackbar")
+    }
+
+    /** A currency the database refuses: "Could not save the currency. Try again." over Settings. */
+    @Test
+    fun theSnackbarOfACurrencyTheDatabaseRefuses() {
+        openSettings()
+        refuseWritesTo(SettingsEntity.TABLE)
+        compose.tap(rowMatcher("${words(R.string.budget_currency)}, "))
+        compose.onNode(field(words(R.string.budget_search_currencies))).performTextInput("eur")
+        compose.tap(hasText(BudgetFormat(RuntimeEnvironment.getApplication().resources, Locale.getDefault()).currencyRow("EUR")))
+        compose.waitForText(words(R.string.budget_currency_not_saved))
+        captureWindows("CurrencyNotSavedSnackbar")
+    }
+
+    /** Starts Budget on [seedMonth] and opens the limit dialog of Food, which holds its limit of 500.00 GEL. */
+    private fun openTheLimitOfFood() {
+        seedMonth()
+        start(ready = "Food")
+        compose.tap(rowMatcher("Food, "))
+        compose.tap(rowMatcher("${words(R.string.budget_limit)}, "))
+        compose.waitForText(words(R.string.budget_limit_for, "Food"))
     }
 
     /**

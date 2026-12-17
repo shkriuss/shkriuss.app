@@ -116,6 +116,41 @@ fun refuseWritesTo(table: String) = runBlocking {
     }
 }
 
+/**
+ * Every read of the table [table] fails from now on, as when the database
+ * cannot be read, and the screens read it again: its column `deletedAt`
+ * has another name, and a write of each row tells Room the table changed.
+ * The table needs a row.
+ */
+fun refuseReadsOf(table: String) = runBlocking {
+    testApp.test.database.useWriterConnection {
+        it.executeSQL("ALTER TABLE $table RENAME COLUMN deletedAt TO gone")
+        it.executeSQL("UPDATE $table SET id = id")
+    }
+}
+
+/**
+ * Fills the table of entries with 100,000 entries of 1.00 GEL that are not
+ * deleted, the most Budget keeps, in one statement: adding them one by
+ * one would take minutes. They are dated 1 December 2025, so this month's
+ * screens stay as they were. They take the next 100,000 change numbers,
+ * so a later write gets one of its own.
+ */
+fun keep100000Entries() = runBlocking {
+    val day = LocalDate.of(2025, 12, 1).toEpochDay()
+    testApp.test.database.useWriterConnection {
+        it.executeSQL(
+            "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 100000) " +
+                "INSERT INTO entry (changeNumber, kind, amountMinor, currency, categoryId, day, note, id, createdAt, updatedAt, deletedAt) " +
+                "SELECT (SELECT IFNULL(MAX(lastNumber), 0) FROM change_counter) + x, 0, 100, 'GEL', '', $day, '', " +
+                "printf('00000000-0000-4000-8000-%012x', x + 1000), 1, 1, NULL FROM n",
+        )
+        it.executeSQL(
+            "INSERT INTO change_counter (id, lastNumber) VALUES (1, 100000) ON CONFLICT (id) DO UPDATE SET lastNumber = lastNumber + 100000",
+        )
+    }
+}
+
 /** Waits up to five seconds, for the database, until something matches [matcher]. */
 fun ComposeTestRule.waitFor(matcher: SemanticsMatcher, useUnmergedTree: Boolean = false) {
     waitUntil(WAIT_MILLIS) { onAllNodes(matcher, useUnmergedTree).fetchSemanticsNodes().isNotEmpty() }
