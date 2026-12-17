@@ -209,6 +209,11 @@ again with search. Its specification is
 - If Notes cannot list the folder of its files, it no longer makes a
   backup, as when it cannot remove a file that is no longer needed.
   Before, it went on as if the folder were empty.
+- If Notes cannot write when it starts, for example because the phone
+  is full, it still moves its write-ahead file into its database and
+  cuts that file to zero, as at every start. Before, the content of a
+  note or file cleared just before Notes stopped could stay in that
+  file until a start where Notes could write.
 
 ## 1.0.0 (2026-11-26)
 

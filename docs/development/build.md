@@ -907,7 +907,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 17 test classes with 327 tests: the limits of every
+- `feature/notes` has 17 test classes with 328 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -920,8 +920,8 @@ second build must write the same mapping file, or the release stops. See
   file to zero, on a database in a file (`NotesDatabaseTest`); the
   repository, with Undo, the wipe, the sweep at start, which first
   repairs the times that Notes 1.0.0 stored outside the limits, and
-  deletes a file of a deleted note only with the note's time, and the
-  pokes
+  deletes a file of a deleted note only with the note's time, a sweep
+  the database refuses, which still checkpoints, and the pokes
   (`NotesRepositoryTest`); the adds of files, reading them back, the
   state of each row, **Save a copy**, which never deletes its document,
   so that nothing logs its name, the type of a picked file read without

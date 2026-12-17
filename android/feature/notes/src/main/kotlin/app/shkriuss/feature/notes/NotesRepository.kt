@@ -506,18 +506,25 @@ class NotesRepository(
      * the stream of an add that is running: its `id` is reserved. At start
      * no add runs, so every `.part` file goes. If it wrote, the Sync app
      * is poked. Returns false if a wipe, a stream or the checkpoint could
-     * not be done now.
+     * not be done now. If the database refuses the writes, it still
+     * checkpoints, then throws: the streams wait for the next start.
      */
     suspend fun sweep(turns: UndoTurns): Boolean = withContext(NonCancellable) {
-        val wrote = turns.inTurn { openUndo ->
-            database.withWriteTransaction {
-                val repaired = repairOutsideLimits(openUndo)
-                val notesWiped = notes.deletedNotWipedIds().filter { it !in openUndo }.count { noteWriter.wipe(it, NoteRules::wiped) != null }
-                val filesWiped = attachments.deletedNotWipedIds().filter { it !in openUndo }.count { fileWriter.wipe(it, NoteRules::wiped) != null }
-                // An empty note that is deleted looks wiped while its Undo is open: its files wait for the end of the Undo.
-                val withTheirNote = deleteWithTheirNote(attachments.olderThanTheirWipedNote().filter { it.noteId !in openUndo })
-                repaired + notesWiped + filesWiped + withTheirNote.size > 0
+        val wrote = try {
+            turns.inTurn { openUndo ->
+                database.withWriteTransaction<Boolean> {
+                    val repaired = repairOutsideLimits(openUndo)
+                    val notesWiped = notes.deletedNotWipedIds().filter { it !in openUndo }.count { noteWriter.wipe(it, NoteRules::wiped) != null }
+                    val filesWiped = attachments.deletedNotWipedIds().filter { it !in openUndo }.count { fileWriter.wipe(it, NoteRules::wiped) != null }
+                    // An empty note that is deleted looks wiped while its Undo is open: its files wait for the end of the Undo.
+                    val withTheirNote = deleteWithTheirNote(attachments.olderThanTheirWipedNote().filter { it.noteId !in openUndo })
+                    repaired + notesWiped + filesWiped + withTheirNote.size > 0
+                }
             }
+        } catch (refused: SQLException) {
+            // An earlier wipe may still be in the write-ahead file (spec, "Removing a file, and the wipe", point 4).
+            checkpointOrRetry()
+            throw refused
         }
         if (wrote) changed()
         val removed = removeUnneededStreams()
