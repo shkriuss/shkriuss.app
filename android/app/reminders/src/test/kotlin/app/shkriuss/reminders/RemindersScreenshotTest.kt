@@ -40,6 +40,7 @@ import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -94,6 +95,21 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
     fun upcomingEmpty() {
         start()
         compose.captureWholeScreen("UpcomingEmpty", config)
+    }
+
+    /**
+     * A part named to scroll that does not scroll down fails the capture:
+     * it does not pass with one image and leave the end of a long screen
+     * unchecked. The same screen and image as [upcomingEmpty], so it needs no
+     * image of its own.
+     */
+    @Test
+    fun aScrollerThatDoesNotScrollDownFailsTheCapture() {
+        start()
+        val failure = assertThrows(IllegalStateException::class.java) {
+            compose.captureWholeScreen("UpcomingEmpty", config, hasText(words(R.string.reminders_upcoming_empty_title)))
+        }
+        assertTrue(failure.message.orEmpty().contains("VerticalScrollAxisRange"))
     }
 
     /**
@@ -207,6 +223,24 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.reminders_add)
         compose.waitForText(words(R.string.reminders_new_reminder))
         compose.captureWholeWindows("NewReminder", config, FORM)
+    }
+
+    /**
+     * A part named to scroll in the form that the capture cannot go down
+     * fails it: it does not pass with one image and leave the end of the
+     * form unchecked. The same screen and image as [aNewReminder], so it
+     * needs no image of its own.
+     */
+    @Test
+    fun aFormScrollerThatDoesNotScrollDownFailsTheCapture() {
+        seedUpcoming()
+        start(ready = "Pills")
+        compose.tap(R.string.reminders_add)
+        compose.waitForText(words(R.string.reminders_new_reminder))
+        val failure = assertThrows(IllegalStateException::class.java) {
+            compose.captureWholeWindows("NewReminder", config, hasText(words(R.string.reminders_new_reminder)))
+        }
+        assertTrue(failure.message.orEmpty().contains("not a part that scrolls down"))
     }
 
     /** "Gym", every Monday, Wednesday and Friday: the days of the week, and on the tablet its row marked. */
@@ -484,7 +518,7 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.reminders_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
-        compose.captureWholeScreen("LicenceNotice", config, NOTICE)
+        compose.captureWholeScreen("LicenceNotice", config)
     }
 
     /** Starts Reminders, waits until Upcoming shows [ready], and opens Settings, with all of its sections. */
@@ -559,10 +593,6 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
          * beside it has a scroll action too, and is not a list.
          */
         private val LIST = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
-
-        /** The notice of a part of Licences, with its licence: not the list beside it, or the navigation rail, on a tablet. */
-        private val NOTICE
-            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.reminders_licence_notice)))
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")

@@ -53,6 +53,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -106,6 +107,21 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
     fun todayEmpty() {
         start()
         compose.captureWholeScreen("TodayEmpty", config)
+    }
+
+    /**
+     * A part named to scroll that does not scroll down fails the capture:
+     * it does not pass with one image and leave the end of a long screen
+     * unchecked. The same screen and image as [todayEmpty], so it needs no
+     * image of its own.
+     */
+    @Test
+    fun aScrollerThatDoesNotScrollDownFailsTheCapture() {
+        start()
+        val failure = assertThrows(IllegalStateException::class.java) {
+            compose.captureWholeScreen("TodayEmpty", config, hasText(words(R.string.tasks_nothing_due_today)))
+        }
+        assertTrue(failure.message.orEmpty().contains("VerticalScrollAxisRange"))
     }
 
     /** Overdue and Today, each kind of row: a reminder, a repeat, another list, Inbox, and a title that wraps. */
@@ -240,6 +256,24 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.tasks_add)
         compose.waitForText(words(R.string.tasks_new_task))
         compose.captureWholeWindows("NewTask", config, FORM)
+    }
+
+    /**
+     * A part named to scroll in the form that the capture cannot go down
+     * fails it: it does not pass with one image and leave the end of the
+     * form unchecked. The same screen and image as [aNewTask], so it
+     * needs no image of its own.
+     */
+    @Test
+    fun aFormScrollerThatDoesNotScrollDownFailsTheCapture() {
+        seedTasks()
+        start(ready = "Pills")
+        compose.tap(R.string.tasks_add)
+        compose.waitForText(words(R.string.tasks_new_task))
+        val failure = assertThrows(IllegalStateException::class.java) {
+            compose.captureWholeWindows("NewTask", config, hasText(words(R.string.tasks_new_task)))
+        }
+        assertTrue(failure.message.orEmpty().contains("VerticalScrollAxisRange"))
     }
 
     /** "Gym", every Monday, Wednesday and Friday, at 18:30, in Home: the days, the dates and the time. */
@@ -968,7 +1002,7 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.tasks_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
-        compose.captureWholeScreen("LicenceNotice", config, NOTICE)
+        compose.captureWholeScreen("LicenceNotice", config)
     }
 
     /** Starts Tasks, waits until Today shows [ready], and opens Settings, with all of its sections. */
@@ -1042,19 +1076,15 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         /** The day the tests start on: Monday 16 November 2026. */
         private val TODAY: LocalDate = THE_TIME.toLocalDate()
 
-        /** Settings, the part that scrolls and holds Version: not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
+        /** Settings, the part that scrolls and holds Version: not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val SETTINGS
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.tasks_version)))
-
-        /** The notice of a part of Licences, with its licence: not the list beside it, or the navigation rail, on a tablet. */
-        private val NOTICE
-            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.tasks_licence_notice)))
 
         /** The form, in its sheet: the part that scrolls and holds Save. */
         private val FORM
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.tasks_save)))
 
-        /** A list of rows, not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
+        /** A list of rows, not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val IS_A_LIST = SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
 
         /** The list of Today, or of Licences: the part that scrolls and is a list. */

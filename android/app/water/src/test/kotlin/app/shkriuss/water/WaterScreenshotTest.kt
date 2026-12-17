@@ -36,6 +36,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -93,6 +95,22 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         start()
         compose.waitForText(words(R.string.water_no_drinks_today))
         compose.captureWholeScreen("TodayEmpty", config)
+    }
+
+    /**
+     * A part named to scroll that does not scroll down fails the capture:
+     * it does not pass with one image and leave the end of a long screen
+     * unchecked. The same screen and image as [todayEmpty], so it needs no
+     * image of its own.
+     */
+    @Test
+    fun aScrollerThatDoesNotScrollDownFailsTheCapture() {
+        start()
+        compose.waitForText(words(R.string.water_no_drinks_today))
+        val failure = assertThrows(IllegalStateException::class.java) {
+            compose.captureWholeScreen("TodayEmpty", config, hasText(words(R.string.water_no_drinks_today)))
+        }
+        assertTrue(failure.message.orEmpty().contains("VerticalScrollAxisRange"))
     }
 
     @Test
@@ -677,7 +695,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.water_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
-        compose.captureWholeScreen("LicenceNotice", config, NOTICE)
+        compose.captureWholeScreen("LicenceNotice", config)
     }
 
     /** Starts Water and opens Settings, with all of its sections. */
@@ -757,10 +775,6 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
 
         /** The list of parts of Licences: the part that scrolls and is a list, not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val LIST = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
-
-        /** The notice of a part of Licences, with its licence: not the list beside it, or the navigation rail, on a tablet. */
-        private val NOTICE
-            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.water_licence_notice)))
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")

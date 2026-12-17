@@ -37,6 +37,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -91,6 +93,22 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         seed { setCurrency("GEL") }
         start()
         compose.captureWholeScreen("MonthEmpty", config)
+    }
+
+    /**
+     * A part named to scroll that does not scroll down fails the capture:
+     * it does not pass with one image and leave the end of a long screen
+     * unchecked. The same screen and image as [monthEmpty], so it needs no
+     * image of its own.
+     */
+    @Test
+    fun aScrollerThatDoesNotScrollDownFailsTheCapture() {
+        seed { setCurrency("GEL") }
+        start()
+        val failure = assertThrows(IllegalStateException::class.java) {
+            compose.captureWholeScreen("MonthEmpty", config, hasText(words(R.string.budget_month_empty_body)))
+        }
+        assertTrue(failure.message.orEmpty().contains("VerticalScrollAxisRange"))
     }
 
     /**
@@ -228,6 +246,24 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.budget_add_entry)
         compose.waitForText(words(R.string.budget_new_entry))
         compose.captureWholeWindows("NewEntry", config, FORM)
+    }
+
+    /**
+     * A part named to scroll in the form that the capture cannot go down
+     * fails it: it does not pass with one image and leave the end of the
+     * form unchecked. The same screen and image as [aNewEntry], so it
+     * needs no image of its own.
+     */
+    @Test
+    fun aFormScrollerThatDoesNotScrollDownFailsTheCapture() {
+        seedMonth()
+        start(ready = "Food")
+        compose.tap(R.string.budget_add_entry)
+        compose.waitForText(words(R.string.budget_new_entry))
+        val failure = assertThrows(IllegalStateException::class.java) {
+            compose.captureWholeWindows("NewEntry", config, hasText(words(R.string.budget_new_entry)))
+        }
+        assertTrue(failure.message.orEmpty().contains("VerticalScrollAxisRange"))
     }
 
     /** "Lunch" in Food, open to edit: **Delete** and **Add again** with Save and Cancel. */
@@ -625,7 +661,7 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.budget_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
-        compose.captureWholeScreen("LicenceNotice", config, NOTICE)
+        compose.captureWholeScreen("LicenceNotice", config)
     }
 
     /** Month right after **Delete category**, with "Category deleted" and Undo at the bottom. */
@@ -711,19 +747,15 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     companion object {
-        /** Settings, the part that scrolls and holds Version: not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
+        /** Settings, the part that scrolls and holds Version: not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val SETTINGS
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.budget_version)))
-
-        /** The notice of a part of Licences, with its licence: not the list beside it, or the navigation rail, on a tablet. */
-        private val NOTICE
-            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.budget_licence_notice)))
 
         /** The form, in its sheet: the part that scrolls and holds Save. */
         private val FORM
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.budget_save)))
 
-        /** A list of rows, not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
+        /** A list of rows, not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val IS_A_LIST = SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
 
         /** The list of Month, of an open category on a phone, or of Entries. */

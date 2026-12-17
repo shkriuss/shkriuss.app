@@ -3,6 +3,7 @@ package app.shkriuss.budget
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -16,30 +17,40 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 /**
  * Captures the whole of a scrolling screen, one window at a time, so a
  * long screen is checked to its end, at font scale 2.0 too. A copy of
- * Water's. It also takes a screen with no part that scrolls, or with two
- * panes that each scroll on their own: it is captured once.
+ * Water's: each part that scrolls and sits in no other part that
+ * scrolls, such as the navigation rail of a tablet and the panes beside
+ * it, is scrolled to its end in turn. A screen with no part that scrolls
+ * is captured once. Only a part that scrolls
+ * down counts: a one-line field that scrolls sideways, as with a long
+ * search, does not.
  *
- * [scroller] picks the part to go down when a screen has more than one
- * that scrolls, such as a list beside the navigation rail of a tablet,
- * which scrolls too at font scale 2.0. Only a part that scrolls down
- * counts: a one-line field that scrolls sideways, as with a long search,
- * does not.
+ * [scroller], when given, picks the one part to go down instead, such as
+ * Settings and not the navigation rail beside it. It must
+ * scroll down, or the capture fails.
  *
  * The first image is `<name>_<config>.png`. If the screen scrolls, it
  * scrolls down by one window less an overlap and captures
  * `<name>_<config>_part2.png`, and so on to the end.
  */
 fun ComposeTestRule.captureWholeScreen(name: String, config: ScreenshotConfig, scroller: SemanticsMatcher? = null) {
-    val scrollsDown = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
-    val outermost = scrollsDown and !hasAnyAncestor(scrollsDown)
     var part = 1
     onRoot().captureRoboImage(path(name, config, part))
-    val chosen = scroller ?: outermost.takeIf { onAllNodes(it).fetchSemanticsNodes().size == 1 } ?: return
-    val target = onNode(chosen)
+    val scrollsDown = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+    val outermost = onAllNodes(scrollsDown and !hasAnyAncestor(scrollsDown))
+    val targets = if (scroller == null) List(outermost.fetchSemanticsNodes().size) { outermost[it] } else listOf(onNode(scroller))
+    for (target in targets) part = captureDownToTheEnd(target, name, config, part)
+}
+
+/**
+ * Scrolls [target] down one window at a time to its end and captures the
+ * screen after each step. Returns the number of the last part captured.
+ */
+private fun ComposeTestRule.captureDownToTheEnd(target: SemanticsNodeInteraction, name: String, config: ScreenshotConfig, from: Int): Int {
+    var part = from
     while (true) {
         val node = target.fetchSemanticsNode()
         val range = node.config[SemanticsProperties.VerticalScrollAxisRange]
-        if (range.value() >= range.maxValue()) return
+        if (range.value() >= range.maxValue()) return part
         val step = node.size.height - with(density) { OVERLAP.toPx() }
         target.performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> scrollBy(0f, step) }
         waitForIdle()

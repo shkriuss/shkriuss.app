@@ -55,6 +55,8 @@ import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -107,6 +109,21 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
     fun noNotes() {
         start(ready = words(R.string.notes_no_notes))
         compose.captureWholeScreen("NotesEmpty", config)
+    }
+
+    /**
+     * A part named to scroll that does not scroll down fails the capture:
+     * it does not pass with one image and leave the end of a long screen
+     * unchecked. The same screen and image as [noNotes], so it needs no
+     * image of its own.
+     */
+    @Test
+    fun aScrollerThatDoesNotScrollDownFailsTheCapture() {
+        start(ready = words(R.string.notes_no_notes))
+        val failure = assertThrows(IllegalStateException::class.java) {
+            compose.captureWholeScreen("NotesEmpty", config, hasText(words(R.string.notes_no_notes)))
+        }
+        assertTrue(failure.message.orEmpty().contains("VerticalScrollAxisRange"))
     }
 
     /** Pinned and Other notes: a time today, a date this year and one of last year, a text that is cut, and a title from the text. */
@@ -316,7 +333,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         openNote("Trip")
         compose.waitFor(hasText(words(R.string.notes_not_on_phone)), useUnmergedTree = true)
         compose.waitFor(hasContentDescription("ticket.png, image", substring = true))
-        compose.captureWholeScreen("Note", config, NOTE)
+        compose.captureWholeScreen("Note", config)
     }
 
     /** A new note, with the keyboard in the text and the formatting bar above it. */
@@ -471,7 +488,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         listOf(R.string.notes_not_on_phone, R.string.notes_no_longer_opens, R.string.notes_damaged).forEach {
             compose.waitFor(hasText(words(it)), useUnmergedTree = true)
         }
-        compose.captureWholeScreen("FilesNotOpened", config, NOTE)
+        compose.captureWholeScreen("FilesNotOpened", config)
     }
 
     /** A keyset file is damaged: no file opens until the recovery key repairs it, and each row says where to go. */
@@ -483,7 +500,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         damageTheFileKeyset()
         openNote("Trip")
         compose.waitFor(hasText(words(R.string.notes_keys_not_usable)), useUnmergedTree = true)
-        compose.captureWholeScreen("FilesKeysNotUsable", config, NOTE)
+        compose.captureWholeScreen("FilesKeysNotUsable", config)
     }
 
     /** The menu of a file that cannot be opened: Remove alone. */
@@ -513,7 +530,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
             testApp.test.services.adds.add(trip, listOf(noSize, BytesPick("plan.pdf", "application/pdf", ByteArray(PDF_BYTES))))
             compose.waitForText(words(R.string.notes_adding, "ticket.png"))
             compose.waitForText(words(R.string.notes_adding_a_file))
-            compose.captureWholeScreen("FilesWaiting", config, NOTE)
+            compose.captureWholeScreen("FilesWaiting", config)
         } finally {
             hold.countDown()
         }
@@ -547,7 +564,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
                     node.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)?.current == HALF
                 },
             )
-            compose.captureWholeScreen("FileBeingAdded", config, NOTE)
+            compose.captureWholeScreen("FileBeingAdded", config)
         } finally {
             hold.countDown()
         }
@@ -1109,7 +1126,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.notes_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
-        compose.captureWholeScreen("LicenceNotice", config, NOTICE)
+        compose.captureWholeScreen("LicenceNotice", config)
     }
 
     /**
@@ -1197,20 +1214,12 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         LocalDateTime.of(year, month, day, hour, minute).toInstant(ZoneOffset.UTC).toEpochMilli()
 
     companion object {
-        /** Settings, the part that scrolls and holds Version: not the navigation rail, which scrolls too on a tablet at font scale 2.0. */
+        /** Settings, the part that scrolls and holds Version: not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val SETTINGS
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.notes_version)))
 
         /** The list of notes, or of Licences: the part that scrolls and is a list. */
         private val LIST = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
-
-        /** The notice of a part of Licences, with its licence: not the list beside it, or the navigation rail, on a tablet. */
-        private val NOTICE
-            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.notes_licence_notice)))
-
-        /** The open note: the part that scrolls and holds its title. */
-        private val NOTE
-            get() = hasScrollAction() and hasAnyDescendant(IS_EDITABLE and hasText("Trip"))
 
         private const val PDF_BYTES = 2_400_000
         private const val HALF = 0.5f
