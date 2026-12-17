@@ -29,7 +29,7 @@ network, and never converts one currency into another.
 | Part | Choice |
 |---|---|
 | Screens | Month with one category open, Entries, Settings, and the entry form |
-| Stored | Categories, entries, monthly limits and one settings record, in four tables: `category`, `entry`, `month_limit`, `settings` |
+| Stored | Categories, entries, monthly limits and the settings, in four tables: `category`, `entry`, `month_limit`, `settings`. The first change of the currency makes a settings record. A restore or sync can bring another, and the newest counts ([Table `settings`](#table-settings)). |
 | No category | A fixed group for entries in no category. Not a record. |
 | Money | Whole minor units in 64-bit integers, never floating point ([Money](#money)) |
 | Currencies | Each entry has its own. Totals and limits are per currency. Nothing is converted. |

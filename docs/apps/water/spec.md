@@ -46,7 +46,7 @@ Sync app carries your records, encrypted, to your other phones.
 | Part | Choice |
 |---|---|
 | Screens | Today, History (with one day open), Settings |
-| Stored | Drinks, the daily goal, and one settings record, in a Room database |
+| Stored | Drinks, the daily goal, and the settings, in a Room database. The first change in Settings makes a settings record. A restore or sync can bring another, and the newest counts ([The settings in use](#the-settings-in-use)). |
 | Units | Millilitres or US fluid ounces. Stored as whole millilitres. |
 | Reminders | Every 30 minutes to 3 hours, between "From" and "Until", counted from your last drink. None once the goal is met. One alarm at a time. |
 | Notification buttons | **Drank** (the first quick amount) and **Later** (15 minutes) |
