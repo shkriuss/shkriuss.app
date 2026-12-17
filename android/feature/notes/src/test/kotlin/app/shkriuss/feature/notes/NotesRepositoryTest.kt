@@ -570,6 +570,31 @@ class NotesRepositoryTest {
     }
 
     @Test
+    fun aSweepTheDatabaseRefusesStillCheckpoints() = runBlocking {
+        var checkpoints = 0
+        var pokes = 0
+        val sweeping = NotesRepository(
+            phone.database,
+            phone.clock,
+            phone.ids,
+            phone.store,
+            checkpoint = { checkpoints++; true },
+            changed = { pokes++ },
+        )
+        val gone = phone.note("Gone", "Secret")
+        // Notes stopped between the delete and the wipe; an earlier wipe may still be in the write-ahead file.
+        RecordWriter(phone.database, phone.database.notes(), phone.clock, phone.ids).markDeleted(gone)
+        phone.database.refuseWritesTo("note")
+
+        assertThrows(SQLException::class.java) { runBlocking { sweeping.sweep(NoUndo) } }
+
+        phone.database.acceptWritesTo("note")
+        assertEquals("It checkpoints at every start", 1, checkpoints)
+        assertEquals("Nothing was written", 0, pokes)
+        assertEquals("Secret", stored(gone)?.body)
+    }
+
+    @Test
     fun newNoteCountsTheNewNotesThatAreNotMadeYet() = runBlocking {
         val writer = RecordWriter(phone.database, phone.database.notes(), phone.clock, phone.ids)
         phone.database.withWriteTransaction {
