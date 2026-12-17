@@ -91,8 +91,14 @@ class TasksManifestTest(private val variant: String) {
         assertEquals((SECURITY_SCREENS + TasksActivity::class.java.name).toSet(), screens.map { it.android("name") }.toSet())
         assertEquals("each screen once", SECURITY_SCREENS.size + 1, screens.size)
         val own = screens.single { it.android("name") == TasksActivity::class.java.name }
-        val launcher = own.getElementsByTagName("category").item(0) as Element
-        assertEquals("android.intent.category.LAUNCHER", launcher.android("name"))
+        // The launcher's intent filter and no other, so nothing else can start Tasks' screen.
+        val filters = own.getElementsByTagName("intent-filter").let { nodes -> List(nodes.length) { nodes.item(it) as Element } }
+        assertEquals(
+            listOf(listOf("<action> android.intent.action.MAIN", "<category> android.intent.category.LAUNCHER")),
+            filters.map { filter ->
+                filter.childNodes.let { nodes -> List(nodes.length) { nodes.item(it) } }.filterIsInstance<Element>().map { "<${it.tagName}> ${it.android("name")}" }
+            },
+        )
     }
 
     @Test
