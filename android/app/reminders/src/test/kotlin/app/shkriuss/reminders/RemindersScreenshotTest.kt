@@ -344,21 +344,21 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
     @Test
     fun settings() {
         openSettings()
-        compose.captureWholeScreen("Settings", config)
+        compose.captureWholeScreen("Settings", config, SETTINGS)
     }
 
     @Test
     @Config(application = NewRemindersApp::class)
     fun settingsWithNoRecoveryKey() {
         openSettings()
-        compose.captureWholeScreen("SettingsNoRecoveryKey", config)
+        compose.captureWholeScreen("SettingsNoRecoveryKey", config, SETTINGS)
     }
 
     @Test
     @Config(application = StoppedSetupRemindersApp::class)
     fun settingsAfterASetupThatStopped() {
         openSettings()
-        compose.captureWholeScreen("SettingsSetupNotFinished", config)
+        compose.captureWholeScreen("SettingsSetupNotFinished", config, SETTINGS)
     }
 
     /**
@@ -375,7 +375,7 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         fileKey.writeBytes(fileKey.readBytes().copyOf(4))
         checkNotNull(scenario).onActivity { ViewModelProvider(it)[BackupViewModel::class.java].refresh() }
         compose.waitFor(hasContentDescription("App lock, Needs repair"))
-        compose.captureWholeScreen("SettingsAppLockNeedsRepair", config)
+        compose.captureWholeScreen("SettingsAppLockNeedsRepair", config, SETTINGS)
     }
 
     // Sync.
@@ -385,7 +385,7 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         syncOn(SyncAppAnswer.Answered(SyncAppState(true, THE_TIME.minusHours(2).toInstant(ZoneOffset.UTC).toEpochMilli(), SyncStop.NONE, 0, false)))
         openSettings()
         compose.waitForText(words(SyncR.string.appsync_synced, "today at 07:30"))
-        compose.captureWholeScreen("SettingsSyncOn", config)
+        compose.captureWholeScreen("SettingsSyncOn", config, SETTINGS)
     }
 
     @Test
@@ -393,7 +393,7 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         syncOn(SyncAppAnswer.NotInstalled, passes = false)
         openSettings()
         compose.waitForText(words(SyncR.string.appsync_install, "Reminders"))
-        compose.captureWholeScreen("SettingsSyncNoSyncApp", config)
+        compose.captureWholeScreen("SettingsSyncNoSyncApp", config, SETTINGS)
     }
 
     @Test
@@ -545,14 +545,18 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         /** The day the tests start on: Monday 16 November 2026. */
         private val TODAY: LocalDate = THE_TIME.toLocalDate()
 
+        /** Settings, the part that scrolls and holds Version: not the navigation rail beside it on a tablet, which has a scroll action too. */
+        private val SETTINGS
+            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.reminders_version)))
+
         /** The form, in its sheet or in its pane: the part that scrolls and holds the repeats. */
         private val FORM
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.reminders_repeat)))
 
         /**
          * The list of Upcoming, of Past or of the parts of Licences: the
-         * part that scrolls and is a list. On a tablet at font scale 2.0 the
-         * navigation rail beside it scrolls too, and is not a list.
+         * part that scrolls and is a list. On a tablet the navigation rail
+         * beside it has a scroll action too, and is not a list.
          */
         private val LIST = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
 
