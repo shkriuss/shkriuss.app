@@ -1601,8 +1601,8 @@ The app lock check is three parts:
 The same plugin also gives an app's unit tests the merged manifest of
 every variant, debug, preview and release, each in a system property
 `shkriuss.mergedManifest.<variant>`. `MergedManifest.byVariant()` reads
-them. The `ManifestTest` of Water, Reminders, Tasks, Notes and Sync runs
-every test once for each variant. A manifest test reads
+them. The `ManifestTest` of Water, Reminders, Tasks, Notes, Budget and
+Sync runs every test once for each variant. A manifest test reads
 `MergedManifest.byVariant()`, never the debug manifest alone, and the
 name of the debug manifest's property is private to `MergedManifest`.
 The unit tests run for debug only, so otherwise a manifest of the release
