@@ -79,7 +79,8 @@ class NotesManifestTest(private val variant: String) {
         assertEquals((SECURITY_SCREENS + NotesActivity::class.java.name).toSet(), screens.map { it.android("name") }.toSet())
         assertEquals("each screen once", SECURITY_SCREENS.size + 1, screens.size)
         val own = screens.single { it.android("name") == NotesActivity::class.java.name }
-        // The launcher's intent filter and no other, so nothing else can start Notes' screen.
+        // The launcher's intent filter and no other, so no intent but the launcher's finds Notes' screen.
+        // Another app can still start it by its name: it is exported.
         val filters = own.getElementsByTagName("intent-filter").let { nodes -> List(nodes.length) { nodes.item(it) as Element } }
         assertEquals(
             listOf(listOf("<action> android.intent.action.MAIN", "<category> android.intent.category.LAUNCHER")),
