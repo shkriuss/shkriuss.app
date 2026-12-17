@@ -225,6 +225,24 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeWindows("NewReminder", config, FORM)
     }
 
+    /**
+     * A part named to scroll in the form that the capture cannot go down
+     * fails it: it does not pass with one image and leave the end of the
+     * form unchecked. The same screen and image as [aNewReminder], so it
+     * needs no image of its own.
+     */
+    @Test
+    fun aFormScrollerThatDoesNotScrollDownFailsTheCapture() {
+        seedUpcoming()
+        start(ready = "Pills")
+        compose.tap(R.string.reminders_add)
+        compose.waitForText(words(R.string.reminders_new_reminder))
+        val failure = assertThrows(IllegalStateException::class.java) {
+            compose.captureWholeWindows("NewReminder", config, hasText(words(R.string.reminders_new_reminder)))
+        }
+        assertTrue(failure.message.orEmpty().contains("not a part that scrolls down"))
+    }
+
     /** "Gym", every Monday, Wednesday and Friday: the days of the week, and on the tablet its row marked. */
     @Test
     fun aReminderOpenToEdit() {

@@ -258,6 +258,24 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeWindows("NewTask", config, FORM)
     }
 
+    /**
+     * A part named to scroll in the form that the capture cannot go down
+     * fails it: it does not pass with one image and leave the end of the
+     * form unchecked. The same screen and image as [aNewTask], so it
+     * needs no image of its own.
+     */
+    @Test
+    fun aFormScrollerThatDoesNotScrollDownFailsTheCapture() {
+        seedTasks()
+        start(ready = "Pills")
+        compose.tap(R.string.tasks_add)
+        compose.waitForText(words(R.string.tasks_new_task))
+        val failure = assertThrows(IllegalStateException::class.java) {
+            compose.captureWholeWindows("NewTask", config, hasText(words(R.string.tasks_new_task)))
+        }
+        assertTrue(failure.message.orEmpty().contains("VerticalScrollAxisRange"))
+    }
+
     /** "Gym", every Monday, Wednesday and Friday, at 18:30, in Home: the days, the dates and the time. */
     @Test
     fun aTaskOpenToEdit() {

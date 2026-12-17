@@ -248,6 +248,24 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeWindows("NewEntry", config, FORM)
     }
 
+    /**
+     * A part named to scroll in the form that the capture cannot go down
+     * fails it: it does not pass with one image and leave the end of the
+     * form unchecked. The same screen and image as [aNewEntry], so it
+     * needs no image of its own.
+     */
+    @Test
+    fun aFormScrollerThatDoesNotScrollDownFailsTheCapture() {
+        seedMonth()
+        start(ready = "Food")
+        compose.tap(R.string.budget_add_entry)
+        compose.waitForText(words(R.string.budget_new_entry))
+        val failure = assertThrows(IllegalStateException::class.java) {
+            compose.captureWholeWindows("NewEntry", config, hasText(words(R.string.budget_new_entry)))
+        }
+        assertTrue(failure.message.orEmpty().contains("VerticalScrollAxisRange"))
+    }
+
     /** "Lunch" in Food, open to edit: **Delete** and **Add again** with Save and Cancel. */
     @Test
     fun anEntryOpenToEdit() {
