@@ -175,6 +175,17 @@ class BudgetRepository(
     fun category(id: String): Flow<Category?> =
         database.invalidationTracker.createFlow(CategoryEntity.TABLE).map { findCategory(id) }
 
+    /**
+     * The limit of the category [categoryId] that counts in [month], read
+     * again after each write of a limit: null while none counts, or the
+     * one that counts is "no limit". The limit dialog follows it for **No
+     * limit**.
+     */
+    fun limitIn(categoryId: String, month: Int): Flow<Money?> =
+        database.invalidationTracker.createFlow(MonthLimitEntity.TABLE).map {
+            BudgetRules.limitThatCounts(limits.liveOf(categoryId).map(::limitOf), month)?.money
+        }
+
     /** The entry with [id], or null if there is none or it is deleted. */
     suspend fun findEntry(id: String): Entry? = entries.find(id)?.takeUnless { it.record.isDeleted }?.let(::entryOf)
 

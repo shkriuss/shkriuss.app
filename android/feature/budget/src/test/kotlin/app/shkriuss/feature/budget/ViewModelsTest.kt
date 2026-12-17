@@ -491,6 +491,22 @@ class ViewModelsTest {
     }
 
     @Test
+    fun noLimitShowsAndHidesAsALimitComesToCountInTheDialogsMonthOrStops() {
+        val food = addCategory("Food")
+        val dialog = limitDialog()
+        dialog.open(food, DECEMBER, null, "GEL")
+        // A write elsewhere, as sync makes one, while the dialog is open: a limit from November counts in December.
+        runBlocking { repository.setLimit(food.id, DECEMBER - 1, gel(50_000)) }
+        dialog.state.await { it?.hasLimit == true }
+        // Then no limit from December on.
+        runBlocking { repository.setLimit(food.id, DECEMBER, null) }
+        dialog.state.await { it?.hasLimit == false }
+        dialog.noLimit()
+        assertEquals("No limit does nothing once none counts", false, dialog.state.value?.saving)
+        assertEquals("", dialog.state.value?.amount)
+    }
+
+    @Test
     fun noLimitSetsNoLimitFromTheDialogsMonth() {
         val food = addCategory("Food")
         runBlocking { repository.setLimit(food.id, DECEMBER, gel(50_000)) }

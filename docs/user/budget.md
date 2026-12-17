@@ -531,10 +531,7 @@ Other:
     Their words were not checked at a large font size.
 17. TalkBack reads the code of a currency, not its name, in the words
     under the amount field, such as "GEL has 2 decimal places."
-18. If sync brings or takes away this month's limit while the limit
-    dialog is open, the dialog shows or hides **No limit** only when
-    you open it again.
-19. If you change the phone's language or number format while a form
+18. If you change the phone's language or number format while a form
     holds an amount, Budget may not take that amount. Type it again.
 
 Not in this version:

@@ -1352,7 +1352,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 14 test classes with 244 tests: the schema,
+- `feature/budget` has 14 test classes with 245 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1374,8 +1374,10 @@ second build must write the same mapping file, or the release stops. See
   it failed (`BudgetServicesTest`); the ViewModels, also that Month and Entries
   have their month before the database answers, that the currency
   dialog and a new category close with the form or the limit dialog
-  that opened them, that a leave after **Delete** or **Delete
-  category** was pressed ends its Undo, that Back closes a category
+  that opened them, that **No limit** follows a limit that a write
+  elsewhere brings or takes away while the limit dialog is open, that a
+  leave after **Delete** or **Delete category** was pressed ends its
+  Undo, that Back closes a category
   after a failed read,
   that a save refused after its sheet was swiped away, by the database
   or at 100,000 entries, opens the form again, that **Add an entry**
