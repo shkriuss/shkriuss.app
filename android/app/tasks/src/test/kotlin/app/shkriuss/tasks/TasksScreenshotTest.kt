@@ -968,7 +968,7 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.tasks_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
-        compose.captureWholeScreen("LicenceNotice", config, NOTICE)
+        compose.captureWholeScreen("LicenceNotice", config)
     }
 
     /** Starts Tasks, waits until Today shows [ready], and opens Settings, with all of its sections. */
@@ -1045,10 +1045,6 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         /** Settings, the part that scrolls and holds Version: not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val SETTINGS
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.tasks_version)))
-
-        /** The notice of a part of Licences, with its licence: not the list beside it, or the navigation rail, on a tablet. */
-        private val NOTICE
-            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.tasks_licence_notice)))
 
         /** The form, in its sheet: the part that scrolls and holds Save. */
         private val FORM

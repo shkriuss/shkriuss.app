@@ -484,7 +484,7 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.reminders_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
-        compose.captureWholeScreen("LicenceNotice", config, NOTICE)
+        compose.captureWholeScreen("LicenceNotice", config)
     }
 
     /** Starts Reminders, waits until Upcoming shows [ready], and opens Settings, with all of its sections. */
@@ -559,10 +559,6 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
          * beside it has a scroll action too, and is not a list.
          */
         private val LIST = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
-
-        /** The notice of a part of Licences, with its licence: not the list beside it, or the navigation rail, on a tablet. */
-        private val NOTICE
-            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.reminders_licence_notice)))
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")

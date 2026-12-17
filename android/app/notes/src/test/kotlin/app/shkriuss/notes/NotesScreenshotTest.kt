@@ -1109,7 +1109,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.notes_licences)
         compose.tap("BIP-39 English word list")
         compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
-        compose.captureWholeScreen("LicenceNotice", config, NOTICE)
+        compose.captureWholeScreen("LicenceNotice", config)
     }
 
     /**
@@ -1203,10 +1203,6 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
 
         /** The list of notes, or of Licences: the part that scrolls and is a list. */
         private val LIST = hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.CollectionInfo)
-
-        /** The notice of a part of Licences, with its licence: not the list beside it, or the navigation rail, on a tablet. */
-        private val NOTICE
-            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.notes_licence_notice)))
 
         private const val PDF_BYTES = 2_400_000
         private const val HALF = 0.5f

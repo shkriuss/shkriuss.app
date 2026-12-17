@@ -25,7 +25,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
  * search, does not.
  *
  * [scroller], when given, picks the one part to go down instead, such as
- * the notice of a part of Licences and not the list beside it. It must
+ * Settings and not the navigation rail beside it. It must
  * scroll down, or the capture fails.
  *
  * The first image is `<name>_<config>.png`. If the screen scrolls, it
