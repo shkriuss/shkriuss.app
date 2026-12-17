@@ -14,12 +14,11 @@ does not. It ends with the OWASP MASVS controls and every open question.
 - What exists today: Catalog, Water, Reminders, Tasks, Notes, Budget,
   and the core modules ([modules.md](../architecture/modules.md)).
   Water is the first data app, Reminders the second, Tasks the third,
-  Notes the fourth and Budget the fifth. Budget has its data and logic,
-  its screens, its backup, and the screens of its recovery key and app
-  lock, not yet sync. The sync server is built, in `backend/`, and so is what each
+  Notes the fourth and Budget the fifth. Budget is not released yet.
+  The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
-  and released. Water, Reminders, Tasks and Notes sync, each
+  and released. Water, Reminders, Tasks, Notes and Budget sync, each
   with the courier provider; their next releases bring it. The handover between
   apps is built. What each app stores is in the
   [data inventory](data-inventory.md).
@@ -248,9 +247,8 @@ What stops it:
    ([crypto-design.md](crypto-design.md#deriving-keys)).
 3. Nothing is exported except each app's launcher screen, the two
    parts of the handover between apps, the courier provider of a data
-   app (today Water, Reminders, Tasks, Notes and Budget, whose provider
-   answers nothing until it syncs) and, in the Sync app, its
-   courier provider and its job service. Any app may reach the two parts of the
+   app (today Water, Reminders, Tasks, Notes and Budget) and, in the
+   Sync app, its courier provider and its job service. Any app may reach the two parts of the
    handover and the courier providers, but each checks the caller first
    and gives a refused caller nothing (point 8). Sync's job
    service asks for `BIND_JOB_SERVICE`, which only Android holds. The
@@ -481,8 +479,8 @@ section 7). Whoever controls that server or that account, Cloudflare
 included, is this attacker
 ([ADR 0009](../adr/0009-sync-protocol-and-server.md)). The server is
 built, in `backend/`. No released app syncs yet: the sync of Water,
-Reminders, Tasks and Notes comes with their next releases and the Sync
-app.
+Reminders, Tasks, Notes and Budget comes with their next releases and
+the Sync app.
 
 What stops it:
 
@@ -1930,7 +1928,8 @@ Sync:
 
 10. The protocol. The server, what each data app does
     (`core/sync-client`), the courier provider of each data app and the
-    Sync app are built, and Water, Reminders, Tasks and Notes sync
+    Sync app are built, and Water, Reminders, Tasks, Notes and Budget
+    sync
     ([sync-protocol.md](../architecture/sync-protocol.md),
     [ADR 0009](../adr/0009-sync-protocol-and-server.md)). Open there:
     a proof that the server held nothing back, and the other points

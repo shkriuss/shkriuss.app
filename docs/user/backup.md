@@ -4,7 +4,7 @@ A backup is one file that holds everything one app has stored. You choose
 where the file goes. You can restore it later, on the same phone or on
 another one.
 
-Water, Reminders, Tasks and Notes make backups.
+Water, Reminders, Tasks, Notes and Budget make backups.
 
 Where the buttons are: open the app's **Settings**. Under **Backup** are
 **Make a backup** and **Restore a backup**. Later apps have the same two
@@ -62,7 +62,9 @@ its guide. For Reminders, see
 [Back up and restore](reminders-app.md#back-up-and-restore) in its
 guide. For Tasks, see [Back up and restore](tasks.md#back-up-and-restore)
 in its guide. For Notes, see
-[Back up and restore](notes.md#back-up-and-restore) in its guide.
+[Back up and restore](notes.md#back-up-and-restore) in its guide. For
+Budget, see [Back up and restore](budget.md#back-up-and-restore) in its
+guide.
 
 What the file shows to anyone who has it, without the words:
 
@@ -108,7 +110,7 @@ it. You do not have to ask for the check.
 | The backup could not be written | Writing failed, for example because the storage is full. | Make room, or choose another place, and try again. If an unfinished file stays, delete it. It is never taken for a backup. |
 | No backup was made | The app cannot use its keys now. | Open **Recovery key** in the app's settings, then try again. If an unfinished file stays, delete it. It is never taken for a backup. |
 | No backup was made, "cannot move some files to your recovery key yet" | An app with files has files whose keys could not move to the recovery key yet. | Remove the files marked damaged, or open **Recovery key** in the app's settings. |
-| The backup could not be written, "could not finish deleting some notes first" | Notes could not first delete for good what you deleted, so that no backup holds it. | Try again. |
+| The backup could not be written, "could not finish deleting some notes first" or "some entries or categories first" | Notes or Budget could not first delete for good what you deleted, so that no backup holds it. | Try again. |
 
 To check an older backup file: tap **Restore a backup**, pick the file,
 and read what the app says. If it asks "Restore this backup?", the file

@@ -359,10 +359,10 @@ there, and on the server, as deleted, with its amount.
 To delete them everywhere, you delete the whole server. It holds what
 every app syncs, not only Water, and there is no way to delete only
 Water's items from it. So these steps also delete the server's copy of
-your reminders, tasks, notes and files, and stop sync for every app.
-Your apps keep what is on your phones. Before you start, check that
-each other app's items are on a phone you keep, or in a backup, and
-that no file in Notes says "Not on this phone".
+your reminders, tasks, notes, files and budget, and stop sync for every
+app. Your apps keep what is on your phones. Before you start, check
+that each other app's items are on a phone you keep, or in a backup,
+and that no file in Notes says "Not on this phone".
 
 1. Close the server from the Sync app.
 2. In your Cloudflare account, delete the server's Worker, its

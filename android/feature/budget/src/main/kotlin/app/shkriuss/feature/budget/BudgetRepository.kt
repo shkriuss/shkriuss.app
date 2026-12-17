@@ -441,6 +441,15 @@ class BudgetRepository(
     }
 
     /**
+     * After a page of sync that took a deletion: its content is gone from
+     * the tables, so the write-ahead file is checkpointed, as after every
+     * wipe (spec, "Deleting and the wipe", point 5). It pokes nothing:
+     * sync wrote, not Budget. Returns false if the checkpoint could not
+     * finish now; it is tried again as after a wipe.
+     */
+    internal suspend fun checkpointAfterSync(): Boolean = withContext(NonCancellable) { checkpointOrRetry() }
+
+    /**
      * Checkpoints the write-ahead file. A checkpoint that cannot finish,
      * because a read stays open past SQLite's busy time, is tried again in
      * [background] after 1, 5 and 30 seconds, so that no caller waits;

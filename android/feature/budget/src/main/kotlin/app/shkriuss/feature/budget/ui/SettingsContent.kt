@@ -14,6 +14,7 @@ import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
+import app.shkriuss.core.sync.SyncSectionContent
 import app.shkriuss.feature.budget.CurrencyOpener
 import app.shkriuss.feature.budget.R
 
@@ -22,7 +23,8 @@ import app.shkriuss.feature.budget.R
  * under section headers. The section **Money** has one row, **Currency**,
  * "Georgian lari (GEL)", with "New entries and limits start in this
  * currency." under it; a tap opens the currency dialog, and the currency
- * chosen there becomes the settings currency. Then Backup and Security
+ * chosen there becomes the settings currency. Then Backup, Sync
+ * ([SyncSectionContent] of `core/sync-client`) and Security
  * ([BackupAndSecuritySections]), whose rows start [firstNeed], and About,
  * with [versionName], the version name of the installed app, such as
  * `1.0.0`, and Licences, which [onLicences] opens. The [snackbar] says
@@ -38,6 +40,7 @@ internal fun SettingsContent(
 ) {
     val money by models.settings.state.collectAsState()
     val keys by models.backup.state.collectAsState()
+    val syncSection by models.sync.state.collectAsState()
     val format = rememberBudgetFormat()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.budget_settings)) }, scrollable = true, snackbarHostState = snackbar) {
         ShkSectionHeader(stringResource(R.string.budget_section_money))
@@ -58,7 +61,12 @@ internal fun SettingsContent(
             }
         }
 
-        BackupAndSecuritySections(keys, firstNeed)
+        // The three sections show together, so that none comes in above a row a finger is on.
+        if (syncSection.loaded) {
+            BackupAndSecuritySections(keys, firstNeed) {
+                SyncSectionContent(syncSection, models.sync, firstNeed, stringResource(R.string.budget_sync_app_name))
+            }
+        }
 
         ShkSectionHeader(stringResource(R.string.budget_section_about))
         ShkListItem(headline = stringResource(R.string.budget_version), supportingText = versionName)

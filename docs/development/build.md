@@ -1352,7 +1352,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 13 test classes with 226 tests: the schema,
+- `feature/budget` has 14 test classes with 237 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1379,8 +1379,9 @@ second build must write the same mapping file, or the release stops. See
   (`ViewModelsTest`); and how
   the screens write months, days, amounts, lines and the problems of an
   amount, and what TalkBack reads for them, also in German
-  (`BudgetFormatTest`); and backup and restore and the licences
-  (`BudgetBackupContentTest`, `BackupViewModelTest`, `LicencesTest`).
+  (`BudgetFormatTest`); backup and restore and the licences
+  (`BudgetBackupContentTest`, `BackupViewModelTest`, `LicencesTest`);
+  and sync (`BudgetSyncContentTest`).
   The
   tests of the repository, the snackbar, the sweep and the ViewModels
   use a database in memory. Each test waits for the
@@ -1405,6 +1406,22 @@ second build must write the same mapping file, or the release stops. See
     and the refusals.
   - `LicencesTest` is a copy of Tasks'. It also checks that no notice
     names another app of the suite.
+  - `BudgetSyncContentTest` sends a phone's categories, entries, limits
+    and settings through `core/sync-client` to a second phone with the
+    same recovery key, which takes them as they were and shows them at
+    once. A deleted entry, or a category with its limits, waits while
+    its Undo is open and goes only wiped; the entries of a deleted
+    category stay under No category. An entry whose category has not
+    come shows on Month under No category, and a limit nowhere, until it
+    comes. An edit made elsewhere after a delete here wins, and the Undo
+    and the wipe here then leave it; a deletion made elsewhere after an
+    edit here wins too and leaves no content, also over a delete here
+    whose Undo is open. What sync takes is not poked. Two settings records made apart end as one
+    currency on both phones. The changes of the four tables come lowest
+    change number first, a record that a restore would refuse is not
+    valid. After a page that took a deletion, the repository
+    checkpoints; one that cannot finish or fails is tried again after
+    the last page, and a page never throws.
 - `app/budget` has six test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also
     locks the app over the form, new and to edit, its category dialog
@@ -1414,11 +1431,11 @@ second build must write the same mapping file, or the release stops. See
     of Delete category, the limit dialog, the dialogs of backup and
     restore and the progress dialog, held open by the test, and the
     Licences list and a notice.
-  - `BudgetBackupScreensTest`, a copy of Tasks' `TasksBackupScreensTest`
-    without sync: the rows of Backup and Security and what each opens,
-    the first-need dialog, a backup and a restore on the screen, a wipe
-    that the database refuses, and the Licences screen, where a notice
-    beside the list opens at its top.
+  - `BudgetBackupScreensTest`, a copy of Tasks' `TasksBackupScreensTest`:
+    the rows of Backup and Security and what each opens, the first-need
+    dialog, a backup and a restore on the screen, which pokes the Sync
+    app while sync is on, a wipe that the database refuses, and the
+    Licences screen, where a notice beside the list opens at its top.
   - `BudgetActivityTest`: the Undo of the snackbar ends when Budget
     leaves the screen, and the deleted entry is wiped, but a turn of the
     phone keeps it.
@@ -1447,12 +1464,14 @@ second build must write the same mapping file, or the release stops. See
     the form; when a category is, the limit dialog's currency dialog
     goes with it. It also checks that the keyboard is asked not to
     learn an amount, a note, a category's name or a search, in the
-    windows of the sheet and the dialogs.
+    windows of the sheet and the dialogs, and the switch of sync, the
+    pokes after the writes of the screens and **Open Sync**.
   - `BudgetScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu, and of the snackbar of Delete category, with each
     dialog of backup and restore, Settings with each state of the
-    recovery key and the app lock, and Licences with the notice of a
-    part. Settings is captured to its end. The date
+    recovery key and the app lock and with sync on, with and without
+    the Sync app, the first-need dialog for sync, and Licences with the
+    notice of a part. Settings is captured to its end. The date
     picker shows June 2100, because Material's picker marks the real
     today in the month it shows.
 

@@ -142,6 +142,9 @@
     <string name="budget_make_backup">Make a backup</string>
     <string name="budget_restore_backup">Restore a backup</string>
 
+    <!-- The app's name in the words of the section Sync of core/sync-client: "Install the Sync app to sync Budget." -->
+    <string name="budget_sync_app_name">Budget</string>
+
     <!-- Security, in Settings. Each row shows its state under its name. -->
     <string name="budget_section_security">Security</string>
     <string name="budget_recovery_key">Recovery key</string>

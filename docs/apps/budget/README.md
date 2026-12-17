@@ -11,6 +11,13 @@ Pages:
   happens when something goes wrong, backup contents, sync, permissions
   and TalkBack notes, and what is out of scope for version 1.
 
+For users:
+
+- The user guide: [budget.md](../../user/budget.md), with the known
+  problems.
+- What Budget stores, and what leaves the phone:
+  [data-inventory.md](../../security/data-inventory.md#budget-appshkriussbudget).
+
 Decisions:
 
 - [ADR 0048](../../adr/0048-money-as-whole-minor-units.md): money as
@@ -18,9 +25,8 @@ Decisions:
 
 Code:
 
-- `android/feature/budget`: the data and logic, and the screens.
-  Backup and restore, the recovery key, the app lock, Licences and
-  sync come next.
+- `android/feature/budget`: the data and logic, the screens, backup
+  and restore, and sync.
 - `android/app/budget`: the app.
 - What changed: [CHANGELOG.md](../../../android/app/budget/CHANGELOG.md).
 - How the modules fit together:

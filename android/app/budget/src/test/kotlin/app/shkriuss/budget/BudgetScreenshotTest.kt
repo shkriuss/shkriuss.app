@@ -18,6 +18,10 @@ import androidx.room3.useWriterConnection
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.sync.R as SyncR
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.feature.budget.BackupViewModel
 import app.shkriuss.feature.budget.BudgetServices
@@ -63,7 +67,8 @@ import app.shkriuss.core.security.R as SecurityR
  * form, a bottom sheet at every width. On the phone an open category is
  * in place of Month; on the tablet it is beside Month. A dialog or a menu
  * is captured once, over the screen. Settings waits for its sections
- * Backup and Security, which show once the keys were read.
+ * Backup, Sync and Security, which show once the keys and the state of
+ * sync were read.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(application = UnlockedBudgetApp::class)
@@ -403,6 +408,41 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         checkNotNull(scenario).onActivity { ViewModelProvider(it)[BackupViewModel::class.java].refresh() }
         compose.waitFor(hasContentDescription("App lock, Needs repair"))
         compose.captureWholeScreen("SettingsAppLockNeedsRepair", config, SETTINGS)
+    }
+
+    // Sync.
+
+    @Test
+    fun settingsWithSyncOn() {
+        syncOn(SyncAppAnswer.Answered(SyncAppState(true, THE_TIME.minusHours(2).toInstant(ZoneOffset.UTC).toEpochMilli(), SyncStop.NONE, 0, false)))
+        openSettings()
+        // openSettings stores the settings currency, so a phone that has sent nothing yet has changes to send.
+        compose.waitForText(words(SyncR.string.appsync_has_changes))
+        compose.captureWholeScreen("SettingsSyncOn", config, SETTINGS)
+    }
+
+    @Test
+    fun settingsWithSyncOnAndNoSyncApp() {
+        syncOn(SyncAppAnswer.NotInstalled, passes = false)
+        openSettings()
+        compose.waitForText(words(SyncR.string.appsync_install, "Budget"))
+        compose.captureWholeScreen("SettingsSyncNoSyncApp", config, SETTINGS)
+    }
+
+    @Test
+    @Config(application = NewBudgetApp::class)
+    fun theDialogWhenTheRecoveryKeyIsFirstNeededForSync() {
+        openSettings()
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SecurityR.string.sec_first_need_sync_text))
+        captureWindows("FirstNeedSync")
+    }
+
+    /** Sync is on in Budget, and the Sync app [passes] the check and answers [answer]. */
+    private fun syncOn(answer: SyncAppAnswer, passes: Boolean = true) {
+        testApp.test.syncApp.answer = answer
+        testApp.test.syncApp.passes = passes
+        runBlocking { testApp.test.services.sync.setOn(true) }
     }
 
     // Backup and restore.

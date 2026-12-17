@@ -429,10 +429,10 @@ them there, and on the server, as deleted, with their names and titles.
 To delete them everywhere, you delete the whole server. It holds what
 every app syncs, not only Tasks, and there is no way to delete only
 Tasks' items from it. So these steps also delete the server's copy of
-your drinks, reminders, notes and files, and stop sync for every app.
-Your apps keep what is on your phones. Before you start, check that
-each other app's items are on a phone you keep, or in a backup, and
-that no file in Notes says "Not on this phone".
+your drinks, reminders, notes, files and budget, and stop sync for
+every app. Your apps keep what is on your phones. Before you start,
+check that each other app's items are on a phone you keep, or in a
+backup, and that no file in Notes says "Not on this phone".
 
 1. Close the server from the Sync app.
 2. In your Cloudflare account, delete the server's Worker, its

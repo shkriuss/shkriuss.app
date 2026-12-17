@@ -1,8 +1,11 @@
 package app.shkriuss.budget
 
 import android.app.Application
+import android.content.Intent
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.SyncApp
+import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.testing.AppLockOnForTests
 import app.shkriuss.core.testing.LockedAppForTests
 import app.shkriuss.core.testing.NewAppForTests
@@ -17,6 +20,7 @@ import app.shkriuss.feature.budget.data.BudgetDatabase
 import app.shkriuss.feature.budget.data.SecureDelete
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The name of the app in keys, as `BudgetApp` has it. */
 private val BUDGET: AppName = BudgetServices.APP_NAME
@@ -38,10 +42,32 @@ class TestBudget(
         .addCallback(SecureDelete)
         .build(),
     val ids: TestIdSource = TestIdSource(),
+    /** The Sync app on the phone of the test. Not installed, unless the test says otherwise. */
+    val syncApp: FakeSyncApp = FakeSyncApp(),
 ) {
     /** What the app class hands to the screens. */
     val services: BudgetServices =
-        BudgetServices(app, database, clock, ids, (app as SecurityHost).crypto, zone = { ZoneOffset.UTC })
+        BudgetServices(app, database, clock, ids, (app as SecurityHost).crypto, zone = { ZoneOffset.UTC }, syncApp = syncApp)
+}
+
+/** A Sync app that a test controls: whether it passes the check, what it answers to `state`, and the pokes it got. */
+class FakeSyncApp(
+    @Volatile var passes: Boolean = false,
+    @Volatile var answer: SyncAppAnswer = SyncAppAnswer.NotInstalled,
+) : SyncApp {
+    /** How many pokes it got. */
+    val pokes = AtomicInteger()
+
+    override fun passes(): Boolean = passes
+
+    override fun state(): SyncAppAnswer = answer
+
+    override fun poke(): Boolean {
+        pokes.incrementAndGet()
+        return passes
+    }
+
+    override fun openIntent(): Intent? = if (passes) Intent("open.sync") else null
 }
 
 /** The app class of every test of the screens. */

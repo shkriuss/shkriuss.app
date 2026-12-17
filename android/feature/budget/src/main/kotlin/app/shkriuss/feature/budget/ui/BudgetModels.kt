@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.budget.BackupViewModel
 import app.shkriuss.feature.budget.BudgetNow
 import app.shkriuss.feature.budget.BudgetServices
@@ -45,6 +46,7 @@ class BudgetModels(owner: ViewModelStoreOwner, services: BudgetServices) {
             initializer { CurrencyDialogViewModel(services.repository, services.now) }
             initializer { SettingsViewModel(services.repository, services.snackbars) }
             initializer { BackupViewModel(services.backups) }
+            initializer { SyncSectionViewModel(services.sync) }
         },
     )
 
@@ -75,6 +77,9 @@ class BudgetModels(owner: ViewModelStoreOwner, services: BudgetServices) {
     /** Backup and restore, and the rows "Recovery key" and "App lock" of Settings. */
     val backup: BackupViewModel = provider[BackupViewModel::class.java]
 
+    /** The section "Sync" of Settings. */
+    val sync: SyncSectionViewModel = provider[SyncSectionViewModel::class.java]
+
     /** The one snackbar of Budget. */
     val snackbars: BudgetSnackbars = services.snackbars
 
@@ -90,13 +95,15 @@ class BudgetModels(owner: ViewModelStoreOwner, services: BudgetServices) {
      * clock, the time zone, the phone's language or its region changed
      * while Budget was away. Settings reads the keys again: on the way
      * back from a screen of `core/security` the recovery key or the app
-     * lock may have changed. The activity calls it each time it comes to
-     * the front.
+     * lock may have changed. The section "Sync" asks the Sync app again:
+     * this is also the way back from it (Water's spec, "Sync", the line).
+     * The activity calls it each time it comes to the front.
      */
     fun check() {
         now.check()
         repository.checkRegion()
         backup.refresh()
+        sync.refresh()
     }
 
     /**

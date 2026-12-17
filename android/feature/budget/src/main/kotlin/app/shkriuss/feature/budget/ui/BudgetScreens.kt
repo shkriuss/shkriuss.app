@@ -93,7 +93,7 @@ fun BudgetScreens(models: BudgetModels, versionName: String) {
     LimitDialogContent(models)
     CategoryDialogContent(models)
     CurrencyDialogContent(models)
-    BackupFlow(models.backup, firstNeed)
+    BackupFlow(models.backup, models.sync, firstNeed)
 }
 
 /** The key of the saved state of Licences. No destination has this name. */

@@ -36,7 +36,9 @@ dependencies {
     // core/design, as in the build files of the apps.
     implementation(project(":core:security"))
     // Sync: the seven sync_ tables of budget.db, there from the first
-    // version (ADR 0044).
+    // version (ADR 0044), Budget's records for sync (BudgetSyncContent),
+    // and the section "Sync" of Settings, the same in every app that syncs.
+    // It comes after core/security, as in the build files of the apps.
     implementation(project(":core:sync-client"))
     // BackHandler, for Back from Entries and Settings to Month. The app has
     // Activity Compose already.

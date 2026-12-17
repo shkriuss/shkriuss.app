@@ -146,6 +146,34 @@ address of each server whose setup code you still have to delete.
 Clearing Sync's storage, or uninstalling it, deletes everything
 ([Sync](sync.md#your-data)).
 
+### Budget
+
+Budget is not released yet ([Apps](apps.md)). On your phone, it
+stores:
+
+- your categories: the name of each, and whether it is for spending or
+  for income;
+- your entries: whether each is spending or income, the amount, the
+  currency, the category, the date and the note;
+- your monthly limits: the category, the month each counts from, the
+  amount and the currency;
+- the currency that new entries start in;
+- the settings of its app lock;
+- whether sync is on, and where it stands: numbers and record IDs, no
+  amount, name or note;
+- its keys, kept as Water's are.
+
+The names and the notes are text you write. A deleted entry or category
+is deleted for good once its **Undo** ends: its content is cleared.
+What stays is a marked row with no content. A backup you made before
+that still holds it: delete such a backup where you put it. Budget
+stores no name of yours, no location, no bank data and no data from
+other apps. It has no exchange rates.
+
+Your keyboard sees what you type into an amount, a note, a name or a
+search, as in any app. Budget asks it not to learn them. A keyboard can
+ignore this.
+
 ### Later apps
 
 Each app adds its part to this page before its first release.
@@ -227,8 +255,8 @@ title.
     short name of the key its keys come from.
   - With sync turned on in it, an app hands its records to the Sync
     app, each locked with your recovery key, and takes locked records
-    from it. Today Water, Reminders, Tasks and Notes can. Notes hands
-    over its files too, still locked.
+    from it. Today Water, Reminders, Tasks, Notes and Budget can. Notes
+    hands over its files too, still locked.
   - The Sync app tells such an app whether this phone has joined a
     server, when that app last synced, what stops sync, and whether
     that app's files wait for a network that is not metered. While
@@ -238,10 +266,10 @@ title.
 
 ## Sync and your server
 
-Water, Reminders, Tasks and Notes sync through the Sync app, each only
-while you turn sync on in its Settings. Water 1.0.2, Reminders 1.0.1,
-Tasks 1.0.0 and Notes 1.0.0 cannot sync yet: sync comes with their next
-versions.
+Water, Reminders, Tasks, Notes and Budget sync through the Sync app,
+each only while you turn sync on in its Settings. Water 1.0.2,
+Reminders 1.0.1, Tasks 1.0.0 and Notes 1.0.0 cannot sync yet: sync
+comes with their next versions. Budget is not released yet.
 
 1. Only the Sync app uses the network. The data apps hand it their data
    already locked, and it cannot open it. A data app hands it only to
@@ -257,8 +285,9 @@ versions.
    - which of the apps you sync;
    - how many items you sync, how large each is, and how often each
      changes; so for a reminder or a task, how long its title is, for
-     a list, how long its name is, and for a note, how long its title
-     and its text are;
+     a list or a category, how long its name is, for a note, how long
+     its title and its text are, and for an entry of Budget, how long
+     its note is;
    - which items are files, and how large each file is;
    - most of the time, that an item was deleted;
    - which device sent what;
