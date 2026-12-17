@@ -40,6 +40,7 @@ import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -94,6 +95,21 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
     fun upcomingEmpty() {
         start()
         compose.captureWholeScreen("UpcomingEmpty", config)
+    }
+
+    /**
+     * A part named to scroll that does not scroll down fails the capture:
+     * it does not pass with one image and leave the end of a long screen
+     * unchecked. The same screen and image as [upcomingEmpty], so it needs no
+     * image of its own.
+     */
+    @Test
+    fun aScrollerThatDoesNotScrollDownFailsTheCapture() {
+        start()
+        val failure = assertThrows(IllegalStateException::class.java) {
+            compose.captureWholeScreen("UpcomingEmpty", config, hasText(words(R.string.reminders_upcoming_empty_title)))
+        }
+        assertTrue(failure.message.orEmpty().contains("VerticalScrollAxisRange"))
     }
 
     /**

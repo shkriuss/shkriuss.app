@@ -36,6 +36,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -93,6 +95,22 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         start()
         compose.waitForText(words(R.string.water_no_drinks_today))
         compose.captureWholeScreen("TodayEmpty", config)
+    }
+
+    /**
+     * A part named to scroll that does not scroll down fails the capture:
+     * it does not pass with one image and leave the end of a long screen
+     * unchecked. The same screen and image as [todayEmpty], so it needs no
+     * image of its own.
+     */
+    @Test
+    fun aScrollerThatDoesNotScrollDownFailsTheCapture() {
+        start()
+        compose.waitForText(words(R.string.water_no_drinks_today))
+        val failure = assertThrows(IllegalStateException::class.java) {
+            compose.captureWholeScreen("TodayEmpty", config, hasText(words(R.string.water_no_drinks_today)))
+        }
+        assertTrue(failure.message.orEmpty().contains("VerticalScrollAxisRange"))
     }
 
     @Test

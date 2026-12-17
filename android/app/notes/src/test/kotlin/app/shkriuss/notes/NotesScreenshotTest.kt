@@ -55,6 +55,8 @@ import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -107,6 +109,21 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
     fun noNotes() {
         start(ready = words(R.string.notes_no_notes))
         compose.captureWholeScreen("NotesEmpty", config)
+    }
+
+    /**
+     * A part named to scroll that does not scroll down fails the capture:
+     * it does not pass with one image and leave the end of a long screen
+     * unchecked. The same screen and image as [noNotes], so it needs no
+     * image of its own.
+     */
+    @Test
+    fun aScrollerThatDoesNotScrollDownFailsTheCapture() {
+        start(ready = words(R.string.notes_no_notes))
+        val failure = assertThrows(IllegalStateException::class.java) {
+            compose.captureWholeScreen("NotesEmpty", config, hasText(words(R.string.notes_no_notes)))
+        }
+        assertTrue(failure.message.orEmpty().contains("VerticalScrollAxisRange"))
     }
 
     /** Pinned and Other notes: a time today, a date this year and one of last year, a text that is cut, and a title from the text. */

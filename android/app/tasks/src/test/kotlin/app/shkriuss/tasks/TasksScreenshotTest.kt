@@ -53,6 +53,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -106,6 +107,21 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
     fun todayEmpty() {
         start()
         compose.captureWholeScreen("TodayEmpty", config)
+    }
+
+    /**
+     * A part named to scroll that does not scroll down fails the capture:
+     * it does not pass with one image and leave the end of a long screen
+     * unchecked. The same screen and image as [todayEmpty], so it needs no
+     * image of its own.
+     */
+    @Test
+    fun aScrollerThatDoesNotScrollDownFailsTheCapture() {
+        start()
+        val failure = assertThrows(IllegalStateException::class.java) {
+            compose.captureWholeScreen("TodayEmpty", config, hasText(words(R.string.tasks_nothing_due_today)))
+        }
+        assertTrue(failure.message.orEmpty().contains("VerticalScrollAxisRange"))
     }
 
     /** Overdue and Today, each kind of row: a reminder, a repeat, another list, Inbox, and a title that wraps. */
