@@ -10,9 +10,7 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 
 /**
  * Captures the whole of a scrolling screen, one window at a time, so a
@@ -70,28 +68,3 @@ private val OVERLAP = 48.dp
 
 /** A guard against a screen that never reaches its end. */
 private const val MAX_PARTS = 12
-
-/**
- * Captures every window, a sheet or a dialog over the screen, and goes on
- * down the one part that [scroller] matches, such as the form in its
- * sheet, one window at a time, to its end. The images are named as those
- * of [captureWholeScreen].
- */
-@OptIn(ExperimentalRoborazziApi::class)
-fun ComposeTestRule.captureWholeWindows(name: String, config: ScreenshotConfig, scroller: SemanticsMatcher) {
-    var part = 1
-    waitForIdle()
-    captureScreenRoboImage(path(name, config, part))
-    val node = onNode(scroller)
-    while (true) {
-        val fetched = node.fetchSemanticsNode()
-        val range = fetched.config[SemanticsProperties.VerticalScrollAxisRange]
-        if (range.value() >= range.maxValue()) return
-        val step = fetched.size.height - with(density) { OVERLAP.toPx() }
-        node.performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> scrollBy(0f, step) }
-        waitForIdle()
-        part++
-        check(part <= MAX_PARTS) { "$name is more than $MAX_PARTS windows long in ${config.name}" }
-        captureScreenRoboImage(path(name, config, part))
-    }
-}
