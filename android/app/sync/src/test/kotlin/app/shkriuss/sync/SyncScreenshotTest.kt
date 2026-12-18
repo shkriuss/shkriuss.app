@@ -692,6 +692,8 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.CLOSED, closing = true) }
         start()
         compose.waitForText(R.string.sync_closed_text)
+        // The dialog shows from the stored state at once. Apps behind it draws its line only once Sync has found the data apps.
+        compose.waitForText(R.string.sync_no_data_app)
         captureWindows("Closed")
     }
 
