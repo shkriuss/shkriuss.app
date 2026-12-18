@@ -70,8 +70,15 @@ class SyncManifestTest(private val variant: String) {
         assertEquals(emptyList<String>(), elements("receiver").map { it.android("name") })
         val screens = elements("activity")
         assertEquals(listOf(SyncActivity::class.java.name), screens.map { it.android("name") })
-        val launcher = screens.single().getElementsByTagName("category").item(0) as Element
-        assertEquals("android.intent.category.LAUNCHER", launcher.android("name"))
+        // The launcher's intent filter and no other, so no intent but the launcher's finds Sync's screen.
+        // Another app can still start it by its name: it is exported.
+        val filters = screens.single().getElementsByTagName("intent-filter").let { nodes -> List(nodes.length) { nodes.item(it) as Element } }
+        assertEquals(
+            listOf(listOf("<action> android.intent.action.MAIN", "<category> android.intent.category.LAUNCHER")),
+            filters.map { filter ->
+                filter.childNodes.let { nodes -> List(nodes.length) { nodes.item(it) } }.filterIsInstance<Element>().map { "<${it.tagName}> ${it.android("name")}" }
+            },
+        )
     }
 
     @Test

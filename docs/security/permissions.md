@@ -149,7 +149,8 @@ Other components that libraries add, none of them a permission:
   the status provider and the courier provider are the only exported
   parts of Water's merged manifest, and unless the three parts of the
   suite have no permission. So a library that adds another exported part
-  fails the tests.
+  fails the tests. `WaterActivity` has no intent filter but the
+  launcher's.
 
 Water stores its data in its own database and backs it up only into the
 backup file of the suite, so Android backup and device-to-device transfer
@@ -224,7 +225,8 @@ Other components that libraries add, none of them a permission:
 - `RemindersManifestTest` fails unless `RemindersActivity`, the
   handover screen, the status provider and the courier provider are the
   only exported parts of Reminders' merged manifest, and unless the
-  three parts of the suite have no permission.
+  three parts of the suite have no permission. `RemindersActivity` has
+  no intent filter but the launcher's.
 - A tap on a reminder starts `RemindersActivity` with the reminder's
   random ID as the intent's identifier, and its form opens behind the
   app lock. Another app can start the screen with an identifier too.
@@ -304,7 +306,8 @@ Other components that libraries add, none of them a permission:
 - `TasksManifestTest` fails unless `TasksActivity`, the handover screen,
   the status provider and the courier provider are the only exported
   parts of Tasks' merged manifest, and unless the three parts of the
-  suite have no permission.
+  suite have no permission. `TasksActivity` has no intent filter but the
+  launcher's.
 - A tap on a reminder starts `TasksActivity` with the task's random ID
   as the intent's identifier, and the task's list opens with its form,
   behind the app lock. Another app can start the screen with an

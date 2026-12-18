@@ -697,7 +697,8 @@ second build must write the same mapping file, or the release stops. See
     and a notice too.
   - `WaterManifestTest` names everything Water's merged manifest lets
     another app reach: five permissions and none that it defines;
-    Water's screen and the eight of `core/security`; and as the only
+    Water's screen, with the launcher's intent filter and no other, and
+    the eight of `core/security`; and as the only
     exported parts Water's screen, the two parts of the handover
     between apps, the handover screen and the status provider, and the
     courier provider of `core/sync-client`, all three with no permission
@@ -789,8 +790,9 @@ second build must write the same mapping file, or the release stops. See
     dialog, held open by the test, and the Licences list and a notice.
   - `RemindersManifestTest` names everything Reminders' merged manifest
     lets another app reach, as `WaterManifestTest` does for Water: five
-    permissions and none that it defines, Reminders' screen and the
-    eight of `core/security`, and as the only exported parts Reminders'
+    permissions and none that it defines, Reminders' screen, with the
+    launcher's intent filter and no other, and the eight of
+    `core/security`, and as the only exported parts Reminders'
     screen, the two parts of the handover and the courier provider of
     `core/sync-client`, with the `<queries>`.
   - `RemindersScreensTest`: what the screens do and what TalkBack hears,
@@ -888,8 +890,9 @@ second build must write the same mapping file, or the release stops. See
     where a notice beside the list opens at its top.
   - `TasksManifestTest` names everything Tasks' merged manifest lets
     another app reach: five permissions and none that it defines, the
-    three receivers of `core/notify`, none exported, Tasks' screen and
-    the eight of `core/security`, and as the only exported parts Tasks'
+    three receivers of `core/notify`, none exported, Tasks' screen, with
+    the launcher's intent filter and no other, and the eight of
+    `core/security`, and as the only exported parts Tasks'
     screen, the two parts of the handover and the courier provider of
     `core/sync-client`, with the `<queries>`.
   - `TasksScreensTest`: what the screens do and what TalkBack hears, on
@@ -1289,7 +1292,8 @@ second build must write the same mapping file, or the release stops. See
   preferences file, with a server, data apps and a scheduler in
   memory (`TestSync`), and keys on the stand-in for the Keystore:
   - `SyncManifestTest` names everything Sync's merged manifest lets
-    another app reach, its three permissions, the removals, and the only
+    another app reach, its three permissions, its one screen, with the
+    launcher's intent filter and no other, the removals, and the only
     three checks that Sync's manifests tell lint to ignore.
   - `SyncScreensTest`: Sync's screens as the user meets them.
     - The join steps, with no destinations. Their titles and the
@@ -1598,8 +1602,8 @@ The app lock check is three parts:
 The same plugin also gives an app's unit tests the merged manifest of
 every variant, debug, preview and release, each in a system property
 `shkriuss.mergedManifest.<variant>`. `MergedManifest.byVariant()` reads
-them. The `ManifestTest` of Water, Reminders, Tasks, Notes and Sync runs
-every test once for each variant. A manifest test reads
+them. The `ManifestTest` of Water, Reminders, Tasks, Notes, Budget and
+Sync runs every test once for each variant. A manifest test reads
 `MergedManifest.byVariant()`, never the debug manifest alone, and the
 name of the debug manifest's property is private to `MergedManifest`.
 The unit tests run for debug only, so otherwise a manifest of the release
