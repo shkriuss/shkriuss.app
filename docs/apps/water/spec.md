@@ -46,7 +46,7 @@ Sync app carries your records, encrypted, to your other phones.
 | Part | Choice |
 |---|---|
 | Screens | Today, History (with one day open), Settings |
-| Stored | Drinks, the daily goal, and one settings record, in a Room database |
+| Stored | Drinks, the daily goal, and the settings, in a Room database. The first change in Settings makes a settings record. A restore or sync can bring another, and the newest counts ([The settings in use](#the-settings-in-use)). |
 | Units | Millilitres or US fluid ounces. Stored as whole millilitres. |
 | Reminders | Every 30 minutes to 3 hours, between "From" and "Until", counted from your last drink. None once the goal is met. One alarm at a time. |
 | Notification buttons | **Drank** (the first quick amount) and **Later** (15 minutes) |
@@ -1269,7 +1269,7 @@ takes sealed records from it. Sync is off at first.
 
 ### What syncs
 
-1. Every record of Water: drinks, goals and the settings record,
+1. Every record of Water: drinks, goals and every settings record,
    deleted ones too. No setting is kept per device
    ([ADR 0009](../../adr/0009-sync-protocol-and-server.md), point 25).
    So the reminder settings reach every phone, and every phone that
@@ -1610,7 +1610,8 @@ each one.
    moment in UTC.
 6. The goal is a record per change, with the day it counts from, so
    past days keep their goal.
-7. The settings are one record. The newest edit counts. This needs
+7. The settings are a record. A restore or sync can bring another,
+   and the newest edit counts. This needs
    [ADR 0036](../../adr/0036-app-settings-as-records.md).
 8. The reminder bookkeeping is in a small Android preferences file, on
    this phone only.
