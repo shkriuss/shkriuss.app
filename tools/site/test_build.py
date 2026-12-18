@@ -565,6 +565,7 @@ class RealSiteTest(unittest.TestCase):
                 self.assertIn(f'href="/{name}/', budget)
         self.assertIn('href="/budget/"', files["apps/index.html"].decode())
         self.assertIn('href="/budget/', files["backup/index.html"].decode())
+        self.assertIn("app.shkriuss.budget", files["verify/index.html"].decode())
 
 
 if __name__ == "__main__":

@@ -34,6 +34,7 @@ form:
 | Tasks | `app.shkriuss.tasks` |
 | Notes | `app.shkriuss.notes` |
 | Sync | `app.shkriuss.sync` |
+| Budget | `app.shkriuss.budget` |
 
 Preview APKs from pull requests have a package name that ends in
 `.preview`. All previews of one run share one throwaway key, made and
