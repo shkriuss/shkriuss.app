@@ -3,7 +3,7 @@
 An open-source suite of native Android apps, built from shared core modules.
 Every app has an ID of the form `app.shkriuss.<name>`.
 
-**Status: early development.** Six apps are released:
+**Status: early development.** Seven apps are released:
 
 - Water 1.0.2 logs the water you drink and reminds you.
 - Reminders 1.0.1 shows one-time and repeating reminders with a title at
@@ -14,8 +14,11 @@ Every app has an ID of the form `app.shkriuss.<name>`.
   attach, encrypts every file, and finds them again with search.
 - Sync 1.0.0 keeps the apps the same on your phones and tablets,
   through a server in your own Cloudflare account. It is the only app
-  with network access. The versions of the apps above cannot sync yet:
-  their next versions can.
+  with network access. Budget, below, can sync. The versions of the
+  apps above cannot sync yet: their next versions can.
+- Budget 1.0.0 keeps what you spend and what you receive, each in a
+  category and in its own currency, and shows each month against the
+  limits you plan.
 - Catalog 0.3.0 is a gallery of the design components and shared screens
   for development.
 

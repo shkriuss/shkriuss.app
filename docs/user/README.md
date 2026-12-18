@@ -35,8 +35,8 @@ One guide per app:
   in a category and in its own currency, and see each month against
   the limits you plan. Month, a category, Entries, the entry form,
   categories, limits, currencies, Settings, backup and restore, sync,
-  the two permissions, and the known problems. Budget is not released
-  yet, so the hub website does not show this guide.
+  the two permissions, and the known problems of 1.0.0. On the hub
+  website at `/budget/`.
 
 Pages:
 

@@ -472,7 +472,7 @@ that no file in Notes says "Not on this phone".
 
 ## Known problems
 
-This version has these known problems and limits.
+Version 1.0.0 has these known problems and limits.
 
 Not known yet:
 
@@ -534,7 +534,7 @@ Other:
 18. If you change the phone's language or number format while a form
     holds an amount, Budget may not take that amount. Type it again.
 
-Not in this version:
+Not in version 1.0.0:
 
 - Accounts, balances and transfers between accounts.
 - Repeating entries and reminders.

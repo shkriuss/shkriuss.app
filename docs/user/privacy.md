@@ -148,8 +148,7 @@ Clearing Sync's storage, or uninstalling it, deletes everything
 
 ### Budget
 
-Budget is not released yet ([Apps](apps.md)). On your phone, it
-stores:
+On your phone, Budget stores:
 
 - your categories: the name of each, and whether it is for spending or
   for income;
@@ -269,7 +268,7 @@ title.
 Water, Reminders, Tasks, Notes and Budget sync through the Sync app,
 each only while you turn sync on in its Settings. Water 1.0.2,
 Reminders 1.0.1, Tasks 1.0.0 and Notes 1.0.0 cannot sync yet: sync
-comes with their next versions. Budget is not released yet.
+comes with their next versions. Budget 1.0.0 can.
 
 1. Only the Sync app uses the network. The data apps hand it their data
    already locked, and it cannot open it. A data app hands it only to

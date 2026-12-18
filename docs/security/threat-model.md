@@ -14,12 +14,13 @@ does not. It ends with the OWASP MASVS controls and every open question.
 - What exists today: Catalog, Water, Reminders, Tasks, Notes, Budget,
   and the core modules ([modules.md](../architecture/modules.md)).
   Water is the first data app, Reminders the second, Tasks the third,
-  Notes the fourth and Budget the fifth. Budget is not released yet.
+  Notes the fourth and Budget the fifth.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
   and released. Water, Reminders, Tasks, Notes and Budget sync, each
-  with the courier provider; their next releases bring it. The handover between
+  with the courier provider: Budget from its first release, the other
+  four from their next releases. The handover between
   apps is built. What each app stores is in the
   [data inventory](data-inventory.md).
 

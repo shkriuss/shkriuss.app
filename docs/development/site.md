@@ -34,6 +34,7 @@ fingerprint, and a link to the source.
 | `/tasks/` | [`docs/user/tasks.md`](../user/tasks.md) |
 | `/notes/` | [`docs/user/notes.md`](../user/notes.md) |
 | `/sync/` | [`docs/user/sync.md`](../user/sync.md) |
+| `/budget/` | [`docs/user/budget.md`](../user/budget.md) |
 | `/recovery-key/` | [`docs/user/recovery-key.md`](../user/recovery-key.md) |
 | `/app-lock/` | [`docs/user/app-lock.md`](../user/app-lock.md) |
 | `/backup/` | [`docs/user/backup.md`](../user/backup.md) |
@@ -42,7 +43,7 @@ fingerprint, and a link to the source.
 | Any other address | [`site/404.md`](../../site/404.md) |
 
 The menu shows Apps, Install, Verify, Privacy, Water, Reminders, Tasks,
-Notes and Sync. The pages of the recovery key, the app lock, backups,
+Notes, Sync and Budget. The pages of the recovery key, the app lock, backups,
 reminders and notifications, and the self-hosting guide are not in the
 menu: the pages of the apps and the other guides link to them. On the
 verify page, the box for AppVerifier copies as exactly two lines.
