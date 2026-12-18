@@ -59,15 +59,15 @@ Sync opens on these steps until this phone has joined a server.
    ([Join your server](../self-hosting/guide.md#join-your-server)),
    come back, and tap **Continue**.
 5. **Allow it in an app with your recovery key.** Tap the button of an
-   app that keeps your recovery key, such as **Continue in Water**.
-   Water opens on "Add this phone to sync", which asks "Add this phone
+   app that keeps your recovery key, such as **Continue in Budget**.
+   Budget opens on "Add this phone to sync", which asks "Add this phone
    to your sync server at sync.example.workers.dev?". Tap **Allow**, and
    confirm that it is you with your fingerprint or your phone's screen
-   lock. Water then goes back to Sync.
+   lock. Budget then goes back to Sync.
 
    If no app keeps your recovery key, Sync says "No app on this phone
    keeps your recovery key. Enter the words in one of your apps." Tap
-   **Enter the words in Water**, or in another app, and enter all 24
+   **Enter the words in Budget**, or in another app, and enter all 24
    words there. That app uses them once to sign, and keeps nothing.
 
    Under each button is the short name of that app's recovery key, such
@@ -85,7 +85,7 @@ Sync opens on these steps until this phone has joined a server.
 
 Then Sync opens on **Apps**. Now turn on **Sync with your server** in
 the Settings of each app that should sync, such as
-[Water](water.md#sync). An app whose sync is still on from an earlier
+[Budget](budget.md#sync). An app whose sync is still on from an earlier
 server starts at once with this one, and sends everything it holds,
 deleted items too. To keep an app off this server, turn its sync off
 before you join.
