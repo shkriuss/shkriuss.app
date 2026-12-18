@@ -302,14 +302,21 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         test.store.update { it.withApp("water") { app -> app.copy(on = true, goodAt = tbilisi("2026-11-16T14:05")) } }
     }
 
+    /**
+     * Waits until each of the [fiveApps] answered. Apps asks them one at a time, in that order, on another thread,
+     * and a row has no line until its app answered. So Budget's line, the last, means every row has its line.
+     */
+    private fun waitForTheFiveAnswers() {
+        compose.waitForText(R.string.sync_enter_new_key, "Budget")
+    }
+
     @Test
     fun apps() {
         test.joined()
         fiveApps()
         test.store.update { it.copy(deleteSetupCode = listOf(test.server.address)) }
         start()
-        compose.waitForText("Water")
-        compose.waitForText(words(R.string.sync_up_to_date))
+        waitForTheFiveAnswers()
         compose.captureWholeScreen("Apps", config)
     }
 
@@ -330,8 +337,7 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         fiveApps()
         start()
         compose.waitForText(R.string.sync_problem_cannot_reach_since, "14:05")
-        // The rows come once the data apps answered.
-        compose.waitForText(words(R.string.sync_up_to_date))
+        waitForTheFiveAnswers()
         compose.captureWholeScreen("AppsCannotReach", config)
     }
 
@@ -345,7 +351,7 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
             ListedStream(StreamWork.FETCH, "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b", ByteArray(32) { 7 }, 3_400_000, 1_200_000, 0),
         )
         start()
-        compose.waitForText(words(R.string.sync_up_to_date))
+        waitForTheFiveAnswers()
         test.server.holdNext("/v1/files/fetch")
         thread(isDaemon = true) { runBlocking { test.services.run.run(asked = true) } }
         compose.waitForText(R.string.sync_syncing)
@@ -361,7 +367,7 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         fiveApps()
         start()
         compose.waitForText(R.string.sync_problem_day_limit, "04:00")
-        compose.waitForText(words(R.string.sync_up_to_date))
+        waitForTheFiveAnswers()
         compose.captureWholeScreen("AppsDayLimit", config)
     }
 
@@ -373,7 +379,7 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         fiveApps()
         start()
         compose.waitForText(R.string.sync_problem_put_back)
-        compose.waitForText(words(R.string.sync_up_to_date))
+        waitForTheFiveAnswers()
         compose.captureWholeScreen("AppsPutBack", config)
     }
 
@@ -382,6 +388,7 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         test.joined()
         fiveApps()
         start()
+        waitForTheFiveAnswers()
         compose.tap("Water")
         compose.waitForText(R.string.sync_compare_everything)
         captureWindows("AppDialog")
@@ -392,6 +399,7 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         test.joined()
         fiveApps()
         start()
+        waitForTheFiveAnswers()
         compose.tap("Water")
         compose.tap(R.string.sync_compare_everything)
         compose.waitForText(R.string.sync_compare_question, "Water")
@@ -692,6 +700,8 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         test.store.update { it.copy(stage = Stage.STOPPED, stop = Stop.CLOSED, closing = true) }
         start()
         compose.waitForText(R.string.sync_closed_text)
+        // The dialog shows from the stored state at once. Apps behind it draws its line only once Sync has found the data apps.
+        compose.waitForText(R.string.sync_no_data_app)
         captureWindows("Closed")
     }
 
