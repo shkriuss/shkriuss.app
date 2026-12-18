@@ -20,16 +20,16 @@ Sync needs Android 15 or newer.
 
 ## Before you start
 
-Sync can join a server only once Water, Reminders, Tasks or Notes has a
-newer version than the one out now: Water 1.0.2, Reminders 1.0.1, Tasks
-1.0.0 and Notes 1.0.0 cannot allow a join. Wait for one of them before
-you deploy a server ([Known problems](#known-problems), point 11).
+Sync can join a server only through an app that can allow a join. Of
+the versions out now, only Budget 1.0.0 can. Water 1.0.2, Reminders
+1.0.1, Tasks 1.0.0 and Notes 1.0.0 cannot: their next versions can
+([Known problems](#known-problems), point 11).
 
 1. Deploy your own sync server, as the
    [self-hosting guide](../self-hosting/guide.md) says.
-2. Set up your recovery key in one app of shkriuss.app, such as Water
-   ([Your recovery key](recovery-key.md)). Use the same 24 words in
-   every app that syncs.
+2. Set up your recovery key in an app of shkriuss.app that can allow
+   the join, such as Budget ([Your recovery key](recovery-key.md)). Use
+   the same 24 words in every app that syncs.
 
 Sync never sees your 24 words. An app that keeps your recovery key
 allows each phone to join.
@@ -59,15 +59,15 @@ Sync opens on these steps until this phone has joined a server.
    ([Join your server](../self-hosting/guide.md#join-your-server)),
    come back, and tap **Continue**.
 5. **Allow it in an app with your recovery key.** Tap the button of an
-   app that keeps your recovery key, such as **Continue in Water**.
-   Water opens on "Add this phone to sync", which asks "Add this phone
+   app that keeps your recovery key, such as **Continue in Budget**.
+   Budget opens on "Add this phone to sync", which asks "Add this phone
    to your sync server at sync.example.workers.dev?". Tap **Allow**, and
    confirm that it is you with your fingerprint or your phone's screen
-   lock. Water then goes back to Sync.
+   lock. Budget then goes back to Sync.
 
    If no app keeps your recovery key, Sync says "No app on this phone
    keeps your recovery key. Enter the words in one of your apps." Tap
-   **Enter the words in Water**, or in another app, and enter all 24
+   **Enter the words in Budget**, or in another app, and enter all 24
    words there. That app uses them once to sign, and keeps nothing.
 
    Under each button is the short name of that app's recovery key, such
@@ -85,7 +85,7 @@ Sync opens on these steps until this phone has joined a server.
 
 Then Sync opens on **Apps**. Now turn on **Sync with your server** in
 the Settings of each app that should sync, such as
-[Water](water.md#sync). An app whose sync is still on from an earlier
+[Budget](budget.md#sync). An app whose sync is still on from an earlier
 server starts at once with this one, and sends everything it holds,
 deleted items too. To keep an app off this server, turn its sync off
 before you join.
@@ -384,13 +384,14 @@ Limits:
     Remove it on another device. For your first device, save a new
     setup code in the Cloudflare dashboard before you join again.
 11. Water 1.0.2, Reminders 1.0.1, Tasks 1.0.0 and Notes 1.0.0 cannot
-    sync, and cannot allow a phone to join a server. Sync can join only
-    once one of them has a newer version. Until then, step 5 of
-    [Join a server](#join-a-server) says "Install an app of
-    shkriuss.app and set up its recovery key first.", and "Water did
-    not answer. Update Water, or open it once, then try again." for
-    each of them. **Try again**, opening the app, and setting up the
-    recovery key again do not help.
+    sync, and cannot allow a phone to join a server: their next
+    versions can. Of the apps out now, only Budget can. Step 5 of
+    [Join a server](#join-a-server) says "Water did not answer. Update
+    Water, or open it once, then try again." for each of those four on
+    the phone. **Try again**, opening the app, and setting up the
+    recovery key again do not help. If Budget is not on the phone, or
+    has no recovery key yet, step 5 also says "Install an app of
+    shkriuss.app and set up its recovery key first."
 
 Not in this version:
 

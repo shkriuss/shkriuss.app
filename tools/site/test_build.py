@@ -555,6 +555,18 @@ class RealSiteTest(unittest.TestCase):
         self.assertIn('href="/sync/', files["water/index.html"].decode())
         self.assertIn("app.shkriuss.sync", files["verify/index.html"].decode())
 
+    def test_the_guides_of_budget_are_on_the_site(self):
+        config = json.loads((build.ROOT / build.CONFIG).read_text(encoding="utf-8"))
+        files = build.Site(build.ROOT, config).build()
+        budget = files["budget/index.html"].decode()
+        for name in ("recovery-key", "app-lock", "backup", "privacy", "sync", "water"):
+            with self.subTest(name=name):
+                self.assertIn(f"{name}/index.html", files)
+                self.assertIn(f'href="/{name}/', budget)
+        self.assertIn('href="/budget/"', files["apps/index.html"].decode())
+        self.assertIn('href="/budget/', files["backup/index.html"].decode())
+        self.assertIn("app.shkriuss.budget", files["verify/index.html"].decode())
+
 
 if __name__ == "__main__":
     unittest.main()

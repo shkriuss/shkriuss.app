@@ -768,7 +768,7 @@ the Android Keystore holds.
 
 ## Budget (`app.shkriuss.budget`)
 
-Budget is in development. On Budget's screens you type entries,
+On Budget's screens you type entries,
 categories, monthly limits and the currency of new entries. It stores
 them on the phone, makes and restores backups, and syncs through the
 Sync app while sync is on. It shows no notification. When it starts, it

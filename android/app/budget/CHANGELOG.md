@@ -7,7 +7,12 @@ month against the limits you plan. Its specification is
 
 ## Unreleased
 
-Not released yet.
+## 1.0.0 (2026-12-18)
+
+Released as `budget-v1.0.0`.
+
+The first release of Budget. How to use it:
+[Budget](../../../docs/user/budget.md).
 
 - Three places: Month, Entries and Settings. Month shows a card for
   each currency, with what was spent and received, and each category

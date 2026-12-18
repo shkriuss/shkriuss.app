@@ -325,10 +325,10 @@ Sync keeps Budget the same on your phones, through a sync server of
 your own and the Sync app of shkriuss.app. It works as
 [in Water](water.md#sync).
 
-1. Set up your recovery key in Budget, or in another app of the suite
-   on this phone ([Your recovery key](recovery-key.md)). If a phone of
-   yours syncs already, enter its 24 words. Sync can join only once an
-   app on the phone has the key.
+1. Set up your recovery key in Budget
+   ([Your recovery key](recovery-key.md)). If a phone of yours syncs
+   already, enter its 24 words. Sync can join only once Budget has the
+   key.
 2. Install the Sync app, open it and join your server
    ([Sync](sync.md#before-you-start)).
 3. In Budget, open **Settings** and turn on **Sync with your server**.
@@ -472,7 +472,7 @@ that no file in Notes says "Not on this phone".
 
 ## Known problems
 
-This version has these known problems and limits.
+Version 1.0.0 has these known problems and limits.
 
 Not known yet:
 
@@ -534,7 +534,7 @@ Other:
 18. If you change the phone's language or number format while a form
     holds an amount, Budget may not take that amount. Type it again.
 
-Not in this version:
+Not in version 1.0.0:
 
 - Accounts, balances and transfers between accounts.
 - Repeating entries and reminders.
