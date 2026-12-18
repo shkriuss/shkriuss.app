@@ -1021,9 +1021,10 @@ second build must write the same mapping file, or the release stops. See
     streams.
   - `NotesManifestTest` names everything Notes' merged manifest lets
     another app reach: two permissions and none that it defines, no
-    receiver, Notes' screen and the eight of `core/security`, and as the
-    only exported parts Notes' screen, the two parts of the handover and
-    the courier provider, with the queries for the Sync app's courier.
+    receiver, Notes' screen, with the launcher's intent filter and no
+    other, and the eight of `core/security`, and as the only exported
+    parts Notes' screen, the two parts of the handover and the courier
+    provider, with the queries for the Sync app's courier.
   - `NotesScreensTest`: what the screens do and what TalkBack hears, on
     a phone and on a tablet: a new note, saving and a refused save,
     a question over Settings that shows the note again when it is
