@@ -3,13 +3,11 @@
 What others made and the apps contain: where it comes from, its licence
 and its notice.
 
-- Status: complete for Water, Reminders, Tasks, Notes and Sync:
-  everything that ships in the release APK of Water `1.0.2`, of
-  Reminders `1.0.1`, of Tasks `1.0.0`, of Notes `1.0.0` and of Sync
-  `1.0.0`, and the screen that shows it in each app.
+- Status: complete for Water, Reminders, Tasks, Notes, Budget and
+  Sync: everything that ships in the release APK of Water `1.0.2`, of
+  Reminders `1.0.1`, of Tasks `1.0.0`, of Notes `1.0.0`, of Budget
+  `1.0.0` and of Sync `1.0.0`, and the screen that shows it in each app.
   [How to check again](#how-to-check-again) says how to keep it right.
-- Budget is in development. What ships in its release APK, as built
-  now, is listed too, and its screen shows it.
 - The project's own licences are in
   [ADR 0018](../adr/0018-licences.md).
 
@@ -80,9 +78,9 @@ Water's does.
 
 ## What ships in Budget
 
-The same seven parts, in the same versions, in Budget's release APK.
-Its release runtime class path is the same as Tasks', and so is what
-R8 removes ([How the list is made](#how-the-list-is-made)).
+The same seven parts, in the same versions, in the release APK of
+Budget `1.0.0`. Its release runtime class path is the same as Tasks',
+and so is what R8 removes ([How the list is made](#how-the-list-is-made)).
 
 The app's list is `Licences` in `android/feature/budget`, with its own
 notices and licence texts in that module's `res/raw`, as the owner
@@ -470,7 +468,7 @@ R8 removes, no Google Play services, no `WebView`, no native library, 54
 files `META-INF/*.version`, and the three licence texts by their
 SHA-256.
 
-### What Budget's APK holds
+### What the APK of Budget 1.0.0 holds
 
 The same as Water's: the 110 modules on the class path, one dex file
 with classes of the seven parts and of none of the seven libraries that
