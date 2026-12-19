@@ -3,8 +3,8 @@
 What each app stores on the phone, where, whether it is in a backup, and
 what leaves the phone and how.
 
-- Status: covers Catalog, Water, Reminders, Tasks, Notes, Sync and
-  Budget. It is
+- Status: covers Catalog, Water, Reminders, Tasks, Notes, Sync, Budget
+  and Meals. It is
   written from the code, not from other pages. The file names and keys
   below are the ones in the code.
 - Each later app adds its section before its first release.
@@ -32,7 +32,7 @@ what leaves the phone and how.
    ([data.md](../architecture/data.md)). A deleted record keeps its
    content, except where an app wipes it
    ([ADR 0042](../adr/0042-wiping-the-content-of-deleted-records.md)):
-   Notes and Budget do.
+   Notes, Budget and Meals do.
 
 ## Catalog (`app.shkriuss.catalog`)
 
@@ -914,3 +914,61 @@ paste, so a name or a note you copy goes to the clipboard.
   Cloudflare dashboard
   ([privacy.md](../user/privacy.md#sync-and-your-server), point 6), and clear
   Budget's storage on each phone.
+
+## Meals (`app.shkriuss.meals`)
+
+Meals is in development. Its data and its rules are in place, but its
+screens are not: it shows one line, behind the app lock, and nothing
+can be typed or added into it yet. It takes no photo, makes no backup,
+does not sync and shows no notification. When it starts, it wipes what
+is still deleted.
+
+### On the phone
+
+Everything is in Meals' private storage, except the keys that the
+Android Keystore holds.
+
+| What | Where | What it holds | In a backup |
+|---|---|---|---|
+| The database `meals.db` | Meals' database folder | Two record tables ([spec.md](../apps/meals/spec.md#data)). `meal`, one row per meal: its kind, **its name**, its day, its minute of the day, **its note**, and how many times a photo of it was added, removed or brought back. `photo`, one row per photo: the random ID of its meal, its place among the new photos of the Save that added it, its size, and its file key, wrapped by the `file-key` keyset. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times, random IDs and the SHA-256 of streams only. **Text: the names and notes of meals.** | No backup yet |
+| The streams of the photos, `photos/` | Meals' no-backup folder | One file per photo, named by the random ID of its record: the photo as a JPEG, **encrypted** with its own random key ([crypto-design.md](crypto-design.md#file-keys)). While a photo is made, `<id>.part`, deleted at every start. No screen adds a photo yet, so the folder is not made. | No backup yet |
+| The camera's file, `camera/capture.jpg` | Meals' no-backup folder | Where the camera app will write a photo it takes, **not encrypted**, until Meals has made the stored photo from it. Nothing writes it yet. Removed at every start. | No |
+| The preferences file `app.shkriuss.core.security` | Meals' preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Meals has no screen that changes them yet. | No |
+| Key files, `shk-keys/` | Meals' no-backup folder | As in Notes. None of them exists before the first photo or the recovery key, and Meals has no screen for either yet ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
+| Set-aside key files, `shk-keys-set-aside/` | Meals' no-backup folder | A copy of a keyset file that could not be read, kept before the file is written again. Still wrapped. | No |
+| Hardware keys | The Android Keystore, in StrongBox where the phone has it | As in Water ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
+
+- **Deleted meals and photos are wiped.** A deleted meal keeps its
+  content and its photos only while its **Undo** is open. Then its
+  kind, name, day, time and note, and the place, size and wrapped key
+  of each of its photos, are cleared in the database, and the streams
+  of its photos are removed. A photo
+  removed in the form is wiped the same way, right after the save. What is left is the deletion marker: the
+  random IDs, the times, and for a photo the random ID of its meal
+  ([spec.md](../apps/meals/spec.md#the-wiped-form)). A stop before the
+  wipe is mended at the next start.
+- `meals.db` is opened with SQLite's `secure_delete` on, so the bytes a
+  write clears are written over. Android's SQLite keeps the write-ahead
+  files `meals.db-wal` and `meals.db-shm` next to the database. They
+  can hold rows, names and notes too, until SQLite writes them into
+  `meals.db`. After a wipe, and at every start, Meals moves them into
+  `meals.db` and cuts the write-ahead file to zero.
+- What a wipe cannot reach: old blocks that the flash storage keeps, of
+  the streams, of `meals.db` and of its write-ahead file, under
+  Android's file-based encryption.
+
+Android also keeps a picture of Meals' screen in the recent apps, as
+for Water.
+
+### What leaves the phone, and how
+
+Nothing. Meals makes no backup and does not sync yet. Its courier
+provider answers no call, and the handover between apps gives nothing,
+since Meals keeps no recovery key
+([permissions.md](permissions.md#meals-appshkriussmeals)).
+
+### How to delete it
+
+- In Android's Settings, open **Apps**, then **Meals**, **Storage**,
+  and tap **Clear storage**. Everything above goes, the keys too.
+  Uninstalling Meals does the same.

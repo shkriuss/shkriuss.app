@@ -1580,7 +1580,7 @@ Rules that keep every device ending the same:
    deleted record that is not wiped yet is held back. Otherwise
    another device could wipe it while **Undo** is still open on the
    first device, and **Undo** would bring back an empty record. Today
-   Notes and Budget wipe.
+   Notes, Budget and Meals wipe.
 10. An app writes to a record only for the user's own action on that
     record, to wipe it, to seal its file key again, to delete it with
     the time of the record it belongs to, as below, or to repair a time

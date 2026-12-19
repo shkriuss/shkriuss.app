@@ -74,6 +74,11 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   ViewModels and its backup content, and its screens, in the package
   `ui`. See
   [apps/budget/spec.md](../apps/budget/spec.md).
+- `android/feature/meals/`: the data and logic of Meals: its database,
+  with the committed schemas in `schemas/`, the folder of the encrypted
+  streams of its photos, the making and the reading of photos, its
+  rules and its ViewModels. See
+  [apps/meals/spec.md](../apps/meals/spec.md).
 - `android/app/catalog/`: the Catalog app, `app.shkriuss.catalog`, the
   design gallery.
 - `android/app/water/`: the Water app, `app.shkriuss.water`.
@@ -81,6 +86,7 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
 - `android/app/tasks/`: the Tasks app, `app.shkriuss.tasks`.
 - `android/app/notes/`: the Notes app, `app.shkriuss.notes`.
 - `android/app/budget/`: the Budget app, `app.shkriuss.budget`.
+- `android/app/meals/`: the Meals app, `app.shkriuss.meals`.
 
 How the modules depend on each other is in
 [architecture/modules.md](../architecture/modules.md).
@@ -1492,6 +1498,46 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
+- `feature/meals` has nine test classes with 159 tests: the schema,
+  `secure_delete` on the connection that writes and the checkpoint that
+  cuts the write-ahead file to zero, on a database in a file
+  (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
+  every column, what a name and a note keep, the wiped form and the
+  length of a stream (`MealLimitsTest`); the clock of the screens, which
+  moves at midnight and at a change of the time zone (`MealsTodayTest`);
+  the folder of streams, its parts and the capture file, and the making
+  of the stored photo: a JPEG of at most 2048 pixels on its longer side,
+  white for what is transparent, nothing of the original but its pixels,
+  and an image of more than 200 million pixels refused from its header
+  alone (`PhotosTest`); the photos with real keys: a photo made, read,
+  refused, at 2 GB, waiting for the gate of the app lock, damaged and
+  saved as a copy, and the move of the file keys to the recovery key
+  (`PhotoFilesTest`); the repository, with Undo, the wipe, the sweep,
+  the photos of a deleted meal with its time, the pokes and the keys to
+  seal again (`MealsRepositoryTest`); the one snackbar, the end of its
+  Undo, a pressed Undo that takes its snackbar at once, and the messages
+  about photos (`MealsSnackbarsTest`); the capture file and the sweep
+  that every start removes and runs (`MealsServicesTest`); and the
+  ViewModels, also the 2 GB count of the form, a photo still being made
+  for a form that closed, and the form when its ViewModel goes
+  (`ViewModelsTest`). The tests of the repository, the snackbar, the
+  sweep and the ViewModels use a database in memory. Each test waits
+  for the state it expects. A trigger that aborts every write to a
+  table stands for a disk that refuses a write.
+- `app/meals` has four test classes:
+  - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's.
+  - `MealsActivityTest`: the Undo of the snackbar ends when Meals
+    leaves the screen, and the deleted meal is wiped, but a turn of the
+    phone keeps it; the keys of photos may be made only while Meals is
+    on the screen.
+  - `MealsManifestTest` names everything Meals' merged manifest lets
+    another app reach: two permissions and none that it defines, no
+    receiver, Meals' screen and the eight of `core/security`, and as
+    the only exported parts Meals' screen, the two parts of the
+    handover and the courier provider, with the queries for the Sync
+    app's courier.
+  - `MealsPlaceholderScreenshotTest`: the screenshots of the one line
+    that Meals shows until its screens come.
 
 ### Instrumented tests
 
@@ -1513,8 +1559,8 @@ Test helpers that the tests of other modules may use
    `src/testFixtures/`. Today `core/crypto` and `core/notify` do.
    `core/backup`, `core/security`, `feature/water`, `app/water`,
    `feature/reminders`, `app/reminders`, `feature/tasks`, `app/tasks`,
-   `feature/notes`, `app/notes`, `feature/budget` and `app/budget`
-   use those of
+   `feature/notes`, `app/notes`, `feature/budget`, `app/budget`,
+   `feature/meals` and `app/meals` use those of
    `core/crypto` in their
    tests, and `core/testing` compiles
    against them ([Shared test helpers](#shared-test-helpers)).
@@ -1602,8 +1648,8 @@ The app lock check is three parts:
 The same plugin also gives an app's unit tests the merged manifest of
 every variant, debug, preview and release, each in a system property
 `shkriuss.mergedManifest.<variant>`. `MergedManifest.byVariant()` reads
-them. The `ManifestTest` of Water, Reminders, Tasks, Notes, Budget and
-Sync runs every test once for each variant. A manifest test reads
+them. The `ManifestTest` of Water, Reminders, Tasks, Notes, Budget,
+Meals and Sync runs every test once for each variant. A manifest test reads
 `MergedManifest.byVariant()`, never the debug manifest alone, and the
 name of the debug manifest's property is private to `MergedManifest`.
 The unit tests run for debug only, so otherwise a manifest of the release
@@ -1638,8 +1684,8 @@ Why the helper lives in `core/testing`:
 
 Every app has one test that calls the check: Water's
 `EveryScreenIsBehindTheAppLockTest`, which every later app copies, with
-its own locked app class. Reminders, Tasks, Notes and Budget have their
-copies.
+its own locked app class. Reminders, Tasks, Notes, Budget and Meals have
+their copies.
 
 `TestDocuments` stands for the documents of the system file picker in
 unit tests. It is a content provider that keeps each
@@ -2005,7 +2051,7 @@ does not. The owner asked for them.
 | `BackupRulesTest` | Catalog's settings pass. Each way to turn backup or transfer on fails and is named: `allowBackup` true, missing or from a resource, a backup agent, no rules, a rules file that is missing, an `<include>`, each of the nine domains missing in each section, `<cross-platform-transfer>`, a missing or doubled section, a wrong root, and a wrong second copy. |
 | `WebViewAndCodeLoadingRulesTest` | Each WebView class and each class loader fails as a class and as text. Each of the four calls fails. What today's APKs hold passes: `MimeTypeMap`, `URLUtil`, `loadLibrary`, D8's stub. Every dex file of an APK is read. An APK without a dex file, or with one the reader cannot read, fails. In a compiled XML file, an element named `WebView` or after each WebView class fails, so does a `class` attribute with such a name, and an `android:name` with one. A layout without them passes. Every compiled XML file of an APK is found by its content, also under a short name, and one the reader cannot read fails. Each WebView class as a value in `resources.arsc` fails, and so does a `<fragment>` that names `android.webkit.WebViewFragment` through a string resource. Values without one pass. A resource table the reader cannot read fails. |
 | `DaoRulesSqlTest` | The DAO rules check reads comments and quoted text in one pass. A marked purge whose `OR` hides behind `--` or `/*` inside `'...'`, `"..."`, `` `...` `` or `[...]` fails, and so does one behind a quote inside a comment, or behind an escaped quote. A `DELETE` behind `'--'` in a read fails. A purge of deleted rows passes, with quoted names, comments and text. |
-| `PermissionAllowListTest` | Rule 2 of the APK rules check, the per-app allow list (owner's request). The five permissions of Water, of Reminders and of Tasks pass, the two of Notes, and the three of Sync. `INTERNET` fails in all four data apps, the three of `core/notify` fail in Notes, the permissions of the data apps, `WAKE_LOCK` and `FOREGROUND_SERVICE` fail in Sync, any other permission fails in Water, and every permission fails in an app with no list. An allowed name fails when it is declared, or requested through `<uses-permission-sdk-23>`. A tag with a namespace prefix counts as that tag. The list is written out in the test. |
+| `PermissionAllowListTest` | Rule 2 of the APK rules check, the per-app allow list (owner's request). The five permissions of Water, of Reminders and of Tasks pass, the two of Notes, of Budget and of Meals, and the three of Sync. `INTERNET` fails in all six data apps, the three of `core/notify` fail in Notes, Budget and Meals, `CAMERA` fails in Meals, the permissions of the data apps, `WAKE_LOCK` and `FOREGROUND_SERVICE` fail in Sync, any other permission fails in Water, and every permission fails in an app with no list. An allowed name fails when it is declared, or requested through `<uses-permission-sdk-23>`. A tag with a namespace prefix counts as that tag. The list is written out in the test. |
 | `SecurityScreensRuleTest` | Rule 10 of the APK rules check (owner's request). The eight screens of `core/security` with both permissions pass. An app with no screen needs neither. The screens without one permission fail and name it and ADR 0033; without both they fail once for each. Each of the eight screens alone needs both, and so does a new screen of the module: the rule matches every screen by the start of its name. A permission that is declared, or requested any other way, does not count, and neither does one with `android:maxSdkVersion` (at 35, 36 or 37), `minSdkVersion`, `requiredFeature` or `requiredNotFeature`, or with a `<required-feature>` or `<required-not-feature>` inside, unless a full request is there too. A screen or a permission with a namespace prefix counts as Android counts it. A screen of another package with a like name does not count. The names of the screens and of the permissions are written out in the test. |
 | `UpgradeKeySetRuleTest` | Rule 11 of the APK rules check (owner's request). A manifest with Notes' kind of parts and no key set passes, also with a `meta-data` entry whose name and value look like the elements. A manifest that names an upgrade key fails once for each of `<key-sets>`, `<key-set>`, `<public-key>` and `<upgrade-key-set>`; each alone fails, and so does one in another namespace. The names of the elements are written out in the test. |
 | `InstrumentedTestSuiteCheckTest` | The instrumented test suite check. A suite that lists every test class, in `src/androidTest` and `src/sharedTest`, passes. A module with no tests and no suite fails, and so does one whose suite lists nothing; a `@Test` in a comment does not count. A suite in `src/sharedTest`, tests without a suite, a test class the suite does not list, and a listed class without tests each fail. The source folders are an input with their full paths. |
@@ -2338,8 +2384,8 @@ and fails the build if:
    name, the same for every build type. The lists of Water, Reminders
    and Tasks hold the same five: the three permissions of `core/notify`, and
    the two of `core/security`, `USE_BIOMETRIC` and
-   `HIDE_OVERLAY_WINDOWS`. Notes' list holds the two of `core/security`
-   only. Every other app's list is empty.
+   `HIDE_OVERLAY_WINDOWS`. The lists of Notes, Budget and Meals hold the
+   two of `core/security` only. Every other app's list is empty.
    Only the owner changes it ([permissions.md](../security/permissions.md)).
    The report of a build that passes names the allowed permissions,
 3. its manifest still starts the emoji font loader (hard rule 3, see below),

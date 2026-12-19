@@ -13,7 +13,7 @@ example `app.shkriuss.catalog`.
 | [Notes](notes.md) | Write notes with simple formatting, attach files, encrypted on your phone, and find them again with search. | Released: 1.0.0 |
 | [Sync](sync.md) | Keep your apps the same on your phones and tablets, through a server in your own Cloudflare account. Your items and files are locked: the server sees some facts about them, but cannot read them. The only app with network access. Budget can sync. The versions of Water, Reminders, Tasks and Notes out now cannot sync yet: their next versions can. | Released: 1.0.0 |
 | [Budget](budget.md) | Keep what you spend and what you receive, each in a category and in its own currency, and see each month against the limits you plan. | Released: 1.0.0 |
-| Meals | | Planned |
+| Meals | Keep a log of what you eat, meal by meal, with photos if you want them, encrypted on your phone. | In development |
 | Repairs | | Planned |
 | Shelf | | Planned |
 | Trades | | Planned |

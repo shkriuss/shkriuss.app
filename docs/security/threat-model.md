@@ -12,9 +12,10 @@ does not. It ends with the OWASP MASVS controls and every open question.
   nothing is decided, it says **Open**. Every open point is listed at
   the [end](#open-questions).
 - What exists today: Catalog, Water, Reminders, Tasks, Notes, Budget,
-  and the core modules ([modules.md](../architecture/modules.md)).
+  Meals, and the core modules ([modules.md](../architecture/modules.md)).
   Water is the first data app, Reminders the second, Tasks the third,
-  Notes the fourth and Budget the fifth.
+  Notes the fourth, Budget the fifth and Meals the sixth. Meals has its
+  data and logic, not yet its screens, its photos, its backup or sync.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
@@ -197,7 +198,7 @@ What stops it:
    on or off.
 6. Android's own backup and device transfer are off. crypto-design.md
    asks this of every app ("Where keys are stored", point 1). Catalog,
-   Water, Reminders, Tasks, Notes and Budget turn both off.
+   Water, Reminders, Tasks, Notes, Budget and Meals turn both off.
 
 What does not:
 
@@ -230,7 +231,12 @@ What does not:
    cuts the write-ahead file to zero
    ([its spec](../apps/budget/spec.md#deleting-and-the-wipe)). Before a
    backup, Budget too wipes every deleted record first, and makes no
-   backup if it cannot.
+   backup if it cannot. Meals wipes the same way the content of a
+   deleted meal and its photos once the **Undo** has ended, and of a
+   photo removed in the form right after the save: the name, the note
+   and the wrapped keys are cleared, the streams are removed, and the
+   write-ahead file is cut to zero
+   ([its spec](../apps/meals/spec.md#deleting-and-the-wipe)).
    What a wipe cannot reach: a backup made before it, and old blocks
    that the flash storage keeps, under Android's file-based encryption.
    An old block that held a wrapped key could still be opened with the
@@ -248,7 +254,8 @@ What stops it:
    ([crypto-design.md](crypto-design.md#deriving-keys)).
 3. Nothing is exported except each app's launcher screen, the two
    parts of the handover between apps, the courier provider of a data
-   app (today Water, Reminders, Tasks, Notes and Budget) and, in the
+   app (today Water, Reminders, Tasks, Notes, Budget and Meals, whose
+   provider answers nothing until it syncs) and, in the
    Sync app, its courier provider and its job service. Any app may reach the two parts of the
    handover and the courier providers, but each checks the caller first
    and gives a refused caller nothing (point 8). Sync's job
@@ -275,7 +282,8 @@ What stops it:
    - One exception, in Catalog only: the receiver of
      `androidx.profileinstaller` is exported to callers with
      `android.permission.DUMP`, which only the system and the developer
-     shell hold. Water, Reminders, Tasks, Notes, Budget and Sync remove it
+     shell hold. Water, Reminders, Tasks, Notes, Budget, Meals and Sync
+     remove it
      (owner's decision).
      Open, for the next change to Catalog: remove it there too
      ([permissions.md](permissions.md#catalog-appshkriusscatalog)).
@@ -441,10 +449,10 @@ What stops it:
 1. Data apps have no network permission
    ([ADR 0005](../adr/0005-no-network-permission-in-data-apps.md)). The
    APK rules check fails the build of an app that asks for a permission
-   it is not allowed. Today only Water, Reminders, Tasks, Notes and
-   Budget are allowed any: the same five each for the first three, the
-   two of `core/security` for Notes and Budget, none of them a network
-   permission
+   it is not allowed. Today only Water, Reminders, Tasks, Notes, Budget
+   and Meals are allowed any: the same five each for the first three,
+   the two of `core/security` for Notes, Budget and Meals, none of them
+   a network permission
    ([permissions.md](permissions.md#rules)). So a data app sends nothing.
 2. Only the Sync app will talk to the network. It will move only sealed
    records and encrypted files, which it cannot open
@@ -1367,8 +1375,9 @@ Status: **Met for what is built.**
   releases.
 - MASWE-0018, components: met for what is built. Nothing is exported
   except the launcher screen, the two parts of the handover and, in
-  Water, Reminders, Tasks, Notes and Budget, the courier provider of
-  `core/sync-client`, which answers only the Sync app. The two parts
+  Water, Reminders, Tasks, Notes, Budget and Meals, the courier provider
+  of `core/sync-client`, which answers only the Sync app, and in Meals
+  nothing yet. The two parts
   of the handover and the courier providers have no permission: each
   checks the caller's certificate first, and gives a refused caller
   nothing. The Sync app exports its screen,
@@ -1376,7 +1385,8 @@ Status: **Met for what is built.**
   its job service, which only Android can bind
   ([permissions.md](permissions.md#sync-appshkriusssync)). Open: Catalog still exports the receiver of
   `androidx.profileinstaller` to callers with `android.permission.DUMP`,
-  until its next change. Water, Reminders, Tasks, Notes and Budget remove it
+  until its next change. Water, Reminders, Tasks, Notes, Budget and
+  Meals remove it
   ([permissions.md](permissions.md#catalog-appshkriusscatalog)).
 - MASWE-0019, autofill for credential managers: does not apply. There
   are no passwords. The word field turns autofill off on purpose.
@@ -1467,8 +1477,9 @@ Status: **Met for what is built.**
 - MASWE-0018 and 0032, components and intents: met. Only the launcher
   screen, the two parts of the handover, the courier provider of each
   app and, in the Sync app, its job service are exported. Water,
-  Reminders, Tasks, Notes and Budget each have the courier provider of
-  `core/sync-client`, which answers only the Sync app. The handover
+  Reminders, Tasks, Notes, Budget and Meals each have the courier
+  provider of `core/sync-client`, which answers only the Sync app, and
+  in Meals nothing yet. The handover
   screen, the status provider and every courier provider have no
   permission. They check the caller's certificate first, take the
   asking app's name only from Android, and read the request only after
@@ -1790,7 +1801,7 @@ Status: **Partly met.**
   and its server will see, and that nothing tracks the user.
 - MASWE-0073, declared data: met for what is built. The
   [data inventory](data-inventory.md) lists what Catalog, Water,
-  Reminders, Tasks, Notes and Budget store,
+  Reminders, Tasks, Notes, Budget and Meals store,
   where, and what leaves the phone and how. It is written from the
   code. Each later app adds its part before its first release.
 - MASWE-0074, tracking domains: met. Data apps connect nowhere. The hub

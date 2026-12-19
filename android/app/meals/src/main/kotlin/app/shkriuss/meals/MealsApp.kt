@@ -1,0 +1,47 @@
+package app.shkriuss.meals
+
+import android.app.Application
+import app.shkriuss.core.crypto.ShkCrypto
+import app.shkriuss.core.data.Clock
+import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.security.AppGate
+import app.shkriuss.core.security.AppLockWatcher
+import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.feature.meals.MealsHost
+import app.shkriuss.feature.meals.MealsServices
+import app.shkriuss.feature.meals.data.MealsDatabase
+import kotlinx.coroutines.flow.map
+
+/**
+ * The app class of Meals. It builds the one [ShkCrypto], the one
+ * [AppLockWatcher] and the one [MealsServices] of the app, and hands them
+ * to the screens, which Android creates itself
+ * (docs/architecture/security-screens.md, "What an app does"). When it
+ * starts, Meals removes the capture file, wipes what is still deleted and
+ * removes the streams that no photo needs (docs/apps/meals/spec.md,
+ * "Deleting and the wipe", point 4).
+ */
+class MealsApp : Application(), SecurityHost, MealsHost {
+    override val crypto: ShkCrypto by lazy { ShkCrypto.create(this, MealsServices.APP_NAME).also { it.start() } }
+
+    // Meals shows no notifications: there is no text the app lock must hide, and its screen offers no choice about it.
+    override val appLock: AppLockWatcher by lazy { AppLockWatcher(this, crypto, onTextHidden = null) }
+
+    override val meals: MealsServices by lazy {
+        MealsServices(
+            this,
+            MealsDatabase.open(this),
+            Clock.System,
+            IdSource.RandomUuid,
+            crypto,
+            gateOpen = appLock.gate.map { it == AppGate.OPEN },
+        )
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Before any screen starts, so that every screen's gate knows it (AppLockGate).
+        appLock.start()
+        meals.start()
+    }
+}

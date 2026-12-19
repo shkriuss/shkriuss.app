@@ -1,0 +1,759 @@
+package app.shkriuss.feature.meals
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
+import app.shkriuss.feature.meals.data.PhotoTotals
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The ViewModels of Today, a day, History, Settings and the meal form, on
+ * a real database in memory and real keys, at 13:05 on Wednesday 16
+ * December 2026, in UTC (docs/apps/meals/spec.md, "Screens"). Their work
+ * runs at once on the thread that starts it, and each test waits for the
+ * state it expects: Room's reads, and the photos, come a moment later.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class ViewModelsTest {
+    @get:Rule
+    val temporary = TemporaryFolder()
+
+    private val folder by lazy { temporary.newFolder() }
+    private val phone by lazy { Phone(folder) }
+    private val repository get() = phone.repository
+    private val crypto by lazy { cryptoIn(File(folder, "shk-keys")).crypto }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    private val work = Dispatchers.Unconfined
+    private val waitEnds = Channel<Unit>(Channel.UNLIMITED)
+
+    /** The one clock of the screens, as `MealsServices` builds it, with a wait that the test ends. */
+    private val today by lazy { MealsToday(phone.clock, scope, { ZoneOffset.UTC }) { waitEnds.receive() } }
+
+    /** True while Meals is on the screen and its gate is open. */
+    private val canStart = MutableStateFlow(true)
+    private val closes = AtomicInteger()
+    private val snackbars by lazy { MealsSnackbars(repository, {}, scope, work) }
+    private val adds by lazy { PhotoAdds(repository, crypto.files, canStart, Mutex(), Dispatchers.IO) }
+    private val reader by lazy { PhotoReader(repository, crypto.files, { false }, Dispatchers.IO) }
+
+    @After
+    fun close() {
+        scope.cancel()
+        phone.close()
+    }
+
+    private fun form(saved: SavedStateHandle = SavedStateHandle()) =
+        MealFormViewModel(repository, adds, reader, snackbars, today, saved, scope, work, canStart) { closes.incrementAndGet() }
+
+    private fun dayModel(day: LocalDate? = null) = DayViewModel(repository, today, day, work)
+
+    private fun history(saved: SavedStateHandle = SavedStateHandle()) = HistoryViewModel(repository, today, saved, work)
+
+    private fun findMeal(id: String): Meal? = runBlocking { repository.findMeal(id) }
+
+    private fun shownMeals(day: LocalDate = DEC_16): List<Meal> = runBlocking { repository.day(day).first() }.map { it.meal }
+
+    /** Moves the clock to [time] and lets the clock of the screens read it, as at a whole minute. */
+    private fun clockTo(time: LocalDateTime) {
+        phone.clock.setTo(time)
+        today.check()
+    }
+
+    /** A form opened on a new meal of [day], or of today. */
+    private fun openNew(day: LocalDate? = null): MealFormViewModel = form().also { model ->
+        model.openNew(day)
+        model.state.await { it.form != null }
+    }
+
+    /** A form opened on the stored meal [id]. */
+    private fun openEdit(id: String): MealFormViewModel = form().also { model ->
+        model.openEdit(checkNotNull(findMeal(id)))
+        model.state.await { it.form != null }
+    }
+
+    /** Picks [sources] in the picker of [model] and waits until every photo is made and the form shows [shown] photos. */
+    private fun pick(model: MealFormViewModel, vararg sources: PhotoSource, shown: Int = model.state.value.photos.size + sources.size) {
+        checkNotNull(model.choosePhotos())
+        model.photosPicked(sources.toList())
+        model.state.await { !it.making && it.photos.size == shown }
+    }
+
+    // Today and a day.
+
+    @Test
+    fun todayShowsTheMealsOfTodayInTheOrderOfTheDayAndMovesAtMidnight() {
+        val dinner = phone.meal("Dinner", minute = 19 * 60)
+        val breakfast = phone.meal("Breakfast", minute = 8 * 60)
+        phone.meal("Yesterday", day = DEC_16.minusDays(1))
+        val model = dayModel()
+
+        val screen = model.state.await { it.loaded }
+
+        assertEquals(DEC_16, screen.day)
+        assertTrue(screen.isToday)
+        assertEquals(listOf(breakfast, dinner), screen.rows.map { it.meal.id })
+        assertNull("Add a meal starts at the current minute", model.addDay)
+
+        clockTo(LocalDateTime.of(2026, 12, 17, 0, 0))
+        val next = model.state.await { it.day == DEC_16.plusDays(1) && it.loaded }
+        assertTrue(next.isToday)
+        assertEquals(emptyList<MealRow>(), next.rows)
+    }
+
+    @Test
+    fun anOpenDayKeepsItsDayAndIsTodayOnlyWhileItIsToday() {
+        phone.meal("Soup")
+        val model = dayModel(DEC_16)
+        assertTrue(model.state.await { it.loaded }.isToday)
+        assertEquals(DEC_16, model.addDay)
+
+        clockTo(LocalDateTime.of(2026, 12, 17, 0, 0))
+
+        val screen = model.state.await { !it.isToday }
+        assertEquals(DEC_16, screen.day)
+        assertEquals(1, screen.rows.size)
+    }
+
+    @Test
+    fun aDayFollowsEachWriteAndLeavesDeletedMealsOut() {
+        val model = dayModel()
+        model.state.await { it.loaded }
+
+        val soup = phone.meal("Soup")
+        model.state.await { it.rows.size == 1 }
+        runBlocking { checkNotNull(repository.deleteMeal(soup)) }
+
+        model.state.await { it.rows.isEmpty() }
+    }
+
+    @Test
+    fun aDayThatCannotBeReadSaysSo() {
+        phone.database.refuseReadsOf("photo")
+
+        assertTrue(dayModel().state.await { it.loaded }.failed)
+    }
+
+    // History.
+
+    @Test
+    fun historyShowsEachDayWithAMealNewestFirstAndKeepsTheOpenDay() {
+        val photo = phone.newPhoto()
+        phone.meal("Soup", day = DEC_16.minusDays(3), photos = listOf(photo))
+        phone.meal("Tea")
+        val saved = SavedStateHandle()
+        val model = history(saved)
+
+        val screen = model.state.await { it.loaded }
+        assertEquals(listOf(DaySummary(DEC_16, 1, 0), DaySummary(DEC_16.minusDays(3), 1, 1)), screen.days)
+        assertEquals(DEC_16, screen.today)
+        assertEquals(photo.id, runBlocking { model.firstPhotoOn(DEC_16.minusDays(3)) }?.id)
+        assertNull(runBlocking { model.firstPhotoOn(DEC_16) })
+
+        model.openDay(DEC_16.minusDays(3))
+        assertEquals(DEC_16.minusDays(3), model.state.await { it.openDay != null }.openDay)
+        assertEquals("It stays open after a stop", DEC_16.minusDays(3), history(saved).state.value.openDay)
+        model.closeDay()
+        assertNull(model.state.await { it.openDay == null }.openDay)
+        assertNull(history(saved).state.value.openDay)
+    }
+
+    @Test
+    fun historyThatCannotBeReadSaysSoAndShowsNoImage() {
+        val model = history()
+        phone.database.refuseReadsOf("photo")
+
+        assertTrue(history().state.await { it.loaded }.failed)
+        assertNull(runBlocking { model.firstPhotoOn(DEC_16) })
+    }
+
+    // Settings.
+
+    @Test
+    fun settingsCountsTheShownPhotosAndTheirBytes() {
+        val photo = phone.newPhoto(2_400)
+        val soup = phone.meal("Soup", photos = listOf(photo, phone.newPhoto(600)))
+        val model = SettingsViewModel(repository, work)
+
+        assertEquals(PhotosLine.Counted(PhotoTotals(2, 3_000)), model.photos.await { it is PhotosLine.Counted })
+
+        runBlocking { checkNotNull(repository.deleteMeal(soup)) }
+        assertEquals("A photo whose Undo is open counts no more", PhotosLine.Counted(PhotoTotals(0, 0)), model.photos.await { it == PhotosLine.Counted(PhotoTotals(0, 0)) })
+    }
+
+    @Test
+    fun settingsThatCannotReadSaysSo() {
+        phone.database.refuseReadsOf("photo")
+
+        assertEquals(PhotosLine.Failed, SettingsViewModel(repository, work).photos.await { it != PhotosLine.Loading })
+    }
+
+    // The meal form.
+
+    @Test
+    fun aNewMealOpensAtTheCurrentMinuteOnTodayAndAtNoonOnAnEarlierDay() {
+        val onToday = openNew().state.value.form!!
+        assertEquals(DayTime(DEC_16, FIVE_PAST_ONE), onToday.dayTime)
+        assertEquals(MealKind.LUNCH, onToday.kind)
+        assertFalse(onToday.isEdit)
+
+        val earlier = openNew(DEC_16.minusDays(2)).state.value.form!!
+        assertEquals(DayTime(DEC_16.minusDays(2), 12 * 60), earlier.dayTime)
+
+        clockTo(LocalDateTime.of(2026, 12, 16, 7, 40))
+        assertEquals(MealKind.BREAKFAST, openNew().state.value.form!!.kind)
+    }
+
+    @Test
+    fun savingANewMealAddsItAsTypedAndSaysSo() {
+        val model = openNew()
+        model.onKindChange(MealKind.SNACK)
+        model.onNameChange("  Khachapuri\nwith egg ")
+        model.onNoteChange("\nHot\r\n")
+
+        model.save()
+
+        model.state.await { it.form == null }
+        val meal = shownMeals().single()
+        assertEquals("Khachapuri with egg", meal.name)
+        assertEquals("Hot", meal.note)
+        assertEquals(MealKind.SNACK, meal.kind)
+        assertEquals(MealsMessage.MealAdded, snackbars.current.await { it != null })
+        eventually { closes.get() == 1 }
+    }
+
+    @Test
+    fun aWrongFieldShowsItsWordsAndNothingIsWritten() {
+        val model = openNew()
+        model.onNameChange("a".repeat(101))
+        model.onNoteChange("b".repeat(501))
+
+        model.save()
+
+        val form = model.state.await { it.form?.nameProblem != null }.form!!
+        assertEquals(TextProblem.TOO_LONG, form.nameProblem)
+        assertEquals(TextProblem.TOO_LONG, form.noteProblem)
+        assertEquals(emptyList<Meal>(), shownMeals())
+        model.onNameChange("a".repeat(100))
+        val typed = model.state.await { it.form?.nameProblem == null }.form!!
+        assertEquals("A shown problem follows what is typed", TextProblem.TOO_LONG, typed.noteProblem)
+    }
+
+    @Test
+    fun aTimeLaterThanTheCurrentMinuteIsRefusedOnlyWhenTheTimeChanged() {
+        val model = openNew()
+        assertTrue(model.isLater(DEC_16, FIVE_PAST_ONE + 1))
+        assertFalse(model.isLater(DEC_16, FIVE_PAST_ONE))
+        model.onTimeChange(FIVE_PAST_ONE + 1)
+
+        model.save()
+
+        model.state.await { it.form?.timeLater == true }
+        model.onTimeChange(FIVE_PAST_ONE - 5)
+        assertFalse("A shown problem follows what is picked", model.state.await { it.form?.timeLater == false }.form!!.timeLater)
+
+        // The clock was set back after a meal was logged: its own time is kept at Save.
+        val later = phone.meal("Later", minute = 20 * 60)
+        val edit = openEdit(later)
+        edit.onNameChange("Later still")
+        edit.save()
+        edit.state.await { it.form == null }
+        assertEquals("Later still", findMeal(later)?.name)
+    }
+
+    @Test
+    fun anEditWithNoChangeClosesAndWritesNothing() {
+        val id = phone.meal("Soup")
+        val before = findMeal(id)
+        val model = openEdit(id)
+        model.onNameChange(" Soup ")
+
+        model.save()
+
+        model.state.await { it.form == null }
+        assertEquals(before, findMeal(id))
+        assertNull(snackbars.current.value)
+    }
+
+    @Test
+    fun anEditSavesWhatChanged() {
+        val id = phone.meal("Soup")
+        val model = openEdit(id)
+        assertTrue(model.state.value.form!!.isEdit)
+        model.onDayChange(DEC_16.minusDays(1))
+        model.onTimeChange(9 * 60)
+
+        model.save()
+
+        model.state.await { it.form == null }
+        val meal = checkNotNull(findMeal(id))
+        assertEquals(DayTime(DEC_16.minusDays(1), 9 * 60), DayTime(meal.day, meal.minuteOfDay))
+        assertEquals("The kind stays as it was", MealKind.LUNCH, meal.kind)
+    }
+
+    @Test
+    fun closingAsksOnlyWhenSomethingChanged() {
+        val untouched = openNew()
+        assertTrue(untouched.requestClose())
+        untouched.state.await { it.form == null }
+
+        val typed = openNew()
+        typed.onNameChange("Soup")
+        assertFalse(typed.requestClose())
+        typed.state.await { it.askDiscard }
+        typed.keepEditing()
+        assertEquals("Soup", typed.state.await { !it.askDiscard }.form?.name)
+        typed.requestClose()
+        typed.discard()
+        typed.state.await { it.form == null && !it.askDiscard }
+        assertEquals(emptyList<Meal>(), shownMeals())
+    }
+
+    @Test
+    fun deleteClosesTheFormAndOffersUndo() {
+        val id = phone.meal("Soup")
+        val model = openEdit(id)
+
+        model.delete()
+
+        model.state.await { it.form == null }
+        assertTrue(snackbars.current.await { it != null } is MealsMessage.MealDeleted)
+        assertNull(findMeal(id))
+        snackbars.undo()
+        eventually { findMeal(id) != null }
+    }
+
+    @Test
+    fun aMealDeletedElsewhereClosesItsForm() {
+        val id = phone.meal("Soup")
+        val model = openEdit(id)
+
+        runBlocking { checkNotNull(repository.deleteMeal(id)) }
+
+        model.state.await { it.form == null }
+    }
+
+    @Test
+    fun at50000MealsNoFormOpensAndTheSnackbarSaysSo() {
+        runBlocking {
+            phone.database.useWriterConnection {
+                it.executeSQL(
+                    "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 50000) " +
+                        "INSERT INTO meal (changeNumber, kind, name, day, minuteOfDay, note, photoChanges, id, createdAt, updatedAt, deletedAt) " +
+                        "SELECT 1000000 + x, 0, '', 20000, 600, '', 0, printf('00000000-0000-4000-8000-%012x', 1000000 + x), 0, 0, NULL FROM n",
+                )
+            }
+        }
+        val model = form()
+
+        model.openNew(null)
+
+        assertEquals(MealsMessage.MealsFull, snackbars.current.await { it != null })
+        assertNull(model.state.value.form)
+    }
+
+    @Test
+    fun aSaveTheDatabaseRefusesKeepsTheFormOpenWithWhatWasTyped() {
+        val model = openNew()
+        model.onNameChange("Soup")
+        phone.database.refuseWritesTo("meal")
+
+        model.save()
+
+        val form = model.state.await { it.form?.saveFailed == true }.form!!
+        assertEquals("Soup", form.name)
+        assertFalse(form.saving)
+        phone.database.acceptWritesTo("meal")
+        model.save()
+        model.state.await { it.form == null }
+        assertEquals("Soup", shownMeals().single().name)
+    }
+
+    @Test
+    fun aPhotoFromTheCameraIsMadeIntoANewPhotoAndSavedWithTheMeal() {
+        val model = openNew()
+
+        assertTrue(model.takePhoto())
+        model.state.await { it.adding && !it.canAddPhotos }
+        assertFalse("A second press finds the camera open", model.takePhoto())
+        repository.store.capture.writeBytes(jpeg(800, 600))
+        model.cameraReturned(tookPhoto = true)
+
+        val screen = model.state.await { !it.making && it.photos.singleOrNull()?.state == PhotoState.READY }
+        assertTrue(screen.photos.single().isNew)
+        assertEquals(3, screen.freePlaces)
+        eventually { !repository.store.capture.exists() }
+        model.save()
+        model.state.await { it.form == null }
+        val meal = shownMeals().single()
+        assertEquals(listOf(screen.photos.single().id), runBlocking { repository.shownPhotosOf(meal.id) }.map { it.id })
+    }
+
+    @Test
+    fun aCameraThatReturnsNoPhotoAddsNothingAndRemovesTheCaptureFile() {
+        val model = openNew()
+        assertTrue(model.takePhoto())
+
+        model.cameraReturned(tookPhoto = false)
+
+        assertEquals(emptyList<FormPhoto>(), model.state.await { !it.adding }.photos)
+        eventually { !repository.store.capture.exists() }
+        stays { !model.state.value.making && model.state.value.photos.isEmpty() }
+    }
+
+    @Test
+    fun noCameraAppSaysSoAndRemovesTheCaptureFile() {
+        val model = openNew()
+        assertTrue(model.takePhoto())
+
+        model.noCameraApp()
+
+        assertEquals(MealsMessage.NotAdded(PhotoProblem.NoCameraApp), snackbars.current.value)
+        eventually { !repository.store.capture.exists() }
+        model.state.await { it.canAddPhotos }
+    }
+
+    @Test
+    fun thePickerMayGiveAsManyPhotosAsTheMealHasPlacesAndTheRestAreNotAdded() {
+        val model = openNew()
+
+        assertEquals(4, model.choosePhotos())
+        assertNull("A second press finds the picker open", model.choosePhotos())
+        model.photosPicked(List(3) { TestSource() })
+        model.state.await { !it.making && it.photos.size == 3 }
+        assertEquals(1, model.choosePhotos())
+        model.photosPicked(List(3) { TestSource() })
+
+        val full = model.state.await { !it.making && it.photos.size == 4 }
+        assertEquals(MealsMessage.NotAdded(PhotoProblem.MealFull(2)), snackbars.current.value)
+        assertFalse(full.canAddPhotos)
+        assertNull(model.choosePhotos())
+    }
+
+    @Test
+    fun aPhotoThatCannotBeMadeSaysWhyAndTheNextStillComes() {
+        val model = openNew()
+
+        pick(model, TestSource("not a photo".toByteArray()), TestSource(), shown = 1)
+
+        assertEquals(MealsMessage.NotAdded(PhotoProblem.CannotDecode), snackbars.current.value)
+    }
+
+    @Test
+    fun aNewPhotoRemovedGoesAtOnceAndAStoredOneGoesAtSave() {
+        val stored = phone.newPhoto()
+        val id = phone.meal("Soup", photos = listOf(stored))
+        val model = openEdit(id)
+        pick(model, TestSource(), shown = 2)
+        val new = model.state.value.photos.single { it.isNew }
+
+        model.removePhoto(new.id)
+        model.removePhoto(stored.id)
+
+        model.state.await { it.photos.isEmpty() }
+        eventually { !repository.store.has(new.id) }
+        assertTrue("A stored photo stays until Save", repository.store.has(stored.id))
+        model.save()
+        model.state.await { it.form == null }
+        assertEquals(emptyList<Photo>(), runBlocking { repository.shownPhotosOf(id) })
+        assertFalse(repository.store.has(stored.id))
+    }
+
+    @Test
+    fun cancelDropsTheNewPhotosAndTheirStreams() {
+        val model = openNew()
+        pick(model, TestSource(), TestSource())
+        val ids = model.state.value.photos.map { it.id }
+
+        model.cancel()
+
+        eventually { !repository.hasNewPhotos() }
+        ids.forEach { assertFalse(repository.store.has(it)) }
+        assertEquals(emptyList<Meal>(), shownMeals())
+        eventually { closes.get() == 1 }
+    }
+
+    @Test
+    fun aPhotoMadeAfterItsFormClosedIsDropped() {
+        val model = openNew()
+        canStart.value = false
+        checkNotNull(model.choosePhotos())
+        model.photosPicked(listOf(TestSource()))
+        model.state.await { it.making }
+
+        model.cancel()
+        canStart.value = true
+
+        eventually { closes.get() == 2 }
+        assertFalse(repository.hasNewPhotos())
+        assertEquals(emptyList<File>(), repository.store.list())
+    }
+
+    @Test
+    fun aPhotoOfAClosedFormStillBeingMadeKeepsTheNextFormFromAddingAndItsCaptureFileGoesAtTheClose() {
+        val model = openNew()
+        canStart.value = false
+        assertTrue(model.takePhoto())
+        repository.store.capture.writeBytes(jpeg())
+        model.cameraReturned(tookPhoto = true)
+        model.state.await { it.making }
+
+        model.cancel()
+
+        eventually { !repository.store.capture.exists() }
+        model.openNew(null)
+        val next = model.state.await { it.form != null && it.opening == 2 }
+        assertFalse("The camera's file is one", next.canAddPhotos)
+        assertFalse(model.takePhoto())
+        assertNull(model.choosePhotos())
+        canStart.value = true
+        assertEquals(emptyList<FormPhoto>(), model.state.await { it.canAddPhotos }.photos)
+        eventually { !repository.hasNewPhotos() }
+        assertTrue(model.takePhoto())
+    }
+
+    @Test
+    fun whenTheViewModelGoesItsFormClosesAndItsNewPhotosAndThePhotoBeingMadeGo() {
+        val store = ViewModelStore()
+        val model = ViewModelProvider(store, viewModelFactory { initializer { form() } })[MealFormViewModel::class.java]
+        model.openNew(null)
+        model.state.await { it.form != null }
+        pick(model, TestSource())
+        val new = model.state.value.photos.single().id
+        canStart.value = false
+        assertTrue(model.takePhoto())
+        repository.store.capture.writeBytes(jpeg())
+        model.cameraReturned(tookPhoto = true)
+        model.state.await { it.making }
+
+        store.clear()
+
+        eventually { !repository.store.has(new) }
+        eventually { !repository.store.capture.exists() }
+        canStart.value = true
+        eventually { !repository.hasNewPhotos() }
+        eventually { repository.store.list().orEmpty().isEmpty() }
+    }
+
+    @Test
+    fun aTapOnAMealDeletedInThatMomentOpensNothingAndAChangedOneOpensAsStored() {
+        val soup = phone.meal("Soup")
+        val bread = phone.meal("Bread")
+        val soupRow = checkNotNull(findMeal(soup))
+        val breadRow = checkNotNull(findMeal(bread))
+        runBlocking { repository.deleteMeal(soup) }
+        runBlocking { repository.saveMeal(bread, MealChanges(name = "Toast")) }
+        val model = form()
+
+        model.openEdit(soupRow)
+        stays { model.state.value.form == null }
+
+        model.openEdit(breadRow)
+        assertEquals("Toast", model.state.await { it.form != null }.form!!.name)
+    }
+
+    @Test
+    fun saveDoesNothingWhileAPhotoIsBeingMade() {
+        val model = openNew()
+        canStart.value = false
+        checkNotNull(model.choosePhotos())
+        model.photosPicked(listOf(TestSource()))
+        model.state.await { it.making }
+
+        model.save()
+
+        stays { model.state.value.form?.saving == false }
+        assertEquals(emptyList<Meal>(), shownMeals())
+        canStart.value = true
+        model.state.await { !it.making && it.photos.size == 1 }
+        model.save()
+        model.state.await { it.form == null }
+        assertEquals(1, runBlocking { repository.shownPhotosOf(shownMeals().single().id) }.size)
+    }
+
+    @Test
+    fun aSaveRefusedAfterTheSheetWasSwipedAwayOpensTheFormAgainWithWhatWasTypedAndItsPhotos() {
+        val model = openNew()
+        model.onNameChange("Soup")
+        pick(model, TestSource())
+        phone.database.refuseWritesTo("meal")
+        // The writer is busy, so the Save waits for it.
+        val holding = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val holder = thread { runBlocking { phone.database.useWriterConnection { holding.countDown(); release.await() } } }
+        holding.await()
+
+        model.save()
+        model.dismissSheet()
+        assertNull(model.state.value.form)
+        release.countDown()
+        holder.join()
+
+        // The photos follow the form a moment later: wait for both.
+        val back = model.state.await { it.form?.saveFailed == true && it.photos.size == 1 }
+        assertEquals("Soup", back.form!!.name)
+        assertTrue(back.photos.single().isNew)
+        assertTrue(repository.hasNewPhotos())
+    }
+
+    /**
+     * The 2 GB counts every shown photo, less those removed in the form,
+     * and its new photos (spec, "Choosing photos", point 2). The shown
+     * photos are records only: the count reads their sizes. After a photo
+     * that would pass 2 GB, the rest of its pick is not tried.
+     */
+    @Test
+    fun theTwoGbCountsTheShownPhotosLessThoseRemovedInTheFormAndItsNewPhotos() {
+        val tiny = TestSource(jpeg(8, 8))
+        val medium = TestSource(jpeg(640, 480))
+        val t = (PhotoMaker.make(tiny) as Made.Photo).jpeg.size.toLong()
+        val m = (PhotoMaker.make(medium) as Made.Photo).jpeg.size.toLong()
+        assertTrue("The medium photo is more than twice the tiny one", m > 2 * t)
+        val half = t / 2
+        val other = phone.meal("Other")
+        val soup = phone.meal("Soup")
+        val stored = "00000000-0000-4000-8000-00000000a000"
+        runBlocking {
+            phone.database.useWriterConnection {
+                // Every shown photo together: 2 GB less half a tiny photo, so not even a tiny one passes.
+                it.executeSQL(
+                    "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 199) " +
+                        "INSERT INTO photo (changeNumber, mealId, position, size, wrappedKey, id, createdAt, updatedAt, deletedAt) " +
+                        "SELECT 2000000 + x, '$other', 0, 10000000, zeroblob(65), printf('00000000-0000-4000-8000-%012x', 2000000 + x), 0, 0, NULL FROM n",
+                )
+                it.executeSQL(
+                    "INSERT INTO photo (changeNumber, mealId, position, size, wrappedKey, id, createdAt, updatedAt, deletedAt) " +
+                        "VALUES (3000000, '$other', 0, ${10_000_000 - half - t}, zeroblob(65), '00000000-0000-4000-8000-0000000b0000', 0, 0, NULL)",
+                )
+                it.executeSQL(
+                    "INSERT INTO photo (changeNumber, mealId, position, size, wrappedKey, id, createdAt, updatedAt, deletedAt) " +
+                        "VALUES (3000001, '$soup', 0, $t, zeroblob(65), '$stored', 0, 0, NULL)",
+                )
+            }
+        }
+        assertEquals(MealLimits.MOST_ALL_PHOTO_BYTES - half, runBlocking { repository.shownBytes() })
+        val model = openEdit(soup)
+        model.state.await { it.photos.size == 1 }
+
+        assertEquals(MealsMessage.NotAdded(PhotoProblem.AllFull), pickRefused(model, tiny))
+        assertEquals(1, model.state.value.photos.size)
+
+        // Removed in the form, the stored photo leaves room for a tiny photo and a half, not for the medium one.
+        model.removePhoto(stored)
+        model.state.await { it.photos.isEmpty() }
+        assertEquals(MealsMessage.NotAdded(PhotoProblem.AllFull), pickRefused(model, medium, tiny))
+        stays { model.state.value.photos.isEmpty() }
+
+        pick(model, tiny, shown = 1)
+        // The new photo counts too: a second tiny one would pass 2 GB.
+        assertEquals(MealsMessage.NotAdded(PhotoProblem.AllFull), pickRefused(model, tiny))
+        assertEquals(1, model.state.value.photos.size)
+        assertNotNull(model.state.value.form)
+    }
+
+    /** Picks [sources] in the picker of [model], waits for the message that one of them was not added, and returns it. */
+    private fun pickRefused(model: MealFormViewModel, vararg sources: PhotoSource): MealsMessage {
+        snackbars.current.value?.let(snackbars::gone)
+        checkNotNull(model.choosePhotos())
+        model.photosPicked(sources.toList())
+        val message = checkNotNull(snackbars.current.await { it != null })
+        eventually { !model.state.value.making }
+        return message
+    }
+
+    @Test
+    fun theStatesOfThePhotosAreReadOnlyWhileMealsMayUseTheKeys() {
+        val id = phone.meal("Soup", photos = listOf(phone.newPhoto()))
+        canStart.value = false
+        val model = openEdit(id)
+
+        assertNull(model.state.await { it.photos.size == 1 }.photos.single().state)
+        stays { model.state.value.photos.single().state == null }
+
+        canStart.value = true
+        val read = model.state.await { it.photos.single().state != null }.photos.single().state
+        assertTrue("A stand-in key opens nothing", read != PhotoState.READY)
+    }
+
+    @Test
+    fun aFormKeptAfterAStopComesBackWithoutItsNewPhotosAndSaysSo() {
+        val saved = SavedStateHandle()
+        val first = form(saved)
+        first.openNew(null)
+        first.state.await { it.form != null }
+        first.onNameChange("Khachapuri")
+        first.onTimeChange(12 * 60)
+        pick(first, TestSource())
+
+        val back = form(saved).state.await { it.form != null }.form!!
+
+        assertEquals("Khachapuri", back.name)
+        assertEquals(12 * 60, back.minuteOfDay)
+        assertEquals(DayTime(DEC_16, FIVE_PAST_ONE), back.start.dayTime)
+        assertEquals(emptyList<NewPhoto>(), back.newPhotos)
+        assertTrue(back.photosLost)
+        assertNull(form(SavedStateHandle()).state.value.form)
+    }
+
+    @Test
+    fun theCopyOfAPhotoIsNamedByTheMealsDayTimeAndNumberAndTheSnackbarSaysHowItWent() {
+        val model = openNew()
+        model.onTimeChange(9 * 60 + 7)
+        pick(model, TestSource(), TestSource())
+        val second = model.state.value.photos[1]
+
+        model.openPhoto(second.id)
+
+        model.state.await { it.viewing == 1 }
+        assertEquals("meal-2026-12-16-0907-2.jpg", model.copyName())
+        val target = TestTarget()
+        model.saveCopy(target)
+        assertEquals(MealsMessage.Copy(CopyResult.SAVED), snackbars.current.await { it != null })
+        assertFalse(model.state.await { !it.copying }.copying)
+        assertEquals(second.size, target.written.size().toLong())
+    }
+
+    @Test
+    fun thePhotoViewClosesWhenItsPhotoGoes() {
+        val model = openNew()
+        pick(model, TestSource())
+        val photo = model.state.value.photos.single()
+        model.openPhoto(photo.id)
+
+        model.removePhoto(photo.id)
+
+        assertNull(model.state.await { it.viewing == null }.viewing)
+        assertNull(model.copyName())
+    }
+}
