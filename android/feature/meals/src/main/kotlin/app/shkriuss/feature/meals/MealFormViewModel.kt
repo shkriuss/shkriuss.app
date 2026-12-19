@@ -226,12 +226,22 @@ class MealFormViewModel(
             open?.newPhotos.orEmpty().map { FormPhoto(it.id, it.size, isNew = true, state = null) }
     }
 
-    /** The state of each shown photo, read only while the keys may be used, and again each time they may. */
-    private val states: Flow<Map<String, PhotoState>> =
+    /**
+     * The state of each shown photo, read only while the keys may be used,
+     * and again each time they may. Null if the database could not be read
+     * for it: the form says so, and the next read, such as after
+     * [checkPhotosAgain], can put it right.
+     */
+    private val states: Flow<Map<String, PhotoState>?> =
         combine(shownPhotos.map { list -> list.orEmpty().map { it.id to it.size } }.distinctUntilChanged(), fileKeysUsable, checkAgain) { photos, usable, _ ->
             photos.takeIf { usable }
-        }.mapLatest { photos -> photos?.let { readStates(it) }.orEmpty() }
-            .catch { if (it !is SQLException) throw it }
+        }.mapLatest { photos ->
+            try {
+                photos?.let { readStates(it) }.orEmpty()
+            } catch (_: SQLException) {
+                null
+            }
+        }
 
     /** What the form shows. */
     val state: StateFlow<MealFormScreen> = combine(
@@ -240,7 +250,7 @@ class MealFormViewModel(
         today.reading,
         opened,
     ) { (open, photos, read), flag, clock, opening ->
-        val shown = photos.orEmpty().map { it.copy(state = read[it.id]) }
+        val shown = photos.orEmpty().map { it.copy(state = read?.get(it.id)) }
         val used = shown.size + if (flag.making) 1 else 0
         MealFormScreen(
             form = open,
@@ -251,7 +261,7 @@ class MealFormViewModel(
             viewing = flag.viewingId?.let { id -> shown.indexOfFirst { it.id == id }.takeIf { it >= 0 } },
             copying = flag.copying,
             askDiscard = flag.askDiscard,
-            failed = photos == null,
+            failed = photos == null || read == null,
             today = clock.today,
             opening = opening,
         )

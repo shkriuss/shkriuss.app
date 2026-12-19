@@ -721,6 +721,24 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aPhotoStateThatCannotBeReadSaysSoAndALaterReadPutsItRight() {
+        val id = phone.meal("Soup", photos = listOf(phone.newPhoto()))
+        canStart.value = false
+        val model = openEdit(id)
+        model.state.await { it.photos.size == 1 }
+        // Only the read of the photo's key fails: the list of photos was read before.
+        runBlocking { phone.database.useWriterConnection { it.executeSQL("ALTER TABLE photo RENAME TO photo_away") } }
+
+        canStart.value = true
+
+        assertNull(model.state.await { it.failed }.photos.single().state)
+        runBlocking { phone.database.useWriterConnection { it.executeSQL("ALTER TABLE photo_away RENAME TO photo") } }
+        model.checkPhotosAgain()
+        val read = model.state.await { !it.failed && it.photos.single().state != null }.photos.single().state
+        assertTrue("A stand-in key opens nothing", read != PhotoState.READY)
+    }
+
+    @Test
     fun theStatesOfThePhotosAreReadOnlyWhileMealsMayUseTheKeys() {
         val id = phone.meal("Soup", photos = listOf(phone.newPhoto()))
         canStart.value = false
