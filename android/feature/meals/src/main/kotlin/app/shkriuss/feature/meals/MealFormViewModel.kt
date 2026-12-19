@@ -874,8 +874,8 @@ class MealFormViewModel(
 
     /**
      * Opens the form that [saved] kept, if Android brought this ViewModel
-     * back after it stopped Meals. A picker that was open then gives its
-     * answer to that form.
+     * back after it stopped Meals. A picker that was open then stays open
+     * until its answer comes, and gives that answer to this form.
      */
     private fun restore() {
         if (saved.get<Boolean>(OPEN) != true) return
@@ -903,8 +903,14 @@ class MealFormViewModel(
                 photosLost = saved.get<Boolean>(LOST) == true,
             ),
         )
-        // The picker was open when Meals stopped: its answer is for the form that came back.
-        if (saved.get<Boolean>(CHOOSING) == true) synchronized(lock) { addingFor = opened.value }
+        // The picker was open when Meals stopped: it stays open until its answer comes, and that answer is for the form
+        // that came back, also after another stop.
+        if (saved.get<Boolean>(CHOOSING) == true) {
+            synchronized(lock) {
+                addingFor = opened.value
+                flags.update { it.copy(choosing = true) }
+            }
+        }
     }
 
     private companion object {

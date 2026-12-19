@@ -877,7 +877,7 @@ class ViewModelsTest {
     }
 
     @Test
-    fun aPickThatComesBackAfterAStopGoesToTheFormThatCameBack() {
+    fun aPickThatComesBackAfterTwoStopsGoesToTheFormThatCameBackAndThePickerCountsAsOpenUntilThen() {
         val saved = SavedStateHandle()
         val first = form(saved)
         first.openNew(null)
@@ -885,14 +885,20 @@ class ViewModelsTest {
         checkNotNull(first.choosePhotos())
         shadowOf(Looper.getMainLooper()).idle()
 
-        // Android stopped Meals while the picker was open, and its answer comes to the form that came back.
+        // Android stopped Meals twice while the picker was open, and its answer comes to the form that came back.
+        val again = form(saved)
+        again.state.await { it.form != null }
+        assertNull("The picker is still open", again.choosePhotos())
+        shadowOf(Looper.getMainLooper()).idle()
         val back = form(saved)
         back.state.await { it.form != null }
+        assertNull("The picker is still open", back.choosePhotos())
         back.photosPicked(listOf(TestSource(), TestSource()))
 
         val shown = back.state.await { !it.making && it.photos.size == 2 }
         assertTrue(shown.photos.all { it.isNew })
         assertFalse(shown.form!!.photosLost)
+        assertNotNull("Once the answer came, a press opens the picker", back.choosePhotos())
     }
 
     @Test
