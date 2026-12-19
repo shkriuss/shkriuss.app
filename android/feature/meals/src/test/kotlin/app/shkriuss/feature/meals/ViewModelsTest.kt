@@ -552,6 +552,22 @@ class ViewModelsTest {
     }
 
     @Test
+    fun photosPickedForAFormThatClosedAreNotAddedToTheNextForm() {
+        val model = openNew()
+        checkNotNull(model.choosePhotos())
+
+        model.cancel()
+        model.openNew(null)
+        model.state.await { it.form != null && it.opening == 2 && it.canAddPhotos }
+        model.photosPicked(listOf(TestSource(), TestSource()))
+
+        // The late pick adds nothing and makes nothing, so the next form's own picker opens and adds its one photo.
+        pick(model, TestSource())
+        assertEquals(1, model.state.value.photos.size)
+        eventually { repository.store.list()?.size == 1 }
+    }
+
+    @Test
     fun aPhotoOfAClosedFormStillBeingMadeKeepsTheNextFormFromAddingAndItsCaptureFileGoesAtTheClose() {
         val model = openNew()
         canStart.value = false

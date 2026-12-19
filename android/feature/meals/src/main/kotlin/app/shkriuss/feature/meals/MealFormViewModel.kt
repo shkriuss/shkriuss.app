@@ -199,7 +199,7 @@ class MealFormViewModel(
     /** A photo waiting to be made: [batch] is the pick it came in, [opening] the form it belongs to. */
     private class Waiting(val source: PhotoSource, val batch: Long, val opening: Int)
 
-    /** Guards [queue], [batches], [running], [current], [dropping] and [cleared]. */
+    /** Guards [queue], [batches], [running], [current], [dropping], [cleared], [addingFor] and each new opening. */
     private val lock = Any()
     private val queue = ArrayDeque<Waiting>()
     private var batches = 0L
@@ -213,6 +213,9 @@ class MealFormViewModel(
 
     /** True once the ViewModel is cleared: a refused Save opens no form again. */
     private var cleared = false
+
+    /** The form that opened the camera or the picker, by its opening: what returns adds to that form only. */
+    @Volatile private var addingFor = -1
 
     /** Asks for the states of the photos again, as after a screen of `core/security`. */
     private val checkAgain = MutableStateFlow(0)
@@ -561,11 +564,16 @@ class MealFormViewModel(
         return if (startAdding { it.copy(choosing = true) }) places else null
     }
 
-    /** The picker returned [picked], in the picked order, or nothing. They are made one at a time, each counted when it starts. */
+    /**
+     * The picker returned [picked], in the picked order, or nothing. They
+     * are made one at a time, each counted when it starts. Photos for a
+     * form that closed since the picker opened are not added.
+     */
     fun photosPicked(picked: List<PhotoSource>) {
         flags.update { it.copy(choosing = false) }
-        if (picked.isEmpty() || form.value == null) return
-        enqueue(picked)
+        val opening = addingFor
+        if (picked.isEmpty() || !isOpenFor(opening)) return
+        enqueue(picked, opening)
     }
 
     /**
@@ -590,14 +598,18 @@ class MealFormViewModel(
     /**
      * Marks the picker or the camera open by [opening], in one step with
      * the look at whether a photo may be added now, so that two presses
-     * never both pass. True if it did.
+     * never both pass, and keeps which form opened it. True if it did.
      */
     private fun startAdding(opening: (Flags) -> Flags): Boolean {
         val places = state.value.freePlaces
         var started = false
-        flags.update { flag ->
-            started = form.value?.saving == false && !flag.making && !flag.draining && !flag.cameraOpen && !flag.choosing && places > 0
-            if (started) opening(flag) else flag
+        // Under the lock, so no form opens between the look and the opening that it keeps.
+        synchronized(lock) {
+            flags.update { flag ->
+                started = form.value?.saving == false && !flag.making && !flag.draining && !flag.cameraOpen && !flag.choosing && places > 0
+                if (started) opening(flag) else flag
+            }
+            if (started) addingFor = opened.value
         }
         return started
     }
@@ -611,17 +623,18 @@ class MealFormViewModel(
 
     /**
      * The camera returned, with a photo in the capture file or none. With
-     * none, or when this run of Meals did not start it, the capture file
-     * goes and nothing is added.
+     * none, when this run of Meals did not start it, or when the form that
+     * started it closed, the capture file goes and nothing is added.
      */
     fun cameraReturned(tookPhoto: Boolean) {
         val wasOpen = flags.value.cameraOpen
         flags.update { it.copy(cameraOpen = false) }
-        if (!tookPhoto || !wasOpen || form.value == null) {
+        val opening = addingFor
+        if (!tookPhoto || !wasOpen || !isOpenFor(opening)) {
             lasting.launch(work) { repository.store.removeCapture() }
             return
         }
-        enqueue(listOf(CapturedPhoto(repository.store.capture)))
+        enqueue(listOf(CapturedPhoto(repository.store.capture)), opening)
     }
 
     /** A tap on the photo [id]: the photo view shows it. */
@@ -673,9 +686,11 @@ class MealFormViewModel(
     }
 
     private fun open(next: MealForm) {
-        form.value = next
-        synchronized(lock) { flags.value = Flags(draining = running || dropping > 0) }
-        opened.update { it + 1 }
+        synchronized(lock) {
+            form.value = next
+            flags.value = Flags(draining = running || dropping > 0)
+            opened.update { it + 1 }
+        }
     }
 
     /** Closes [open], drops its new photos and the photos that wait, and removes the capture file of a camera still open. */
@@ -735,11 +750,10 @@ class MealFormViewModel(
         form.update { open -> open?.let { if (it.saving) it else edit(it) } }
     }
 
-    /** Puts [sources] in the queue as one batch, for the open form, and starts the adds if none runs. */
-    private fun enqueue(sources: List<PhotoSource>) {
+    /** Puts [sources] in the queue as one batch, for the form of [opening], and starts the adds if none runs. */
+    private fun enqueue(sources: List<PhotoSource>, opening: Int) {
         val start = synchronized(lock) {
             val batch = ++batches
-            val opening = opened.value
             sources.forEach { queue.addLast(Waiting(it, batch, opening)) }
             flags.update { it.copy(making = true) }
             if (running) false else true.also { running = true }
@@ -772,7 +786,10 @@ class MealFormViewModel(
     }
 
     /** True while the form that [waiting] came for is open. */
-    private fun isFor(waiting: Waiting): Boolean = form.value != null && opened.value == waiting.opening
+    private fun isFor(waiting: Waiting): Boolean = isOpenFor(waiting.opening)
+
+    /** True while the form of [opening] is open. */
+    private fun isOpenFor(opening: Int): Boolean = form.value != null && opened.value == opening
 
     /** Makes the photo of [waiting], if its form is still open and the meal has room, and gives it to the form. */
     private suspend fun addOne(waiting: Waiting) {
