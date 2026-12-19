@@ -12,9 +12,9 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.concurrent.thread
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -74,8 +74,38 @@ class ViewModelsTest {
         phone.close()
     }
 
-    private fun form(saved: SavedStateHandle = SavedStateHandle()) =
+    private fun form(saved: SavedStateHandle = SavedStateHandle(), work: CoroutineContext = this.work) =
         MealFormViewModel(repository, adds, reader, snackbars, today, saved, scope, work, canStart) { closes.incrementAndGet() }
+
+    /**
+     * Work that runs one task at a time on another thread, as on the main
+     * thread, and that a test can hold, so that a sheet is swiped away
+     * before a write has even started. Holding the database's writer does
+     * not wait for sure here: Room finds a connection by the thread first,
+     * and with `Dispatchers.Unconfined` a thread can keep a connection
+     * that another coroutine holds.
+     */
+    private class Gate : CoroutineDispatcher() {
+        private val after = Dispatchers.Default.limitedParallelism(1)
+        private val waiting = ArrayList<Pair<CoroutineContext, Runnable>>()
+        private var isOpen = true
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) = synchronized(this) {
+            if (isOpen) after.dispatch(context, block) else waiting += context to block
+        }
+
+        /** Runs the work that waited, in order, and all work from now on. */
+        fun open() = synchronized(this) {
+            isOpen = true
+            waiting.forEach { (context, block) -> after.dispatch(context, block) }
+            waiting.clear()
+        }
+
+        /** Holds the work from now on until the next [open]. */
+        fun close() = synchronized(this) {
+            isOpen = false
+        }
+    }
 
     private fun dayModel(day: LocalDate? = null) = DayViewModel(repository, today, day, work)
 
@@ -604,21 +634,19 @@ class ViewModelsTest {
 
     @Test
     fun aSaveRefusedAfterTheSheetWasSwipedAwayOpensTheFormAgainWithWhatWasTypedAndItsPhotos() {
-        val model = openNew()
+        val gate = Gate()
+        val model = form(work = gate)
+        model.openNew(null)
+        model.state.await { it.form != null }
         model.onNameChange("Soup")
         pick(model, TestSource())
         phone.database.refuseWritesTo("meal")
-        // The writer is busy, so the Save waits for it.
-        val holding = CountDownLatch(1)
-        val release = CountDownLatch(1)
-        val holder = thread { runBlocking { phone.database.useWriterConnection { holding.countDown(); release.await() } } }
-        holding.await()
+        // The Save waits for the gate: the sheet goes before its write starts.
+        gate.close()
 
         model.save()
         model.dismissSheet()
-        assertNull(model.state.value.form)
-        release.countDown()
-        holder.join()
+        gate.open()
 
         // The photos follow the form a moment later: wait for both.
         val back = model.state.await { it.form?.saveFailed == true && it.photos.size == 1 }
