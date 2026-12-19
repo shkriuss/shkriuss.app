@@ -20,6 +20,8 @@ Folders:
   specification.
 - [budget/](budget/README.md): Budget, spending and income in
   categories and currencies, with its specification.
+- [meals/](meals/README.md): Meals, a log of what you eat, with
+  encrypted photos, with its specification.
 
 What else belongs here:
 
