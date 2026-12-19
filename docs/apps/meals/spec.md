@@ -71,8 +71,8 @@ phone, with no account and no network, and encrypts every photo.
 
 1. Top bar: "Today". The meals of today, in the order of the day: by
    time, earliest first. Ties: `createdAt`, then `id`.
-2. A row is a `ShkListItem`. At its start, the meal's first photo
-   (`createdAt`, then `id`), decoded at the size of the row; with no
+2. A row is a `ShkListItem`. At its start, the meal's first photo, in
+   [photo order](#table-photo), decoded at the size of the row; with no
    photo, or one that cannot be shown, no image. The title is what you
    ate, or the kind when there is no name. Under it: "Lunch · 13:05 · 2
    photos". With no name the line is "13:05 · 2 photos"; with no photo
@@ -120,12 +120,14 @@ A bottom sheet at every width, "New meal" or "Edit meal":
    itself, so a photo can come first.
 3. **Date**, "Wed, 16 Dec 2026", opens `ShkDatePicker`, from 1 Jan 1970
    to today. **Time**, "13:05", opens `ShkTimePicker`.
-4. **Photos**: a heading, then the photos as squares of 96dp, oldest
-   first, in rows that wrap, each with a **Remove** button of 48dp at
-   its corner. A tap on one opens [the photo view](#the-photo-view).
-   Then **Take a photo** and **Choose photos**, while the meal has fewer
-   than 4. A photo being made is a square with a progress circle, and
-   "Adding a photo" shows under the buttons.
+4. **Photos**: a heading, then the photos as squares of 96dp, in
+   [photo order](#table-photo), new photos last in the order they were
+   made, in rows that wrap, each with a **Remove** button of 48dp at its
+   corner. A tap on one opens [the photo view](#the-photo-view). Then
+   **Take a photo** and **Choose photos**, while the meal has fewer than
+   4, a photo being made counted. Both are off while a photo is being
+   made: one at a time. A photo being made is a square with a progress
+   circle, and "Adding a photo" shows under the buttons.
 5. **Note**: as many lines as it needs.
 6. **Save** and **Cancel**, and **Delete** when editing. The name and
    the note ask the keyboard not to learn what is typed.
@@ -145,12 +147,12 @@ Rules:
    nothing. A new meal: the snackbar "Meal added".
 4. A save writes only what changed, in one transaction. The kind, the
    name and the note count each on its own; the date and the time as
-   one. New photos are created, and removed ones marked deleted. A
-   photo that sync added meanwhile stays. When photos changed, the
-   transaction raises the meal's `photoChanges`, and new photos take
-   the meal's very `updatedAt`, as files take their note's in Notes.
-   Right after it, the removed photos are wiped and their streams
-   removed.
+   one. New photos are created, each with its `position`, and removed
+   ones marked deleted. A photo that sync added meanwhile stays. When
+   photos changed, the transaction raises the meal's `photoChanges`,
+   and new photos take the meal's very `updatedAt`, as files take their
+   note's in Notes. Right after it, the removed photos are wiped and
+   their streams removed.
 5. **Cancel** writes nothing and deletes the new photos' streams at
    once. Back, a swipe down or a tap outside does the same when nothing
    changed. With a change they ask "Discard your changes?", with
@@ -215,8 +217,10 @@ the shown photos.
 ### Choosing photos
 
 1. **Choose photos** opens Android's photo picker,
-   `MediaStore.ACTION_PICK_IMAGES`, for images, with as many as the
-   meal has free places. Meals starts this system action itself, never
+   `MediaStore.ACTION_PICK_IMAGES`, for images. With two to four free
+   places, `EXTRA_PICK_IMAGES_MAX` asks for at most that many. With one,
+   Meals leaves the extra out and the picker takes one photo: Android
+   refuses a maximum of 1. Meals starts this system action itself, never
    the picker of Google Play services (hard rule 3), and keeps no
    lasting permission.
 2. The photos are made one at a time, in the picked order. Each checks
@@ -254,10 +258,10 @@ the shown photos.
 
 As [Notes' Save a copy](../notes/spec.md#showing-an-image-and-saving-a-copy):
 Android's "create document" screen, type `image/jpeg`, the name
-`meal-2026-12-16-1305-2.jpg` (the meal's date and time, the photo's
-place), the stored JPEG written decrypted under "Saving a copy", then
-"Copy saved". It is the one way a photo leaves Meals, and it has no
-place or camera details.
+`meal-2026-12-16-1305-2.jpg` (the meal's date and time, and the
+photo's number, as in "Photo 2 of 3"), the stored JPEG written
+decrypted under "Saving a copy", then "Copy saved". It is the one way
+a photo leaves Meals, and it has no place or camera details.
 
 ### Photos that cannot be opened
 
@@ -329,21 +333,29 @@ Recovery key in Settings."
 | Column | SQL type | What it holds | Limits |
 |---|---|---|---|
 | `mealId` | `TEXT NOT NULL` | The `id` of its meal | 36 characters, lower case, a version 4 UUID |
+| `position` | `INTEGER NOT NULL` | Its position among the new photos of its Save, in the order they were made, from 0 | 0 to 3 |
 | `size` | `INTEGER NOT NULL` | The JPEG's length in bytes, before encryption | 1 to 10,000,000 |
 | `wrappedKey` | `BLOB NOT NULL` | Its file key, wrapped (blob kind 4 of [crypto-design.md](../../security/crypto-design.md#kind-4-wrapped-file-key)) | 50 to 1,024 bytes, starting with `53 48 4B 01 04` |
 
 1. Index on `mealId`. A photo is added or removed, never edited, so its
    key and stream never change. Every photo is a JPEG: no type or name
    is stored.
-2. Its stream is 45 + `size` bytes, and 16 more for each MiB or part of
-   one. A stream of another length is damaged.
+2. Its stream is 45 + `size` + 16 for each segment: one segment up to
+   1,048,520 bytes, and one more for each further 1,048,560 bytes or
+   part of them
+   ([crypto-design.md](../../security/crypto-design.md#kind-2-file-stream)).
+   A JPEG of 1,048,521 bytes gives a stream of 1,048,598. A stream of
+   another length is damaged.
+3. **Photo order**: by `createdAt`, then `position`, then `id`. The new
+   photos of one Save share its time, so `position` keeps the order in
+   which they were made.
 
 ### The wiped form
 
 | Table | Wiped content |
 |---|---|
 | `meal` | `kind` 0, `name` `""`, `day` 0, `minuteOfDay` 0, `note` `""`, `photoChanges` 0 |
-| `photo` | `mealId` kept, `size` 0, `wrappedKey` empty |
+| `photo` | `mealId` kept, `position` 0, `size` 0, `wrappedKey` empty |
 
 1. The wiped meal is within the limits of `meal`, as a wiped note is.
    The wiped photo is outside the limits of `photo`, so a photo that is
@@ -393,10 +405,13 @@ None. Meals uses no alarm and shows no notification.
 ### Every stored value has limits
 
 Every column above has its limits, also the rules that join two values:
-a photo's stream length follows its `size`, its `mealId` names a meal,
-and a deleted record holds its content or exactly its wiped form. Meals
-never writes a value outside them. A restore refuses a record with any
-value outside them, and rolls back ([Backup contents](#backup-contents)).
+a photo's stream length follows its `size`, and a deleted record holds
+its content or exactly its wiped form. In a backup, each photo's
+`mealId` names a meal of the backup. Meals' own writes never make a
+photo without its meal; sync may bring one before its meal, as in
+Notes ([Sync](#sync), point 3). Meals never writes a value outside
+them. A restore refuses a record with any value outside them, and
+rolls back ([Backup contents](#backup-contents)).
 
 ### Stopped between two writes
 
@@ -433,7 +448,7 @@ that no record names, and the next start removes it.
 | Press | What follows |
 |---|---|
 | **Add a meal**, **Save**, **Delete**, a dialog's button, twice | One press at a time: one form, one save, one delete. |
-| **Take a photo**, **Choose photos**, **Save a copy** twice | One camera or picker. One copy at a time. |
+| **Take a photo**, **Choose photos**, **Save a copy** twice | One camera or picker, and both are off until its photos are made. One copy at a time. |
 | **Remove** on a photo twice, **Undo** twice | Once. |
 | **Undo** after the records changed again | As in [Notes](../notes/spec.md#a-press-twice-or-late): only on its records whose change number is still the one the delete gave them. |
 | A photo made after its form closed, or its meal was deleted | Not added. Its stream is deleted. |
@@ -481,14 +496,15 @@ for byte; its key is only in the record, wrapped.
 | 13 + n | 2 | m, the note's length in bytes, unsigned, 0 to 2,000 |
 | 15 + n | m | The note, in UTF-8 |
 
-`photo`, 22 + k bytes:
+`photo`, 23 + k bytes:
 
 | Offset | Size | Content |
 |---|---|---|
 | 0 | 16 | `mealId`, as the [container writes an ID](../../architecture/backup-format.md#record) |
-| 16 | 4 | `size`, int32 |
-| 20 | 2 | k, the wrapped key's length, unsigned, 0 to 1,024 |
-| 22 | k | `wrappedKey`, exactly as in the row |
+| 16 | 1 | `position`, `00` to `03` |
+| 17 | 4 | `size`, int32 |
+| 21 | 2 | k, the wrapped key's length, unsigned, 0 to 1,024 |
+| 23 | k | `wrappedKey`, exactly as in the row |
 
 The lunch "Khachapuri" on 2026-12-16 at 13:05, note "With an egg", one
 photo added, and its photo of 512,000 bytes (the wrapped key, 173
@@ -496,19 +512,20 @@ bytes, cut short):
 
 ```text
 01 00005143 0311 00000001 000a 4b686163686170757269 000b 5769746820616e20656767
-7c9e6679742540de944be07fc1f90ae7 0007d000 00ad 53484b010401…
+7c9e6679742540de944be07fc1f90ae7 00 0007d000 00ad 53484b010401…
 ```
 
 Wiped: `00 00000000 0000 00000000 0000 0000`, and
-`7c9e6679742540de944be07fc1f90ae7 00000000 0000`.
+`7c9e6679742540de944be07fc1f90ae7 00 00000000 0000`.
 
 1. Writing is as in [Notes](../notes/spec.md#writing): the wipe first,
    and if it fails, no backup: "Meals could not finish deleting some
    meals first. Try again." One read gives every record and the list of
-   photos. A photo with no stream, or a stream of the wrong length, is
-   left out and counted: "2 photos are not on this phone or are
-   damaged, and are not in this backup." A photo whose meal is not on
-   this phone is left out, record and stream. New photos have no record
+   photos. The stream of a photo that is not deleted is left out, and
+   counted, when it is not on the phone or has the wrong length: "2
+   photos are not on this phone or are damaged, and are not in this
+   backup." Its record still goes in. A photo whose meal is not on this
+   phone is left out, record and stream. New photos have no record
    and are not in it.
 2. The restore takes the records in one transaction, through
    `RecordWriter.takeFromBackup`. It rolls back at: another type name;
@@ -526,7 +543,7 @@ Wiped: `00 00000000 0000 00000000 0000 0000`, and
    restore deleted closes.
 4. A meal with a name of 10 bytes and a note of 40 takes 39 + 4 + 65 =
    108 bytes. A photo's record takes about 240, and its File entry 25
-   bytes and the stream: the JPEG, 45, and 16 for each MiB. 2 GB of
+   bytes and the stream: the JPEG, 45, and 16 for each segment. 2 GB of
    photos make a backup of about 2 GB.
 
 ## Sync
@@ -678,7 +695,8 @@ Choices this page made without a decision by the owner on that point.
    keyboard does not open by itself.
 9. No settings of its own, so no settings record.
 10. The words of every screen. A fixed binary content, with the table
-    names as type names.
+    names as type names. A `position` column that keeps the order of the
+    photos of one Save.
 
 ## Open
 
@@ -690,9 +708,11 @@ Choices this page made without a decision by the owner on that point.
 3. **Photos lost when Android stops Meals** while the form or the
    camera is open. Keeping them needs a reserved ID that outlives a
    stop, a new `RecordWriter` write.
-4. **Which camera apps work.** Some may ignore `EXTRA_OUTPUT` and give
-   only a small preview. Meals then adds nothing. GrapheneOS's camera is
-   checked first, on a phone.
+4. **Which camera apps work.** Android answers
+   `ACTION_IMAGE_CAPTURE` only with a camera app that came with the
+   system, so on GrapheneOS its own Camera. Another camera app would
+   need Meals to name it. Some may ignore `EXTRA_OUTPUT` and give only a
+   small preview. Meals then adds nothing.
 5. **Speed of the rows.** Each row with a photo decrypts and decodes
    about 0.5 MB. History with thousands of photos is not measured. A
    stored thumbnail would change this page and the data.
