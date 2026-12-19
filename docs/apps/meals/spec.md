@@ -143,8 +143,9 @@ Rules:
    time has not come yet.", in the time picker and at Save. It is
    checked only when the date or the time changed.
 3. A wrong field shows its words under it, and Save does nothing. Save
-   is off while a photo is being made. Save with no change writes
-   nothing. A new meal: the snackbar "Meal added".
+   is off while a photo is being made. Save of an edited meal with no
+   change writes nothing. A new meal is written also with only its
+   kind, day and time, with the snackbar "Meal added".
 4. A save writes only what changed, in one transaction. The kind, the
    name and the note count each on its own; the date and the time as
    one. New photos are created, each with its `position`, and removed
