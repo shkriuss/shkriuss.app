@@ -75,6 +75,12 @@ again with search. Its specification is
   move to that key, the move now waits while Notes is not on the screen
   or is locked, and goes on when you are back. Before, it could load
   the keys of your files again after Notes left the screen.
+- That move now goes on when you are back also after Notes left the
+  screen, or locked, only for a moment. Before, it could wait until
+  Notes started again, an **Undo** ended, or you came back from the
+  recovery key or app lock screens. Until the move ends, Notes makes no
+  backup, the app lock cannot be turned on, and Sync keeps your files'
+  changes on this phone with "Has changes to send."
 - If Android cannot read one of Notes' key files for a moment, Notes now
   waits until it can. The security screen says that the keys could not
   be read now. It no longer offers **I do not have those words**, which
