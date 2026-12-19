@@ -8,7 +8,6 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -55,7 +54,13 @@ class PhotoKeyMove(
 
     init {
         scope.launch(work) {
-            combine(fileKeysUsable, waits) { usable, waiting -> usable && waiting }.collect { goOn -> if (goOn) run() }
+            // Each turn looks at the values as they are now, so a wait that a run sets while another holds [moving] is
+            // never missed: a collector of both flows could see no change and never go on.
+            while (true) {
+                waits.first { it }
+                fileKeysUsable.first { it }
+                run()
+            }
         }
     }
 
