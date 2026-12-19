@@ -1,5 +1,6 @@
 package app.shkriuss.feature.meals
 
+import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
@@ -36,6 +37,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.GraphicsMode
 
 /**
@@ -522,6 +524,46 @@ class ViewModelsTest {
     }
 
     @Test
+    fun removePressedTwiceOnANewPhotoCountsOnceAndLeavesNoChange() {
+        val model = openEdit(phone.meal("Soup"))
+        pick(model, TestSource())
+        val new = model.state.value.photos.single().id
+
+        model.removePhoto(new)
+        model.removePhoto(new)
+
+        model.state.await { it.photos.isEmpty() }
+        assertEquals(emptySet<String>(), model.state.value.form?.removed)
+        assertTrue("Nothing changed, so nothing asks", model.requestClose())
+        model.state.await { it.form == null && !it.askDiscard }
+    }
+
+    @Test
+    fun addAMealSaveAndDeletePressedTwiceEachActOnce() {
+        val model = form()
+        model.openNew(null)
+        model.openNew(null)
+        model.state.await { it.form != null }
+        stays { model.state.value.opening == 1 }
+
+        model.onNameChange("Soup")
+        model.save()
+        model.save()
+        model.state.await { it.form == null }
+        eventually { closes.get() == 1 }
+        val soup = shownMeals().single()
+        assertEquals("Soup", soup.name)
+
+        model.openEdit(soup)
+        model.state.await { it.form != null }
+        model.delete()
+        model.delete()
+        snackbars.current.await { it is MealsMessage.MealDeleted }
+        eventually { shownMeals().isEmpty() }
+        stays { closes.get() == 2 }
+    }
+
+    @Test
     fun cancelDropsTheNewPhotosAndTheirStreams() {
         val model = openNew()
         pick(model, TestSource(), TestSource())
@@ -672,6 +714,29 @@ class ViewModelsTest {
         assertTrue(repository.hasNewPhotos())
     }
 
+    @Test
+    fun aSaveRefusedAfterTheViewModelWentOpensNoFormAndItsNewPhotosGo() {
+        val gate = Gate()
+        val store = ViewModelStore()
+        val model = ViewModelProvider(store, viewModelFactory { initializer { form(work = gate) } })[MealFormViewModel::class.java]
+        model.openNew(null)
+        model.state.await { it.form != null }
+        model.onNameChange("Soup")
+        pick(model, TestSource())
+        val new = model.state.value.photos.single().id
+        phone.database.refuseWritesTo("meal")
+        // The Save waits for the gate: the ViewModel goes before its write starts.
+        gate.close()
+
+        model.save()
+        store.clear()
+        gate.open()
+
+        eventually { !repository.store.has(new) }
+        eventually { !repository.hasNewPhotos() }
+        eventually { closes.get() == 1 }
+    }
+
     /**
      * The 2 GB counts every shown photo, less those removed in the form,
      * and its new photos (spec, "Choosing photos", point 2). The shown
@@ -798,6 +863,8 @@ class ViewModelsTest {
         first.onNameChange("Khachapuri")
         first.onTimeChange(12 * 60)
         pick(first, TestSource())
+        // The saved state is written on the main thread.
+        shadowOf(Looper.getMainLooper()).idle()
 
         val back = form(saved).state.await { it.form != null }.form!!
 

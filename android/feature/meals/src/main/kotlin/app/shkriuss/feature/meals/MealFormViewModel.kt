@@ -299,8 +299,8 @@ class MealFormViewModel(
                 }
             }
         }
-        // The form, but not its new photos, outlives a stop of Meals.
-        viewModelScope.launch(work) { combine(form, flags) { open, flag -> open to flag }.collect { (open, flag) -> keep(open, flag) } }
+        // The form, but not its new photos, outlives a stop of Meals. On the main thread: Android reads the saved state there.
+        viewModelScope.launch { combine(form, flags) { open, flag -> open to flag }.collect { (open, flag) -> keep(open, flag) } }
         // A photo that the photo view shows and that goes, removed in the form or deleted by sync, closes the view.
         viewModelScope.launch(work) {
             combine(shownPhotos, flags) { photos, flag -> photos to flag.viewingId }.collect { (photos, id) ->
@@ -540,14 +540,18 @@ class MealFormViewModel(
 
     /** **Remove** on the photo [id]: a stored one is removed when Save writes; a new one goes at once. Once only. */
     fun removePhoto(id: String) {
+        // Only a stored photo that the form shows is marked removed: a second press on a new photo that went finds nothing.
+        val shownStored = state.value.photos.any { it.id == id && !it.isNew }
         var dropped: NewPhoto? = null
         change { open ->
             val photo = open.newPhotos.firstOrNull { it.id == id }
-            if (photo != null) {
-                dropped = photo
-                open.copy(newPhotos = open.newPhotos - photo)
-            } else {
-                open.copy(removed = open.removed + id)
+            when {
+                photo != null -> {
+                    dropped = photo
+                    open.copy(newPhotos = open.newPhotos - photo)
+                }
+                shownStored -> open.copy(removed = open.removed + id)
+                else -> open
             }
         }
         dropped?.let { photo -> lasting.launch(work) { repository.dropNewPhotos(listOf(photo)) } }
