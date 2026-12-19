@@ -174,7 +174,7 @@ class MealsRepositoryTest {
         assertEquals(0, new.position)
         assertNull(storedPhoto(kept.id)?.record?.deletedAt)
         assertTrue(phone.store.has(kept.id))
-        assertEquals(listOf(kept.id, added.id), repository.photosOf(id).first().map { it.id })
+        assertEquals(listOf(kept.id, added.id), repository.photosOf(id).first().getOrThrow().map { it.id })
     }
 
     @Test
@@ -479,8 +479,8 @@ class MealsRepositoryTest {
         val gone = phone.meal("Gone", photos = listOf(phone.newPhoto(9_000))).also { checkNotNull(repository.deleteMeal(it)) }
 
         assertNull(repository.findMeal(gone))
-        assertNull(repository.meal(gone).first())
-        assertEquals("Shown", repository.meal(shown).first()?.name)
+        assertNull(repository.meal(gone).first().getOrThrow())
+        assertEquals("Shown", repository.meal(shown).first().getOrThrow()?.name)
         assertEquals(1, repository.shownMealCount())
         assertEquals(listOf(photo.id), repository.shownPhotosOf(shown).map { it.id })
         assertEquals(emptyList<Photo>(), repository.shownPhotosOf(gone))

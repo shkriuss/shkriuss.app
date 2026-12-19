@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -189,6 +188,14 @@ class MealFormViewModel(
         val askDiscard: Boolean = false,
     )
 
+    /** What the form reads: the open form, its photos and their states, and whether the last read of its meal failed. */
+    private data class Reads(
+        val open: MealForm?,
+        val photos: List<FormPhoto>?,
+        val states: Map<String, PhotoState>?,
+        val mealUnread: Boolean,
+    )
+
     /** A photo waiting to be made: [batch] is the pick it came in, [opening] the form it belongs to. */
     private class Waiting(val source: PhotoSource, val batch: Long, val opening: Int)
 
@@ -210,12 +217,19 @@ class MealFormViewModel(
     /** Asks for the states of the photos again, as after a screen of `core/security`. */
     private val checkAgain = MutableStateFlow(0)
 
-    /** The stored photos of the open meal, in photo order, read again after each write; null when they cannot be read. */
+    /** True while the last read of the open meal failed: the form says so, and the next write of a meal reads again. */
+    private val mealUnread = MutableStateFlow(false)
+
+    /**
+     * The stored photos of the open meal, in photo order, read again after
+     * each write; null while they cannot be read. A read that fails ends
+     * nothing: the next write of a photo reads again.
+     */
     private val stored: Flow<List<Photo>?> = form.map { it?.mealId }.distinctUntilChanged().flatMapLatest { id ->
         if (id == null) {
             flowOf(emptyList())
         } else {
-            repository.photosOf(id).map<List<Photo>, List<Photo>?> { it }.catch { if (it is SQLException) emit(null) else throw it }
+            repository.photosOf(id).map { it.getOrNull() }.catch { if (it is SQLException) emit(null) else throw it }
         }
     }
 
@@ -245,11 +259,11 @@ class MealFormViewModel(
 
     /** What the form shows. */
     val state: StateFlow<MealFormScreen> = combine(
-        combine(form, shownPhotos, states) { open, photos, read -> Triple(open, photos, read) },
+        combine(form, shownPhotos, states, mealUnread) { open, photos, read, unread -> Reads(open, photos, read, unread) },
         flags,
         today.reading,
         opened,
-    ) { (open, photos, read), flag, clock, opening ->
+    ) { (open, photos, read, unread), flag, clock, opening ->
         val shown = photos.orEmpty().map { it.copy(state = read?.get(it.id)) }
         val used = shown.size + if (flag.making) 1 else 0
         MealFormScreen(
@@ -261,7 +275,7 @@ class MealFormViewModel(
             viewing = flag.viewingId?.let { id -> shown.indexOfFirst { it.id == id }.takeIf { it >= 0 } },
             copying = flag.copying,
             askDiscard = flag.askDiscard,
-            failed = photos == null || read == null,
+            failed = photos == null || read == null || unread,
             today = clock.today,
             opening = opening,
         )
@@ -269,11 +283,16 @@ class MealFormViewModel(
 
     init {
         restore()
-        // A meal deleted anywhere closes a form open on it. A read that fails closes nothing: [state] shows it.
+        // A meal deleted anywhere closes a form open on it. A read that fails closes nothing: [state] shows it, and the
+        // next write of a meal reads again.
         viewModelScope.launch(work) {
             form.map { it?.mealId }.distinctUntilChanged().collectLatest { id ->
+                mealUnread.value = false
                 if (id != null) {
-                    repository.meal(id).catch { if (it !is SQLException) throw it }.filter { it == null }.collect { closeIfOpenOn(id) }
+                    repository.meal(id).catch { if (it is SQLException) emit(Result.failure(it)) else throw it }.collect { read ->
+                        mealUnread.value = read.isFailure
+                        if (read.isSuccess && read.getOrNull() == null) closeIfOpenOn(id)
+                    }
                 }
             }
         }

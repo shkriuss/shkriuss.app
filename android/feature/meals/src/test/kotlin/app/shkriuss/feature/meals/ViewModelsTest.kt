@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.PhotoTotals
 import java.io.File
 import java.time.LocalDate
@@ -718,6 +719,26 @@ class ViewModelsTest {
         val message = checkNotNull(snackbars.current.await { it != null })
         eventually { !model.state.value.making }
         return message
+    }
+
+    @Test
+    fun aMealThatCannotBeReadSaysSoAndADeleteOnceItCanStillClosesTheForm() {
+        val soup = phone.meal("Soup")
+        val model = openEdit(soup)
+        // The next read of the meal fails: its table is away when a write of it is seen.
+        runBlocking {
+            phone.database.useWriterConnection {
+                it.executeSQL("ALTER TABLE meal RENAME TO meal_away")
+                it.executeSQL("UPDATE meal_away SET note = note")
+            }
+            phone.database.invalidationTracker.refresh(MealEntity.TABLE)
+        }
+
+        assertEquals("Soup", model.state.await { it.failed }.form?.name)
+
+        runBlocking { phone.database.useWriterConnection { it.executeSQL("ALTER TABLE meal_away RENAME TO meal") } }
+        runBlocking { repository.deleteMeal(soup) }
+        model.state.await { it.form == null }
     }
 
     @Test

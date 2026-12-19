@@ -202,12 +202,28 @@ class MealsRepository(
     /** The first photo of the first meal of [day] that has one, or null: the image of its row in History. */
     suspend fun firstPhotoOn(day: LocalDate): Photo? = photos.firstOn(MealDays.of(day))?.let(::photoOf)
 
-    /** The meal [id], read again after each write of a meal. Null while it is deleted or not stored: a form open on it closes. */
-    fun meal(id: String): Flow<Meal?> = database.invalidationTracker.createFlow(MealEntity.TABLE).map { findMeal(id) }
+    /**
+     * The meal [id], read again after each write of a meal. Null while it
+     * is deleted or not stored: a form open on it closes. A read that
+     * fails gives its failure, and the flow goes on: the next write reads
+     * again.
+     */
+    fun meal(id: String): Flow<Result<Meal?>> = database.invalidationTracker.createFlow(MealEntity.TABLE).map { reading { findMeal(id) } }
 
-    /** The shown photos of the meal [id], in photo order, read again after each write of a photo. */
-    fun photosOf(id: String): Flow<List<Photo>> =
-        database.invalidationTracker.createFlow(PhotoEntity.TABLE).map { photos.shownRowsOf(id).map(::photoOf).sortedWith(MealOrder.PHOTOS) }
+    /**
+     * The shown photos of the meal [id], in photo order, read again after
+     * each write of a photo. A read that fails gives its failure, and the
+     * flow goes on: the next write reads again.
+     */
+    fun photosOf(id: String): Flow<Result<List<Photo>>> =
+        database.invalidationTracker.createFlow(PhotoEntity.TABLE).map { reading { photos.shownRowsOf(id).map(::photoOf).sortedWith(MealOrder.PHOTOS) } }
+
+    /** The answer of [read], or the [SQLException] it threw, so that a flow of reads outlives one that fails. */
+    private suspend fun <T> reading(read: suspend () -> T): Result<T> = try {
+        Result.success(read())
+    } catch (failed: SQLException) {
+        Result.failure(failed)
+    }
 
     /** How many photos are shown, and their bytes, read again after each write of a meal or a photo: the line of Settings. */
     fun totals(): Flow<PhotoTotals> = changes().map { photos.shownTotals() }
