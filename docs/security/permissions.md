@@ -17,8 +17,8 @@ permission updates this page and has its own decision record
   entry on this page. The sentence the owner uses for it is in
   [PROMPTS.md](../development/PROMPTS.md#2-build). Today Water,
   Reminders and Tasks are allowed the same five: the three of
-  `core/notify` and the two of `core/security`. Notes and Budget are
-  allowed the two of `core/security` only. Sync is allowed the network
+  `core/notify` and the two of `core/security`. Notes, Budget and
+  Meals are allowed the two of `core/security` only. Sync is allowed the network
   and the two that
   JobScheduler needs. An app that is not on the list may request
   none, and no app may
@@ -450,6 +450,77 @@ the backup file of the suite
 ([spec.md](../apps/budget/spec.md#backup-contents)), so Android backup
 and device-to-device transfer are turned off.
 
+### Meals (`app.shkriuss.meals`)
+
+Two permissions, from `core/security`, for the recovery key screens and
+the app lock. Meals shows no notifications and uses no alarm, so it has
+none of `core/notify`. No network and no storage permission. Photos are
+to come in through the system camera and the photo picker, so Meals has
+no camera permission, and must never declare it: Android refuses the
+system camera to an app that declares that permission without holding
+it ([spec.md](../apps/meals/spec.md#taking-a-photo)).
+
+| Permission | From | Why |
+|---|---|---|
+| `android.permission.USE_BIOMETRIC` | `core/security` | To show Android's system prompt: for the recovery key that the phone keeps, and for the app lock ([ADR 0031](../adr/0031-use-biometric-for-the-system-prompt.md)). Granted at install. |
+| `android.permission.HIDE_OVERLAY_WINDOWS` | `core/security` | To hide other apps' windows while a screen of the recovery key or the lock screen shows ([ADR 0033](../adr/0033-hide-overlay-windows-for-the-security-screens.md)). Granted at install. |
+
+- They are Meals' allow list in the APK rules check, which its
+  [specification](../apps/meals/spec.md#permissions) names. The owner
+  asked for both. A build of Meals with any other permission fails,
+  the camera permission too.
+- What they allow and do not allow is under
+  [Apps that use core/security](#apps-that-use-coresecurity).
+- Meals asks the user for neither. Android grants both at install.
+
+Meals' manifest removes one permission that a library asks for:
+
+| Permission | Added by | What happens to it |
+|---|---|---|
+| `app.shkriuss.meals.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | `androidx.core` | Removed in Meals' manifest, for good, as in Water. `androidx.core` uses it only on Android 12 and older. |
+
+Other components that libraries add, none of them a permission:
+
+- The eight screens of `core/security` ([Screens](#screens)). No screen
+  of Meals opens them yet. The handover screen is exported with no
+  permission, as in Water. A screen of the module needs both
+  permissions, and the APK rules check fails a build of Meals without
+  them. `MealsManifestTest` checks that Meals' screens are its own and
+  these eight, and that none but the handover screen is exported or has
+  an intent filter.
+- The status provider of `core/security`, authority
+  `app.shkriuss.meals.keeper`, exported with no permission, as in
+  Water.
+- The courier provider of `core/sync-client`, authority
+  `app.shkriuss.meals.courier`, exported with no permission, as in
+  Water. It answers only the Sync app
+  ([Apps that use `core/sync-client`](#apps-that-use-coresync-client)),
+  and answers nothing while Meals does not sync yet.
+- `androidx.room3.MultiInstanceInvalidationService`: added by Room, not
+  exported. Meals does not use multi-instance invalidation.
+- `androidx.startup.InitializationProvider`: not exported. The emoji
+  font loader is removed from it, as in Water.
+- `androidx.profileinstaller.ProfileInstallReceiver`: removed in
+  Meals' manifest, as in Water. `MealsManifestTest` checks that Meals
+  has no receiver.
+- The app lock's screen-off receiver, registered while the app runs,
+  not exported ([A receiver registered at runtime](#a-receiver-registered-at-runtime)).
+  Meals starts its `AppLockWatcher`.
+- `<queries>` for the action `app.shkriuss.action.HANDOVER`, and for the
+  authorities `app.shkriuss.sync.courier` and
+  `app.shkriuss.sync.preview.courier`, as in Water. Nothing for the
+  camera.
+- `MealsManifestTest` fails unless `MealsActivity`, the handover
+  screen, the status provider and the courier provider are the only
+  exported parts of Meals' merged manifest, and unless the three parts
+  of the suite have no permission. `MealsActivity` has no intent filter
+  but the launcher's.
+
+Meals stores its data in its own database and its photos in its
+no-backup files folder. Its backup is to be the backup file of the
+suite only ([spec.md](../apps/meals/spec.md#backup-contents)), so
+Android backup and device-to-device transfer are turned off.
+
 ### Sync (`app.shkriuss.sync`)
 
 The only app with the network. Three permissions: `INTERNET`, and two
@@ -611,11 +682,11 @@ the app lock ([security-screens.md](../architecture/security-screens.md)).
 Its manifest declares two permissions, eight screens, one status
 provider and one `<queries>` entry. It defines no permission. Every app
 that uses the module gets them when the app is built. Water,
-Reminders, Tasks, Notes and Budget have them
+Reminders, Tasks, Notes, Budget and Meals have them
 ([Water](#water-appshkriusswater),
 [Reminders](#reminders-appshkriussreminders),
 [Tasks](#tasks-appshkriusstasks), [Notes](#notes-appshkriussnotes),
-[Budget](#budget-appshkriussbudget)).
+[Budget](#budget-appshkriussbudget), [Meals](#meals-appshkriussmeals)).
 Catalog removes them for good.
 
 An app does not get the permissions unnoticed. The APK rules check fails

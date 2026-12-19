@@ -1,0 +1,107 @@
+package app.shkriuss.feature.meals.data
+
+import android.content.Context
+import androidx.room3.Database
+import androidx.room3.RoomDatabase
+import androidx.room3.migration.Migration
+import androidx.room3.useWriterConnection
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
+import app.shkriuss.core.data.ChangeCounter
+import app.shkriuss.core.data.systemSqliteDatabaseBuilder
+import app.shkriuss.core.sync.SyncBatchRow
+import app.shkriuss.core.sync.SyncDamagedRow
+import app.shkriuss.core.sync.SyncSeenRow
+import app.shkriuss.core.sync.SyncSendRow
+import app.shkriuss.core.sync.SyncStateRow
+import app.shkriuss.core.sync.SyncStreamRow
+import app.shkriuss.core.sync.SyncTakenRow
+
+/**
+ * Meals' one database, `meals.db`, on the system SQLite
+ * (docs/apps/meals/spec.md, "As in Water, Tasks and Notes", the
+ * database). Two record tables, `meal` and `photo`, and the
+ * [ChangeCounter]. Every write goes through a `RecordWriter`
+ * (`MealsRepository`). The seven `sync_` tables of `core/sync-client` are
+ * there from the first version and hold the state of sync on this phone;
+ * only its `SyncStore` writes them (ADR 0044).
+ *
+ * Meals wipes the content of deleted records (ADR 0042), so the database
+ * is opened with SQLite's `secure_delete` on ([SecureDelete]): the bytes a
+ * write clears are written over in `meals.db`. After a wipe, and at every
+ * start, [checkpoint] moves the write-ahead file into `meals.db` and cuts
+ * it to zero.
+ *
+ * A schema change bumps [Database.version], adds a step to
+ * [MealsMigrations], a migration test, and the exported schema file
+ * (docs/architecture/data.md, "How to change a schema").
+ */
+@Database(
+    entities = [
+        MealEntity::class,
+        PhotoEntity::class,
+        ChangeCounter::class,
+        SyncStateRow::class,
+        SyncSendRow::class,
+        SyncTakenRow::class,
+        SyncSeenRow::class,
+        SyncDamagedRow::class,
+        SyncBatchRow::class,
+        SyncStreamRow::class,
+    ],
+    version = 1,
+)
+abstract class MealsDatabase : RoomDatabase() {
+    /** The meals. */
+    abstract fun meals(): MealDao
+
+    /** The photos of the meals. */
+    abstract fun photos(): PhotoDao
+
+    /** How the app opens its database. */
+    companion object {
+        /** The file name, in the app's database folder. */
+        const val FILE_NAME: String = "meals.db"
+
+        /** Opens `meals.db` with every migration and `secure_delete` on. Room stops if a step is missing; nothing is ever deleted. */
+        fun open(context: Context): MealsDatabase =
+            systemSqliteDatabaseBuilder<MealsDatabase>(context, FILE_NAME)
+                .addMigrations(*MealsMigrations.All.toTypedArray())
+                .addCallback(SecureDelete)
+                .build()
+    }
+}
+
+/**
+ * Turns SQLite's `secure_delete` on when the database opens. On the
+ * system SQLite every write runs on the one connection that the pragma
+ * reaches, so every page a write frees or changes is written over.
+ * `MealsDatabaseTest` checks it on that connection.
+ */
+object SecureDelete : RoomDatabase.Callback() {
+    override suspend fun onOpen(connection: SQLiteConnection) {
+        connection.execSQL("PRAGMA secure_delete = ON")
+    }
+}
+
+/**
+ * Moves every frame of the write-ahead file into `meals.db` and cuts the
+ * file to zero (docs/apps/meals/spec.md, "Deleting and the wipe", point
+ * 5, as in Notes). It waits for open reads as long as SQLite's busy time
+ * allows. Returns false if a read stayed open, so the checkpoint could not
+ * finish: the app tries again at the next wipe or start. Cutting the file
+ * does not write over its old frames, which stay in the phone's storage
+ * under Android's file-based encryption.
+ */
+suspend fun MealsDatabase.checkpoint(): Boolean = useWriterConnection { connection ->
+    connection.usePrepared("PRAGMA wal_checkpoint(TRUNCATE)") { statement ->
+        // One row: busy (1 if it could not finish), the frames in the file, the frames moved.
+        !statement.step() || statement.getLong(0) == 0L
+    }
+}
+
+/** The migrations of [MealsDatabase], one for each version step. Version 1 is the first, so there is none yet. */
+object MealsMigrations {
+    /** Every migration, for the database builder and the migration tests. */
+    val All: List<Migration> = emptyList()
+}
