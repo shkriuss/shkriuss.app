@@ -868,9 +868,15 @@ class MealFormViewModel(
         saved[START_NOTE] = open.start.note
         saved[REMOVED] = ArrayList(open.removed)
         saved[LOST] = open.photosLost || open.newPhotos.isNotEmpty() || flag.making || flag.cameraOpen
+        // The picker's answer still comes after a stop (docs/architecture/security-screens.md, "Pickers and the share sheet").
+        saved[CHOOSING] = flag.choosing
     }
 
-    /** Opens the form that [saved] kept, if Android brought this ViewModel back after it stopped Meals. */
+    /**
+     * Opens the form that [saved] kept, if Android brought this ViewModel
+     * back after it stopped Meals. A picker that was open then gives its
+     * answer to that form.
+     */
     private fun restore() {
         if (saved.get<Boolean>(OPEN) != true) return
         val kind = saved.get<Int>(KIND)?.let(MealKind::ofCode) ?: return
@@ -897,6 +903,8 @@ class MealFormViewModel(
                 photosLost = saved.get<Boolean>(LOST) == true,
             ),
         )
+        // The picker was open when Meals stopped: its answer is for the form that came back.
+        if (saved.get<Boolean>(CHOOSING) == true) synchronized(lock) { addingFor = opened.value }
     }
 
     private companion object {
@@ -914,6 +922,7 @@ class MealFormViewModel(
         const val START_NOTE = "meal_form_start_note"
         const val REMOVED = "meal_form_removed"
         const val LOST = "meal_form_photos_lost"
+        const val CHOOSING = "meal_form_choosing"
 
         /** The day [epochDay], or null outside the days Meals keeps. */
         fun dayOf(epochDay: Long): LocalDate? =

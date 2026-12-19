@@ -877,6 +877,43 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aPickThatComesBackAfterAStopGoesToTheFormThatCameBack() {
+        val saved = SavedStateHandle()
+        val first = form(saved)
+        first.openNew(null)
+        first.state.await { it.form != null }
+        checkNotNull(first.choosePhotos())
+        shadowOf(Looper.getMainLooper()).idle()
+
+        // Android stopped Meals while the picker was open, and its answer comes to the form that came back.
+        val back = form(saved)
+        back.state.await { it.form != null }
+        back.photosPicked(listOf(TestSource(), TestSource()))
+
+        val shown = back.state.await { !it.making && it.photos.size == 2 }
+        assertTrue(shown.photos.all { it.isNew })
+        assertFalse(shown.form!!.photosLost)
+    }
+
+    @Test
+    fun theSavedStateIsWrittenOnTheMainThreadAlsoWhileTheWorkWaits() {
+        val gate = Gate()
+        val saved = SavedStateHandle()
+        val model = form(saved, work = gate)
+        model.openNew(null)
+        model.state.await { it.form != null }
+        // Android reads the saved state on the main thread, so it is written there, not on the work dispatcher.
+        gate.close()
+
+        model.onNameChange("Khachapuri")
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val back = form(saved).state.await { it.form != null }.form!!
+        gate.open()
+        assertEquals("Khachapuri", back.name)
+    }
+
+    @Test
     fun theCopyOfAPhotoIsNamedByTheMealsDayTimeAndNumberAndTheSnackbarSaysHowItWent() {
         val model = openNew()
         model.onTimeChange(9 * 60 + 7)
