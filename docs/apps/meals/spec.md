@@ -84,7 +84,8 @@ phone, with no account and no network, and encrypts every photo.
    meals. Delete some to add more."
 5. One list at every width. The form opens over it. At midnight Today
    moves to the new day, as in Water: every screen takes today's date
-   from one place (`MealsToday`).
+   from one place (`MealsToday`), held to the days Meals keeps
+   ([The clock or the time zone changes](#the-clock-or-the-time-zone-changes)).
 
 ### History
 
@@ -223,7 +224,10 @@ the shown photos.
    Meals leaves the extra out and the picker takes one photo: Android
    refuses a maximum of 1. Meals starts this system action itself, never
    the picker of Google Play services (hard rule 3), and keeps no
-   lasting permission.
+   lasting permission. It takes a picked photo only as a `content:`
+   address of another app's provider, as every backup does
+   ([backup-format.md](../../architecture/backup-format.md#the-system-file-picker),
+   point 4). Any other answer counts as leaving the picker.
 2. The photos are made one at a time, in the picked order. Each checks
    the counts when it starts: "A meal holds at most 4 photos. 2 photos
    were not added." or "Meals keeps 2 GB of photos. Delete some to add
@@ -261,8 +265,11 @@ As [Notes' Save a copy](../notes/spec.md#showing-an-image-and-saving-a-copy):
 Android's "create document" screen, type `image/jpeg`, the name
 `meal-2026-12-16-1305-2.jpg` (the meal's date and time, and the
 photo's number, as in "Photo 2 of 3"), the stored JPEG written
-decrypted under "Saving a copy", then "Copy saved". It is the one way
-a photo leaves Meals, and it has no place or camera details.
+decrypted under "Saving a copy", then "Copy saved". Meals writes only
+to a `content:` address of another app's provider, as in
+[Choosing photos](#choosing-photos), point 1: an app that poses as the
+picker cannot make it write over its own files. It is the one way a
+photo leaves Meals, and it has no place or camera details.
 
 ### Photos that cannot be opened
 
@@ -465,7 +472,7 @@ that no record names, and the next start removes it.
 | The clock is set forward | A meal can get a time that has not come by the right clock. Changing its time puts it right. |
 | The form open across a change | Rule 2 uses the clock at Save. The date picker ends at today when it opens. |
 | A day when the clock jumps | Day and time are kept as typed, also a time that does not exist or happens twice. |
-| The clock before 1970 | A new meal starts on 1 January 1970. |
+| The clock before 1970 or after 9999 | Today is held to the days Meals keeps, 1 January 1970 to 31 December 9999, as in Water. A new meal starts on that day, and the date picker ends at it. |
 
 ## The recovery key
 
