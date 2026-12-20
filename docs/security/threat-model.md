@@ -15,7 +15,8 @@ does not. It ends with the OWASP MASVS controls and every open question.
   Meals, and the core modules ([modules.md](../architecture/modules.md)).
   Water is the first data app, Reminders the second, Tasks the third,
   Notes the fourth, Budget the fifth and Meals the sixth. Meals has its
-  data and logic, not yet its screens, its photos, its backup or sync.
+  data and logic, its screens and photos, its backup, and the screens
+  of its recovery key and app lock, not yet sync.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
@@ -236,7 +237,9 @@ What does not:
    photo removed in the form right after the save: the name, the note
    and the wrapped keys are cleared, the streams are removed, and the
    write-ahead file is cut to zero
-   ([its spec](../apps/meals/spec.md#deleting-and-the-wipe)).
+   ([its spec](../apps/meals/spec.md#deleting-and-the-wipe)). Before a
+   backup, Meals too wipes every deleted record first, and makes no
+   backup if it cannot.
    What a wipe cannot reach: a backup made before it, and old blocks
    that the flash storage keeps, under Android's file-based encryption.
    An old block that held a wrapped key could still be opened with the
@@ -1852,13 +1855,14 @@ Status: **Partly met.**
   - The data stays on the phone unless the user sets up sync, makes a
     backup or, in Notes, saves a copy of a file.
   - Backup and restore to a file of the user's choice exist in
-    `core/backup`. Water, Reminders, Tasks, Notes and Budget have the
-    screens
+    `core/backup`. Water, Reminders, Tasks, Notes, Budget and Meals have
+    the screens
     ([Water's spec](../apps/water/spec.md#backup-and-restore-screens),
     [Reminders' spec](../apps/reminders/spec.md#as-in-water),
     [Tasks' spec](../apps/tasks/spec.md#as-in-water-and-reminders),
     [Notes' spec](../apps/notes/spec.md#backup-contents),
-    [Budget's spec](../apps/budget/spec.md#backup-contents)). The
+    [Budget's spec](../apps/budget/spec.md#backup-contents),
+    [Meals' spec](../apps/meals/spec.md#backup-contents)). The
     app reads every backup again right after it is written and checks
     everything a restore checks, so a backup that cannot be restored is
     found on the day it is made.

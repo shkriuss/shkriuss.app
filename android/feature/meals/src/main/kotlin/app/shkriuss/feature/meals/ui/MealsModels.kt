@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.feature.meals.BackupViewModel
 import app.shkriuss.feature.meals.DayViewModel
 import app.shkriuss.feature.meals.HistoryViewModel
 import app.shkriuss.feature.meals.MealFormViewModel
@@ -50,6 +51,7 @@ class MealsModels(owner: ViewModelStoreOwner, services: MealsServices) {
                 )
             }
             initializer { SettingsViewModel(services.repository) }
+            initializer { BackupViewModel(services.backups) }
         },
     )
 
@@ -67,6 +69,9 @@ class MealsModels(owner: ViewModelStoreOwner, services: MealsServices) {
 
     /** Settings: the section Photos. */
     val settings: SettingsViewModel = provider[SettingsViewModel::class.java]
+
+    /** Backup and restore, and the rows "Recovery key" and "App lock" of Settings. */
+    val backup: BackupViewModel = provider[BackupViewModel::class.java]
 
     /** The one snackbar of Meals. */
     val snackbars: MealsSnackbars = services.snackbars
@@ -86,12 +91,14 @@ class MealsModels(owner: ViewModelStoreOwner, services: MealsServices) {
     /**
      * The clock is read again, so today is right at once, also if the
      * clock or the time zone changed while Meals was away. On the way back
-     * from a screen of `core/security` the keys may have changed: the form
+     * from a screen of `core/security` the keys may have changed: Settings
+     * reads them again, the move of the file keys goes on, and the form
      * reads the states of its photos again. The activity calls it each
      * time it comes to the front.
      */
     fun check() {
         clock.check()
+        backup.refresh()
         form.checkPhotosAgain()
     }
 

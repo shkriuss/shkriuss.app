@@ -1,0 +1,447 @@
+package app.shkriuss.feature.meals
+
+import android.net.Uri
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
+import app.shkriuss.core.backup.BackupRecord
+import app.shkriuss.core.crypto.AppLockState
+import app.shkriuss.core.crypto.RecoveryKey
+import app.shkriuss.core.security.RecoveryKeyNeed
+import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.feature.meals.data.MealEntity
+import java.io.File
+import java.io.FileNotFoundException
+import java.time.LocalDateTime
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Backup and restore as Settings drives them (docs/apps/meals/spec.md,
+ * "Backup, restore, recovery key and app lock" and "Backup contents"),
+ * with real keys on the stand-in for the Keystore and the documents of a
+ * test file picker: what the rows show about the keys, a backup that is
+ * written and then checked, what stops a backup before it is written,
+ * the question before a restore, the answers, and the move of the photo
+ * keys.
+ *
+ * The work runs on threads of its own, so [write], [look] and [restore]
+ * wait until the dialog that ends the step shows. The phone is in UTC, on
+ * Wednesday 16 December 2026 at 13:05, as in the spec's examples.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class BackupViewModelTest {
+    @get:Rule
+    val temporary = TemporaryFolder()
+
+    private val phone by lazy { MealsPhone(temporary.newFolder()) }
+    private val crypto get() = phone.keys.crypto
+    private val model by lazy { BackupViewModel(phone.services.backups, Dispatchers.Unconfined) }
+    private val state get() = model.state.value
+    private val document = TestDocuments.uri("meals-2026-12-16.shkbackup")
+    private val others = mutableListOf<MealsPhone>()
+
+    @Before
+    fun aFilePickerWithAFolder() = pickerDocumentsIn(temporary.newFolder())
+
+    @After
+    fun closeTheDatabases() {
+        TestDocuments.onOpen = {}
+        others.forEach { it.close() }
+        phone.close()
+    }
+
+    /** Waits until the state shows a step that [ends]. */
+    private fun waitFor(ends: (BackupStep?) -> Boolean) {
+        model.state.await { ends(it.step) }
+    }
+
+    /** Waits until no progress dialog shows any more: the work has ended. */
+    private fun waitForTheEnd() = waitFor { it?.isWorking != true }
+
+    private fun write(to: Uri?) {
+        model.write(to)
+        waitForTheEnd()
+    }
+
+    private fun look(from: Uri?) {
+        model.look(from)
+        waitForTheEnd()
+    }
+
+    private fun restore() {
+        model.restore()
+        waitForTheEnd()
+    }
+
+    private fun giveKeys(): RecoveryKey = phone.giveKeys()
+
+    private fun keyFile(name: String) = File(phone.keysFolder, name)
+
+    /** Keeps only the first four bytes of [file], as a write that was cut short would. */
+    private fun cutShort(file: File) = file.writeBytes(file.readBytes().copyOf(4))
+
+    /** A phone of another copy of Meals, with the same recovery key as this one, unless it is given others. */
+    private fun anotherPhone(sameKey: RecoveryKey? = null): MealsPhone =
+        MealsPhone(temporary.newFolder(), phone.clock).also { other ->
+            others += other
+            other.giveKeys(sameKey ?: other.keys.crypto.setup.createRecoveryKey())
+        }
+
+    /** Two meals with three photos, and a meal that is deleted: two meals and three photos count. */
+    private fun twoMealsWithThreePhotos() {
+        phone.meal("Khachapuri", jpeg(), jpeg(320, 240), note = "With an egg")
+        phone.meal("Soup", jpeg(200, 100))
+        val gone = phone.meal("Cake")
+        runBlocking { phone.repository.wipe(checkNotNull(phone.repository.deleteMeal(gone))) }
+    }
+
+    // The rows of Settings.
+
+    @Test
+    fun beforeTheFirstReadNothingIsShown() {
+        assertEquals(BackupScreen(), state)
+    }
+
+    @Test
+    fun theRowsSayWhereTheRecoveryKeyStandsAndWhetherTheAppLockIsOn() {
+        model.refresh()
+        model.state.await { it.loaded }
+        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.NOT_SET_UP, appLock = AppLockLine.OFF), state)
+
+        val key = giveKeys()
+        model.refresh()
+        model.state.await { it.recoveryKey == RecoveryKeyLine.SET_UP }
+        crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
+        model.refresh()
+        model.state.await { it.appLock == AppLockLine.ON }
+
+        assertTrue(keyFile("record").delete())
+        model.refresh()
+        model.state.await { it.recoveryKey == RecoveryKeyLine.UNFINISHED }
+    }
+
+    @Test
+    fun whileNobodyCanTellWhetherTheAppLockIsOnItSaysNeedsRepair() {
+        val key = giveKeys()
+        crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
+        model.refresh()
+        model.state.await { it.appLock == AppLockLine.ON }
+
+        // Android can no longer read the first bytes of the file that says whether the app lock is on.
+        cutShort(keyFile("file-key"))
+        model.refresh()
+        model.state.await { it.appLock == AppLockLine.NEEDS_REPAIR }
+
+        assertEquals(AppLockLine.NEEDS_REPAIR, state.appLock)
+        assertEquals("the recovery key stands", RecoveryKeyLine.SET_UP, state.recoveryKey)
+    }
+
+    @Test
+    fun onAPhoneWithoutAScreenLockAnAppLockThatCannotBeReadSaysOff() {
+        giveKeys()
+        cutShort(keyFile("file-key"))
+        phone.keys.screenLock = false
+        model.refresh()
+        model.state.await { it.loaded }
+
+        // Without a screen lock the app lock cannot be on, and the gate does not count it as on either.
+        assertEquals(AppLockLine.OFF, state.appLock)
+        assertTrue(state.loaded)
+    }
+
+    @Test
+    fun afterAResetTheAppLockSaysOff() {
+        val key = giveKeys()
+        crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
+        model.refresh()
+        model.state.await { it.appLock == AppLockLine.ON }
+
+        // The app is locked, and the user removes the phone's screen lock: Android deletes the key of the app lock.
+        crypto.appLock.lock()
+        phone.keys.screenLock = false
+        model.refresh()
+        model.state.await { it.appLock == AppLockLine.OFF }
+
+        assertEquals(AppLockState.RESET, crypto.appLock.state())
+        assertEquals("as the notice of core/security says: the app lock is off", AppLockLine.OFF, state.appLock)
+    }
+
+    // Going on, once the recovery key is there.
+
+    @Test
+    fun aBackupGoesOnToTheCreateDocumentScreenAndASecondRequestBeforeItIsIgnored() {
+        giveKeys()
+
+        model.goOn(RecoveryKeyNeed.BACKUP)
+        model.goOn(RecoveryKeyNeed.APP_LOCK)
+        model.state.await { it.open != null }
+
+        assertEquals(BackupOpen.NewDocument("meals-2026-12-16.shkbackup"), state.open)
+        model.opened()
+        model.goOn(RecoveryKeyNeed.RESTORE)
+        model.state.await { it.open != null }
+        assertEquals(BackupOpen.Document, state.open)
+        model.opened()
+        model.goOn(RecoveryKeyNeed.APP_LOCK)
+        model.state.await { it.open != null }
+        assertEquals(BackupOpen.AppLock, state.open)
+    }
+
+    @Test
+    fun thePhotoKeysMoveToTheRecoveryKeyBeforeItGoesOn() {
+        val lunch = phone.meal("Lunch", jpeg())
+        val photo = phone.photosOf(lunch).single()
+        giveKeys()
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+
+        model.goOn(RecoveryKeyNeed.BACKUP)
+        model.state.await { it.open != null }
+
+        assertFalse("the move is done", crypto.setup.fileKeyMoveIsPending())
+        val moved = phone.photos().single()
+        assertTrue(crypto.files.isSealedByCurrentKey(moved.wrappedKey))
+        assertEquals("the record keeps its time", photo.record, moved.record)
+        assertEquals(PhotoState.READY, phone.stateOf(moved))
+    }
+
+    // Making a backup.
+
+    @Test
+    fun aBackupIsWrittenThenCheckedAndSaysHowManyMealsAndPhotosItHolds() {
+        giveKeys()
+        twoMealsWithThreePhotos()
+        val opened = CopyOnWriteArrayList<Pair<String, BackupStep?>>()
+        TestDocuments.onOpen = { mode -> opened += mode to state.step }
+
+        write(document)
+
+        assertEquals(listOf("wt", "r"), opened.map { it.first })
+        assertTrue("written while \"Writing the backup\" shows", opened[0].second is BackupStep.Writing)
+        assertTrue("read again while \"Checking the backup\" shows", opened[1].second is BackupStep.Checking)
+        assertEquals(BackupStep.Written(meals = 2, photos = 3, leftOut = 0), state.step)
+        model.close()
+        assertNull(state.step)
+    }
+
+    @Test
+    fun aBackupSaysHowManyPhotosItLeftOut() {
+        giveKeys()
+        val lunch = phone.meal("Lunch", jpeg(), jpeg(320, 240))
+        phone.store.stream(phone.photosOf(lunch).first().record.id).delete()
+
+        write(document)
+
+        assertEquals(BackupStep.Written(meals = 1, photos = 1, leftOut = 1), state.step)
+    }
+
+    @Test
+    fun withoutKeysNoBackupIsMade() {
+        write(document)
+
+        assertEquals(BackupStep.NoKeys, state.step)
+    }
+
+    @Test
+    fun aWipeThatFailsStopsTheBackupBeforeItIsWritten() {
+        giveKeys()
+        val lunch = phone.meal("Lunch", note = "An egg")
+        runBlocking { phone.repository.deleteMeal(lunch) }
+        phone.database.refuseWritesTo("meal")
+        TestDocuments.onOpen = { error("no document is opened") }
+
+        write(document)
+
+        assertEquals(BackupStep.NotWiped, state.step)
+        model.close()
+        phone.database.acceptWritesTo("meal")
+        TestDocuments.onOpen = {}
+        write(document)
+        assertEquals(BackupStep.Written(meals = 0, photos = 0, leftOut = 0), state.step)
+    }
+
+    @Test
+    fun aDeletedMealWhoseUndoIsStillOpenStopsTheBackup() {
+        giveKeys()
+        val lunch = phone.meal("Lunch", note = "An egg")
+        val snackbars = phone.services.snackbars
+        runBlocking { snackbars.offer(snackbars.leaveCount()) { phone.repository.deleteMeal(lunch)?.let(MealsMessage::MealDeleted) } }
+
+        write(document)
+
+        assertEquals(BackupStep.NotWiped, state.step)
+        model.close()
+        look(document)
+        assertTrue("what was written is no backup", state.step is BackupStep.Refused)
+    }
+
+    @Test
+    fun aPhotoKeyThatCannotMoveStopsTheBackupWithItsOwnWords() {
+        val lunch = phone.meal("Lunch", jpeg())
+        val photo = phone.photosOf(lunch).single()
+        // The wrapped key is damaged after its first bytes: it can no longer be sealed again.
+        phone.damageKey(photo.record.id, photo.wrappedKey.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
+        giveKeys()
+
+        write(document)
+
+        assertEquals(BackupStep.PhotosStillMoving, state.step)
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+    }
+
+    @Test
+    fun aPlaceThatCannotBeWrittenSaysTheBackupCouldNotBeWritten() {
+        giveKeys()
+        TestDocuments.onOpen = { mode -> if (mode != "r") throw FileNotFoundException("This place cannot be written now") }
+
+        write(document)
+
+        assertEquals(BackupStep.NotWritten, state.step)
+    }
+
+    @Test
+    fun aBackupThatCannotBeReadAgainIsWrittenButNotChecked() {
+        giveKeys()
+        val lunch = phone.meal("Lunch", jpeg())
+        phone.store.stream(phone.photosOf(lunch).single().record.id).delete()
+        TestDocuments.onOpen = { mode -> if (mode == "r") throw FileNotFoundException("Not yet") }
+
+        write(document)
+
+        assertEquals(BackupStep.WrittenNotChecked(leftOut = 1), state.step)
+    }
+
+    @Test
+    fun aBackupOfARecordMealsCannotRestoreIsNamedAtOnce() {
+        giveKeys()
+        phone.meal("Kept")
+        // A stored meal whose count of photo changes is outside its limits: the backup takes it as it is.
+        runBlocking { phone.database.useWriterConnection { it.executeSQL("UPDATE ${MealEntity.TABLE} SET photoChanges = -1") } }
+
+        write(document)
+
+        assertEquals("Meals' own checks refuse the backup it just wrote", BackupStep.WrittenNotUsable, state.step)
+    }
+
+    // Restoring a backup.
+
+    @Test
+    fun aRestoreAsksFirstWithWhatTheBackupHoldsAndCancelChangesNothing() {
+        giveKeys()
+        twoMealsWithThreePhotos()
+        write(document)
+        model.close()
+
+        look(document)
+
+        val question = state.step as BackupStep.Question
+        assertEquals(LocalDateTime.of(2026, 12, 16, 13, 5), question.madeAt.withSecond(0).withNano(0))
+        assertEquals(2L, question.meals)
+        assertEquals(3L, question.photos)
+        model.close()
+        assertNull(state.step)
+        model.restore()
+        assertNull("Restore after Cancel does nothing", state.step)
+    }
+
+    @Test
+    fun aBackupOfAnotherCopyOfMealsIsRestoredWithItsPhotos() {
+        val key = giveKeys()
+        val other = anotherPhone(key)
+        val lunch = other.meal("Khachapuri", jpeg(), note = "With an egg")
+        assertEquals(BackupStep.Written(1, 1, 0), runBlocking { other.services.backups.write(document) {} })
+
+        look(document)
+        restore()
+
+        assertEquals(BackupStep.Restored, state.step)
+        assertEquals("With an egg", phone.meals().single().note)
+        assertEquals(PhotoState.READY, phone.stateOf(phone.photosOf(lunch).single()))
+        assertArrayEquals(other.read(other.photosOf(lunch).single()), phone.read(phone.photosOf(lunch).single()))
+    }
+
+    @Test
+    fun aRestoreThatTheDatabaseRefusesChangesNothingAndSaysThereIsNoRoom() {
+        val key = giveKeys()
+        val other = anotherPhone(key)
+        other.meal("Khachapuri", note = "With an egg")
+        runBlocking { other.services.backups.write(document) {} }
+        // As on a full disk: every insert into the table of meals fails.
+        phone.database.refuseWritesTo("meal")
+
+        look(document)
+        restore()
+
+        assertEquals(BackupStep.NoRoom, state.step)
+        assertEquals(emptyList<String>(), phone.meals().map { it.name })
+    }
+
+    @Test
+    fun aBackupMadeWithOtherWordsNamesTheKeyItNeeds() {
+        giveKeys()
+        val other = anotherPhone()
+        runBlocking { other.services.backups.write(document) {} }
+
+        look(document)
+
+        val refused = state.step as BackupStep.Refused
+        assertEquals(BackupRefusal.OtherRecoveryKey(other.keys.crypto.backups.keyId().toString()), refused.reason)
+    }
+
+    @Test
+    fun aFileThatIsNoBackupAndAFileThatCannotBeReadChangeNothing() {
+        giveKeys()
+        TestDocuments.file("holiday.jpg").writeBytes(ByteArray(3_000) { it.toByte() })
+
+        look(TestDocuments.uri("holiday.jpg"))
+        assertEquals(BackupStep.Refused(BackupRefusal.NotABackup), state.step)
+        model.close()
+
+        TestDocuments.onOpen = { throw FileNotFoundException("The storage app stopped") }
+        look(TestDocuments.uri("holiday.jpg"))
+        assertEquals(BackupStep.NotRead, state.step)
+    }
+
+    @Test
+    fun aBackupWithSomethingMealsCannotReadChangesNothing() {
+        giveKeys()
+        val kept = phone.meal("Kept")
+        writeBackup(phone.keys, HandMadeContent(listOf(BackupRecord("meal", fieldsOf(kept, later = 99), ByteArray(3)))), phone.clock, document)
+
+        look(document)
+
+        assertEquals("the check finds it, before the question", BackupStep.Unreadable, state.step)
+        assertEquals("Kept", phone.meals().single().name)
+    }
+
+    @Test
+    fun aDialogWithNoButtonCannotBeClosed() {
+        giveKeys()
+        val release = CountDownLatch(1)
+        TestDocuments.onOpen = { release.await() }
+
+        model.write(document)
+        waitFor { it is BackupStep.Writing }
+        model.close()
+
+        assertTrue(state.step is BackupStep.Writing)
+        release.countDown()
+        waitForTheEnd()
+        assertTrue(state.step is BackupStep.Written)
+    }
+}

@@ -44,9 +44,16 @@ object MealLimits {
 
     /**
      * How many photo records are read at a time where Meals reads all of
-     * them: the move of the file keys. Each holds a key.
+     * them: the move of the file keys and a backup. Each holds a key.
      */
     const val PHOTOS_AT_A_TIME: Int = 500
+
+    /**
+     * How many meals are read at a time where Meals reads all of them: a
+     * backup. Each can hold a name and a note of about 2,400 bytes, and
+     * every meal at once is more than the app's memory needs to hold.
+     */
+    const val MEALS_AT_A_TIME: Int = 500
 
     /** The lengths a wrapped file key can have. */
     val WRAPPED_KEY_LENGTH: IntRange = 50..1_024

@@ -6,6 +6,8 @@ import app.shkriuss.core.security.AppGate
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.AppLockOnForTests
 import app.shkriuss.core.testing.LockedAppForTests
+import app.shkriuss.core.testing.NewAppForTests
+import app.shkriuss.core.testing.StoppedSetupAppForTests
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.UnlockedAppForTests
@@ -89,6 +91,33 @@ class AppLockOnMealsApp : AppLockOnForTests(MEALS), MealsTestApp {
 
 /** Meals' app class with the app lock off, for screenshots and tests of the screens. */
 class UnlockedMealsApp : UnlockedAppForTests(MEALS), MealsTestApp {
+    private var started: TestMeals? = null
+
+    override val test: TestMeals
+        get() = started ?: TestMeals(this).also { started = it }
+
+    /**
+     * The same app on a phone with no meals: new objects on an empty
+     * database, with the same keys, clock and source of IDs. As a second
+     * phone that has entered the same recovery words, before a restore.
+     */
+    fun startOnAPhoneWithNoData() {
+        val before = test
+        started = TestMeals(this, before.clock, ids = before.ids)
+    }
+}
+
+/**
+ * Meals' app class with no recovery key yet, as right after Meals was
+ * installed, for what Settings shows before the recovery key is first
+ * needed (Water's spec, "The recovery key when first needed").
+ */
+class NewMealsApp : NewAppForTests(MEALS), MealsTestApp {
+    override val test: TestMeals by lazy { TestMeals(this) }
+}
+
+/** Meals' app class after a setup of the recovery key that stopped half way. */
+class StoppedSetupMealsApp : StoppedSetupAppForTests(MEALS), MealsTestApp {
     override val test: TestMeals by lazy { TestMeals(this) }
 }
 

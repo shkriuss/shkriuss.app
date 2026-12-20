@@ -1,8 +1,10 @@
 package app.shkriuss.meals
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Looper
 import android.os.PowerManager
+import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -149,6 +151,85 @@ class EveryScreenIsBehindTheAppLockTest {
         }
     }
 
+    @Test
+    @Config(application = AppLockOnMealsApp::class)
+    fun theProgressDialogOfABackupGoesWhenTheAppLocks() {
+        // The storage does not answer, so "Writing the backup" stays on screen.
+        TestDocuments.onOpen = { held.await() }
+        openThenLock {
+            pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+            compose.waitForText(words(R.string.meals_backup_writing))
+        }
+    }
+
+    @Test
+    @Config(application = AppLockOnMealsApp::class)
+    fun theDialogBackupWrittenGoesWhenTheAppLocks() = openThenLock {
+        pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+        compose.waitForText(words(R.string.meals_backup_written_title))
+    }
+
+    @Test
+    @Config(application = AppLockOnMealsApp::class)
+    fun theQuestionBeforeARestoreGoesWhenTheAppLocks() {
+        val backup = writeABackup()
+        openThenLock {
+            pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+            compose.waitForText(words(R.string.meals_restore_question_title))
+        }
+    }
+
+    @Test
+    @Config(application = AppLockOnMealsApp::class)
+    fun theDialogBackupRestoredGoesWhenTheAppLocks() {
+        val backup = writeABackup()
+        openThenLock {
+            pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+            compose.tap(R.string.meals_restore)
+            compose.waitForText(words(R.string.meals_restored_title))
+        }
+    }
+
+    @Test
+    @Config(application = AppLockOnMealsApp::class)
+    fun theAnswerForAFileMealsDoesNotTakeGoesWhenTheAppLocks() {
+        TestDocuments.file("photo.jpg").writeText("not a backup")
+        openThenLock {
+            pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
+            compose.waitForText(words(R.string.meals_refused_not_a_backup_title))
+        }
+    }
+
+    @Test
+    @Config(application = AppLockOnMealsApp::class)
+    fun licencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) {
+        compose.tap(R.string.meals_settings)
+        compose.tap(R.string.meals_licences)
+        compose.waitForText(words(R.string.meals_licences_intro))
+    }
+
+    @Test
+    @Config(application = AppLockOnMealsApp::class)
+    fun anOpenNoticeOfLicencesGoesWhenTheAppLocks() = openThenLock(inAWindowOfItsOwn = false) {
+        compose.tap(R.string.meals_settings)
+        compose.tap(R.string.meals_licences)
+        compose.tap("BIP-39 English word list")
+        compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
+    }
+
+    /**
+     * Opens Settings, taps the row named [row], and picks [document] in the
+     * file picker that Meals opens with [action]. The app has its recovery
+     * key, so the picker comes without the first-need dialog.
+     */
+    private fun pick(@StringRes row: Int, action: String, document: Uri) {
+        compose.tap(R.string.meals_settings)
+        compose.tap(row)
+        val scenario = checkNotNull(shown) { "The screen is not started" }
+        compose.waitForOpened(scenario) { it.action == action }
+        compose.theOpenedScreenCloses(scenario, picked(document))
+    }
+
     /** Opens the form of the meal Khachapuri, then its first photo. */
     private fun openThePhotoView() {
         compose.tap(rowMatcher("Khachapuri, "))
@@ -165,7 +246,7 @@ class EveryScreenIsBehindTheAppLockTest {
      * turns the screen off so that the app locks, and checks that only the
      * lock screen shows. [inAWindowOfItsOwn] is false for a screen that
      * Meals shows in place of another, as the photo view in place of its
-     * screens: it opens no window.
+     * screens or Licences in place of Settings: it opens no window.
      */
     private fun openThenLock(
         ready: String = words(R.string.meals_no_meals_today),

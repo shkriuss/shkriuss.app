@@ -2,6 +2,7 @@ package app.shkriuss.meals
 
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.provider.MediaStore
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -16,35 +17,46 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
+import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.feature.meals.BackupViewModel
 import app.shkriuss.feature.meals.MealKind
+import app.shkriuss.feature.meals.MealsServices
 import app.shkriuss.feature.meals.R
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.PhotoEntity
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import java.io.File
+import java.io.FileNotFoundException
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.security.R as SecurityR
 
 /**
  * Screenshots of every screen, sheet, dialog and menu of Meals
  * (docs/apps/meals/spec.md, "Screens"), also as they show when the
  * database cannot be read or refuses a write, a photo is not on this
- * phone or is being made, and the snackbars, in the four standard
- * configurations: phone light at font scale 1.0, phone dark at 2.0,
- * tablet light at 2.0 and tablet dark at 1.0. Each starts the real
+ * phone or is being made, the snackbars, the sections Backup and
+ * Security of Settings with every dialog of a backup and a restore, and
+ * Licences, in the four standard configurations: phone light at font
+ * scale 1.0, phone dark at 2.0, tablet light at 2.0 and tablet dark at
+ * 1.0. Each starts the real
  * activity with the app lock off, on a database written as the user
  * would have, on Wednesday 16 December 2026 at 13:05, with the 24-hour
  * clock of the spec's examples.
@@ -357,7 +369,7 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
         start(ready = "Khachapuri")
         openSettings()
         compose.waitForText(" of 2 GB", substring = true)
-        compose.captureWholeScreen("Settings", config)
+        compose.captureWholeScreen("Settings", config, SETTINGS)
     }
 
     @Test
@@ -365,7 +377,7 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
         start()
         openSettings()
         compose.waitForText(words(R.string.meals_no_photos))
-        compose.captureWholeScreen("SettingsNoPhotos", config)
+        compose.captureWholeScreen("SettingsNoPhotos", config, SETTINGS)
     }
 
     /** The photos cannot be counted: the words in their section, and About stays. */
@@ -377,7 +389,328 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
         compose.waitForText(" of 2 GB", substring = true)
         refuseReadsOf(PhotoEntity.TABLE)
         compose.waitForText(words(R.string.meals_could_not_open))
-        compose.captureWholeScreen("SettingsCouldNotOpen", config)
+        compose.captureWholeScreen("SettingsCouldNotOpen", config, SETTINGS)
+    }
+
+    // Backup, Security and Licences.
+
+    /** With the app lock on, its row says "On". */
+    @Test
+    @Config(application = AppLockOnMealsApp::class)
+    fun settingsWithTheAppLockOn() {
+        startInSettings()
+        compose.waitFor(hasContentDescription("App lock, On"))
+        compose.captureWholeScreen("SettingsAppLockOn", config, SETTINGS)
+    }
+
+    @Test
+    @Config(application = NewMealsApp::class)
+    fun settingsWithNoRecoveryKey() {
+        startInSettings()
+        compose.captureWholeScreen("SettingsNoRecoveryKey", config, SETTINGS)
+    }
+
+    @Test
+    @Config(application = StoppedSetupMealsApp::class)
+    fun settingsAfterASetupThatStopped() {
+        startInSettings()
+        compose.captureWholeScreen("SettingsSetupNotFinished", config, SETTINGS)
+    }
+
+    /**
+     * While nobody can tell whether the app lock is on, its row says
+     * "Needs repair", as the app lock screen does. The first bytes of the
+     * file that says so are cut off while Settings shows, and Settings
+     * reads the keys again, as on the way back from a screen of the
+     * recovery key. Leaving Meals would lock it.
+     */
+    @Test
+    fun settingsWhenTheAppLockCannotBeRead() {
+        startInSettings()
+        val fileKey = File(RuntimeEnvironment.getApplication().filesDir, "shk-keys/file-key")
+        fileKey.writeBytes(fileKey.readBytes().copyOf(4))
+        checkNotNull(scenario).onActivity { ViewModelProvider(it)[BackupViewModel::class.java].refresh() }
+        compose.waitFor(hasContentDescription("App lock, Needs repair"))
+        compose.captureWholeScreen("SettingsAppLockNeedsRepair", config, SETTINGS)
+    }
+
+    /** With the sentence about a recovery key made in another app. */
+    @Test
+    @Config(application = NewMealsApp::class)
+    fun theDialogWhenTheRecoveryKeyIsFirstNeededForABackup() {
+        startInSettings()
+        compose.tap(R.string.meals_make_backup)
+        compose.waitForText(words(SecurityR.string.sec_first_need_set_up_title))
+        captureWindows("FirstNeedBackup")
+    }
+
+    @Test
+    fun theProgressDialogWhileABackupIsWritten() {
+        startInSettings()
+        // The storage does not answer, so "Writing the backup" stays on screen.
+        TestDocuments.onOpen = { held.await() }
+        pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+        compose.waitForText(words(R.string.meals_backup_writing))
+        captureWindows("BackupWriting")
+    }
+
+    /** With one photo that is not on this phone, so the dialog says that it is not in the backup. */
+    @Test
+    fun theDialogWhenABackupIsWrittenAndChecked() {
+        val gone = newPhoto(Color.rgb(60, 90, 200))
+        seedTwoMeals()
+        seed { newMeal("Tea", MealKind.BREAKFAST, minute = 8 * 60, photos = listOf(gone)) }
+        removeTheStreamOf(gone.id)
+        startInSettings(ready = "Khachapuri")
+        pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+        compose.waitForText(words(R.string.meals_backup_written_title))
+        captureWindows("BackupWritten")
+    }
+
+    /** The wipe before the backup could not write, as on a full disk: no backup was made. */
+    @Test
+    fun theDialogWhenTheWipeBeforeABackupFails() {
+        seed { deleteMeal(newMeal("Khachapuri", note = "With an egg")) }
+        startInSettings()
+        refuseWritesTo(MealEntity.TABLE)
+        pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+        compose.waitForText(words(R.string.meals_backup_not_wiped_text))
+        captureWindows("BackupNotWiped")
+    }
+
+    /** A photo added before the recovery key, whose key is damaged: it cannot move to the recovery key, and no backup is made. */
+    @Test
+    @Config(application = NewMealsApp::class)
+    fun theDialogWhenAPhotoKeyCannotMoveYet() {
+        val photo = newPhoto()
+        seed { newMeal("Khachapuri", photos = listOf(photo)) }
+        damageTheKeyOf(photo.id)
+        giveTheAppARecoveryKey()
+        startInSettings(ready = "Khachapuri")
+        pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+        compose.waitForText(words(R.string.meals_backup_photos_moving_text))
+        captureWindows("BackupPhotosMoving")
+    }
+
+    @Test
+    fun theDialogWhenABackupCannotBeWritten() {
+        seedTwoMeals()
+        startInSettings(ready = "Khachapuri")
+        TestDocuments.onOpen = { mode -> if (mode == "wt") throw FileNotFoundException("the storage app refuses") }
+        pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+        compose.waitForText(words(R.string.meals_backup_not_written_text))
+        captureWindows("BackupNotWritten")
+    }
+
+    @Test
+    fun theDialogWhenABackupIsWrittenButCannotBeReadAgain() {
+        seedTwoMeals()
+        startInSettings(ready = "Khachapuri")
+        TestDocuments.onOpen = { mode -> if (mode == "r") throw FileNotFoundException("the storage app refuses to read") }
+        pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+        compose.waitForText(words(R.string.meals_backup_not_checked_title))
+        captureWindows("BackupNotChecked")
+    }
+
+    @Test
+    fun theDialogWhenABackupIsWrittenButFailsItsCheck() {
+        seedTwoMeals()
+        startInSettings(ready = "Khachapuri")
+        // The storage loses the end of the file between the write and the check.
+        TestDocuments.onOpen = { mode ->
+            if (mode == "r") {
+                val file = TestDocuments.file(BACKUP_NAME)
+                file.writeBytes(file.readBytes().dropLast(10).toByteArray())
+            }
+        }
+        pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+        compose.waitForText(words(R.string.meals_backup_not_usable_title))
+        captureWindows("BackupNotUsable")
+    }
+
+    @Test
+    fun theProgressDialogWhileAFileIsChecked() {
+        seedTwoMeals()
+        start(ready = "Khachapuri")
+        val backup = writeABackup()
+        // The storage does not answer, so "Checking the backup" stays on screen. Then the read fails, and nothing changes.
+        TestDocuments.onOpen = { mode ->
+            if (mode == "r") {
+                held.await()
+                throw FileNotFoundException("the test has ended")
+            }
+        }
+        openSettings()
+        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.meals_backup_checking))
+        captureWindows("BackupChecking")
+    }
+
+    @Test
+    fun theQuestionBeforeARestore() {
+        seedTwoMeals()
+        start(ready = "Khachapuri")
+        val backup = writeABackup()
+        openSettings()
+        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.meals_restore_question_title))
+        captureWindows("RestoreQuestion")
+    }
+
+    @Test
+    fun theProgressDialogWhileABackupIsRestored() {
+        seedTwoMeals()
+        start(ready = "Khachapuri")
+        val backup = writeABackup()
+        // The first read is the check before the question. The storage does not answer the next one, the restore, so
+        // "Restoring the backup" stays on screen. Then the read fails, and nothing changes.
+        val reads = AtomicInteger()
+        TestDocuments.onOpen = { mode ->
+            if (mode == "r" && reads.incrementAndGet() > 1) {
+                held.await()
+                throw FileNotFoundException("the test has ended")
+            }
+        }
+        openSettings()
+        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.tap(R.string.meals_restore)
+        compose.waitForText(words(R.string.meals_backup_restoring))
+        captureWindows("BackupRestoring")
+    }
+
+    @Test
+    fun theDialogWhenABackupIsRestored() {
+        seedTwoMeals()
+        start(ready = "Khachapuri")
+        val backup = writeABackup()
+        openSettings()
+        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.tap(R.string.meals_restore)
+        compose.waitForText(words(R.string.meals_restored_title))
+        captureWindows("BackupRestored")
+    }
+
+    /** A folder stands where the stream of a photo goes, so the photo cannot move in: restoring again brings it. */
+    @Test
+    fun theDialogWhenARestoreLeftPhotosOut() {
+        val photo = newPhoto()
+        seed { newMeal("Khachapuri", photos = listOf(photo)) }
+        start(ready = "Khachapuri")
+        val backup = writeABackup()
+        val inTheWay = testApp.test.services.repository.store.stream(photo.id)
+        inTheWay.delete()
+        inTheWay.mkdirs()
+        File(inTheWay, "other").writeBytes(ByteArray(1))
+        openSettings()
+        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.tap(R.string.meals_restore)
+        compose.waitForText(words(R.string.meals_restored_photos_left_text), substring = true)
+        captureWindows("BackupRestoredPhotosLeft")
+    }
+
+    @Test
+    fun theAnswerForAFileThatIsNoBackup() {
+        startInSettings()
+        TestDocuments.file("photo.jpg").writeText("not a backup")
+        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
+        compose.waitForText(words(R.string.meals_refused_not_a_backup_title))
+        captureWindows("RestoreNotABackup")
+    }
+
+    @Test
+    fun theAnswerForABackupOfANewerVersion() {
+        startInSettings()
+        val backup = writeABackupOf(OtherContent(dataVersion = 2))
+        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.meals_refused_newer_title))
+        captureWindows("RestoreNewerVersion")
+    }
+
+    @Test
+    fun theAnswerForABackupOfAnotherApp() {
+        startInSettings()
+        val water = AppName.of("water")
+        val backup = writeABackupOf(OtherContent(dataVersion = 1), crypto = keysOfOtherWords(water), appName = water)
+        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.meals_refused_other_app_title))
+        captureWindows("RestoreOtherApp")
+    }
+
+    /** The longest words of a restore: the short name of the key comes from fixed words, so it is the same in every run. */
+    @Test
+    fun theAnswerForABackupMadeWithOtherWords() {
+        startInSettings()
+        val backup = writeABackupOf(OtherContent(dataVersion = 1), crypto = keysOfOtherWords(MealsServices.APP_NAME))
+        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.meals_refused_other_key_title))
+        captureWindows("RestoreOtherKey")
+    }
+
+    @Test
+    fun theAnswerForAFileThatIsCutShort() {
+        seedTwoMeals()
+        start(ready = "Khachapuri")
+        val backup = writeABackup()
+        val file = TestDocuments.file(BACKUP_NAME)
+        file.writeBytes(file.readBytes().dropLast(1).toByteArray())
+        openSettings()
+        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.meals_refused_damaged_title))
+        captureWindows("RestoreDamaged")
+    }
+
+    @Test
+    fun theAnswerForAFileThatCannotBeRead() {
+        startInSettings()
+        TestDocuments.onOpen = { throw FileNotFoundException("the storage app refuses") }
+        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT)
+        compose.waitForText(words(R.string.meals_not_read_title))
+        captureWindows("RestoreNotRead")
+    }
+
+    @Test
+    fun theAnswerWhenTheBackupCannotBePutAside() {
+        seedTwoMeals()
+        start(ready = "Khachapuri")
+        val backup = writeABackup()
+        openSettings()
+        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.meals_restore_question_title))
+        // The staging folder cannot be made: a file stands in its place.
+        File(RuntimeEnvironment.getApplication().noBackupFilesDir, "shk-restore").apply {
+            deleteRecursively()
+            writeText("in the way")
+        }
+        compose.tap(R.string.meals_restore)
+        compose.waitForText(words(R.string.meals_no_room_title))
+        captureWindows("RestoreNoRoom")
+    }
+
+    @Test
+    fun theAnswerForABackupWithSomethingMealsCannotRead() {
+        startInSettings()
+        val backup = writeABackupOf(OtherContent(dataVersion = 1, listOf(otherRecord("note"))))
+        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
+        compose.waitForText(words(R.string.meals_unreadable_title))
+        captureWindows("RestoreUnreadable")
+    }
+
+    @Test
+    fun licences() {
+        startInSettings()
+        compose.tap(R.string.meals_licences)
+        compose.waitForText(words(R.string.meals_licences_intro))
+        compose.captureWholeScreen("Licences", config, LIST)
+    }
+
+    /** The shortest licence, so that the whole notice fits in a few images. */
+    @Test
+    fun theNoticeOfOnePartOfLicences() {
+        startInSettings()
+        compose.tap(R.string.meals_licences)
+        compose.tap("BIP-39 English word list")
+        compose.waitForText("Copyright (c) 2013-2016 Pavol Rusnak", substring = true)
+        compose.captureWholeScreen("LicenceNotice", config)
     }
 
     // Snackbars.
@@ -414,7 +747,35 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
 
     private fun openHistory() = compose.tap(DESTINATION(words(R.string.meals_history)))
 
-    private fun openSettings() = compose.tap(DESTINATION(words(R.string.meals_settings)))
+    /** Opens Settings and waits until it shows all of its sections. */
+    private fun openSettings() {
+        compose.tap(DESTINATION(words(R.string.meals_settings)))
+        compose.waitForSettings()
+    }
+
+    /** Starts Meals on Today, waits until it shows [ready], and opens Settings. */
+    private fun startInSettings(ready: String = words(R.string.meals_no_meals_today)) {
+        start(ready)
+        openSettings()
+    }
+
+    /** Taps the row [row] of Settings and picks [document] in the file picker that Meals opens with [action]. */
+    private fun pick(row: Int, action: String, document: Uri = TestDocuments.uri(BACKUP_NAME)) {
+        compose.tap(row)
+        val shown = checkNotNull(scenario)
+        compose.waitForOpened(shown) { it.action == action }
+        compose.theOpenedScreenCloses(shown, picked(document))
+    }
+
+    /** Khachapuri with two photos and soup with one, as the user would have them. */
+    private fun seedTwoMeals() {
+        val khachapuri = listOf(newPhoto(Color.rgb(200, 120, 40)), newPhoto(Color.rgb(40, 140, 80)))
+        val soup = listOf(newPhoto(Color.rgb(200, 60, 40)))
+        seed {
+            newMeal("Khachapuri", note = "With an egg", photos = khachapuri)
+            newMeal("Soup", MealKind.DINNER, day = TODAY.minusDays(1), minute = 19 * 60, photos = soup)
+        }
+    }
 
     @OptIn(ExperimentalRoborazziApi::class)
     private fun captureWindows(name: String) {
@@ -458,6 +819,10 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     companion object {
+        /** Settings, the part that scrolls and holds Version: not the navigation rail beside it on a tablet, which has a scroll action too. */
+        private val SETTINGS
+            get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.meals_version)))
+
         /** A name of 100 letters, the most a name has. */
         private val LONG_NAME = "Khachapuri with a fried egg and butter, shared at the table with the whole family on a cold day".padEnd(100, '.')
 

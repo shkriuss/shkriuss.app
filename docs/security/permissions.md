@@ -504,13 +504,14 @@ authority `app.shkriuss.meals.camera`, is not exported and has
 
 Other components that libraries add, none of them a permission:
 
-- The eight screens of `core/security` ([Screens](#screens)). No screen
-  of Meals opens them yet. The handover screen is exported with no
-  permission, as in Water. A screen of the module needs both
-  permissions, and the APK rules check fails a build of Meals without
-  them. `MealsManifestTest` checks that Meals' screens are its own and
-  these eight, and that none but the handover screen is exported or has
-  an intent filter.
+- The eight screens of `core/security` ([Screens](#screens)). Meals'
+  Settings opens seven of them from **Recovery key** and **App lock**,
+  and from the dialog for the moment the recovery key is first needed.
+  The eighth, the handover screen, is exported with no permission, as
+  in Water. A screen of the module needs both permissions, and the APK
+  rules check fails a build of Meals without them. `MealsManifestTest`
+  checks that Meals' screens are its own and these eight, and that none
+  but the handover screen is exported or has an intent filter.
 - The status provider of `core/security`, authority
   `app.shkriuss.meals.keeper`, exported with no permission, as in
   Water.
@@ -540,8 +541,8 @@ Other components that libraries add, none of them a permission:
   but the launcher's.
 
 Meals stores its data in its own database and its photos in its
-no-backup files folder. Its backup is to be the backup file of the
-suite only ([spec.md](../apps/meals/spec.md#backup-contents)), so
+no-backup files folder, and backs them up only into the backup file of
+the suite ([spec.md](../apps/meals/spec.md#backup-contents)), so
 Android backup and device-to-device transfer are turned off.
 
 ### Sync (`app.shkriuss.sync`)

@@ -13,9 +13,9 @@ Pages:
 Code:
 
 - `android/feature/meals`: the data and logic, with the making, the
-  encryption and the reading of photos, the camera provider, and the
-  screens. Backup and restore, the recovery key, the app lock and sync
-  come next.
+  encryption and the reading of photos, the camera provider, backup and
+  restore, the recovery key and the app lock, and the screens. Sync
+  comes next.
 - `android/app/meals`: the app, which shows the screens.
 - What changed: [CHANGELOG.md](../../../android/app/meals/CHANGELOG.md).
 - How the modules fit together:

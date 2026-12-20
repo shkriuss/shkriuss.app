@@ -127,8 +127,17 @@ class PhotoReader(
     /** One image at a time, so that a form full of photos never holds several large ones in memory at once. */
     private val decoding = Mutex()
 
-    /** The photos whose stream a read found damaged while Meals runs. A photo's stream never changes. */
+    /**
+     * The photos whose stream a read found damaged while Meals runs. A
+     * photo's stream changes only when a restore moves in a new one
+     * ([streamMovedIn]): until then it stays damaged.
+     */
     private val foundDamaged: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+
+    /** A restore moved in a new stream of the photo [id]: what a read found in the one before no longer counts. */
+    fun streamMovedIn(id: String) {
+        foundDamaged -= id
+    }
 
     /**
      * The state of the photo [id] of [size] bytes, from its stream on the

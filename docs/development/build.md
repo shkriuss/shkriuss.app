@@ -77,8 +77,8 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
 - `android/feature/meals/`: the data and logic of Meals: its database,
   with the committed schemas in `schemas/`, the folder of the encrypted
   streams of its photos, the making and the reading of photos, the
-  camera provider, its rules and its ViewModels, and its screens, in
-  the package `ui`. See
+  camera provider, its rules, its ViewModels and its backup content,
+  and its screens, in the package `ui`. See
   [apps/meals/spec.md](../apps/meals/spec.md).
 - `android/app/catalog/`: the Catalog app, `app.shkriuss.catalog`, the
   design gallery.
@@ -1499,7 +1499,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 12 test classes with 189 tests: the schema,
+- `feature/meals` has 15 test classes with 246 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1526,18 +1526,54 @@ second build must write the same mapping file, or the release stops. See
   (`ViewModelsTest`); how far a zoomed photo can be dragged
   (`PanLimitsTest`); what Meals starts of Android's camera, photo
   picker and "create document" screen, and which answers it takes
-  (`PhotoIntentsTest`); and the words of sizes, dates and times, and
-  what TalkBack reads of a row (`MealsFormatTest`). The tests of the
-  repository, the snackbar, the
+  (`PhotoIntentsTest`); the words of sizes, counts, dates and times,
+  and what TalkBack reads of a row (`MealsFormatTest`); and backup and
+  restore and the licences (`MealsBackupContentTest`,
+  `BackupViewModelTest`, `LicencesTest`). The tests of the repository,
+  the snackbar, the
   sweep and the ViewModels use a database in memory. Each test waits
   for the state it expects. A trigger that aborts every write to a
   table stands for a disk that refuses a write.
-- `app/meals` has six test classes:
+  - The tests of backup and restore use real keys from
+    `SoftwareKeysApp`, on phones of their own with Meals' real services
+    (`MealsPhone`), and a second phone with the same recovery key, so
+    that a test can restore what another phone wrote. They write and
+    read backups through `TestDocuments`.
+  - `MealsBackupContentTest` checks the bytes of the spec's example and
+    of the wiped forms, names, notes and keys at their limits, a
+    backup and its restore byte for byte, photos and all, more meals
+    and photos than a backup reads at a time, a photo that is not on
+    the phone, damaged or whose meal is not on the phone, which is left
+    out, the new photos of an open form, which are not in it, a deleted
+    record not yet wiped, which stops a backup, every limit and rule
+    that a restore refuses, the newest edit that wins, a photo that
+    cannot move in, a photo that a read found damaged and that is ready
+    again once a restore brings its whole stream, the sweep after a
+    restore, the progress, and the
+    keys of photos made before the recovery key, which a backup moves
+    first so that another phone opens them.
+  - `BackupViewModelTest`: the rows of Settings, going on after the
+    recovery key with the move of the file keys done first, a backup
+    and what stops one before it is written, also a wipe that the
+    database refuses, an Undo still open and photo keys that cannot
+    move yet, each answer, also photos left out, the question with when
+    the backup was made in the phone's time zone and how many meals and
+    photos it holds, a restore, and the refusals.
+  - `LicencesTest` is a copy of Notes'. It also checks that no notice
+    names another app of the suite.
+- `app/meals` has seven test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Budget's. It also
     locks the app over the form, new and to edit, its date picker and
     its time picker, the question before a changed form closes, the
-    photo view and its menu, and the progress dialog of **Save a
-    copy**, held open by the test.
+    photo view and its menu, the progress dialog of **Save a copy** and
+    of a backup, held open by the test, the dialogs of backup and
+    restore, and the Licences list and a notice.
+  - `MealsBackupScreensTest`, a copy of Budget's
+    `BudgetBackupScreensTest`: the rows of Backup and Security and what
+    each opens, the first-need dialog, a backup with a photo left out
+    and a restore on the screen, a wipe that the database refuses, and
+    the Licences screen, where a notice beside the list opens at its
+    top.
   - `MealsActivityTest`: the Undo of the snackbar ends when Meals
     leaves the screen, and the deleted meal is wiped, but a turn of the
     phone keeps it; the keys of photos may be made only while Meals is
@@ -1566,7 +1602,10 @@ second build must write the same mapping file, or the release stops. See
   - `MealsScreenshotTest`: every screen, sheet, dialog and menu in the
     four standard configurations, also when the database cannot be read
     or refuses a save, with a photo not on this phone or being made, and
-    with the snackbars on the screen and on the sheet. A screenshot with
+    with the snackbars on the screen and on the sheet, with each dialog
+    of backup and restore, Settings with each state of the recovery key
+    and the app lock, and Licences with the notice of a part. Settings
+    is captured to its end. A screenshot with
     photos waits until the database and the services are idle, so each
     photo is decoded. The date picker shows June 2100, as in Budget.
 
@@ -1725,7 +1764,8 @@ Robolectric, gets a `content:` URI for a name, and can make the next
 open fail, to try a storage app that refuses. The tests of
 `feature/water`, `app/water`, `feature/reminders`, `app/reminders`,
 `feature/tasks`, `app/tasks`, `feature/notes`, `app/notes`,
-`feature/budget` and `app/budget` write and read backups through it.
+`feature/budget`, `app/budget`, `feature/meals` and `app/meals` write
+and read backups through it.
 
 ### Tests that wait for a background thread
 
