@@ -9,12 +9,28 @@ Its specification is
 
 Not released yet.
 
-- The app starts, and shows one line: "Meals' screens are not built
-  yet." The screens replace it.
-- Everything Meals stores is in place, behind the screens that come
-  next: meals and the records of their photos, in one database on the
-  phone, and each photo in a file of its own, encrypted with its own
-  key.
+- Three places: Today, History and Settings. Today lists today's
+  meals by time, each with its first photo, its kind, time and number
+  of photos. History has one row per day with a meal; a tap opens the
+  day, in place on a phone, beside History on a wide screen, such as a
+  tablet held sideways.
+- **Add a meal** opens the form, a sheet: the kind, what you ate, the
+  date and time, up to 4 photos and a note, with **Save**, **Cancel**
+  and, on a meal you edit, **Delete** with **Undo**. A wrong field says
+  why under it. A change asks "Discard your changes?" before the form
+  closes without **Cancel**.
+- **Take a photo** starts the camera app, which writes the photo into
+  one private file through Meals' own camera provider. **Choose
+  photos** opens Android's photo picker. While a photo is being made,
+  its square shows a progress circle.
+- A tap on a photo opens it over the whole window: zoom from 1× to 5×,
+  drag, double tap, and **Save a copy** to the place you pick. A photo
+  that cannot be opened says why.
+- Settings: **Photos**, with how many photos Meals keeps and their
+  size, and **About** with the version.
+- Meals stores meals and the records of their photos in one database
+  on the phone, and each photo in a file of its own, encrypted with its
+  own key.
 - A photo is stored shrunk, as a JPEG at most 2,048 pixels on its long
   side, with nothing of the original but its pixels: no place, time or
   camera details. An image of more than 200 million pixels is refused
@@ -31,12 +47,16 @@ Not released yet.
   photos are wiped. A photo removed in the form is wiped after the
   save. At every start Meals wipes what a stop left, and removes what
   the camera app wrote.
-- Every screen of Meals is behind the app lock, and a test checks it
-  for every screen, from now on.
+- Every screen of Meals is behind the app lock, also the form, its
+  pickers and questions and the photo view, and a test checks it for
+  every one, from now on.
 - Permissions: the two of the app lock's screens
   ([permissions.md](../../../docs/security/permissions.md#meals-appshkriussmeals)).
-  No camera, no notifications, no network, no storage.
+  No camera permission, no notifications, no network, no storage.
 - No other app can reach any part of Meals but its screen, the two
   parts of the handover between apps and the courier provider of sync.
   The handover gives nothing, since Meals keeps no recovery key yet,
-  and the courier provider answers nothing until Meals syncs.
+  and the courier provider answers nothing until Meals syncs. The
+  camera provider is not exported: only the camera app that Meals
+  starts can write, into the one capture file, while Meals waits for
+  it.

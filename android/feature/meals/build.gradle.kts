@@ -20,6 +20,10 @@ dependencies {
     // app class makes its ShkCrypto with it. Cryptography only through
     // core/crypto (CLAUDE.md).
     implementation(project(":core:crypto"))
+    // The check that a picked photo, or the place of a copy, is a document
+    // of another app's provider, as every backup does
+    // (BackupDocuments.isFromAnotherApp). Meals' backup comes with it later.
+    implementation(project(":core:backup"))
     implementation(libs.lifecycle.viewmodel)
     // The design system, for the screens, and the Compose runtime that the
     // Compose compiler of this module needs. It comes before
@@ -31,8 +35,8 @@ dependencies {
     // version (ADR 0044).
     implementation(project(":core:sync-client"))
     // SavedStateHandle, with which the form and History outlive a stop of
-    // Meals in the background, and later the launchers of the camera and
-    // the pickers. In the catalog already, as in Notes.
+    // Meals in the background, and the launchers of the camera and the
+    // pickers. In the catalog already, as in Notes.
     implementation(libs.activity.compose)
 
     testImplementation(project(":core:testing"))

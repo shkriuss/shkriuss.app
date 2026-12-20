@@ -37,7 +37,7 @@
     <string name="page_sliders_title">Sliders</string>
     <string name="page_sliders_summary">Picking a value in a range.</string>
     <string name="page_progress_bars_title">Progress bars</string>
-    <string name="page_progress_bars_summary">Showing how far something has got.</string>
+    <string name="page_progress_bars_summary">Showing how far something has got, or that it is under way.</string>
     <string name="page_cards_title">Cards</string>
     <string name="page_cards_summary">Raised surfaces that set one item apart.</string>
     <string name="page_lists_title">Lists</string>
@@ -243,6 +243,7 @@
     <string name="state_with_title">With a title</string>
     <string name="state_without_title">Without a title, with supporting text</string>
     <string name="state_try_sheet">Try it: tap the button to open the sheet. Then tap a row, swipe the sheet down, tap above it, or go back.</string>
+    <string name="state_try_sheet_snackbar">Try it: a sheet with a snackbar. Open it, then tap Show a message: the snackbar shows at the bottom of the sheet, over it.</string>
     <string name="state_message_only">Message only</string>
     <string name="state_with_action">With an action</string>
     <string name="state_try_snackbar">Try it: tap the floating action button. The snackbar shows above it, and Undo takes the note away again.</string>
@@ -278,6 +279,7 @@
     <string name="state_progress_part">Part of the way</string>
     <string name="state_progress_full">Full</string>
     <string name="state_progress_past">Past the end, shown full</string>
+    <string name="state_progress_circle">Turning while the work lasts</string>
     <string name="state_try_progress" formatted="false">Try it: tap Add 10% to fill the bar, or Reset to empty it.</string>
     <string name="state_try_list_detail">Try it: tap a note to open it. This one follows the window: in one pane, Back or the back gesture returns to the list. In a window at least 840\u00A0dp wide, the note opens beside the list.</string>
 
@@ -322,6 +324,7 @@
         <item quantity="other">%1$d percent</item>
     </plurals>
     <string name="sample_water_today">Water today</string>
+    <string name="sample_adding_photo">Adding a photo</string>
     <string name="sample_add_ten_percent" formatted="false">Add 10%</string>
     <string name="sample_reset">Reset</string>
     <!-- A dialog whose Save refuses a value: it stays open and names what is wrong. -->
@@ -414,6 +417,9 @@
     <string name="sample_no_choice">Nothing chosen yet.</string>
     <string name="sample_you_chose">You chose: %1$s</string>
     <string name="sample_sheet_closed">You closed the sheet without choosing.</string>
+    <string name="sample_open_sheet_snackbar">Show the sheet with a snackbar</string>
+    <string name="sample_show_message">Show a message</string>
+    <string name="sample_sheet_message">Could not add the photo. The phone may be full.</string>
     <string name="sample_note_saved">Note saved</string>
     <string name="sample_note_deleted">Note deleted</string>
     <string name="sample_undo">Undo</string>
@@ -483,6 +489,8 @@
     <string name="progress_bars_intro">TalkBack reads the label and the value in words, not a bare number. The bars cannot be moved; only the buttons under Try it change the one there.</string>
     <string name="progress_bar_title">Progress bar</string>
     <string name="progress_bar_use">How far something has got, such as how much of a daily goal is drunk. Past the end it stays full.</string>
+    <string name="progress_circle_title">Progress circle</string>
+    <string name="progress_circle_use">Work that is under way in a small place with no room for words, such as the square of a photo while it is made. TalkBack reads its label and that it is in progress. It keeps its size at every font size.</string>
 
     <!-- Sliders page. -->
     <string name="sliders_intro">TalkBack reads the label and the value in words, not a percentage. Only the slider under Try it moves.</string>

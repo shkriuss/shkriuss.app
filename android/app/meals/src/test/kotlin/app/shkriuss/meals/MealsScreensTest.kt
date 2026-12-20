@@ -1,0 +1,365 @@
+package app.shkriuss.meals
+
+import android.app.Application
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.provider.MediaStore
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.feature.meals.MealKind
+import app.shkriuss.feature.meals.PhotoIntents
+import app.shkriuss.feature.meals.R
+import app.shkriuss.feature.meals.ui.MealsFormat
+import java.io.FileNotFoundException
+import java.time.LocalDate
+import java.util.Locale
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import app.shkriuss.core.design.R as DesignR
+
+/**
+ * What Meals' screens do and what TalkBack hears
+ * (docs/apps/meals/spec.md, "Screens", "Photos" and "TalkBack"), with the
+ * real activity and the app lock off, on Wednesday 16 December 2026 at
+ * 13:05. The rules behind the screens have their own tests in
+ * feature/meals; these check what the user sees and does, and what Meals
+ * starts of Android's camera, photo picker and "create document".
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = UnlockedMealsApp::class, qualifiers = PHONE)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class MealsScreensTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private lateinit var scenario: ActivityScenario<MealsActivity>
+
+    @Before
+    fun theSpecsClockAndAPicker() {
+        use24HourClock()
+        pickerDocuments()
+    }
+
+    @After
+    fun closeTheScreen() {
+        if (::scenario.isInitialized) scenario.close()
+    }
+
+    /** Starts Meals on Today, and waits until it shows [ready]. */
+    private fun start(ready: String = words(R.string.meals_no_meals_today)) {
+        scenario = ActivityScenario.launch(MealsActivity::class.java)
+        compose.waitForText(ready)
+    }
+
+    // Today.
+
+    @Test
+    fun mealsStartsOnTodayAndAnEmptyDaySaysSo() {
+        start()
+
+        compose.onNode(hasText(words(R.string.meals_today)) and isHeading()).assertExists()
+        val add = words(R.string.meals_add_meal)
+        compose.onNode((hasText(add) or hasContentDescription(add)) and hasClickAction()).assertExists()
+    }
+
+    @Test
+    fun aNewMealStartsTodayAtTheCurrentMinuteWithTheKindOfThatTimeAndSaveAddsIt() {
+        start()
+        compose.tap(R.string.meals_add_meal)
+
+        compose.waitForText(words(R.string.meals_new_meal))
+        compose.onNode(hasText(words(R.string.meals_lunch)) and isSelected()).assertExists()
+        compose.onNode(readsAs("${words(R.string.meals_time)}, 13:05")).assertExists()
+        compose.onNode(hasText(words(R.string.meals_photos)) and isHeading()).assertExists()
+        assertNoText(words(R.string.meals_delete))
+        compose.onNode(field(words(R.string.meals_what_you_ate))).performTextInput("Khachapuri")
+        compose.tap(R.string.meals_save)
+
+        compose.waitForText(words(R.string.meals_meal_added))
+        compose.waitFor(readsAs("Khachapuri, lunch at 13:05"))
+        assertNoText(words(R.string.meals_new_meal))
+    }
+
+    @Test
+    fun aMealRowReadsAsOneItemWithTheActionEditAndOpensTheFormOnTheMeal() {
+        seed { newMeal("Khachapuri", photos = listOf(newPhoto(), newPhoto())) }
+        start(ready = "Khachapuri")
+
+        val row = readsAs("Khachapuri, lunch at 13:05, 2 photos")
+        compose.waitFor(row)
+        compose.onNode(row).assert(hasEditAction)
+        compose.waitForText("Lunch · 13:05 · 2 photos")
+        compose.tap(row)
+
+        compose.waitForText(words(R.string.meals_edit_meal))
+        compose.onNode(field(words(R.string.meals_what_you_ate))).performTextReplacement("Lobio")
+        compose.tap(R.string.meals_save)
+        compose.waitFor(readsAs("Lobio, lunch at 13:05, 2 photos"))
+    }
+
+    @Test
+    fun deleteClosesTheFormWithASnackbarWhoseUndoBringsTheMealBack() {
+        seed { newMeal("Khachapuri") }
+        start(ready = "Khachapuri")
+        compose.tap(rowMatcher("Khachapuri, "))
+        compose.tap(R.string.meals_delete)
+
+        compose.waitForText(words(R.string.meals_meal_deleted))
+        compose.waitForText(words(R.string.meals_no_meals_today))
+        compose.tap(R.string.meals_undo)
+
+        compose.waitFor(readsAs("Khachapuri, lunch at 13:05"))
+    }
+
+    @Test
+    fun goingToHistoryEndsTheUndoAndTheDeletedMealIsWiped() {
+        val meal = seed { newMeal("Khachapuri", note = "With an egg") }
+        start(ready = "Khachapuri")
+        compose.tap(rowMatcher("Khachapuri, "))
+        compose.tap(R.string.meals_delete)
+        compose.waitForText(words(R.string.meals_meal_deleted))
+
+        compose.tap(hasText(words(R.string.meals_history)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and !isHeading())
+
+        compose.waitForGone(hasText(words(R.string.meals_meal_deleted)))
+        // The wiped form keeps no name and no note.
+        compose.waitUntil(5_000) { runBlocking { testApp.test.database.meals().find(meal) }?.let { it.name.isEmpty() && it.note.isEmpty() } == true }
+    }
+
+    @Test
+    fun closingAChangedFormAsksFirstAndKeepEditingBringsItBack() {
+        start()
+        compose.tap(R.string.meals_add_meal)
+        compose.waitFor(field(words(R.string.meals_what_you_ate)))
+        compose.onNode(field(words(R.string.meals_what_you_ate))).performTextInput("Khachapuri")
+
+        swipeTheSheetDown()
+
+        compose.waitForText(words(R.string.meals_discard_question))
+        compose.tap(R.string.meals_keep_editing)
+        compose.waitFor(field(words(R.string.meals_what_you_ate)) and hasText("Khachapuri", substring = true))
+        swipeTheSheetDown()
+        compose.tap(R.string.meals_discard)
+
+        compose.waitForGone(hasText(words(R.string.meals_new_meal)))
+        compose.waitForText(words(R.string.meals_no_meals_today))
+        assertEquals(0, runBlocking { testApp.test.services.repository.shownMealCount() })
+    }
+
+    @Test
+    fun closingAFormWithNoChangeClosesItAtOnce() {
+        start()
+        compose.tap(R.string.meals_add_meal)
+        compose.waitForText(words(R.string.meals_new_meal))
+
+        swipeTheSheetDown()
+
+        compose.waitForGone(hasText(words(R.string.meals_new_meal)))
+        assertNoText(words(R.string.meals_discard_question))
+    }
+
+    @Test
+    fun theTimePickerRefusesATimeThatHasNotComeYet() {
+        start()
+        compose.tap(R.string.meals_add_meal)
+        compose.tap(rowMatcher("${words(R.string.meals_time)}, "))
+        compose.onNode(field(words(DesignR.string.shk_hour))).performTextReplacement("23")
+        compose.tap(DesignR.string.shk_ok)
+
+        compose.waitForText(words(R.string.meals_time_later))
+        // The time picker's own Cancel, not the form's.
+        compose.tap(hasText(words(DesignR.string.shk_cancel)) and hasAnyAncestor(hasAnyDescendant(field(words(DesignR.string.shk_hour)))))
+        compose.onNode(readsAs("${words(R.string.meals_time)}, 13:05")).assertExists()
+    }
+
+    // History and a day.
+
+    @Test
+    fun historyHasADayPerRowAndOpensItInPlaceWithBack() {
+        seed {
+            newMeal("Tea", MealKind.BREAKFAST, minute = 8 * 60)
+            newMeal("Soup", day = TODAY.minusDays(1), photos = listOf(newPhoto()))
+        }
+        start(ready = "Tea")
+        compose.tap(hasText(words(R.string.meals_history)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and !isHeading())
+
+        compose.waitFor(readsAs("Today, 1 meal"))
+        compose.tap(readsAs("Yesterday, 1 meal, 1 photo"))
+
+        val title = format().fullDate(LocalDate.of(2026, 12, 15))
+        compose.waitFor(hasText(title) and isHeading())
+        compose.waitFor(readsAs("Soup, lunch at 13:05, 1 photo"))
+        pressBack()
+        compose.waitFor(readsAs("Today, 1 meal"))
+        pressBack()
+        compose.waitFor(hasText(words(R.string.meals_today)) and isHeading())
+    }
+
+    // Photos.
+
+    @Test
+    fun takeAPhotoStartsAndroidsCameraIntoTheCaptureFileAndItsPhotoJoinsTheForm() {
+        start()
+        compose.tap(R.string.meals_add_meal)
+        compose.tap(R.string.meals_take_photo)
+
+        val camera = compose.waitForOpened(scenario) { it.action == MediaStore.ACTION_IMAGE_CAPTURE }
+        val capture = PhotoIntents.captureUri(ApplicationProvider.getApplicationContext())
+        @Suppress("DEPRECATION")
+        assertEquals(capture, camera.getParcelableExtra<Uri>(MediaStore.EXTRA_OUTPUT))
+        assertTrue(camera.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0)
+        // The camera app writes the photo through the camera provider, while Meals waits for it.
+        resolver().openOutputStream(capture, "w")!!.use { it.write(plate(Color.RED)) }
+        compose.theOpenedScreenCloses(scenario, ok = true)
+
+        compose.waitFor(readsAs(words(R.string.meals_photo_of, "1", "1")))
+        assertThrows("The camera returned: the provider opens the file no more", FileNotFoundException::class.java) {
+            resolver().openOutputStream(capture, "w")
+        }
+    }
+
+    @Test
+    fun choosePhotosAsksThePickerForTheFreePlacesAndAddsWhatItGivesInOrder() {
+        start()
+        compose.tap(R.string.meals_add_meal)
+        compose.tap(R.string.meals_choose_photos)
+
+        val picker = compose.waitForOpened(scenario) { it.action == MediaStore.ACTION_PICK_IMAGES }
+        assertEquals(4, picker.getIntExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, 0))
+        val first = document("first.jpg", plate(Color.RED))
+        val second = document("second.jpg", plate(Color.BLUE))
+        compose.theOpenedScreenCloses(scenario, pickedAnswer(first, second))
+
+        compose.waitFor(readsAs(words(R.string.meals_photo_of, "2", "2")))
+        compose.onNode(readsAs(words(R.string.meals_photo_of, "1", "2"))).assert(hasOpenAction)
+        compose.tap(hasContentDescription(words(R.string.meals_remove_photo, "1")))
+        compose.waitFor(readsAs(words(R.string.meals_photo_of, "1", "1")))
+    }
+
+    @Test
+    fun aPhotoOpensInThePhotoViewWhoseSaveACopyWritesItIntoTheDocumentChosen() {
+        val photo = newPhoto()
+        seed { newMeal("Khachapuri", photos = listOf(photo)) }
+        start(ready = "Khachapuri")
+        compose.tap(rowMatcher("Khachapuri, "))
+        compose.tap(readsAs(words(R.string.meals_photo_of, "1", "1")))
+
+        compose.waitFor(hasText(words(R.string.meals_photo_of, "1", "1")) and isHeading())
+        compose.waitFor(hasContentDescription(words(R.string.meals_photo_of, "1", "1")) and hasZoomActions)
+        compose.tap(hasContentDescription(words(DesignR.string.shk_more_options)))
+        compose.tap(R.string.meals_save_copy)
+        val create = compose.waitForOpened(scenario) { it.action == Intent.ACTION_CREATE_DOCUMENT }
+        assertEquals("meal-2026-12-16-1305-1.jpg", create.getStringExtra(Intent.EXTRA_TITLE))
+        assertEquals("image/jpeg", create.type)
+        val copy = document("copy.jpg")
+        compose.theOpenedScreenCloses(scenario, Intent().setData(copy))
+
+        compose.waitForText(words(R.string.meals_copy_saved))
+        assertEquals(photo.size, TestDocuments.file("copy.jpg").length())
+        pressBack()
+        compose.waitForText(words(R.string.meals_edit_meal))
+    }
+
+    @Test
+    fun aPhotoFoundDamagedWhenItIsReadSaysSoInTheFormAndThePhotoViewOffersNoSaveACopy() {
+        val second = newPhoto(Color.rgb(40, 140, 80))
+        seed { newMeal("Khachapuri", photos = listOf(newPhoto(), second)) }
+        // The stream keeps its length, but a byte near its end changed: only a read of the whole photo finds it. The row
+        // of Today reads only the first photo, so the form opens with both photos ready.
+        val stream = testApp.test.services.repository.store.stream(second.id)
+        stream.writeBytes(stream.readBytes().also { it[it.size - 20] = (it[it.size - 20] + 1).toByte() })
+        start(ready = "Khachapuri")
+        compose.tap(rowMatcher("Khachapuri, "))
+
+        val damaged = words(R.string.meals_damaged)
+        compose.waitFor(readsAs("${words(R.string.meals_photo_of, "2", "2")}, $damaged"))
+        compose.tap(readsAs("${words(R.string.meals_photo_of, "2", "2")}, $damaged"))
+
+        compose.waitFor(hasText(words(R.string.meals_photo_of, "2", "2")) and isHeading())
+        compose.waitForText(damaged)
+        assertEquals(
+            "Save a copy is not offered",
+            0,
+            compose.onAllNodes(hasContentDescription(words(DesignR.string.shk_more_options))).fetchSemanticsNodes().size,
+        )
+    }
+
+    // Settings.
+
+    @Test
+    fun settingsCountsTheShownPhotosAgainstTheLimit() {
+        start()
+        compose.tap(hasText(words(R.string.meals_settings)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and !isHeading())
+        compose.waitForText(words(R.string.meals_no_photos))
+        compose.waitForText(words(R.string.meals_version))
+    }
+
+    /** Swipes the form's sheet down, as its drag handle's "Dismiss" does for TalkBack. */
+    private fun swipeTheSheetDown() {
+        val handle = hasContentDescription(words(DesignR.string.shk_drag_handle))
+        compose.waitFor(handle)
+        compose.onNode(handle).performSemanticsAction(SemanticsActions.Dismiss)
+        compose.waitForIdle()
+    }
+
+    private fun pressBack() {
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+    }
+
+    private fun resolver() = ApplicationProvider.getApplicationContext<Application>().contentResolver
+
+    private fun format() = MealsFormat(ApplicationProvider.getApplicationContext<Application>().resources, Locale.getDefault())
+
+    /** Nothing shows [text]. */
+    private fun assertNoText(text: String) {
+        compose.waitForIdle()
+        assertTrue("$text shows", compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty())
+    }
+
+    /** A row whose tap, as TalkBack offers it, is "Edit". */
+    private val hasEditAction = SemanticsMatcher("has the action Edit") {
+        it.config.getOrNull(SemanticsActions.OnClick)?.label == words(R.string.meals_edit)
+    }
+
+    /** A photo whose tap, as TalkBack offers it, is "Open". */
+    private val hasOpenAction = SemanticsMatcher("has the action Open") {
+        it.config.getOrNull(SemanticsActions.OnClick)?.label == words(R.string.meals_open)
+    }
+
+    /** An image that offers "Zoom in" and "Zoom out" to TalkBack. */
+    private val hasZoomActions = SemanticsMatcher("offers Zoom in and Zoom out") { node ->
+        node.config.getOrNull(SemanticsActions.CustomActions)?.map { it.label } == listOf(words(R.string.meals_zoom_in), words(R.string.meals_zoom_out))
+    }
+}
+
+/** A phone, close to the Pixel 9 Pro, as in the screenshots. */
+private const val PHONE = "w411dp-h914dp-normal-long-notround-port-420dpi"

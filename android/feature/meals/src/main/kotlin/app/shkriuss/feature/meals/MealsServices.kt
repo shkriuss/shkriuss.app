@@ -99,6 +99,9 @@ class MealsServices(
     /** The date and the minute of the screens: Today moves at midnight. */
     val today: MealsToday = MealsToday(clock, scope, zone)
 
+    /** Whether this run waits for the camera: only then does the camera provider open the capture file. */
+    val camera: CameraWait = CameraWait()
+
     /**
      * Call once in the app class's `onCreate`. Off the main thread, it
      * removes the capture file of an earlier run, then sweeps

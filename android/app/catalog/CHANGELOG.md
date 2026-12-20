@@ -5,6 +5,11 @@ development.
 
 ## Unreleased
 
+- **Progress bars** shows the progress circle, a turning circle for
+  work under way in a small place, as the square of a photo that Meals
+  is making.
+- **Bottom sheets** has a sheet to try that shows a snackbar at its
+  bottom, over it, as Meals' meal form does.
 - **Lists** shows a list item with a progress bar under its text, as
   Budget's categories have.
 - **Top bars** shows a top bar whose title TalkBack says each time it

@@ -13,10 +13,10 @@ Pages:
 Code:
 
 - `android/feature/meals`: the data and logic, with the making, the
-  encryption and the reading of photos. The screens, the camera, backup
-  and restore and sync come next.
-- `android/app/meals`: the app. Until the screens come, it shows one
-  line.
+  encryption and the reading of photos, the camera provider, and the
+  screens. Backup and restore, the recovery key, the app lock and sync
+  come next.
+- `android/app/meals`: the app, which shows the screens.
 - What changed: [CHANGELOG.md](../../../android/app/meals/CHANGELOG.md).
 - How the modules fit together:
   [modules.md](../../architecture/modules.md).

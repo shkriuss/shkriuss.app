@@ -4,13 +4,17 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -20,6 +24,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,6 +50,9 @@ import org.robolectric.annotation.GraphicsMode
  * - When a row sets it not visible, it slides down before it goes, as for
  *   a swipe (owner decision). Shown again on the way
  *   down, it comes back up.
+ * - With a snackbar state, a snackbar shows at the bottom of the part of
+ *   the sheet that shows, inside the margins, over content taller than the
+ *   window, and TalkBack announces it.
  *
  * The screen is the screenshot phone. Graphics run natively, so text is
  * measured with the real font.
@@ -154,6 +163,31 @@ class ShkBottomSheetTest(private val fontScale: Float) {
         assertEquals("The sheet should be open again", open, handleTop(), 1f)
     }
 
+    @Test
+    fun aSnackbarShowsAtTheBottomOfTheSheetOverItsContent() {
+        val snackbars = ShkSnackbarHostState()
+        lateinit var scope: CoroutineScope
+        show {
+            scope = rememberCoroutineScope()
+            ShkBottomSheet(visible = true, title = TITLE, onDismissRequest = {}, snackbarHostState = snackbars) {
+                repeat(ROWS) { index -> ShkListItem(headline = "$ROW ${index + 1}", supportingText = DUPLICATE, onClick = {}) }
+            }
+        }
+
+        compose.runOnIdle { scope.launch { snackbars.show(MESSAGE) } }
+        val polite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        val snackbar = compose.onNode(polite and hasAnyDescendant(hasText(MESSAGE)))
+        snackbar.assertIsDisplayed()
+
+        val sheet = compose.onNode(hasContentDescription(HANDLE)).fetchSemanticsNode().boundsInRoot
+        val shown = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInRoot
+        val panel = snackbar.fetchSemanticsNode().boundsInRoot
+        val margin = px(ShkSpacing.ScreenMargin)
+        assertEquals("The snackbar should start at the margin", sheet.left + margin, panel.left, 1f)
+        assertEquals("The snackbar should end at the margin", sheet.right - margin, panel.right, 1f)
+        assertEquals("The snackbar should sit at the bottom of what shows, on the margin", shown.bottom - margin, panel.bottom, 1f)
+    }
+
     private fun handleTop(): Float =
         compose.onNode(hasContentDescription(HANDLE)).fetchSemanticsNode().boundsInRoot.top
 
@@ -173,6 +207,7 @@ class ShkBottomSheetTest(private val fontScale: Float) {
         private const val DUPLICATE = "Duplicate"
         private const val HANDLE = "Drag handle"
         private const val ROW = "Row"
+        private const val MESSAGE = "Could not add the photo."
 
         /** More rows than fit in the window at any font scale. */
         private const val ROWS = 30

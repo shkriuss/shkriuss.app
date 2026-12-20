@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -20,12 +21,14 @@ import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.design.ShkTonalButton
+import app.shkriuss.core.design.rememberShkSnackbarHostState
+import kotlinx.coroutines.launch
 
 /**
  * The bottom sheet with a title, without one and with long text, each
  * drawn in place as it looks when open. Then one to try, which slides up
- * in its window. Only the button under "Try it" does something when
- * tapped.
+ * in its window, and one that shows a snackbar on itself, as Meals' form
+ * does. Only the buttons under "Try it" do something when tapped.
  */
 @OptIn(ShkInPlace::class)
 @Composable
@@ -55,6 +58,7 @@ fun BottomSheetsPage(modifier: Modifier = Modifier) {
                     }
                 },
                 ComponentState(R.string.state_try_sheet) { SheetToTry() },
+                ComponentState(R.string.state_try_sheet_snackbar) { SheetWithSnackbarToTry() },
             ),
             wideColumns = 2,
             // Each panel keeps its own height, as in its window.
@@ -93,6 +97,29 @@ private fun SheetToTry() {
                 open = false
             },
         )
+    }
+}
+
+/**
+ * A button that opens a sheet with a snackbar state. Its row **Show a
+ * message** shows a snackbar at the bottom of the sheet, over it. The
+ * state goes to the sheet only while it is open, as the sheet asks.
+ */
+@Composable
+private fun SheetWithSnackbarToTry() {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val snackbars = rememberShkSnackbarHostState()
+    val scope = rememberCoroutineScope()
+    val message = stringResource(R.string.sample_sheet_message)
+    ShkTonalButton(text = stringResource(R.string.sample_open_sheet_snackbar), onClick = { open = true })
+    ShkBottomSheet(
+        visible = open,
+        title = stringResource(R.string.sample_card_title),
+        onDismissRequest = { open = false },
+        snackbarHostState = snackbars.takeIf { open },
+    ) {
+        SheetRow(R.string.sample_show_message, R.drawable.sample_icon_note) { scope.launch { snackbars.show(message) } }
+        SheetRow(R.string.sample_add_reminder, R.drawable.sample_icon_alarm) {}
     }
 }
 

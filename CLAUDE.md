@@ -99,8 +99,9 @@ Emulator tests, signing and releases run only in GitHub Actions.
   anywhere else. Never invent a construction; use the ones documented in
   `docs/security/crypto-design.md`.
 - Alarms and notifications only through `core/notify`.
-- Files and photos enter and leave only through the system pickers. No storage
-  permissions.
+- Files and photos enter and leave only through the system pickers. A photo may
+  also come from the system camera, which writes it into a private file through
+  the app's own camera provider, not exported. No storage permissions.
 
 ## Changing formats
 

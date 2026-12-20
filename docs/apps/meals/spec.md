@@ -636,6 +636,8 @@ As in Water and Notes, and:
 | Module | Change |
 |---|---|
 | The APK rules check | Meals' allow list of the two permissions, with the owner's sentence, in the part that builds the app |
+| `core/design` | `ShkProgressCircle`: a small turning circle with a TalkBack label, for the square of a photo that is being made (owner's decision). A sample in the Catalog and a test |
+| `core/design` | `ShkBottomSheet` gets an optional snackbar: while the form is open, Meals' one snackbar shows at the bottom of its sheet, over it, as on a screen, so a tall form does not hide why a photo was not added (owner's decision). A sample in the Catalog and a test |
 
 The rest exists: the writes of `core/data` that Notes uses, the streams
 of `core/sync-client`, the progress of `core/backup`, `FileCrypto`, and

@@ -60,6 +60,7 @@ optional parts that Water uses
 | `ShkSelectionControls.kt` | `ShkCheckbox`, `ShkSwitch`, `ShkRadioButton` and `ShkRadioGroup`. |
 | `ShkSlider.kt` | `ShkSlider`. |
 | `ShkProgressBar.kt` | `ShkProgressBar`, and `drawProgressBar`, its drawing, internal to `core/design`. |
+| `ShkProgressCircle.kt` | `ShkProgressCircle`, a turning circle for work under way in a small place. |
 | `ShkCard.kt` | `ShkCard`, with and without `onClick`. |
 | `ShkLists.kt` | `ShkListItem`, `ShkDivider` and `ShkSectionHeader`. |
 | `ShkContentStates.kt` | `ShkEmptyState`, `ShkLoadingState`, `ShkErrorState`, and `ShkStateAction`, the button of a state. |
@@ -335,6 +336,7 @@ icon rule asks, and the rail grows with its labels.
 | `ShkRadioButton` | One choice out of a few that are all shown, such as the unit "Millilitres" or "Ounces". Put them in a `ShkRadioGroup`. | More than about six options, or options that change. Use a list. |
 | `ShkSlider` | A value in a range where the exact number matters less than where it sits, such as a daily goal. | A value that must be exact. Use a text field. |
 | `ShkProgressBar` | How far something has got, such as how much of a daily goal is drunk. | Picking a value: use a slider. A wait whose end is not known: use a loading state. |
+| `ShkProgressCircle` | Work under way in a small place with no room for words, such as the square of a photo while it is made. | A screen or list whose content is on its way: use a loading state, which says what is loading. |
 | `ShkCard` | One item set apart from the things around it, such as a note in a list of notes. Give it `onClick` when tapping it opens the item, and `selected` when it is the item open beside the list. | Rows of things that look alike. Use list items. |
 | `ShkListItem` | One row in a list of things that look alike, such as tasks, settings or files. Give it `onClick` when tapping it opens or changes something, `selected` when it is the item open beside the list, and `onCheckedChange` for a tick box at its start, such as the box of a task. | A setting that turns on and off. Use a switch. |
 | `ShkSectionHeader` | The heading of a group on a screen, such as "Today" above a list of tasks. | The title of a screen. Each screen has one title. |
@@ -765,6 +767,20 @@ on the Top bars page.
 | `ShkListItem` | `progress` | A bar under the text of the row, from 0 to 1, such as a category's spending against its limit: drawn as a `ShkProgressBar` is, 8 dp tall with 8 dp above it, as wide as the text, full past 1 and dimmed with the row. TalkBack still reads the row as one item, its text only: the bar is neither an item nor a progress bar. Say in the text how far it is. |
 | `ShkTopBar` | `announceTitle` | The title is a polite live region as well as a heading, so TalkBack announces a new title when it changes, such as the month after **Next month**. Use it only for a title that changes on the screen. |
 
+### Parts for Meals' screens
+
+Meals' form shows a photo that is being made as a square with a turning
+circle in it, and shows its snackbars on its sheet (owner's decisions,
+[Meals' specification](../apps/meals/spec.md#changes-to-shared-modules)).
+Each has a sample in the Catalog: the circle at the end of the Progress
+bars page, the sheet with a snackbar at the end of the Bottom sheets
+page.
+
+| Component | Part | What it does |
+|---|---|---|
+| `ShkProgressCircle` | New | A circle in `accent` that turns while work is under way, 40 dp at every font size, as the loading state's circle. TalkBack reads its `label`, such as "Adding a photo", and "in progress" as one item. It is not a live region: the screen says in words, once, what has started. |
+| `ShkBottomSheet` | `snackbarHostState` | While the sheet is open, the snackbars of that state show at its bottom, over its content, inside the margins and clear of the navigation bar and the keyboard, as on a screen. For a tall sheet, such as a form, whose messages would otherwise show under it. Pass the state to the sheet only while it is visible, and not to the screen under it then, so each snackbar shows in one place and TalkBack announces it once. The default, none, leaves every other sheet as it is. |
+
 ### Optional part for the user's own text
 
 Reminders' title field, and Tasks' title and list name fields, use one
@@ -1153,6 +1169,13 @@ for every component with an icon next to text.
    (`IME_FLAG_NO_PERSONALIZED_LEARNING`) and keeps its suggestions. By
    default it does not ask.
 
+`ShkProgressCircleTest` checks the progress circle at font scale 1.0 and
+2.0:
+
+1. TalkBack reads its label and "in progress" as one item.
+2. It is not a live region.
+3. It is 40 dp at every font size.
+
 `ShkProgressBarTest` checks the progress bar at font scale 1.0 and 2.0:
 
 1. TalkBack hears its label and its value in words, and gets how far it
@@ -1383,7 +1406,9 @@ phone:
   the window scrolls to its last row. When a row sets it not visible, it
   is seen part of the way down before it goes; with a sheet that simply
   leaves, this check fails. Shown again on the way down, it comes back
-  up.
+  up. With a snackbar state, a snackbar shows at the bottom of the part
+  of the sheet that shows, on the margins, over content taller than the
+  window, as a polite live region.
 - `ShkSnackbarTest`: a snackbar is a polite live region, goes away by
   itself and says it was dismissed. A tap on its action says it was
   performed. The action sits beside a short message and under a long
@@ -1482,7 +1507,8 @@ Components:
 10. **Sliders**: the slider without steps, with steps, disabled and with
     a long label, then one to try.
 11. **Progress bars**: the progress bar empty, part of the way, full and
-    past its end, then one to try, with **Add 10%** and **Reset**.
+    past its end, then one to try, with **Add 10%** and **Reset**, and
+    the progress circle.
 12. **Cards**: the card that cannot be tapped, alone and with a button,
     and the card that can be tapped, with short and long text, and
     selected.
@@ -1518,7 +1544,7 @@ Components:
     field, one with a third button, a progress dialog, and a progress
     dialog with a bar.
 19. **Bottom sheets**: the sheet with a title, without one and with long
-    text, then one to try.
+    text, then one to try, and one with a snackbar.
 20. **Snackbars**: the snackbar with a message only, with an action and
     with long text, then a screen to try, whose floating action button
     shows a snackbar above itself.
@@ -1654,7 +1680,8 @@ while the snackbar shows, so it does not go away before the capture.
 11. On Progress bars, tap **Add 10%** a few times under "Try it": the
     bar fills from the left, and the line above it counts up. Past 100%
     the bar stays full. Tap **Reset**. With TalkBack on, the bar is read
-    as "Water today" and the percent in words.
+    as "Water today" and the percent in words. The progress circle at
+    the end turns, and is read as "Adding a photo, in progress".
 12. On Cards, touch and hold the tappable cards to see them pressed. With
     TalkBack on, a tappable card is read as one item with all its text,
     then "button". In the card with a button, the card's text and the
@@ -1711,7 +1738,9 @@ while the snackbar shows, so it does not go away before the capture.
     row: the sheet slides down and the line under the button names the
     row.
     Open it again and swipe it down. With TalkBack on, find "Drag handle"
-    and use "Dismiss" from TalkBack's actions.
+    and use "Dismiss" from TalkBack's actions. Then tap "Show the sheet
+    with a snackbar", and in it "Show a message": the snackbar shows at
+    the bottom of the sheet, over it, and TalkBack reads it.
 23. On Snackbars, under "Try it", tap the plus. "Note added" shows above
     it, with Undo, and the plus does not move. Tap Undo: the count goes
     back. Tap the plus and wait: the snackbar goes away by itself. With

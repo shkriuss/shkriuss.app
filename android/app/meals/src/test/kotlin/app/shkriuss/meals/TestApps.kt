@@ -4,6 +4,7 @@ import android.app.Application
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.security.AppGate
 import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.testing.AppLockOnForTests
 import app.shkriuss.core.testing.LockedAppForTests
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
@@ -15,6 +16,10 @@ import app.shkriuss.feature.meals.data.MealsDatabase
 import app.shkriuss.feature.meals.data.SecureDelete
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 
 /** The name of the app in keys, as `MealsApp` has it. */
@@ -26,13 +31,20 @@ val THE_TIME: LocalDateTime = LocalDateTime.of(2026, 12, 16, 13, 5)
 /**
  * What Meals' screens get from the app class, on a database in memory,
  * with a clock the test controls in UTC, and the keys of the app class
- * [app].
+ * [app]. The database's work runs through [databaseWork], which a test
+ * can close, and the services' work, such as the decode of a photo,
+ * through [work], which a test can wait for.
  */
 class TestMeals(
     app: Application,
     val clock: TestClock = TestClock(THE_TIME.toInstant(ZoneOffset.UTC).toEpochMilli()),
-    val database: MealsDatabase = inMemoryTestDatabaseBuilder<MealsDatabase>(app).addCallback(SecureDelete).build(),
+    val databaseWork: DatabaseGate = DatabaseGate(),
+    val database: MealsDatabase = inMemoryTestDatabaseBuilder<MealsDatabase>(app)
+        .setQueryCoroutineContext(databaseWork)
+        .addCallback(SecureDelete)
+        .build(),
     val ids: TestIdSource = TestIdSource(),
+    val work: CountedWork = CountedWork(),
 ) {
     private val host = app as SecurityHost
 
@@ -44,6 +56,7 @@ class TestMeals(
         ids,
         host.crypto,
         gateOpen = host.appLock.gate.map { it == AppGate.OPEN },
+        work = work,
         zone = { ZoneOffset.UTC },
     )
 }
@@ -65,7 +78,46 @@ class LockedMealsApp : LockedAppForTests(MEALS), MealsTestApp {
     override val test: TestMeals by lazy { TestMeals(this) }
 }
 
+/**
+ * Meals' app class for the check that every sheet, dialog and the photo
+ * view are behind the app lock: the app lock is on and the app is open,
+ * so a test can open one, then lock the app.
+ */
+class AppLockOnMealsApp : AppLockOnForTests(MEALS), MealsTestApp {
+    override val test: TestMeals by lazy { TestMeals(this) }
+}
+
 /** Meals' app class with the app lock off, for screenshots and tests of the screens. */
 class UnlockedMealsApp : UnlockedAppForTests(MEALS), MealsTestApp {
     override val test: TestMeals by lazy { TestMeals(this) }
+}
+
+/**
+ * Where the services do their work in a test: on `Dispatchers.IO`, as in
+ * the app, counting the tasks that have not ended. Compose's test waits
+ * for none of them, so a screenshot of a photo waits until [isIdle], when
+ * every photo the screen asked for is decoded.
+ */
+class CountedWork : CoroutineDispatcher() {
+    private val running = AtomicInteger(0)
+
+    /** True while no task of the services runs or waits to run. */
+    val isIdle: Boolean
+        get() = running.get() == 0
+
+    override fun dispatch(context: CoroutineContext, block: Runnable) {
+        running.incrementAndGet()
+        try {
+            Dispatchers.IO.dispatch(context) {
+                try {
+                    block.run()
+                } finally {
+                    running.decrementAndGet()
+                }
+            }
+        } catch (failure: Throwable) {
+            running.decrementAndGet()
+            throw failure
+        }
+    }
 }
