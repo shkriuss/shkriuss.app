@@ -1138,6 +1138,11 @@ What it does not protect:
    Removing the screen lock deletes the Lock key. Then only the words
    open the app's files on this phone. The owner accepted this case
    ([crypto-design.md](crypto-design.md#no-phone-setting-destroys-files)).
+9. **A photo just taken in Meals.** Until Meals has made the stored
+   photo, it is in the camera file, not encrypted. While Meals is
+   locked, the file waits until the system prompt is answered, or until
+   the next start removes it
+   ([spec.md](../apps/meals/spec.md#taking-a-photo), points 6 and 7).
 
 Also:
 
@@ -1288,6 +1293,13 @@ Status: **Partly met.**
     ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)).
   - Files and attachments are encrypted, each with its own key
     ([crypto-design.md](crypto-design.md#file-keys)).
+  - One file is not: Meals' camera file, `camera/capture.jpg`, holds the
+    photo that the camera app took, from the camera's write until Meals
+    has made the stored photo from it. With the app lock on, that waits
+    for the system prompt. If Meals is not opened again, the next start
+    removes the file
+    ([spec.md](../apps/meals/spec.md#taking-a-photo), points 6 and 7;
+    [data-inventory.md](data-inventory.md#meals-appshkriussmeals)).
 - MASWE-0002, sensitive data outside private storage: met. A backup file
   is encrypted. Files leave the app only through the system pickers, to
   a place the user chooses.
