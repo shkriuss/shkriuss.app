@@ -92,6 +92,85 @@
     <string name="meals_section_about">About</string>
     <string name="meals_version">Version</string>
 
+    <!-- Backup, in Settings. The note is text, not a button; it shows only while the app has no recovery key. -->
+    <string name="meals_section_backup">Backup</string>
+    <string name="meals_backup_note_no_key">Backups are locked with a recovery key. You set it up when you make your first backup.</string>
+    <string name="meals_backup_note_unfinished">Finish setting up your recovery key to make backups.</string>
+    <string name="meals_make_backup">Make a backup</string>
+    <string name="meals_restore_backup">Restore a backup</string>
+
+    <!-- Security, in Settings. Each row shows its state under its name, and TalkBack reads both with meals_field_spoken. -->
+    <string name="meals_section_security">Security</string>
+    <string name="meals_recovery_key">Recovery key</string>
+    <string name="meals_recovery_key_not_set_up">Not set up</string>
+    <string name="meals_recovery_key_unfinished">Setup not finished</string>
+    <string name="meals_recovery_key_set_up">Set up</string>
+    <string name="meals_app_lock">App lock</string>
+    <string name="meals_app_lock_off">Off</string>
+    <string name="meals_app_lock_on">On</string>
+    <string name="meals_app_lock_needs_repair">Needs repair</string>
+
+    <!--
+        The dialogs of a backup and a restore. While Meals works, one of these three, with a progress bar and the
+        percent under it, or a circle while the total is not known.
+    -->
+    <string name="meals_backup_writing">Writing the backup</string>
+    <string name="meals_backup_checking">Checking the backup</string>
+    <string name="meals_backup_restoring">Restoring the backup</string>
+    <string name="meals_ok">OK</string>
+    <!-- A backup is read again and checked right after it is written, as in Water. "It holds 420 meals and 310 photos." -->
+    <string name="meals_backup_written_title">Backup written</string>
+    <string name="meals_backup_written_text">The backup is written and checked. It holds %1$s and %2$s.</string>
+    <!-- After the text of a backup that was written, when photos were left out. -->
+    <plurals name="meals_backup_left_out">
+        <item quantity="one">%s photo is not on this phone or is damaged, and is not in this backup.</item>
+        <item quantity="other">%s photos are not on this phone or are damaged, and are not in this backup.</item>
+    </plurals>
+    <string name="meals_backup_not_usable_title">This backup cannot be used</string>
+    <string name="meals_backup_not_usable_text">Meals wrote the file, but could not read it back as a whole backup. Make the backup again, in another place.</string>
+    <string name="meals_backup_not_checked_title">Backup written, not checked</string>
+    <string name="meals_backup_not_checked_text">The backup is written. Meals could not read the file again to check it. To check it, choose Restore a backup, pick the file, and cancel at the question.</string>
+    <string name="meals_backup_not_written_title">The backup could not be written</string>
+    <string name="meals_backup_not_written_text">Writing the file failed, for example because the storage is full. If an unfinished file stays, delete it. It is never taken for a backup.</string>
+    <string name="meals_backup_not_wiped_text">Meals could not finish deleting some meals first. Try again. If an unfinished file stays, delete it. It is never taken for a backup.</string>
+    <string name="meals_backup_no_keys_title">No backup was made</string>
+    <string name="meals_backup_no_keys_text">Meals cannot use its keys now. Open Recovery key in Settings, then try again. If an unfinished file stays, delete it. It is never taken for a backup.</string>
+    <string name="meals_backup_photos_moving_text">Meals cannot move some photos to your recovery key yet. Remove the photos marked damaged, or open Recovery key in Settings.</string>
+    <!-- When a backup was made, in the phone's long date format and its clock: "19 December 2026, 14:05". -->
+    <string name="meals_made_at">%1$s, %2$s</string>
+    <!-- The question before a restore: when the backup was made, and how many meals and photos it holds. -->
+    <string name="meals_restore_question_title">Restore this backup?</string>
+    <string name="meals_restore_question_text">Made on %1$s. It holds %2$s and %3$s. A restore cannot undo a deletion or an edit you made after the backup.</string>
+    <string name="meals_restore">Restore</string>
+    <string name="meals_restored_title">Backup restored</string>
+    <string name="meals_restored_text">For every record, the newest edit stays.</string>
+    <string name="meals_restored_photos_left_text">Some photos could not be moved in. Restore the same backup again to bring them.</string>
+    <!-- When Meals does not take a file: the answers of docs/user/backup.md. In each case nothing has changed. -->
+    <string name="meals_refused_not_a_backup_title">Not a backup</string>
+    <string name="meals_refused_not_a_backup_text">The file is something else, for example a photo. Pick the backup file. Nothing in Meals has changed.</string>
+    <string name="meals_refused_newer_title">Made by a newer version of Meals</string>
+    <string name="meals_refused_newer_text">The backup comes from a newer version of Meals than the one on this phone. Update Meals, then restore. Nothing in Meals has changed.</string>
+    <string name="meals_refused_other_app_title">Backup of another app</string>
+    <string name="meals_refused_other_app_text">This is a backup of the app “%1$s”. Open the app the backup is from. Nothing in Meals has changed.</string>
+    <string name="meals_refused_other_key_title">Needs another recovery key</string>
+    <string name="meals_refused_other_key_text">The backup was made with other recovery words than Meals has. The short name of the key it needs is %1$s. Restore it in an app that is set up with those words. Nothing in Meals has changed.</string>
+    <string name="meals_refused_no_keys_title">No keys</string>
+    <string name="meals_refused_no_keys_text">Meals is not set up with a recovery key yet, or the phone was locked. Set up the recovery key, unlock the phone, and try again. Nothing in Meals has changed.</string>
+    <string name="meals_refused_damaged_title">Damaged or changed</string>
+    <string name="meals_refused_damaged_text">The file is cut short or was changed. Use another copy of the backup. Nothing in Meals has changed.</string>
+    <string name="meals_not_read_title">The file could not be read</string>
+    <string name="meals_not_read_text">Nothing in Meals has changed. Try again.</string>
+    <string name="meals_no_room_title">Not enough room on the phone</string>
+    <string name="meals_no_room_text">A restore needs free room for about the size of the backup. Nothing in Meals has changed.</string>
+    <string name="meals_unreadable_title">Meals cannot read this backup</string>
+    <string name="meals_unreadable_text">It holds something this version of Meals cannot read. Nothing in Meals has changed.</string>
+
+    <!-- Licences: every third-party part that ships in Meals, and its notice and licence in full. -->
+    <string name="meals_licences">Licences</string>
+    <string name="meals_licences_intro">Meals contains these parts made by others. Tap one to read its notice and its licence.</string>
+    <string name="meals_choose_a_part">Choose a part.</string>
+    <string name="meals_licence_notice">Notice</string>
+
     <!-- Sizes, in steps of 1,000, as Android shows them. -->
     <string name="meals_size_b">%1$s B</string>
     <string name="meals_size_kb">%1$s kB</string>

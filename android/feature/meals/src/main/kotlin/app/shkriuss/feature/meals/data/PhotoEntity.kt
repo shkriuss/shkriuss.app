@@ -78,6 +78,23 @@ interface PhotoDao : RecordDao<PhotoEntity> {
     @Query("SELECT * FROM photo WHERE " + RecordSql.CHANGED_SINCE)
     override suspend fun changedSince(afterChangeNumber: Long, limit: Int): List<PhotoEntity>
 
+    /**
+     * As [changedSince], but only the photos whose meal is stored, deleted
+     * or not. A backup lists these: a restore refuses a photo without its
+     * meal, and only sync can bring a photo before its meal
+     * (docs/apps/meals/spec.md, "Backup contents", point 1).
+     */
+    @Query("SELECT * FROM photo WHERE mealId IN (SELECT id FROM meal) AND " + RecordSql.CHANGED_SINCE)
+    suspend fun changedSinceWithMeal(afterChangeNumber: Long, limit: Int): List<PhotoEntity>
+
+    /**
+     * The `id` and the size of every photo that is not deleted and whose
+     * meal is stored, in the order of the change numbers. A backup finds
+     * the streams by them, and lists only the records of such photos.
+     */
+    @Query("SELECT id, size FROM photo WHERE deletedAt IS NULL AND mealId IN (SELECT id FROM meal) ORDER BY changeNumber")
+    suspend fun shownSizes(): List<PhotoSize>
+
     /** The photos that are not deleted of the meals of the day [day] that are not deleted, without their keys, in no order. */
     @Query(
         "SELECT id, mealId, position, size, createdAt FROM photo " +
@@ -192,6 +209,14 @@ data class PhotoRow(
     val size: Long,
     /** When it was added, in milliseconds since 1970 UTC. */
     val createdAt: Long,
+)
+
+/** The size of one photo, which gives the length of its stream. */
+data class PhotoSize(
+    /** The record's `id`, which names its stream. */
+    val id: String,
+    /** The JPEG's length in bytes, before encryption. */
+    val size: Long,
 )
 
 /** A photo that goes with its meal's time ([PhotoDao.olderThanTheirWipedMeal]). */

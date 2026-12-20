@@ -27,7 +27,22 @@ Not released yet.
   drag, double tap, and **Save a copy** to the place you pick. A photo
   that cannot be opened says why.
 - Settings: **Photos**, with how many photos Meals keeps and their
-  size, and **About** with the version.
+  size, **Backup**, **Security**, **About** with the version, and
+  **Licences**.
+- **Make a backup** writes one encrypted file to the place you pick,
+  and then reads it again to check it. **Restore a backup** checks the
+  file first, then asks "Restore this backup?" with when it was made
+  and how many meals and photos it holds. A backup holds the meals and
+  their photos, and deleted ones only in their wiped form. Before a
+  backup, Meals wipes what is still deleted, and makes no backup if it
+  cannot. A photo that is not on the phone or is damaged is left out of
+  the file, and the result says how many.
+- **Recovery key** and **App lock**, as in the other apps. A backup, a
+  restore or the app lock asks you to set up the recovery key first, if
+  it is not set up yet. A backup first moves the keys of the photos
+  made before the recovery key to it, so another phone can open them.
+- **Licences** lists the open-source parts that ship in Meals, each
+  with its licence.
 - Meals stores meals and the records of their photos in one database
   on the phone, and each photo in a file of its own, encrypted with its
   own key.
@@ -55,8 +70,9 @@ Not released yet.
   No camera permission, no notifications, no network, no storage.
 - No other app can reach any part of Meals but its screen, the two
   parts of the handover between apps and the courier provider of sync.
-  The handover gives nothing, since Meals keeps no recovery key yet,
-  and the courier provider answers nothing until Meals syncs. The
+  The handover gives an app of the suite its keys only when you allow
+  it in Meals, and the courier provider answers nothing until Meals
+  syncs. The
   camera provider is not exported: only the camera app that Meals
   starts can write, into the one capture file, while Meals waits for
   it.

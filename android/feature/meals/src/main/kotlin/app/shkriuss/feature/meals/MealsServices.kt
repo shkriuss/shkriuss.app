@@ -3,6 +3,7 @@ package app.shkriuss.feature.meals
 import android.app.Activity
 import android.content.Context
 import android.database.SQLException
+import app.shkriuss.core.backup.Backups
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.ShkCrypto
@@ -24,13 +25,14 @@ import kotlinx.coroutines.sync.Mutex
 /**
  * Everything of Meals that lives as long as the app: its database, the
  * folder of streams, the repository on them, the making and the reading
- * of photos, the one snackbar, the move of the file keys and the date of
- * the screens. The app class builds one, calls [start] when the app
- * starts, and hands it out through [MealsHost]. Nothing here is found by
+ * of photos, the one snackbar, the move of the file keys, the date of
+ * the screens, and backup and restore. The app class builds one, calls
+ * [start] when the app starts, and hands it out through [MealsHost]. Nothing here is found by
  * a lookup: the ViewModels get what they need through their constructors.
  *
  * [crypto] is the app's one `ShkCrypto`, made with [APP_NAME]: its file
- * keys seal the key of every photo. `gateOpen` is true while the gate of
+ * keys seal the key of every photo, and its backup keys lock a backup.
+ * `gateOpen` is true while the gate of
  * the app lock is open; with [onScreen] it makes [fileKeysUsable]. [work]
  * runs the reads and writes off the main thread, and [zone] is the
  * phone's time zone for the screens.
@@ -102,16 +104,43 @@ class MealsServices(
     /** Whether this run waits for the camera: only then does the camera provider open the capture file. */
     val camera: CameraWait = CameraWait()
 
+    /** Backup and restore, and what Settings shows about the recovery key and the app lock. */
+    val backups: MealsBackups = MealsBackups(
+        Backups(
+            context.contentResolver,
+            crypto.backups,
+            APP_NAME,
+            // After a restore, the sweep of every start: deleted records are wiped, and the photos of deleted and wiped
+            // meals go with their meal's time (docs/apps/meals/spec.md, "Backup contents", point 3).
+            MealsBackupContent(database, repository, clock, ids, afterRestore = ::sweep),
+            // In the no-backup files folder, next to the keys and the streams, and not in the cache folder, which
+            // Android may empty at any time. On the same file system as the streams, so a stream moves in by a rename
+            // (docs/architecture/backup-format.md, "Staging").
+            File(context.noBackupFilesDir, STAGING_FOLDER),
+            clock,
+            work,
+        ),
+        crypto,
+        repository,
+        snackbars,
+        keyMove,
+        clock,
+        zone,
+        work,
+    )
+
     /**
      * Call once in the app class's `onCreate`. Off the main thread, it
-     * removes the capture file of an earlier run, then sweeps
-     * (`MealsRepository.sweep`): deleted records are wiped, the photos of
-     * deleted and wiped meals go with their meal's time, streams that no
-     * record needs and every part go, and the write-ahead file is
-     * checkpointed. Then it goes on with a pending move of the file keys.
-     * What fails is tried again at the next start.
+     * empties what a restore left behind when the app stopped in the middle
+     * of it (`MealsBackups.start`). It removes the capture file of an
+     * earlier run, then sweeps (`MealsRepository.sweep`): deleted records
+     * are wiped, the photos of deleted and wiped meals go with their meal's
+     * time, streams that no record needs and every part go, and the
+     * write-ahead file is checkpointed. Then it goes on with a pending move
+     * of the file keys. What fails is tried again at the next start.
      */
     fun start() {
+        backups.start(scope)
         scope.launch {
             repository.store.removeCapture()
             sweep()
@@ -119,7 +148,7 @@ class MealsServices(
         }
     }
 
-    /** The sweep of every start. What fails is tried again at the next start. */
+    /** The sweep of every start, also after a restore. What fails is tried again at the next start. */
     private suspend fun sweep() {
         try {
             repository.sweep(snackbars)
@@ -150,6 +179,9 @@ class MealsServices(
 
         /** The folder of the capture file, in the no-backup files folder. */
         const val CAMERA_FOLDER: String = "camera"
+
+        /** The folder a restore puts a backup aside in, until the whole of it was checked. Only `Backups` uses it. */
+        private const val STAGING_FOLDER = "shk-restore"
     }
 }
 

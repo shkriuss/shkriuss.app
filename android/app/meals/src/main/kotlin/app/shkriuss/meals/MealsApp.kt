@@ -16,10 +16,12 @@ import kotlinx.coroutines.flow.map
  * The app class of Meals. It builds the one [ShkCrypto], the one
  * [AppLockWatcher] and the one [MealsServices] of the app, and hands them
  * to the screens, which Android creates itself
- * (docs/architecture/security-screens.md, "What an app does"). When it
- * starts, Meals removes the capture file, wipes what is still deleted and
- * removes the streams that no photo needs (docs/apps/meals/spec.md,
- * "Deleting and the wipe", point 4).
+ * (docs/architecture/security-screens.md, "What an app does").
+ * [MealsServices] builds the app's `Backups` with the backup keys of
+ * [crypto], and [onCreate] starts it (docs/architecture/backup-format.md,
+ * "Staging"). When it starts, Meals removes the capture file, wipes what
+ * is still deleted and removes the streams that no photo needs
+ * (docs/apps/meals/spec.md, "Deleting and the wipe", point 4).
  */
 class MealsApp : Application(), SecurityHost, MealsHost {
     override val crypto: ShkCrypto by lazy { ShkCrypto.create(this, MealsServices.APP_NAME).also { it.start() } }

@@ -20,8 +20,8 @@
     provider, which is not exported (below).
 
     Meals stores its data in its own database and its photos in its
-    no-backup files folder. Its backup is to be the backup file of the
-    suite only (docs/apps/meals/spec.md, "Backup contents"), so Android
+    no-backup files folder, and backs them up only into the backup file of
+    the suite (docs/apps/meals/spec.md, "Backup contents"), so Android
     backup and device-to-device transfer are turned off.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"

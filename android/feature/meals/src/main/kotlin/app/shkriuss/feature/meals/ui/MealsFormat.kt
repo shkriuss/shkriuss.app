@@ -14,8 +14,10 @@ import app.shkriuss.feature.meals.R
 import java.math.RoundingMode
 import java.text.NumberFormat
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 
 /**
@@ -40,9 +42,20 @@ class MealsFormat(
     private val shortDateWithYear = pattern("EEEdMMMy")
     private val longDate = pattern("EEEEdMMMM")
     private val longDateWithYear = pattern("EEEEdMMMMy")
+    private val madeAtDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
 
     /** [number] in the phone's format: "50,000". */
     fun number(number: Int): String = numbers.format(number.toLong())
+
+    /** A count of a backup in the phone's format: "50,000". */
+    fun count(count: Long): String = numbers.format(count)
+
+    /**
+     * When a backup was made, [at] in the phone's time zone, in its long
+     * date format and its clock, for the question before a restore:
+     * "19 December 2026, 14:05", as in Notes.
+     */
+    fun madeAt(at: LocalDateTime): String = resources.getString(R.string.meals_made_at, madeAtDate.format(at), clock.format(at))
 
     /** The time [minuteOfDay] minutes after midnight, in the phone's clock: "13:05" or "1:05 PM". */
     fun time(minuteOfDay: Int): String = clock.format(LocalTime.of(minuteOfDay / MINUTES_PER_HOUR, minuteOfDay % MINUTES_PER_HOUR))

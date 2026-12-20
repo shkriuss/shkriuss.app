@@ -19,24 +19,43 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.backup.BackupChecker
+import app.shkriuss.core.backup.BackupContent
+import app.shkriuss.core.backup.BackupRecord
+import app.shkriuss.core.backup.BackupSink
+import app.shkriuss.core.backup.Backups
+import app.shkriuss.core.backup.CheckedBackup
+import app.shkriuss.core.backup.ExportResult
+import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.crypto.RecoveryWords
+import app.shkriuss.core.crypto.RecoveryWordsResult
+import app.shkriuss.core.crypto.ShkCrypto
+import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
+import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.feature.meals.BackupStep
 import app.shkriuss.feature.meals.DayTime
 import app.shkriuss.feature.meals.MealKind
 import app.shkriuss.feature.meals.MealsRepository
+import app.shkriuss.feature.meals.MealsServices
 import app.shkriuss.feature.meals.NewMeal
 import app.shkriuss.feature.meals.NewPhoto
 import app.shkriuss.feature.meals.PhotoAdded
 import app.shkriuss.feature.meals.PhotoSource
+import app.shkriuss.feature.meals.R
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
@@ -111,6 +130,19 @@ fun removeTheStreamOf(id: String) {
     check(testApp.test.services.repository.store.stream(id).delete()) { "The stream of the test was not there" }
 }
 
+/**
+ * Changes the last byte of the wrapped key of the photo [id] in the
+ * database, as damage on the disk would: the key can no longer be opened,
+ * so it can no longer move to the recovery key.
+ */
+fun damageTheKeyOf(id: String) = runBlocking {
+    val database = testApp.test.database
+    val key = checkNotNull(database.photos().find(id)).wrappedKey
+    key[key.size - 1] = (key[key.size - 1] + 1).toByte()
+    val hex = key.joinToString("") { "%02x".format(it) }
+    database.useWriterConnection { it.executeSQL("UPDATE photo SET wrappedKey = x'$hex' WHERE id = '$id'") }
+}
+
 /** Every write to the table [table] fails from now on, as on a disk that refuses. */
 fun refuseWritesTo(table: String) = runBlocking {
     testApp.test.database.useWriterConnection {
@@ -163,6 +195,9 @@ fun ComposeTestRule.waitForTheWork() {
 
 /** Waits until something shows [text]. */
 fun ComposeTestRule.waitForText(text: String, substring: Boolean = false) = waitFor(hasText(text, substring = substring))
+
+/** A destination of the navigation bar or rail, named [name]. */
+fun destination(name: String): SemanticsMatcher = hasText(name) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and !isHeading()
 
 /** A field whose error, which TalkBack announces, is [text]. */
 fun hasError(text: String): SemanticsMatcher = SemanticsMatcher.expectValue(SemanticsProperties.Error, text)
@@ -260,6 +295,88 @@ fun document(name: String, bytes: ByteArray = ByteArray(0)): Uri {
     TestDocuments.file(name).writeBytes(bytes)
     return TestDocuments.uri(name)
 }
+
+/**
+ * Waits until Settings shows all of its sections. Backup and Security
+ * come once the keys were read, on threads Compose does not wait for, so
+ * a screenshot waits for them: otherwise it could be taken without them.
+ */
+fun ComposeTestRule.waitForSettings() {
+    waitForText(words(R.string.meals_make_backup))
+    waitForText(words(R.string.meals_version))
+}
+
+/** The backup file of the tests, as Meals suggests its name on the day of [THE_TIME]. */
+const val BACKUP_NAME = "meals-2026-12-16.shkbackup"
+
+/** The answer of the file picker that picked [document]. */
+fun picked(document: Uri): Intent = Intent().setData(document)
+
+/** The app of the test gets its keys from a new recovery key, as the create flow of core/security stores them. */
+fun giveTheAppARecoveryKey() {
+    val crypto = (ApplicationProvider.getApplicationContext<Application>() as SecurityHost).crypto
+    crypto.setup.storeDerivedKeys(crypto.setup.createRecoveryKey())
+}
+
+/** Writes a backup of what the test's app holds now into the document [name], past the screens, and checks it. */
+fun writeABackup(name: String = BACKUP_NAME): Uri {
+    val document = TestDocuments.uri(name)
+    val ended = runBlocking { testApp.test.services.backups.write(document) {} }
+    check(ended is BackupStep.Written) { "The backup of the test was not written: $ended" }
+    return document
+}
+
+/**
+ * Writes a backup of [content] into the document [name], past the
+ * screens, with the backup keys of [crypto] for the app [appName]: as
+ * another app, other recovery words or a newer version of Meals would
+ * write it.
+ */
+fun writeABackupOf(
+    content: BackupContent,
+    crypto: ShkCrypto = (ApplicationProvider.getApplicationContext<Application>() as SecurityHost).crypto,
+    appName: AppName = MealsServices.APP_NAME,
+    name: String = BACKUP_NAME,
+): Uri {
+    val app = ApplicationProvider.getApplicationContext<Application>()
+    val document = TestDocuments.uri(name)
+    val staging = File(app.cacheDir, "staging-of-another-writer").apply { mkdirs() }
+    val written = runBlocking {
+        Backups(app.contentResolver, crypto.backups, appName, content, staging, testApp.test.clock, Dispatchers.Unconfined).export(document)
+    }
+    check(written is ExportResult.Written) { "The backup of the test was not written: $written" }
+    return document
+}
+
+/** What a backup of another writer holds: [records], with the data version [dataVersion]. It is only written, never restored. */
+class OtherContent(override val dataVersion: Int, private val records: List<BackupRecord> = emptyList()) : BackupContent {
+    override suspend fun list(into: BackupSink) = records.forEach { into.record(it) }
+
+    override fun checker(dataVersion: Int): BackupChecker = error("Only written, never checked")
+
+    override suspend fun restore(from: CheckedBackup) = error("Only written, never restored")
+}
+
+/** One record of the type [type], which Meals does not know, not deleted. */
+fun otherRecord(type: String): BackupRecord =
+    BackupRecord(type, RecordFields("00000000-0000-4000-8000-000000abc001", 1_000, 2_000, null), ByteArray(4))
+
+/**
+ * The keys of a second app named [appName], with its keyset files in a
+ * folder of its own, from recovery words that are not those of the test's
+ * app. The words are fixed, so the short name of their key is the same in
+ * every run, and a screenshot that shows it stays the same.
+ */
+fun keysOfOtherWords(appName: AppName): ShkCrypto {
+    val app = ApplicationProvider.getApplicationContext<Application>()
+    val folder = File(app.cacheDir, "keys-of-other-words-$appName").apply { deleteRecursively() }
+    val other = SoftwareKeysApp(folder, appName)
+    other.crypto.setup.storeDerivedKeys((RecoveryWords.parse(OTHER_WORDS) as RecoveryWordsResult.Accepted).recoveryKey)
+    return other.crypto
+}
+
+/** 24 recovery words: the BIP-39 words of 32 zero bytes. */
+private val OTHER_WORDS = (List(23) { "abandon" } + "art").joinToString(" ")
 
 private const val WAIT_MILLIS = 5_000L
 

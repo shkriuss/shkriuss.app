@@ -1,0 +1,493 @@
+package app.shkriuss.feature.meals
+
+import android.database.SQLException
+import androidx.room3.withReadTransaction
+import androidx.room3.withWriteTransaction
+import app.shkriuss.core.backup.BackupChecker
+import app.shkriuss.core.backup.BackupContent
+import app.shkriuss.core.backup.BackupRecord
+import app.shkriuss.core.backup.BackupSink
+import app.shkriuss.core.backup.CheckedBackup
+import app.shkriuss.core.backup.CheckedFile
+import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
+import app.shkriuss.core.data.BackupTake
+import app.shkriuss.core.data.Clock
+import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.data.Record
+import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.data.isDeleted
+import app.shkriuss.core.data.timesAreWithinLimits
+import app.shkriuss.feature.meals.data.MealEntity
+import app.shkriuss.feature.meals.data.MealsDatabase
+import app.shkriuss.feature.meals.data.PhotoEntity
+import java.io.FileInputStream
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
+import java.util.UUID
+import kotlinx.coroutines.sync.withLock
+
+/**
+ * Meals' records and photos in a backup and out of one
+ * (docs/apps/meals/spec.md, "Backup contents"). Data version 1: two record
+ * types, `meal` and `photo`, named after their tables, and the stream of
+ * each photo, byte for byte as it is stored, under its photo's `id`. A
+ * photo's key is only in its record, wrapped.
+ *
+ * Writing ([list]) is one snapshot: one read transaction gives every
+ * record of both tables, deleted ones too, and the list of photos. The
+ * records are read and given to the backup a page at a time
+ * ([MealLimits.MEALS_AT_A_TIME], [MealLimits.PHOTOS_AT_A_TIME]), in the
+ * order of their change numbers. A photo whose meal is not on this phone,
+ * which only sync can bring, is left out with its stream: a restore
+ * refuses a photo without its meal. The streams of the photos of that read
+ * that are not deleted and are whole on the phone follow, and the rest are
+ * counted as left out. No stream is removed while it runs: it holds
+ * `MealsRepository.streams`. The wipe of the deleted records comes before
+ * it (`MealsBackups`). A deleted record that still holds content stops it
+ * with [NotWipedException], so a backup never holds deleted content. New
+ * photos of an open form have no record, so they are not in it.
+ *
+ * Reading ([restore]) takes the records in one write transaction through
+ * `RecordWriter.takeFromBackup`, and stops with [UnreadableBackupException]
+ * at the first thing this version cannot read. Then the transaction rolls
+ * back and nothing changes. After it, the streams move in, and
+ * [afterRestore] runs the sweep of every start: deleted records are wiped,
+ * the photos of deleted and wiped meals go with their meal's time, and
+ * streams that no record needs go (spec, "Backup contents", point 3). If
+ * the stream of a photo did not move in, the sweep still runs, and then
+ * [restore] throws [PhotosNotMovedInException] if that photo is still not
+ * deleted: a photo that the sweep deleted with its meal needs no stream.
+ *
+ * The check of a backup runs the same checks of the records and the File
+ * entries as the restore, and writes nothing ([checker]).
+ */
+class MealsBackupContent(
+    private val database: MealsDatabase,
+    private val repository: MealsRepository,
+    clock: Clock,
+    ids: IdSource,
+    private val afterRestore: suspend () -> Unit = {},
+) : BackupContent {
+    // takeFromBackup keeps the record fields it is given; the clock and the ID source are never used for it.
+    private val meals = RecordWriter(database, database.meals(), clock, ids)
+    private val photos = RecordWriter(database, database.photos(), clock, ids)
+    private val store = repository.store
+
+    override val dataVersion: Int = DATA_VERSION
+
+    override suspend fun list(into: BackupSink) = repository.streams.withLock {
+        // One snapshot: every row is read in one read transaction. A stream never changes, and none is removed while
+        // this holds the lock, so each stream below is the file its record describes.
+        val shown = database.withReadTransaction {
+            val unwiped = database.meals().deletedNotWipedIds().isNotEmpty() || database.photos().deletedNotWipedIds().isNotEmpty()
+            if (unwiped) throw NotWipedException()
+            eachRecord(database.meals()::changedSince, MealLimits.MEALS_AT_A_TIME) { into.record(MealsBackupCodec.encode(it)) }
+            // A photo whose meal is not on this phone, which only sync brings, stays out: a restore refuses it.
+            eachRecord(database.photos()::changedSinceWithMeal, MealLimits.PHOTOS_AT_A_TIME) { into.record(MealsBackupCodec.encode(it)) }
+            database.photos().shownSizes()
+        }
+        val whole = shown.filter { store.isWhole(it.id, it.size) }
+        // Not on this phone, or damaged: its record is in the backup, its stream is not (spec, "Backup contents", point 1).
+        into.filesLeftOut((shown.size - whole.size).toLong())
+        into.fileBytes(whole.sumOf { StreamLength.of(it.size) })
+        whole.forEach { photo ->
+            FileInputStream(store.stream(photo.id)).use { into.file(photo.id, StreamLength.of(photo.size), it) }
+        }
+    }
+
+    /**
+     * Gives every record that [changedSince] reads to [action], deleted
+     * ones too, in the order of their change numbers. A page of [pageSize]
+     * records is given before the next is read, so only a few are in
+     * memory.
+     */
+    private suspend fun <T : Record<T>> eachRecord(
+        changedSince: suspend (afterChangeNumber: Long, limit: Int) -> List<T>,
+        pageSize: Int,
+        action: suspend (T) -> Unit,
+    ) {
+        var after = BEFORE_FIRST_CHANGE
+        do {
+            val page = changedSince(after, pageSize)
+            page.forEach { action(it) }
+            page.lastOrNull()?.let { after = it.changeNumber }
+        } while (page.size == pageSize)
+    }
+
+    override fun checker(dataVersion: Int): BackupChecker = MealsBackupChecks(dataVersion)
+
+    override suspend fun restore(from: CheckedBackup) {
+        val checks = MealsBackupChecks(from.dataVersion)
+        val moveIn = database.withWriteTransaction { takeRecords(from, checks) }
+        val notMovedIn = moveStreamsIn(from, moveIn)
+        afterRestore()
+        // A photo that the sweep deleted with its meal needs no stream, and a second restore would bring none.
+        if (notMovedIn.any { needsItsStream(it) }) throw PhotosNotMovedInException()
+    }
+
+    /**
+     * True if the photo [id] is not deleted after the sweep, so that
+     * restoring the same backup again brings its stream. A read that fails
+     * counts as true: the restore did change Meals, so its ending must not
+     * say that nothing changed, and a second restore does no harm.
+     */
+    private suspend fun needsItsStream(id: String): Boolean = try {
+        database.photos().find(id)?.record?.isDeleted == false
+    } catch (_: SQLException) {
+        true
+    }
+
+    /**
+     * Takes every record of [from] and checks every File entry through
+     * [checks], inside the restore's transaction. Returns the size of each
+     * photo whose stream may move in: its record was taken or the same, and
+     * it is not deleted after the transaction.
+     */
+    private suspend fun takeRecords(from: CheckedBackup, checks: MealsBackupChecks): Map<String, Long> {
+        val photoTakes = HashMap<String, BackupTake>()
+        from.forEachRecord { record ->
+            when (val row = checks.take(record)) {
+                is MealEntity -> meals.takeFromBackup(row)
+                is PhotoEntity -> photoTakes[record.fields.id] = photos.takeFromBackup(row)
+                else -> error("take gives only the two record types")
+            }
+        }
+        val staged = ArrayList<String>()
+        from.forEachFile { file ->
+            checks.file(file.id, file.length)
+            staged += file.id
+        }
+        checks.end()
+        return staged.mapNotNull { id ->
+            val stored = database.photos().find(id)
+            val mayMove = photoTakes.getValue(id) != BackupTake.STORED_IS_NEWER && stored != null && !stored.record.isDeleted
+            if (mayMove) id to stored.size else null
+        }.toMap()
+    }
+
+    /**
+     * Moves in, by a rename, each stream of [moveIn] that is not whole on
+     * the phone: none there, or one of another length, which the staged one
+     * replaces. A rename that fails, or a list of the staged streams that
+     * cannot be read, leaves those photos as a stop would: they show "Not
+     * on this phone", and restoring the same backup again brings them
+     * (spec, "Stopped between two writes", a restore). Returns the `id`s of
+     * the photos of [moveIn] that are not whole on the phone at the end.
+     */
+    private suspend fun moveStreamsIn(from: CheckedBackup, moveIn: Map<String, Long>): Set<String> {
+        if (moveIn.isEmpty()) return emptySet()
+        return repository.streams.withLock {
+            try {
+                from.forEachFile { file: CheckedFile ->
+                    val size = moveIn[file.id] ?: return@forEachFile
+                    if (store.isWhole(file.id, size)) return@forEachFile
+                    try {
+                        store.moveIn(file.id, file::moveTo)
+                    } catch (_: IOException) {
+                        // As a stop between the transaction and the moves: the record is there, its stream is not yet.
+                    }
+                }
+            } catch (_: IOException) {
+                // The list of the staged streams could not be read: those it did not reach stay out, as after a stop.
+            }
+            moveIn.filterNot { (id, size) -> store.isWhole(id, size) }.keys
+        }
+    }
+
+    /** Meals' data version. */
+    companion object {
+        /** The data version Meals writes and reads. */
+        const val DATA_VERSION: Int = 1
+    }
+}
+
+/**
+ * Every check of a restore of Meals before it writes, for a backup with
+ * the data version [dataVersion]: of each record, of the records as a
+ * whole, and of each File entry. A restore takes each record through
+ * [take], and the check of a backup uses the same checks
+ * ([MealsBackupContent.checker]), so a backup the check takes, the
+ * restore takes too. Each refuses with [UnreadableBackupException]
+ * (docs/apps/meals/spec.md, "Backup contents", point 2).
+ */
+internal class MealsBackupChecks(dataVersion: Int) : BackupChecker {
+    private val mealIds = HashSet<String>()
+    private val mealsOfPhotos = HashSet<String>()
+    private val backupPhotos = HashMap<String, BackupPhoto>()
+    private val fileEntries = HashSet<String>()
+    private var recordsChecked = false
+
+    /** What the checks know of one photo record of the backup, to check its File entry. */
+    private class BackupPhoto(val size: Long, val wiped: Boolean)
+
+    init {
+        if (dataVersion != MealsBackupContent.DATA_VERSION) throw UnreadableBackupException("data version $dataVersion")
+    }
+
+    /** Checks [record] and returns the meal or the photo it holds, as [MealsBackupCodec] decodes it. */
+    fun take(record: BackupRecord): Record<*> {
+        // takeFromBackup does not check the form of an ID. A photo's ID names its stream on the phone.
+        if (!MealRules.isId(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
+        return when (record.type) {
+            MealEntity.TABLE -> {
+                if (!mealIds.add(record.fields.id)) throw UnreadableBackupException("a meal ID is there twice")
+                MealsBackupCodec.decodeMeal(record)
+            }
+            PhotoEntity.TABLE -> {
+                if (record.fields.id in backupPhotos) throw UnreadableBackupException("a photo ID is there twice")
+                val row = MealsBackupCodec.decodePhoto(record)
+                backupPhotos[record.fields.id] = BackupPhoto(row.size, MealRules.isWiped(row))
+                mealsOfPhotos += row.mealId
+                row
+            }
+            else -> throw UnreadableBackupException("a record of the type ${record.type}")
+        }
+    }
+
+    override fun record(record: BackupRecord) {
+        take(record)
+    }
+
+    override fun file(id: String, length: Long) {
+        recordsAsAWhole()
+        val backupPhoto = backupPhotos[id] ?: throw UnreadableBackupException("a file entry with no photo record")
+        if (backupPhoto.wiped) throw UnreadableBackupException("a file entry of a wiped photo")
+        if (!fileEntries.add(id)) throw UnreadableBackupException("a file entry that is there twice")
+        if (length != StreamLength.of(backupPhoto.size)) throw UnreadableBackupException("a file entry of another length")
+    }
+
+    override fun end() = recordsAsAWhole()
+
+    /** Checks the records as a whole, once: after the last record, before the first File entry. */
+    private fun recordsAsAWhole() {
+        if (recordsChecked) return
+        recordsChecked = true
+        // A meal is never purged, so every photo's meal is in the backup, deleted or not.
+        if (!mealIds.containsAll(mealsOfPhotos)) throw UnreadableBackupException("a photo whose meal is not in the backup")
+    }
+}
+
+/**
+ * Thrown by [MealsBackupContent.restore], and by the check of a backup
+ * through [MealsBackupChecks], when a backup holds something this version
+ * of Meals cannot read: another record type, a content of another length,
+ * a name or note that is not UTF-8 or breaks its limits, a value or a
+ * record time outside its limits, the wiped form included, a record ID
+ * that is not a version 4 UUID or is there twice in one type, a photo
+ * whose meal is not in the backup, or a File entry that does not fit its
+ * photo. It is the third failure of docs/architecture/backup-format.md,
+ * "The answers". The message names what was wrong, never what a record
+ * holds.
+ */
+class UnreadableBackupException(reason: String) : Exception("Meals cannot read this backup: $reason")
+
+/**
+ * Thrown by [MealsBackupContent.restore] at its end when the streams of
+ * some photos that are not deleted did not move in. The restore is done:
+ * its records are taken and the sweep has run. Those photos show "Not on
+ * this phone", and restoring the same backup again brings them
+ * (docs/apps/meals/spec.md, "A write fails"). It is no [IOException], so
+ * it is never taken for a read that failed and changed nothing.
+ */
+class PhotosNotMovedInException : Exception("Some photos of the restore did not move in")
+
+/**
+ * Thrown by [MealsBackupContent.list] when a deleted record still holds
+ * its content: the wipe before the backup did not reach it. The backup
+ * stops, so it never holds deleted content (docs/apps/meals/spec.md,
+ * "Backup contents", point 1).
+ */
+class NotWipedException : Exception("A deleted record is not wiped yet")
+
+/**
+ * The content of the two record types, as docs/apps/meals/spec.md,
+ * "Backup contents", fixes it. Numbers are big-endian. The four record
+ * fields travel in the container.
+ *
+ * `meal`, 15 + n + m bytes:
+ *
+ * | Offset | Size | Content |
+ * |---|---|---|
+ * | 0 | 1 | `kind`, `00` to `03` |
+ * | 1 | 4 | `day`, int32 |
+ * | 5 | 2 | `minuteOfDay`, unsigned |
+ * | 7 | 4 | `photoChanges`, int32 |
+ * | 11 | 2 | n, the name's length in bytes, unsigned, 0 to 400 |
+ * | 13 | n | The name, in UTF-8 |
+ * | 13 + n | 2 | m, the note's length in bytes, unsigned, 0 to 2,000 |
+ * | 15 + n | m | The note, in UTF-8 |
+ *
+ * `photo`, 23 + k bytes:
+ *
+ * | Offset | Size | Content |
+ * |---|---|---|
+ * | 0 | 16 | `mealId`, the 16 bytes of the ID |
+ * | 16 | 1 | `position`, `00` to `03` |
+ * | 17 | 4 | `size`, int32 |
+ * | 21 | 2 | k, the wrapped key's length, unsigned, 0 to 1,024 |
+ * | 23 | k | `wrappedKey`, exactly as in the row |
+ */
+object MealsBackupCodec {
+    /** The bytes of a meal's content around its name and its note. */
+    const val MEAL_FIXED_LENGTH: Int = 15
+
+    /** The bytes of a photo's content around its key. */
+    const val PHOTO_FIXED_LENGTH: Int = 23
+
+    /** The most bytes a name takes: 100 code points of 4 bytes. */
+    const val MOST_NAME_BYTES: Int = 4 * MealLimits.MOST_NAME
+
+    /** The most bytes a note takes: 500 code points of 4 bytes. */
+    const val MOST_NOTE_BYTES: Int = 4 * MealLimits.MOST_NOTE
+
+    private const val ID_BYTES = 16
+
+    /** A meal as a backup record. */
+    fun encode(row: MealEntity): BackupRecord {
+        val name = row.name.toByteArray(Charsets.UTF_8)
+        val note = row.note.toByteArray(Charsets.UTF_8)
+        return BackupRecord(
+            MealEntity.TABLE,
+            row.record,
+            ByteBuffer.allocate(MEAL_FIXED_LENGTH + name.size + note.size)
+                .put(row.kind.toByte())
+                .putInt(row.day)
+                .putShort(row.minuteOfDay.toShort())
+                .putInt(row.photoChanges)
+                .putShort(name.size.toShort())
+                .put(name)
+                .putShort(note.size.toShort())
+                .put(note)
+                .array(),
+        )
+    }
+
+    /** A photo as a backup record. Its wrapped key goes in exactly as it is in the row. */
+    fun encode(row: PhotoEntity): BackupRecord {
+        val meal = UUID.fromString(row.mealId)
+        return BackupRecord(
+            PhotoEntity.TABLE,
+            row.record,
+            ByteBuffer.allocate(PHOTO_FIXED_LENGTH + row.wrappedKey.size)
+                .putLong(meal.mostSignificantBits)
+                .putLong(meal.leastSignificantBits)
+                .put(row.position.toByte())
+                .putInt(row.size.toInt())
+                .putShort(row.wrappedKey.size.toShort())
+                .put(row.wrappedKey)
+                .array(),
+        )
+    }
+
+    /**
+     * The meal a `meal` record holds, with the record fields of the backup
+     * and change number 0, which `takeFromBackup` replaces. Throws
+     * [UnreadableBackupException] for another type, another length, a
+     * name or note that is not UTF-8 or breaks its limits, a value outside
+     * its limits, or a record time that no record can hold.
+     */
+    fun decodeMeal(record: BackupRecord): MealEntity {
+        if (record.type != MealEntity.TABLE) throw UnreadableBackupException("a record of the type ${record.type}")
+        val content = Reading(record.content, MealEntity.TABLE)
+        val kind = content.byte()
+        val day = content.int()
+        val minuteOfDay = content.short()
+        val photoChanges = content.int()
+        val name = content.text(content.short(), MOST_NAME_BYTES, "name")
+        val note = content.text(content.short(), MOST_NOTE_BYTES, "note")
+        content.end()
+        val row = MealEntity(
+            record.fields,
+            NO_CHANGE_NUMBER,
+            kind = kind,
+            name = name,
+            day = day,
+            minuteOfDay = minuteOfDay,
+            note = note,
+            photoChanges = photoChanges,
+        )
+        if (!MealRules.isStored(row)) throw outside(MealEntity.TABLE, "kind, name, day, minuteOfDay, note or photoChanges")
+        if (!record.fields.timesAreWithinLimits) throw outside(MealEntity.TABLE, "createdAt, updatedAt or deletedAt")
+        return row
+    }
+
+    /**
+     * The photo a `photo` record holds, with the record fields of the
+     * backup and change number 0, which `takeFromBackup` replaces. Throws
+     * [UnreadableBackupException] for another type, another length, a
+     * value outside its limits, the wiped form included
+     * (`MealRules.isStored`), or a record time that no record can hold.
+     */
+    fun decodePhoto(record: BackupRecord): PhotoEntity {
+        if (record.type != PhotoEntity.TABLE) throw UnreadableBackupException("a record of the type ${record.type}")
+        val content = Reading(record.content, PhotoEntity.TABLE)
+        val meal = ByteBuffer.wrap(content.bytes(ID_BYTES))
+        val mealId = UUID(meal.long, meal.long).toString()
+        val position = content.byte()
+        val size = content.int().toLong()
+        val keyLength = content.short()
+        if (keyLength > MealLimits.WRAPPED_KEY_LENGTH.last) throw outside(PhotoEntity.TABLE, "wrappedKey")
+        val wrappedKey = content.bytes(keyLength)
+        content.end()
+        val row = PhotoEntity(record.fields, NO_CHANGE_NUMBER, mealId, position, size, wrappedKey)
+        if (!MealRules.isStored(row)) throw outside(PhotoEntity.TABLE, "mealId, position, size or wrappedKey")
+        if (!record.fields.timesAreWithinLimits) throw outside(PhotoEntity.TABLE, "createdAt, updatedAt or deletedAt")
+        return row
+    }
+
+    /**
+     * Reads the fields of one content in their order. A content that ends
+     * inside a field, or goes on after the last one, has another length
+     * than its fields give.
+     */
+    private class Reading(bytes: ByteArray, private val type: String) {
+        private val buffer = ByteBuffer.wrap(bytes)
+
+        fun byte(): Int = take(Byte.SIZE_BYTES) { buffer.get().toInt() and BYTE_MASK }
+
+        fun short(): Int = take(Short.SIZE_BYTES) { buffer.short.toInt() and SHORT_MASK }
+
+        fun int(): Int = take(Int.SIZE_BYTES) { buffer.int }
+
+        fun bytes(count: Int): ByteArray = take(count) { ByteArray(count).also { buffer.get(it) } }
+
+        /** A text of [length] bytes, at most [most], in UTF-8. One that is not UTF-8 breaks its limits. */
+        fun text(length: Int, most: Int, what: String): String {
+            if (length !in 0..most) throw outside(type, what)
+            return decoded(bytes(length)) ?: throw outside(type, what)
+        }
+
+        /** The content must end here. */
+        fun end() {
+            if (buffer.hasRemaining()) throw lengthProblem()
+        }
+
+        private inline fun <T> take(count: Int, read: () -> T): T {
+            if (count < 0 || buffer.remaining() < count) throw lengthProblem()
+            return read()
+        }
+
+        private fun lengthProblem() = UnreadableBackupException("a $type record of ${buffer.capacity()} bytes, not the length its fields give")
+    }
+
+    /** [bytes] in UTF-8, or null if they are not UTF-8. */
+    private fun decoded(bytes: ByteArray): String? = try {
+        Charsets.UTF_8.newDecoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+            .decode(ByteBuffer.wrap(bytes))
+            .toString()
+    } catch (_: CharacterCodingException) {
+        null
+    }
+
+    private fun outside(type: String, what: String) = UnreadableBackupException("a $type record whose $what is outside its limits")
+
+    private const val BYTE_MASK = 0xff
+    private const val SHORT_MASK = 0xffff
+
+    /** `takeFromBackup` ignores the change number that comes with a record. */
+    private const val NO_CHANGE_NUMBER = 0L
+}

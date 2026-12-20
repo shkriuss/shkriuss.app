@@ -24,6 +24,7 @@ import app.shkriuss.core.design.ShkProgressDialog
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkSnackbarResult
 import app.shkriuss.core.design.rememberShkSnackbarHostState
+import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
 import app.shkriuss.feature.meals.ChosenDocument
 import app.shkriuss.feature.meals.FormPhoto
 import app.shkriuss.feature.meals.MealFormViewModel
@@ -41,8 +42,9 @@ import app.shkriuss.feature.meals.offeredUndo
  * - Each destination keeps its scroll position, and History its open day,
  *   when the user switches between them. Changing the destination ends
  *   the **Undo** of a snackbar.
- * - Back from History or Settings goes to Today. An open day closes first.
- *   Back from Today leaves the app.
+ * - Back from History or Settings goes to Today. An open day closes first,
+ *   and so does Licences, which Settings opens in its own place. Back from
+ *   Today leaves the app.
  * - The meal form is drawn once, after the destinations, so it stays open
  *   over whatever shows. The photo view covers the window, over the form:
  *   the form's sheet hides under it and comes back with Back. So does the
@@ -52,6 +54,10 @@ import app.shkriuss.feature.meals.offeredUndo
  * - Android's camera, its photo picker and "create document" are started
  *   here, once, so their answers do not depend on which screen shows, and
  *   come back after the app lock, which keeps this saved state.
+ * - A backup, a restore and the moment the recovery key is first needed
+ *   are drawn once, after the destinations ([BackupFlow]), so their
+ *   dialogs and the results of the file picker do not depend on which
+ *   destination shows.
  *
  * There is no navigation library (ADR 0003, point 2): the chosen
  * destination is saved state, and the open day, the form and its photo
@@ -63,13 +69,14 @@ import app.shkriuss.feature.meals.offeredUndo
 @Composable
 fun MealsScreens(models: MealsModels, versionName: String) {
     var destination by rememberSaveable { mutableStateOf(MealsDestination.TODAY) }
+    var licencesOpen by rememberSaveable { mutableStateOf(false) }
     val go = { to: MealsDestination ->
         if (to != destination) {
             models.snackbars.endUndo()
             destination = to
         }
     }
-    // Back from History or Settings goes to Today. An open day has its own Back, and so has the photo view.
+    // Back from History or Settings goes to Today. An open day has its own Back, and so have Licences and the photo view.
     BackHandler(enabled = destination != MealsDestination.TODAY) { go(MealsDestination.TODAY) }
     val snackbar = rememberShkSnackbarHostState()
     MealsSnackbar(models.snackbars, snackbar)
@@ -80,6 +87,7 @@ fun MealsScreens(models: MealsModels, versionName: String) {
     // One place at a time, so TalkBack announces each snackbar once.
     val inFront = snackbar.takeIf { !sheetShows }
     val saved = rememberSaveableStateHolder()
+    val firstNeed = rememberRecoveryKeyFirstNeedState()
     if (viewing != null) {
         val (index, photo) = viewing
         PhotoView(
@@ -98,11 +106,17 @@ fun MealsScreens(models: MealsModels, versionName: String) {
             selectedIndex = destination.ordinal,
             onSelect = { go(MealsDestination.entries[it]) },
         ) {
-            saved.SaveableStateProvider(destination.name) {
+            val licences = destination == MealsDestination.SETTINGS && licencesOpen
+            // Licences has a saved state of its own, so Settings keeps its scroll position under it.
+            saved.SaveableStateProvider(if (licences) LICENCES_KEY else destination.name) {
                 when (destination) {
                     MealsDestination.TODAY -> TodayContent(models, inFront)
                     MealsDestination.HISTORY -> HistoryContent(models, inFront)
-                    MealsDestination.SETTINGS -> SettingsContent(models.settings, versionName, inFront)
+                    MealsDestination.SETTINGS -> if (licences) {
+                        LicencesContent(onBack = { licencesOpen = false })
+                    } else {
+                        SettingsContent(models.settings, models.backup, firstNeed, versionName, inFront, onLicences = { licencesOpen = true })
+                    }
                 }
             }
         }
@@ -110,7 +124,11 @@ fun MealsScreens(models: MealsModels, versionName: String) {
     MealFormSheet(form, visible = sheetShows, models = models, actions = actions, snackbar = snackbar.takeIf { sheetShows })
     if (form.askDiscard && form.form != null) DiscardDialog(models.form)
     if (form.copying) ShkProgressDialog(text = stringResource(R.string.meals_saving_copy))
+    BackupFlow(models.backup, firstNeed)
 }
+
+/** The key of the saved state of Licences. No destination has this name. */
+private const val LICENCES_KEY = "licences"
 
 /** The three destinations of Meals, in the order the navigation shows them. */
 private enum class MealsDestination(@param:StringRes val label: Int, @param:DrawableRes val icon: Int) {
