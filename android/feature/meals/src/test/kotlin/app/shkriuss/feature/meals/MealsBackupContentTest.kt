@@ -534,6 +534,25 @@ class MealsBackupContentTest {
     }
 
     @Test
+    fun aPhotoThatAReadFoundDamagedIsReadyOnceARestoreBringsItsWholeStream() {
+        val phone = phone()
+        phone.giveKeys()
+        val lunch = phone.meal("Lunch", jpeg())
+        val photo = phone.photosOf(lunch).single()
+        val bytes = phone.read(photo)
+        backUp(phone)
+        RandomAccessFile(phone.store.stream(photo.record.id), "rw").use { it.setLength(it.length() - 1) }
+        // A row's image meets the damage, and the reader remembers it while Meals runs.
+        assertNull(runBlocking { phone.services.reader.decode(photo.record.id, photo.size, 100) })
+        assertEquals(PhotoState.DAMAGED, phone.stateOf(photo))
+
+        assertEquals(BackupStep.Restored, restore(phone))
+
+        assertEquals("the stream that moved in is whole", PhotoState.READY, phone.stateOf(photo))
+        assertArrayEquals(bytes, phone.read(photo))
+    }
+
+    @Test
     fun aPhotoThatCannotMoveInIsNamedInTheEndingAndRestoringAgainBringsIt() {
         val (first, second) = twoPhones()
         val lunch = first.meal("Lunch", jpeg(), jpeg(320, 240))

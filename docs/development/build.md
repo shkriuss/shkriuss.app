@@ -1499,7 +1499,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 15 test classes with 245 tests: the schema,
+- `feature/meals` has 15 test classes with 246 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1547,7 +1547,9 @@ second build must write the same mapping file, or the release stops. See
     out, the new photos of an open form, which are not in it, a deleted
     record not yet wiped, which stops a backup, every limit and rule
     that a restore refuses, the newest edit that wins, a photo that
-    cannot move in, the sweep after a restore, the progress, and the
+    cannot move in, a photo that a read found damaged and that is ready
+    again once a restore brings its whole stream, the sweep after a
+    restore, the progress, and the
     keys of photos made before the recovery key, which a backup moves
     first so that another phone opens them.
   - `BackupViewModelTest`: the rows of Settings, going on after the

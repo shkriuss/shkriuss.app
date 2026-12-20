@@ -112,7 +112,15 @@ class MealsServices(
             APP_NAME,
             // After a restore, the sweep of every start: deleted records are wiped, and the photos of deleted and wiped
             // meals go with their meal's time (docs/apps/meals/spec.md, "Backup contents", point 3).
-            MealsBackupContent(database, repository, clock, ids, afterRestore = ::sweep),
+            // A stream that moves in replaces one a read may have found damaged.
+            MealsBackupContent(
+                database,
+                repository,
+                clock,
+                ids,
+                afterRestore = ::sweep,
+                streamMovedIn = reader::streamMovedIn,
+            ),
             // In the no-backup files folder, next to the keys and the streams, and not in the cache folder, which
             // Android may empty at any time. On the same file system as the streams, so a stream moves in by a rename
             // (docs/architecture/backup-format.md, "Staging").
