@@ -141,7 +141,15 @@ class NotesServices(
             APP_NAME,
             // After a restore, the sweep of every start: deleted records are wiped, and the files of deleted and wiped
             // notes go with their note's time. Then the Sync app is poked: the restored records go.
-            NotesBackupContent(database, repository, clock, ids, afterRestore = ::afterRestore),
+            // A stream that moves in replaces one a read may have found damaged, and an open note reads its files again.
+            NotesBackupContent(
+                database,
+                repository,
+                clock,
+                ids,
+                afterRestore = ::afterRestore,
+                streamMovedIn = { reader.streamMovedIn(it) },
+            ),
             // In the no-backup files folder, next to the keys and the streams, and not in the cache folder, which
             // Android may empty at any time. On the same file system as the streams, so a stream moves in by a rename
             // (docs/architecture/backup-format.md, "Staging").

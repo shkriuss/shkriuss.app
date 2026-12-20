@@ -173,21 +173,21 @@ class FileReader(
 
     /**
      * The files whose stream a read found damaged while Notes runs. A
-     * stream changes only when sync moves in a new one ([streamMovedIn]):
-     * until then it stays damaged.
+     * stream changes only when sync or a restore moves in a new one
+     * ([streamMovedIn]): until then it stays damaged.
      */
     private val foundDamaged: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
 
     private val movedIn = MutableStateFlow(0L)
 
     /**
-     * Counts the streams that sync moved in while Notes runs. An open note
-     * reads the states of its files again after each, so a file that said
-     * "Not on this phone" shows once its stream is here.
+     * Counts the streams that sync or a restore moved in while Notes runs.
+     * An open note reads the states of its files again after each, so a
+     * file that said "Not on this phone" shows once its stream is here.
      */
     val streamsMovedIn: StateFlow<Long> = movedIn.asStateFlow()
 
-    /** Sync moved in a new stream of the file [fileId]: what a read found in the one before no longer counts. */
+    /** Sync or a restore moved in a new stream of the file [fileId]: what a read found in the one before no longer counts. */
     fun streamMovedIn(fileId: String) {
         foundDamaged -= fileId
         movedIn.update { it + 1 }

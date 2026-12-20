@@ -7,6 +7,9 @@ again with search. Its specification is
 
 ## Unreleased
 
+- A file that Notes found damaged is ready again once a restore brings
+  back its whole file. Before, it still said "This file is damaged",
+  without **Save a copy**, until Android stopped Notes.
 - In **Licences**, the notices of the AndroidX libraries and of Jetpack
   Compose and Material 3 now say "In Notes:". Before, they said "In
   Tasks:".

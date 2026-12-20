@@ -508,6 +508,26 @@ class NotesBackupContentTest {
     }
 
     @Test
+    fun aFileThatAReadFoundDamagedIsReadyOnceARestoreBringsItsWholeStream() {
+        val phone = phone().also { it.giveKeys() }
+        val trip = phone.note("Trip")
+        val map = phone.add(trip, picked("map.pdf", 5_000)).single()
+        val bytes = phone.read(map)
+        backUp(phone)
+        RandomAccessFile(phone.store.stream(map.record.id), "rw").use { it.setLength(it.length() - 1) }
+        // A read meets the damage, and the reader remembers it while Notes runs.
+        assertTrue(runCatching { phone.read(map) }.isFailure)
+        assertEquals(FileState.DAMAGED, phone.stateOf(map))
+        val movedInBefore = phone.services.reader.streamsMovedIn.value
+
+        assertEquals(BackupStep.Restored, restore(phone))
+
+        assertEquals("the stream that moved in is whole", FileState.READY, phone.stateOf(map))
+        assertArrayEquals(bytes, phone.read(map))
+        assertEquals("an open note reads the states of its files again", movedInBefore + 1, phone.services.reader.streamsMovedIn.value)
+    }
+
+    @Test
     fun aFileThatCannotMoveInIsNamedInTheEndingAndRestoringAgainBringsIt() {
         val (first, second) = twoPhones()
         val trip = first.note("Trip")
