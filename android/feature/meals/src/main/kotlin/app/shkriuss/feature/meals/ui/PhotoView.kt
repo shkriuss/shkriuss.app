@@ -45,7 +45,9 @@ import kotlinx.coroutines.flow.first
  * menu with **Save a copy** for a photo that can be opened. Back returns
  * to the form. While the photo is decoded it shows `ShkLoadingState`;
  * when it cannot be shown, the words of its state, or "This photo is
- * damaged" when its stream fails while it is read.
+ * damaged" when its stream fails while it is read. A read that met damage
+ * marks the photo damaged, so the form reads the states of its photos
+ * again: its square says so, and **Save a copy** goes.
  *
  * The photo fits the window. Pinch to zoom from 1× to 5×, drag to move it
  * while zoomed, double tap to switch between 1× and 2.5×, as Notes' image
@@ -86,7 +88,10 @@ internal fun PhotoView(
                 value = Decoded.Loading
                 if (!ready) return@produceState
                 models.fileKeysUsable.first { it }
-                value = models.reader.decode(photo.id, photo.size, width, height)?.let { Decoded.Shown(it.asImageBitmap()) } ?: Decoded.Failed
+                val bitmap = models.reader.decode(photo.id, photo.size, width, height)
+                // A read that met damage marks the photo damaged: the form and this view say so, and Save a copy goes.
+                if (bitmap == null) models.form.checkPhotosAgain()
+                value = bitmap?.let { Decoded.Shown(it.asImageBitmap()) } ?: Decoded.Failed
             }
             val words = photoStateText(photo.state)
             val image = decoded

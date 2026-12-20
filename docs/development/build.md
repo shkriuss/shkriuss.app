@@ -1561,7 +1561,8 @@ second build must write the same mapping file, or the release stops. See
     one, a time that has not come yet, History with a day open in place
     and Back, **Take a photo** through the camera provider, **Choose
     photos** for the free places, a photo removed, the photo view and
-    **Save a copy**, and Settings.
+    **Save a copy**, a photo whose damage only its read finds, which
+    then says so in the form and loses **Save a copy**, and Settings.
   - `MealsScreenshotTest`: every screen, sheet, dialog and menu in the
     four standard configurations, also when the database cannot be read
     or refuses a save, with a photo not on this phone or being made, and

@@ -272,7 +272,11 @@ private fun PhotoSquare(photo: FormPhoto, index: Int, count: Int, models: MealsM
     val side = with(LocalDensity.current) { SQUARE.roundToPx() }
     val image by produceState<ImageBitmap?>(null, photo.id, photo.state, side) {
         value = null
-        if (photo.state == PhotoState.READY) value = decodeSquare(models, photo.id, photo.size, side)
+        if (photo.state != PhotoState.READY) return@produceState
+        val decoded = decodeSquare(models, photo.id, photo.size, side)
+        // A read that met damage marks the photo damaged: its square says so (spec, "Photos that cannot be opened").
+        if (decoded == null) models.form.checkPhotosAgain()
+        value = decoded
     }
     val words = photoStateText(photo.state)
     val name = format.photoOf(index, count)

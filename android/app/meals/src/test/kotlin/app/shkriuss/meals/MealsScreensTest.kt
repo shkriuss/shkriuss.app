@@ -288,6 +288,30 @@ class MealsScreensTest {
         compose.waitForText(words(R.string.meals_edit_meal))
     }
 
+    @Test
+    fun aPhotoFoundDamagedWhenItIsReadSaysSoInTheFormAndThePhotoViewOffersNoSaveACopy() {
+        val second = newPhoto(Color.rgb(40, 140, 80))
+        seed { newMeal("Khachapuri", photos = listOf(newPhoto(), second)) }
+        // The stream keeps its length, but a byte near its end changed: only a read of the whole photo finds it. The row
+        // of Today reads only the first photo, so the form opens with both photos ready.
+        val stream = testApp.test.services.repository.store.stream(second.id)
+        stream.writeBytes(stream.readBytes().also { it[it.size - 20] = (it[it.size - 20] + 1).toByte() })
+        start(ready = "Khachapuri")
+        compose.tap(rowMatcher("Khachapuri, "))
+
+        val damaged = words(R.string.meals_damaged)
+        compose.waitFor(readsAs("${words(R.string.meals_photo_of, "2", "2")}, $damaged"))
+        compose.tap(readsAs("${words(R.string.meals_photo_of, "2", "2")}, $damaged"))
+
+        compose.waitFor(hasText(words(R.string.meals_photo_of, "2", "2")) and isHeading())
+        compose.waitForText(damaged)
+        assertEquals(
+            "Save a copy is not offered",
+            0,
+            compose.onAllNodes(hasContentDescription(words(DesignR.string.shk_more_options))).fetchSemanticsNodes().size,
+        )
+    }
+
     // Settings.
 
     @Test
