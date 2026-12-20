@@ -10,6 +10,7 @@ import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -906,6 +908,40 @@ class NoteFilesTest {
         canStart.value = true
         eventually { !crypto.setup.fileKeyMoveIsPending() }
         assertEquals(2, leaving.turns)
+    }
+
+    @Test
+    fun aMoveThatStopsInAFlipTooQuickForAnyoneElseToSeeStillGoesOnOnceNotesIsBack() = runBlocking {
+        val id = phone.note()
+        add(id, TestPick())
+        crypto.getRecoveryKey()
+        val usable = MutableStateFlow(false)
+        val flip = AtomicBoolean(false)
+        // Once armed, the next look shuts the keys and opens them again around itself: only that look sees them shut.
+        val flipping = flow {
+            if (flip.getAndSet(false)) {
+                usable.value = false
+                try {
+                    emit(false)
+                } finally {
+                    usable.value = true
+                }
+            }
+            emitAll(usable)
+        }
+        // The move's work runs one task at a time, so what watches the flows runs only once the move's turn is over,
+        // and then finds both flows as they were before the turn: the wait that the turn set, and the open keys.
+        val oneAtATime = Dispatchers.IO.limitedParallelism(1)
+        val move = FileKeyMove(repository, crypto, fileKeys, undoTurns, oneAtATime, flipping, scope)
+        assertFalse("Notes is away: the move waits", move.run())
+        // What makes the move go on once Notes is back watches the keys by now.
+        withTimeout(10_000) { usable.subscriptionCount.first { it > 0 } }
+
+        flip.set(true)
+        usable.value = true
+
+        eventually { !crypto.setup.fileKeyMoveIsPending() }
+        assertFalse("The look that saw the keys shut came", flip.get())
     }
 
     @Test

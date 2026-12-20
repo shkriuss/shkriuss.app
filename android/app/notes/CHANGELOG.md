@@ -75,6 +75,9 @@ again with search. Its specification is
   move to that key, the move now waits while Notes is not on the screen
   or is locked, and goes on when you are back. Before, it could load
   the keys of your files again after Notes left the screen.
+- That move no longer misses a moment when Notes could not use the keys
+  while it stayed on the screen. Before, it could wait until Notes came
+  to the front again or an **Undo** ended.
 - If Android cannot read one of Notes' key files for a moment, Notes now
   waits until it can. The security screen says that the keys could not
   be read now. It no longer offers **I do not have those words**, which
