@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.plus
 
 /** What Today or a day shows (docs/apps/meals/spec.md, "Today" and "A day"). */
@@ -76,6 +77,12 @@ data class HistoryScreen(
     val days: List<DaySummary> = emptyList(),
     /** The day that is open, or null: from 840dp, "Choose a day." beside the list. */
     val openDay: LocalDate? = null,
+    /**
+     * Counts the reads of the rows, one after each write of a meal or a
+     * photo. A row reads its photo again after each, as the first photo of
+     * a day can change while its counts stay.
+     */
+    val reads: Int = 0,
 )
 
 /**
@@ -94,11 +101,12 @@ class HistoryViewModel(
 
     /** What the screen shows. */
     val state: StateFlow<HistoryScreen> = combine(
-        repository.history().map<List<DaySummary>, List<DaySummary>?> { it }.catch { if (it is SQLException) emit(null) else throw it },
+        repository.history().withIndex().map<IndexedValue<List<DaySummary>>, IndexedValue<List<DaySummary>>?> { it }
+            .catch { if (it is SQLException) emit(null) else throw it },
         today.reading,
         open,
-    ) { days, clock, day ->
-        HistoryScreen(clock.today, loaded = true, failed = days == null, days = days.orEmpty(), openDay = day)
+    ) { read, clock, day ->
+        HistoryScreen(clock.today, loaded = true, failed = read == null, days = read?.value.orEmpty(), openDay = day, reads = read?.index ?: 0)
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, HistoryScreen(today.reading.value.today, openDay = open.value))
 
     /** A tap on the row of [day]: its day opens. */

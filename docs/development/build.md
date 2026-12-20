@@ -76,8 +76,9 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   [apps/budget/spec.md](../apps/budget/spec.md).
 - `android/feature/meals/`: the data and logic of Meals: its database,
   with the committed schemas in `schemas/`, the folder of the encrypted
-  streams of its photos, the making and the reading of photos, its
-  rules and its ViewModels. See
+  streams of its photos, the making and the reading of photos, the
+  camera provider, its rules and its ViewModels, and its screens, in
+  the package `ui`. See
   [apps/meals/spec.md](../apps/meals/spec.md).
 - `android/app/catalog/`: the Catalog app, `app.shkriuss.catalog`, the
   design gallery.
@@ -1498,7 +1499,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has nine test classes with 167 tests: the schema,
+- `feature/meals` has 12 test classes with 189 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1519,13 +1520,24 @@ second build must write the same mapping file, or the release stops. See
   about photos (`MealsSnackbarsTest`); the capture file and the sweep
   that every start removes and runs (`MealsServicesTest`); and the
   ViewModels, also the 2 GB count of the form, a photo still being made
-  for a form that closed, and the form when its ViewModel goes
-  (`ViewModelsTest`). The tests of the repository, the snackbar, the
+  for a form that closed, the form when its ViewModel goes, the wait for
+  the camera, a copy saved by the photo's ID after the photo view
+  went, and a closed form that leaves nothing in the saved state
+  (`ViewModelsTest`); how far a zoomed photo can be dragged
+  (`PanLimitsTest`); what Meals starts of Android's camera, photo
+  picker and "create document" screen, and which answers it takes
+  (`PhotoIntentsTest`); and the words of sizes, dates and times, and
+  what TalkBack reads of a row (`MealsFormatTest`). The tests of the
+  repository, the snackbar, the
   sweep and the ViewModels use a database in memory. Each test waits
   for the state it expects. A trigger that aborts every write to a
   table stands for a disk that refuses a write.
-- `app/meals` has four test classes:
-  - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's.
+- `app/meals` has six test classes:
+  - `EveryScreenIsBehindTheAppLockTest`, a copy of Budget's. It also
+    locks the app over the form, new and to edit, its date picker and
+    its time picker, the question before a changed form closes, the
+    photo view and its menu, and the progress dialog of **Save a
+    copy**, held open by the test.
   - `MealsActivityTest`: the Undo of the snackbar ends when Meals
     leaves the screen, and the deleted meal is wiped, but a turn of the
     phone keeps it; the keys of photos may be made only while Meals is
@@ -1535,9 +1547,27 @@ second build must write the same mapping file, or the release stops. See
     receiver, Meals' screen and the eight of `core/security`, and as
     the only exported parts Meals' screen, the two parts of the
     handover and the courier provider, with the queries for the Sync
-    app's courier.
-  - `MealsPlaceholderScreenshotTest`: the screenshots of the one line
-    that Meals shows until its screens come.
+    app's courier. The camera provider is not exported, grants
+    addresses, and has no intent filter and no permission.
+  - `CameraProviderTest`: the camera provider opens the capture file
+    only while Meals waits for the camera, only to write or to read and
+    write, never another address and never a file that is gone, and
+    answers no query.
+  - `MealsScreensTest`: what the screens do and what TalkBack hears: a
+    new meal at the current minute with the kind of that time, a row
+    read as one item with the action "Edit", Delete with **Undo**, an
+    Undo that ends at a change of place and wipes the meal, the
+    question before a changed form closes and none for an unchanged
+    one, a time that has not come yet, History with a day open in place
+    and Back, **Take a photo** through the camera provider, **Choose
+    photos** for the free places, a photo removed, the photo view and
+    **Save a copy**, and Settings.
+  - `MealsScreenshotTest`: every screen, sheet, dialog and menu in the
+    four standard configurations, also when the database cannot be read
+    or refuses a save, with a photo not on this phone or being made, and
+    with the snackbars on the screen and on the sheet. A screenshot with
+    photos waits until the database and the services are idle, so each
+    photo is decoded. The date picker shows June 2100, as in Budget.
 
 ### Instrumented tests
 

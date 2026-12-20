@@ -2,8 +2,4 @@
 <resources>
     <!-- The app's name under its icon. -->
     <string name="app_name">Meals</string>
-    <!-- The title of the screen that stands in for Meals' screens until they are built. The screens delete it. -->
-    <string name="placeholder_title">Meals</string>
-    <!-- The one line of the screen that stands in for Meals' screens until they are built. The screens delete it. -->
-    <string name="placeholder_line">Meals\' screens are not built yet.</string>
 </resources>

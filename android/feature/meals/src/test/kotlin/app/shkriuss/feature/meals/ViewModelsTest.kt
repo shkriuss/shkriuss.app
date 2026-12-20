@@ -77,8 +77,11 @@ class ViewModelsTest {
         phone.close()
     }
 
+    /** Whether the forms of the test wait for the camera: the camera provider opens the capture file only then. */
+    private val camera = CameraWait()
+
     private fun form(saved: SavedStateHandle = SavedStateHandle(), work: CoroutineContext = this.work) =
-        MealFormViewModel(repository, adds, reader, snackbars, today, saved, scope, work, canStart) { closes.incrementAndGet() }
+        MealFormViewModel(repository, adds, reader, snackbars, today, saved, scope, work, canStart, camera) { closes.incrementAndGet() }
 
     /**
      * Work that runs one task at a time on another thread, as on the main
@@ -223,6 +226,18 @@ class ViewModelsTest {
     }
 
     @Test
+    fun historyCountsItsReadsSoThatARowReadsItsPhotoAgainAfterEachWrite() {
+        phone.meal("Soup")
+        val model = history()
+        val first = model.state.await { it.loaded }.reads
+
+        // A write that changes no count, as when a meal's first photo is replaced: the rows read again.
+        phone.meal("Tea")
+
+        assertTrue(model.state.await { it.reads > first }.reads > first)
+    }
+
+    @Test
     fun historyThatCannotBeReadSaysSoAndShowsNoImage() {
         val model = history()
         phone.database.refuseReadsOf("photo")
@@ -306,8 +321,8 @@ class ViewModelsTest {
     @Test
     fun aTimeLaterThanTheCurrentMinuteIsRefusedOnlyWhenTheTimeChanged() {
         val model = openNew()
-        assertTrue(model.isLater(DEC_16, FIVE_PAST_ONE + 1))
-        assertFalse(model.isLater(DEC_16, FIVE_PAST_ONE))
+        assertTrue(model.refusesTime(FIVE_PAST_ONE + 1))
+        assertFalse(model.refusesTime(FIVE_PAST_ONE))
         model.onTimeChange(FIVE_PAST_ONE + 1)
 
         model.save()
@@ -319,6 +334,8 @@ class ViewModelsTest {
         // The clock was set back after a meal was logged: its own time is kept at Save.
         val later = phone.meal("Later", minute = 20 * 60)
         val edit = openEdit(later)
+        assertFalse("The time picker keeps it too", edit.refusesTime(20 * 60))
+        assertTrue(edit.refusesTime(20 * 60 + 1))
         edit.onNameChange("Later still")
         edit.save()
         edit.state.await { it.form == null }
@@ -463,6 +480,27 @@ class ViewModelsTest {
         assertEquals(emptyList<FormPhoto>(), model.state.await { !it.adding }.photos)
         eventually { !repository.store.capture.exists() }
         stays { !model.state.value.making && model.state.value.photos.isEmpty() }
+    }
+
+    @Test
+    fun theFormWaitsForTheCameraOnlyFromTakeAPhotoUntilTheCameraReturnsCannotStartOrTheFormCloses() {
+        val model = openNew()
+        assertFalse(camera.isWaiting)
+
+        assertTrue(model.takePhoto())
+        assertTrue("The camera provider may open the capture file", camera.isWaiting)
+        model.cameraReturned(tookPhoto = false)
+        assertFalse("A camera app that writes after it returned finds the file closed", camera.isWaiting)
+
+        model.state.await { it.canAddPhotos }
+        assertTrue(model.takePhoto())
+        model.noCameraApp()
+        assertFalse(camera.isWaiting)
+
+        model.state.await { it.canAddPhotos }
+        assertTrue(model.takePhoto())
+        model.cancel()
+        assertFalse("A form that closes waits for the camera no more", camera.isWaiting)
     }
 
     @Test
@@ -902,6 +940,26 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aClosedFormLeavesNothingOfWhatWasTypedInTheSavedState() {
+        val saved = SavedStateHandle()
+        val model = form(saved)
+        model.openNew(null)
+        model.state.await { it.form != null }
+        model.onNameChange("Khachapuri")
+        model.onNoteChange("With an egg")
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals("Khachapuri", saved.get<String>("meal_form_name"))
+
+        model.cancel()
+        model.state.await { it.form == null }
+        shadowOf(Looper.getMainLooper()).idle()
+
+        // Android keeps the saved state while Meals waits in the background, and the wipe of a deleted meal cannot reach it.
+        assertEquals(setOf("meal_form_open"), saved.keys())
+        assertNull(form(saved).state.value.form)
+    }
+
+    @Test
     fun theSavedStateIsWrittenOnTheMainThreadAlsoWhileTheWorkWaits() {
         val gate = Gate()
         val saved = SavedStateHandle()
@@ -935,6 +993,51 @@ class ViewModelsTest {
         assertEquals(MealsMessage.Copy(CopyResult.SAVED), snackbars.current.await { it != null })
         assertFalse(model.state.await { !it.copying }.copying)
         assertEquals(second.size, target.written.size().toLong())
+    }
+
+    @Test
+    fun aCopyIsSavedByThePhotosIdAlsoWhenThePhotoViewIsGone() {
+        val model = openNew()
+        pick(model, TestSource())
+        model.save()
+        model.state.await { it.form == null }
+        val meal = shownMeals().single()
+        val photo = runBlocking { repository.shownPhotosOf(meal.id) }.single()
+        val saved = SavedStateHandle()
+        form(saved).also { it.openEdit(meal) }.state.await { it.form != null }
+        shadowOf(Looper.getMainLooper()).idle()
+        // As after a stop: the form comes back on the meal before its photos are read, its photo view is gone, and the
+        // answer of "create document" comes. The copy finds the photo in the database.
+        val gate = Gate()
+        gate.close()
+        val back = form(saved, work = gate)
+        assertEquals(emptyList<FormPhoto>(), back.state.value.photos)
+        val target = TestTarget()
+
+        back.saveCopyOf(photo.id, target)
+        gate.open()
+
+        assertEquals(MealsMessage.Copy(CopyResult.SAVED), snackbars.current.await { it is MealsMessage.Copy })
+        assertFalse(back.state.await { !it.copying }.copying)
+        assertEquals(photo.size, target.written.size().toLong())
+    }
+
+    @Test
+    fun aCopyOfAPhotoThatIsGoneSavesNothingAndSaysWhatStaysInThePlaceChosen() {
+        val model = openNew()
+
+        // A new photo, which a stop does not keep: the form does not have it any more.
+        model.saveCopyOf("00000000-0000-4000-8000-00000000abcd", TestTarget())
+        assertEquals(
+            "The empty document the picker made stays",
+            MealsMessage.Copy(CopyResult.FAILED_PART_LEFT),
+            snackbars.current.await { it is MealsMessage.Copy },
+        )
+        model.state.await { !it.copying }
+        snackbars.gone(checkNotNull(snackbars.current.value))
+
+        model.saveCopyOf("00000000-0000-4000-8000-00000000abcd", TestTarget(startsEmpty = false))
+        assertEquals(MealsMessage.Copy(CopyResult.FAILED), snackbars.current.await { it == MealsMessage.Copy(CopyResult.FAILED) })
     }
 
     @Test

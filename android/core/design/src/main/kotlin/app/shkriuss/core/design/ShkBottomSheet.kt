@@ -77,6 +77,14 @@ import kotlinx.coroutines.launch
  * top, with no shadow (ADR 0017, point 5). The bottom sits on the edge of
  * the window, so it has no line. In a wide window it is at most 640dp
  * wide, in the middle, as in Material 3.
+ *
+ * [snackbarHostState] is optional. While the sheet is open, the
+ * snackbars of that state show at its bottom, over its content, inside
+ * the margins and clear of the navigation bar and the keyboard, as on a
+ * [ShkScreen]. Use it for a sheet that can be tall, such as a form, whose
+ * messages would otherwise show under it. Pass it only while [visible]
+ * is true, and not to the screen under the sheet then, so that each
+ * snackbar shows in one place and TalkBack announces it once.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,6 +93,7 @@ fun ShkBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     title: String? = null,
+    snackbarHostState: ShkSnackbarHostState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = ShkTheme.colors
@@ -136,6 +145,7 @@ fun ShkBottomSheet(
             onHandleDismiss = {
                 scope.launch { state.hide() }.invokeOnCompletion { onDismissRequest() }
             },
+            snackbarHostState = snackbarHostState,
             content = content,
         )
     }
@@ -161,7 +171,7 @@ fun ShkBottomSheetInPlace(
                 .clip(SheetShape)
                 .background(colors.surfaceHigh),
         ) {
-            SheetPanel(title = title, inWindow = false, onHandleDismiss = null, content = content)
+            SheetPanel(title = title, inWindow = false, onHandleDismiss = null, snackbarHostState = null, content = content)
         }
     }
 }
@@ -170,13 +180,15 @@ fun ShkBottomSheetInPlace(
  * Everything on a sheet: its outline, the handle, the title and the
  * content. In its window, the content scrolls and keeps clear of the
  * system bars, and the handle offers TalkBack "Dismiss", which calls
- * [onHandleDismiss].
+ * [onHandleDismiss]. The snackbars of [snackbarHostState] show over the
+ * bottom of the content, which does not move.
  */
 @Composable
 private fun SheetPanel(
     title: String?,
     inWindow: Boolean,
     onHandleDismiss: (() -> Unit)?,
+    snackbarHostState: ShkSnackbarHostState?,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -192,22 +204,34 @@ private fun SheetPanel(
         } else {
             Modifier
         }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(scroll)
-                .screenMargins(),
-        ) {
-            if (title != null) {
-                ShkText(
-                    text = title,
-                    style = ShkTextStyle.Title,
+        Box(Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(scroll)
+                    .screenMargins(),
+            ) {
+                if (title != null) {
+                    ShkText(
+                        text = title,
+                        style = ShkTextStyle.Title,
+                        modifier = Modifier
+                            .padding(bottom = ShkSpacing.Small)
+                            .semantics { heading() },
+                    )
+                }
+                content()
+            }
+            if (snackbarHostState != null) {
+                // At the bottom of the part of the sheet that shows, which the content scrolls under, as on a screen.
+                ShkSnackbarHost(
+                    state = snackbarHostState,
                     modifier = Modifier
-                        .padding(bottom = ShkSpacing.Small)
-                        .semantics { heading() },
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
+                        .screenMargins(),
                 )
             }
-            content()
         }
     }
 }

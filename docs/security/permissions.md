@@ -10,7 +10,9 @@ permission updates this page and has its own decision record
 - Data apps never declare `android.permission.INTERNET`. Only the Sync app
   may (hard rule 4, [ADR 0005](../adr/0005-no-network-permission-in-data-apps.md)).
 - No storage permissions. Files come and go only through the system
-  pickers.
+  pickers. A photo may also come from the system camera, which writes it
+  into a private file through the app's own camera provider, not
+  exported (Meals).
 - Every APK build fails if the app's final manifest declares or requests a
   permission it is not allowed. Each app has an allow list in the APK
   rules check. Only the owner changes it, after the app's ADR and its
@@ -454,9 +456,10 @@ and device-to-device transfer are turned off.
 
 Two permissions, from `core/security`, for the recovery key screens and
 the app lock. Meals shows no notifications and uses no alarm, so it has
-none of `core/notify`. No network and no storage permission. Photos are
-to come in through the system camera and the photo picker, so Meals has
-no camera permission, and must never declare it: Android refuses the
+none of `core/notify`. No network and no storage permission. Photos
+come in through the system camera and the photo picker, and a copy
+leaves through Android's "create document" screen, so Meals has no
+camera permission, and must never declare it: Android refuses the
 system camera to an app that declares that permission without holding
 it ([spec.md](../apps/meals/spec.md#taking-a-photo)).
 
@@ -478,6 +481,26 @@ Meals' manifest removes one permission that a library asks for:
 | Permission | Added by | What happens to it |
 |---|---|---|
 | `app.shkriuss.meals.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | `androidx.core` | Removed in Meals' manifest, for good, as in Water. `androidx.core` uses it only on Android 12 and older. |
+
+Meals' own camera provider, `app.shkriuss.feature.meals.CameraProvider`,
+authority `app.shkriuss.meals.camera`, is not exported and has
+`grantUriPermissions`:
+
+- It is how Android's camera writes the photo it takes into Meals'
+  capture file, `camera/capture.jpg`, with no storage permission on
+  either side ([spec.md](../apps/meals/spec.md#taking-a-photo)).
+- **Take a photo** grants the camera app read and write access to that
+  one address, for that one start. Meals revokes the grant when the
+  camera returns.
+- It opens nothing but the capture file, and only while this run of
+  Meals waits for the camera: from **Take a photo** until the camera
+  returns, cannot start, or the form closes. It opens the file to
+  write, or to read and write, never to read alone, and never makes it.
+  It answers no query, and no insert, update or delete. A refusal names
+  no file.
+- `MealsManifestTest` checks that it is not exported, grants addresses,
+  and has no intent filter and no permission. `CameraProviderTest`
+  checks what it opens and refuses.
 
 Other components that libraries add, none of them a permission:
 

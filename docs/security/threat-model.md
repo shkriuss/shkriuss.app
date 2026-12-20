@@ -287,7 +287,7 @@ What stops it:
      (owner's decision).
      Open, for the next change to Catalog: remove it there too
      ([permissions.md](permissions.md#catalog-appshkriusscatalog)).
-4. There are three content providers of our own:
+4. There are four content providers of our own:
    - The status provider of the handover, in each data app. It answers
      one call, whether the app keeps the recovery key now and the short
      name of the key its keys come from, and only to a caller that
@@ -311,11 +311,26 @@ What stops it:
      Before the check it reads nothing of the call. After it, only the
      call's name and its version.
 
+   - Meals' camera provider, authority `app.shkriuss.meals.camera`. It
+     is not exported: only the camera app that **Take a photo** starts
+     reaches it, through Android's grant of that one address for that
+     one start, which Meals revokes when the camera returns. It opens
+     only the capture file, only while that run of Meals waits for the
+     camera, and only to write, or to read and write. It answers no
+     query and makes no file
+     ([permissions.md](permissions.md#meals-appshkriussmeals)). The
+     camera app could write anything into that file: Meals reads it as
+     any picked photo, through Android's image decoder, with the same
+     limits
+     ([spec.md](../apps/meals/spec.md#making-the-stored-photo)).
+
    The status provider and Sync's courier provider hold no data. None
-   of the three opens a file for another app or answers a query. There
-   is no file provider and no deep link.
-5. Files enter and leave only through the system pickers. No app of the
-   suite has a storage permission
+   of the first three opens a file for another app, and none of the
+   four answers a query. No provider shares a stored file: there is no
+   `FileProvider` and no deep link.
+5. Files enter and leave only through the system pickers. A photo may
+   also come from the system camera, through Meals' camera provider. No
+   app of the suite has a storage permission
    ([permissions.md](permissions.md#rules)).
 6. The screens that show or take the words block screenshots, screen
    recording and the recent-apps picture. They turn off autofill and
@@ -1717,6 +1732,14 @@ Status: **Met for what is built.**
     tried, each provider looked up once, by its name without a user
     before it, and at most 21 wait in the queue at a time, the next
     coming in as each ends. The rest are told as not added.
+  - Meals takes a picked photo from, and writes a copy to, only a
+    `content:` address of another app's provider, with the same check.
+    Of a picker's answer, only the first 4 addresses are looked at,
+    since a meal holds no more, each provider looked up once. Every
+    photo, picked or taken by the camera, is read through Android's
+    image decoder, and refused before it is decoded if it has more than
+    200 million pixels
+    ([spec.md](../apps/meals/spec.md#making-the-stored-photo)).
   - The receivers ignore every action they do not expect.
   - No input is read as serialized Java objects.
 - MASWE-0029, deep links: there are none. MASWE-0034 and 0035: there is

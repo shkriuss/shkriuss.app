@@ -26,7 +26,9 @@ what leaves the phone and how.
    logging check fails the build if it does
    ([build.md](../development/build.md#logging-check)).
 5. **No storage permission.** A file enters or leaves only through
-   Android's file picker, to or from the place the user picks.
+   Android's file picker, to or from the place the user picks. A photo
+   may also come from Android's camera, which writes it into Meals'
+   own capture file through Meals' camera provider.
 6. **Records are marked deleted, not removed.** Every record has `id`,
    `createdAt`, `updatedAt`, `deletedAt` and a local `changeNumber`
    ([data.md](../architecture/data.md)). A deleted record keeps its
@@ -917,11 +919,11 @@ paste, so a name or a note you copy goes to the clipboard.
 
 ## Meals (`app.shkriuss.meals`)
 
-Meals is in development. Its data and its rules are in place, but its
-screens are not: it shows one line, behind the app lock, and nothing
-can be typed or added into it yet. It takes no photo, makes no backup,
-does not sync and shows no notification. When it starts, it wipes what
-is still deleted.
+Meals is in development. Its screens are in place, behind the app
+lock: Today, History, the meal form with its photos, the photo view and
+Settings. It has no screen yet for the recovery key, the app lock or a
+backup. It makes no backup, does not sync and shows no notification.
+When it starts, it wipes what is still deleted.
 
 ### On the phone
 
@@ -931,10 +933,10 @@ Android Keystore holds.
 | What | Where | What it holds | In a backup |
 |---|---|---|---|
 | The database `meals.db` | Meals' database folder | Two record tables ([spec.md](../apps/meals/spec.md#data)). `meal`, one row per meal: its kind, **its name**, its day, its minute of the day, **its note**, and how many times a photo of it was added, removed or brought back. `photo`, one row per photo: the random ID of its meal, its place among the new photos of the Save that added it, its size, and its file key, wrapped by the `file-key` keyset. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times, random IDs and the SHA-256 of streams only. **Text: the names and notes of meals.** | No backup yet |
-| The streams of the photos, `photos/` | Meals' no-backup folder | One file per photo, named by the random ID of its record: the photo as a JPEG, **encrypted** with its own random key ([crypto-design.md](crypto-design.md#file-keys)). While a photo is made, `<id>.part`, deleted at every start. No screen adds a photo yet, so the folder is not made. | No backup yet |
-| The camera's file, `camera/capture.jpg` | Meals' no-backup folder | Where the camera app will write a photo it takes, **not encrypted**, until Meals has made the stored photo from it. Nothing writes it yet. Removed at every start. | No |
+| The streams of the photos, `photos/` | Meals' no-backup folder | One file per photo, named by the random ID of its record: the photo as a JPEG, **encrypted** with its own random key ([crypto-design.md](crypto-design.md#file-keys)). While a photo is made, `<id>.part`, deleted at every start. The folder is made with the first photo. | No backup yet |
+| The camera's file, `camera/capture.jpg` | Meals' no-backup folder | Where the camera app writes the photo it takes, **not encrypted**, through Meals' camera provider ([permissions.md](permissions.md#meals-appshkriussmeals)). Made empty by **Take a photo**. Cut to zero and removed once Meals has made the stored photo from it, when the camera returns with none, when the form closes, and at every start. | No |
 | The preferences file `app.shkriuss.core.security` | Meals' preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Meals has no screen that changes them yet. | No |
-| Key files, `shk-keys/` | Meals' no-backup folder | As in Notes. None of them exists before the first photo or the recovery key, and Meals has no screen for either yet ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
+| Key files, `shk-keys/` | Meals' no-backup folder | As in Notes. None of them exists before the first photo. Meals has no screen for the recovery key yet, so only `file-key` is made, one random key that exists only on this phone ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
 | Set-aside key files, `shk-keys-set-aside/` | Meals' no-backup folder | A copy of a keyset file that could not be read, kept before the file is written again. Still wrapped. | No |
 | Hardware keys | The Android Keystore, in StrongBox where the phone has it | As in Water ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
 
@@ -956,13 +958,48 @@ Android Keystore holds.
 - What a wipe cannot reach: old blocks that the flash storage keeps, of
   the streams, of `meals.db` and of its write-ahead file, under
   Android's file-based encryption.
+- Nothing Meals decrypts is written anywhere but into a copy the user
+  saves: a photo is decoded in memory only, at the size it shows at,
+  and goes when its row, its square or the photo view goes.
 
-Android also keeps a picture of Meals' screen in the recent apps, as
-for Water.
+Android also keeps some things for Meals, outside Meals' folders:
+
+- A picture of Meals' screen in the recent apps, which can show the
+  names and notes of meals, and their photos.
+- The saved state of Meals' screen while it waits in the background:
+  the place that is open, the open day of History, the date or time
+  picker of the form, the random ID of the photo whose copy is being
+  saved, and how far each list is scrolled. While the form is open,
+  also what it holds: the kind, **the name**, the date, the time and
+  **the note** as typed and as the form opened with them, the random
+  IDs of the meal and of the photos removed in it, whether new photos
+  were lost, and whether the photo picker is open. So Meals can open the form again as it was
+  ([spec.md](../apps/meals/spec.md#the-meal-form)). A form that
+  closes takes all of it out. An address of a
+  picked photo or of the place chosen for a copy only when the picker
+  answers while Meals is locked: the answer waits there until the
+  system prompt, and an address can hold a file name
+  ([security-screens.md](../architecture/security-screens.md#pickers-and-the-share-sheet)).
+
+The keyboard app sees what is typed into the name or the note of a
+meal, as in any app. Meals asks it not to learn them
+(`IME_FLAG_NO_PERSONALIZED_LEARNING`). A keyboard can ignore the request
+([threat-model.md](threat-model.md#out-of-scope), point 3).
+
+The camera app sees the photo it takes, as it would for any app. Meals
+gives it read and write access to the capture file for that one photo
+only, and takes it back when the camera returns.
 
 ### What leaves the phone, and how
 
-Nothing. Meals makes no backup and does not sync yet. Its courier
+1. **A copy of a photo**, only when you tap **Save a copy** in the
+   photo view, decrypted, to the place you pick in Android's "create
+   document" screen, named after the meal's date and time, such as
+   `meal-2026-12-16-1305-2.jpg`. The copy is the photo as Meals keeps
+   it: shrunk, with no place, time or camera details
+   ([spec.md](../apps/meals/spec.md#saving-a-copy)).
+
+Nothing else. Meals makes no backup and does not sync yet. Its courier
 provider answers no call, and the handover between apps gives nothing,
 since Meals keeps no recovery key
 ([permissions.md](permissions.md#meals-appshkriussmeals)).

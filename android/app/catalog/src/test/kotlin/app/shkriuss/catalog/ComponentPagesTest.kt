@@ -12,19 +12,15 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.performTextReplacement
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasParent
@@ -38,10 +34,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.toSize
-import app.shkriuss.core.design.ShkSpacing
-import org.junit.Assert.assertEquals
 import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.design.ShkSpacing
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -237,8 +238,8 @@ class ComponentPagesTest {
     @Test
     fun progressBarToTryFillsAndSaysItsValueInWords() {
         open(CatalogPage.ProgressBars)
-        // The bar to try is the last one on the page, and starts empty.
-        val bar = compose.onAllNodes(IS_PROGRESS_BAR).onLast()
+        // The bar to try is the last bar on the page, above the circle, and starts empty.
+        val bar = compose.onAllNodes(IS_PROGRESS_BAR and !IS_TURNING).onLast()
         val zero = compose.activity.resources.getQuantityString(R.plurals.sample_percent_spoken, 0, 0)
         bar.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, zero))
 
@@ -435,6 +436,18 @@ class ComponentPagesTest {
     }
 
     @Test
+    fun sheetWithASnackbarShowsTheMessageOnTheSheet() {
+        open(CatalogPage.BottomSheets)
+        compose.onNode(hasText(text(R.string.sample_open_sheet_snackbar)) and hasClickAction()).performScrollTo().performClick()
+        compose.onNode(hasText(text(R.string.sample_show_message)) and hasClickAction()).performClick()
+
+        // In the sheet's window, over the sheet, and announced.
+        val polite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        val onTheSheet = hasAnyAncestor(hasAnyDescendant(hasContentDescription(text(DesignR.string.shk_drag_handle))))
+        compose.onNode(polite and hasAnyDescendant(hasText(text(R.string.sample_sheet_message))) and onTheSheet).assertIsDisplayed()
+    }
+
+    @Test
     fun snackbarToTryIsAnnouncedAndUndoTakesTheNoteAway() {
         open(CatalogPage.Snackbars)
         fun notes(count: Int) = compose.activity.resources.getQuantityString(R.plurals.sample_note_count, count, count)
@@ -570,6 +583,10 @@ class ComponentPagesTest {
         val IS_TEXT_FIELD = SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
         val IS_SLIDER = SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)
         val IS_PROGRESS_BAR = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+        val IS_TURNING = SemanticsMatcher.expectValue(
+            SemanticsProperties.ProgressBarRangeInfo,
+            ProgressBarRangeInfo.Indeterminate,
+        )
         val IS_GROUP = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
 
         /**

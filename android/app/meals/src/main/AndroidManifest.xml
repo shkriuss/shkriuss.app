@@ -16,7 +16,8 @@
     permission (docs/apps/meals/spec.md, "Permissions"). It must never
     declare the camera permission: Android refuses the system camera to an
     app that declares it without holding it (spec, "Taking a photo",
-    point 3).
+    point 3). The camera app writes the photo through Meals' camera
+    provider, which is not exported (below).
 
     Meals stores its data in its own database and its photos in its
     no-backup files folder. Its backup is to be the backup file of the
@@ -66,6 +67,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            The camera provider (docs/apps/meals/spec.md, "Taking a photo",
+            point 2), authority app.shkriuss.meals.camera. Not exported: only
+            the camera app that the meal form starts reaches it, through the
+            grant of the capture file's one address for that one start, which
+            Meals revokes when the camera returns. It opens nothing but the
+            capture file, only while this run of Meals waits for the camera,
+            and only for writing or for reading and writing. It answers no
+            query. MealsManifestTest checks it.
+        -->
+        <provider
+            android:name="app.shkriuss.feature.meals.CameraProvider"
+            android:authorities="${applicationId}.camera"
+            android:exported="false"
+            android:grantUriPermissions="true" />
 
         <!--
             androidx.profileinstaller adds this receiver, exported to every

@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.design.ShkProgressBar
+import app.shkriuss.core.design.ShkProgressCircle
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.design.ShkText
@@ -20,8 +21,8 @@ import app.shkriuss.core.design.ShkTonalButton
 
 /**
  * The progress bar empty, part of the way, full and past its end, then one
- * to try. The bar cannot be moved: only the buttons under "Try it" change
- * the one there.
+ * to try, and the progress circle. The bar cannot be moved: only the
+ * buttons under "Try it" change the one there.
  */
 @Composable
 fun ProgressBarsPage(modifier: Modifier = Modifier) {
@@ -37,6 +38,15 @@ fun ProgressBarsPage(modifier: Modifier = Modifier) {
                 ComponentState(R.string.state_progress_full) { WaterBar(percent = FULL) },
                 ComponentState(R.string.state_progress_past) { WaterBar(percent = PAST_THE_END) },
                 ComponentState(R.string.state_try_progress) { ProgressBarToTry() },
+            ),
+        )
+
+        ComponentHeading(stringResource(R.string.progress_circle_title), stringResource(R.string.progress_circle_use))
+        ComponentStates(
+            listOf(
+                ComponentState(R.string.state_progress_circle) {
+                    ShkProgressCircle(label = stringResource(R.string.sample_adding_photo))
+                },
             ),
         )
     }

@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Every word of Meals' screens (docs/apps/meals/spec.md, "Screens",
+    "Photos" and "When things go wrong"). Dates, times and sizes come
+    already in the phone's format, such as "Wed, 16 Dec 2026", "13:05" and
+    "160 MB", and counts in its number format, such as "50,000", so the
+    plurals take them as text and the number as the quantity.
+-->
+<resources>
+    <!-- The three destinations. -->
+    <string name="meals_today">Today</string>
+    <string name="meals_history">History</string>
+    <string name="meals_settings">Settings</string>
+
+    <!-- The four kinds: the chips of the form, and the title of a row with no name. -->
+    <string name="meals_breakfast">Breakfast</string>
+    <string name="meals_lunch">Lunch</string>
+    <string name="meals_dinner">Dinner</string>
+    <string name="meals_snack">Snack</string>
+
+    <!-- Today and a day. A row: "Khachapuri", and under it "Lunch · 13:05 · 2 photos"; with no name, "13:05 · 2 photos". -->
+    <string name="meals_line_parts">%1$s · %2$s</string>
+    <plurals name="meals_photo_count">
+        <item quantity="one">%s photo</item>
+        <item quantity="other">%s photos</item>
+    </plurals>
+    <string name="meals_add_meal">Add a meal</string>
+    <string name="meals_no_meals_today">No meals yet today.</string>
+    <string name="meals_no_meals_on_day">No meals on this day.</string>
+    <!-- When the database cannot be read. -->
+    <string name="meals_could_not_open">Could not open your meals.</string>
+
+    <!-- History. A row: "Yesterday", and under it "3 meals · 2 photos", or "1 meal". -->
+    <string name="meals_yesterday">Yesterday</string>
+    <plurals name="meals_meal_count">
+        <item quantity="one">%s meal</item>
+        <item quantity="other">%s meals</item>
+    </plurals>
+    <string name="meals_no_meals_yet">No meals yet.</string>
+    <string name="meals_no_meals_yet_body">The meals you log show here.</string>
+    <!-- Beside History from 840dp, while no day is open. -->
+    <string name="meals_choose_day">Choose a day.</string>
+
+    <!-- The meal form, a bottom sheet. -->
+    <string name="meals_new_meal">New meal</string>
+    <string name="meals_edit_meal">Edit meal</string>
+    <string name="meals_what_you_ate">What you ate</string>
+    <string name="meals_date">Date</string>
+    <string name="meals_time">Time</string>
+    <string name="meals_photos">Photos</string>
+    <string name="meals_take_photo">Take a photo</string>
+    <string name="meals_choose_photos">Choose photos</string>
+    <!-- Under the buttons, and the label of the square, while a photo is being made. -->
+    <string name="meals_adding_photo">Adding a photo</string>
+    <string name="meals_note">Note</string>
+    <string name="meals_save">Save</string>
+    <string name="meals_cancel">Cancel</string>
+    <string name="meals_delete">Delete</string>
+    <!-- The words under a field, and above the buttons. -->
+    <plurals name="meals_name_too_long">
+        <item quantity="one">A name has at most %s character.</item>
+        <item quantity="other">A name has at most %s characters.</item>
+    </plurals>
+    <plurals name="meals_note_too_long">
+        <item quantity="one">A note has at most %s character.</item>
+        <item quantity="other">A note has at most %s characters.</item>
+    </plurals>
+    <string name="meals_time_later">That time has not come yet.</string>
+    <string name="meals_not_saved">Could not save the meal. Try again.</string>
+    <string name="meals_photos_lost">Meals was stopped, so the new photos were not kept. Add them again.</string>
+    <!-- Back, a swipe down or a tap outside a changed form. -->
+    <string name="meals_discard_question">Discard your changes?</string>
+    <string name="meals_discard">Discard</string>
+    <string name="meals_keep_editing">Keep editing</string>
+
+    <!-- A photo that cannot be opened: the words under its square in the form, and in the photo view. -->
+    <string name="meals_not_on_phone">Not on this phone</string>
+    <string name="meals_keys_not_usable">Meals cannot open its photos now. Open Recovery key in Settings.</string>
+    <string name="meals_no_longer_opens">This photo can no longer be opened</string>
+    <string name="meals_damaged">This photo is damaged</string>
+
+    <!-- The photo view, and the squares of the form: "Photo 2 of 3". -->
+    <string name="meals_photo_of">Photo %1$s of %2$s</string>
+    <string name="meals_save_copy">Save a copy</string>
+    <string name="meals_opening_photo">Opening the photo</string>
+    <string name="meals_saving_copy">Saving a copy</string>
+
+    <!-- Settings. The section Photos: "310 photos, 160 MB of 2 GB", or "No photos". -->
+    <string name="meals_section_photos">Photos</string>
+    <string name="meals_photos_line">%1$s, %2$s of %3$s</string>
+    <string name="meals_no_photos">No photos</string>
+    <string name="meals_section_about">About</string>
+    <string name="meals_version">Version</string>
+
+    <!-- Sizes, in steps of 1,000, as Android shows them. -->
+    <string name="meals_size_b">%1$s B</string>
+    <string name="meals_size_kb">%1$s kB</string>
+    <string name="meals_size_mb">%1$s MB</string>
+    <string name="meals_size_gb">%1$s GB</string>
+
+    <!-- The snackbars. -->
+    <string name="meals_meal_deleted">Meal deleted</string>
+    <string name="meals_meal_added">Meal added</string>
+    <string name="meals_undo">Undo</string>
+    <plurals name="meals_meals_full">
+        <item quantity="one">Meals keeps %s meal. Delete some to add more.</item>
+        <item quantity="other">Meals keeps %s meals. Delete some to add more.</item>
+    </plurals>
+    <string name="meals_could_not_change">Could not change your meals. Try again.</string>
+    <!-- Two sentences, one after the other: "A meal holds at most 4 photos. 2 photos were not added." -->
+    <string name="meals_two_sentences">%1$s %2$s</string>
+    <plurals name="meals_meal_holds">
+        <item quantity="one">A meal holds at most %s photo.</item>
+        <item quantity="other">A meal holds at most %s photos.</item>
+    </plurals>
+    <plurals name="meals_not_added">
+        <item quantity="one">%s photo was not added.</item>
+        <item quantity="other">%s photos were not added.</item>
+    </plurals>
+    <!-- "Meals keeps 2 GB of photos. Delete some to add more." -->
+    <string name="meals_all_full">Meals keeps %1$s of photos. Delete some to add more.</string>
+    <string name="meals_too_large">This photo is too large.</string>
+    <string name="meals_cannot_decode">Meals cannot read this photo.</string>
+    <string name="meals_could_not_read">Could not read the photo. Pick it again.</string>
+    <string name="meals_could_not_add">Could not add the photo. The phone may be full.</string>
+    <string name="meals_camera_not_started">Could not start the camera. The phone may be full.</string>
+    <string name="meals_no_camera_app">No camera app can take a photo. Choose a photo instead.</string>
+    <string name="meals_copy_saved">Copy saved</string>
+    <string name="meals_copy_damaged">This photo is damaged. No copy was saved.</string>
+    <string name="meals_copy_damaged_part">This photo is damaged. Part of it may be in the place you chose. Delete it there.</string>
+    <string name="meals_copy_failed">Could not save the copy.</string>
+    <string name="meals_copy_failed_part">Could not save the copy. Part of it may be in the place you chose. Delete it there.</string>
+
+    <!-- What TalkBack reads. A meal row: "Khachapuri, lunch at 13:05, 2 photos", or "Lunch at 13:05". -->
+    <string name="meals_spoken_parts">%1$s, %2$s</string>
+    <string name="meals_spoken_at">%1$s at %2$s</string>
+    <string name="meals_breakfast_spoken">breakfast</string>
+    <string name="meals_lunch_spoken">lunch</string>
+    <string name="meals_dinner_spoken">dinner</string>
+    <string name="meals_snack_spoken">snack</string>
+    <!-- The action TalkBack offers on a meal row, and on a photo of the form. -->
+    <string name="meals_edit">Edit</string>
+    <string name="meals_open">Open</string>
+    <!-- The button at the corner of a photo of the form: "Remove photo 1". -->
+    <string name="meals_remove_photo">Remove photo %1$s</string>
+    <!-- A field of the form: "Date, Wed, 16 Dec 2026". -->
+    <string name="meals_field_spoken">%1$s, %2$s</string>
+    <!-- The photo view offers these TalkBack actions. -->
+    <string name="meals_zoom_in">Zoom in</string>
+    <string name="meals_zoom_out">Zoom out</string>
+</resources>

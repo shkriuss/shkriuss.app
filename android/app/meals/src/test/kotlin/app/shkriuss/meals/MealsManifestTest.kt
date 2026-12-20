@@ -17,8 +17,9 @@ import org.w3c.dom.Element
  * own screen, the two parts of the handover between apps (ADR 0041) and
  * the courier provider of core/sync-client
  * (docs/architecture/sync-protocol.md, "No permission of our own"). Those
- * three have no permission: each checks its caller itself. The receiver of
- * the profile installer is removed, as in Water.
+ * three have no permission: each checks its caller itself. The camera
+ * provider is not exported, and grants only the one address the form
+ * grants. The receiver of the profile installer is removed, as in Water.
  *
  * The APK rules check fails an APK with any permission that is not on
  * Meals' allow list too. This test also checks which parts are exported,
@@ -111,6 +112,20 @@ class MealsManifestTest(private val variant: String) {
     }
 
     @Test
+    fun theCameraProviderIsNotExportedAndGrantsOnlyWhatTheFormGrants() {
+        // The camera app reaches it only through the grant of the capture file for one start (docs/apps/meals/spec.md,
+        // "Taking a photo", point 2). It needs no permission of its own, and no path rule widens the grant.
+        val provider = elements("provider").single { it.android("name") == CAMERA_PROVIDER }
+        assertEquals("$applicationId.camera", provider.android("authorities"))
+        assertEquals("false", provider.android("exported"))
+        assertEquals("true", provider.android("grantUriPermissions"))
+        listOf("permission", "readPermission", "writePermission").forEach { assertEquals(it, "", provider.android(it)) }
+        assertEquals(0, provider.getElementsByTagName("grant-uri-permission").length)
+        assertEquals(0, provider.getElementsByTagName("path-permission").length)
+        assertEquals(0, provider.getElementsByTagName("intent-filter").length)
+    }
+
+    @Test
     fun mealsSeesTheAppsWithAHandoverScreenAndTheSyncAppsCourier() {
         val actions = elements("queries").flatMap { queries ->
             queries.getElementsByTagName("action").let { nodes -> List(nodes.length) { (nodes.item(it) as Element).android("name") } }
@@ -142,6 +157,8 @@ class MealsManifestTest(private val variant: String) {
         const val STATUS_PROVIDER = "app.shkriuss.core.security.KeeperStatusProvider"
 
         const val COURIER_PROVIDER = "app.shkriuss.core.sync.CourierProvider"
+
+        const val CAMERA_PROVIDER = "app.shkriuss.feature.meals.CameraProvider"
 
         /** The eight screens of core/security, written out here, so that a ninth fails this test first. */
         val SECURITY_SCREENS = listOf(
