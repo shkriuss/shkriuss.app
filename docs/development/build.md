@@ -1504,7 +1504,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 16 test classes with 272 tests: the schema,
+- `feature/meals` has 16 test classes with 273 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1527,7 +1527,8 @@ second build must write the same mapping file, or the release stops. See
   ViewModels, also the 2 GB count of the form, a photo still being made
   for a form that closed, the form when its ViewModel goes, the wait for
   the camera, a copy saved by the photo's ID after the photo view
-  went, and a closed form that leaves nothing in the saved state
+  went, a closed form that leaves nothing in the saved state, and an
+  open form that reads its photos again once a stream moved in
   (`ViewModelsTest`); how far a zoomed photo can be dragged
   (`PanLimitsTest`); what Meals starts of Android's camera, photo
   picker and "create document" screen, and which answers it takes
@@ -1623,7 +1624,8 @@ second build must write the same mapping file, or the release stops. See
     and Back, **Take a photo** through the camera provider, **Choose
     photos** for the free places, a photo removed, the photo view and
     **Save a copy**, a photo whose damage only its read finds, which
-    then says so in the form and loses **Save a copy**, Settings, and
+    then says so in the form and loses **Save a copy**, a photo whose
+    stream moves in while its form is open, Settings, and
     the switch of sync, the pokes after Meals' writes and **Open
     Sync**.
   - `MealsScreenshotTest`: every screen, sheet, dialog and menu in the

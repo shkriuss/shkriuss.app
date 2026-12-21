@@ -250,12 +250,18 @@ class MealFormViewModel(
 
     /**
      * The state of each shown photo, read only while the keys may be used,
-     * and again each time they may. Null if the database could not be read
-     * for it: the form says so, and the next read, such as after
-     * [checkPhotosAgain], can put it right.
+     * and again each time they may, and after each stream that sync or a
+     * restore moved in. Null if the database could not be read for it: the
+     * form says so, and the next read, such as after [checkPhotosAgain],
+     * can put it right.
      */
     private val states: Flow<Map<String, PhotoState>?> =
-        combine(shownPhotos.map { list -> list.orEmpty().map { it.id to it.size } }.distinctUntilChanged(), fileKeysUsable, checkAgain) { photos, usable, _ ->
+        combine(
+            shownPhotos.map { list -> list.orEmpty().map { it.id to it.size } }.distinctUntilChanged(),
+            fileKeysUsable,
+            checkAgain,
+            reader.streamsMovedIn,
+        ) { photos, usable, _, _ ->
             photos.takeIf { usable }
         }.mapLatest { photos ->
             try {

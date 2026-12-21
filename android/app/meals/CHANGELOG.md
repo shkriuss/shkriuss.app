@@ -81,7 +81,8 @@ Not released yet.
   with its own key. A deleted meal goes only once its **Undo** has
   ended and it is wiped, so the deletion holds no name, note or photo.
   A photo whose meal has not come shows nowhere and is not fetched,
-  and photos are fetched only within the 2 GB. While sync is on, each
+  and photos are fetched only within the 2 GB. A photo that comes
+  shows at once, also in an open meal. While sync is on, each
   write of Meals, a wipe, a restore and the end of the move of the
   photo keys ask the Sync app to run. The line under the switch says
   where sync stands, also "Files wait for Wi-Fi.", and **Open Sync**

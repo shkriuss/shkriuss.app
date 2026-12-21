@@ -226,7 +226,9 @@ class MealsSyncContentTest {
         assertEquals("the day shows what came at once", id, day.meal.id)
         assertEquals(listOf(photo.record.id), day.photos.map { it.id })
 
+        val movedIn = tablet.meals.services.reader.streamsMovedIn.value
         assertEquals(StreamFinish.STORED, tablet.fetchStream(photo.record.id, phone))
+        assertEquals("an open form and the rows read the photo again", movedIn + 1, tablet.meals.services.reader.streamsMovedIn.value)
         assertEquals(PhotoState.READY, tablet.meals.stateOf(photo))
         assertArrayEquals(phone.meals.read(photo), tablet.meals.read(photo))
         assertEquals(listOf(photo.record.id), tablet.meals.photosOf(id).map { it.record.id })

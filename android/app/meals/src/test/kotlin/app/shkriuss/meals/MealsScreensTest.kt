@@ -320,6 +320,29 @@ class MealsScreensTest {
         )
     }
 
+    @Test
+    fun aPhotoWhoseStreamMovesInWhileItsFormIsOpenShowsAtOnce() {
+        val photo = newPhoto()
+        seed { newMeal("Khachapuri", photos = listOf(photo)) }
+        // The record came through sync, its stream not yet.
+        val services = testApp.test.services
+        val stream = services.repository.store.stream(photo.id)
+        val bytes = stream.readBytes()
+        assertTrue(stream.delete())
+        start(ready = "Khachapuri")
+        compose.tap(rowMatcher("Khachapuri, "))
+        val name = words(R.string.meals_photo_of, "1", "1")
+        compose.waitFor(readsAs("$name, ${words(R.string.meals_not_on_phone)}"))
+
+        // Sync moves the stream in, as the end of its fetch does.
+        stream.writeBytes(bytes)
+        services.reader.streamMovedIn(photo.id)
+
+        compose.waitFor(readsAs(name))
+        compose.tap(readsAs(name))
+        compose.waitFor(hasContentDescription(name) and hasZoomActions)
+    }
+
     // Settings.
 
     @Test
