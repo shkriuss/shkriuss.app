@@ -13,7 +13,9 @@ import app.shkriuss.core.sync.ExportRequest
 import app.shkriuss.core.sync.ExportResult
 import app.shkriuss.core.sync.ImportResult
 import app.shkriuss.core.sync.StreamFinish
+import app.shkriuss.core.sync.SyncClient
 import app.shkriuss.core.sync.SyncId
+import app.shkriuss.core.sync.SyncKeys
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.PhotoEntity
@@ -729,6 +731,37 @@ class MealsSyncContentTest {
         }
         assertFalse("each stopped fetch counts its whole photo: no room for a third", room.wantsStream(c.record.id))
         assertTrue("a fetch goes on: it is not counted twice", room.wantsStream(a.record.id))
+    }
+
+    @Test
+    fun photosListedTogetherAreCheckedAgainOneByOneAsTheSyncAppWritesThemSoTheListCannotPassTheRoom() = runBlocking<Unit> {
+        val tablet = syncingPhone()
+        val bytes = jpeg()
+        val id = tablet.meals.meal("Khachapuri", bytes, bytes, bytes)
+        val (a, b, c) = tablet.meals.photosOf(id)
+        tablet.sendStreams(a.record.id, b.record.id, c.record.id)
+        val phone = syncingPhone()
+        phone.take(tablet.batch())
+        val fetchFolder = phone.meals.services.fetchFolder
+        val room = MealsSyncContent(
+            phone.meals.database, phone.repository, phone.meals.clock, TestIdSource(), { false }, {},
+            mostStreamBytes = a.size * 5 / 2, fetchFolder = fetchFolder,
+        )
+        // The phone's engine, with room for two of the three photos.
+        val client = SyncClient(phone.meals.database, room, SyncKeys.ofSealer(phone.meals.keys.crypto.records), phone.meals.clock, fetchFolder)
+
+        // Nothing is here yet, so each photo fits alone, and one list names all three, as from a server that hands out more than fits.
+        assertTrue(listOf(a, b, c).all { room.wantsStream(it.record.id) })
+        client.streams(phone.call, ByteArrayOutputStream())
+        // The Sync app fetches the listed streams one after another.
+        for (photo in listOf(a, b)) {
+            checkNotNull(client.writeStream(phone.call, photo.record.id, 0)).use { it.write(tablet.meals.store.stream(photo.record.id).readBytes()) }
+            assertEquals(StreamFinish.STORED, client.finishStream(phone.call, photo.record.id))
+        }
+
+        assertNull("the third is checked again before its first byte: no room", client.writeStream(phone.call, c.record.id, 0))
+        assertFalse("nothing of it is written", fetchFolder.resolve(c.record.id).exists())
+        assertFalse(phone.meals.store.has(c.record.id))
     }
 
     @Test

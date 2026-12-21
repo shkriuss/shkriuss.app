@@ -1504,7 +1504,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 16 test classes with 273 tests: the schema,
+- `feature/meals` has 16 test classes with 274 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1580,7 +1580,9 @@ second build must write the same mapping file, or the release stops. See
     fetched stream moves in only for a photo that is not deleted, and
     makes a photo that a read found damaged ready again. Streams are
     fetched only within the 2 GB, counted with the fetches that
-    stopped and the new photos of an open form, and the start drops the bytes of a fetch of a deleted
+    stopped and the new photos of an open form, and checked again
+    before each fetch's first byte, so that a list of many cannot pass
+    it, and the start drops the bytes of a fetch of a deleted
     photo. Photo records wait while the move of the file keys is
     pending. Every write of Meals' own pokes the Sync app, and what
     sync takes does not. The changes of both tables come lowest change
