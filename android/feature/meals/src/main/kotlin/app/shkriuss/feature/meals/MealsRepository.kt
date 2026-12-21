@@ -25,6 +25,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -185,15 +186,22 @@ class MealsRepository(
      * and it all starts again every [READ_AGAIN_MILLIS] until a read works,
      * so "Could not open your meals." goes by itself.
      *
-     * One read comes before Room starts to watch the tables, and its answer
-     * is not used. Room starts to watch a table only once: if that fails,
-     * it takes the table for watched from then on, and no write would show
-     * on a screen until Android stops Meals. So a database that cannot be
-     * read must not get that far.
+     * Room starts to watch a table only once: if that fails, it takes the
+     * table for watched from then on, and no write shows on a screen until
+     * Android stops Meals. So one read, whose answer is not used, comes
+     * before that start: a database that cannot be read does not get that
+     * far. If the start fails all the same, its failure is the last answer:
+     * a new try would show the records of now as current, and miss every
+     * later write.
      */
     private fun <T> reads(vararg tables: String, read: suspend () -> T): Flow<Result<T>> = flow {
         read()
-        emitAll(database.invalidationTracker.createFlow(*tables).map { Result.success(read()) })
+        emitAll(
+            database.invalidationTracker.createFlow(*tables)
+                .map<Set<String>, SQLException?> { null }
+                .catch { cannotWatch -> if (cannotWatch is SQLException) emit(cannotWatch) else throw cannotWatch }
+                .map { cannotWatch -> if (cannotWatch == null) Result.success(read()) else Result.failure(cannotWatch) },
+        )
     }.retryWhen { failed, _ ->
         if (failed !is SQLException) return@retryWhen false
         emit(Result.failure(failed))

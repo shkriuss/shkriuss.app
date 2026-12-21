@@ -343,6 +343,24 @@ class ViewModelsTest {
         form.state.await { it.form == null }
     }
 
+    /**
+     * Room does not start to watch a table a second time, so a screen that
+     * read again would show the meals of now and miss each later change.
+     */
+    @Test
+    fun aDatabaseThatCanBeReadButNotWatchedKeepsItsWordsInsteadOfOldMeals() {
+        phone.meal("Soup")
+        phone.database.keepRoomFromWatching()
+        val day = dayModel()
+        assertTrue(day.state.await { it.loaded }.failed)
+
+        phone.database.letRoomWatch()
+        phone.meal("Tea")
+
+        // Longer than the pause after which a read that failed is tried again.
+        stays(3_000) { day.state.value.failed }
+    }
+
     // The meal form.
 
     @Test
@@ -977,6 +995,7 @@ class ViewModelsTest {
     fun aMealThatCannotBeReadSaysSoAndADeleteOnceItCanStillClosesTheForm() {
         val soup = phone.meal("Soup")
         val model = openEdit(soup)
+        phone.database.awaitWatched("meal")
         // The next read of the meal fails: its table is away when a write of it is seen.
         runBlocking {
             phone.database.useWriterConnection {

@@ -251,6 +251,32 @@ internal fun MealsDatabase.acceptReadsOfShown(table: String) = runBlocking {
     useWriterConnection { connection -> connection.executeSQL("ALTER TABLE $table RENAME COLUMN gone TO deletedAt") }
 }
 
+/**
+ * Makes Room fail to start to watch any table until [letRoomWatch], while
+ * every table can be read: the table in which Room notes the writes has
+ * another name.
+ */
+internal fun MealsDatabase.keepRoomFromWatching() = runBlocking {
+    useWriterConnection { connection -> connection.executeSQL("ALTER TABLE room_table_modification_log RENAME TO room_log_away") }
+}
+
+/** Ends [keepRoomFromWatching]. */
+internal fun MealsDatabase.letRoomWatch() = runBlocking {
+    useWriterConnection { connection -> connection.executeSQL("ALTER TABLE room_log_away RENAME TO room_table_modification_log") }
+}
+
+/** Waits until Room watches [table] for writes: its triggers are there. What makes a later read fail must not make this start fail. */
+internal fun MealsDatabase.awaitWatched(table: String) = eventually {
+    runBlocking {
+        useWriterConnection { connection ->
+            connection.usePrepared("SELECT COUNT(*) FROM sqlite_temp_master WHERE type = 'trigger' AND tbl_name = '$table'") {
+                it.step()
+                it.getLong(0) > 0
+            }
+        }
+    }
+}
+
 /** Waits up to ten seconds for a state that [condition] accepts, and returns it. */
 internal fun <T> StateFlow<T>.await(condition: (T) -> Boolean): T = runBlocking {
     withTimeout(10_000) { first(condition) }
@@ -265,9 +291,9 @@ internal fun eventually(condition: () -> Boolean) {
     }
 }
 
-/** Checks for a second that [condition] stays true: for what must not happen. */
-internal fun stays(condition: () -> Boolean) {
-    val end = System.currentTimeMillis() + 1_000
+/** Checks for a second, or [millis], that [condition] stays true: for what must not happen. */
+internal fun stays(millis: Long = 1_000, condition: () -> Boolean) {
+    val end = System.currentTimeMillis() + millis
     while (System.currentTimeMillis() < end) {
         check(condition()) { "Changed while it had to stay as it was" }
         Thread.sleep(5)
