@@ -9,7 +9,6 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
-import kotlinx.coroutines.flow.Flow
 
 /**
  * One list that the user made: a name (table `task_list` in
@@ -48,10 +47,6 @@ interface TaskListDao : RecordDao<TaskListEntity> {
     override suspend fun changedSince(afterChangeNumber: Long, limit: Int): List<TaskListEntity>
 
     /** The lists that are not deleted. The screens put them in their order. */
-    @Query("SELECT * FROM task_list WHERE deletedAt IS NULL")
-    fun observeLive(): Flow<List<TaskListEntity>>
-
-    /** The lists that are not deleted, once. */
     @Query("SELECT * FROM task_list WHERE deletedAt IS NULL")
     suspend fun live(): List<TaskListEntity>
 

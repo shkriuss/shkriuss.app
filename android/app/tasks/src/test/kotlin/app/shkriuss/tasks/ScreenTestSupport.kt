@@ -66,10 +66,10 @@ suspend fun TasksRepository.addTask(title: String, due: Due? = null, listId: Str
 suspend fun TasksRepository.addAList(name: String): TaskList = checkNotNull(addList(name))
 
 /** The tasks that are not deleted, as the database holds them now. */
-fun storedTasks(): List<Task> = runBlocking { testApp.test.services.repository.tasks().first() }
+fun storedTasks(): List<Task> = runBlocking { testApp.test.services.repository.tasks().first().getOrThrow() }
 
 /** The lists that are not deleted, as the database holds them now. */
-fun storedLists(): List<TaskList> = runBlocking { testApp.test.services.repository.lists().first() }
+fun storedLists(): List<TaskList> = runBlocking { testApp.test.services.repository.lists().first().getOrThrow() }
 
 /** The phone's "Use 24-hour format", as in the spec's examples: "09:00". */
 fun use24HourClock() {

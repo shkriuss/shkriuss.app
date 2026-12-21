@@ -256,23 +256,41 @@ class TasksRepository(
     private val listWriter = RecordWriter(database, lists, clock, ids)
     private val taskWriter = RecordWriter(database, tasks, clock, ids)
 
-    /** The lists that are not deleted, in no order. */
-    fun lists(): Flow<List<TaskList>> = lists.observeLive().map { rows -> rows.map(::taskListOf) }
+    /** The lists that are not deleted, in no order, and again after each write ([reads]). */
+    fun lists(): Flow<Result<List<TaskList>>> = reads { lists.live().map(::taskListOf) }
 
-    /** The tasks that are not deleted, in no order. */
-    fun tasks(): Flow<List<Task>> = tasks.observeLive().map { rows -> rows.map(::taskOf) }
+    /** The tasks that are not deleted, in no order, and again after each write ([reads]). */
+    fun tasks(): Flow<Result<List<Task>>> = reads { liveTasks() }
 
     /**
-     * The tasks and the lists that are not deleted, read again after each
-     * write of either, both in one read transaction. A write of both, such
-     * as **Delete list**, a restore or what sync brings, is seen whole: a
-     * screen never shows a task of a list that the same write deleted,
-     * as if it were in Inbox, for a moment.
+     * The tasks and the lists that are not deleted, both in one read
+     * transaction, and again after each write ([reads]). A write of both,
+     * such as **Delete list**, a restore or what sync brings, is seen
+     * whole: a screen never shows a task of a list that the same write
+     * deleted, as if it were in Inbox, for a moment.
      */
-    fun tasksAndLists(): Flow<TasksAndLists> =
-        database.invalidationTracker.createFlow(TaskEntity.TABLE, TaskListEntity.TABLE).map {
-            database.withReadTransaction { TasksAndLists(tasks.live().map(::taskOf), lists.live().map(::taskListOf)) }
-        }
+    fun tasksAndLists(): Flow<Result<TasksAndLists>> = reads {
+        database.withReadTransaction { TasksAndLists(tasks.live().map(::taskOf), lists.live().map(::taskListOf)) }
+    }
+
+    /**
+     * What [read] gives, read again after each write of a task or a list.
+     * A read that fails gives its failure, and the flow goes on: the next
+     * write reads again. It follows both tables, also when [read] needs
+     * only one, so that after a failure any write of Tasks reads again.
+     * While a table cannot be read at all, the reads start again without
+     * a write ([startedAgain]).
+     */
+    private fun <T> reads(read: suspend () -> T): Flow<Result<T>> =
+        database.invalidationTracker.createFlow(TaskEntity.TABLE, TaskListEntity.TABLE)
+            .map {
+                try {
+                    Result.success(read())
+                } catch (failed: SQLException) {
+                    Result.failure(failed)
+                }
+            }
+            .startedAgain { tasks.tryTables() }
 
     /** The phone-only entries, by task `id`, as written. They change after every write, and when an alarm or a button changes them. */
     val entries: StateFlow<Map<String, TaskEntry>> = book.entries

@@ -111,14 +111,29 @@ class ListViewModel(
     /** The `id` of each list in this screen's last read of the lists. Read and written only by [closeIfGone]. */
     private var lastRead: Set<String> = emptySet()
 
-    /** What the screen shows. */
+    /**
+     * What the screen shows. While the database cannot be read, the list
+     * stays open with its question and its snackbar: Back, **Cancel** and
+     * Undo still work.
+     */
     val state: StateFlow<ListScreen> = combine(
-        // Before each read reaches the state, a deleted open list closes ([closeIfGone]).
-        repository.tasksAndLists().onEach { closeIfGone(it.lists) },
+        // Before each read reaches the state, a deleted open list closes ([closeIfGone]). A read that fails closes nothing.
+        repository.tasksAndLists().onEach { read -> read.onSuccess { closeIfGone(it.lists) } },
         now.reading,
         openId,
         combine(question, snackbar, ::Pair),
-    ) { (tasks, lists), reading, listId, (openQuestion, shownSnackbar) ->
+    ) { read, reading, listId, (openQuestion, shownSnackbar) ->
+        val (tasks, lists) = read.getOrElse {
+            return@combine ListScreen(
+                loaded = true,
+                failed = true,
+                today = reading.today,
+                zone = reading.zone,
+                listId = listId,
+                question = openQuestion,
+                snackbar = shownSnackbar,
+            )
+        }
         val list = lists.firstOrNull { it.id == listId }
         // A list that is deleted closes: here, by Delete list, or by a restore.
         val shownId = listId?.takeIf { it == INBOX || list != null }
@@ -134,8 +149,7 @@ class ListViewModel(
             question = openQuestion?.takeIf { shownId != null },
             snackbar = shownSnackbar,
         )
-    }.onReadFailure { now.reading.value.let { ListScreen(loaded = true, failed = true, today = it.today, zone = it.zone, listId = openId.value) } }
-        .stateIn(viewModelScope + work, SharingStarted.Eagerly, now.reading.value.let { ListScreen(loaded = false, today = it.today, zone = it.zone) })
+    }.stateIn(viewModelScope + work, SharingStarted.Eagerly, now.reading.value.let { ListScreen(loaded = false, today = it.today, zone = it.zone) })
 
     /** A tap on a row of Lists: the list [listId], or Inbox for [INBOX]. */
     fun open(listId: String) {

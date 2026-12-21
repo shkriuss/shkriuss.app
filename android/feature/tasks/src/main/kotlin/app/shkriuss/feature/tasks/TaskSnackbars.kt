@@ -4,9 +4,7 @@ import android.database.SQLException
 import java.time.LocalDate
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 
 /** The snackbars of Tasks (docs/apps/tasks/spec.md, "Screens" and "A write fails"). */
@@ -116,18 +114,6 @@ internal class RowActions(
 }
 
 /**
- * A screen's state that becomes [failed] when the database cannot be read
- * (docs/apps/tasks/spec.md, "A write fails": `ShkErrorState`, "Could not
- * open your tasks."). Any other error goes on.
- */
-internal fun <T> Flow<T>.onReadFailure(failed: () -> T): Flow<T> = catch { error ->
-    if (error is SQLException) emit(failed()) else throw error
-}
-
-/** This flow without the error of a database read: it ends there. The screen's state shows the failure ([onReadFailure]). */
-internal fun <T> Flow<T>.ignoreReadFailure(): Flow<T> = catch { error -> if (error !is SQLException) throw error }
-
-/**
  * True if [find] finds no record: there is none, or it is deleted. False
  * also when the database cannot be read: then nothing closes, and the
  * screen's state shows the failure.
@@ -136,9 +122,4 @@ internal suspend fun isGone(find: suspend () -> Any?): Boolean = try {
     find() == null
 } catch (_: SQLException) {
     false
-}
-
-/** This flow, with null in place of the error of a database read, for a state that goes on after it. Any other error goes on. */
-internal fun <T : Any> Flow<T>.orNullOnReadFailure(): Flow<T?> = catch<T?> { error ->
-    if (error is SQLException) emit(null) else throw error
 }

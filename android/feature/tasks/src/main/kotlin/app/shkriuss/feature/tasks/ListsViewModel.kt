@@ -40,10 +40,10 @@ class ListsViewModel(
     locale: () -> Locale = Locale::getDefault,
 ) : ViewModel() {
     /** What the screen shows. */
-    val state: StateFlow<ListsScreen> = combine(repository.tasksAndLists(), now.reading) { (tasks, lists), _ ->
+    val state: StateFlow<ListsScreen> = combine(repository.tasksAndLists(), now.reading) { read, _ ->
+        val (tasks, lists) = read.getOrElse { return@combine ListsScreen(loaded = true, failed = true) }
         ListsScreen(loaded = true, rows = TaskOrder.lists(tasks, lists, locale()))
-    }.onReadFailure { ListsScreen(loaded = true, failed = true) }
-        .stateIn(viewModelScope + work, SharingStarted.Eagerly, ListsScreen(loaded = false))
+    }.stateIn(viewModelScope + work, SharingStarted.Eagerly, ListsScreen(loaded = false))
 }
 
 /** Why the name dialog does not save: the words under its field. */

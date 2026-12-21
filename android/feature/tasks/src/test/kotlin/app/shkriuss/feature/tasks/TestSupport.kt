@@ -2,8 +2,11 @@ package app.shkriuss.feature.tasks
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.room3.withWriteTransaction
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.testing.TestClock
@@ -15,6 +18,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -128,6 +132,51 @@ internal fun TasksDatabase.refuseReadsOf(table: String) = runBlocking {
 }
 
 /**
+ * Makes every read of the shown rows of [table] fail until
+ * [acceptReadsOfShown], as when the database cannot be read for a moment:
+ * the column `deletedAt` has another name. The table stays, so Room can
+ * still watch it for writes.
+ */
+internal fun TasksDatabase.refuseReadsOfShown(table: String) = rename("$table RENAME COLUMN deletedAt TO gone")
+
+/** Ends [refuseReadsOfShown]. No read starts by it: the next write starts one. */
+internal fun TasksDatabase.acceptReadsOfShown(table: String) = rename("$table RENAME COLUMN gone TO deletedAt")
+
+/** Runs `ALTER TABLE` with [change], a new name for a table or a column. No read starts by it. */
+internal fun TasksDatabase.rename(change: String) = runBlocking {
+    useWriterConnection { connection -> connection.executeSQL("ALTER TABLE $change") }
+}
+
+/**
+ * Runs [start] while Room can read every table but cannot begin to watch
+ * one: its own table of what was written has another name meanwhile.
+ */
+internal fun <T> TasksDatabase.whileRoomCannotStartToWatch(start: () -> T): T {
+    rename("room_table_modification_log RENAME TO room_log_away")
+    return start().also { rename("room_log_away RENAME TO room_table_modification_log") }
+}
+
+/**
+ * The ViewModels of one test. [end] stops them before their database
+ * closes. The app never closes its database, but here a screen that cannot
+ * read would go on trying in a closed one, while later tests run.
+ */
+internal class StartedModels {
+    private val models = mutableListOf<ViewModel>()
+
+    /** [model], to stop at [end]. */
+    fun <T : ViewModel> started(model: T): T = model.also { models += it }
+
+    /** Stops what every model started here does. */
+    fun end() = models.forEach { it.viewModelScope.cancel() }
+}
+
+/** A write to [table] that leaves its rows as they are: what follows the table reads again. The table holds a row at least. */
+internal fun TasksDatabase.writeTo(table: String) = runBlocking {
+    withWriteTransaction { executeSQL("UPDATE $table SET id = id") }
+}
+
+/**
  * Marks the list [listId] as deleted and leaves its tasks as they are, as
  * a restore that brings a newer deleted list does: its tasks are then in
  * a list that is gone, and show in Inbox (spec, "Data", point 2).
@@ -141,9 +190,9 @@ internal fun <T> StateFlow<T>.await(condition: (T) -> Boolean): T = runBlocking 
     withTimeout(5_000) { first(condition) }
 }
 
-/** Checks for a second that [condition] stays true: for what must not happen, such as a lookup that runs on another thread. */
-internal fun stays(condition: () -> Boolean) {
-    val end = System.currentTimeMillis() + 1_000
+/** Checks for a second, or for [millis], that [condition] stays true: for what must not happen, such as a lookup that runs on another thread. */
+internal fun stays(millis: Long = 1_000, condition: () -> Boolean) {
+    val end = System.currentTimeMillis() + millis
     while (System.currentTimeMillis() < end) {
         check(condition()) { "Changed while it had to stay as it was" }
         Thread.sleep(5)

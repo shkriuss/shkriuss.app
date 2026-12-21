@@ -24,6 +24,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -59,24 +60,27 @@ class ViewModelsTest {
     /** The one clock of the screens, as `TasksServices` builds it, with a wait that the test ends. */
     private val now = TasksNow(time, sourceScope) { waitEnds.receive() }
 
+    private val models = StartedModels()
+
     @After
     fun closeTheDatabase() {
+        models.end()
         sourceScope.cancel()
         database.close()
     }
 
-    private fun today() = TodayViewModel(repository, time, now, Dispatchers.Unconfined)
+    private fun today() = models.started(TodayViewModel(repository, time, now, Dispatchers.Unconfined))
 
     /** The phone's language, for the order of the lists. */
     private var language: Locale = Locale.ENGLISH
 
-    private fun lists() = ListsViewModel(repository, now, Dispatchers.Unconfined) { language }
+    private fun lists() = models.started(ListsViewModel(repository, now, Dispatchers.Unconfined) { language })
 
-    private fun names() = ListNameViewModel(repository, Dispatchers.Unconfined)
+    private fun names() = models.started(ListNameViewModel(repository, Dispatchers.Unconfined))
 
-    private fun list() = ListViewModel(repository, time, now, Dispatchers.Unconfined)
+    private fun list() = models.started(ListViewModel(repository, time, now, Dispatchers.Unconfined))
 
-    private fun form(work: CoroutineContext = Dispatchers.Unconfined) = TaskFormViewModel(repository, time, now, work) { saved += it }
+    private fun form(work: CoroutineContext = Dispatchers.Unconfined) = models.started(TaskFormViewModel(repository, time, now, work) { saved += it })
 
     private fun add(title: String, due: Due? = null, listId: String = INBOX): Task =
         runBlocking { checkNotNull(repository.addTask(NewTask(title, listId, due))) }
@@ -87,7 +91,7 @@ class ViewModelsTest {
 
     /** Waits until the tasks that are not deleted are as [condition] says. A write starts and returns at once, so a test waits for it. */
     private fun tasksBecome(condition: (List<Task>) -> Boolean): List<Task> = runBlocking {
-        withTimeout(5_000) { repository.tasks().first(condition) }
+        withTimeout(5_000) { repository.tasks().map { it.getOrThrow() }.first(condition) }
     }
 
     /** Moves the clock to [local] and lets the clock of the screens read it, as at a whole minute. */
@@ -305,7 +309,7 @@ class ViewModelsTest {
         model.save()
 
         model.state.await { it == null }
-        assertEquals(listOf("Home"), runBlocking { repository.lists().first() }.map { it.name })
+        assertEquals(listOf("Home"), runBlocking { repository.lists().first().getOrThrow() }.map { it.name })
     }
 
     @Test
@@ -559,7 +563,7 @@ class ViewModelsTest {
         model.state.await { it.listId == null }
         // Undo on another screen brings the list back: this screen stays on Lists, with no question.
         runBlocking { repository.undo(undo) }
-        runBlocking { withTimeout(5_000) { repository.lists().first { it.isNotEmpty() } } }
+        runBlocking { withTimeout(5_000) { repository.lists().first { it.getOrThrow().isNotEmpty() } } }
 
         // The screen's own read of the lists comes a moment later. For a second, it must stay closed.
         val until = System.nanoTime() + 1_000_000_000L
@@ -688,7 +692,7 @@ class ViewModelsTest {
         assertTrue(checked.daysError)
         model.onTitleChange("x".repeat(201))
         model.openForm { it.titleError == TextProblem.TOO_LONG }
-        assertEquals(emptyList<Task>(), runBlocking { repository.tasks().first() })
+        assertEquals(emptyList<Task>(), runBlocking { repository.tasks().first().getOrThrow() })
     }
 
     @Test

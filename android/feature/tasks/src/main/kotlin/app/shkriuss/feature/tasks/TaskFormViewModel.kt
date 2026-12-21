@@ -245,11 +245,11 @@ class TaskFormViewModel(
      * language order at each reading of [now], as on Lists.
      */
     val state: StateFlow<FormScreen> =
-        combine(form, repository.lists().orNullOnReadFailure(), now.reading, snackbar, opened) { open, read, reading, shown, opening ->
-            val lists = read.orEmpty()
+        combine(form, repository.lists(), now.reading, snackbar, opened) { open, read, reading, shown, opening ->
+            val lists = read.getOrDefault(emptyList())
             FormScreen(
                 form = open,
-                failed = read == null,
+                failed = read.isFailure,
                 list = open?.let { lists.firstOrNull { list -> list.id == it.listId } },
                 lists = TaskOrder.byName(lists),
                 dates = open?.let(FormRules::datesOf).orEmpty(),
@@ -262,10 +262,9 @@ class TaskFormViewModel(
     init {
         // A task deleted anywhere closes a form open on it: a Save there could write nothing. The list can be a moment
         // behind the database, so a task missing from it is looked up once more before its form closes. A read that
-        // fails closes nothing: [state] shows it.
+        // fails closes nothing, and the next one that works looks again.
         viewModelScope.launch(work) {
-            combine(form, repository.tasks()) { open, live -> open?.taskId?.takeIf { id -> live.none { it.id == id } } }
-                .ignoreReadFailure()
+            combine(form, repository.tasks().ignoreReadFailure()) { open, live -> open?.taskId?.takeIf { id -> live.none { it.id == id } } }
                 .collect { missing -> if (missing != null && isGone { repository.findTask(missing) }) closeIfDeleted(missing) }
         }
     }
