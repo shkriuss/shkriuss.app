@@ -6,7 +6,10 @@ import androidx.room3.useWriterConnection
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
 import app.shkriuss.core.backup.BackupSummary
+import app.shkriuss.core.backup.CheckedBackup
+import app.shkriuss.core.backup.CheckedFile
 import app.shkriuss.core.backup.ExportResult
+import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.isDeleted
@@ -15,6 +18,7 @@ import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.RandomAccessFile
 import java.time.LocalDateTime
@@ -505,6 +509,72 @@ class NotesBackupContentTest {
         val removed = files.getValue(photo.record.id)
         assertTrue("the newer removal stays", removed.record.isDeleted && NoteRules.isWiped(removed))
         assertFalse("its stream does not come back", second.store.has(photo.record.id))
+    }
+
+    @Test
+    fun aFileThatAReadFoundDamagedIsReadyOnceARestoreBringsItsWholeStream() {
+        val phone = phone().also { it.giveKeys() }
+        val trip = phone.note("Trip")
+        val map = phone.add(trip, picked("map.pdf", 5_000)).single()
+        val bytes = phone.read(map)
+        backUp(phone)
+        RandomAccessFile(phone.store.stream(map.record.id), "rw").use { it.setLength(it.length() - 1) }
+        // A read meets the damage, and the reader remembers it while Notes runs.
+        assertTrue(runCatching { phone.read(map) }.isFailure)
+        assertEquals(FileState.DAMAGED, phone.stateOf(map))
+        val movedInBefore = phone.services.reader.streamsMovedIn.value
+
+        assertEquals(BackupStep.Restored, restore(phone))
+
+        assertEquals("the stream that moved in is whole", FileState.READY, phone.stateOf(map))
+        assertArrayEquals(bytes, phone.read(map))
+        assertEquals("an open note reads the states of its files again", movedInBefore + 1, phone.services.reader.streamsMovedIn.value)
+    }
+
+    @Test
+    fun aStreamThatLandsWhileItsMoveThrowsAfterwardsAlsoEndsTheDamageAReadFound() {
+        val phone = phone().also { it.giveKeys() }
+        val trip = phone.note("Trip")
+        val map = phone.add(trip, picked("map.pdf", 5_000)).single()
+        val bytes = phone.read(map)
+        val whole = temporary.newFile().also { phone.store.stream(map.record.id).copyTo(it, overwrite = true) }
+        RandomAccessFile(phone.store.stream(map.record.id), "rw").use { it.setLength(it.length() - 1) }
+        assertTrue(runCatching { phone.read(map) }.isFailure)
+        val records = listOf(NotesBackupCodec.encode(phone.notes().single()), NotesBackupCodec.encode(phone.files().single()))
+        // The rename lands, and then what follows it throws, as a flush of the folder that fails.
+        val file = object : CheckedFile {
+            override val id = map.record.id
+            override val length = whole.length()
+
+            override fun open(): InputStream = whole.inputStream()
+
+            override fun moveTo(target: File) {
+                check(whole.renameTo(target))
+                throw IOException("The folder could not be flushed")
+            }
+        }
+        val backup = object : CheckedBackup {
+            override val dataVersion = NotesBackupContent.DATA_VERSION
+            override val madeAt = phone.clock.nowMillis()
+            override val recordCount = records.size.toLong()
+            override val fileCount = 1L
+
+            override suspend fun forEachRecord(action: suspend (BackupRecord) -> Unit) = records.forEach { action(it) }
+
+            override suspend fun forEachFile(action: suspend (CheckedFile) -> Unit) = action(file)
+        }
+        val content = NotesBackupContent(
+            phone.database,
+            phone.repository,
+            phone.clock,
+            IdSource.RandomUuid,
+            streamMovedIn = phone.services.reader::streamMovedIn,
+        )
+
+        runBlocking { content.restore(backup) }
+
+        assertEquals("the stream is whole, so it moved in", FileState.READY, phone.stateOf(map))
+        assertArrayEquals(bytes, phone.read(map))
     }
 
     @Test

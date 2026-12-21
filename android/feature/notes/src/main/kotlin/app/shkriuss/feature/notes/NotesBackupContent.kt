@@ -54,8 +54,9 @@ import kotlinx.coroutines.sync.withLock
  * Reading ([restore]) takes the records in one write transaction through
  * `RecordWriter.takeFromBackup`, and stops with [UnreadableBackupException]
  * at the first thing this version cannot read. Then the transaction rolls
- * back and nothing changes. After it, the streams move in, and
- * [afterRestore] runs the sweep of every start: deleted records are wiped,
+ * back and nothing changes. After it, the streams move in, each told to
+ * [streamMovedIn], so that damage a read found in the stream before no
+ * longer counts, and [afterRestore] runs the sweep of every start: deleted records are wiped,
  * the files of deleted and wiped notes go with their note's time, and
  * streams that no record needs go (spec, "After a restore"). If the
  * stream of a file did not move in, the sweep still runs, and then
@@ -71,6 +72,7 @@ class NotesBackupContent(
     clock: Clock,
     ids: IdSource,
     private val afterRestore: suspend () -> Unit = {},
+    private val streamMovedIn: (fileId: String) -> Unit = {},
 ) : BackupContent {
     // takeFromBackup keeps the record fields it is given; the clock and the ID source are never used for it.
     private val notes = RecordWriter(database, database.notes(), clock, ids)
@@ -176,7 +178,9 @@ class NotesBackupContent(
      * a list of the staged streams that cannot be read, leaves those files
      * as a stop would: they show "Not on this phone", and restoring the
      * same backup again brings them. Returns the `id`s of the files of
-     * [moveIn] that are not whole on the phone at the end.
+     * [moveIn] that are not whole on the phone at the end. Each stream that
+     * moved in is told to [streamMovedIn], also when what follows its
+     * rename failed.
      */
     private suspend fun moveStreamsIn(from: CheckedBackup, moveIn: Map<String, Long>): Set<String> {
         if (moveIn.isEmpty()) return emptySet()
@@ -190,6 +194,8 @@ class NotesBackupContent(
                     } catch (_: IOException) {
                         // As a stop between the transaction and the moves: the record is there, its stream is not yet.
                     }
+                    // It was not whole before, so a whole one now moved in, also when the flush after the rename threw.
+                    if (store.isWhole(file.id, size)) streamMovedIn(file.id)
                 }
             } catch (_: IOException) {
                 // The list of the staged streams could not be read: those it did not reach stay out, as after a stop.

@@ -917,7 +917,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 17 test classes with 328 tests: the limits of every
+- `feature/notes` has 17 test classes with 331 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -982,7 +982,10 @@ second build must write the same mapping file, or the release stops. See
     whole backup that comes back on another phone byte for byte, the
     files that are left out, the wipe before a backup and a backup that
     stops when the folder of the streams cannot be listed, which streams
-    move in after a restore, a stream that cannot move in, also of a
+    move in after a restore, a file that a read found damaged and that is
+    ready again once a restore brings its whole stream, also when the
+    flush after the rename fails, a stream that
+    cannot move in, also of a
     file that the sweep then deletes with its note, a list of the staged
     streams that cannot be read and a read of the files that fails after
     the sweep, a wiped note that a later edit of another
