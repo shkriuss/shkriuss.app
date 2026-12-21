@@ -20,6 +20,8 @@ import java.util.concurrent.atomic.AtomicLong
 class NoteFileStore(
     /** The folder. It is made when the first file is written. */
     val folder: File,
+    /** Flushes the folder to storage after a rename in it, so the rename survives a power loss. Tests pass one that fails. */
+    private val flushFolder: (File) -> Unit = ::flushToStorage,
 ) {
     private val changes = AtomicLong()
 
@@ -64,7 +66,7 @@ class NoteFileStore(
             file.use { it.fd.sync() }
             Files.move(part(id).toPath(), stream(id).toPath(), StandardCopyOption.ATOMIC_MOVE)
             changes.incrementAndGet()
-            flushFolder()
+            flushFolder(folder)
         }
 
         /** Closes the part and deletes it: the file is not added. */
@@ -79,9 +81,9 @@ class NoteFileStore(
     }
 
     /**
-     * Moves a stream of a restore in as the stream of the file [id]: [move]
-     * renames it to the file it is given, which it replaces. Then the
-     * folder is flushed, so the rename survives a power loss.
+     * Moves a stream of a restore or of sync in as the stream of the file
+     * [id]: [move] renames it to the file it is given, which it replaces.
+     * Then the folder is flushed, so the rename survives a power loss.
      */
     fun moveIn(id: String, move: (File) -> Unit) {
         folder.mkdirs()
@@ -90,7 +92,7 @@ class NoteFileStore(
         } finally {
             changes.incrementAndGet()
         }
-        flushFolder()
+        flushFolder(folder)
     }
 
     /** Removes the stream of the file [id], if it is there. False if it is there and could not be removed: the next start tries again. */
@@ -119,14 +121,14 @@ class NoteFileStore(
      */
     fun list(): List<File>? = if (!folder.exists()) emptyList() else folder.listFiles()?.toList()
 
-    /** Makes a rename survive a power loss. */
-    private fun flushFolder() {
-        FileChannel.open(folder.toPath(), StandardOpenOption.READ).use { it.force(true) }
-    }
-
     private companion object {
         const val PART = ".part"
     }
+}
+
+/** Flushes the folder [folder] to storage: a rename in it then survives a power loss. */
+private fun flushToStorage(folder: File) {
+    FileChannel.open(folder.toPath(), StandardOpenOption.READ).use { it.force(true) }
 }
 
 /**

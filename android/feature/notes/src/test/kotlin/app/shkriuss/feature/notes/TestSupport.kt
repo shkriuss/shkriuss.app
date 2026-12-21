@@ -75,11 +75,17 @@ internal fun ShkCrypto.getRecoveryKey() {
 }
 
 /** What one test of the files needs: a database, a clock, the IDs, a folder of streams and the repository on them. */
-internal class Phone(folder: File, val database: NotesDatabase = memoryDatabase()) : AutoCloseable {
+internal class Phone(
+    folder: File,
+    val database: NotesDatabase = memoryDatabase(),
+    /** The folder of streams. A test passes one whose flush fails. */
+    val store: NoteFileStore = NoteFileStore(File(folder, "attachments")),
+    /** Told of each stream that sync moved in, as the reader of the files is in Notes. */
+    streamMovedIn: (fileId: String) -> Unit = {},
+) : AutoCloseable {
     val clock = TestClock(THE_TIME)
     val ids = TestIdSource()
-    val store = NoteFileStore(File(folder, "attachments"))
-    val repository = NotesRepository(database, clock, ids, store)
+    val repository = NotesRepository(database, clock, ids, store, streamMovedIn = streamMovedIn)
 
     /** Makes a note with [title] and [body], and returns its `id`. */
     fun note(title: String = "Trip", body: String = ""): String = runBlocking {
