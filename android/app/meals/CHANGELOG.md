@@ -18,7 +18,9 @@ Not released yet.
   date and time, up to 4 photos and a note, with **Save**, **Cancel**
   and, on a meal you edit, **Delete** with **Undo**. A wrong field says
   why under it. A change asks "Discard your changes?" before the form
-  closes without **Cancel**.
+  closes without **Cancel**. A save that fails keeps the form, with what
+  was typed and its photos, also when **Add a meal** is pressed in that
+  moment.
 - **Take a photo** starts the camera app, which writes the photo into
   one private file through Meals' own camera provider. **Choose
   photos** opens Android's photo picker. While a photo is being made,

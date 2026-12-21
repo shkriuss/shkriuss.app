@@ -340,10 +340,9 @@ class MealFormViewModel(
                 snackbars.show(MealsMessage.MealsFull)
                 return@launch
             }
-            // Only if no other form opened meanwhile.
-            if (form.value != null || opened.value != opening) return@launch
             val start = today.check().newMealStart(day)
-            open(MealForm(null, MealKind.at(start.minuteOfDay), "", start.day, start.minuteOfDay, "", MealFormValues(MealKind.at(start.minuteOfDay), "", start, "")))
+            // Only if no other form opened meanwhile.
+            open(MealForm(null, MealKind.at(start.minuteOfDay), "", start.day, start.minuteOfDay, "", MealFormValues(MealKind.at(start.minuteOfDay), "", start, "")), opening)
         }
     }
 
@@ -362,10 +361,9 @@ class MealFormViewModel(
             } catch (_: SQLException) {
                 meal
             } ?: return@launch
-            // Only if no other form opened meanwhile.
-            if (form.value != null || opened.value != opening) return@launch
             val values = MealFormValues(stored.kind, stored.name, DayTime(stored.day, stored.minuteOfDay), stored.note)
-            open(MealForm(stored.id, stored.kind, stored.name, stored.day, stored.minuteOfDay, stored.note, values))
+            // Only if no other form opened meanwhile.
+            open(MealForm(stored.id, stored.kind, stored.name, stored.day, stored.minuteOfDay, stored.note, values), opening)
         }
     }
 
@@ -739,8 +737,16 @@ class MealFormViewModel(
         closing?.let(::dropAll)
     }
 
-    private fun open(next: MealForm) {
+    /**
+     * Opens [next], unless a form is open or another form opened since
+     * [since], the count of openings at the press: then it opens nothing.
+     * The look is under the lock, so a refused Save that opens its form
+     * again on another thread never comes between the look and the
+     * opening, and its form is never replaced.
+     */
+    private fun open(next: MealForm, since: Int) {
         synchronized(lock) {
+            if (form.value != null || opened.value != since) return
             form.value = next
             flags.value = Flags(draining = running || dropping > 0)
             opened.update { it + 1 }
@@ -945,7 +951,7 @@ class MealFormViewModel(
         val minute = saved.get<Int>(MINUTE)?.takeIf { it in MealLimits.MINUTES } ?: return
         val startMinute = saved.get<Int>(START_MINUTE)?.takeIf { it in MealLimits.MINUTES } ?: return
         open(
-            MealForm(
+            next = MealForm(
                 mealId = saved.get<String>(MEAL_ID),
                 kind = kind,
                 name = saved.get<String>(NAME).orEmpty(),
@@ -961,6 +967,7 @@ class MealFormViewModel(
                 removed = saved.get<ArrayList<String>>(REMOVED).orEmpty().toSet(),
                 photosLost = saved.get<Boolean>(LOST) == true,
             ),
+            since = opened.value,
         )
         // The picker was open when Meals stopped: it stays open until its answer comes, and that answer is for the form
         // that came back, also after another stop.
