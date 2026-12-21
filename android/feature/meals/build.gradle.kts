@@ -39,7 +39,9 @@ dependencies {
     // core/design, as in the build files of the apps.
     implementation(project(":core:security"))
     // Sync: the seven sync_ tables of meals.db, there from the first
-    // version (ADR 0044).
+    // version (ADR 0044), Meals' records and photos for sync
+    // (MealsSyncContent), and the section "Sync" of Settings, the same in
+    // every app that syncs.
     implementation(project(":core:sync-client"))
     // SavedStateHandle, with which the form and History outlive a stop of
     // Meals in the background, and the launchers of the camera and the

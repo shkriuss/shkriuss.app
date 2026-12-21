@@ -24,6 +24,10 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -129,14 +133,26 @@ class PhotoReader(
 
     /**
      * The photos whose stream a read found damaged while Meals runs. A
-     * photo's stream changes only when a restore moves in a new one
-     * ([streamMovedIn]): until then it stays damaged.
+     * photo's stream changes only when sync or a restore moves in a new
+     * one ([streamMovedIn]): until then it stays damaged.
      */
     private val foundDamaged: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
 
-    /** A restore moved in a new stream of the photo [id]: what a read found in the one before no longer counts. */
+    private val movedIn = MutableStateFlow(0L)
+
+    /**
+     * Counts the streams that sync or a restore moved in while Meals runs.
+     * An open form reads the states of its photos again after each, and a
+     * row with no image decodes its photo again, so a photo that said "Not
+     * on this phone" shows once its stream is here
+     * (docs/apps/meals/spec.md, "Sync", point 5).
+     */
+    val streamsMovedIn: StateFlow<Long> = movedIn.asStateFlow()
+
+    /** Sync or a restore moved in a new stream of the photo [id]: what a read found in the one before no longer counts. */
     fun streamMovedIn(id: String) {
         foundDamaged -= id
+        movedIn.update { it + 1 }
     }
 
     /**

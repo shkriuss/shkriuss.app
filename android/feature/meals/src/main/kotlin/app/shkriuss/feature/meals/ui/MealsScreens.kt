@@ -115,7 +115,7 @@ fun MealsScreens(models: MealsModels, versionName: String) {
                     MealsDestination.SETTINGS -> if (licences) {
                         LicencesContent(onBack = { licencesOpen = false })
                     } else {
-                        SettingsContent(models.settings, models.backup, firstNeed, versionName, inFront, onLicences = { licencesOpen = true })
+                        SettingsContent(models, firstNeed, versionName, inFront, onLicences = { licencesOpen = true })
                     }
                 }
             }
@@ -124,7 +124,7 @@ fun MealsScreens(models: MealsModels, versionName: String) {
     MealFormSheet(form, visible = sheetShows, models = models, actions = actions, snackbar = snackbar.takeIf { sheetShows })
     if (form.askDiscard && form.form != null) DiscardDialog(models.form)
     if (form.copying) ShkProgressDialog(text = stringResource(R.string.meals_saving_copy))
-    BackupFlow(models.backup, firstNeed)
+    BackupFlow(models.backup, models.sync, firstNeed)
 }
 
 /** The key of the saved state of Licences. No destination has this name. */

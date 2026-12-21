@@ -14,15 +14,14 @@ does not. It ends with the OWASP MASVS controls and every open question.
 - What exists today: Catalog, Water, Reminders, Tasks, Notes, Budget,
   Meals, and the core modules ([modules.md](../architecture/modules.md)).
   Water is the first data app, Reminders the second, Tasks the third,
-  Notes the fourth, Budget the fifth and Meals the sixth. Meals has its
-  data and logic, its screens and photos, its backup, and the screens
-  of its recovery key and app lock, not yet sync.
+  Notes the fourth, Budget the fifth and Meals the sixth. Meals is not
+  released yet.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
-  and released. Water, Reminders, Tasks, Notes and Budget sync, each
-  with the courier provider: Budget from its first release, the other
-  four from their next releases. The handover between
+  and released. Water, Reminders, Tasks, Notes, Budget and Meals sync,
+  each with the courier provider: Budget and Meals from their first
+  releases, the other four from their next releases. The handover between
   apps is built. What each app stores is in the
   [data inventory](data-inventory.md).
 
@@ -257,8 +256,7 @@ What stops it:
    ([crypto-design.md](crypto-design.md#deriving-keys)).
 3. Nothing is exported except each app's launcher screen, the two
    parts of the handover between apps, the courier provider of a data
-   app (today Water, Reminders, Tasks, Notes, Budget and Meals, whose
-   provider answers nothing until it syncs) and, in the
+   app (today Water, Reminders, Tasks, Notes, Budget and Meals) and, in the
    Sync app, its courier provider and its job service. Any app may reach the two parts of the
    handover and the courier providers, but each checks the caller first
    and gives a refused caller nothing (point 8). Sync's job
@@ -506,7 +504,8 @@ section 7). Whoever controls that server or that account, Cloudflare
 included, is this attacker
 ([ADR 0009](../adr/0009-sync-protocol-and-server.md)). The server is
 built, in `backend/`. Budget 1.0.0 syncs through the Sync app 1.0.0.
-Water, Reminders, Tasks and Notes sync from their next releases.
+Water, Reminders, Tasks and Notes sync from their next releases, and
+Meals from its first.
 
 What stops it:
 
@@ -517,17 +516,18 @@ What stops it:
    ([crypto-design.md](crypto-design.md#associated-data)).
 3. Conflicts are resolved on the devices, not on the server. The end
    does not depend on the order in which records arrive, but for one
-   case in Notes (below).
+   case in Notes and Meals (below).
 4. An older version that is handed out again loses on a device that
-   has a newer one, but for one case in Notes (below). Deletion markers
+   has a newer one, but for one case in Notes and Meals (below). Deletion markers
    are never purged, so a deleted record does not come back on a device
    that holds its marker.
 5. A device fetches only a file that a sealed record names, up to the
    length that record gives, and keeps it only if its hash fits. So
    the server cannot fill a phone with bytes that never open. A file
    that would show nowhere, such as an old one handed out without its
-   note, is not fetched until its note is there, and Notes fetches files
-   only while the files on the phone stay within its 1 GB.
+   note, is not fetched until its note is there. Notes fetches files
+   only while the files on the phone stay within its 1 GB, and Meals
+   photos only within its 2 GB.
 6. A device joins only with a statement signed by a key that comes
    from the recovery key, and a one-time code. A device that the
    server adds by itself has no keys.
@@ -554,7 +554,9 @@ What does not:
    server can use this race when it happens, but cannot cause it, and
    it touches only such a file. The owner kept it as a known limit
    ([ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
-6. Handing out an old deletion of a file in Notes. A phone that does
+   The same holds for a photo of a meal in Meals.
+6. Handing out an old deletion of a file in Notes, or of a photo in
+   Meals. A phone that does
    not hold the file's bytes takes the deletion over its own later
    version and removes the file, even when that version is already on
    the server and on the other phones. It gets the file back only with
@@ -1164,8 +1166,8 @@ How this fits with an unlocked phone in an attacker's hands:
 ## What the sync server and the network can still learn
 
 Budget 1.0.0 syncs through the Sync app 1.0.0. Water, Reminders, Tasks
-and Notes sync from their next releases. This section says what follows
-from the design ([sync-protocol.md](../architecture/sync-protocol.md#what-the-server-can-still-learn) has
+and Notes sync from their next releases, and Meals from its first. This
+section says what follows from the design ([sync-protocol.md](../architecture/sync-protocol.md#what-the-server-can-still-learn) has
 the whole table).
 
 ### The network
@@ -1406,8 +1408,7 @@ Status: **Met for what is built.**
 - MASWE-0018, components: met for what is built. Nothing is exported
   except the launcher screen, the two parts of the handover and, in
   Water, Reminders, Tasks, Notes, Budget and Meals, the courier provider
-  of `core/sync-client`, which answers only the Sync app, and in Meals
-  nothing yet. The two parts
+  of `core/sync-client`, which answers only the Sync app. The two parts
   of the handover and the courier providers have no permission: each
   checks the caller's certificate first, and gives a refused caller
   nothing. The Sync app exports its screen,
@@ -1508,8 +1509,7 @@ Status: **Met for what is built.**
   screen, the two parts of the handover, the courier provider of each
   app and, in the Sync app, its job service are exported. Water,
   Reminders, Tasks, Notes, Budget and Meals each have the courier
-  provider of `core/sync-client`, which answers only the Sync app, and
-  in Meals nothing yet. The handover
+  provider of `core/sync-client`, which answers only the Sync app. The handover
   screen, the status provider and every courier provider have no
   permission. They check the caller's certificate first, take the
   asking app's name only from Android, and read the request only after
@@ -1980,8 +1980,8 @@ Sync:
 
 10. The protocol. The server, what each data app does
     (`core/sync-client`), the courier provider of each data app and the
-    Sync app are built, and Water, Reminders, Tasks, Notes and Budget
-    sync
+    Sync app are built, and Water, Reminders, Tasks, Notes, Budget and
+    Meals sync
     ([sync-protocol.md](../architecture/sync-protocol.md),
     [ADR 0009](../adr/0009-sync-protocol-and-server.md)). Open there:
     a proof that the server held nothing back, and the other points

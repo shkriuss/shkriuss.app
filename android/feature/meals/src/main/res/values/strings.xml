@@ -99,6 +99,9 @@
     <string name="meals_make_backup">Make a backup</string>
     <string name="meals_restore_backup">Restore a backup</string>
 
+    <!-- The app's name in the words of the section Sync of core/sync-client: "Install the Sync app to sync Meals." -->
+    <string name="meals_sync_app_name">Meals</string>
+
     <!-- Security, in Settings. Each row shows its state under its name, and TalkBack reads both with meals_field_spoken. -->
     <string name="meals_section_security">Security</string>
     <string name="meals_recovery_key">Recovery key</string>

@@ -2,14 +2,18 @@ package app.shkriuss.meals
 
 import android.app.Application
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
 import android.provider.MediaStore
+import android.view.ViewGroup
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -21,9 +25,15 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.sync.R as SyncR
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.feature.meals.MealChanges
 import app.shkriuss.feature.meals.MealKind
 import app.shkriuss.feature.meals.PhotoIntents
 import app.shkriuss.feature.meals.R
@@ -31,9 +41,12 @@ import app.shkriuss.feature.meals.ui.MealsFormat
 import java.io.FileNotFoundException
 import java.time.LocalDate
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -41,6 +54,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import app.shkriuss.core.design.R as DesignR
@@ -312,6 +326,66 @@ class MealsScreensTest {
         )
     }
 
+    @Test
+    fun aPhotoWhoseStreamMovesInWhileItsFormIsOpenShowsAtOnce() {
+        val photo = newPhoto()
+        seed { newMeal("Khachapuri", photos = listOf(photo)) }
+        // The record came through sync, its stream not yet.
+        val services = testApp.test.services
+        val stream = services.repository.store.stream(photo.id)
+        val bytes = stream.readBytes()
+        assertTrue(stream.delete())
+        start(ready = "Khachapuri")
+        compose.tap(rowMatcher("Khachapuri, "))
+        val name = words(R.string.meals_photo_of, "1", "1")
+        compose.waitFor(readsAs("$name, ${words(R.string.meals_not_on_phone)}"))
+
+        // Sync moves the stream in, as the end of its fetch does.
+        stream.writeBytes(bytes)
+        services.reader.streamMovedIn(photo.id)
+
+        compose.waitFor(readsAs(name))
+        compose.tap(readsAs(name))
+        compose.waitFor(hasContentDescription(name) and hasZoomActions)
+    }
+
+    @Test
+    fun aRowOfADayAndADayOfHistoryShowTheirPhotoOnceItsStreamMovesIn() {
+        val lunch = newPhoto(ORANGE)
+        val soup = newPhoto(GREEN)
+        seed {
+            newMeal("Khachapuri", photos = listOf(lunch))
+            newMeal("Soup", day = TODAY.minusDays(1), photos = listOf(soup))
+        }
+        // The records came through sync, their streams not yet.
+        val services = testApp.test.services
+        val streams = listOf(lunch.id, soup.id).associateWith { services.repository.store.stream(it) }
+        val bytes = streams.mapValues { (_, stream) -> stream.readBytes() }
+        streams.values.forEach { assertTrue(it.delete()) }
+        fun moveIn(id: String) {
+            streams.getValue(id).writeBytes(bytes.getValue(id))
+            services.reader.streamMovedIn(id)
+        }
+        start(ready = "Khachapuri")
+        val row = rowMatcher("Khachapuri, ")
+        // The row has tried its photo, and shows no image.
+        compose.waitForTheWork()
+        assertFalse("no image while the photo is not here", draws(row, ORANGE))
+
+        moveIn(lunch.id)
+
+        compose.waitUntil(DRAW_MILLIS) { draws(row, ORANGE) }
+        compose.tap(destination(words(R.string.meals_history)))
+        val day = readsAs("Yesterday, 1 meal, 1 photo")
+        compose.waitFor(day)
+        compose.waitForTheWork()
+        assertFalse("no image while the photo is not here", draws(day, GREEN))
+
+        moveIn(soup.id)
+
+        compose.waitUntil(DRAW_MILLIS) { draws(day, GREEN) }
+    }
+
     // Settings.
 
     @Test
@@ -320,6 +394,65 @@ class MealsScreensTest {
         compose.tap(hasText(words(R.string.meals_settings)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected) and !isHeading())
         compose.waitForText(words(R.string.meals_no_photos))
         compose.waitForText(words(R.string.meals_version))
+    }
+
+    // Sync.
+
+    @Test
+    fun theSwitchTurnsSyncOnAndThenEachWriteOfMealsPokesTheSyncApp() {
+        val sync = testApp.test.syncApp
+        sync.passes = true
+        sync.answer = SyncAppAnswer.Answered(SyncAppState(true, 0, SyncStop.NONE, 0, filesWaitForUnmetered = false))
+        val meal = seed { newMeal("Khachapuri") }
+        openSettings()
+        compose.tap(SyncR.string.appsync_switch)
+        // The meal waits to be sent.
+        compose.waitForText(words(SyncR.string.appsync_has_changes))
+        assertTrue(runBlocking { testApp.test.services.sync.now()!!.isOn })
+        assertEquals("turning on pokes", 1, sync.pokes.get())
+
+        seed { newMeal("Lobio", photos = listOf(newPhoto())) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 2 }
+        seed { saveMeal(meal, MealChanges(name = "Khachapuri with an egg")) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 3 }
+        val undo = seed { checkNotNull(deleteMeal(meal)) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 4 }
+        seed { check(undo(undo)) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 5 }
+        val again = seed { checkNotNull(deleteMeal(meal)) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 6 }
+        // The wipe lets the deletion go.
+        seed { wipe(again) }
+        compose.waitUntil(5_000) { sync.pokes.get() == 7 }
+
+        // The switch turns it off again. That a write then pokes nothing is checked without timing in DataAppSyncTest of core/sync-client.
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitUntil(5_000) { runBlocking { testApp.test.services.sync.now(withLine = false)?.isOn == false } }
+    }
+
+    @Test
+    fun openSyncShowsOnlyWhileTheSyncAppPasses() {
+        openSettings()
+        compose.onAllNodes(hasText(words(SyncR.string.appsync_open_sync))).assertCountEquals(0)
+
+        testApp.test.syncApp.passes = true
+        scenario.moveToState(Lifecycle.State.CREATED)
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.tap(SyncR.string.appsync_open_sync)
+        // The Sync app is checked again off the main thread before it opens.
+        compose.waitUntil(5_000) {
+            var opened: Intent? = null
+            scenario.onActivity { opened = shadowOf(it).peekNextStartedActivity() }
+            opened != null
+        }
+        scenario.onActivity { assertEquals("open.sync", shadowOf(it).nextStartedActivity.action) }
+    }
+
+    /** Starts Meals and goes to Settings, and waits until it shows all of its sections. */
+    private fun openSettings() {
+        scenario = ActivityScenario.launch(MealsActivity::class.java)
+        compose.tap(destination(words(R.string.meals_settings)))
+        compose.waitForSettings()
     }
 
     /** Swipes the form's sheet down, as its drag handle's "Dismiss" does for TalkBack. */
@@ -355,11 +488,50 @@ class MealsScreensTest {
         it.config.getOrNull(SemanticsActions.OnClick)?.label == words(R.string.meals_open)
     }
 
+    /**
+     * Whether the row that [matcher] finds draws [colour], the plate of its
+     * photo, in more than a few pixels: the image of a row has no label, so
+     * only what it draws tells. Drawn in software, as
+     * `ShkListItemProgressTest` does, since captureToImage sometimes gave a
+     * row without what it draws on a canvas.
+     */
+    private fun draws(matcher: SemanticsMatcher, colour: Int): Boolean {
+        val bounds = compose.onNode(matcher).fetchSemanticsNode().boundsInRoot
+        lateinit var row: Bitmap
+        scenario.onActivity { activity ->
+            val content = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+            row = Bitmap.createBitmap(bounds.width.roundToInt(), bounds.height.roundToInt(), Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(row)
+            canvas.translate(-bounds.left, -bounds.top)
+            content.draw(canvas)
+        }
+        val pixels = IntArray(row.width * row.height)
+        row.getPixels(pixels, 0, row.width, 0, 0, row.width, row.height)
+        return pixels.count { pixel ->
+            abs(Color.red(pixel) - Color.red(colour)) <= COLOUR_TOLERANCE &&
+                abs(Color.green(pixel) - Color.green(colour)) <= COLOUR_TOLERANCE &&
+                abs(Color.blue(pixel) - Color.blue(colour)) <= COLOUR_TOLERANCE
+        } >= PLATE_PIXELS
+    }
+
     /** An image that offers "Zoom in" and "Zoom out" to TalkBack. */
     private val hasZoomActions = SemanticsMatcher("offers Zoom in and Zoom out") { node ->
         node.config.getOrNull(SemanticsActions.CustomActions)?.map { it.label } == listOf(words(R.string.meals_zoom_in), words(R.string.meals_zoom_out))
     }
 }
+
+/** The colours of two plates, far from every colour of the theme. */
+private val ORANGE = Color.rgb(200, 120, 40)
+private val GREEN = Color.rgb(40, 140, 80)
+
+/** How far a pixel of a decoded, shrunk JPEG may be from its plate's colour, on each channel. */
+private const val COLOUR_TOLERANCE = 24
+
+/** How many pixels of a plate's colour show that a row draws its photo. */
+private const val PLATE_PIXELS = 50
+
+/** How long a row may take to decode its photo once the stream is here. */
+private const val DRAW_MILLIS = 5_000L
 
 /** A phone, close to the Pixel 9 Pro, as in the screenshots. */
 private const val PHONE = "w411dp-h914dp-normal-long-notround-port-420dpi"

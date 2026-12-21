@@ -14,6 +14,11 @@ import app.shkriuss.feature.meals.data.PhotoEntity
 import app.shkriuss.feature.meals.data.PhotoOfWipedMeal
 import app.shkriuss.feature.meals.data.PhotoTotals
 import app.shkriuss.feature.meals.data.checkpoint
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
@@ -139,7 +144,8 @@ enum class Saved {
  * (spec, "A write fails").
  *
  * After each write of Meals' own that wrote, outside its transaction, it
- * calls [changed], so that the Sync app is poked (spec, "Sync", pokes).
+ * calls [changed], so that the Sync app is poked (spec, "Sync", point 7).
+ * What sync takes comes in past this class, and pokes nothing.
  */
 class MealsRepository(
     private val database: MealsDatabase,
@@ -153,6 +159,8 @@ class MealsRepository(
     private val wait: suspend (Long) -> Unit = { delay(it) },
     /** Called after each write of Meals' own that wrote, outside its transaction. */
     private val changed: () -> Unit = {},
+    /** Called with a photo's `id` once sync moved in its stream: what found the stream before damaged looks at it again. */
+    private val streamMovedIn: (photoId: String) -> Unit = {},
 ) {
     private val meals = database.meals()
     private val photos = database.photos()
@@ -247,6 +255,9 @@ class MealsRepository(
      */
     internal suspend fun wrappedKeyOf(id: String): ByteArray? =
         photos.find(id)?.takeUnless { it.record.isDeleted }?.wrappedKey ?: held[id]?.wrappedKey
+
+    /** The bytes of the new photos of the open form: their streams are on the phone, and their records not yet. */
+    fun newPhotoBytes(): Long = held.values.sumOf { it.size }
 
     /** The `id` of a photo being made, reserved until its form drops it or a Save writes it: its stream is written under it first. */
     fun reservePhotoId(): String = photoWriter.reserveId()
@@ -514,6 +525,77 @@ class MealsRepository(
     private suspend fun deleteWithTheirMeal(list: List<PhotoOfWipedMeal>): List<String> =
         list.filter { RecordTimes.allows(it.mealUpdatedAt) }
             .mapNotNull { photo -> photoWriter.deleteAndWipeAt(photo.id, photo.mealUpdatedAt, MealRules::wiped)?.record?.id }
+
+    /**
+     * In the transaction of a page of sync that took the meal [mealId] or
+     * one of its photos: if the meal is deleted and wiped, its photos that
+     * are older go with its time (spec, "Sync", point 3; ADR 0046).
+     * Returns the `id`s of those it wrote. Their streams go in
+     * [tidyAfterSync]. The caller leaves out a meal whose Undo may still be
+     * open: a deleted meal can look wiped.
+     */
+    internal suspend fun deletePhotosWithTheirMeal(mealId: String): List<String> =
+        deleteWithTheirMeal(photos.olderThanTheirWipedMeal(mealId))
+
+    /**
+     * After a page of sync that wiped a record here, or deleted photos with
+     * their meal: the streams that no unwiped photo names go, and the
+     * write-ahead file is checkpointed, as after every wipe (spec,
+     * "Deleting and the wipe", points 3 and 4). It pokes nothing. Returns
+     * false if a stream or the checkpoint could not be done now: the next
+     * sweep tries again.
+     */
+    internal suspend fun tidyAfterSync(): Boolean = withContext(NonCancellable) {
+        val removed = removeUnneededStreams()
+        checkpointOrRetry() && removed
+    }
+
+    /**
+     * Moves a stream that sync fetched and checked in as the stream of the
+     * photo [photoId], by a rename, if the photo is still not deleted while
+     * this holds [streams]; else deletes [fetched] (spec, "Sync", point 8,
+     * as Notes' streams). [fetched] is flushed to storage before the
+     * rename, and the folder after it. A stream there of another length is
+     * replaced. True if it moved in. Once the rename is done,
+     * [streamMovedIn] is called, also when the flush of the folder after it
+     * throws.
+     */
+    internal suspend fun moveFetchedStreamIn(photoId: String, fetched: File): Boolean = withContext(NonCancellable) {
+        var renamed = false
+        try {
+            streams.withLock {
+                val live = photos.find(photoId)?.takeIf { !it.record.isDeleted }
+                if (live == null) {
+                    fetched.delete()
+                    return@withLock false
+                }
+                try {
+                    FileOutputStream(fetched, true).use { it.fd.sync() }
+                    store.moveIn(photoId) { target ->
+                        Files.move(fetched.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                        renamed = true
+                    }
+                } catch (failed: IOException) {
+                    fetched.delete()
+                    throw failed
+                }
+                true
+            }
+        } finally {
+            // The stream that a read may have found damaged is replaced, whatever came after the rename.
+            if (renamed) streamMovedIn(photoId)
+        }
+    }
+
+    /**
+     * Removes this phone's stream of the photo [photoId], whose deleted
+     * record sync took, if the photo is still deleted, or gone, while this
+     * holds [streams]. A stream that could not be removed goes at the next
+     * sweep.
+     */
+    internal suspend fun removeStreamOfDeleted(photoId: String) = withContext(NonCancellable) {
+        removeStreamsOfDeleted(listOf(photoId))
+    }
 
     /**
      * Removes the stream of each photo of [photoIds] that is deleted, or

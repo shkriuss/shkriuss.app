@@ -175,6 +175,15 @@ interface PhotoDao : RecordDao<PhotoEntity> {
     suspend fun unwipedIds(): List<String>
 
     /**
+     * The `id` and the size of every photo that is not wiped, in no order:
+     * also one that shows nowhere, as a photo of a deleted meal, whose
+     * stream Meals keeps. Sync counts their streams against the 2 GB
+     * (docs/apps/meals/spec.md, "Sync", point 4).
+     */
+    @Query("SELECT id, size FROM photo WHERE deletedAt IS NULL OR position != 0 OR size != 0 OR length(wrappedKey) != 0")
+    suspend fun keptSizes(): List<PhotoSize>
+
+    /**
      * Up to [limit] photos that hold a wrapped key, deleted ones that are
      * not wiped too, each with its key and nothing else: those whose `id`
      * comes after [afterId], in the order of their `id`s. The move of the

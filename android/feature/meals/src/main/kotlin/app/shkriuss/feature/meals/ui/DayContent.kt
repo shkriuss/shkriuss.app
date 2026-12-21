@@ -145,28 +145,30 @@ private fun HistoryPane(screen: HistoryScreen, models: MealsModels, openDay: Loc
  * as one item, "Yesterday, 3 meals, 2 photos". Its image has no label. It
  * reads its photo again after each write, since the first photo of a day
  * can change while its counts stay, and decodes it again only when it is
- * another photo.
+ * another photo, or when it has no image and a stream moved in since.
  */
 @Composable
 private fun DayItem(summary: DaySummary, screen: HistoryScreen, models: MealsModels, format: MealsFormat, selected: Boolean) {
     val side = imageSide()
-    val image by produceState<Pair<String, ImageBitmap?>?>(null, summary.day, summary.photos, screen.reads, side) {
+    val movedIn by models.reader.streamsMovedIn.collectAsState()
+    val image by produceState<DayImage?>(null, summary.day, summary.photos, screen.reads, side, movedIn) {
         if (summary.photos == 0) {
             value = null
             return@produceState
         }
         val photo = models.history.firstPhotoOn(summary.day)
+        val shown = value
         if (photo == null) {
             value = null
-        } else if (value?.first != photo.id) {
-            value = photo.id to decodeSquare(models, photo.id, photo.size, side)
+        } else if (shown == null || shown.photoId != photo.id || (shown.image == null && shown.movedIn != movedIn)) {
+            value = DayImage(photo.id, movedIn, decodeSquare(models, photo.id, photo.size, side))
         }
     }
     val spoken = format.daySpoken(summary, screen.today)
     ShkListItem(
         headline = format.historyDay(summary.day, screen.today),
         supportingText = format.dayLine(summary),
-        image = rememberPainter(image?.second),
+        image = rememberPainter(image?.image),
         onClick = { models.history.openDay(summary.day) },
         selected = selected,
         modifier = Modifier.semantics { contentDescription = spoken },
@@ -231,7 +233,9 @@ private fun LazyListScope.mealRows(screen: DayScreen, models: MealsModels, forma
  * One meal: its first photo at the start, decoded at the size of the row,
  * or no image; what you ate, or the kind; under it "Lunch · 13:05 · 2
  * photos". TalkBack reads it as one item, "Khachapuri, lunch at 13:05, 2
- * photos", and offers "Edit". Its photo has no label.
+ * photos", and offers "Edit". Its photo has no label. While it has no
+ * image, such as before sync brought the photo's stream, it decodes the
+ * photo again after each stream that moved in.
  */
 @Composable
 private fun MealItem(row: MealRow, models: MealsModels, format: MealsFormat, onEdit: () -> Unit) {
@@ -239,7 +243,10 @@ private fun MealItem(row: MealRow, models: MealsModels, format: MealsFormat, onE
     val photo = row.photos.firstOrNull()
     val image by produceState<ImageBitmap?>(null, photo?.id, side) {
         value = null
-        value = photo?.let { decodeSquare(models, it.id, it.size, side) }
+        if (photo == null) return@produceState
+        models.reader.streamsMovedIn.collect {
+            if (value == null) value = decodeSquare(models, photo.id, photo.size, side)
+        }
     }
     val spoken = format.mealSpoken(row.meal, row.photos.size)
     val edit = stringResource(R.string.meals_edit)
@@ -268,6 +275,9 @@ internal suspend fun decodeSquare(models: MealsModels, id: String, size: Long, s
     models.fileKeysUsable.first { it }
     return models.reader.decode(id, size, side, side, cover = true)?.asImageBitmap()
 }
+
+/** The image of a day of History: its photo, how many streams had moved in when it was decoded, and the image, null if it could not be shown. */
+private class DayImage(val photoId: String, val movedIn: Long, val image: ImageBitmap?)
 
 /** The side, in pixels, of the image of a row, which grows with the font size so it is never stretched. */
 @Composable

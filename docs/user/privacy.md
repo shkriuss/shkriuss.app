@@ -19,9 +19,9 @@ every app is in [Permissions](../security/permissions.md).
   permission.
 - **Your data stays on your phone**, in each app's own storage, which
   Android encrypts with your screen lock. It leaves the app only when
-  you make a backup, when you save a copy of a file in Notes, which is
-  not locked, when a reminder shows in a notification, or when you turn
-  on sync, locked ([What leaves your phone](#what-leaves-your-phone)).
+  you make a backup, when you save a copy of a file in Notes or of a
+  photo in Meals, which is not locked, when a reminder shows in a
+  notification, or when you turn on sync, locked ([What leaves your phone](#what-leaves-your-phone)).
 
 ## What each app stores
 
@@ -173,6 +173,32 @@ Your keyboard sees what you type into an amount, a note, a name or a
 search, as in any app. Budget asks it not to learn them. A keyboard can
 ignore this.
 
+### Meals
+
+Meals is not released yet ([Apps](apps.md)). On your phone, it stores:
+
+- your meals: the kind, what you ate, the date and time, and the note;
+- your photos: each one's size, and a copy of it, shrunk and encrypted
+  with a key of its own;
+- a photo the camera app just took, not encrypted, only until Meals has
+  made its own copy of it;
+- the settings of its app lock;
+- whether sync is on, and where it stands: numbers and record IDs, no
+  name, note or photo;
+- its keys, kept as Water's are.
+
+What you ate and the notes are text you write. A photo keeps nothing of
+the original but its pixels: no place, time or camera details. A
+deleted meal is deleted for good once its **Undo** ends: its content is
+cleared and its photos are removed. What stays is a marked row with no
+content. A backup you made before that still holds it: delete such a
+backup where you put it. Meals stores no name of yours, no location
+and no data from other apps.
+
+Your keyboard sees what you type into what you ate or a note, as in
+any app. Meals asks it not to learn those words. A keyboard can ignore
+this. The camera app sees the photo it takes, as it would for any app.
+
 ### Later apps
 
 Each app adds its part to this page before its first release.
@@ -200,6 +226,10 @@ Without the words, whoever has the file can still see:
 In Notes, **Save a copy** writes a file you attached to the place you
 pick, as it was before Notes encrypted it. The copy is not locked. It
 holds everything the original held, such as where a photo was taken.
+
+In Meals, **Save a copy** writes a photo to the place you pick, as
+Meals keeps it, decrypted. The copy is not locked. It holds no place,
+time or camera details: Meals never kept them.
 
 ### Notifications
 
@@ -254,8 +284,9 @@ title.
     short name of the key its keys come from.
   - With sync turned on in it, an app hands its records to the Sync
     app, each locked with your recovery key, and takes locked records
-    from it. Today Water, Reminders, Tasks, Notes and Budget can. Notes
-    hands over its files too, still locked.
+    from it. Today Water, Reminders, Tasks, Notes, Budget and Meals
+    can. Notes and Meals hand over their files and photos too, still
+    locked.
   - The Sync app tells such an app whether this phone has joined a
     server, when that app last synced, what stops sync, and whether
     that app's files wait for a network that is not metered. While
@@ -265,10 +296,11 @@ title.
 
 ## Sync and your server
 
-Water, Reminders, Tasks, Notes and Budget sync through the Sync app,
-each only while you turn sync on in its Settings. Water 1.0.2,
+Water, Reminders, Tasks, Notes, Budget and Meals sync through the Sync
+app, each only while you turn sync on in its Settings. Water 1.0.2,
 Reminders 1.0.1, Tasks 1.0.0 and Notes 1.0.0 cannot sync yet: sync
-comes with their next versions. Budget 1.0.0 can.
+comes with their next versions. Budget 1.0.0 can. Meals is not
+released yet.
 
 1. Only the Sync app uses the network. The data apps hand it their data
    already locked, and it cannot open it. A data app hands it only to
@@ -285,9 +317,9 @@ comes with their next versions. Budget 1.0.0 can.
    - how many items you sync, how large each is, and how often each
      changes; so for a reminder or a task, how long its title is, for
      a list or a category, how long its name is, for a note, how long
-     its title and its text are, and for an entry of Budget, how long
-     its note is;
-   - which items are files, and how large each file is;
+     its title and its text are, for an entry of Budget, how long its
+     note is, and for a meal, how long what you ate and its note are;
+   - which items are files or photos, and how large each one is;
    - most of the time, that an item was deleted;
    - which device sent what;
    - the short name of your recovery key, which ties all your synced

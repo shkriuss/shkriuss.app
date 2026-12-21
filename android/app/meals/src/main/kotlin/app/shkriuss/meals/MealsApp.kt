@@ -7,6 +7,8 @@ import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.security.AppGate
 import app.shkriuss.core.security.AppLockWatcher
 import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.CourierAnswers
+import app.shkriuss.core.sync.CourierHost
 import app.shkriuss.feature.meals.MealsHost
 import app.shkriuss.feature.meals.MealsServices
 import app.shkriuss.feature.meals.data.MealsDatabase
@@ -21,9 +23,11 @@ import kotlinx.coroutines.flow.map
  * [crypto], and [onCreate] starts it (docs/architecture/backup-format.md,
  * "Staging"). When it starts, Meals removes the capture file, wipes what
  * is still deleted and removes the streams that no photo needs
- * (docs/apps/meals/spec.md, "Deleting and the wipe", point 4).
+ * (docs/apps/meals/spec.md, "Deleting and the wipe", point 4). The
+ * courier provider of `core/sync-client` reaches Meals' answers to the
+ * Sync app through [courier].
  */
-class MealsApp : Application(), SecurityHost, MealsHost {
+class MealsApp : Application(), SecurityHost, MealsHost, CourierHost {
     override val crypto: ShkCrypto by lazy { ShkCrypto.create(this, MealsServices.APP_NAME).also { it.start() } }
 
     // Meals shows no notifications: there is no text the app lock must hide, and its screen offers no choice about it.
@@ -39,6 +43,8 @@ class MealsApp : Application(), SecurityHost, MealsHost {
             gateOpen = appLock.gate.map { it == AppGate.OPEN },
         )
     }
+
+    override val courier: CourierAnswers get() = meals.courier
 
     override fun onCreate() {
         super.onCreate()

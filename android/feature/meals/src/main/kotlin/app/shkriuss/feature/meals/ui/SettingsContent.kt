@@ -11,11 +11,10 @@ import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
-import app.shkriuss.feature.meals.BackupViewModel
+import app.shkriuss.core.sync.SyncSectionContent
 import app.shkriuss.feature.meals.MealLimits
 import app.shkriuss.feature.meals.PhotosLine
 import app.shkriuss.feature.meals.R
-import app.shkriuss.feature.meals.SettingsViewModel
 
 /**
  * Settings (docs/apps/meals/spec.md, "Settings"): one column of items
@@ -23,23 +22,25 @@ import app.shkriuss.feature.meals.SettingsViewModel
  * line that is not a button, "310 photos, 160 MB of 2 GB" or "No
  * photos", for the shown photos; when they cannot be counted,
  * `ShkErrorState` "Could not open your meals." in its place, so the rest
- * of Settings stays within reach. Then Backup and Security
- * ([BackupAndSecuritySections]), whose rows start [firstNeed], and About,
+ * of Settings stays within reach. Then Backup, Sync
+ * ([SyncSectionContent] of `core/sync-client`, with "Files wait for
+ * Wi-Fi." as in Notes) and Security ([BackupAndSecuritySections]), whose
+ * rows start [firstNeed], and About,
  * with [versionName], the version name of the installed app, such as
  * `1.0.0`, and Licences, which [onLicences] opens. The [snackbar] shows
  * on it, or null while it shows elsewhere.
  */
 @Composable
 internal fun SettingsContent(
-    model: SettingsViewModel,
-    backup: BackupViewModel,
+    models: MealsModels,
     firstNeed: RecoveryKeyFirstNeedState,
     versionName: String,
     snackbar: ShkSnackbarHostState?,
     onLicences: () -> Unit,
 ) {
-    val photos by model.photos.collectAsState()
-    val keys by backup.state.collectAsState()
+    val photos by models.settings.photos.collectAsState()
+    val keys by models.backup.state.collectAsState()
+    val syncSection by models.sync.state.collectAsState()
     val format = rememberMealsFormat()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.meals_settings)) }, scrollable = true, snackbarHostState = snackbar) {
         ShkSectionHeader(stringResource(R.string.meals_section_photos))
@@ -62,7 +63,12 @@ internal fun SettingsContent(
                 ShkListItem(headline = words)
             }
         }
-        BackupAndSecuritySections(keys, firstNeed)
+        // The three sections show together, so that none comes in above a row a finger is on.
+        if (syncSection.loaded) {
+            BackupAndSecuritySections(keys, firstNeed) {
+                SyncSectionContent(syncSection, models.sync, firstNeed, stringResource(R.string.meals_sync_app_name))
+            }
+        }
 
         ShkSectionHeader(stringResource(R.string.meals_section_about))
         ShkListItem(headline = stringResource(R.string.meals_version), supportingText = versionName)

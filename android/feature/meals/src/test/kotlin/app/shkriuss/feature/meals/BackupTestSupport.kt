@@ -2,6 +2,7 @@ package app.shkriuss.feature.meals
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import android.net.Uri
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
@@ -16,6 +17,8 @@ import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.sync.SyncApp
+import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.feature.meals.data.MealEntity
@@ -27,6 +30,7 @@ import java.time.ZoneOffset
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -59,13 +63,15 @@ private class PhoneContext(base: Context, private val folder: File) : ContextWra
  * never share a file. Meals is on the screen and its gate is open, so
  * photos are made at once, unless the test gives its own [gateOpen]. Its
  * `id`s are random, so two phones never make the same `id`. [work] runs
- * its work off the test's thread. Close it at the end of the test.
+ * its work off the test's thread. [syncApp] stands in for the Sync app.
+ * Close it at the end of the test.
  */
 internal class MealsPhone(
     folder: File,
     val clock: TestClock = clockAt(),
     work: CoroutineContext = Dispatchers.IO,
     gateOpen: Flow<Boolean> = flowOf(true),
+    syncApp: SyncApp = NoSyncApp(),
 ) : AutoCloseable {
     /** The folder of the phone's keyset files. */
     val keysFolder = File(folder, "shk-keys")
@@ -82,6 +88,7 @@ internal class MealsPhone(
         gateOpen = gateOpen,
         work = work,
         zone = { ZoneOffset.UTC },
+        syncApp = syncApp,
     ).also { it.onScreen(true) }
     val repository get() = services.repository
     val store get() = repository.store
@@ -162,6 +169,23 @@ internal class MealsPhone(
         services.scope.cancel()
         database.close()
     }
+}
+
+/** A Sync app that is not installed, which counts the pokes that reach it. */
+internal class NoSyncApp : SyncApp {
+    /** How many pokes reached it. */
+    val pokes = AtomicInteger()
+
+    override fun passes(): Boolean = false
+
+    override fun state(): SyncAppAnswer = SyncAppAnswer.NotInstalled
+
+    override fun poke(): Boolean {
+        pokes.incrementAndGet()
+        return true
+    }
+
+    override fun openIntent(): Intent? = null
 }
 
 /** Writes a backup of [content] into [to], with the backup keys of [keys]. Returns what the writer says it wrote. */

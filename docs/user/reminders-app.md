@@ -385,10 +385,11 @@ them there, and on the server, as deleted, with their titles.
 To delete them everywhere, you delete the whole server. It holds what
 every app syncs, not only Reminders, and there is no way to delete only
 Reminders' items from it. So these steps also delete the server's copy
-of your drinks, tasks, notes, files and budget, and stop sync for every
-app. Your apps keep what is on your phones. Before you start, check
-that each other app's items are on a phone you keep, or in a backup,
-and that no file in Notes says "Not on this phone".
+of your drinks, tasks, notes, files, budget, meals and photos, and stop
+sync for every app. Your apps keep what is on your phones. Before you
+start, check that each other app's items are on a phone you keep, or in
+a backup, and that no file in Notes and no photo in Meals says "Not on
+this phone".
 
 1. Close the server from the Sync app.
 2. In your Cloudflare account, delete the server's Worker, its

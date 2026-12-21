@@ -37,6 +37,11 @@ One guide per app:
   categories, limits, currencies, Settings, backup and restore, sync,
   the two permissions, and the known problems of 1.0.0. On the hub
   website at `/budget/`.
+- [Meals](meals.md): keep a log of what you eat, meal by meal, with
+  photos if you want them, encrypted on your phone. Today, History and
+  a day, the meal form and its photos, Settings, backup and restore,
+  sync, the two permissions, and the known problems. Meals is not
+  released yet, so the hub website does not show this guide.
 
 Pages:
 

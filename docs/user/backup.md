@@ -4,7 +4,7 @@ A backup is one file that holds everything one app has stored. You choose
 where the file goes. You can restore it later, on the same phone or on
 another one.
 
-Water, Reminders, Tasks, Notes and Budget make backups.
+Water, Reminders, Tasks, Notes, Budget and Meals make backups.
 
 Where the buttons are: open the app's **Settings**. Under **Backup** are
 **Make a backup** and **Restore a backup**. Later apps have the same two
@@ -54,7 +54,7 @@ What is not in a backup:
   has not fetched to this phone, it cannot put them in. It tells you how
   many files are not in the backup. In Notes, a file that sync brought
   before its note is in neither the backup nor that count until its
-  note is here.
+  note is here, and in Meals, a photo that came before its meal.
 
 Which settings of each app are in its backup: each app's own guide says
 so. For Water, see [Back up and restore](water.md#back-up-and-restore) in
@@ -64,7 +64,8 @@ guide. For Tasks, see [Back up and restore](tasks.md#back-up-and-restore)
 in its guide. For Notes, see
 [Back up and restore](notes.md#back-up-and-restore) in its guide. For
 Budget, see [Back up and restore](budget.md#back-up-and-restore) in its
-guide.
+guide. For Meals, see [Back up and restore](meals.md#back-up-and-restore)
+in its guide.
 
 What the file shows to anyone who has it, without the words:
 
@@ -88,8 +89,8 @@ What the file shows to anyone who has it, without the words:
    You may change it.
 5. Tap **Save**.
 6. Wait. The app says "Writing the backup" and then "Checking the
-   backup". An app with files, such as Notes, shows a bar and the
-   percent, and keeps the screen on until it is done.
+   backup". An app with files, such as Notes or Meals, shows a bar and
+   the percent, and keeps the screen on until it is done.
 7. The app says **Backup written**, and how many records the backup
    holds. In Water: "The backup is written and checked. It holds 42
    drinks." If some files are not on this phone, an app with files says
@@ -109,8 +110,8 @@ it. You do not have to ask for the check.
 | Backup written, not checked | The file is written. The storage app did not let the app read it again, or it gave back another file, such as an older copy. | To check it: tap **Restore a backup**, pick the file, and tap **Cancel** when the app asks. |
 | The backup could not be written | Writing failed, for example because the storage is full. | Make room, or choose another place, and try again. If an unfinished file stays, delete it. It is never taken for a backup. |
 | No backup was made | The app cannot use its keys now. | Open **Recovery key** in the app's settings, then try again. If an unfinished file stays, delete it. It is never taken for a backup. |
-| No backup was made, "cannot move some files to your recovery key yet" | An app with files has files whose keys could not move to the recovery key yet. | Remove the files marked damaged, or open **Recovery key** in the app's settings. |
-| The backup could not be written, "could not finish deleting some notes first" or "some entries or categories first" | Notes or Budget could not first delete for good what you deleted, so that no backup holds it. | Try again. |
+| No backup was made, "cannot move some files to your recovery key yet" or "some photos" | An app with files or photos has some whose keys could not move to the recovery key yet. | Remove the files or photos marked damaged, or open **Recovery key** in the app's settings. |
+| The backup could not be written, "could not finish deleting some notes first", "some entries or categories first" or "some meals first" | Notes, Budget or Meals could not first delete for good what you deleted, so that no backup holds it. | Try again. |
 
 To check an older backup file: tap **Restore a backup**, pick the file,
 and read what the app says. If it asks "Restore this backup?", the file
@@ -174,7 +175,8 @@ note that is deleted, and older than the deletion, is deleted for good,
 as at every start of Notes. A file with the deletion's time or a later
 one stays: it shows nowhere, but stays stored and goes into later
 backups, until a later version of its note comes
-([Your data](notes.md#your-data)).
+([Your data](notes.md#your-data)). Meals does the same with the photos
+of a deleted meal ([Your data](meals.md#your-data)).
 
 ## What a restore does
 

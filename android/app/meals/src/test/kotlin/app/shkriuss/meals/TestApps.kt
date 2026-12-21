@@ -1,9 +1,12 @@
 package app.shkriuss.meals
 
 import android.app.Application
+import android.content.Intent
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.security.AppGate
 import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.SyncApp
+import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.testing.AppLockOnForTests
 import app.shkriuss.core.testing.LockedAppForTests
 import app.shkriuss.core.testing.NewAppForTests
@@ -47,6 +50,8 @@ class TestMeals(
         .build(),
     val ids: TestIdSource = TestIdSource(),
     val work: CountedWork = CountedWork(),
+    /** The Sync app on the phone of the test. Not installed, unless the test says otherwise. */
+    val syncApp: FakeSyncApp = FakeSyncApp(),
 ) {
     private val host = app as SecurityHost
 
@@ -60,7 +65,28 @@ class TestMeals(
         gateOpen = host.appLock.gate.map { it == AppGate.OPEN },
         work = work,
         zone = { ZoneOffset.UTC },
+        syncApp = syncApp,
     )
+}
+
+/** A Sync app that a test controls: whether it passes the check, what it answers to `state`, and the pokes it got. */
+class FakeSyncApp(
+    @Volatile var passes: Boolean = false,
+    @Volatile var answer: SyncAppAnswer = SyncAppAnswer.NotInstalled,
+) : SyncApp {
+    /** How many pokes it got. */
+    val pokes = AtomicInteger()
+
+    override fun passes(): Boolean = passes
+
+    override fun state(): SyncAppAnswer = answer
+
+    override fun poke(): Boolean {
+        pokes.incrementAndGet()
+        return passes
+    }
+
+    override fun openIntent(): Intent? = if (passes) Intent("open.sync") else null
 }
 
 /** The app class of every test of the screens. */
@@ -103,7 +129,7 @@ class UnlockedMealsApp : UnlockedAppForTests(MEALS), MealsTestApp {
      */
     fun startOnAPhoneWithNoData() {
         val before = test
-        started = TestMeals(this, before.clock, ids = before.ids)
+        started = TestMeals(this, before.clock, ids = before.ids, syncApp = before.syncApp)
     }
 }
 

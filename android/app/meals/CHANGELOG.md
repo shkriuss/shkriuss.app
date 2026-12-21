@@ -27,8 +27,8 @@ Not released yet.
   drag, double tap, and **Save a copy** to the place you pick. A photo
   that cannot be opened says why.
 - Settings: **Photos**, with how many photos Meals keeps and their
-  size, **Backup**, **Security**, **About** with the version, and
-  **Licences**.
+  size, **Backup**, **Sync**, **Security**, **About** with the
+  version, and **Licences**.
 - **Make a backup** writes one encrypted file to the place you pick,
   and then reads it again to check it. **Restore a backup** checks the
   file first, then asks "Restore this backup?" with when it was made
@@ -38,8 +38,8 @@ Not released yet.
   cannot. A photo that is not on the phone or is damaged is left out of
   the file, and the result says how many.
 - **Recovery key** and **App lock**, as in the other apps. A backup, a
-  restore or the app lock asks you to set up the recovery key first, if
-  it is not set up yet. A backup first moves the keys of the photos
+  restore, the app lock or turning on sync asks you to set up the
+  recovery key first, if it is not set up yet. A backup first moves the keys of the photos
   made before the recovery key to it, so another phone can open them.
 - **Licences** lists the open-source parts that ship in Meals, each
   with its licence.
@@ -71,8 +71,20 @@ Not released yet.
 - No other app can reach any part of Meals but its screen, the two
   parts of the handover between apps and the courier provider of sync.
   The handover gives an app of the suite its keys only when you allow
-  it in Meals, and the courier provider answers nothing until Meals
-  syncs. The
+  it in Meals, and the courier provider answers only the Sync app. The
   camera provider is not exported: only the camera app that Meals
   starts can write, into the one capture file, while Meals waits for
   it.
+- Sync with your own server, through the Sync app, off at first. Turn
+  it on under **Sync** in Settings. Meals and their photos sync, each
+  meal locked with your recovery key and each photo still encrypted
+  with its own key. A deleted meal goes only once its **Undo** has
+  ended and it is wiped, so the deletion holds no name, note or photo.
+  A photo whose meal has not come shows nowhere and is not fetched,
+  and photos are fetched only within the 2 GB. A photo that comes
+  shows at once, also in an open meal. While sync is on, each
+  write of Meals, a wipe, a restore and the end of the move of the
+  photo keys ask the Sync app to run. The line under the switch says
+  where sync stands, also "Files wait for Wi-Fi.", and **Open Sync**
+  opens the Sync app.
+- The user guide, [meals.md](../../../docs/user/meals.md).

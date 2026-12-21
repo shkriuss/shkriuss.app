@@ -879,6 +879,24 @@ class ViewModelsTest {
     }
 
     @Test
+    fun anOpenFormReadsTheStatesOfItsPhotosAgainAfterAStreamMovedIn() {
+        val photo = phone.newPhoto()
+        val id = phone.meal("Soup", photos = listOf(photo))
+        val stream = repository.store.stream(photo.id)
+        val bytes = stream.readBytes()
+        assertTrue(stream.delete())
+        val model = openEdit(id)
+        assertEquals(PhotoState.NOT_ON_PHONE, model.state.await { it.photos.singleOrNull()?.state != null }.photos.single().state)
+
+        // Sync, or a restore, moves the photo's stream in while the form is open.
+        stream.writeBytes(bytes)
+        reader.streamMovedIn(photo.id)
+
+        val read = model.state.await { it.photos.single().state != PhotoState.NOT_ON_PHONE }.photos.single().state
+        assertTrue("A stand-in key opens nothing", read != PhotoState.READY)
+    }
+
+    @Test
     fun theStatesOfThePhotosAreReadOnlyWhileMealsMayUseTheKeys() {
         val id = phone.meal("Soup", photos = listOf(phone.newPhoto()))
         canStart.value = false

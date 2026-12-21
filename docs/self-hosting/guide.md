@@ -391,9 +391,10 @@ limits ([The limits](#the-limits)).
   you.
 - R2 is different: past its free amounts it bills the payment method
   you gave it, with no limit. In normal use it stays far below them.
-  Notes, the only app with files, lets you add files up to 1 GB on a
-  phone, and fetches files only within 1 GB. A restore can bring more,
-  and Notes sends them all. R2's free storage is 10 GB-month a month:
+  Notes and Meals, the apps with files, let you add up to 1 GB of
+  files and 2 GB of photos on a phone, and fetch them only within those
+  limits. A restore can bring more, and they send them all. R2's free
+  storage is 10 GB-month a month:
   10 GB kept all month, or more for less of it
   ([The limits](#the-limits)).
 - To hear of a bill before it grows, add a budget alert, once your
@@ -569,6 +570,12 @@ someone else took your server.
      copy** on other files, then **Remove** them, which removes them on
      every phone. The copies you saved stay outside Notes. Once their
      **Undo** has ended, the file comes at Sync's next run.
+   - Meals shows "Not on this phone" for a photo, on any device. It is
+     the same as in Notes, with 2 GB of photos. To make room, use
+     **Save a copy** on other photos, then remove them from their meal
+     and tap **Save**, or delete meals. Once the **Save** is done, or
+     the **Undo** of the deleted meal has ended, the photo comes at
+     Sync's next run.
 
    If someone else took the old server, skip this step and join every
    device to the new server: such a server can say "Up to date." while

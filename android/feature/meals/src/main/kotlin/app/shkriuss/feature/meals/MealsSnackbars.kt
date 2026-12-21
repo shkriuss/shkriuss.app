@@ -123,6 +123,10 @@ class MealsSnackbars(
     /** The Undos that ended and whose wipe is not done yet. */
     private val ending = mutableListOf<Undo>()
 
+    /** The meal that the write of an [offer] may delete now, before its Undo shows: sync reads it beside the turns. */
+    @Volatile
+    private var offering: String? = null
+
     /** Counts the times Meals left the screen or the destination changed ([endUndo]), under [leaveLock]. */
     private var leaves = 0L
     private val leaveLock = Any()
@@ -147,29 +151,46 @@ class MealsSnackbars(
     /**
      * Runs [write], an action with **Undo** such as **Delete**, and shows
      * the snackbar it gives, in one turn. [leavesAtPress] is the
-     * [leaveCount] read where the press arrived. Null when it wrote
-     * nothing. A refusal of the database goes to the caller. If Meals left
-     * the screen, or the destination changed, between the press and the
-     * end of [write], its snackbar would show after the leave: its Undo
-     * ends at once instead.
+     * [leaveCount] read where the press arrived. [deleting] is the meal
+     * that [write] may delete: until its snackbar shows, an Undo may bring
+     * it back ([undoMayBringBack]). Null when it wrote nothing. A refusal
+     * of the database goes to the caller. If Meals left the screen, or the
+     * destination changed, between the press and the end of [write], its
+     * snackbar would show after the leave: its Undo ends at once instead.
      */
-    suspend fun offer(leavesAtPress: Long, write: suspend () -> MealsMessage?): MealsMessage? = turns.withLock {
-        val message = write() ?: return@withLock null
-        synchronized(leaveLock) {
-            val undo = message.offeredUndo
-            if (leaves == leavesAtPress || undo == null) {
-                show(message)
-            } else {
-                startEnding(undo)
-                ended(undo)
+    suspend fun offer(leavesAtPress: Long, deleting: String? = null, write: suspend () -> MealsMessage?): MealsMessage? = turns.withLock {
+        offering = deleting
+        try {
+            val message = write() ?: return@withLock null
+            synchronized(leaveLock) {
+                val undo = message.offeredUndo
+                if (leaves == leavesAtPress || undo == null) {
+                    show(message)
+                } else {
+                    startEnding(undo)
+                    ended(undo)
+                }
             }
+            message
+        } finally {
+            // Its Undo shows, or is ending, by now: the open Undo's records take over.
+            offering = null
         }
-        message
     }
 
     override suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T = turns.withLock {
         action(openUndoIds)
     }
+
+    /**
+     * True if an Undo may still bring back the record [id]: it is a record
+     * of the Undo that is open, or of one whose wipe is not done, or the
+     * meal whose deletion an [offer] writes now, before its Undo shows. A
+     * look without a turn, for sync, which runs beside the turns and must
+     * not wait for them: a deleted meal can look wiped while its Undo is
+     * open. Any other record goes at once, even while a turn runs.
+     */
+    fun undoMayBringBack(id: String): Boolean = id == offering || id in openUndoIds
 
     /** Shows [message], which follows a press, in place of the snackbar that shows now, whose Undo then ends. */
     fun show(message: MealsMessage) {
