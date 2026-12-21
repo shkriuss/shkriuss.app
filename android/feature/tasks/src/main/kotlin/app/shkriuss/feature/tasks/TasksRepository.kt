@@ -17,7 +17,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -275,21 +274,17 @@ class TasksRepository(
 
     /**
      * What [read] gives, read again after each write of a task or a list.
-     * A read that fails gives its failure, and the flow goes on: the next
-     * write reads again. It follows both tables, also when [read] needs
-     * only one, so that after a failure any write of Tasks reads again.
-     * While a table cannot be read at all, the reads start again without
-     * a write ([startedAgain]).
+     * A read that fails gives its failure and is tried again until it
+     * works ([readEach]). While a table cannot be read at all, the reads
+     * start again too ([startedAgain]).
+     *
+     * It follows both tables, also when [read] needs only one: so Room
+     * starts to watch both with the first screen, and one that opens later
+     * cannot fail at that start.
      */
     private fun <T> reads(read: suspend () -> T): Flow<Result<T>> =
         database.invalidationTracker.createFlow(TaskEntity.TABLE, TaskListEntity.TABLE)
-            .map {
-                try {
-                    Result.success(read())
-                } catch (failed: SQLException) {
-                    Result.failure(failed)
-                }
-            }
+            .readEach { read() }
             .startedAgain { tasks.tryTables() }
 
     /** The phone-only entries, by task `id`, as written. They change after every write, and when an alarm or a button changes them. */

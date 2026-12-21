@@ -818,7 +818,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 17 test classes with 376 tests: the dates of each
+- `feature/tasks` has 17 test classes with 377 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -829,9 +829,9 @@ second build must write the same mapping file, or the release stops. See
   (`TasksDatabaseTest`), and the repository and the ViewModels on a
   database in memory (`TasksRepositoryTest`, `ViewModelsTest`), that
   Today, Lists, an open list with its question and its snackbar, and
-  the form with what is typed show their data again at the next write
-  of either table after a read failed, and without a write if the
-  database could not be read when they started, that the form still
+  the form with what is typed show their data again after a read
+  failed, or if the database could not be read when they started, with
+  and without a write, that the form still
   closes with its task, and that a list that Room cannot watch for
   writes keeps its error (`FailedReadsTest`), how
   the screens write dates, times, repeats and rows, and what TalkBack

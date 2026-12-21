@@ -19,10 +19,9 @@ import org.robolectric.RobolectricTestRunner
 /**
  * What the screens and the form do when the database cannot be read for a
  * moment: each says that it could not open the tasks, and shows its data
- * again after the next write of Tasks, also one to the other table. An
- * open list and a form go on following their records. On a real database
- * in memory, whose column or table has another name while its reads must
- * fail.
+ * again once it can be read, with a write or without one. An open list
+ * and a form go on following their records. On a real database in memory,
+ * whose column or table has another name while its reads must fail.
  */
 @RunWith(RobolectricTestRunner::class)
 class FailedReadsTest {
@@ -108,9 +107,39 @@ class FailedReadsTest {
         list.state.await { it.listId == null }
     }
 
+    /** While a screen or the form shows the error, it offers hardly a way to write, so none of them may need a write. */
     @Test
-    fun backClosesAListThatCannotBeReadAndAnotherOneOpens() {
+    fun whatCouldNotBeReadShowsItselfAgainWithoutAWrite() {
         val home = addList("Home")
+        val pills = add("Pills", Due(MONDAY), home.id)
+        val today = today()
+        val lists = lists()
+        val list = list(home.id)
+        val form = form()
+        form.openNewIn(home.id)
+        today.state.await { it.loaded }
+        lists.state.await { it.loaded }
+        list.state.await { it.list == home }
+        form.state.await { it.list == home }
+        form.onTitleChange("Call the bank")
+        readsFail(TaskListEntity.TABLE)
+        today.state.await { it.failed }
+        lists.state.await { it.failed }
+        list.state.await { it.failed }
+        form.state.await { it.failed }
+
+        database.acceptReadsOfShown(TaskListEntity.TABLE)
+
+        assertEquals(pills, today.state.await { !it.failed }.dueToday.single().task)
+        assertEquals(ListRow(home, 1), lists.state.await { !it.failed }.rows.last())
+        assertEquals(pills, list.state.await { !it.failed }.open.single().task)
+        assertEquals("Call the bank", form.state.await { !it.failed && it.list == home }.form?.title)
+    }
+
+    @Test
+    fun backClosesAListThatCannotBeReadAndAnotherOneOpensAndShowsItsTasks() {
+        val home = addList("Home")
+        val bank = add("Call the bank")
         val list = list(home.id)
         list.state.await { it.list == home }
         readsFail(TaskListEntity.TABLE)
@@ -120,6 +149,10 @@ class FailedReadsTest {
         assertTrue(list.state.await { it.listId == null }.failed)
         list.open(INBOX)
         assertTrue(list.state.await { it.listId == INBOX }.failed)
+
+        database.acceptReadsOfShown(TaskListEntity.TABLE)
+
+        assertEquals(bank, list.state.await { !it.failed }.open.single().task)
     }
 
     @Test

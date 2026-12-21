@@ -18,11 +18,13 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** **Delete list** as its question asks it on the screen: the list, and every task it shows now, open and done. */
 internal suspend fun TasksRepository.deleteListWithItsTasks(id: String): Undo? =
@@ -159,7 +161,8 @@ internal fun <T> TasksDatabase.whileRoomCannotStartToWatch(start: () -> T): T {
 /**
  * The ViewModels of one test. [end] stops them before their database
  * closes. The app never closes its database, but here a screen that cannot
- * read would go on trying in a closed one, while later tests run.
+ * read would go on trying in a closed one, and its error would fail a
+ * later test.
  */
 internal class StartedModels {
     private val models = mutableListOf<ViewModel>()
@@ -167,8 +170,12 @@ internal class StartedModels {
     /** [model], to stop at [end]. */
     fun <T : ViewModel> started(model: T): T = model.also { models += it }
 
-    /** Stops what every model started here does. */
-    fun end() = models.forEach { it.viewModelScope.cancel() }
+    /** Stops what every model started here does, and waits up to a second until all of it ended. */
+    fun end() {
+        val jobs = models.map { it.viewModelScope.coroutineContext.job }
+        jobs.forEach { it.cancel() }
+        runBlocking { withTimeoutOrNull(1_000) { jobs.joinAll() } }
+    }
 }
 
 /** A write to [table] that leaves its rows as they are: what follows the table reads again. The table holds a row at least. */
