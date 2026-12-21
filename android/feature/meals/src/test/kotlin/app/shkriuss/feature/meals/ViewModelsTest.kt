@@ -578,10 +578,12 @@ class ViewModelsTest {
 
     @Test
     fun addAMealSaveAndDeletePressedTwiceEachActOnce() {
-        val model = form()
+        // One thread for the form's work, as the main thread is on a phone: two presses are then handled one after the other.
+        val model = form(work = Gate())
         model.openNew(null)
         model.openNew(null)
-        model.state.await { it.form != null }
+        // The form shows a moment before its opening is counted: wait for both.
+        model.state.await { it.form != null && it.opening == 1 }
         stays { model.state.value.opening == 1 }
 
         model.onNameChange("Soup")
