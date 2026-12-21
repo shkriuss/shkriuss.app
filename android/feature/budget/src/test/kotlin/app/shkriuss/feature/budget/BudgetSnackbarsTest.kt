@@ -1,9 +1,13 @@
 package app.shkriuss.feature.budget
 
 import app.shkriuss.core.testing.TestIdSource
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
@@ -270,6 +274,45 @@ class BudgetSnackbarsTest {
         runBlocking { snackbars.inTurn { open -> repository.sweep(open) } }
         assertEquals("", noteOf(milk))
         assertEquals("Bread", noteOf(bread))
+    }
+
+    /** Runs a coroutine that is resumed at once, on the thread that resumes it, inside the call that resumes it. */
+    private object AtOnce : CoroutineDispatcher() {
+        override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
+    }
+
+    /**
+     * A sweep that the database refuses is tried again at the end of the
+     * next Undo, also of an Undo made and ended the moment the sweep's turn
+     * ends (spec, "A write fails", the wipe). The work that waits for the
+     * next turn runs inside the end of the sweep's turn, before the sweep
+     * goes on, so it finds whatever the sweep kept before its turn ended.
+     */
+    @Test
+    fun anUndoMadeTheMomentARefusedSweepEndsItsTurnSweepsAgain() {
+        val bread = addEntry("Bread")
+        val milk = addEntry("Milk")
+        runBlocking { repository.deleteEntry(bread.id) }
+        database.refuseWritesTo("entry")
+        var breadWiped = false
+        runBlocking {
+            // Holds the turn until the sweep waits for it, and the next turn waits behind the sweep.
+            val release = CompletableDeferred<Unit>()
+            val held = launch { snackbars.inTurn { release.await() } }
+            yield()
+            launch(start = CoroutineStart.UNDISPATCHED) { snackbars.sweep() }
+            launch(AtOnce, start = CoroutineStart.UNDISPATCHED) {
+                snackbars.inTurn {}
+                database.acceptWritesTo("entry")
+                deleteWithUndo(milk)
+                snackbars.endUndo()
+                eventually { isWiped(milk) }
+                breadWiped = runCatching { eventually { isWiped(bread) } }.isSuccess
+            }
+            release.complete(Unit)
+            held.join()
+        }
+        assertTrue("The refused sweep was tried again", breadWiped)
     }
 
     @Test

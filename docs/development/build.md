@@ -1369,7 +1369,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 14 test classes with 245 tests: the schema,
+- `feature/budget` has 14 test classes with 246 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1385,8 +1385,9 @@ second build must write the same mapping file, or the release stops. See
   screens (`BudgetSummariesTest`); the one snackbar, the end of its
   Undo, also for a delete that waited for its turn while Budget left
   the screen, a pressed Undo that waits for its turn while Budget
-  leaves, another snackbar shows or a sweep runs, and a failed wipe, which the next
-  end of an Undo tries again (`BudgetSnackbarsTest`); the sweep that
+  leaves, another snackbar shows or a sweep runs, a failed wipe, which the next
+  end of an Undo tries again, and a failed sweep, which an Undo made and
+  ended the moment its turn ends tries again (`BudgetSnackbarsTest`); the sweep that
   every start runs, and tries again at the next end of an Undo after
   it failed (`BudgetServicesTest`); the ViewModels, also that Month and Entries
   have their month before the database answers, that the currency
