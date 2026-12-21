@@ -429,7 +429,7 @@ that no record names, and the next start removes it.
 
 | Action | Writes, in order | If Meals stops in between |
 |---|---|---|
-| Add a photo | The capture file (camera only); the part; the rename | Not added. The next start removes what is left. A form that Android brings back has its fields, no new photo, and says: "Meals was stopped, so the new photos were not kept. Add them again." |
+| Add a photo | The capture file (camera only); the part; the rename | Not added. The next start removes what is left. A form that Android brings back has its fields, of a name or note over 10,000 characters only the start, no new photo, and says: "Meals was stopped, so the new photos were not kept. Add them again." |
 | Save | One transaction; then the wipe of removed photos, their streams, the checkpoint | After the transaction it is saved. The next start does the rest. |
 | Delete, **Undo** | One transaction | Done. After a delete, **Undo** is gone, and the next start wipes. |
 | The wipe | One transaction; the streams; the checkpoint | The next start removes the streams and checkpoints. |

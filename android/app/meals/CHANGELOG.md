@@ -21,7 +21,7 @@ Not released yet.
   closes without **Cancel**. A save that fails keeps the form, with what
   was typed and its photos.
 - If the database cannot be read, the screen says "Could not open your
-  meals." It reads again at the next change of a meal or a photo.
+  meals." It tries again every two seconds until it can.
 - **Take a photo** starts the camera app, which writes the photo into
   one private file through Meals' own camera provider. **Choose
   photos** opens Android's photo picker. While a photo is being made,

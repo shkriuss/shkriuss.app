@@ -9,11 +9,9 @@ import java.time.LocalDate
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -56,7 +54,7 @@ class DayViewModel(
 
     /** What the screen shows. */
     val state: StateFlow<DayScreen> = shownDay.flatMapLatest { shown ->
-        combine(repository.day(shown).failedIfItCannotStart(), today.reading) { read, clock ->
+        combine(repository.day(shown), today.reading) { read, clock ->
             DayScreen(shown, isToday = shown == clock.today, loaded = true, failed = read.isFailure, rows = read.getOrNull().orEmpty())
         }
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, (day ?: today.reading.value.today).let { DayScreen(it, isToday = day == null) })
@@ -102,7 +100,7 @@ class HistoryViewModel(
 
     /** What the screen shows. */
     val state: StateFlow<HistoryScreen> = combine(
-        repository.history().failedIfItCannotStart().withIndex(),
+        repository.history().withIndex(),
         today.reading,
         open,
     ) { read, clock, day ->
@@ -156,16 +154,6 @@ sealed interface PhotosLine {
 class SettingsViewModel(repository: MealsRepository, work: CoroutineContext = EmptyCoroutineContext) : ViewModel() {
     /** The line under Photos. */
     val photos: StateFlow<PhotosLine> = repository.totals()
-        .failedIfItCannotStart()
         .map { read -> read.getOrNull()?.let(PhotosLine::Counted) ?: PhotosLine.Failed }
         .stateIn(viewModelScope + work, SharingStarted.Eagerly, PhotosLine.Loading)
 }
-
-/**
- * These reads, with a failure as the only one if they cannot start, as
- * when the database does not open. A single read that fails does not end
- * them: the repository gives its failure and reads again at the next
- * write, so "Could not open your meals." goes once a read works.
- */
-private fun <T> Flow<Result<T>>.failedIfItCannotStart(): Flow<Result<T>> =
-    catch { error -> if (error is SQLException) emit(Result.failure(error)) else throw error }

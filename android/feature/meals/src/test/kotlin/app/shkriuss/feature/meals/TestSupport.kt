@@ -6,6 +6,10 @@ import android.graphics.Color
 import android.graphics.ImageDecoder
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.SQLiteStatement
+import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
@@ -27,6 +31,7 @@ import java.nio.ByteBuffer
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -55,8 +60,43 @@ internal fun TestClock.setTo(time: LocalDateTime) {
     nowMillis = millisOf(time)
 }
 
-/** A Meals database in memory, on the system SQLite driver, with `secure_delete` on. Close it at the end of the test. */
-internal fun memoryDatabase(): MealsDatabase = inMemoryTestDatabaseBuilder<MealsDatabase>(context).addCallback(SecureDelete).build()
+/** A Meals database in memory, on the system SQLite driver or [driver], with `secure_delete` on. Close it at the end of the test. */
+internal fun memoryDatabase(driver: SQLiteDriver = AndroidSQLiteDriver()): MealsDatabase =
+    inMemoryTestDatabaseBuilder<MealsDatabase>(context).setDriver(driver).addCallback(SecureDelete).build()
+
+/** The system SQLite driver, which counts how often a statement with [words] in it runs: for what must be read only once. */
+internal class CountedReads(private val words: String, private val driver: SQLiteDriver = AndroidSQLiteDriver()) : SQLiteDriver by driver {
+    private val runs = AtomicInteger()
+
+    /** How often such a statement ran so far. */
+    val count: Int get() = runs.get()
+
+    override fun open(fileName: String): SQLiteConnection {
+        val connection = driver.open(fileName)
+        return object : SQLiteConnection by connection {
+            override fun prepare(sql: String): SQLiteStatement {
+                val statement = connection.prepare(sql)
+                return if (words in sql) Counted(statement) else statement
+            }
+        }
+    }
+
+    /** Counts each run of [statement], at its first step. */
+    private inner class Counted(private val statement: SQLiteStatement) : SQLiteStatement by statement {
+        private var started = false
+
+        override fun step(): Boolean {
+            if (!started) runs.incrementAndGet()
+            started = true
+            return statement.step()
+        }
+
+        override fun reset() {
+            started = false
+            statement.reset()
+        }
+    }
+}
 
 /** Every meal, deleted ones too. A test holds few. */
 internal suspend fun MealDao.every(): List<MealEntity> = changedSince(BEFORE_FIRST_CHANGE, Int.MAX_VALUE)
@@ -182,9 +222,18 @@ internal fun MealsDatabase.acceptWritesTo(table: String) = runBlocking {
     }
 }
 
-/** Makes every read of [table] fail from now on: the table is gone. Room throws an `android.database.SQLException`. */
+/**
+ * Makes every read of [table] fail until [acceptReadsOf]: the table has another
+ * name. Room throws an `android.database.SQLException`, and cannot even
+ * start to watch the table.
+ */
 internal fun MealsDatabase.refuseReadsOf(table: String) = runBlocking {
-    useWriterConnection { connection -> connection.executeSQL("DROP TABLE $table") }
+    useWriterConnection { connection -> connection.executeSQL("ALTER TABLE $table RENAME TO ${table}_away") }
+}
+
+/** Ends [refuseReadsOf]. */
+internal fun MealsDatabase.acceptReadsOf(table: String) = runBlocking {
+    useWriterConnection { connection -> connection.executeSQL("ALTER TABLE ${table}_away RENAME TO $table") }
 }
 
 /**
@@ -197,7 +246,7 @@ internal fun MealsDatabase.refuseReadsOfShown(table: String) = runBlocking {
     useWriterConnection { connection -> connection.executeSQL("ALTER TABLE $table RENAME COLUMN deletedAt TO gone") }
 }
 
-/** Ends [refuseReadsOfShown]. No read starts by it: the next write starts one. */
+/** Ends [refuseReadsOfShown]. */
 internal fun MealsDatabase.acceptReadsOfShown(table: String) = runBlocking {
     useWriterConnection { connection -> connection.executeSQL("ALTER TABLE $table RENAME COLUMN gone TO deletedAt") }
 }
