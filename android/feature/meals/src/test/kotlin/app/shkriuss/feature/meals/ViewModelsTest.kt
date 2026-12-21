@@ -14,8 +14,10 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +25,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import org.junit.After
@@ -111,6 +115,18 @@ class ViewModelsTest {
         fun close() = synchronized(this) {
             isOpen = false
         }
+    }
+
+    /**
+     * Waits as [await] does, for a form whose work runs on the main thread,
+     * as on a phone: the test runs the main thread's work while it waits.
+     */
+    private fun <T> StateFlow<T>.awaitOnMain(condition: (T) -> Boolean): T {
+        eventually {
+            shadowOf(Looper.getMainLooper()).idle()
+            condition(value)
+        }
+        return value
     }
 
     private fun dayModel(day: LocalDate? = null) = DayViewModel(repository, today, day, work)
@@ -775,6 +791,61 @@ class ViewModelsTest {
         eventually { !repository.store.has(new) }
         eventually { !repository.hasNewPhotos() }
         eventually { closes.get() == 1 }
+    }
+
+    /**
+     * A Save that the database refuses after its sheet was swiped away opens
+     * its form again in Meals' scope, on another thread, while **Add a
+     * meal** opens a form on the main thread, as on a phone. Once the form
+     * came back the press opens nothing, also when it comes back between the
+     * press's look and its opening: that form, what was typed and its photo
+     * stay.
+     */
+    @Test
+    fun aRefusedSaveThatOpensItsFormAgainWhileAddAMealOpensOneKeepsItsFormAndPhoto() {
+        // The saves run on a thread of their own, which the test holds, and the form's work on the main thread.
+        val saves = Gate()
+        val lasting = CoroutineScope(SupervisorJob(scope.coroutineContext.job) + saves)
+        // Add a meal reads the clock after its look and before its opening: the refused Save ends there.
+        val pressing = AtomicBoolean(false)
+        val savedInPress = AtomicBoolean(false)
+        val clock = MealsToday(phone.clock, scope, {
+            if (pressing.getAndSet(false)) {
+                saves.open()
+                eventually { lasting.coroutineContext.job.children.none() }
+                savedInPress.set(true)
+            }
+            ZoneOffset.UTC
+        }) { waitEnds.receive() }
+        val model = MealFormViewModel(repository, adds, reader, snackbars, clock, SavedStateHandle(), lasting, EmptyCoroutineContext, canStart, camera)
+        model.openNew(null)
+        model.state.awaitOnMain { it.form != null && it.opening == 1 }
+        model.onNameChange("Soup")
+        checkNotNull(model.choosePhotos())
+        model.photosPicked(listOf(TestSource()))
+        model.state.awaitOnMain { !it.making && it.photos.size == 1 }
+        eventually { lasting.coroutineContext.job.children.none() }
+        phone.database.refuseWritesTo("meal")
+        // The Save waits: the sheet goes, and Add a meal is pressed, before its write starts.
+        saves.close()
+
+        model.save()
+        model.dismissSheet()
+        pressing.set(true)
+        model.openNew(null)
+        eventually {
+            shadowOf(Looper.getMainLooper()).idle()
+            savedInPress.get()
+        }
+
+        val back = model.state.awaitOnMain { it.form?.saveFailed == true && it.photos.size == 1 }
+        assertEquals("Soup", back.form!!.name)
+        assertTrue(back.photos.single().isNew)
+        assertEquals("The press opened no form", 2, back.opening)
+        // The photo is still the form's: it goes when the form closes, so a move of the file keys can end.
+        model.cancel()
+        model.state.awaitOnMain { it.form == null }
+        eventually { !repository.hasNewPhotos() }
     }
 
     /**
