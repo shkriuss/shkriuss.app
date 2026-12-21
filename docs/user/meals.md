@@ -479,11 +479,14 @@ Other:
 18. When the phone's storage is completely full, a save or an added
     photo can fail. What was saved before stays. Free some room on the
     phone.
-19. Never type your real recovery words into a preview build of a pull
+19. If you swipe the form away while it saves, and open another form
+    before that save fails, Meals does not say that the first save
+    failed. What you typed in it, and its new photos, are not kept.
+20. Never type your real recovery words into a preview build of a pull
     request. Use test words.
-20. No accessibility checks run on an emulator for Meals. A TalkBack
+21. No accessibility checks run on an emulator for Meals. A TalkBack
     pass on a phone stands in for them.
-21. Two dialogs have no screenshot test, because a test cannot reach
+22. Two dialogs have no screenshot test, because a test cannot reach
     them: "No backup was made" when Meals cannot use its keys, and the
     answer "No keys" of a restore. Their words were not checked at a
     large font size.
