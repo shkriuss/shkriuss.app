@@ -298,6 +298,15 @@ internal fun NotesDatabase.rename(change: String) = runBlocking {
     useWriterConnection { connection -> connection.executeSQL("ALTER TABLE $change") }
 }
 
+/**
+ * Runs [start] while Room can read every table but cannot begin to watch
+ * one: its own table of what was written has another name meanwhile.
+ */
+internal fun <T> NotesDatabase.whileRoomCannotStartToWatch(start: () -> T): T {
+    rename("room_table_modification_log RENAME TO room_log_away")
+    return start().also { rename("room_log_away RENAME TO room_table_modification_log") }
+}
+
 /** A write to [table] that leaves its rows as they are: what follows the table reads again. The table holds a row at least. */
 internal fun NotesDatabase.writeTo(table: String) = runBlocking {
     withWriteTransaction { executeSQL("UPDATE $table SET id = id") }
@@ -347,9 +356,9 @@ internal class CountedReads(private val beforeFirst: () -> Unit) : CoroutineDisp
     }
 }
 
-/** Checks for a second that [condition] stays true: for what must not happen, such as a read that would load a key. */
-internal fun stays(condition: () -> Boolean) {
-    val end = System.currentTimeMillis() + 1_000
+/** Checks for a second, or for [millis], that [condition] stays true: for what must not happen, such as a read that would load a key. */
+internal fun stays(millis: Long = 1_000, condition: () -> Boolean) {
+    val end = System.currentTimeMillis() + millis
     while (System.currentTimeMillis() < end) {
         check(condition()) { "Changed while it had to stay as it was" }
         Thread.sleep(5)

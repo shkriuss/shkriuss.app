@@ -131,8 +131,9 @@ class BudgetRepository(
      * the region ([checkRegion]). A read that fails gives its failure, and
      * the flow goes on: the next write reads again. It follows every
      * table, also those that [read] does not need, so that a screen that
-     * cannot be read never waits for a write that only it can make. Reads
-     * that cannot start are tried again without a write ([startedAgain]).
+     * cannot be read never waits for a write that only it can make. While
+     * a table cannot be read at all, the reads start again without a write
+     * ([startedAgain]).
      */
     private fun <T> reads(read: suspend (region: String) -> T): Flow<Result<T>> =
         database.invalidationTracker.createFlow(CategoryEntity.TABLE, EntryEntity.TABLE, MonthLimitEntity.TABLE, SettingsEntity.TABLE)

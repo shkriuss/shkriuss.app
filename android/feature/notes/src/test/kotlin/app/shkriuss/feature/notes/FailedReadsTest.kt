@@ -239,4 +239,24 @@ class FailedReadsTest {
         note.state.await { it.title == "Trip to Batumi" && it.files.size == 2 }
         settings.files.await { (it as? FilesLine.Counted)?.totals?.count == 2 }
     }
+
+    /**
+     * Room never begins again to watch a table that it once could not. A
+     * note shown then would not follow a version from sync, and typing in
+     * it would save over that version.
+     */
+    @Test
+    fun aNoteThatRoomCannotWatchKeepsItsErrorAndNeverShowsAnOldText() {
+        val id = phone.note("Trip", "Passport")
+        val note = database.whileRoomCannotStartToWatch { open(id).also { note -> note.state.await { it.failed } } }
+
+        save(id, "Trip", "Passport and tickets")
+
+        stays(LONGER_THAN_A_NEW_START) { note.state.value.failed }
+    }
+
+    private companion object {
+        /** While the tables cannot be read, the reads start again after two seconds. */
+        const val LONGER_THAN_A_NEW_START = 3_000L
+    }
 }

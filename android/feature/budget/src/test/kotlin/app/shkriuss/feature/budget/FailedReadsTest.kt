@@ -221,6 +221,17 @@ class FailedReadsTest {
         limit.state.await { it?.hasLimit == true }
     }
 
+    /** Room never begins again to watch a table that it once could not. Entries shown then would follow no write. */
+    @Test
+    fun entriesThatRoomCannotWatchKeepTheirErrorAndNeverShowOldOnes() {
+        addEntry()
+        val entries = database.whileRoomCannotStartToWatch { entries().also { entries -> entries.state.await { it.failed } } }
+
+        addEntry()
+
+        stays(LONGER_THAN_A_NEW_START) { entries.state.value.failed }
+    }
+
     @Test
     fun noLimitFollowsTheLimitAgainAfterItCouldNotBeRead() {
         val food = addCategory("Food")
@@ -271,5 +282,10 @@ class FailedReadsTest {
         runBlocking { repository.deleteEntry(bread.id) }
 
         form.state.await { it.form == null }
+    }
+
+    private companion object {
+        /** While the tables cannot be read, the reads start again after two seconds. */
+        const val LONGER_THAN_A_NEW_START = 3_000L
     }
 }
