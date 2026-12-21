@@ -214,13 +214,14 @@ class NotesRepository(
     fun <T> untilRead(read: suspend () -> T): Flow<Result<T>> = writes().map { reading(read) }.transformWhile { answer ->
         emit(answer)
         answer.isFailure
-    }
+    }.startedAgain { notes.tryTables() }
 
     /**
      * What [read] gives, read again after each write of one of [tables]. A
      * read that fails gives its failure, and the flow goes on: the next
      * write of Notes, of any table, reads again. So a screen that cannot
-     * be read never waits for a write that only it can make.
+     * be read never waits for a write that only it can make. Reads that
+     * cannot start are tried again without a write ([startedAgain]).
      */
     private fun <T> reads(vararg tables: String, read: suspend () -> T): Flow<Result<T>> = flow {
         var failed = false
@@ -231,7 +232,7 @@ class NotesRepository(
                 emit(answer)
             }
         }
-    }
+    }.startedAgain { notes.tryTables() }
 
     /** The tables that each write of Notes changed, and first, at once, every table. */
     private fun writes(): Flow<Set<String>> = database.invalidationTracker.createFlow(NoteEntity.TABLE, AttachmentEntity.TABLE)

@@ -39,7 +39,6 @@ class SettingsViewModel(
 ) : ViewModel() {
     /** What the section shows. */
     val state: StateFlow<MoneySettings> = repository.currency()
-        .failedIfItCannotStart()
         .map { read -> read.fold({ MoneySettings(loaded = true, currency = it) }, { MoneySettings(loaded = true, failed = true) }) }
         .stateIn(viewModelScope + work, SharingStarted.Eagerly, MoneySettings(loaded = false))
 

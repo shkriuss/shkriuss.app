@@ -31,7 +31,6 @@ sealed interface FilesLine {
 class SettingsViewModel(repository: NotesRepository, work: CoroutineContext = Dispatchers.IO) : ViewModel() {
     /** The line under Files. */
     val files: StateFlow<FilesLine> = repository.totals()
-        .failedIfItCannotStart()
         .map { read -> read.fold({ FilesLine.Counted(it) }, { FilesLine.Failed }) }
         .stateIn(viewModelScope + work, SharingStarted.Eagerly, FilesLine.Loading)
 }

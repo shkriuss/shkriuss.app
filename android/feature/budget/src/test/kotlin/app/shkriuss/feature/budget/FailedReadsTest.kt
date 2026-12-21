@@ -173,6 +173,54 @@ class FailedReadsTest {
         assertEquals("USD", settings.state.await { !it.failed }.currency)
     }
 
+    /**
+     * Room cannot watch a table that it cannot find, so no read starts.
+     * Nothing is written when the database can be read again, so the
+     * screens find it by themselves, and then follow each write.
+     */
+    @Test
+    fun screensThatStartWhileTheDatabaseCannotBeReadShowTheirDataOnceItCanAndFollowItsWrites() {
+        val food = addCategory("Food")
+        addEntry(food.id)
+        database.rename("category RENAME TO category_away")
+        val month = month()
+        val entries = entries()
+        val category = category()
+        category.open(CategoryKey(food.id, Kind.SPENDING))
+        val form = form()
+        form.openNew(NewEntryStart(Kind.SPENDING, food.id, null, "GEL"))
+        val settings = SettingsViewModel(repository, snackbars, work)
+        val limit = limitDialog()
+        limit.open(food, DECEMBER, null, "GEL")
+        month.state.await { it.failed }
+        entries.state.await { it.failed }
+        category.state.await { it.failed && it.key != null }
+        form.state.await { it.failed }
+        settings.state.await { it.failed }
+
+        database.rename("category_away RENAME TO category")
+
+        month.state.await { !it.failed && it.cards.size == 1 }
+        entries.state.await { !it.failed && it.days.single().rows.size == 1 }
+        category.state.await { !it.failed && it.category == food }
+        form.state.await { !it.failed && it.category == food }
+        settings.state.await { !it.failed && it.currency == "GEL" }
+
+        addEntry(food.id)
+        val milk = addCategory("Milk")
+        runBlocking {
+            repository.setLimit(food.id, DECEMBER, gel(50_000))
+            repository.setCurrency("USD")
+        }
+
+        month.state.await { it.newEntry?.currency == "USD" }
+        entries.state.await { it.days.single().rows.size == 2 }
+        category.state.await { it.days.single().rows.size == 2 && it.limit?.money == gel(50_000) }
+        form.state.await { milk in it.categories }
+        settings.state.await { it.currency == "USD" }
+        limit.state.await { it?.hasLimit == true }
+    }
+
     @Test
     fun noLimitFollowsTheLimitAgainAfterItCouldNotBeRead() {
         val food = addCategory("Food")

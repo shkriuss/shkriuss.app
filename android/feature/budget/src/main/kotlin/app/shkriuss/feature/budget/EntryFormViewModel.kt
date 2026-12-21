@@ -132,7 +132,7 @@ class EntryFormViewModel(
      */
     val state: StateFlow<EntryFormScreen> = combine(
         form,
-        repository.formRecords().failedIfItCannotStart(),
+        repository.formRecords(),
         now.reading,
         opened,
     ) { open, read, _, opening ->

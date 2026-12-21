@@ -74,7 +74,7 @@ class MonthViewModel(
 ) : ViewModel() {
     /** What the screen shows. */
     val state: StateFlow<MonthScreen> = shownMonth.bar.flatMapLatest { bar ->
-        combine(repository.month(bar.month).failedIfItCannotStart(), now.reading) { read, _ ->
+        combine(repository.month(bar.month), now.reading) { read, _ ->
             val records = read.getOrElse { return@combine MonthScreen(loaded = true, failed = true, bar = bar) }
             MonthScreen(
                 loaded = true,
@@ -127,7 +127,7 @@ class EntriesViewModel(
 ) : ViewModel() {
     /** What the screen shows. */
     val state: StateFlow<EntriesScreen> = shownMonth.bar.flatMapLatest { bar ->
-        combine(repository.month(bar.month).failedIfItCannotStart(), now.reading) { read, reading ->
+        combine(repository.month(bar.month), now.reading) { read, reading ->
             val records = read.getOrElse { return@combine EntriesScreen(loaded = true, failed = true, bar = bar) }
             EntriesScreen(
                 loaded = true,

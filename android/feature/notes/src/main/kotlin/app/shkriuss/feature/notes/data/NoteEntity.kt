@@ -58,6 +58,10 @@ interface NoteDao : RecordDao<NoteEntity> {
     @Query("SELECT id, changeNumber FROM note WHERE " + RecordSql.CHANGED_SINCE)
     suspend fun changedMarksSince(afterChangeNumber: Long, limit: Int): List<NoteMark>
 
+    /** Fails while one of the two tables of Notes cannot be read. What it gives means nothing. */
+    @Query("SELECT EXISTS(SELECT 1 FROM note) OR EXISTS(SELECT 1 FROM attachment)")
+    suspend fun tryTables(): Boolean
+
     /**
      * The `id` and the change number of every note that is not deleted.
      * The list sees in them which notes there are and which changed. It

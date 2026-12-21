@@ -182,8 +182,8 @@ class NotesListViewModel(
 
     init {
         viewModelScope.launch(work) {
-            val marks = repository.noteMarks().failedIfItCannotStart()
-            val fileCounts = repository.fileCounts().failedIfItCannotStart()
+            val marks = repository.noteMarks()
+            val fileCounts = repository.fileCounts()
             combine(marks, fileCounts, searched) { notes, files, query -> Triple(notes, files, query) }
                 // One answer is read to its end before the next starts, so what a read kept is there for the next.
                 .conflate()

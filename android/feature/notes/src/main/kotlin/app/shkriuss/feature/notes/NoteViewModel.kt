@@ -192,7 +192,7 @@ class NoteViewModel(
         // Not while the note, closed, is looked at again for being empty, and no such look after.
         snackbars.opening(noteId)
         var opened = false
-        repository.note(noteId).failedIfItCannotStart().collect { read ->
+        repository.note(noteId).collect { read ->
             // A read that fails: the screen shows that it cannot open the notes, not an old state. The next one that works goes on.
             val note = read.getOrElse {
                 shown.update { it.copy(loading = false, noteFailed = true) }
@@ -266,7 +266,7 @@ class NoteViewModel(
     private suspend fun watchFiles() {
         // Each time the keys may be used again, the states are read again: read while locked, every file would seem unusable.
         // Once they may not, a read that runs stops after the file it reads: the null cancels it, and no read of another file starts.
-        val stored = repository.filesOf(noteId).failedIfItCannotStart()
+        val stored = repository.filesOf(noteId)
         combine(stored, checkAgain, fileKeysUsable, reader.streamsMovedIn) { files, _, usable, _ -> files.takeIf { usable } }
             .flatMapLatest { files -> files?.let(::rowsOf) ?: emptyFlow() }
             .collect { read ->
@@ -280,7 +280,7 @@ class NoteViewModel(
 
     /** The rows of [files], or the failure of the read that did not give them. The states are read until each is known. */
     private fun rowsOf(files: Result<List<NoteFile>>): Flow<Result<List<FileRowState>>> = files.fold(
-        { stored -> repository.untilRead { readStates(stored) }.failedIfItCannotStart() },
+        { stored -> repository.untilRead { readStates(stored) } },
         { flowOf(Result.failure(it)) },
     )
 

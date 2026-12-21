@@ -102,7 +102,7 @@ class CategoryViewModel(
      */
     val state: StateFlow<CategoryScreen> = shownMonth.bar.flatMapLatest { bar ->
         // Before each read reaches the state, a deleted open category closes ([closeIfGone]). A read that fails closes nothing.
-        val reads = repository.month(bar.month).failedIfItCannotStart().onEach { it.onSuccess(::closeIfGone) }
+        val reads = repository.month(bar.month).onEach { it.onSuccess(::closeIfGone) }
         combine(reads, now.reading, tapped, question) { read, reading, tap, asked ->
             // A tap shows only once the database has answered for it ([open]).
             val key = tap?.takeIf { it.answered }?.key

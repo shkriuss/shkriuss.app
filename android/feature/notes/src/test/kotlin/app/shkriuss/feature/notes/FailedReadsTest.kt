@@ -209,4 +209,34 @@ class FailedReadsTest {
 
         assertEquals(1, (settings.files.await { it is FilesLine.Counted } as FilesLine.Counted).totals.count)
     }
+
+    /**
+     * Room cannot watch a table that it cannot find, so no read starts.
+     * Nothing is written when the database can be read again, so the
+     * screens find it by themselves, and then follow each write.
+     */
+    @Test
+    fun screensThatStartWhileTheDatabaseCannotBeReadShowTheirDataOnceItCanAndFollowItsWrites() {
+        val id = noteWithFile("Trip")
+        database.rename("note RENAME TO note_away")
+        val list = list()
+        val note = open(id)
+        val settings = SettingsViewModel(repository)
+        list.state.await { it.list == NotesListState.Failed }
+        note.state.await { it.noteFailed && it.filesFailed }
+        settings.files.await { it == FilesLine.Failed }
+
+        database.rename("note_away RENAME TO note")
+
+        assertEquals("Trip", list.shown { true }.others.single().title)
+        assertEquals("ticket.jpg", note.state.await { !it.failed }.files.single().file.name)
+        settings.files.await { (it as? FilesLine.Counted)?.totals?.count == 1 }
+
+        save(id, "Trip to Batumi", "Passport")
+        adds.add(id, listOf(TestPick("map.jpg")))
+
+        list.shown { it.others.single().title == "Trip to Batumi" && it.others.single().fileCount == 2 }
+        note.state.await { it.title == "Trip to Batumi" && it.files.size == 2 }
+        settings.files.await { (it as? FilesLine.Counted)?.totals?.count == 2 }
+    }
 }

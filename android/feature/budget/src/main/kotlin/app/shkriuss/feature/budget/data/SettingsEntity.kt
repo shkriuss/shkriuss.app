@@ -46,6 +46,13 @@ interface SettingsDao : RecordDao<SettingsEntity> {
     @Query("SELECT * FROM settings WHERE " + RecordSql.CHANGED_SINCE)
     override suspend fun changedSince(afterChangeNumber: Long, limit: Int): List<SettingsEntity>
 
+    /** Fails while one of the four tables of Budget cannot be read. What it gives means nothing. */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM settings) OR EXISTS(SELECT 1 FROM category) OR " +
+            "EXISTS(SELECT 1 FROM entry) OR EXISTS(SELECT 1 FROM month_limit)",
+    )
+    suspend fun tryTables(): Boolean
+
     /** The settings records that are not deleted. */
     @Query("SELECT * FROM settings WHERE deletedAt IS NULL")
     suspend fun live(): List<SettingsEntity>
