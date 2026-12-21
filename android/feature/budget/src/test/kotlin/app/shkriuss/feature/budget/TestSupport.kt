@@ -3,6 +3,7 @@ package app.shkriuss.feature.budget
 import android.content.Context
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.room3.withWriteTransaction
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
 import app.shkriuss.core.testing.TestClock
@@ -120,6 +121,27 @@ internal fun BudgetDatabase.keep100000Entries() = runBlocking {
  */
 internal fun BudgetDatabase.refuseReadsOf(table: String) = runBlocking {
     useWriterConnection { connection -> connection.executeSQL("DROP TABLE $table") }
+}
+
+/**
+ * Makes every read of the shown rows of [table] fail until
+ * [acceptReadsOfShown], as when the database cannot be read for a moment:
+ * the column `deletedAt` has another name. The table stays, so Room can
+ * still watch it for writes.
+ */
+internal fun BudgetDatabase.refuseReadsOfShown(table: String) = rename("$table RENAME COLUMN deletedAt TO gone")
+
+/** Ends [refuseReadsOfShown]. No read starts by it: the next write starts one. */
+internal fun BudgetDatabase.acceptReadsOfShown(table: String) = rename("$table RENAME COLUMN gone TO deletedAt")
+
+/** Runs `ALTER TABLE` with [change], a new name for a table or a column. No read starts by it. */
+internal fun BudgetDatabase.rename(change: String) = runBlocking {
+    useWriterConnection { connection -> connection.executeSQL("ALTER TABLE $change") }
+}
+
+/** A write to [table] that leaves its rows as they are: what follows the table reads again. The table holds a row at least. */
+internal fun BudgetDatabase.writeTo(table: String) = runBlocking {
+    withWriteTransaction { executeSQL("UPDATE $table SET id = id") }
 }
 
 /** Waits up to five seconds for a state that [condition] accepts, and returns it. */

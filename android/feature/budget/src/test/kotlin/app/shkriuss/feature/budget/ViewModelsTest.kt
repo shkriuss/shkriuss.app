@@ -19,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -88,7 +89,7 @@ class ViewModelsTest {
 
     /** Waits until the month's records are as [condition] says. A write starts and returns at once, so a test waits for it. */
     private fun recordsBecome(condition: (MonthRecords) -> Boolean): MonthRecords = runBlocking {
-        withTimeout(5_000) { repository.month(DECEMBER).first(condition) }
+        withTimeout(5_000) { repository.month(DECEMBER).map { it.getOrThrow() }.first(condition) }
     }
 
     /** Moves the clock to [time] and lets the clock of the screens read it, as at a whole minute. */
@@ -145,15 +146,15 @@ class ViewModelsTest {
         val entries = entries()
         addEntry(gel(100), day = LocalDate.of(2026, 11, 20))
         month.previousMonth()
-        val screen = entries.state.await { it.bar?.month == DECEMBER - 1 && it.days.isNotEmpty() }
+        val screen = entries.state.await { it.bar.month == DECEMBER - 1 && it.days.isNotEmpty() }
         assertEquals(LocalDate.of(2026, 11, 20), screen.days.single().day)
-        val start = checkNotNull(month.state.await { it.bar?.month == DECEMBER - 1 }.newEntry)
+        val start = checkNotNull(month.state.await { it.bar.month == DECEMBER - 1 }.newEntry)
         assertEquals(DECEMBER - 1, start.month)
         val form = form()
         form.openNew(start)
         assertEquals(LocalDate.of(2026, 11, 1), form.state.await { it.form != null }.form!!.day)
         entries.thisMonth()
-        assertEquals(MonthBar(DECEMBER, isThisMonth = true), month.state.await { it.bar?.month == DECEMBER }.bar)
+        assertEquals(MonthBar(DECEMBER, isThisMonth = true), month.state.await { it.bar.month == DECEMBER }.bar)
     }
 
     @Test
@@ -418,7 +419,7 @@ class ViewModelsTest {
         dialog.onNameChange("Gifts")
         dialog.closeIfOpenedByTheForm()
         assertNull(dialog.state.value)
-        assertTrue(runBlocking { repository.month(DECEMBER).first() }.categories.isEmpty())
+        assertTrue(runBlocking { repository.month(DECEMBER).first().getOrThrow() }.categories.isEmpty())
     }
 
     @Test

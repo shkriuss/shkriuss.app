@@ -3,15 +3,22 @@ package app.shkriuss.feature.budget
 import android.database.SQLException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.transform
 
 /**
- * A screen's state that becomes [failed] when the database cannot be read
- * (docs/apps/budget/spec.md, "A write fails": `ShkErrorState`, "Could not
- * open your budget."). Any other error goes on.
+ * This flow of reads, which gives a failure when it cannot start: Room
+ * cannot watch the database for writes. It ends there. A read that fails
+ * later ends nothing: the repository gives its failure and goes on. A
+ * screen shows a failure as `ShkErrorState`, "Could not open your budget."
+ * (docs/apps/budget/spec.md, "A write fails"). Any other error goes on.
  */
-internal fun <T> Flow<T>.onReadFailure(failed: () -> T): Flow<T> = catch { error ->
-    if (error is SQLException) emit(failed()) else throw error
-}
+internal fun <T> Flow<Result<T>>.failedIfItCannotStart(): Flow<Result<T>> =
+    catch { error -> if (error is SQLException) emit(Result.failure(error)) else throw error }
 
-/** This flow without the error of a database read: it ends there. The screen's state shows the failure ([onReadFailure]). */
-internal fun <T> Flow<T>.ignoreReadFailure(): Flow<T> = catch { error -> if (error !is SQLException) throw error }
+/**
+ * What the reads that work give. One that fails changes nothing, and the
+ * flow goes on with the next. For what follows a record beside its screen,
+ * which shows the failure itself where it matters.
+ */
+internal fun <T> Flow<Result<T>>.ignoreReadFailure(): Flow<T> =
+    failedIfItCannotStart().transform { read -> read.onSuccess { emit(it) } }

@@ -24,7 +24,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -138,9 +140,10 @@ class NotesRepository(
     /**
      * The `id` and the change number of every note that is not deleted,
      * in no order, again after each change of a note. No title and no
-     * text: the list reads those in small groups ([shownNotes]).
+     * text: the list reads those in small groups ([shownNotes]). A read
+     * that fails gives its failure, and the flow goes on ([reads]).
      */
-    fun noteMarks(): Flow<List<NoteMark>> = notes.observeShownMarks()
+    fun noteMarks(): Flow<Result<List<NoteMark>>> = reads(NoteEntity.TABLE) { notes.shownMarks() }
 
     /**
      * The notes among [ids] that are not deleted, in no order, each with
@@ -152,9 +155,11 @@ class NotesRepository(
     /**
      * For each note that has a file that is not deleted, by its `id`, how
      * many it has, again after each change of a file. A note with none is
-     * not in it.
+     * not in it. A read that fails gives its failure, and the flow goes on
+     * ([reads]).
      */
-    fun fileCounts(): Flow<Map<String, Int>> = attachments.observeShownCounts().map { rows -> rows.associate { it.noteId to it.count } }
+    fun fileCounts(): Flow<Result<Map<String, Int>>> =
+        reads(AttachmentEntity.TABLE) { attachments.shownCounts().associate { it.noteId to it.count } }
 
     /**
      * For each of the notes [noteIds], by its `id`, what [find] gives for
@@ -179,15 +184,64 @@ class NotesRepository(
         return first.mapValues { (_, found) -> found.second }
     }
 
-    /** The note [id], and again after each change of it. Null while it is not stored or is deleted. */
-    fun note(id: String): Flow<Note?> = notes.observe(id).map { row -> row?.takeUnless { it.record.isDeleted }?.let(::noteOf) }
+    /**
+     * The note [id], and again after each change of a note. Null while it
+     * is not stored or is deleted. A read that fails gives its failure,
+     * and the flow goes on ([reads]).
+     */
+    fun note(id: String): Flow<Result<Note?>> = reads(NoteEntity.TABLE) { shownNotes(listOf(id)).singleOrNull() }
 
-    /** The files of the note [id] that are not deleted, oldest first. */
-    fun filesOf(id: String): Flow<List<NoteFile>> =
-        attachments.observeShownOf(id).map { rows -> rows.map(::fileOf).sortedWith(NoteOrder.FILES) }
+    /**
+     * The files of the note [id] that are not deleted, oldest first, again
+     * after each change of a file. A read that fails gives its failure,
+     * and the flow goes on ([reads]).
+     */
+    fun filesOf(id: String): Flow<Result<List<NoteFile>>> =
+        reads(AttachmentEntity.TABLE) { attachments.shownOf(id).map(::fileOf).sortedWith(NoteOrder.FILES) }
 
-    /** How many files are not deleted, and their bytes: "12 files, 120 MB of 1 GB". */
-    fun totals(): Flow<FileTotals> = attachments.observeTotals()
+    /**
+     * How many files are not deleted, and their bytes: "12 files, 120 MB
+     * of 1 GB". A read that fails gives its failure, and the flow goes on
+     * ([reads]).
+     */
+    fun totals(): Flow<Result<FileTotals>> = reads(NoteEntity.TABLE, AttachmentEntity.TABLE) { attachments.shownTotals() }
+
+    /**
+     * What [read] gives, or its failure, and after a failure again at the
+     * next write of Notes, until a read works. Then it ends. For a read
+     * that does not start by a write, such as the states of the files.
+     */
+    fun <T> untilRead(read: suspend () -> T): Flow<Result<T>> = writes().map { reading(read) }.transformWhile { answer ->
+        emit(answer)
+        answer.isFailure
+    }
+
+    /**
+     * What [read] gives, read again after each write of one of [tables]. A
+     * read that fails gives its failure, and the flow goes on: the next
+     * write of Notes, of any table, reads again. So a screen that cannot
+     * be read never waits for a write that only it can make.
+     */
+    private fun <T> reads(vararg tables: String, read: suspend () -> T): Flow<Result<T>> = flow {
+        var failed = false
+        writes().collect { written ->
+            if (failed || tables.any { it in written }) {
+                val answer = reading(read)
+                failed = answer.isFailure
+                emit(answer)
+            }
+        }
+    }
+
+    /** The tables that each write of Notes changed, and first, at once, every table. */
+    private fun writes(): Flow<Set<String>> = database.invalidationTracker.createFlow(NoteEntity.TABLE, AttachmentEntity.TABLE)
+
+    /** The answer of [read], or the [SQLException] it threw, so that a flow of reads outlives one that fails. */
+    private suspend fun <T> reading(read: suspend () -> T): Result<T> = try {
+        Result.success(read())
+    } catch (failed: SQLException) {
+        Result.failure(failed)
+    }
 
     /** The note [id], or null if it is not stored or is deleted. */
     suspend fun findNote(id: String): Note? = notes.find(id)?.takeUnless { it.record.isDeleted }?.let(::noteOf)

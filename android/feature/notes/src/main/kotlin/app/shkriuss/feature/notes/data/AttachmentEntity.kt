@@ -10,7 +10,6 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
-import kotlinx.coroutines.flow.Flow
 
 /**
  * One file attached to a note (table `attachment` in
@@ -96,9 +95,9 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
     @Query("SELECT * FROM attachment WHERE noteId IN (SELECT id FROM note) AND " + RecordSql.CHANGED_SINCE)
     suspend fun changedSinceWithNote(afterChangeNumber: Long, limit: Int): List<AttachmentEntity>
 
-    /** For each note with a file that is not deleted, how many it has, again after each change of a file. The list shows the number. */
+    /** For each note with a file that is not deleted, how many it has. The list shows the number. */
     @Query("SELECT noteId, COUNT(*) AS count FROM attachment WHERE deletedAt IS NULL GROUP BY noteId")
-    fun observeShownCounts(): Flow<List<FileCount>>
+    suspend fun shownCounts(): List<FileCount>
 
     /**
      * Up to [limit] names of the files of the notes [noteIds] that are not
@@ -122,11 +121,7 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
     @Query("SELECT id, size FROM attachment WHERE deletedAt IS NULL AND noteId IN (SELECT id FROM note) ORDER BY changeNumber")
     suspend fun shownSizes(): List<FileSize>
 
-    /** The files of the note [noteId] that are not deleted. The note puts them in its order. */
-    @Query("SELECT * FROM attachment WHERE noteId = :noteId AND deletedAt IS NULL")
-    fun observeShownOf(noteId: String): Flow<List<AttachmentEntity>>
-
-    /** The files of the note [noteId] that are not deleted, once. Deleting the note deletes them. */
+    /** The files of the note [noteId] that are not deleted. The note puts them in its order, and deleting it deletes them. */
     @Query("SELECT * FROM attachment WHERE noteId = :noteId AND deletedAt IS NULL")
     suspend fun shownOf(noteId: String): List<AttachmentEntity>
 
@@ -168,9 +163,9 @@ interface AttachmentDao : RecordDao<AttachmentEntity> {
     @Query(ChangeCounter.READ_SQL)
     suspend fun lastChangeNumber(): Long
 
-    /** How many files are shown, and their bytes, again after each change, for Settings. As [shownBytes] counts them. */
+    /** How many files are shown, and their bytes, for Settings. As [shownBytes] counts them. */
     @Query("SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes FROM attachment WHERE deletedAt IS NULL AND " + OF_A_SHOWN_NOTE)
-    fun observeTotals(): Flow<FileTotals>
+    suspend fun shownTotals(): FileTotals
 
     /**
      * Each file that is not deleted, of a note that is deleted and wiped,

@@ -10,7 +10,6 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -81,7 +80,7 @@ data class EntryForm(
 data class EntryFormScreen(
     /** The form, while it is open. */
     val form: EntryForm? = null,
-    /** True if the database could not be read: "Could not open your budget." The form keeps what was typed. */
+    /** True while the categories cannot be read: "Could not open your budget." The form keeps what was typed. */
     val failed: Boolean = false,
     /** The category the form shows, or null for No category: also for one that is deleted or of the other kind. */
     val category: Category? = null,
@@ -128,19 +127,19 @@ class EntryFormViewModel(
 
     /**
      * What the form shows. A read of the categories that fails shows as
-     * [EntryFormScreen.failed], and the form goes on taking what is typed,
-     * so Cancel still closes it.
+     * [EntryFormScreen.failed] until the next write of Budget reads again.
+     * Meanwhile the form keeps what was typed, and Cancel still closes it.
      */
     val state: StateFlow<EntryFormScreen> = combine(
         form,
-        repository.formRecords().map<FormRecords, FormRecords?> { it }.catch { if (it is SQLException) emit(null) else throw it },
+        repository.formRecords().failedIfItCannotStart(),
         now.reading,
         opened,
     ) { open, read, _, opening ->
-        val categories = read?.categories.orEmpty()
+        val categories = read.getOrNull()?.categories.orEmpty()
         EntryFormScreen(
             form = open,
-            failed = read == null,
+            failed = read.isFailure,
             category = open?.let { categories.firstOrNull { category -> category.id == it.categoryId && category.kind == it.kind } },
             categories = open?.let { categories.filter { category -> category.kind == it.kind }.sortedWith(BudgetSummaries.categoryOrder(locale())) }
                 .orEmpty(),
@@ -150,7 +149,7 @@ class EntryFormViewModel(
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, EntryFormScreen())
 
     init {
-        // An entry deleted anywhere closes a form open on it. A read that fails closes nothing: [state] shows it.
+        // An entry deleted anywhere closes a form open on it. A read that fails closes nothing, and the next one that works counts.
         viewModelScope.launch(work) {
             form.map { it?.entryId }.distinctUntilChanged().collectLatest { id ->
                 if (id != null) repository.entry(id).ignoreReadFailure().filter { it == null }.collect { closeIfOpenOn(id) }

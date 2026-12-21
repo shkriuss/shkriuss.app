@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import androidx.room3.withWriteTransaction
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
@@ -279,6 +280,27 @@ internal fun NotesDatabase.acceptWritesTo(table: String) = runBlocking {
 /** Makes every read of [table] fail from now on: the table is gone. Room throws an `android.database.SQLException`. */
 internal fun NotesDatabase.refuseReadsOf(table: String) = runBlocking {
     useWriterConnection { connection -> connection.executeSQL("DROP TABLE $table") }
+}
+
+/**
+ * Makes every read of the shown rows of [table] fail until
+ * [acceptReadsOfShown], as when the database cannot be read for a moment:
+ * the column `deletedAt` has another name. The table stays, so Room can
+ * still watch it for writes.
+ */
+internal fun NotesDatabase.refuseReadsOfShown(table: String) = rename("$table RENAME COLUMN deletedAt TO gone")
+
+/** Ends [refuseReadsOfShown]. No read starts by it: the next write starts one. */
+internal fun NotesDatabase.acceptReadsOfShown(table: String) = rename("$table RENAME COLUMN gone TO deletedAt")
+
+/** Runs `ALTER TABLE` with [change], a new name for a table or a column. No read starts by it. */
+internal fun NotesDatabase.rename(change: String) = runBlocking {
+    useWriterConnection { connection -> connection.executeSQL("ALTER TABLE $change") }
+}
+
+/** A write to [table] that leaves its rows as they are: what follows the table reads again. The table holds a row at least. */
+internal fun NotesDatabase.writeTo(table: String) = runBlocking {
+    withWriteTransaction { executeSQL("UPDATE $table SET id = id") }
 }
 
 /** Waits up to ten seconds for a state that [condition] accepts, and returns it. */

@@ -4,10 +4,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -32,27 +28,21 @@ import app.shkriuss.feature.budget.R
  * The top bar of Month and Entries (docs/apps/budget/spec.md, "The month
  * bar"): the shown month with its year, "December 2026", and the actions
  * **Previous month** and **Next month**, each off at its end of the
- * months. TalkBack announces the new month after a move. [bar] is null
- * while the database cannot be read: the bar keeps the month it showed,
- * or else [title], and the actions do not show. [menuItems] go in its
- * menu.
+ * months. TalkBack announces the new month after a move. The bar stays
+ * while the database cannot be read: a move reads again. [menuItems] go
+ * in its menu.
  */
 @Composable
 internal fun MonthTopBar(
-    bar: MonthBar?,
-    title: String,
+    bar: MonthBar,
     format: BudgetFormat,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     menuItems: List<ShkMenuItem> = emptyList(),
 ) {
-    // While the database cannot be read, the top bar keeps the month it showed.
-    var shown by remember { mutableStateOf(bar) }
-    if (bar != null) shown = bar
-    val actions = if (bar == null) {
-        emptyList()
-    } else {
-        listOf(
+    ShkTopBar(
+        title = format.month(bar.month),
+        actions = listOf(
             ShkTopBarAction(
                 icon = painterResource(R.drawable.budget_icon_previous),
                 label = stringResource(R.string.budget_previous_month),
@@ -65,11 +55,7 @@ internal fun MonthTopBar(
                 onClick = onNext,
                 enabled = bar.hasNext,
             ),
-        )
-    }
-    ShkTopBar(
-        title = shown?.let { format.month(it.month) } ?: title,
-        actions = actions,
+        ),
         menuItems = menuItems,
         announceTitle = true,
     )
@@ -77,8 +63,8 @@ internal fun MonthTopBar(
 
 /** The text button **This month**, under the top bar while another month shows. */
 @Composable
-internal fun ThisMonthButton(bar: MonthBar?, onClick: () -> Unit) {
-    if (bar == null || bar.isThisMonth) return
+internal fun ThisMonthButton(bar: MonthBar, onClick: () -> Unit) {
+    if (bar.isThisMonth) return
     ShkTextButton(text = stringResource(R.string.budget_this_month), onClick = onClick)
 }
 

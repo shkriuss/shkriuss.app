@@ -40,7 +40,6 @@ internal fun EntriesContent(models: BudgetModels, snackbar: ShkSnackbarHostState
         topBar = {
             MonthTopBar(
                 bar = screen.bar,
-                title = stringResource(R.string.budget_entries),
                 format = format,
                 onPrevious = entries::previousMonth,
                 onNext = entries::nextMonth,
@@ -55,12 +54,11 @@ internal fun EntriesContent(models: BudgetModels, snackbar: ShkSnackbarHostState
         val room = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large
         // A state ends above the floating button, so that its words, scrolled to, are not under it.
         val stateSpace = Modifier.weight(1f).padding(bottom = room)
-        val bar = screen.bar
         when {
             !screen.loaded -> Unit
-            screen.failed || bar == null -> ShkErrorState(title = stringResource(R.string.budget_could_not_open), modifier = stateSpace)
+            screen.failed -> ShkErrorState(title = stringResource(R.string.budget_could_not_open), modifier = stateSpace)
             screen.days.isEmpty() -> ShkEmptyState(
-                title = stringResource(R.string.budget_no_entries, format.month(bar.month)),
+                title = stringResource(R.string.budget_no_entries, format.month(screen.bar.month)),
                 modifier = stateSpace,
             )
             else -> {

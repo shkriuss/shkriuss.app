@@ -9,7 +9,6 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
-import kotlinx.coroutines.flow.Flow
 
 /**
  * One note: a title and a text with its marks (table `note` in
@@ -60,21 +59,17 @@ interface NoteDao : RecordDao<NoteEntity> {
     suspend fun changedMarksSince(afterChangeNumber: Long, limit: Int): List<NoteMark>
 
     /**
-     * The `id` and the change number of every note that is not deleted,
-     * again after each change of a note. The list sees in them which notes
-     * there are and which changed. It reads no title and no text here:
-     * every text at once is more than the app's memory holds.
+     * The `id` and the change number of every note that is not deleted.
+     * The list sees in them which notes there are and which changed. It
+     * reads no title and no text here: every text at once is more than the
+     * app's memory holds.
      */
     @Query("SELECT id, changeNumber FROM note WHERE deletedAt IS NULL")
-    fun observeShownMarks(): Flow<List<NoteMark>>
+    suspend fun shownMarks(): List<NoteMark>
 
-    /** The notes among [ids] that are not deleted, whole. The list asks for a small group at a time. */
+    /** The notes among [ids] that are not deleted, whole. The list asks for a small group at a time, an open note for itself. */
     @Query("SELECT * FROM note WHERE id IN (:ids) AND deletedAt IS NULL")
     suspend fun shownByIds(ids: List<String>): List<NoteEntity>
-
-    /** The note [id], deleted or not, and again after each change of it. Null while there is none. */
-    @Query("SELECT * FROM note WHERE id = :id")
-    fun observe(id: String): Flow<NoteEntity?>
 
     /** How many notes are not deleted, for the limit of 5,000. */
     @Query("SELECT COUNT(*) FROM note WHERE deletedAt IS NULL")

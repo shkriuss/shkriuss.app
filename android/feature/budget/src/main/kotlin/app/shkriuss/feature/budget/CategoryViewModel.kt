@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -45,7 +44,7 @@ data class DeleteCategoryQuestion(
 data class CategoryScreen(
     /** False until the first read of the database is in. */
     val loaded: Boolean,
-    /** True if the database could not be read: "Could not open your budget." */
+    /** True while the database cannot be read: "Could not open your budget." */
     val failed: Boolean = false,
     /** The open category, or null with none open: "Choose a category." */
     val key: CategoryKey? = null,
@@ -97,16 +96,17 @@ class CategoryViewModel(
 
     /**
      * What the screen shows. A read that fails shows as
-     * [CategoryScreen.failed], with the open category, and the screen goes
-     * on following which category is open, so Back still returns to Month.
+     * [CategoryScreen.failed], with the open category, until the next
+     * write of Budget reads again. Meanwhile the screen goes on following
+     * which category is open, so Back still returns to Month.
      */
     val state: StateFlow<CategoryScreen> = shownMonth.bar.flatMapLatest { bar ->
-        // Before each read reaches the state, a deleted open category closes ([closeIfGone]). A read that fails gives null.
-        val read = repository.month(bar.month).onEach(::closeIfGone).map<MonthRecords, MonthRecords?> { it }.onReadFailure { null }
-        combine(read, now.reading, tapped, question) { records, reading, tap, asked ->
+        // Before each read reaches the state, a deleted open category closes ([closeIfGone]). A read that fails closes nothing.
+        val reads = repository.month(bar.month).failedIfItCannotStart().onEach { it.onSuccess(::closeIfGone) }
+        combine(reads, now.reading, tapped, question) { read, reading, tap, asked ->
             // A tap shows only once the database has answered for it ([open]).
             val key = tap?.takeIf { it.answered }?.key
-            if (records == null) return@combine CategoryScreen(loaded = true, failed = true, key = key, month = bar.month)
+            val records = read.getOrElse { return@combine CategoryScreen(loaded = true, failed = true, key = key, month = bar.month) }
             val category = key?.id?.let { id -> records.categories.firstOrNull { it.id == id && it.kind == key.kind } }
             val shownKey = key?.takeIf { it.id == NO_CATEGORY || category != null }
             if (shownKey == null) {

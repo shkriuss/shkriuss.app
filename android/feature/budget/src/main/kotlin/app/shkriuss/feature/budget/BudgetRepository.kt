@@ -125,19 +125,33 @@ class BudgetRepository(
         regionCurrency.value = defaultCurrency()
     }
 
-    /** Each write of one of [tables], and each change of the region's currency: the region's currency then. */
-    private fun changes(vararg tables: String): Flow<String> =
-        database.invalidationTracker.createFlow(*tables).combine(regionCurrency) { _, region -> region }
+    /**
+     * What [read] gives with the region's currency, read again after each
+     * write of Budget, of any of the four tables, and after a change of
+     * the region ([checkRegion]). A read that fails gives its failure, and
+     * the flow goes on: the next write reads again. It follows every
+     * table, also those that [read] does not need, so that a screen that
+     * cannot be read never waits for a write that only it can make.
+     */
+    private fun <T> reads(read: suspend (region: String) -> T): Flow<Result<T>> =
+        database.invalidationTracker.createFlow(CategoryEntity.TABLE, EntryEntity.TABLE, MonthLimitEntity.TABLE, SettingsEntity.TABLE)
+            .combine(regionCurrency) { _, region -> region }
+            .map { region ->
+                try {
+                    Result.success(read(region))
+                } catch (failed: SQLException) {
+                    Result.failure(failed)
+                }
+            }
 
     /**
-     * The records of [month], read again after each write of any of the
-     * four tables, and after a change of the region ([checkRegion]), all
-     * in one read transaction. A write of several, such as **Delete
+     * The records of [month], all in one read transaction, and again after
+     * each write ([reads]). A write of several, such as **Delete
      * category**, a restore or what sync brings, is seen whole.
      */
-    fun month(month: Int): Flow<MonthRecords> {
+    fun month(month: Int): Flow<Result<MonthRecords>> {
         val days = Months.daysOf(month)
-        return changes(CategoryEntity.TABLE, EntryEntity.TABLE, MonthLimitEntity.TABLE, SettingsEntity.TABLE).map { region ->
+        return reads { region ->
             database.withReadTransaction {
                 MonthRecords(
                     month = month,
@@ -150,41 +164,35 @@ class BudgetRepository(
         }
     }
 
-    /** The categories and the settings currency, read again after each write of either and after a change of the region, in one read transaction. */
-    fun formRecords(): Flow<FormRecords> =
-        changes(CategoryEntity.TABLE, SettingsEntity.TABLE).map { region ->
-            database.withReadTransaction { FormRecords(categories.live().map(::categoryOf), currencyOf(settings.live(), region)) }
-        }
+    /** The categories and the settings currency, in one read transaction, and again after each write ([reads]). */
+    fun formRecords(): Flow<Result<FormRecords>> = reads { region ->
+        database.withReadTransaction { FormRecords(categories.live().map(::categoryOf), currencyOf(settings.live(), region)) }
+    }
 
-    /** The settings currency, read again after each write of a settings record and after a change of the region. */
-    fun currency(): Flow<String> =
-        changes(SettingsEntity.TABLE).map { region -> currencyOf(settings.live(), region) }
+    /** The settings currency, and again after each write ([reads]). */
+    fun currency(): Flow<Result<String>> = reads { region -> currencyOf(settings.live(), region) }
 
     /**
-     * The entry [id], read again after each write of an entry. Null while
-     * it is deleted or not stored: a form open on it closes.
+     * The entry [id], and again after each write ([reads]). Null while it
+     * is deleted or not stored: a form open on it closes.
      */
-    fun entry(id: String): Flow<Entry?> =
-        database.invalidationTracker.createFlow(EntryEntity.TABLE).map { findEntry(id) }
+    fun entry(id: String): Flow<Result<Entry?>> = reads { findEntry(id) }
 
     /**
-     * The category [id], read again after each write of a category. Null
-     * while it is deleted or not stored: it closes, and so does a dialog
-     * open on it.
+     * The category [id], and again after each write ([reads]). Null while
+     * it is deleted or not stored: it closes, and so does a dialog open on
+     * it.
      */
-    fun category(id: String): Flow<Category?> =
-        database.invalidationTracker.createFlow(CategoryEntity.TABLE).map { findCategory(id) }
+    fun category(id: String): Flow<Result<Category?>> = reads { findCategory(id) }
 
     /**
-     * The limit of the category [categoryId] that counts in [month], read
-     * again after each write of a limit: null while none counts, or the
-     * one that counts is "no limit". The limit dialog follows it for **No
+     * The limit of the category [categoryId] that counts in [month], and
+     * again after each write ([reads]): null while none counts, or the one
+     * that counts is "no limit". The limit dialog follows it for **No
      * limit**.
      */
-    fun limitIn(categoryId: String, month: Int): Flow<Money?> =
-        database.invalidationTracker.createFlow(MonthLimitEntity.TABLE).map {
-            BudgetRules.limitThatCounts(limits.liveOf(categoryId).map(::limitOf), month)?.money
-        }
+    fun limitIn(categoryId: String, month: Int): Flow<Result<Money?>> =
+        reads { BudgetRules.limitThatCounts(limits.liveOf(categoryId).map(::limitOf), month)?.money }
 
     /** The entry with [id], or null if there is none or it is deleted. */
     suspend fun findEntry(id: String): Entry? = entries.find(id)?.takeUnless { it.record.isDeleted }?.let(::entryOf)

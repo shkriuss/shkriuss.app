@@ -16,12 +16,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -43,8 +42,10 @@ enum class FieldProblem {
 data class NoteState(
     /** True until the note is read. */
     val loading: Boolean = true,
-    /** True if the database cannot be read: `ShkErrorState`, "Could not open your notes." */
-    val failed: Boolean = false,
+    /** True while the last read of the note itself failed. */
+    val noteFailed: Boolean = false,
+    /** True while the last read of its files, or of the state of one, failed. */
+    val filesFailed: Boolean = false,
     /** The title as typed. Spaces at both ends go when it is saved. */
     val title: String = "",
     /** The text and its selection. */
@@ -69,7 +70,16 @@ data class NoteState(
     val askUnsaved: Boolean = false,
     /** True once the note closed: the screen goes back to the list. */
     val closed: Boolean = false,
-)
+) {
+    /**
+     * True while the database cannot be read: `ShkErrorState`, "Could not
+     * open your notes." What is typed stays, and the next write of Notes
+     * reads again. The note and its files are read apart, and a read of
+     * one that works says nothing about the other.
+     */
+    val failed: Boolean
+        get() = noteFailed || filesFailed
+}
 
 /**
  * One open note: its title and text, saved by themselves, its formatting,
@@ -179,13 +189,23 @@ class NoteViewModel(
     }
 
     private suspend fun read() {
-        val stored = try {
-            // Not while the note, closed, is looked at again for being empty, and no such look after.
-            snackbars.opening(noteId) { repository.findNote(noteId) }
-        } catch (_: SQLException) {
-            shown.update { it.copy(loading = false, failed = true) }
-            return
+        // Not while the note, closed, is looked at again for being empty, and no such look after.
+        snackbars.opening(noteId)
+        var opened = false
+        repository.note(noteId).failedIfItCannotStart().collect { read ->
+            // A read that fails: the screen shows that it cannot open the notes, not an old state. The next one that works goes on.
+            val note = read.getOrElse {
+                shown.update { it.copy(loading = false, noteFailed = true) }
+                return@collect
+            }
+            if (opened) changedTo(note) else open(note)
+            opened = true
+            shown.update { it.copy(noteFailed = false) }
         }
+    }
+
+    /** The first read that worked gave [stored], or null for a note that is not stored: a new one opens empty, and one that is gone closes. */
+    private fun open(stored: Note?) {
         if (stored == null && !repository.isNewNote(noteId)) {
             shown.update { it.copy(loading = false, closed = true) }
             return
@@ -201,19 +221,17 @@ class NoteViewModel(
                 stored = stored != null,
             )
         }
-        // A restore, or later sync, can delete the note while it is open: it closes. Pin follows the stored note.
-        repository.note(noteId).catch { error ->
-            // A read that fails once the note is open: the screen shows that it cannot open the notes, not an old state.
-            if (error is SQLException) shown.update { it.copy(failed = true) } else throw error
-        }.collect { note ->
-            if (note != null) {
-                wasStored = true
-                follow(note)
-                shown.update { it.copy(pinned = note.pinned, stored = true) }
-            } else if (wasStored && !closing) {
-                cancelTimer()
-                shown.update { it.copy(closed = true) }
-            }
+    }
+
+    /** A later read gave [note]. A restore, or sync, can delete the note while it is open: it closes. Pin follows the stored note. */
+    private fun changedTo(note: Note?) {
+        if (note != null) {
+            wasStored = true
+            follow(note)
+            shown.update { it.copy(pinned = note.pinned, stored = true) }
+        } else if (wasStored && !closing) {
+            cancelTimer()
+            shown.update { it.copy(closed = true) }
         }
     }
 
@@ -248,15 +266,23 @@ class NoteViewModel(
     private suspend fun watchFiles() {
         // Each time the keys may be used again, the states are read again: read while locked, every file would seem unusable.
         // Once they may not, a read that runs stops after the file it reads: the null cancels it, and no read of another file starts.
-        combine(repository.filesOf(noteId), checkAgain, fileKeysUsable, reader.streamsMovedIn) { files, _, usable, _ -> files.takeIf { usable } }
-            .mapLatest { files -> files?.let { readStates(it) } }
-            .filterNotNull()
-            .catch { error ->
-                // The files cannot be read: the note shows "Could not open your notes." rather than no files.
-                if (error is SQLException) shown.update { it.copy(failed = true) } else throw error
+        val stored = repository.filesOf(noteId).failedIfItCannotStart()
+        combine(stored, checkAgain, fileKeysUsable, reader.streamsMovedIn) { files, _, usable, _ -> files.takeIf { usable } }
+            .flatMapLatest { files -> files?.let(::rowsOf) ?: emptyFlow() }
+            .collect { read ->
+                read.fold(
+                    { rows -> shown.update { it.copy(files = rows, filesLoaded = true, filesFailed = false) } },
+                    // The files cannot be read: the note shows "Could not open your notes." rather than no files.
+                    { shown.update { it.copy(filesFailed = true) } },
+                )
             }
-            .collect { rows -> shown.update { it.copy(files = rows, filesLoaded = true) } }
     }
+
+    /** The rows of [files], or the failure of the read that did not give them. The states are read until each is known. */
+    private fun rowsOf(files: Result<List<NoteFile>>): Flow<Result<List<FileRowState>>> = files.fold(
+        { stored -> repository.untilRead { readStates(stored) }.failedIfItCannotStart() },
+        { flowOf(Result.failure(it)) },
+    )
 
     /**
      * The state of each of [files]. The flow that started this read may not
@@ -632,7 +658,7 @@ class NoteViewModel(
         if (!startCopy(target)) return
         viewModelScope.launch(work) {
             val file = try {
-                repository.filesOf(noteId).first().firstOrNull { it.id == fileId }
+                repository.filesOf(noteId).first().getOrThrow().firstOrNull { it.id == fileId }
             } catch (_: SQLException) {
                 null
             }

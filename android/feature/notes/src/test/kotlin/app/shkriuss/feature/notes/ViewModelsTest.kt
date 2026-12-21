@@ -266,7 +266,7 @@ class ViewModelsTest {
             reads += group
             repository.shownNotes(group)
         }
-        fun marks() = runBlocking { repository.noteMarks().first() }
+        fun marks() = runBlocking { repository.noteMarks().first().getOrThrow() }
 
         val first = runBlocking { rows.of(marks(), "") }
 
@@ -1197,7 +1197,7 @@ class ViewModelsTest {
         note.state.await { it.closed }
         snackbars.undo()
 
-        eventually { runBlocking { repository.filesOf(id).first() }.size == 1 }
+        eventually { runBlocking { repository.filesOf(id).first().getOrThrow() }.size == 1 }
         assertNull(stored(id)?.record?.deletedAt)
         assertEquals("", stored(id)?.title)
     }
@@ -1286,38 +1286,43 @@ class ViewModelsTest {
 
         release.countDown()
 
-        eventually { runBlocking { repository.filesOf(id).first() }.size == 1 }
+        eventually { runBlocking { repository.filesOf(id).first().getOrThrow() }.size == 1 }
         eventually { adds.adding.value.isEmpty() }
         assertNull("A note with a file stays", stored(id)?.record?.deletedAt)
     }
 
     @Test
-    fun aNoteThatOpensWhileItIsLookedAtAgainIsNotDeletedUnderIt() {
+    fun aNoteThatOpenedIsNotDeletedUnderItByALookThatComesAfter() {
         val id = emptyNote()
         snackbars.closedKept(id)
-        val reading = CompletableDeferred<Unit>()
-        val release = CompletableDeferred<Unit>()
-        val opening = scope.async { snackbars.opening(id) { reading.complete(Unit); release.await() } }
-        runBlocking { reading.await() }
-
-        val look = scope.async { snackbars.lookAgain(id) }
-        release.complete(Unit)
 
         runBlocking {
-            opening.await()
-            look.await()
+            snackbars.opening(id)
+            snackbars.lookAgain(id)
         }
+
         assertNull("The note opened first, so the look leaves it", stored(id)?.record?.deletedAt)
     }
 
     @Test
-    fun aNoteThatIsLookedAtAgainBeforeItOpensIsGoneWhenItIsRead() {
+    fun aNoteThatOpensWhileItIsLookedAtAgainWaitsForTheLookAndIsGoneWhenItIsRead() {
         val id = emptyNote()
         snackbars.closedKept(id)
+        val release = CompletableDeferred<Unit>()
+        val started = CompletableDeferred<Unit>()
+        // Another write runs, so the delete of the look waits for its end.
+        scope.launch { phone.database.withWriteTransaction { started.complete(Unit); release.await() } }
+        runBlocking { started.await() }
+        scope.launch(Dispatchers.Unconfined) { snackbars.lookAgain(id) }
 
-        runBlocking { snackbars.lookAgain(id) }
+        val goneWhenRead = scope.async {
+            snackbars.opening(id)
+            stored(id)?.record?.deletedAt != null
+        }
 
-        assertTrue(runBlocking { snackbars.opening(id) { stored(id)?.record?.deletedAt != null } })
+        stays { !goneWhenRead.isCompleted }
+        release.complete(Unit)
+        assertTrue(runBlocking { goneWhenRead.await() })
     }
 
     @Test
@@ -1346,7 +1351,7 @@ class ViewModelsTest {
         assertNull("Files are still being added to it", stored(id)?.record?.deletedAt)
         release.countDown()
 
-        eventually { runBlocking { repository.filesOf(id).first() }.size == 1 }
+        eventually { runBlocking { repository.filesOf(id).first().getOrThrow() }.size == 1 }
         eventually { adds.adding.value.isEmpty() }
         assertNull(stored(id)?.record?.deletedAt)
     }
@@ -1446,7 +1451,7 @@ class ViewModelsTest {
         val id = phone.note("Trip", "Plan")
         adds.add(id, listOf(TestPick("plan.pdf")))
         adds.adding.await { it.isEmpty() }
-        val file = runBlocking { repository.filesOf(id).first() }.single()
+        val file = runBlocking { repository.filesOf(id).first().getOrThrow() }.single()
         val held = Held()
         val note = NoteViewModel(repository, adds, reader, snackbars, id, scope, held.dispatcher, wait) { elapsed }
         held.runUntil { !note.state.value.loading }
@@ -1466,7 +1471,7 @@ class ViewModelsTest {
         val id = phone.note("Trip", "Plan")
         adds.add(id, listOf(TestPick("plan.pdf")))
         adds.adding.await { it.isEmpty() }
-        val file = runBlocking { repository.filesOf(id).first() }.single()
+        val file = runBlocking { repository.filesOf(id).first().getOrThrow() }.single()
         val store = ViewModelStore()
         val note = ViewModelProvider.create(store, viewModelFactory { initializer { open(id) } })[NoteViewModel::class]
         note.state.await { !it.loading }

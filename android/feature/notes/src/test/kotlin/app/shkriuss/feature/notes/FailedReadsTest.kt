@@ -1,0 +1,212 @@
+package app.shkriuss.feature.notes
+
+import app.shkriuss.feature.notes.data.AttachmentEntity
+import app.shkriuss.feature.notes.data.NoteEntity
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * What the screens do when the database cannot be read for a moment: each
+ * says that it could not open the notes, and shows its data again after
+ * the next write of Notes, also one to the other table. On a real database
+ * in memory, whose column has another name while its reads must fail.
+ */
+@RunWith(RobolectricTestRunner::class)
+class FailedReadsTest {
+    @get:Rule
+    val temporary = TemporaryFolder()
+
+    private val folder by lazy { temporary.newFolder() }
+    private val phone by lazy { Phone(folder) }
+    private val repository get() = phone.repository
+    private val database get() = phone.database
+    private val crypto by lazy { cryptoIn(File(folder, "shk-keys")).crypto }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val snackbars: NotesSnackbars by lazy {
+        NotesSnackbars(repository, {}, scope, Dispatchers.IO, isAdding = { adds.isAddingTo(it) })
+    }
+    private val adds: FileAdds by lazy {
+        FileAdds(repository, crypto.files, MutableStateFlow(true), Mutex(), {}, { "File" }, scope, Dispatchers.IO, afterLastAdd = { snackbars.lookAgain(it) })
+    }
+    private val reader by lazy { FileReader(repository, crypto.files, { false }, Dispatchers.IO) }
+
+    /** Ends the pause before a save. */
+    private val endPause = Channel<Unit>(Channel.UNLIMITED)
+
+    @After
+    fun close() {
+        scope.cancel()
+        phone.close()
+    }
+
+    private fun list() = NotesListViewModel(repository, snackbars, Dispatchers.IO, wait = {})
+
+    private fun open(id: String) = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, { endPause.receive() }) { 0 }
+
+    /** A note with the title [title] and one file, `ticket.jpg`. */
+    private fun noteWithFile(title: String): String {
+        val id = phone.note(title, "Passport")
+        adds.add(id, listOf(TestPick()))
+        adds.adding.await { it.isEmpty() }
+        return id
+    }
+
+    /** A write of the text of the note [id] alone: its files stay as they are. */
+    private fun save(id: String, title: String, body: String) = runBlocking {
+        assertEquals(Saved.WRITTEN, repository.save(id, title, body))
+    }
+
+    private fun NotesListViewModel.shown(condition: (NotesListState.Shown) -> Boolean): NotesListState.Shown =
+        state.await { screen -> (screen.list as? NotesListState.Shown)?.let(condition) == true }.list as NotesListState.Shown
+
+    @Test
+    fun theListShowsItsNotesAgainAfterTheyCouldNotBeRead() {
+        val id = phone.note("Trip")
+        val list = list()
+        list.shown { it.others.size == 1 }
+        database.refuseReadsOfShown(NoteEntity.TABLE)
+        database.writeTo(NoteEntity.TABLE)
+        list.state.await { it.list == NotesListState.Failed }
+
+        database.acceptReadsOfShown(NoteEntity.TABLE)
+        save(id, "Trip to Batumi", "")
+
+        assertEquals("Trip to Batumi", list.shown { true }.others.single().title)
+    }
+
+    @Test
+    fun theListShowsItsNotesAgainAfterItsFilesCouldNotBeCountedAtAWriteOfANoteAlone() {
+        val id = noteWithFile("Trip")
+        val list = list()
+        list.shown { it.others.singleOrNull()?.fileCount == 1 }
+        database.refuseReadsOfShown(AttachmentEntity.TABLE)
+        database.writeTo(AttachmentEntity.TABLE)
+        list.state.await { it.list == NotesListState.Failed }
+
+        database.acceptReadsOfShown(AttachmentEntity.TABLE)
+        save(id, "Trip to Batumi", "")
+
+        assertEquals(1, list.shown { it.others.singleOrNull()?.title == "Trip to Batumi" }.others.single().fileCount)
+    }
+
+    @Test
+    fun aSearchShowsWhatItFindsAfterTheNamesOfTheFilesCouldNotBeRead() {
+        val id = noteWithFile("Trip")
+        val list = list()
+        list.shown { it.others.singleOrNull()?.fileCount == 1 }
+        // Only the search reads the names: the notes and the numbers of their files can be read.
+        database.rename("attachment RENAME COLUMN name TO gone")
+        list.search("ticket")
+        list.state.await { it.list == NotesListState.Failed }
+
+        database.rename("attachment RENAME COLUMN gone TO name")
+        save(id, "Trip to Batumi", "")
+
+        assertEquals("ticket.jpg", list.shown { it.query == "ticket" }.others.single().match?.fileName)
+    }
+
+    @Test
+    fun aNoteThatCouldNotBeReadWhenItOpenedShowsItselfAfterTheNextWrite() {
+        val id = phone.note("Trip", "Passport")
+        val other = phone.note("Home")
+        database.refuseReadsOfShown(NoteEntity.TABLE)
+        val note = open(id)
+        val failed = note.state.await { it.failed }
+        assertFalse(failed.loading)
+        assertFalse("A note that cannot be read is not a deleted one", failed.closed)
+
+        database.acceptReadsOfShown(NoteEntity.TABLE)
+        save(other, "Home", "Keys")
+
+        val shown = note.state.await { !it.failed }
+        assertEquals("Trip", shown.title)
+        assertEquals("Passport", shown.body.text)
+        assertTrue(shown.stored)
+    }
+
+    @Test
+    fun anOpenNoteThatCouldNotBeReadKeepsWhatIsTypedAndShowsItselfAfterItsSave() {
+        val id = phone.note("Trip", "Passport")
+        val note = open(id)
+        note.state.await { !it.loading && it.filesLoaded }
+        note.onBodyChange(TextEdit("Passport and tickets", 12))
+        database.refuseReadsOfShown(NoteEntity.TABLE)
+        database.writeTo(NoteEntity.TABLE)
+        assertEquals("Passport and tickets", note.state.await { it.failed }.body.text)
+
+        database.acceptReadsOfShown(NoteEntity.TABLE)
+        endPause.trySend(Unit)
+
+        val shown = note.state.await { !it.failed }
+        assertEquals(TextEdit("Passport and tickets", 12), shown.body)
+        assertEquals("Passport and tickets", runBlocking { repository.findNote(id) }?.body)
+    }
+
+    @Test
+    fun anOpenNoteWhoseFilesCouldNotBeReadShowsThemAfterTheNextWriteThatCanReadThem() {
+        val id = noteWithFile("Trip")
+        val note = open(id)
+        note.state.await { it.files.size == 1 }
+        database.refuseReadsOfShown(AttachmentEntity.TABLE)
+        database.writeTo(AttachmentEntity.TABLE)
+        note.state.await { it.failed }
+
+        save(id, "Trip to Batumi", "Passport")
+
+        note.state.await { it.title == "Trip to Batumi" }
+        stays { note.state.value.failed }
+
+        database.acceptReadsOfShown(AttachmentEntity.TABLE)
+        save(id, "Trip to Tbilisi", "Passport")
+
+        assertEquals("ticket.jpg", note.state.await { !it.failed }.files.single().file.name)
+    }
+
+    @Test
+    fun anOpenNoteShowsItsFilesAfterTheStateOfOneCouldNotBeRead() {
+        val id = noteWithFile("Trip")
+        val other = phone.note("Home")
+        val note = open(id)
+        note.state.await { it.files.singleOrNull()?.state == FileState.READY }
+        // Only the read of the file's key fails: the list of the files is not read again.
+        database.rename("attachment RENAME TO attachment_away")
+        note.checkFilesAgain()
+        note.state.await { it.failed }
+
+        database.rename("attachment_away RENAME TO attachment")
+        save(other, "Home", "Keys")
+
+        assertEquals(FileState.READY, note.state.await { !it.failed }.files.single().state)
+    }
+
+    @Test
+    fun settingsCountsTheFilesAgainAfterTheyCouldNotBeCounted() {
+        val id = noteWithFile("Trip")
+        val settings = SettingsViewModel(repository)
+        settings.files.await { it is FilesLine.Counted }
+        database.refuseReadsOfShown(AttachmentEntity.TABLE)
+        database.writeTo(AttachmentEntity.TABLE)
+        settings.files.await { it == FilesLine.Failed }
+
+        database.acceptReadsOfShown(AttachmentEntity.TABLE)
+        save(id, "Trip to Batumi", "")
+
+        assertEquals(1, (settings.files.await { it is FilesLine.Counted } as FilesLine.Counted).totals.count)
+    }
+}

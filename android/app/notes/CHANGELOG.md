@@ -7,6 +7,11 @@ again with search. Its specification is
 
 ## Unreleased
 
+- After "Could not open your notes.", the list, an open note and the
+  section Files of Settings show what they hold again as soon as Notes
+  saves something and can read its database. What you typed in the open
+  note stays. Before, the message stayed until Android stopped Notes,
+  also when only one read had failed.
 - A file that Notes found damaged is ready again once a restore brings
   back its whole file. Before, it still said "This file is damaged",
   without **Save a copy**, until Android stopped Notes.
