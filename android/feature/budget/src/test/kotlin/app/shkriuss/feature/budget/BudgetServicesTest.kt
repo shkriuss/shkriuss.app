@@ -59,7 +59,7 @@ class BudgetServicesTest {
         database.refuseWritesTo("entry")
 
         services.start()
-        // The sweep holds the turn until it ends.
+        // The sweep holds the turn until it ended and kept that it failed.
         runBlocking { services.snackbars.inTurn {} }
         assertEquals("Bread", noteOf(bread))
 

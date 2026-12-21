@@ -7,6 +7,11 @@ month against the limits you plan. Its specification is
 
 ## Unreleased
 
+- When the wipe at start fails, the end of the next **Undo** now always
+  tries it again. Before, an **Undo** that ended just after that wipe
+  failed could miss it, and the deleted records waited, not yet wiped,
+  for a later **Undo** or the next start.
+
 ## 1.0.0 (2026-12-18)
 
 Released as `budget-v1.0.0`.

@@ -154,11 +154,14 @@ class BudgetSnackbars(
      * tries it again, or else the next start ("A write fails").
      */
     suspend fun sweep() {
-        try {
-            inTurn { openUndo -> repository.sweep(openUndo) }
-            synchronized(unwiped) { sweepFailed = false }
-        } catch (_: SQLException) {
-            synchronized(unwiped) { sweepFailed = true }
+        // Its result is kept before its turn ends, so the write of every Undo after it, which waits for a turn, finds it.
+        inTurn { openUndo ->
+            try {
+                repository.sweep(openUndo)
+                synchronized(unwiped) { sweepFailed = false }
+            } catch (_: SQLException) {
+                synchronized(unwiped) { sweepFailed = true }
+            }
         }
     }
 
