@@ -20,6 +20,14 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.CourierCall
+import app.shkriuss.core.sync.ExportRequest
+import app.shkriuss.core.sync.R as SyncR
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncId
+import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.feature.meals.BackupViewModel
 import app.shkriuss.feature.meals.MealKind
@@ -36,6 +44,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -52,7 +61,7 @@ import app.shkriuss.core.security.R as SecurityR
  * Screenshots of every screen, sheet, dialog and menu of Meals
  * (docs/apps/meals/spec.md, "Screens"), also as they show when the
  * database cannot be read or refuses a write, a photo is not on this
- * phone or is being made, the snackbars, the sections Backup and
+ * phone or is being made, the snackbars, the sections Backup, Sync and
  * Security of Settings with every dialog of a backup and a restore, and
  * Licences, in the four standard configurations: phone light at font
  * scale 1.0, phone dark at 2.0, tablet light at 2.0 and tablet dark at
@@ -433,6 +442,75 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
         compose.waitFor(hasContentDescription("App lock, Needs repair"))
         compose.captureWholeScreen("SettingsAppLockNeedsRepair", config, SETTINGS)
     }
+
+    // Sync.
+
+    @Test
+    fun settingsWithSyncOn() {
+        syncOn(SyncAppAnswer.Answered(SyncAppState(true, syncedAt(hoursBefore = 2), SyncStop.NONE, 0, false)))
+        startInSettings()
+        compose.waitForText(words(SyncR.string.appsync_synced, "today at 11:05"))
+        compose.captureWholeScreen("SettingsSyncOn", config, SETTINGS)
+    }
+
+    /**
+     * Meals' own line: Files on mobile data is off in Sync, the phone's
+     * network is metered now, and Meals' last answer to the Sync app had a
+     * photo whose stream waits to be sent. The test plays the Sync app's
+     * calls of a run.
+     */
+    @Test
+    fun settingsWithSyncOnAndPhotosThatWaitForWiFi() {
+        syncOn(SyncAppAnswer.Answered(SyncAppState(true, syncedAt(hoursBefore = 2), SyncStop.NONE, 0, true)))
+        val client = testApp.test.services.syncClient
+        val call = CourierCall(
+            1,
+            SyncId(ByteArray(16) { 1 }),
+            SyncId(ByteArray(16) { 2 }),
+            SyncId(ByteArray(16) { 3 }),
+            (testApp as SecurityHost).crypto.records.keyIds().current,
+        )
+        // The first call starts a comparison of everything; a meal added then is an ordinary change.
+        runBlocking { client.status(call) }
+        seed { newMeal("Khachapuri", photos = listOf(newPhoto())) }
+        runBlocking {
+            // The export lists the photo's stream to send, and the photo's record waits for it.
+            client.export(call, ExportRequest(comparison = false, mostRecords = 100, mostBytes = 524_288))
+            check(client.status(call).hasStreamsToMove)
+        }
+        start(ready = "Khachapuri")
+        openSettings()
+        compose.waitForText(words(SyncR.string.appsync_files_wait))
+        compose.waitForText(" of 2 GB", substring = true)
+        compose.captureWholeScreen("SettingsSyncFilesWait", config, SETTINGS)
+    }
+
+    @Test
+    fun settingsWithSyncOnAndNoSyncApp() {
+        syncOn(SyncAppAnswer.NotInstalled, passes = false)
+        startInSettings()
+        compose.waitForText(words(SyncR.string.appsync_install, "Meals"))
+        compose.captureWholeScreen("SettingsSyncNoSyncApp", config, SETTINGS)
+    }
+
+    @Test
+    @Config(application = NewMealsApp::class)
+    fun theDialogWhenTheRecoveryKeyIsFirstNeededForSync() {
+        startInSettings()
+        compose.tap(SyncR.string.appsync_switch)
+        compose.waitForText(words(SecurityR.string.sec_first_need_sync_text))
+        captureWindows("FirstNeedSync")
+    }
+
+    /** Sync is on in Meals, and the Sync app [passes] the check and answers [answer]. */
+    private fun syncOn(answer: SyncAppAnswer, passes: Boolean = true) {
+        testApp.test.syncApp.answer = answer
+        testApp.test.syncApp.passes = passes
+        runBlocking { testApp.test.services.sync.setOn(true) }
+    }
+
+    /** When a run of Sync ended well, [hoursBefore] hours before [THE_TIME], in milliseconds. */
+    private fun syncedAt(hoursBefore: Long): Long = THE_TIME.minusHours(hoursBefore).toInstant(ZoneOffset.UTC).toEpochMilli()
 
     /** With the sentence about a recovery key made in another app. */
     @Test

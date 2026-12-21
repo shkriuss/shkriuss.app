@@ -9,6 +9,12 @@ import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.sync.AndroidSyncApp
+import app.shkriuss.core.sync.CourierAnswers
+import app.shkriuss.core.sync.DataAppSync
+import app.shkriuss.core.sync.SyncApp
+import app.shkriuss.core.sync.SyncClient
+import app.shkriuss.core.sync.SyncKeys
 import app.shkriuss.feature.meals.data.MealsDatabase
 import java.io.File
 import java.time.ZoneId
@@ -26,16 +32,18 @@ import kotlinx.coroutines.sync.Mutex
  * Everything of Meals that lives as long as the app: its database, the
  * folder of streams, the repository on them, the making and the reading
  * of photos, the one snackbar, the move of the file keys, the date of
- * the screens, and backup and restore. The app class builds one, calls
- * [start] when the app starts, and hands it out through [MealsHost]. Nothing here is found by
- * a lookup: the ViewModels get what they need through their constructors.
+ * the screens, backup and restore, and sync. The app class builds one,
+ * calls [start] when the app starts, and hands it out through
+ * [MealsHost]. Nothing here is found by a lookup: the ViewModels get what
+ * they need through their constructors.
  *
  * [crypto] is the app's one `ShkCrypto`, made with [APP_NAME]: its file
- * keys seal the key of every photo, and its backup keys lock a backup.
- * `gateOpen` is true while the gate of
+ * keys seal the key of every photo, its backup keys lock a backup, and
+ * its record keys seal what syncs. `gateOpen` is true while the gate of
  * the app lock is open; with [onScreen] it makes [fileKeysUsable]. [work]
- * runs the reads and writes off the main thread, and [zone] is the
- * phone's time zone for the screens.
+ * runs the reads and writes and the calls of the Sync app off the main
+ * thread, and [zone] is the phone's time zone for the screens. [syncApp]
+ * is the Sync app on this phone. Tests pass their own.
  */
 class MealsServices(
     context: Context,
@@ -49,6 +57,7 @@ class MealsServices(
     /** Runs the reads and writes. */
     val work: CoroutineContext = Dispatchers.IO,
     zone: () -> ZoneId = ZoneId::systemDefault,
+    syncApp: SyncApp = AndroidSyncApp(context),
 ) {
     /**
      * The scope of the work that outlives a screen, such as the adds of
@@ -77,20 +86,32 @@ class MealsServices(
      */
     private val fileKeys = Mutex()
 
-    /** The meals and the records of their photos, the folder of their streams and the capture file. */
+    /**
+     * The meals and the records of their photos, the folder of their
+     * streams and the capture file. After each write of its own that
+     * wrote, a wipe too, the Sync app is poked, but not for what sync
+     * itself took (docs/apps/meals/spec.md, "Sync", point 7). A stream
+     * that sync moves in replaces one a read may have found damaged.
+     */
     val repository: MealsRepository = MealsRepository(
         database,
         clock,
         ids,
         PhotoStore(File(context.noBackupFilesDir, PHOTOS_FOLDER), File(context.noBackupFilesDir, CAMERA_FOLDER)),
         background = scope,
+        changed = { sync.poke() },
+        streamMovedIn = { reader.streamMovedIn(it) },
     )
 
     /** The one snackbar of Meals. When its Undo ends, the move of the file keys goes on. */
     val snackbars: MealsSnackbars = MealsSnackbars(repository, { keyMove.run() }, scope, work)
 
-    /** The move of the file keys to the recovery key, only while Meals may use the file keys. */
-    val keyMove: PhotoKeyMove = PhotoKeyMove(repository, crypto, fileKeys, snackbars, work, fileKeysUsable, scope)
+    /**
+     * The move of the file keys to the recovery key, only while Meals may
+     * use the file keys. Once it finished, the records of the photos may
+     * go: a poke.
+     */
+    val keyMove: PhotoKeyMove = PhotoKeyMove(repository, crypto, fileKeys, snackbars, work, fileKeysUsable, scope, moved = { sync.poke() })
 
     /** The making of photos, while Meals is on the screen and the gate is open. */
     val adds: PhotoAdds = PhotoAdds(repository, crypto.files, fileKeysUsable, fileKeys, work)
@@ -111,14 +132,14 @@ class MealsServices(
             crypto.backups,
             APP_NAME,
             // After a restore, the sweep of every start: deleted records are wiped, and the photos of deleted and wiped
-            // meals go with their meal's time (docs/apps/meals/spec.md, "Backup contents", point 3).
-            // A stream that moves in replaces one a read may have found damaged.
+            // meals go with their meal's time (docs/apps/meals/spec.md, "Backup contents", point 3). Then the Sync app
+            // is poked: the restored records go. A stream that moves in replaces one a read may have found damaged.
             MealsBackupContent(
                 database,
                 repository,
                 clock,
                 ids,
-                afterRestore = ::sweep,
+                afterRestore = ::afterRestore,
                 streamMovedIn = reader::streamMovedIn,
             ),
             // In the no-backup files folder, next to the keys and the streams, and not in the cache folder, which
@@ -137,6 +158,43 @@ class MealsServices(
         work,
     )
 
+    /** Where sync writes a fetched stream: in the no-backup files folder, beside the streams, so it moves in by a rename. */
+    internal val fetchFolder: File = File(context.noBackupFilesDir, FETCH_FOLDER)
+
+    /**
+     * Sync in Meals: its state in the `sync_` tables of [database], its
+     * records sealed with the record keys of [crypto], its streams moved in
+     * and out under the lock of the repository's streams. Every photo's
+     * record waits while the move of the file keys is pending, and a new
+     * recovery key runs that move (docs/apps/meals/spec.md, "Sync").
+     */
+    internal val syncContent = MealsSyncContent(
+        database,
+        repository,
+        clock,
+        ids,
+        fileKeysPending = { crypto.setup.fileKeyMoveIsPending() },
+        // Sync's own work: it pokes nothing.
+        sealAgain = { keyMove.run(poke = false) },
+        undoMayBringBack = snackbars::undoMayBringBack,
+        fetchFolder = fetchFolder,
+    )
+
+    /** Sync's side in Meals, which the courier provider answers through. Tests call it as the Sync app would. */
+    val syncClient: SyncClient = SyncClient(
+        database,
+        syncContent,
+        SyncKeys.ofSealer(crypto.records),
+        clock,
+        fetchFolder,
+    )
+
+    /** The answers of Meals' courier provider to the Sync app. */
+    val courier: CourierAnswers = CourierAnswers(syncClient)
+
+    /** The Sync section of Settings, and the pokes. Meals stores photos, so its line can say that they wait for Wi-Fi. */
+    val sync: DataAppSync = DataAppSync(syncClient, syncApp, scope, work, clock, zone, hasFiles = true)
+
     /**
      * Call once in the app class's `onCreate`. Off the main thread, it
      * empties what a restore left behind when the app stopped in the middle
@@ -144,8 +202,9 @@ class MealsServices(
      * earlier run, then sweeps (`MealsRepository.sweep`): deleted records
      * are wiped, the photos of deleted and wiped meals go with their meal's
      * time, streams that no record needs and every part go, and the
-     * write-ahead file is checkpointed. Then it goes on with a pending move
-     * of the file keys. What fails is tried again at the next start.
+     * write-ahead file is checkpointed. The bytes of a fetch of a deleted
+     * photo go too. Then it goes on with a pending move of the file keys.
+     * What fails is tried again at the next start.
      */
     fun start() {
         backups.start(scope)
@@ -156,10 +215,22 @@ class MealsServices(
         }
     }
 
-    /** The sweep of every start, also after a restore. What fails is tried again at the next start. */
+    /** After a restore: the sweep, then a poke, so the restored records go. */
+    private suspend fun afterRestore() {
+        sweep()
+        sync.poke()
+    }
+
+    /**
+     * The sweep of every start, also after a restore. Then the bytes of a
+     * fetch of a photo that is deleted go, also while sync is off (as
+     * Notes' spec, "Sync", streams, point 3). What fails is tried again at
+     * the next start.
+     */
     private suspend fun sweep() {
         try {
             repository.sweep(snackbars)
+            syncClient.dropFetchesOfDeleted()
         } catch (_: SQLException) {
             // Tried again at the next start (docs/apps/meals/spec.md, "A write fails").
         }
@@ -190,6 +261,9 @@ class MealsServices(
 
         /** The folder a restore puts a backup aside in, until the whole of it was checked. Only `Backups` uses it. */
         private const val STAGING_FOLDER = "shk-restore"
+
+        /** The folder where sync writes a stream while it is fetched, until it moves in. */
+        const val FETCH_FOLDER: String = "shk-sync-fetch"
     }
 }
 

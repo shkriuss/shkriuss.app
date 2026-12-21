@@ -297,12 +297,15 @@ fun document(name: String, bytes: ByteArray = ByteArray(0)): Uri {
 }
 
 /**
- * Waits until Settings shows all of its sections. Backup and Security
- * come once the keys were read, on threads Compose does not wait for, so
- * a screenshot waits for them: otherwise it could be taken without them.
+ * Waits until Settings shows all of its sections. Backup, Sync and
+ * Security come once the keys and the state of sync were read, on threads
+ * Compose does not wait for, so a screenshot waits for them: otherwise it
+ * could be taken without them.
  */
 fun ComposeTestRule.waitForSettings() {
     waitForText(words(R.string.meals_make_backup))
+    // The section Sync shows once it was read, which asks the Sync app.
+    waitForText(words(app.shkriuss.core.sync.R.string.appsync_switch))
     waitForText(words(R.string.meals_version))
 }
 

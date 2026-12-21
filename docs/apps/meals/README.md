@@ -10,12 +10,18 @@ Pages:
   something goes wrong, backup contents, sync, permissions and TalkBack
   notes, and what is out of scope for version 1.
 
+For users:
+
+- The user guide: [meals.md](../../user/meals.md), with the known
+  problems.
+- What Meals stores, and what leaves the phone:
+  [data-inventory.md](../../security/data-inventory.md#meals-appshkriussmeals).
+
 Code:
 
 - `android/feature/meals`: the data and logic, with the making, the
   encryption and the reading of photos, the camera provider, backup and
-  restore, the recovery key and the app lock, and the screens. Sync
-  comes next.
+  restore, the recovery key and the app lock, sync, and the screens.
 - `android/app/meals`: the app, which shows the screens.
 - What changed: [CHANGELOG.md](../../../android/app/meals/CHANGELOG.md).
 - How the modules fit together:

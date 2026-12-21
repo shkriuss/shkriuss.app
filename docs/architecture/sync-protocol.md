@@ -9,7 +9,7 @@ follows.
   ([backend.md](../development/backend.md)), and what each data app
   does, in `android/core/sync-client`, with the courier provider that
   every data app has. The Sync app is built, with its screens. Water,
-  Reminders, Tasks, Notes and Budget sync. The points the owner decided
+  Reminders, Tasks, Notes, Budget and Meals sync. The points the owner decided
   are in [Decided by the owner](#decided-by-the-owner).
 - The code is `backend/` (the server), `android/core/sync-client`
   (what each data app does, and the names and layouts both sides of the
@@ -1601,6 +1601,8 @@ Rules that keep every device ending the same:
     note's time is left alone: deleted, it would lose the tie of step
     2.1, and devices would send it back and forth
     ([Notes' spec](../apps/notes/spec.md#a-file-of-a-deleted-note)).
+    Meals does the same for a photo of a meal
+    ([Meals' spec](../apps/meals/spec.md#sync), point 3).
     Kept as a known limit by the owner, against point 6: when the note
     comes back through an edit made elsewhere before that device saw the
     deletion, whether an older file of it stays depends on whether the
@@ -1759,7 +1761,8 @@ cursor still moves past it.
    not deleted, whose stream is not on the phone, and that the app
    wants now (`wantsStream`): Notes waits for the file's note, so a
    file that would show nowhere is not fetched, and keeps its files on
-   the phone within its 1 GB. The bytes of a fetch that stopped go while
+   the phone within its 1 GB. Meals does the same for a photo, with its
+   meal and its 2 GB. The bytes of a fetch that stopped go while
    the app does not want the stream. `streams` lists them,
    each with its length, its hash and how many bytes are here. An app
    with files also deletes, at its start, the bytes of a fetch whose
@@ -2381,16 +2384,16 @@ The server, or whoever took over the Cloudflare account:
 | Hands out other bytes for a file, or a part of them. | The length and the hash are inside the file's sealed record. The file ID is bound to the stream. |
 | Hands out an older version of a record. | **Does not fully fail.** On a device that has a newer one, it loses by `updatedAt`, but for an old deletion of a file on a device that does not hold the file's stream (rule 14). That device removes the file, even when its version is already on the server and on the other devices, and gets it back only with the record's next change or **Compare everything**. The server reaches no bytes, and no other device changes. |
 | Hands out a record that was deleted since. | On a device that holds the marker, the marker is newer. Markers are never purged. |
-| Changes the order, or sends a record many times. | **Does not fully fail.** The end does not depend on the order, but for one case in Notes: a file added on one device while another deletes its note, after which the first device edits the note before it sees the deletion. Handed out before that edit, the file goes on every device with its note's time; after it, the file stays (rule 10). The server can use that race when it happens, not cause it, and it touches only such a file. The same record twice writes nothing. |
+| Changes the order, or sends a record many times. | **Does not fully fail.** The end does not depend on the order, but for one case in Notes, and the same in Meals for a photo of a meal: a file added on one device while another deletes its note, after which the first device edits the note before it sees the deletion. Handed out before that edit, the file goes on every device with its note's time; after it, the file stays (rule 10). The server can use that race when it happens, not cause it, and it touches only such a file. The same record twice writes nothing. |
 | Holds records back, or shows a device an older state. | **Does not fully fail.** It cannot be told from "the other device is offline". Nothing on a device is lost. When the server shows everything again, the devices end the same, except where a record was left out before the end of a page: honest numbers have gaps, so a device cannot tell, and its cursor moves past it. That record reaches the device again only with its next change, or a comparison of everything. |
-| Shows a new device an older state, with a record that was deleted since. | **Does not fully fail.** A new device has no marker. If the user edits that record there, the edit is newer than the marker and wins everywhere. The device also stores every such old record it is shown, in every app, with no cap: only records the user's own devices sealed, so the user's own history bounds it. Files are bounded further: Notes fetches only within its 1 GB. |
+| Shows a new device an older state, with a record that was deleted since. | **Does not fully fail.** A new device has no marker. If the user edits that record there, the edit is newer than the marker and wins everywhere. The device also stores every such old record it is shown, in every app, with no cap: only records the user's own devices sealed, so the user's own history bounds it. Files are bounded further: Notes fetches only within its 1 GB, and Meals within its 2 GB. |
 | Tells each device another story. | Each device's end depends only on the records it took. While the stories differ, records are held back, as above. |
 | Lies about numbers, heads or epochs. | A device checks the numbers of a page against its cursor. A cursor that a lie pushed above every head is found at the next run, and ends in a comparison of everything. Beyond that a device fetches too much or too little: holding back, or work. |
 | Says "stored" and stores nothing, or stores what it should refuse. | Holding back. No rule of a device rests on the server's checks. |
 | Adds a device of its own. | That device has no keys. It reads nothing, and seals nothing that a device takes. |
 | Lets a removed device stay. | Together they have what the removed device had. A new recovery key limits it to that. |
 | Keeps what it was asked to delete: old versions, chunks, everything. | **Does not fail.** It keeps ciphertext. With the words, it opens what it kept. |
-| Fills a phone's storage. | A device fetches only streams that a sealed record names, up to the named length, and keeps a stream only if its hash fits. A wrong stream is deleted and fetched again at most once a day. A file that the app shows nowhere, such as an old one handed out without its note, is not fetched, and Notes fetches files only within its 1 GB. Pages and records have limits. |
+| Fills a phone's storage. | A device fetches only streams that a sealed record names, up to the named length, and keeps a stream only if its hash fits. A wrong stream is deleted and fetched again at most once a day. A file that the app shows nowhere, such as an old one handed out without its note, is not fetched, and Notes fetches files only within its 1 GB, Meals photos within its 2 GB. Pages and records have limits. |
 | Says "closed", "removed" or "your clock is wrong" when it is not so. | Sync stops and says why. No data on the phone changes. After "removed" the device has to join again. |
 | Names a recovery key that no device has. | Every app says that the server names a recovery key this phone does not know, and sends nothing. No data changes. The words are only ever typed into a data app's own screen. |
 | Hides from one device that a new recovery key was made. | **Does not fully fail.** That device goes on sealing with the old key until the user enters the new words there. A device with the new key shows which devices still wait. |
@@ -2489,7 +2492,7 @@ Not decided here. Each says what decides it.
 4. **Each app's own sync points**, in its specification before it
    syncs: what it shows for a record whose parent is missing, and what
    follows for a record whose parent is deleted. Water, Reminders,
-   Tasks and Notes say it in their Sync sections.
+   Tasks, Notes, Budget and Meals say it in their Sync sections.
 
    That a reminder comes on every device, and that Done on one does
    not clear the notification on another, is known and accepted for
@@ -2525,8 +2528,9 @@ Not decided here. Each says what decides it.
     would never reach it, and another device would miss it. Kept as a
     known limit of this version by the owner. Refusing a record whose ID
     another type of the app holds, in a restore and in sync, is a format
-    change with its own decision record. It touches Water, Tasks and
-    Notes, the apps with more than one record type that sync.
+    change with its own decision record. It touches Water, Tasks,
+    Notes, Budget and Meals, the apps with more than one record type
+    that sync.
 14. **A newer data version across a new recovery key.** The comparison
     that follows the last fetch under the old key clears the stop
     that asks to update the app. So an app that met a newer data

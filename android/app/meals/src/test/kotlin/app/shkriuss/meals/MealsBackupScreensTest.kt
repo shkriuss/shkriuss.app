@@ -24,6 +24,7 @@ import app.shkriuss.core.security.CreateRecoveryKeyActivity
 import app.shkriuss.core.security.EnterRecoveryKeyActivity
 import app.shkriuss.core.security.SecurityActivity
 import app.shkriuss.core.security.R as SecurityR
+import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.feature.meals.MealKind
 import app.shkriuss.feature.meals.R
@@ -152,7 +153,7 @@ class MealsBackupScreensTest {
     fun theSectionsComeInTheOrderOfTheSpec() {
         openSettings()
 
-        // Photos, then Backup, Security and About, top to bottom.
+        // Photos, then Backup, Sync, Security and About, top to bottom.
         val tops = SECTIONS.map { compose.onNode(hasText(words(it)) and isHeading()).fetchSemanticsNode().boundsInRoot.top }
         assertEquals(tops.sorted(), tops)
     }
@@ -300,6 +301,9 @@ class MealsBackupScreensTest {
         // As a new phone with the same recovery words: the database starts empty.
         (testApp as UnlockedMealsApp).startOnAPhoneWithNoData()
         assertEquals(emptyList<String>(), storedNames())
+        // Sync is on: a restore pokes the Sync app, which sends the restored records. Turning it on pokes once.
+        runBlocking { testApp.test.services.sync.setOn(true) }
+        val pokes = testApp.test.syncApp.pokes
         openSettings()
 
         compose.tap(R.string.meals_restore_backup)
@@ -324,6 +328,7 @@ class MealsBackupScreensTest {
         compose.tap(R.string.meals_ok)
         assertNotShown(words(R.string.meals_restored_title))
         assertEquals(listOf("Khachapuri", "Soup"), storedNames())
+        compose.waitUntil(5_000) { pokes.get() == 2 }
         // Settings and Today show them at once: they read the database through a flow.
         compose.waitForText("3 photos", substring = true)
         compose.tap(destination(words(R.string.meals_today)))
@@ -529,7 +534,13 @@ class MealsBackupScreensTest {
 
     private companion object {
         /** The sections of Settings, in their order. */
-        val SECTIONS = listOf(R.string.meals_section_photos, R.string.meals_section_backup, R.string.meals_section_security, R.string.meals_section_about)
+        val SECTIONS = listOf(
+            R.string.meals_section_photos,
+            R.string.meals_section_backup,
+            SyncR.string.appsync_section,
+            R.string.meals_section_security,
+            R.string.meals_section_about,
+        )
     }
 }
 

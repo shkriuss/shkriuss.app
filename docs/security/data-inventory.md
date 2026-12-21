@@ -921,9 +921,10 @@ paste, so a name or a note you copy goes to the clipboard.
 
 Meals is in development. On Meals' screens you log meals, with photos
 from the camera or the photo picker. It stores them as below, behind
-the app lock, and makes and restores backups. It does not sync yet and
-shows no notification. When it starts, it sweeps: it wipes what is
-still deleted and removes the streams that no photo needs.
+the app lock, makes and restores backups, and syncs through the Sync
+app while sync is on. It shows no notification. When it starts, it
+sweeps: it wipes what is still deleted and removes the streams that no
+photo needs.
 
 ### On the phone
 
@@ -932,8 +933,9 @@ Android Keystore holds.
 
 | What | Where | What it holds | In a backup |
 |---|---|---|---|
-| The database `meals.db` | Meals' database folder | Two record tables ([spec.md](../apps/meals/spec.md#data)). `meal`, one row per meal: its kind, **its name**, its day, its minute of the day, **its note**, and how many times a photo of it was added, removed or brought back. `photo`, one row per photo: the random ID of its meal, its place among the new photos of the Save that added it, its size, and its file key, wrapped by the `file-key` keyset. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times, random IDs and the SHA-256 of streams only. **Text: the names and notes of meals.** | `meal` and `photo`: yes, deleted rows too, in their wiped form, except a photo whose meal is not on the phone. The change numbers, `change_counter` and the `sync_` tables: no |
+| The database `meals.db` | Meals' database folder | Two record tables ([spec.md](../apps/meals/spec.md#data)). `meal`, one row per meal: its kind, **its name**, its day, its minute of the day, **its note**, and how many times a photo of it was added, removed or brought back. `photo`, one row per photo: the random ID of its meal, its place among the new photos of the Save that added it, its size, and its file key, wrapped by the `file-key` keyset. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water ([spec.md](../apps/meals/spec.md#sync)): numbers, times, random IDs and the SHA-256 of streams only. **Text: the names and notes of meals.** | `meal` and `photo`: yes, deleted rows too, in their wiped form, except a photo whose meal is not on the phone. The change numbers, `change_counter` and the `sync_` tables: no |
 | The streams of the photos, `photos/` | Meals' no-backup folder | One file per photo, named by the random ID of its record: the photo as a JPEG, **encrypted** with its own random key ([crypto-design.md](crypto-design.md#file-keys)). While a photo is made, `<id>.part`, deleted at every start. The folder is made with the first photo. | Yes, byte for byte, still encrypted: the streams of the photos that are not deleted, are on the phone and have the right length |
+| The fetch folder, `shk-sync-fetch/` | Meals' no-backup folder | While sync fetches a photo: the bytes of its stream that came, still **encrypted** with the photo's own key, named by the photo's random ID. Once whole and checked, the stream moves into `photos/`; one that does not fit is deleted. The bytes of a fetch that stopped stay until it goes on, or until the photo is deleted: then they go at the next call of the Sync app, or at the next start of Meals, also while sync is off, as in Notes. | No |
 | The camera's file, `camera/capture.jpg` | Meals' no-backup folder | Where the camera app writes the photo it takes, **not encrypted**, through Meals' camera provider ([permissions.md](permissions.md#meals-appshkriussmeals)). Made empty by **Take a photo**. Cut to zero and removed once Meals has made the stored photo from it, when the camera returns with none, when the form closes, and at every start. | No |
 | The preferences file `app.shkriuss.core.security` | Meals' preferences folder | Two settings of the app lock: `lock-after` (when it locks) and `block-screenshots` ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Meals offers no choice about the text of notifications, so it never writes `notification-text`. Whether the app lock is on is not a setting in this file. It is which hardware key wraps the `file-key` keyset. | No |
 | Key files, `shk-keys/` | Meals' no-backup folder | As in Notes. Before the recovery key: `file-key`, one random key that exists only on this phone, made at the first photo. With the recovery key: `record`, `backup` and `file-key`, each wrapped by a hardware key, and `file-key-old` until every photo key is sealed again ([spec.md](../apps/meals/spec.md#before-the-recovery-key-the-file-key-move)). `recovery`, the recovery key, only if the phone keeps it ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
@@ -1027,7 +1029,7 @@ only, and takes it back when the camera returns.
    it: shrunk, with no place, time or camera details
    ([spec.md](../apps/meals/spec.md#saving-a-copy)).
 
-One more thing leaves Meals' storage. It stays inside the phone:
+Two more things leave Meals' storage. They stay inside the phone:
 
 4. **Keys to another app of the suite on the phone**, through the
    handover between apps, as in Water: only when you allow it on
@@ -1041,8 +1043,43 @@ One more thing leaves Meals' storage. It stays inside the phone:
    app and to the Sync app. Meals takes its own keys from a keeper the
    same way.
 
-Nothing else. Meals does not sync yet: its courier provider answers no
-call ([permissions.md](permissions.md#meals-appshkriussmeals)).
+5. **Sealed records and streams to the Sync app**, only while **Sync
+   with your server** is on ([spec.md](../apps/meals/spec.md#sync)),
+   through Meals' courier provider, as in Water, and only to the Sync
+   app of the suite signed with exactly Meals' own current certificate
+   ([permissions.md](permissions.md#apps-that-use-coresync-client)).
+   - What goes: each record of `meal` and `photo`, deleted ones only in
+     their wiped form, with kinds, names, days, times, notes, sizes and
+     wrapped file keys, sealed with Meals' record key, which comes from
+     the recovery key. A photo's record also holds the length and the
+     SHA-256 of its stream. In the clear beside it: its record ID, and
+     the number of records in a batch. Its length is in the clear too:
+     it gives away how long a meal's name and note are in bytes
+     ([threat-model.md](threat-model.md#the-sync-server), point 1).
+     Then the stream of each photo that is not deleted, byte for byte
+     as stored, still encrypted with the photo's own key, whose length
+     gives away the size of its JPEG. Also Meals' sync status, as
+     Water's. Never a key, the recovery key, a record or a photo in the
+     clear. The new photos of a form that is not saved have no record,
+     and do not go.
+   - What comes in: sealed records of `meal` and `photo`, which Meals
+     opens and checks as a restore does, and the streams of the photos
+     it lists, which it checks against their length and SHA-256 before
+     they move in.
+   - Meals pokes the Sync app after each write of its own while sync
+     is on: a save, a delete, an **Undo**, a wipe, a restore, a sweep
+     that wrote, and the end of the move of the photo keys. It asks the
+     Sync app for its `state` each time Meals comes to the front, as
+     Water does.
+   - The Sync app carries them to the user's own server
+     ([Sync](#sync-appshkriusssync)).
+
+Meals has no network permission and shows no notification. Android
+backup and device transfer are off. It writes no file outside its
+storage but a backup or a copy you make, shares nothing else with other
+apps, puts nothing on the clipboard itself and writes no log. The name
+and the note offer the usual copy and paste, so text you copy goes to
+the clipboard.
 
 ### How to delete it
 
@@ -1052,3 +1089,9 @@ call ([permissions.md](permissions.md#meals-appshkriussmeals)).
 - Backup files and copies stay where you put them. Delete them there.
 - Only your recovery key opens those backups: the 24 words, or an app
   that holds its keys on a phone.
+- With sync on, your meals and photos stay on your server and on your
+  other phones; deleted ones only as wiped deletion markers. To delete
+  them everywhere: close the server from the Sync app, delete the
+  server's Worker, database and bucket in the Cloudflare dashboard
+  ([privacy.md](../user/privacy.md#sync-and-your-server), point 6), and clear
+  Meals' storage on each phone.

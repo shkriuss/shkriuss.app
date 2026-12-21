@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.meals.BackupViewModel
 import app.shkriuss.feature.meals.DayViewModel
 import app.shkriuss.feature.meals.HistoryViewModel
@@ -52,6 +53,7 @@ class MealsModels(owner: ViewModelStoreOwner, services: MealsServices) {
             }
             initializer { SettingsViewModel(services.repository) }
             initializer { BackupViewModel(services.backups) }
+            initializer { SyncSectionViewModel(services.sync) }
         },
     )
 
@@ -73,6 +75,9 @@ class MealsModels(owner: ViewModelStoreOwner, services: MealsServices) {
     /** Backup and restore, and the rows "Recovery key" and "App lock" of Settings. */
     val backup: BackupViewModel = provider[BackupViewModel::class.java]
 
+    /** The section "Sync" of Settings. */
+    val sync: SyncSectionViewModel = provider[SyncSectionViewModel::class.java]
+
     /** The one snackbar of Meals. */
     val snackbars: MealsSnackbars = services.snackbars
 
@@ -93,12 +98,15 @@ class MealsModels(owner: ViewModelStoreOwner, services: MealsServices) {
      * clock or the time zone changed while Meals was away. On the way back
      * from a screen of `core/security` the keys may have changed: Settings
      * reads them again, the move of the file keys goes on, and the form
-     * reads the states of its photos again. The activity calls it each
-     * time it comes to the front.
+     * reads the states of its photos again. The section "Sync" asks the
+     * Sync app again: this is also the way back from it (Water's spec,
+     * "Sync", the line). The activity calls it each time it comes to the
+     * front.
      */
     fun check() {
         clock.check()
         backup.refresh()
+        sync.refresh()
         form.checkPhotosAgain()
     }
 

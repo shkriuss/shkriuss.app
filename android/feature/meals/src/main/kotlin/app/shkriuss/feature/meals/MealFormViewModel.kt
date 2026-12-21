@@ -500,7 +500,7 @@ class MealFormViewModel(
         close(open)
         lasting.launch(work) {
             try {
-                snackbars.offer(pressed) { repository.deleteMeal(id)?.let(MealsMessage::MealDeleted) }
+                snackbars.offer(pressed, deleting = id) { repository.deleteMeal(id)?.let(MealsMessage::MealDeleted) }
             } catch (_: SQLException) {
                 snackbars.show(MealsMessage.CouldNotChange)
             }

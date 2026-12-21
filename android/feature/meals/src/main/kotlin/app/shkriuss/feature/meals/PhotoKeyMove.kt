@@ -37,6 +37,11 @@ import kotlinx.coroutines.withContext
  * holds a new photo, whose key is wrapped before its record exists, does
  * it call `finishFileKeyMove()`. A key that cannot be sealed again keeps
  * the move pending: Meals never ends it by itself.
+ *
+ * Once a run has finished the move, it calls [moved] once: the records
+ * of photos wait for sync while the move is pending, and they may go now
+ * (docs/apps/meals/spec.md, "Sync", point 7). A run that sync asks for,
+ * after a new recovery key, pokes nothing ([run]).
  */
 class PhotoKeyMove(
     private val repository: MealsRepository,
@@ -46,6 +51,7 @@ class PhotoKeyMove(
     private val work: CoroutineContext,
     private val fileKeysUsable: Flow<Boolean>,
     scope: CoroutineScope,
+    private val moved: () -> Unit = {},
 ) {
     private val moving = Mutex()
 
@@ -64,9 +70,10 @@ class PhotoKeyMove(
         }
     }
 
-    /** Moves what it can. True if no move is pending after it. */
-    suspend fun run(): Boolean = withContext(work) {
+    /** Moves what it can. True if no move is pending after it. With [poke], the end of the move tells the Sync app. */
+    suspend fun run(poke: Boolean = true): Boolean = withContext(work) {
         moving.withLock {
+            finished = false
             waits.value = false
             try {
                 move()
@@ -80,9 +87,14 @@ class PhotoKeyMove(
             } catch (_: IOException) {
                 // A keyset file that cannot be read or written now, such as on a full disk: the move stays pending.
                 false
+            } finally {
+                if (finished && poke) moved()
             }
         }
     }
+
+    /** True once this run has finished the move. Only read and written while [moving] is held. */
+    private var finished = false
 
     private suspend fun move(): Boolean {
         val setup = crypto.setup
@@ -114,6 +126,7 @@ class PhotoKeyMove(
             } else {
                 // After this call a key that the old keyset sealed can never be opened again.
                 setup.finishFileKeyMove()
+                finished = true
                 true
             }
         }

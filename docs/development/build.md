@@ -77,9 +77,9 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
 - `android/feature/meals/`: the data and logic of Meals: its database,
   with the committed schemas in `schemas/`, the folder of the encrypted
   streams of its photos, the making and the reading of photos, the
-  camera provider, its rules, its ViewModels and its backup content,
-  and its screens, in the package `ui`. See
-  [apps/meals/spec.md](../apps/meals/spec.md).
+  camera provider, its rules, its ViewModels, its backup content and
+  its records and streams for sync, and its screens, in the package
+  `ui`. See [apps/meals/spec.md](../apps/meals/spec.md).
 - `android/app/catalog/`: the Catalog app, `app.shkriuss.catalog`, the
   design gallery.
 - `android/app/water/`: the Water app, `app.shkriuss.water`.
@@ -1504,7 +1504,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 15 test classes with 247 tests: the schema,
+- `feature/meals` has 16 test classes with 272 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1532,9 +1532,10 @@ second build must write the same mapping file, or the release stops. See
   (`PanLimitsTest`); what Meals starts of Android's camera, photo
   picker and "create document" screen, and which answers it takes
   (`PhotoIntentsTest`); the words of sizes, counts, dates and times,
-  and what TalkBack reads of a row (`MealsFormatTest`); and backup and
+  and what TalkBack reads of a row (`MealsFormatTest`); backup and
   restore and the licences (`MealsBackupContentTest`,
-  `BackupViewModelTest`, `LicencesTest`). The tests of the repository,
+  `BackupViewModelTest`, `LicencesTest`); and sync
+  (`MealsSyncContentTest`). The tests of the repository,
   the snackbar, the
   sweep and the ViewModels use a database in memory. Each test waits
   for the state it expects. A trigger that aborts every write to a
@@ -1566,6 +1567,24 @@ second build must write the same mapping file, or the release stops. See
     photos it holds, a restore, and the refusals.
   - `LicencesTest` is a copy of Notes'. It also checks that no notice
     names another app of the suite.
+  - `MealsSyncContentTest`, a copy of Notes' `NotesSyncContentTest`
+    for meals and photos, sends a phone's meals and photos, streams and
+    all, through `core/sync-client` to a second phone with the same
+    recovery key. A deleted meal goes only wiped, once its Undo has
+    ended; a meal that looks like its wiped form waits while its Undo
+    is open, and while the deletion is written. A photo whose meal has
+    not come, or is deleted, shows nowhere, is left out of a backup and
+    is not fetched. The older photos of a meal deleted elsewhere go
+    with the meal's time, and a later photo brings the meal back. A
+    fetched stream moves in only for a photo that is not deleted, and
+    makes a photo that a read found damaged ready again. Streams are
+    fetched only within the 2 GB, counted with the fetches that
+    stopped and the new photos of an open form, and the start drops the bytes of a fetch of a deleted
+    photo. Photo records wait while the move of the file keys is
+    pending. Every write of Meals' own pokes the Sync app, and what
+    sync takes does not. The changes of both tables come lowest change
+    number first, and a record that a restore would refuse is not
+    valid.
 - `app/meals` has seven test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Budget's. It also
     locks the app over the form, new and to edit, its date picker and
@@ -1575,10 +1594,11 @@ second build must write the same mapping file, or the release stops. See
     restore, and the Licences list and a notice.
   - `MealsBackupScreensTest`, a copy of Budget's
     `BudgetBackupScreensTest`: the rows of Backup and Security and what
-    each opens, the first-need dialog, a backup with a photo left out
-    and a restore on the screen, a wipe that the database refuses, and
-    the Licences screen, where a notice beside the list opens at its
-    top.
+    each opens, the order of the sections, the first-need dialog, a
+    backup with a photo left out and a restore on the screen, which
+    pokes the Sync app while sync is on, a wipe that the database
+    refuses, and the Licences screen, where a notice beside the list
+    opens at its top.
   - `MealsActivityTest`: the Undo of the snackbar ends when Meals
     leaves the screen, and the deleted meal is wiped, but a turn of the
     phone keeps it; the keys of photos may be made only while Meals is
@@ -1603,13 +1623,17 @@ second build must write the same mapping file, or the release stops. See
     and Back, **Take a photo** through the camera provider, **Choose
     photos** for the free places, a photo removed, the photo view and
     **Save a copy**, a photo whose damage only its read finds, which
-    then says so in the form and loses **Save a copy**, and Settings.
+    then says so in the form and loses **Save a copy**, Settings, and
+    the switch of sync, the pokes after Meals' writes and **Open
+    Sync**.
   - `MealsScreenshotTest`: every screen, sheet, dialog and menu in the
     four standard configurations, also when the database cannot be read
     or refuses a save, with a photo not on this phone or being made, and
     with the snackbars on the screen and on the sheet, with each dialog
     of backup and restore, Settings with each state of the recovery key
-    and the app lock, and Licences with the notice of a part. Settings
+    and the app lock and with sync on, with photos that wait for Wi-Fi
+    and without the Sync app, the first-need dialog for sync, and
+    Licences with the notice of a part. Settings
     is captured to its end. A screenshot with
     photos waits until the database and the services are idle, so each
     photo is decoded. The date picker shows June 2100, as in Budget.
