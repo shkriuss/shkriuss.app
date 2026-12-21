@@ -183,27 +183,36 @@ class MealsRepository(
      * The shown meals of [day], in the order of the day, each with its
      * shown photos in photo order, read again after each write of a meal
      * or a photo, in one read transaction: a Save, a restore or what sync
-     * brings is seen whole.
+     * brings is seen whole. A read that fails gives its failure, and the
+     * flow goes on: the next write reads again.
      */
-    fun day(day: LocalDate): Flow<List<MealRow>> {
+    fun day(day: LocalDate): Flow<Result<List<MealRow>>> {
         val stored = MealDays.of(day)
         return changes().map {
-            database.withReadTransaction {
-                val byMeal = photos.shownOn(stored).map(::photoOf).groupBy { it.mealId }
-                meals.shownOn(stored).map(::mealOf).sortedWith(MealOrder.MEALS).map { meal ->
-                    MealRow(meal, byMeal[meal.id].orEmpty().sortedWith(MealOrder.PHOTOS))
+            reading {
+                database.withReadTransaction {
+                    val byMeal = photos.shownOn(stored).map(::photoOf).groupBy { it.mealId }
+                    meals.shownOn(stored).map(::mealOf).sortedWith(MealOrder.MEALS).map { meal ->
+                        MealRow(meal, byMeal[meal.id].orEmpty().sortedWith(MealOrder.PHOTOS))
+                    }
                 }
             }
         }
     }
 
-    /** The rows of History: each day with a shown meal, newest first, read again after each write of a meal or a photo. */
-    fun history(): Flow<List<DaySummary>> = changes().map {
-        database.withReadTransaction {
-            val photoCounts = photos.shownCountsByDay().associate { it.day to it.count }
-            meals.shownCountsByDay()
-                .sortedByDescending { it.day }
-                .map { DaySummary(MealDays.dateOf(it.day), it.count, photoCounts[it.day] ?: 0) }
+    /**
+     * The rows of History: each day with a shown meal, newest first, read
+     * again after each write of a meal or a photo. A read that fails gives
+     * its failure, and the flow goes on, as in [day].
+     */
+    fun history(): Flow<Result<List<DaySummary>>> = changes().map {
+        reading {
+            database.withReadTransaction {
+                val photoCounts = photos.shownCountsByDay().associate { it.day to it.count }
+                meals.shownCountsByDay()
+                    .sortedByDescending { it.day }
+                    .map { DaySummary(MealDays.dateOf(it.day), it.count, photoCounts[it.day] ?: 0) }
+            }
         }
     }
 
@@ -233,8 +242,12 @@ class MealsRepository(
         Result.failure(failed)
     }
 
-    /** How many photos are shown, and their bytes, read again after each write of a meal or a photo: the line of Settings. */
-    fun totals(): Flow<PhotoTotals> = changes().map { photos.shownTotals() }
+    /**
+     * How many photos are shown, and their bytes, read again after each
+     * write of a meal or a photo: the line of Settings. A read that fails
+     * gives its failure, and the flow goes on, as in [day].
+     */
+    fun totals(): Flow<Result<PhotoTotals>> = changes().map { reading { photos.shownTotals() } }
 
     /** The meal [id], or null if it is not stored or is deleted. */
     suspend fun findMeal(id: String): Meal? = meals.find(id)?.takeUnless { it.record.isDeleted }?.let(::mealOf)

@@ -187,6 +187,21 @@ internal fun MealsDatabase.refuseReadsOf(table: String) = runBlocking {
     useWriterConnection { connection -> connection.executeSQL("DROP TABLE $table") }
 }
 
+/**
+ * Makes every read of the shown rows of [table] fail until
+ * [acceptReadsOfShown], as when the database cannot be read for a moment:
+ * the column `deletedAt` has another name. The table stays, so Room can
+ * still watch it for writes.
+ */
+internal fun MealsDatabase.refuseReadsOfShown(table: String) = runBlocking {
+    useWriterConnection { connection -> connection.executeSQL("ALTER TABLE $table RENAME COLUMN deletedAt TO gone") }
+}
+
+/** Ends [refuseReadsOfShown]. No read starts by it: the next write starts one. */
+internal fun MealsDatabase.acceptReadsOfShown(table: String) = runBlocking {
+    useWriterConnection { connection -> connection.executeSQL("ALTER TABLE $table RENAME COLUMN gone TO deletedAt") }
+}
+
 /** Waits up to ten seconds for a state that [condition] accepts, and returns it. */
 internal fun <T> StateFlow<T>.await(condition: (T) -> Boolean): T = runBlocking {
     withTimeout(10_000) { first(condition) }

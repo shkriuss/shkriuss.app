@@ -9,6 +9,7 @@ import java.time.LocalDate
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -55,9 +56,9 @@ class DayViewModel(
 
     /** What the screen shows. */
     val state: StateFlow<DayScreen> = shownDay.flatMapLatest { shown ->
-        combine(repository.day(shown), today.reading) { rows, clock ->
-            DayScreen(shown, isToday = shown == clock.today, loaded = true, rows = rows)
-        }.catch { error -> if (error is SQLException) emit(DayScreen(shown, isToday = false, loaded = true, failed = true)) else throw error }
+        combine(repository.day(shown).failedIfItCannotStart(), today.reading) { read, clock ->
+            DayScreen(shown, isToday = shown == clock.today, loaded = true, failed = read.isFailure, rows = read.getOrNull().orEmpty())
+        }
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, (day ?: today.reading.value.today).let { DayScreen(it, isToday = day == null) })
 
     /** The day that **Add a meal** gives the form: null on Today, which starts at the current minute when it opens. */
@@ -101,12 +102,11 @@ class HistoryViewModel(
 
     /** What the screen shows. */
     val state: StateFlow<HistoryScreen> = combine(
-        repository.history().withIndex().map<IndexedValue<List<DaySummary>>, IndexedValue<List<DaySummary>>?> { it }
-            .catch { if (it is SQLException) emit(null) else throw it },
+        repository.history().failedIfItCannotStart().withIndex(),
         today.reading,
         open,
     ) { read, clock, day ->
-        HistoryScreen(clock.today, loaded = true, failed = read == null, days = read?.value.orEmpty(), openDay = day, reads = read?.index ?: 0)
+        HistoryScreen(clock.today, loaded = true, failed = read.value.isFailure, days = read.value.getOrNull().orEmpty(), openDay = day, reads = read.index)
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, HistoryScreen(today.reading.value.today, openDay = open.value))
 
     /** A tap on the row of [day]: its day opens. */
@@ -156,7 +156,16 @@ sealed interface PhotosLine {
 class SettingsViewModel(repository: MealsRepository, work: CoroutineContext = EmptyCoroutineContext) : ViewModel() {
     /** The line under Photos. */
     val photos: StateFlow<PhotosLine> = repository.totals()
-        .map { PhotosLine.Counted(it) as PhotosLine }
-        .catch { error -> if (error is SQLException) emit(PhotosLine.Failed) else throw error }
+        .failedIfItCannotStart()
+        .map { read -> read.getOrNull()?.let(PhotosLine::Counted) ?: PhotosLine.Failed }
         .stateIn(viewModelScope + work, SharingStarted.Eagerly, PhotosLine.Loading)
 }
+
+/**
+ * These reads, with a failure as the only one if they cannot start, as
+ * when the database does not open. A single read that fails does not end
+ * them: the repository gives its failure and reads again at the next
+ * write, so "Could not open your meals." goes once a read works.
+ */
+private fun <T> Flow<Result<T>>.failedIfItCannotStart(): Flow<Result<T>> =
+    catch { error -> if (error is SQLException) emit(Result.failure(error)) else throw error }

@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -231,7 +232,10 @@ class MealFormViewModel(
     /**
      * The stored photos of the open meal, in photo order, read again after
      * each write; null while they cannot be read. A read that fails ends
-     * nothing: the next write of a photo reads again.
+     * nothing: the next write of a photo reads again. Each read is one for
+     * the whole form: with one of its own, the [states] could miss a
+     * failure that the photos did not, and a photo would wait for its
+     * state with no word of why.
      */
     private val stored: Flow<List<Photo>?> = form.map { it?.mealId }.distinctUntilChanged().flatMapLatest { id ->
         if (id == null) {
@@ -239,7 +243,7 @@ class MealFormViewModel(
         } else {
             repository.photosOf(id).map { it.getOrNull() }.catch { if (it is SQLException) emit(null) else throw it }
         }
-    }
+    }.shareIn(viewModelScope + work, SharingStarted.Eagerly, replay = 1)
 
     private val shownPhotos: Flow<List<FormPhoto>?> = combine(stored, form) { photos, open ->
         if (photos == null) return@combine null
@@ -922,10 +926,10 @@ class MealFormViewModel(
         }
         saved[MEAL_ID] = open.mealId
         saved[KIND] = open.kind.code
-        saved[NAME] = open.name
+        saved[NAME] = kept(open.name)
         saved[DAY] = open.day.toEpochDay()
         saved[MINUTE] = open.minuteOfDay
-        saved[NOTE] = open.note
+        saved[NOTE] = kept(open.note)
         saved[START_KIND] = open.start.kind.code
         saved[START_NAME] = open.start.name
         saved[START_DAY] = open.start.dayTime.day.toEpochDay()
@@ -935,6 +939,18 @@ class MealFormViewModel(
         saved[LOST] = open.photosLost || open.newPhotos.isNotEmpty() || flag.making || flag.cameraOpen
         // The picker's answer still comes after a stop (docs/architecture/security-screens.md, "Pickers and the share sheet").
         saved[CHOOSING] = flag.choosing
+    }
+
+    /**
+     * What [saved] keeps of [typed]: its first [MealLimits.MOST_KEPT_TYPED]
+     * characters, never half of one that takes two. Android stops an app
+     * whose saved state is too large, so a very long pasted text must not
+     * go there whole. **Save** refuses such a text anyway.
+     */
+    private fun kept(typed: String): String {
+        val most = MealLimits.MOST_KEPT_TYPED
+        if (typed.length <= most) return typed
+        return typed.take(if (typed[most - 1].isHighSurrogate()) most - 1 else most)
     }
 
     /**

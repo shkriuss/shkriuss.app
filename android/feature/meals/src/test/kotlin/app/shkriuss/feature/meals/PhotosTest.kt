@@ -1,7 +1,11 @@
 package app.shkriuss.feature.meals
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -173,6 +177,29 @@ class PhotosTest {
         assertFalse(String(made.jpeg, Charsets.ISO_8859_1).contains("Tbilisi"))
     }
 
+    /** A camera held upright stores the photo sideways, and says so in its EXIF data, beside the place, the time and the camera. */
+    @Test
+    fun aPhotoStoredSidewaysIsTurnedUprightAndItsExifDataIsNotKept() {
+        val sideways = Bitmap.createBitmap(64, 32, Bitmap.Config.ARGB_8888)
+        Canvas(sideways).apply {
+            drawColor(Color.RED)
+            drawRect(32f, 0f, 64f, 32f, Paint().apply { color = Color.BLUE })
+        }
+        val jpeg = ByteArrayOutputStream().also { sideways.compress(Bitmap.CompressFormat.JPEG, 95, it) }.toByteArray()
+
+        val made = PhotoMaker.make(TestSource(withExif(jpeg, camera = "Tbilisi Camera", orientation = 6))) as Made.Photo
+
+        assertEquals("Turned a quarter", 32 to 64, sizeOf(made.jpeg))
+        val shown = BitmapFactory.decodeByteArray(made.jpeg, 0, made.jpeg.size)
+        val top = shown.getPixel(16, 8)
+        val bottom = shown.getPixel(16, 56)
+        assertTrue("The left side of the stored image is the top", Color.red(top) > 200 && Color.blue(top) < 60)
+        assertTrue("The right side is the bottom", Color.blue(bottom) > 200 && Color.red(bottom) < 60)
+        val bytes = String(made.jpeg, Charsets.ISO_8859_1)
+        assertFalse("No EXIF data", bytes.contains("Exif"))
+        assertFalse(bytes.contains("Tbilisi"))
+    }
+
     @Test
     fun anEmptyCaptureAddsNothing() {
         assertSame(Made.Nothing, PhotoMaker.make(TestSource(ByteArray(0), fromCamera = true)))
@@ -204,10 +231,33 @@ class PhotosTest {
     }
 
     /** [jpeg] with a comment segment after its start, as a camera writes one. */
-    private fun withComment(jpeg: ByteArray, comment: String): ByteArray {
-        val text = comment.toByteArray(Charsets.ISO_8859_1)
-        val length = text.size + 2
-        val segment = byteArrayOf(0xFF.toByte(), 0xFE.toByte(), (length shr 8).toByte(), length.toByte()) + text
+    private fun withComment(jpeg: ByteArray, comment: String): ByteArray =
+        withSegment(jpeg, marker = 0xFE, comment.toByteArray(Charsets.ISO_8859_1))
+
+    /** [jpeg] with EXIF data after its start: the name of the [camera] and the [orientation], 6 for a photo to turn a quarter clockwise. */
+    private fun withExif(jpeg: ByteArray, camera: String, orientation: Int): ByteArray {
+        val name = camera.toByteArray(Charsets.US_ASCII) + 0
+        val entries = 2
+        val nameAt = 8 + 2 + entries * 12 + 4
+        val data = ByteBuffer.allocate(nameAt + name.size).order(ByteOrder.BIG_ENDIAN)
+            // The header of the data, and where its one list of entries starts.
+            .put("MM".toByteArray(Charsets.US_ASCII)).putShort(42).putInt(8)
+            .putShort(entries.toShort())
+            // Model, a text of so many bytes, at its place after the list.
+            .putShort(0x0110).putShort(2).putInt(name.size).putInt(nameAt)
+            // Orientation, one short number, and two bytes that fill its place.
+            .putShort(0x0112).putShort(3).putInt(1).putShort(orientation.toShort()).putShort(0)
+            // No second list.
+            .putInt(0)
+            .put(name)
+            .array()
+        return withSegment(jpeg, marker = 0xE1, "Exif".toByteArray(Charsets.US_ASCII) + byteArrayOf(0, 0) + data)
+    }
+
+    /** [jpeg] with a segment of the type [marker] that holds [data] after its start. */
+    private fun withSegment(jpeg: ByteArray, marker: Int, data: ByteArray): ByteArray {
+        val length = data.size + 2
+        val segment = byteArrayOf(0xFF.toByte(), marker.toByte(), (length shr 8).toByte(), length.toByte()) + data
         return jpeg.copyOfRange(0, 2) + segment + jpeg.copyOfRange(2, jpeg.size)
     }
 

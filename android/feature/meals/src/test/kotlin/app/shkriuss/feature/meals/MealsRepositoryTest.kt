@@ -437,7 +437,7 @@ class MealsRepositoryTest {
         val gone = phone.meal("Gone", minute = 10 * 60).also { checkNotNull(repository.deleteMeal(it)) }
         phone.meal("Yesterday", day = DEC_16.minusDays(1))
 
-        val rows = repository.day(DEC_16).first()
+        val rows = repository.day(DEC_16).first().getOrThrow()
 
         assertEquals("Same time: the one made first comes first", listOf(breakfast, tea, dinner), rows.map { it.meal.id })
         assertEquals(photos.map { it.id }, rows[1].photos.map { it.id })
@@ -454,7 +454,7 @@ class MealsRepositoryTest {
         phone.meal("Khachapuri")
         phone.meal("Gone", day = DEC_16.minusDays(1), photos = listOf(phone.newPhoto())).also { checkNotNull(repository.deleteMeal(it)) }
 
-        val days = repository.history().first()
+        val days = repository.history().first().getOrThrow()
 
         assertEquals(listOf(DaySummary(DEC_16, 1, 0), DaySummary(DEC_16.minusDays(2), 2, 1)), days)
         assertEquals(photo.id, repository.firstPhotoOn(DEC_16.minusDays(2))?.id)
@@ -484,8 +484,8 @@ class MealsRepositoryTest {
         assertEquals(1, repository.shownMealCount())
         assertEquals(listOf(photo.id), repository.shownPhotosOf(shown).map { it.id })
         assertEquals(emptyList<Photo>(), repository.shownPhotosOf(gone))
-        assertEquals(1, repository.totals().first().count)
-        assertEquals(2_400L, repository.totals().first().bytes)
+        assertEquals(1, repository.totals().first().getOrThrow().count)
+        assertEquals(2_400L, repository.totals().first().getOrThrow().bytes)
         assertEquals(2_400L, repository.shownBytes())
     }
 
@@ -494,7 +494,7 @@ class MealsRepositoryTest {
         // Sync can bring a photo before its meal.
         broughtPhoto("00000000-0000-4000-8000-0000000000aa", phone.clock.nowMillis)
 
-        assertEquals(0, repository.totals().first().count)
+        assertEquals(0, repository.totals().first().getOrThrow().count)
         assertEquals(0L, repository.shownBytes())
     }
 

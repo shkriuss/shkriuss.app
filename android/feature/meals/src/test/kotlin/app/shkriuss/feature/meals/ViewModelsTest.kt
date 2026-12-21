@@ -135,7 +135,7 @@ class ViewModelsTest {
 
     private fun findMeal(id: String): Meal? = runBlocking { repository.findMeal(id) }
 
-    private fun shownMeals(day: LocalDate = DEC_16): List<Meal> = runBlocking { repository.day(day).first() }.map { it.meal }
+    private fun shownMeals(day: LocalDate = DEC_16): List<Meal> = runBlocking { repository.day(day).first() }.getOrThrow().map { it.meal }
 
     /** Moves the clock to [time] and lets the clock of the screens read it, as at a whole minute. */
     private fun clockTo(time: LocalDateTime) {
@@ -211,10 +211,22 @@ class ViewModelsTest {
     }
 
     @Test
-    fun aDayThatCannotBeReadSaysSo() {
-        phone.database.refuseReadsOf("photo")
+    fun aDayThatCannotBeReadSaysSoUntilALaterReadWorks() {
+        phone.database.refuseReadsOfShown("photo")
+        val model = dayModel()
+        val earlier = dayModel(DEC_16.minusDays(1))
 
-        assertTrue(dayModel().state.await { it.loaded }.failed)
+        val failed = model.state.await { it.loaded }
+        assertTrue(failed.failed)
+        assertTrue("Its title stays \"Today\"", failed.isToday)
+        assertTrue(earlier.state.await { it.loaded }.failed)
+        assertFalse(earlier.state.value.isToday)
+
+        phone.database.acceptReadsOfShown("photo")
+        phone.meal("Soup")
+
+        assertEquals("Soup", model.state.await { !it.failed }.rows.single().meal.name)
+        assertEquals(emptyList<MealRow>(), earlier.state.await { !it.failed }.rows)
     }
 
     // History.
@@ -254,12 +266,17 @@ class ViewModelsTest {
     }
 
     @Test
-    fun historyThatCannotBeReadSaysSoAndShowsNoImage() {
+    fun historyThatCannotBeReadSaysSoAndShowsNoImageUntilALaterReadWorks() {
+        phone.database.refuseReadsOfShown("photo")
         val model = history()
-        phone.database.refuseReadsOf("photo")
 
-        assertTrue(history().state.await { it.loaded }.failed)
+        assertTrue(model.state.await { it.loaded }.failed)
         assertNull(runBlocking { model.firstPhotoOn(DEC_16) })
+
+        phone.database.acceptReadsOfShown("photo")
+        phone.meal("Soup")
+
+        assertEquals(listOf(DaySummary(DEC_16, 1, 0)), model.state.await { !it.failed }.days)
     }
 
     // Settings.
@@ -277,9 +294,27 @@ class ViewModelsTest {
     }
 
     @Test
-    fun settingsThatCannotReadSaysSo() {
+    fun settingsThatCannotReadSaysSoUntilALaterReadWorks() {
+        phone.database.refuseReadsOfShown("photo")
+        val model = SettingsViewModel(repository, work)
+
+        assertEquals(PhotosLine.Failed, model.photos.await { it != PhotosLine.Loading })
+
+        phone.database.acceptReadsOfShown("photo")
+        phone.meal("Soup")
+
+        assertEquals(PhotosLine.Counted(PhotoTotals(0, 0)), model.photos.await { it != PhotosLine.Failed })
+    }
+
+    /** Room cannot even watch a table that is gone, so no read starts: as when the database does not open. */
+    @Test
+    fun aDatabaseThatCannotEvenBeWatchedSaysSoEverywhere() {
         phone.database.refuseReadsOf("photo")
 
+        val day = dayModel().state.await { it.loaded }
+        assertTrue(day.failed)
+        assertTrue(day.isToday)
+        assertTrue(history().state.await { it.loaded }.failed)
         assertEquals(PhotosLine.Failed, SettingsViewModel(repository, work).photos.await { it != PhotosLine.Loading })
     }
 
@@ -1048,6 +1083,25 @@ class ViewModelsTest {
         // Android keeps the saved state while Meals waits in the background, and the wipe of a deleted meal cannot reach it.
         assertEquals(setOf("meal_form_open"), saved.keys())
         assertNull(form(saved).state.value.form)
+    }
+
+    @Test
+    fun aVeryLongPastedTextGoesOnlyInPartIntoTheSavedStateAndTheFormKeepsItWhole() {
+        // Android stops an app whose saved state is too large. The last character that would fit takes two Chars.
+        val pasted = "a".repeat(MealLimits.MOST_KEPT_TYPED - 1) + "\uD83E\uDD5A".repeat(200_000)
+        val saved = SavedStateHandle()
+        val model = form(saved)
+        model.openNew(null)
+        model.state.await { it.form != null }
+
+        model.onNameChange(pasted)
+        model.onNoteChange("b".repeat(300_000))
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("Never half a character", "a".repeat(MealLimits.MOST_KEPT_TYPED - 1), saved.get<String>("meal_form_name"))
+        assertEquals("b".repeat(MealLimits.MOST_KEPT_TYPED), saved.get<String>("meal_form_note"))
+        assertEquals(pasted, model.state.value.form!!.name)
+        assertEquals(300_000, model.state.value.form!!.note.length)
     }
 
     @Test
