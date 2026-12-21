@@ -96,9 +96,9 @@ class CategoryViewModel(
 
     /**
      * What the screen shows. A read that fails shows as
-     * [CategoryScreen.failed], with the open category, until the next
-     * write of Budget reads again. Meanwhile the screen goes on following
-     * which category is open, so Back still returns to Month.
+     * [CategoryScreen.failed], with the open category, until one that is
+     * tried again works. Meanwhile the screen goes on following which
+     * category is open, so Back still returns to Month.
      */
     val state: StateFlow<CategoryScreen> = shownMonth.bar.flatMapLatest { bar ->
         // Before each read reaches the state, a deleted open category closes ([closeIfGone]). A read that fails closes nothing.

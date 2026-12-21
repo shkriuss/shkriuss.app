@@ -40,7 +40,7 @@ internal fun newEntryMonth(bar: MonthBar): Int? = bar.month.takeUnless { bar.isT
 data class MonthScreen(
     /** False until the first read of the database is in. */
     val loaded: Boolean,
-    /** True while the database cannot be read: "Could not open your budget." The next write of Budget, or a move, reads again. */
+    /** True while the database cannot be read: "Could not open your budget." It is read again until that works, and at once by a move. */
     val failed: Boolean = false,
     /** The month bar: before the first read, as [ShownMonth.current] has it. It stays while the database cannot be read. */
     val bar: MonthBar,
@@ -101,7 +101,7 @@ class MonthViewModel(
 data class EntriesScreen(
     /** False until the first read of the database is in. */
     val loaded: Boolean,
-    /** True while the database cannot be read: "Could not open your budget." The next write of Budget, or a move, reads again. */
+    /** True while the database cannot be read: "Could not open your budget." It is read again until that works, and at once by a move. */
     val failed: Boolean = false,
     /** The month bar, as on [MonthScreen.bar]. */
     val bar: MonthBar,

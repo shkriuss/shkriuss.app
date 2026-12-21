@@ -24,9 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -207,43 +205,20 @@ class NotesRepository(
     fun totals(): Flow<Result<FileTotals>> = reads(NoteEntity.TABLE, AttachmentEntity.TABLE) { attachments.shownTotals() }
 
     /**
-     * What [read] gives, or its failure, and after a failure again at the
-     * next write of Notes, until a read works. Then it ends. For a read
-     * that does not start by a write, such as the states of the files.
-     */
-    fun <T> untilRead(read: suspend () -> T): Flow<Result<T>> = writes().map { reading(read) }.transformWhile { answer ->
-        emit(answer)
-        answer.isFailure
-    }.startedAgain { notes.tryTables() }
-
-    /**
      * What [read] gives, read again after each write of one of [tables]. A
-     * read that fails gives its failure, and the flow goes on: the next
-     * write of Notes, of any table, reads again. So a screen that cannot
-     * be read never waits for a write that only it can make. While a table
-     * cannot be read at all, the reads start again without a write
-     * ([startedAgain]).
+     * read that fails gives its failure and is tried again until it works
+     * ([readEach]). While a table cannot be read at all, the reads start
+     * again too ([startedAgain]).
+     *
+     * Room watches both tables for each, also for one that needs only one:
+     * so it starts to with the first screen, and one that opens later
+     * cannot fail at that start.
      */
-    private fun <T> reads(vararg tables: String, read: suspend () -> T): Flow<Result<T>> = flow {
-        var failed = false
-        writes().collect { written ->
-            if (failed || tables.any { it in written }) {
-                val answer = reading(read)
-                failed = answer.isFailure
-                emit(answer)
-            }
-        }
-    }.startedAgain { notes.tryTables() }
-
-    /** The tables that each write of Notes changed, and first, at once, every table. */
-    private fun writes(): Flow<Set<String>> = database.invalidationTracker.createFlow(NoteEntity.TABLE, AttachmentEntity.TABLE)
-
-    /** The answer of [read], or the [SQLException] it threw, so that a flow of reads outlives one that fails. */
-    private suspend fun <T> reading(read: suspend () -> T): Result<T> = try {
-        Result.success(read())
-    } catch (failed: SQLException) {
-        Result.failure(failed)
-    }
+    private fun <T> reads(vararg tables: String, read: suspend () -> T): Flow<Result<T>> =
+        database.invalidationTracker.createFlow(NoteEntity.TABLE, AttachmentEntity.TABLE)
+            .filter { written -> tables.any { it in written } }
+            .readEach { read() }
+            .startedAgain { notes.tryTables() }
 
     /** The note [id], or null if it is not stored or is deleted. */
     suspend fun findNote(id: String): Note? = notes.find(id)?.takeUnless { it.record.isDeleted }?.let(::noteOf)

@@ -16,7 +16,7 @@ sealed interface FilesLine {
     /** The files are being counted. */
     data object Loading : FilesLine
 
-    /** The database could not be read: "Could not open your notes." The next write of Notes reads again. */
+    /** The database could not be read: "Could not open your notes." It is read again until that works. */
     data object Failed : FilesLine
 
     /** "12 files, 120 MB of 1 GB", or "No files" when [totals] counts none. */

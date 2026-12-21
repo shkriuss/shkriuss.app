@@ -127,7 +127,7 @@ class EntryFormViewModel(
 
     /**
      * What the form shows. A read of the categories that fails shows as
-     * [EntryFormScreen.failed] until the next write of Budget reads again.
+     * [EntryFormScreen.failed] until one that is tried again works.
      * Meanwhile the form keeps what was typed, and Cancel still closes it.
      */
     val state: StateFlow<EntryFormScreen> = combine(

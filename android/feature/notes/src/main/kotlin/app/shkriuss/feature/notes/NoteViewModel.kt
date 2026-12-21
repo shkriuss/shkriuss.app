@@ -73,9 +73,9 @@ data class NoteState(
 ) {
     /**
      * True while the database cannot be read: `ShkErrorState`, "Could not
-     * open your notes." What is typed stays, and the next write of Notes
-     * reads again. The note and its files are read apart, and a read of
-     * one that works says nothing about the other.
+     * open your notes." What is typed stays, and the database is read
+     * again until that works. The note and its files are read apart, and a
+     * read of one that works says nothing about the other.
      */
     val failed: Boolean
         get() = noteFailed || filesFailed
@@ -280,7 +280,7 @@ class NoteViewModel(
 
     /** The rows of [files], or the failure of the read that did not give them. The states are read until each is known. */
     private fun rowsOf(files: Result<List<NoteFile>>): Flow<Result<List<FileRowState>>> = files.fold(
-        { stored -> repository.untilRead { readStates(stored) } },
+        { stored -> flowOf(stored).readEach(::readStates) },
         { flowOf(Result.failure(it)) },
     )
 

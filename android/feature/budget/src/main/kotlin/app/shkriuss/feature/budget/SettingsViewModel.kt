@@ -16,7 +16,7 @@ import kotlinx.coroutines.plus
 data class MoneySettings(
     /** False until the first read of the database is in. */
     val loaded: Boolean,
-    /** True while the database cannot be read: "Could not open your budget." The next write of Budget reads again. */
+    /** True while the database cannot be read: "Could not open your budget." It is read again until that works. */
     val failed: Boolean = false,
     /** The settings currency: "Georgian lari (GEL)", with "New entries and limits start in this currency." */
     val currency: String = "",

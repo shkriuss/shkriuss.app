@@ -8,16 +8,18 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
+import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
-import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
 import app.shkriuss.feature.notes.data.AttachmentDao
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteDao
@@ -32,9 +34,9 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -45,8 +47,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The context of the Robolectric app. */
 internal val context: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
@@ -305,6 +310,26 @@ internal fun NotesDatabase.rename(change: String) = runBlocking {
 internal fun <T> NotesDatabase.whileRoomCannotStartToWatch(start: () -> T): T {
     rename("room_table_modification_log RENAME TO room_log_away")
     return start().also { rename("room_log_away RENAME TO room_table_modification_log") }
+}
+
+/**
+ * The ViewModels of one test. [end] stops them before their database
+ * closes. The app never closes its database, but here a screen that cannot
+ * read would go on trying in a closed one, and its error would fail a
+ * later test.
+ */
+internal class StartedModels {
+    private val models = mutableListOf<ViewModel>()
+
+    /** [model], to stop at [end]. */
+    fun <T : ViewModel> started(model: T): T = model.also { models += it }
+
+    /** Stops what every model started here does, and waits up to a second until all of it ended. */
+    fun end() {
+        val jobs = models.map { it.viewModelScope.coroutineContext.job }
+        jobs.forEach { it.cancel() }
+        runBlocking { withTimeoutOrNull(1_000) { jobs.joinAll() } }
+    }
 }
 
 /** A write to [table] that leaves its rows as they are: what follows the table reads again. The table holds a row at least. */

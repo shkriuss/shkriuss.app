@@ -17,6 +17,7 @@ import app.shkriuss.feature.notes.FileReader
 import app.shkriuss.feature.notes.NoteViewModel
 import app.shkriuss.feature.notes.NotesSnackbars
 import app.shkriuss.feature.notes.Phone
+import app.shkriuss.feature.notes.StartedModels
 import app.shkriuss.feature.notes.await
 import app.shkriuss.feature.notes.cryptoIn
 import java.io.File
@@ -77,8 +78,11 @@ class BodyEditorTest {
 
     private val editor get() = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
 
+    private val models = StartedModels()
+
     @After
     fun close() {
+        models.end()
         scope.cancel()
         phone.close()
     }
@@ -86,7 +90,7 @@ class BodyEditorTest {
     @Test
     fun aCursorMoveTheFieldSendsBeforeItDrawsAVersionFromSyncKeepsThatVersion() {
         val id = phone.note("Trip", "Passport and tickets")
-        val note = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, { pauses += it; awaitCancellation() }) { 0L }
+        val note = models.started(NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, { pauses += it; awaitCancellation() }) { 0L })
         note.state.await { !it.loading }
         compose.setContent {
             ShkTheme {

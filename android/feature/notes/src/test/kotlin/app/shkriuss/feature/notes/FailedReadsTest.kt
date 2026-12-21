@@ -23,8 +23,8 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * What the screens do when the database cannot be read for a moment: each
- * says that it could not open the notes, and shows its data again after
- * the next write of Notes, also one to the other table. On a real database
+ * says that it could not open the notes, and shows its data again once it
+ * can be read, with a write or without one. On a real database
  * in memory, whose column has another name while its reads must fail.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -49,15 +49,18 @@ class FailedReadsTest {
     /** Ends the pause before a save. */
     private val endPause = Channel<Unit>(Channel.UNLIMITED)
 
+    private val models = StartedModels()
+
     @After
     fun close() {
+        models.end()
         scope.cancel()
         phone.close()
     }
 
-    private fun list() = NotesListViewModel(repository, snackbars, Dispatchers.IO, wait = {})
+    private fun list() = models.started(NotesListViewModel(repository, snackbars, Dispatchers.IO, wait = {}))
 
-    private fun open(id: String) = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, { endPause.receive() }) { 0 }
+    private fun open(id: String) = models.started(NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, { endPause.receive() }) { 0 })
 
     /** A note with the title [title] and one file, `ticket.jpg`. */
     private fun noteWithFile(title: String): String {
@@ -198,7 +201,7 @@ class FailedReadsTest {
     @Test
     fun settingsCountsTheFilesAgainAfterTheyCouldNotBeCounted() {
         val id = noteWithFile("Trip")
-        val settings = SettingsViewModel(repository)
+        val settings = models.started(SettingsViewModel(repository))
         settings.files.await { it is FilesLine.Counted }
         database.refuseReadsOfShown(AttachmentEntity.TABLE)
         database.writeTo(AttachmentEntity.TABLE)
@@ -208,6 +211,50 @@ class FailedReadsTest {
         save(id, "Trip to Batumi", "")
 
         assertEquals(1, (settings.files.await { it is FilesLine.Counted } as FilesLine.Counted).totals.count)
+    }
+
+    /** While a screen shows the error, it offers hardly a way to write, so none of them may need a write. */
+    @Test
+    fun whatCouldNotBeReadShowsItselfAgainWithoutAWrite() {
+        val id = noteWithFile("Trip")
+        val list = list()
+        val note = open(id)
+        val settings = models.started(SettingsViewModel(repository))
+        list.shown { it.others.singleOrNull()?.fileCount == 1 }
+        note.state.await { it.files.singleOrNull()?.state == FileState.READY }
+        settings.files.await { it is FilesLine.Counted }
+        database.refuseReadsOfShown(NoteEntity.TABLE)
+        database.refuseReadsOfShown(AttachmentEntity.TABLE)
+        database.writeTo(NoteEntity.TABLE)
+        database.writeTo(AttachmentEntity.TABLE)
+        list.state.await { it.list == NotesListState.Failed }
+        note.state.await { it.noteFailed && it.filesFailed }
+        settings.files.await { it == FilesLine.Failed }
+
+        database.acceptReadsOfShown(NoteEntity.TABLE)
+        database.acceptReadsOfShown(AttachmentEntity.TABLE)
+
+        assertEquals(1, list.shown { true }.others.single().fileCount)
+        assertEquals(FileState.READY, note.state.await { !it.failed }.files.single().state)
+        settings.files.await { it is FilesLine.Counted }
+    }
+
+    @Test
+    fun aSearchShowsWhatItFindsWithoutAWriteAndAClearedOneDoesNotWaitForIt() {
+        noteWithFile("Trip")
+        val list = list()
+        list.shown { it.others.singleOrNull()?.fileCount == 1 }
+        database.rename("attachment RENAME COLUMN name TO gone")
+        list.search("ticket")
+        list.state.await { it.list == NotesListState.Failed }
+        list.search("")
+        assertEquals("Trip", list.shown { it.query.isEmpty() }.others.single().title)
+        list.search("ticket")
+        list.state.await { it.list == NotesListState.Failed }
+
+        database.rename("attachment RENAME COLUMN gone TO name")
+
+        assertEquals("ticket.jpg", list.shown { it.query == "ticket" }.others.single().match?.fileName)
     }
 
     /**
@@ -221,7 +268,7 @@ class FailedReadsTest {
         database.rename("note RENAME TO note_away")
         val list = list()
         val note = open(id)
-        val settings = SettingsViewModel(repository)
+        val settings = models.started(SettingsViewModel(repository))
         list.state.await { it.list == NotesListState.Failed }
         note.state.await { it.noteFailed && it.filesFailed }
         settings.files.await { it == FilesLine.Failed }

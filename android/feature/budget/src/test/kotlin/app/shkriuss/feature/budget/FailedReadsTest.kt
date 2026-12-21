@@ -24,7 +24,7 @@ import org.robolectric.RobolectricTestRunner
 /**
  * What the screens, the form and the dialogs do when the database cannot
  * be read for a moment: a screen says that it could not open the budget,
- * and shows its data again after the next write of Budget, of any table;
+ * and shows its data again once it can be read, with a write or without;
  * the form and the dialogs go on following their records. On a real
  * database in memory, whose column or table has another name while its
  * reads must fail.
@@ -40,21 +40,24 @@ class FailedReadsTest {
     private val shownMonth = ShownMonth(now)
     private val work = Dispatchers.Unconfined
 
+    private val models = StartedModels()
+
     @After
     fun close() {
+        models.end()
         scope.cancel()
         database.close()
     }
 
-    private fun month() = MonthViewModel(repository, shownMonth, now, work) { Locale.ENGLISH }
+    private fun month() = models.started(MonthViewModel(repository, shownMonth, now, work) { Locale.ENGLISH })
 
-    private fun entries() = EntriesViewModel(repository, shownMonth, now, work)
+    private fun entries() = models.started(EntriesViewModel(repository, shownMonth, now, work))
 
-    private fun category() = CategoryViewModel(repository, snackbars, shownMonth, now, work)
+    private fun category() = models.started(CategoryViewModel(repository, snackbars, shownMonth, now, work))
 
-    private fun form() = EntryFormViewModel(repository, snackbars, now, work, { ENGLISH_MARKS }) { Locale.ENGLISH }
+    private fun form() = models.started(EntryFormViewModel(repository, snackbars, now, work, { ENGLISH_MARKS }) { Locale.ENGLISH })
 
-    private fun limitDialog() = LimitDialogViewModel(repository, snackbars, now, work) { ENGLISH_MARKS }
+    private fun limitDialog() = models.started(LimitDialogViewModel(repository, snackbars, now, work) { ENGLISH_MARKS })
 
     private fun addCategory(name: String): Category = runBlocking { checkNotNull(repository.addCategory(name, Kind.SPENDING)) }
 
@@ -162,7 +165,7 @@ class FailedReadsTest {
     @Test
     fun settingsShowsTheCurrencyAgainAfterItCouldNotBeReadAtAWriteOfAnotherTable() {
         runBlocking { repository.setCurrency("USD") }
-        val settings = SettingsViewModel(repository, snackbars, work)
+        val settings = models.started(SettingsViewModel(repository, snackbars, work))
         settings.state.await { it.loaded }
         readsFail(SettingsEntity.TABLE)
         settings.state.await { it.failed }
@@ -170,6 +173,43 @@ class FailedReadsTest {
         database.acceptReadsOfShown(SettingsEntity.TABLE)
         addCategory("Food")
 
+        assertEquals("USD", settings.state.await { !it.failed }.currency)
+    }
+
+    /** While a screen or the form shows the error, it offers hardly a way to write, so none of them may need a write. */
+    @Test
+    fun whatCouldNotBeReadShowsItselfAgainWithoutAWrite() {
+        runBlocking { repository.setCurrency("USD") }
+        val food = addCategory("Food")
+        addEntry(food.id)
+        val month = month()
+        val entries = entries()
+        val category = category()
+        category.open(CategoryKey(food.id, Kind.SPENDING))
+        val form = form()
+        form.openNew(NewEntryStart(Kind.SPENDING, food.id, null, "GEL"))
+        val settings = models.started(SettingsViewModel(repository, snackbars, work))
+        month.state.await { it.loaded }
+        entries.state.await { it.loaded }
+        category.state.await { it.category == food }
+        form.state.await { it.category == food }
+        settings.state.await { it.loaded }
+        form.onAmountChange("12.50")
+        readsFail(SettingsEntity.TABLE)
+        readsFail(CategoryEntity.TABLE)
+        month.state.await { it.failed }
+        entries.state.await { it.failed }
+        category.state.await { it.failed }
+        form.state.await { it.failed }
+        settings.state.await { it.failed }
+
+        database.acceptReadsOfShown(SettingsEntity.TABLE)
+        database.acceptReadsOfShown(CategoryEntity.TABLE)
+
+        assertEquals(1, month.state.await { !it.failed }.cards.size)
+        assertEquals(1, entries.state.await { !it.failed }.days.size)
+        assertEquals(food, category.state.await { !it.failed }.category)
+        assertEquals("12.50", form.state.await { !it.failed && it.category == food }.form?.amount)
         assertEquals("USD", settings.state.await { !it.failed }.currency)
     }
 
@@ -189,7 +229,7 @@ class FailedReadsTest {
         category.open(CategoryKey(food.id, Kind.SPENDING))
         val form = form()
         form.openNew(NewEntryStart(Kind.SPENDING, food.id, null, "GEL"))
-        val settings = SettingsViewModel(repository, snackbars, work)
+        val settings = models.started(SettingsViewModel(repository, snackbars, work))
         val limit = limitDialog()
         limit.open(food, DECEMBER, null, "GEL")
         month.state.await { it.failed }
@@ -252,7 +292,7 @@ class FailedReadsTest {
         val food = addCategory("Food")
         // Once Month has read, Room watches every table: it could not start to while one has another name.
         month().state.await { it.loaded }
-        val rename = CategoryDialogViewModel(repository, work)
+        val rename = models.started(CategoryDialogViewModel(repository, work))
         rename.openRename(food)
         val limit = limitDialog()
         limit.open(food, DECEMBER, null, "GEL")

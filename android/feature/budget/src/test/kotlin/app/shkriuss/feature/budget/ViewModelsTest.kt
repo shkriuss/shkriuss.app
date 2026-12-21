@@ -58,27 +58,30 @@ class ViewModelsTest {
     private val shownMonth = ShownMonth(now)
     private val work = Dispatchers.Unconfined
 
+    private val models = StartedModels()
+
     @After
     fun close() {
+        models.end()
         scope.cancel()
         database.close()
     }
 
-    private fun month() = MonthViewModel(repository, shownMonth, now, work) { Locale.ENGLISH }
+    private fun month() = models.started(MonthViewModel(repository, shownMonth, now, work) { Locale.ENGLISH })
 
-    private fun entries() = EntriesViewModel(repository, shownMonth, now, work)
+    private fun entries() = models.started(EntriesViewModel(repository, shownMonth, now, work))
 
-    private fun category(work: CoroutineContext = this.work) = CategoryViewModel(repository, snackbars, shownMonth, now, work)
+    private fun category(work: CoroutineContext = this.work) = models.started(CategoryViewModel(repository, snackbars, shownMonth, now, work))
 
-    private fun categoryDialog() = CategoryDialogViewModel(repository, work)
+    private fun categoryDialog() = models.started(CategoryDialogViewModel(repository, work))
 
-    private fun limitDialog() = LimitDialogViewModel(repository, snackbars, now, work) { ENGLISH_MARKS }
+    private fun limitDialog() = models.started(LimitDialogViewModel(repository, snackbars, now, work) { ENGLISH_MARKS })
 
-    private fun currencyDialog() = CurrencyDialogViewModel(repository, now, work) { Locale.ENGLISH }
+    private fun currencyDialog() = models.started(CurrencyDialogViewModel(repository, now, work) { Locale.ENGLISH })
 
-    private fun form(work: CoroutineContext = this.work) = EntryFormViewModel(repository, snackbars, now, work, { ENGLISH_MARKS }) { Locale.ENGLISH }
+    private fun form(work: CoroutineContext = this.work) = models.started(EntryFormViewModel(repository, snackbars, now, work, { ENGLISH_MARKS }) { Locale.ENGLISH })
 
-    private fun settings() = SettingsViewModel(repository, snackbars, work)
+    private fun settings() = models.started(SettingsViewModel(repository, snackbars, work))
 
     private fun addCategory(name: String, kind: Kind = Kind.SPENDING): Category = runBlocking { checkNotNull(repository.addCategory(name, kind)) }
 
@@ -114,8 +117,8 @@ class ViewModelsTest {
         }
         val november = MonthBar(DECEMBER - 1, isThisMonth = false)
 
-        assertEquals(MonthScreen(loaded = false, bar = november), MonthViewModel(repository, shownMonth, now, held) { Locale.ENGLISH }.state.value)
-        assertEquals(EntriesScreen(loaded = false, bar = november), EntriesViewModel(repository, shownMonth, now, held).state.value)
+        assertEquals(MonthScreen(loaded = false, bar = november), models.started(MonthViewModel(repository, shownMonth, now, held) { Locale.ENGLISH }).state.value)
+        assertEquals(EntriesScreen(loaded = false, bar = november), models.started(EntriesViewModel(repository, shownMonth, now, held)).state.value)
     }
 
     @Test
@@ -316,7 +319,7 @@ class ViewModelsTest {
         try {
             val stored = BudgetRepository(screens, clock, TestIdSource(), checkpoint = { true })
             val food = runBlocking { checkNotNull(stored.addCategory("Food", Kind.SPENDING)) }
-            val viewModel = CategoryViewModel(stored, snackbars, shownMonth, now, work)
+            val viewModel = models.started(CategoryViewModel(stored, snackbars, shownMonth, now, work))
             viewModel.open(CategoryKey(food.id, Kind.SPENDING))
             viewModel.state.await { it.category != null }
             viewModel.close()

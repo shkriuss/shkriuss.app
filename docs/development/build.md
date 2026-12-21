@@ -917,7 +917,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 18 test classes with 343 tests: the limits of every
+- `feature/notes` has 18 test classes with 345 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -952,10 +952,10 @@ second build must write the same mapping file, or the release stops. See
   note is open, also after Android
   stopped Notes (`OpenNoteViewModelTest`);
   that the list, a search, an open note with what is typed, its files
-  and their states, and Settings show their data again at the next
-  write of either table after a read failed, and without a write if the
-  database could not be read when they started, and that a note that
-  Room cannot watch for writes keeps its error (`FailedReadsTest`);
+  and their states, and Settings show their data again after a read
+  failed, or if the database could not be read when they started, with
+  and without a write, and that a note that Room cannot watch for writes
+  keeps its error (`FailedReadsTest`);
   that a cursor move the text field sends before it draws a version
   from sync is not taken for typing over it, with the real field
   (`BodyEditorTest`);
@@ -1377,7 +1377,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 15 test classes with 257 tests: the schema,
+- `feature/budget` has 15 test classes with 258 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1410,9 +1410,9 @@ second build must write the same mapping file, or the release stops. See
   reads the clock at the press, and that the settings currency follows
   a change of the region
   (`ViewModelsTest`); that Month, Entries, a category, the form with
-  what is typed, and Settings show their data again at the next write of
-  any table after a read failed, and without a write if the database
-  could not be read when they started, that entries that Room cannot
+  what is typed, and Settings show their data again after a read failed,
+  or if the database could not be read when they started, with and
+  without a write, that entries that Room cannot
   watch for writes keep their error, that the month bar stays meanwhile
   and a move reads again, and that the form and the dialogs still follow
   their records (`FailedReadsTest`); and how

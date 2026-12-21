@@ -8,14 +8,13 @@ month against the limits you plan. Its specification is
 ## Unreleased
 
 - After "Could not open your budget.", Month, Entries, an open category,
-  the entry form and Settings show what they hold again as soon as
-  Budget saves something and can read its database. If it could not read
-  the database at all when they opened, they try again every two
-  seconds. What you typed in the form stays. Before, the message stayed
-  until Android stopped Budget, also when only one read had failed.
+  the entry form and Settings try again every two seconds, and show what
+  they hold as soon as Budget can read its database. What you typed in
+  the form stays. Before, the message stayed until Android stopped
+  Budget, also when only one read had failed.
 - While Month or Entries says "Could not open your budget.", **Previous
   month**, **Next month** and **This month** stay, and a press of one
-  reads the database again. Before, they were gone.
+  reads the database again at once. Before, they were gone.
 - After a read of the database failed once, the entry form, **Rename**
   and the limit dialog still close when what they are open on is
   deleted, for example by sync, and **No limit** still follows the

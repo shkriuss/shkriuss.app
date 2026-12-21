@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -114,7 +115,7 @@ sealed interface NotesListState {
     /** The notes are being read. */
     data object Loading : NotesListState
 
-    /** The database could not be read: `ShkErrorState`, "Could not open your notes." The next write of Notes reads again. */
+    /** The database could not be read: `ShkErrorState`, "Could not open your notes." It is read again until that works. */
     data object Failed : NotesListState
 
     /**
@@ -184,11 +185,20 @@ class NotesListViewModel(
         viewModelScope.launch(work) {
             val marks = repository.noteMarks()
             val fileCounts = repository.fileCounts()
-            combine(marks, fileCounts, searched) { notes, files, query -> Triple(notes, files, query) }
+            // Counts up to read the list again after what it reads besides those two failed.
+            val again = MutableStateFlow(0)
+            combine(marks, fileCounts, searched, again) { notes, files, query, _ -> Triple(notes, files, query) }
                 // One answer is read to its end before the next starts, so what a read kept is there for the next.
                 .conflate()
                 .map { (notes, files, query) -> listFor(notes, files, query) }
-                .collect { list -> screen.update { it.copy(list = list) } }
+                // Another search, or a write, ends the wait: it is read at once.
+                .collectLatest { list ->
+                    screen.update { it.copy(list = list) }
+                    if (list == NotesListState.Failed) {
+                        delay(TRY_AGAIN_MILLIS)
+                        again.update { it + 1 }
+                    }
+                }
         }
     }
 
@@ -246,8 +256,7 @@ class NotesListViewModel(
     /**
      * The list for [marks], [fileCounts] and [query], or
      * [NotesListState.Failed] if one of them, or what the list reads
-     * besides, could not be read. The next write of Notes, of any table,
-     * brings new [marks] or [fileCounts], so the list is read again.
+     * besides, could not be read.
      */
     private suspend fun listFor(marks: Result<List<NoteMark>>, fileCounts: Result<Map<String, Int>>, query: String): NotesListState = try {
         shown(marks.getOrThrow(), fileCounts.getOrThrow(), query)

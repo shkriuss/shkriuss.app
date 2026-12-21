@@ -89,8 +89,11 @@ class ViewModelsTest {
     /** The phones of the tests that hold the work of their database. */
     private val heldPhones = mutableListOf<Phone>()
 
+    private val models = StartedModels()
+
     @After
     fun close() {
+        models.end()
         scope.cancel()
         phone.close()
         heldPhones.forEach { it.close() }
@@ -103,9 +106,9 @@ class ViewModelsTest {
      */
     private fun phoneOn(writes: HoldableWork): Phone = Phone(temporary.newFolder(), memoryDatabaseOn(writes)).also { heldPhones += it }
 
-    private fun list() = NotesListViewModel(repository, snackbars, Dispatchers.IO, wait)
+    private fun list() = models.started(NotesListViewModel(repository, snackbars, Dispatchers.IO, wait))
 
-    private fun open(id: String) = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait) { elapsed }
+    private fun open(id: String) = models.started(NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait) { elapsed })
 
     private fun stored(id: String, of: Phone = phone): NoteEntity? = runBlocking { of.database.notes().find(id) }
 
@@ -513,14 +516,14 @@ class ViewModelsTest {
         val pokeWaits = CopyOnWriteArrayList<Long>()
         val endPokeWait = Channel<Unit>(Channel.UNLIMITED)
         val id = phone.note("Trip", "")
-        val note = NoteViewModel(
+        val note = models.started(NoteViewModel(
             repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait,
             poke = { pokes.incrementAndGet() },
             pokeWait = { millis ->
                 pokeWaits += millis
                 endPokeWait.receive()
             },
-        ) { elapsed }
+        ) { elapsed })
         note.state.await { !it.loading }
 
         note.onBodyChange(TextEdit("P", 1))
@@ -551,7 +554,7 @@ class ViewModelsTest {
         val endPokeWait = Channel<Unit>(Channel.UNLIMITED)
         val id = phone.note("Trip", "")
         lateinit var note: NoteViewModel
-        note = NoteViewModel(
+        note = models.started(NoteViewModel(
             repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait,
             poke = {
                 // A save ends while the wait's poke runs: its write must get a wait of its own.
@@ -564,7 +567,7 @@ class ViewModelsTest {
                 pokeWaits += millis
                 endPokeWait.receive()
             },
-        ) { elapsed }
+        ) { elapsed })
         note.state.await { !it.loading }
 
         note.onBodyChange(TextEdit("P", 1))
@@ -582,7 +585,7 @@ class ViewModelsTest {
     fun aSaveWhileTheNoteStaysOpenPokesNothingAndClosingPokesOnce() {
         val pokes = AtomicInteger()
         val id = phone.note("Trip", "")
-        val note = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, poke = { pokes.incrementAndGet() }) { elapsed }
+        val note = models.started(NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, poke = { pokes.incrementAndGet() }) { elapsed })
         note.state.await { !it.loading }
 
         note.onBodyChange(TextEdit("P", 1))
@@ -604,13 +607,13 @@ class ViewModelsTest {
     fun aNoteOpenedAndClosedWithNoChangePokesNothingAndLeavingTheScreenPokesForWhatItSaved() {
         val pokes = AtomicInteger()
         val id = phone.note("Trip", "Passport")
-        val looked = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, poke = { pokes.incrementAndGet() }) { elapsed }
+        val looked = models.started(NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, poke = { pokes.incrementAndGet() }) { elapsed })
         looked.state.await { !it.loading }
         looked.close()
         looked.state.await { it.closed }
         assertEquals(0, pokes.get())
 
-        val typed = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, poke = { pokes.incrementAndGet() }) { elapsed }
+        val typed = models.started(NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, poke = { pokes.incrementAndGet() }) { elapsed })
         typed.state.await { !it.loading }
         typed.onBodyChange(TextEdit("Passport and visa", 17))
         typed.leftScreen()
@@ -1453,7 +1456,7 @@ class ViewModelsTest {
         adds.adding.await { it.isEmpty() }
         val file = runBlocking { repository.filesOf(id).first().getOrThrow() }.single()
         val held = Held()
-        val note = NoteViewModel(repository, adds, reader, snackbars, id, scope, held.dispatcher, wait) { elapsed }
+        val note = models.started(NoteViewModel(repository, adds, reader, snackbars, id, scope, held.dispatcher, wait) { elapsed })
         held.runUntil { !note.state.value.loading }
         val wiped = { runBlocking { phone.database.attachments().find(file.id) }?.let(NoteRules::isWiped) == true }
 
@@ -1595,7 +1598,7 @@ class ViewModelsTest {
         adding.state.await { it.files.size == 1 }
         val gate = MutableStateFlow(false)
 
-        val note = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, gate) { elapsed }
+        val note = models.started(NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, gate) { elapsed })
 
         note.state.await { !it.loading }
         assertFalse("Locked, the states are not read", note.state.value.filesLoaded)
@@ -1625,7 +1628,7 @@ class ViewModelsTest {
         val collections = AtomicInteger()
         val gate = flow { emitAll(if (collections.getAndIncrement() == 0) gateHeard else gateNow) }
 
-        val note = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, gate) { elapsed }
+        val note = models.started(NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, gate) { elapsed })
 
         val file = note.state.await { it.filesLoaded }.files.single()
         assertEquals(FileState.READY, file.state)
@@ -1651,7 +1654,7 @@ class ViewModelsTest {
         val reads = CountedReads { usable.value = false }
         val slowReader = FileReader(repository, crypto.files, { false }, reads)
 
-        val note = NoteViewModel(repository, adds, slowReader, snackbars, id, scope, Dispatchers.IO, wait, usable) { elapsed }
+        val note = models.started(NoteViewModel(repository, adds, slowReader, snackbars, id, scope, Dispatchers.IO, wait, usable) { elapsed })
 
         eventually { reads.started == 1 }
         stays { reads.started == 1 }
@@ -1669,7 +1672,7 @@ class ViewModelsTest {
         adding.state.await { !it.loading }
         adding.addFiles(listOf(TestPick()))
         val file = adding.state.await { it.files.size == 1 }.files.single().file
-        val note = NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, MutableStateFlow(false)) { elapsed }
+        val note = models.started(NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, wait, MutableStateFlow(false)) { elapsed })
         val target = TestTarget()
 
         note.saveCopyOf(file.id, target)

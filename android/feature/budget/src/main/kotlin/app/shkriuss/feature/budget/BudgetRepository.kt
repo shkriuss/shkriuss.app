@@ -21,7 +21,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -128,23 +127,18 @@ class BudgetRepository(
     /**
      * What [read] gives with the region's currency, read again after each
      * write of Budget, of any of the four tables, and after a change of
-     * the region ([checkRegion]). A read that fails gives its failure, and
-     * the flow goes on: the next write reads again. It follows every
-     * table, also those that [read] does not need, so that a screen that
-     * cannot be read never waits for a write that only it can make. While
-     * a table cannot be read at all, the reads start again without a write
-     * ([startedAgain]).
+     * the region ([checkRegion]). A read that fails gives its failure and
+     * is tried again until it works ([readEach]). While a table cannot be
+     * read at all, the reads start again too ([startedAgain]).
+     *
+     * It follows every table, also those that [read] does not need: so
+     * Room starts to watch them all with the first screen, and a form or a
+     * dialog that opens later cannot fail at that start.
      */
     private fun <T> reads(read: suspend (region: String) -> T): Flow<Result<T>> =
         database.invalidationTracker.createFlow(CategoryEntity.TABLE, EntryEntity.TABLE, MonthLimitEntity.TABLE, SettingsEntity.TABLE)
             .combine(regionCurrency) { _, region -> region }
-            .map { region ->
-                try {
-                    Result.success(read(region))
-                } catch (failed: SQLException) {
-                    Result.failure(failed)
-                }
-            }
+            .readEach(read)
             .startedAgain { settings.tryTables() }
 
     /**
