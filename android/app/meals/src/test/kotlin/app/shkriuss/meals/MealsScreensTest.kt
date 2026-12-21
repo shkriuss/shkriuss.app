@@ -2,9 +2,12 @@ package app.shkriuss.meals
 
 import android.app.Application
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
 import android.provider.MediaStore
+import android.view.ViewGroup
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -38,9 +41,12 @@ import app.shkriuss.feature.meals.ui.MealsFormat
 import java.io.FileNotFoundException
 import java.time.LocalDate
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -343,6 +349,43 @@ class MealsScreensTest {
         compose.waitFor(hasContentDescription(name) and hasZoomActions)
     }
 
+    @Test
+    fun aRowOfADayAndADayOfHistoryShowTheirPhotoOnceItsStreamMovesIn() {
+        val lunch = newPhoto(ORANGE)
+        val soup = newPhoto(GREEN)
+        seed {
+            newMeal("Khachapuri", photos = listOf(lunch))
+            newMeal("Soup", day = TODAY.minusDays(1), photos = listOf(soup))
+        }
+        // The records came through sync, their streams not yet.
+        val services = testApp.test.services
+        val streams = listOf(lunch.id, soup.id).associateWith { services.repository.store.stream(it) }
+        val bytes = streams.mapValues { (_, stream) -> stream.readBytes() }
+        streams.values.forEach { assertTrue(it.delete()) }
+        fun moveIn(id: String) {
+            streams.getValue(id).writeBytes(bytes.getValue(id))
+            services.reader.streamMovedIn(id)
+        }
+        start(ready = "Khachapuri")
+        val row = rowMatcher("Khachapuri, ")
+        // The row has tried its photo, and shows no image.
+        compose.waitForTheWork()
+        assertFalse("no image while the photo is not here", draws(row, ORANGE))
+
+        moveIn(lunch.id)
+
+        compose.waitUntil(DRAW_MILLIS) { draws(row, ORANGE) }
+        compose.tap(destination(words(R.string.meals_history)))
+        val day = readsAs("Yesterday, 1 meal, 1 photo")
+        compose.waitFor(day)
+        compose.waitForTheWork()
+        assertFalse("no image while the photo is not here", draws(day, GREEN))
+
+        moveIn(soup.id)
+
+        compose.waitUntil(DRAW_MILLIS) { draws(day, GREEN) }
+    }
+
     // Settings.
 
     @Test
@@ -445,11 +488,50 @@ class MealsScreensTest {
         it.config.getOrNull(SemanticsActions.OnClick)?.label == words(R.string.meals_open)
     }
 
+    /**
+     * Whether the row that [matcher] finds draws [colour], the plate of its
+     * photo, in more than a few pixels: the image of a row has no label, so
+     * only what it draws tells. Drawn in software, as
+     * `ShkListItemProgressTest` does, since captureToImage sometimes gave a
+     * row without what it draws on a canvas.
+     */
+    private fun draws(matcher: SemanticsMatcher, colour: Int): Boolean {
+        val bounds = compose.onNode(matcher).fetchSemanticsNode().boundsInRoot
+        lateinit var row: Bitmap
+        scenario.onActivity { activity ->
+            val content = activity.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+            row = Bitmap.createBitmap(bounds.width.roundToInt(), bounds.height.roundToInt(), Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(row)
+            canvas.translate(-bounds.left, -bounds.top)
+            content.draw(canvas)
+        }
+        val pixels = IntArray(row.width * row.height)
+        row.getPixels(pixels, 0, row.width, 0, 0, row.width, row.height)
+        return pixels.count { pixel ->
+            abs(Color.red(pixel) - Color.red(colour)) <= COLOUR_TOLERANCE &&
+                abs(Color.green(pixel) - Color.green(colour)) <= COLOUR_TOLERANCE &&
+                abs(Color.blue(pixel) - Color.blue(colour)) <= COLOUR_TOLERANCE
+        } >= PLATE_PIXELS
+    }
+
     /** An image that offers "Zoom in" and "Zoom out" to TalkBack. */
     private val hasZoomActions = SemanticsMatcher("offers Zoom in and Zoom out") { node ->
         node.config.getOrNull(SemanticsActions.CustomActions)?.map { it.label } == listOf(words(R.string.meals_zoom_in), words(R.string.meals_zoom_out))
     }
 }
+
+/** The colours of two plates, far from every colour of the theme. */
+private val ORANGE = Color.rgb(200, 120, 40)
+private val GREEN = Color.rgb(40, 140, 80)
+
+/** How far a pixel of a decoded, shrunk JPEG may be from its plate's colour, on each channel. */
+private const val COLOUR_TOLERANCE = 24
+
+/** How many pixels of a plate's colour show that a row draws its photo. */
+private const val PLATE_PIXELS = 50
+
+/** How long a row may take to decode its photo once the stream is here. */
+private const val DRAW_MILLIS = 5_000L
 
 /** A phone, close to the Pixel 9 Pro, as in the screenshots. */
 private const val PHONE = "w411dp-h914dp-normal-long-notround-port-420dpi"

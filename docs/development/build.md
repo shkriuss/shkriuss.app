@@ -1625,7 +1625,8 @@ second build must write the same mapping file, or the release stops. See
     photos** for the free places, a photo removed, the photo view and
     **Save a copy**, a photo whose damage only its read finds, which
     then says so in the form and loses **Save a copy**, a photo whose
-    stream moves in while its form is open, Settings, and
+    stream moves in while its form, its row or its day of History is
+    on the screen, Settings, and
     the switch of sync, the pokes after Meals' writes and **Open
     Sync**.
   - `MealsScreenshotTest`: every screen, sheet, dialog and menu in the
