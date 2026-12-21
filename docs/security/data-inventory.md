@@ -978,7 +978,8 @@ Android also keeps some things for Meals, outside Meals' folders:
   picker of the form, the random ID of the photo whose copy is being
   saved, and how far each list is scrolled. While the form is open,
   also what it holds: the kind, **the name**, the date, the time and
-  **the note** as typed and as the form opened with them, the random
+  **the note** as typed and as the form opened with them, of a typed
+  name and note at most the first 10,000 characters, the random
   IDs of the meal and of the photos removed in it, whether new photos
   were lost, and whether the photo picker is open. So Meals can open the form again as it was
   ([spec.md](../apps/meals/spec.md#the-meal-form)). A form that

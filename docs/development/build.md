@@ -1505,7 +1505,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 16 test classes with 275 tests: the schema,
+- `feature/meals` has 17 test classes with 282 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1514,9 +1514,10 @@ second build must write the same mapping file, or the release stops. See
   moves at midnight and at a change of the time zone (`MealsTodayTest`);
   the folder of streams, its parts and the capture file, and the making
   of the stored photo: a JPEG of at most 2048 pixels on its longer side,
-  white for what is transparent, nothing of the original but its pixels,
-  and an image of more than 200 million pixels refused from its header
-  alone (`PhotosTest`); the photos with real keys: a photo made, read,
+  white for what is transparent, a photo stored sideways turned upright
+  by its EXIF data, nothing of the original but its pixels, and an image
+  of more than 200 million pixels refused from its header alone
+  (`PhotosTest`); the photos with real keys: a photo made, read,
   refused, at 2 GB, waiting for the gate of the app lock, damaged and
   saved as a copy, and the move of the file keys to the recovery key
   (`PhotoFilesTest`); the repository, with Undo, the wipe, the sweep,
@@ -1525,25 +1526,27 @@ second build must write the same mapping file, or the release stops. See
   Undo, a pressed Undo that takes its snackbar at once, and the messages
   about photos (`MealsSnackbarsTest`); the capture file and the sweep
   that every start removes and runs (`MealsServicesTest`); and the
-  ViewModels, also the 2 GB count of the form, a photo still being made
-  for a form that closed, the form when its ViewModel goes, the wait for
-  the camera, a copy saved by the photo's ID after the photo view
-  went, a closed form that leaves nothing in the saved state, an
-  open form that reads its photos again once a stream moved in, and a
-  refused Save whose form comes back while **Add a meal** opens one,
-  with the form's work on the main thread and the save on another
-  (`ViewModelsTest`); how far a zoomed photo can be dragged
-  (`PanLimitsTest`); what Meals starts of Android's camera, photo
-  picker and "create document" screen, and which answers it takes
-  (`PhotoIntentsTest`); the words of sizes, counts, dates and times,
-  and what TalkBack reads of a row (`MealsFormatTest`); backup and
-  restore and the licences (`MealsBackupContentTest`,
+  ViewModels, also a day, History and Settings that cannot be read and
+  show the meals again once a later read works, a very long text that
+  goes only in part into the saved state, the 2 GB count of the form, a
+  photo still being made for a form that closed, the form when its
+  ViewModel goes, the wait for the camera, a copy saved by the photo's
+  ID after the photo view went, a closed form that leaves nothing in the
+  saved state, an open form that reads its photos again once a stream
+  moved in, and a refused Save whose form comes back while **Add a
+  meal** opens one, with the form's work on the main thread and the save
+  on another (`ViewModelsTest`); how far a zoomed photo can be dragged
+  (`PanLimitsTest`); what Meals starts of Android's camera, photo picker
+  and "create document" screen, and which answers it takes
+  (`PhotoIntentsTest`); the words of sizes, counts, dates and times, and
+  what TalkBack reads of a row (`MealsFormatTest`); the words of each
+  snackbar and of a photo that cannot be opened (`MealsMessagesTest`);
+  backup and restore and the licences (`MealsBackupContentTest`,
   `BackupViewModelTest`, `LicencesTest`); and sync
-  (`MealsSyncContentTest`). The tests of the repository,
-  the snackbar, the
-  sweep and the ViewModels use a database in memory. Each test waits
-  for the state it expects. A trigger that aborts every write to a
-  table stands for a disk that refuses a write.
+  (`MealsSyncContentTest`). The tests of the repository, the snackbar,
+  the sweep and the ViewModels use a database in memory. Each test waits
+  for the state it expects. A trigger that aborts every write to a table
+  stands for a disk that refuses a write.
   - The tests of backup and restore use real keys from
     `SoftwareKeysApp`, on phones of their own with Meals' real services
     (`MealsPhone`), and a second phone with the same recovery key, so
@@ -1623,28 +1626,28 @@ second build must write the same mapping file, or the release stops. See
   - `MealsScreensTest`: what the screens do and what TalkBack hears: a
     new meal at the current minute with the kind of that time, a row
     read as one item with the action "Edit", Delete with **Undo**, an
-    Undo that ends at a change of place and wipes the meal, the
-    question before a changed form closes and none for an unchanged
-    one, a time that has not come yet, History with a day open in place
-    and Back, **Take a photo** through the camera provider, **Choose
-    photos** for the free places, a photo removed, the photo view and
+    Undo that ends at a change of place and wipes the meal, the question
+    before a changed form closes and none for an unchanged one, a time
+    that has not come yet, History with a day open in place and Back,
+    **Take a photo** through the camera provider, **Choose photos** for
+    the free places, a photo removed, a form that comes back after a
+    stop and says that its new photos were not kept, the photo view and
     **Save a copy**, a photo whose damage only its read finds, which
     then says so in the form and loses **Save a copy**, a photo whose
-    stream moves in while its form, its row or its day of History is
-    on the screen, Settings, and
-    the switch of sync, the pokes after Meals' writes and **Open
-    Sync**.
+    stream moves in while its form, its row or its day of History is on
+    the screen, Settings, and the switch of sync, the pokes after Meals'
+    writes and **Open Sync**.
   - `MealsScreenshotTest`: every screen, sheet, dialog and menu in the
-    four standard configurations, also when the database cannot be read
-    or refuses a save, with a photo not on this phone or being made, and
-    with the snackbars on the screen and on the sheet, with each dialog
-    of backup and restore, Settings with each state of the recovery key
-    and the app lock and with sync on, with photos that wait for Wi-Fi
-    and without the Sync app, the first-need dialog for sync, and
-    Licences with the notice of a part. Settings
-    is captured to its end. A screenshot with
-    photos waits until the database and the services are idle, so each
-    photo is decoded. The date picker shows June 2100, as in Budget.
+    four standard configurations, also an open day with no meals, when
+    the database cannot be read or refuses a save, with a photo not on
+    this phone or being made, and with the snackbars on the screen and
+    on the sheet, with each dialog of backup and restore, Settings with
+    each state of the recovery key and the app lock and with sync on,
+    with photos that wait for Wi-Fi and without the Sync app, the
+    first-need dialog for sync, and Licences with the notice of a part.
+    Settings is captured to its end. A screenshot with photos waits
+    until the database and the services are idle, so each photo is
+    decoded. The date picker shows June 2100, as in Budget.
 
 ### Instrumented tests
 
@@ -1652,10 +1655,11 @@ Tests that need a real Android run on an emulator, in the job "Emulator"
 of CI. Today those are the tests of the hardware keys in `core/crypto`,
 the tests of the alarms in `core/notify`, the tests of the courier
 interface in `core/sync-client`, the test of Notes at its limits in
-`feature/notes`, and the tests of the courier interface between two
-apps in `app/sync` and `app/water`. They cannot run in a cloud
-session, which has no emulator. What they are, how they run and what
-they found is in [emulator-tests.md](emulator-tests.md).
+`feature/notes`, the tests of the stored photo in `feature/meals`, and
+the tests of the courier interface between two apps in `app/sync` and
+`app/water`. They cannot run in a cloud session, which has no emulator.
+What they are, how they run and what they found is in
+[emulator-tests.md](emulator-tests.md).
 
 ### Test fixtures
 

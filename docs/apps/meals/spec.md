@@ -714,7 +714,7 @@ Choices this page made without a decision by the owner on that point.
    ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
    question 13).
 2. **Backups made before a wipe** still hold the deleted meals and
-   photos. The user guide will say so, as Notes' does.
+   photos. The user guide says so, as Notes' does.
 3. **Photos lost when Android stops Meals** while the form or the
    camera is open. Keeping them needs a reserved ID that outlives a
    stop, a new `RecordWriter` write.

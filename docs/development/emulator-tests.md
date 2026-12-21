@@ -1,11 +1,12 @@
 # Emulator tests
 
 Tests that need a real Android run on an emulator in GitHub Actions. They
-are called instrumented tests. Six modules have them: `core/crypto`,
+are called instrumented tests. Seven modules have them: `core/crypto`,
 for the hardware keys, `core/notify`, for alarms and notifications,
 `core/sync-client`, for the courier interface between two processes,
-`feature/notes`, for Notes at its limits on a real Android heap, and the
-apps Sync and Water, for the courier interface between two apps.
+`feature/notes`, for Notes at its limits on a real Android heap,
+`feature/meals`, for the stored photo of Meals, and the apps Sync and
+Water, for the courier interface between two apps.
 
 Emulator tests run only in GitHub Actions. The cloud environment has no
 KVM, so it cannot run an emulator ([cloud-environment.md](cloud-environment.md)).
@@ -403,6 +404,22 @@ nothing.
 The first two tests write a `NOTE` with the heap and the room of the
 emulator, and one with what they store. The third writes one with the
 heap. Each writes one with the seconds of each step.
+
+## The tests of the stored photo of Meals
+
+`feature/meals` has two tests on the emulator, in
+`StoredPhotoOnAndroidTest`. An "Ultra HDR" photo holds a gain map: a
+second, smaller image of the same scene. Android reads it with the
+photo and writes it into a JPEG made of that photo, with metadata of
+its own. Robolectric does neither, so the unit tests cannot show that
+Meals drops it
+([spec.md](../apps/meals/spec.md#making-the-stored-photo), point 3).
+
+Each test makes a photo with a gain map, and checks first that Android
+reads the gain map from it. Without that check, the test would pass
+and show nothing. Then Meals makes its stored photo. Android must find
+no gain map in it, and its bytes must not name one. One photo keeps its
+size, and the other is made smaller.
 
 ## The tests of the courier interface
 
