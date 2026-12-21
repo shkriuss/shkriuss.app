@@ -287,10 +287,21 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
      * The date picker of the form, on today. Today is 15 June 2100 here,
      * a month that is never the real today, which Material's picker marks
      * in the month it shows.
+     *
+     * Meals reads the moved clock before the screen starts, so Today
+     * starts on 15 June 2100. Otherwise Today would start on the day that
+     * Meals read when the test's services were made, 16 December 2026,
+     * and move to 15 June 2100 as soon as Meals reads the clock again.
+     * That cancels Today's first read, which opens the database. Room then
+     * counts the database as set up but drops the connection it opened,
+     * so the next read opens a new database in memory, empty, and Room
+     * does not create its tables again: every read fails, and Today says
+     * "Could not open your meals." instead of "No meals yet today."
      */
     @Test
     fun theDatePickerOfTheForm() {
         testApp.test.clock.nowMillis = LocalDateTime.of(2100, 6, 15, 13, 5).toInstant(ZoneOffset.UTC).toEpochMilli()
+        testApp.test.services.today.check()
         start()
         compose.tap(R.string.meals_add_meal)
         compose.tap(rowMatcher("${words(R.string.meals_date)}, "))
