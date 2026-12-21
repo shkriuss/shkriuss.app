@@ -594,26 +594,34 @@ class NotesRepository(
      * this holds [streams]; else deletes [fetched] (spec, "Sync",
      * streams). [fetched] is flushed to storage before the rename, and the
      * folder after it. A stream there of another length is replaced. True
-     * if it moved in; then [streamMovedIn] is called.
+     * if it moved in. Once the rename is done, [streamMovedIn] is called,
+     * also when the flush of the folder after it throws.
      */
     internal suspend fun moveFetchedStreamIn(fileId: String, fetched: File): Boolean = withContext(NonCancellable) {
-        val moved = streams.withLock {
-            val live = attachments.find(fileId)?.takeIf { !it.record.isDeleted }
-            if (live == null) {
-                fetched.delete()
-                return@withLock false
+        var renamed = false
+        try {
+            streams.withLock {
+                val live = attachments.find(fileId)?.takeIf { !it.record.isDeleted }
+                if (live == null) {
+                    fetched.delete()
+                    return@withLock false
+                }
+                try {
+                    FileOutputStream(fetched, true).use { it.fd.sync() }
+                    store.moveIn(fileId) { target ->
+                        Files.move(fetched.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                        renamed = true
+                    }
+                } catch (failed: IOException) {
+                    fetched.delete()
+                    throw failed
+                }
+                true
             }
-            try {
-                FileOutputStream(fetched, true).use { it.fd.sync() }
-                store.moveIn(fileId) { target -> Files.move(fetched.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE) }
-            } catch (failed: IOException) {
-                fetched.delete()
-                throw failed
-            }
-            true
+        } finally {
+            // The stream that a read may have found damaged is replaced, whatever came after the rename.
+            if (renamed) streamMovedIn(fileId)
         }
-        if (moved) streamMovedIn(fileId)
-        moved
     }
 
     /**

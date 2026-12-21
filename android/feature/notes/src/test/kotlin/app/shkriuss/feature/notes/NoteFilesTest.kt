@@ -741,6 +741,39 @@ class NoteFilesTest {
     }
 
     @Test
+    fun aStreamThatSyncMovesInEndsTheDamageAReadFoundAlsoWhenTheFlushAfterItsRenameFails() = runBlocking {
+        var flushFails = false
+        val synced = temporary.newFolder()
+        // A test needs no flush to storage: only the flush that fails does something here.
+        val store = NoteFileStore(File(synced, "attachments")) { if (flushFails) throw IOException("The folder could not be flushed") }
+        lateinit var syncReader: FileReader
+        Phone(synced, store = store, streamMovedIn = { syncReader.streamMovedIn(it) }).use { phone ->
+            syncReader = FileReader(phone.repository, crypto.files, { false }, Dispatchers.IO)
+            val syncAdds = FileAdds(phone.repository, crypto.files, canStart, fileKeys, { problems += it }, { "File" }, scope, Dispatchers.IO)
+            val id = phone.note()
+            val pick = TestPick("damaged.jpg", bytes = ByteArray(1_500_000) { (it % 251).toByte() })
+            syncAdds.add(id, listOf(pick))
+            syncAdds.adding.await { it.isEmpty() }
+            val file = fileOf(phone.database.attachments().shownOf(id).single())
+            val stream = phone.store.stream(file.id)
+            // The stream as sync fetched it, and the one on the phone, which a read finds damaged.
+            val fetched = temporary.newFile().also { stream.copyTo(it, overwrite = true) }
+            stream.writeBytes(stream.readBytes().also { it[100] = (it[100] + 1).toByte() })
+            assertTrue(runCatching { syncReader.open(file).use { it.readBytes() } }.isFailure)
+            assertEquals(FileState.DAMAGED, syncReader.stateOf(file))
+            val movedIn = syncReader.streamsMovedIn.value
+            flushFails = true
+
+            val failure = runCatching { phone.repository.moveFetchedStreamIn(file.id, fetched) }.exceptionOrNull()
+
+            assertTrue("sync is told that the move failed", failure is IOException)
+            assertEquals("the stream sync fetched is there", FileState.READY, syncReader.stateOf(file))
+            assertArrayEquals(pick.bytes, syncReader.open(file).use { it.readBytes() })
+            assertEquals("an open note reads its files again", movedIn + 1, syncReader.streamsMovedIn.value)
+        }
+    }
+
+    @Test
     fun theMoveOfTheFileKeysFindsMoreKeysThanAreReadAtATimeAndLeavesAnOpenUndoAlone() = runBlocking {
         val id = phone.note()
         repeat(520) { number ->

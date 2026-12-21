@@ -917,7 +917,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 17 test classes with 331 tests: the limits of every
+- `feature/notes` has 17 test classes with 332 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -971,7 +971,9 @@ second build must write the same mapping file, or the release stops. See
   1 GB is tried with records of files that have no streams.
   `NoteFilesTest` also checks that the length of a
   stream follows the rule of crypto-design.md at the edges of its
-  segments.
+  segments, and that a stream that sync moves in ends the damage that a
+  read found in the one before, also when the flush after the rename
+  fails.
   - The tests of backup and restore run on the real `NotesServices`
     (`NotesPhone`), each phone with its own folder for its streams, its
     keys and its staging, so that a test can restore on a second phone
@@ -1502,7 +1504,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 15 test classes with 246 tests: the schema,
+- `feature/meals` has 15 test classes with 247 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1551,9 +1553,9 @@ second build must write the same mapping file, or the release stops. See
     record not yet wiped, which stops a backup, every limit and rule
     that a restore refuses, the newest edit that wins, a photo that
     cannot move in, a photo that a read found damaged and that is ready
-    again once a restore brings its whole stream, the sweep after a
-    restore, the progress, and the
-    keys of photos made before the recovery key, which a backup moves
+    again once a restore brings its whole stream, also when the flush
+    after the rename fails, the sweep after a restore, the progress, and
+    the keys of photos made before the recovery key, which a backup moves
     first so that another phone opens them.
   - `BackupViewModelTest`: the rows of Settings, going on after the
     recovery key with the move of the file keys done first, a backup

@@ -4,6 +4,8 @@ import android.net.Uri
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
 import app.shkriuss.core.backup.BackupSummary
+import app.shkriuss.core.backup.CheckedBackup
+import app.shkriuss.core.backup.CheckedFile
 import app.shkriuss.core.backup.ExportResult
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordFields
@@ -13,6 +15,7 @@ import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.PhotoEntity
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
@@ -549,6 +552,53 @@ class MealsBackupContentTest {
         assertEquals(BackupStep.Restored, restore(phone))
 
         assertEquals("the stream that moved in is whole", PhotoState.READY, phone.stateOf(photo))
+        assertArrayEquals(bytes, phone.read(photo))
+    }
+
+    @Test
+    fun aStreamThatLandsWhileItsMoveThrowsAfterwardsAlsoEndsTheDamageAReadFound() {
+        val phone = phone()
+        phone.giveKeys()
+        val lunch = phone.meal("Lunch", jpeg())
+        val photo = phone.photosOf(lunch).single()
+        val bytes = phone.read(photo)
+        val whole = temporary.newFile().also { phone.store.stream(photo.record.id).copyTo(it, overwrite = true) }
+        RandomAccessFile(phone.store.stream(photo.record.id), "rw").use { it.setLength(it.length() - 1) }
+        assertNull(runBlocking { phone.services.reader.decode(photo.record.id, photo.size, 100) })
+        val records = listOf(MealsBackupCodec.encode(phone.meals().single()), MealsBackupCodec.encode(phone.photos().single()))
+        // The rename lands, and then what follows it throws, as a flush of the folder that fails.
+        val file = object : CheckedFile {
+            override val id = photo.record.id
+            override val length = whole.length()
+
+            override fun open(): InputStream = whole.inputStream()
+
+            override fun moveTo(target: File) {
+                check(whole.renameTo(target))
+                throw IOException("The folder could not be flushed")
+            }
+        }
+        val backup = object : CheckedBackup {
+            override val dataVersion = MealsBackupContent.DATA_VERSION
+            override val madeAt = phone.clock.nowMillis()
+            override val recordCount = records.size.toLong()
+            override val fileCount = 1L
+
+            override suspend fun forEachRecord(action: suspend (BackupRecord) -> Unit) = records.forEach { action(it) }
+
+            override suspend fun forEachFile(action: suspend (CheckedFile) -> Unit) = action(file)
+        }
+        val content = MealsBackupContent(
+            phone.database,
+            phone.repository,
+            phone.clock,
+            IdSource.RandomUuid,
+            streamMovedIn = phone.services.reader::streamMovedIn,
+        )
+
+        runBlocking { content.restore(backup) }
+
+        assertEquals("the stream is whole, so it moved in", PhotoState.READY, phone.stateOf(photo))
         assertArrayEquals(bytes, phone.read(photo))
     }
 

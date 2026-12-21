@@ -177,7 +177,8 @@ class MealsBackupContent(
      * on this phone", and restoring the same backup again brings them
      * (spec, "Stopped between two writes", a restore). Returns the `id`s of
      * the photos of [moveIn] that are not whole on the phone at the end.
-     * Each stream that moved in is told to [streamMovedIn].
+     * Each stream that moved in is told to [streamMovedIn], also when what
+     * follows its rename failed.
      */
     private suspend fun moveStreamsIn(from: CheckedBackup, moveIn: Map<String, Long>): Set<String> {
         if (moveIn.isEmpty()) return emptySet()
@@ -188,10 +189,11 @@ class MealsBackupContent(
                     if (store.isWhole(file.id, size)) return@forEachFile
                     try {
                         store.moveIn(file.id, file::moveTo)
-                        streamMovedIn(file.id)
                     } catch (_: IOException) {
                         // As a stop between the transaction and the moves: the record is there, its stream is not yet.
                     }
+                    // It was not whole before, so a whole one now moved in, also when the flush after the rename threw.
+                    if (store.isWhole(file.id, size)) streamMovedIn(file.id)
                 }
             } catch (_: IOException) {
                 // The list of the staged streams could not be read: those it did not reach stay out, as after a stop.
