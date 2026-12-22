@@ -15,6 +15,10 @@ again with search. Its specification is
   file**, where you delete it once you no longer need it. Before,
   Android deleted the damaged file, and Notes started empty without a
   word, and then deleted your attached files.
+- If the file with your notes is empty or gone, but your attached files
+  are still on the phone, Notes says so, with the same two buttons, and
+  keeps the attached files. Before, Notes started empty without a word
+  and deleted them.
 - After "Could not open your notes.", the list, an open note and the
   section Files of Settings try again every two seconds, and show what
   they hold as soon as Notes can read its database. What you typed in

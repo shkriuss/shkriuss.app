@@ -251,4 +251,11 @@
     <string name="notes_damaged_start_empty">Notes starts with no notes and no files, and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nThe damaged file and your attached files stay on this phone until you delete them in Settings.</string>
     <!-- %1$s is the date the file was put aside, such as "22 December 2026". -->
     <string name="notes_damaged_delete">It holds the notes and the attached files you had until %1$s, and Notes cannot open it. Delete it once you have your notes back. You cannot undo this.</string>
+
+    <!-- The same four, when the file with your notes is empty or gone while your attached files are still there. -->
+    <string name="notes_lost_title">The file with your notes is empty or gone</string>
+    <string name="notes_lost_body">Your attached files are still on this phone. Notes deleted nothing.\n\nUntil you choose, you cannot use Notes.</string>
+    <string name="notes_lost_start_empty">Notes starts with no notes and no files, and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nYour attached files stay on this phone until you delete them in Settings.</string>
+    <!-- %1$s is the date the files were put aside, such as "22 December 2026". -->
+    <string name="notes_lost_delete">It holds the attached files you had until %1$s. Notes cannot open them without your notes. Delete it once you have your notes back. You cannot undo this.</string>
 </resources>

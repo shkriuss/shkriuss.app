@@ -237,4 +237,11 @@
     <string name="meals_damaged_start_empty">Meals starts with no meals and no photos, and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nThe damaged file and your photos stay on this phone until you delete them in Settings.</string>
     <!-- %1$s is the date the file was put aside, such as "22 December 2026". -->
     <string name="meals_damaged_delete">It holds the meals and the photos you had until %1$s, and Meals cannot open it. Delete it once you have your meals back. You cannot undo this.</string>
+
+    <!-- The same four, when the file with your meals is empty or gone while your photos are still there. -->
+    <string name="meals_lost_title">The file with your meals is empty or gone</string>
+    <string name="meals_lost_body">Your photos are still on this phone. Meals deleted nothing.\n\nUntil you choose, you cannot use Meals.</string>
+    <string name="meals_lost_start_empty">Meals starts with no meals and no photos, and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nYour photos stay on this phone until you delete them in Settings.</string>
+    <!-- %1$s is the date the files were put aside, such as "22 December 2026". -->
+    <string name="meals_lost_delete">It holds the photos you had until %1$s. Meals cannot open them without your meals. Delete it once you have your meals back. You cannot undo this.</string>
 </resources>

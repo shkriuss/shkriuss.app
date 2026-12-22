@@ -27,7 +27,8 @@ Not released yet.
   says so in place of its screens, with **Try again** and **Start
   empty**. **Start empty** puts the file aside with your photos.
   Settings then has the section **Damaged file**, where you delete it
-  once you no longer need it.
+  once you no longer need it. Meals does the same if that file is empty
+  or gone while your photos are still on the phone.
 - **Take a photo** starts the camera app, which writes the photo into
   one private file through Meals' own camera provider. **Choose
   photos** opens Android's photo picker. While a photo is being made,

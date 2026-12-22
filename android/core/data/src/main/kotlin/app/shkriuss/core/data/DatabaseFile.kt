@@ -19,6 +19,8 @@ data class SetAsideFile(
     val atMillis: Long,
     /** The size of all that was put aside, in bytes. */
     val bytes: Long,
+    /** True if the database file was empty or gone ([DatabaseFile.isLost]): only the files that its records named are in it. */
+    val lost: Boolean,
 )
 
 /**
@@ -43,7 +45,9 @@ data class SetAsideFile(
  * An app class makes one, before its database. [folders] are the folders
  * of files that the records name, in the no-backup files folder. They go
  * aside with the database: with an empty one, the app would delete those
- * files as files that no record needs.
+ * files as files that no record needs. For the same reason a database file
+ * that is empty or gone while they hold a file counts as damaged
+ * ([isLost]).
  */
 class DatabaseFile(
     /** The app. */
@@ -67,10 +71,18 @@ class DatabaseFile(
         finishStartEmpty()
     }
 
-    /** Also while a move did not end: no new database may start beside what is left of the old one. */
-    private val damaged = MutableStateFlow(wanted() != null || (mark.exists() && file.exists()))
+    /**
+     * True if, as the app started, the file was empty or gone while
+     * [folders] still held a file. SQLite takes that for a new database and
+     * finds no damage, but no app makes such files before it opened its
+     * database.
+     */
+    val isLost: Boolean = wanted() == null && holdsNothing() && folders.any { File(context.noBackupFilesDir, it).walk().any(File::isFile) }
 
-    /** True once SQLite found the file damaged, until the app started again after [tryAgain] or [startEmpty]. */
+    /** Also while a move did not end: no new database may start beside what is left of the old one. */
+    private val damaged = MutableStateFlow(isLost || wanted() != null || (mark.exists() && file.exists()))
+
+    /** True once SQLite found the file damaged, or if it [isLost], until the app started again after [tryAgain] or [startEmpty]. */
     val isDamaged: StateFlow<Boolean> = damaged.asStateFlow()
 
     /**
@@ -92,7 +104,7 @@ class DatabaseFile(
     /** What was put aside and is not deleted yet, the newest first. */
     suspend fun setAside(): List<SetAsideFile> = withContext(work) {
         folder.listFiles().orEmpty()
-            .mapNotNull { aside -> aside.name.toLongOrNull()?.let { at -> SetAsideFile(at, aside.walk().filter(File::isFile).sumOf(File::length)) } }
+            .mapNotNull { aside -> aside.name.toLongOrNull()?.let { at -> setAsideFile(aside, at) } }
             .sortedByDescending(SetAsideFile::atMillis)
     }
 
@@ -115,13 +127,26 @@ class DatabaseFile(
         if (damaged.value) throw SQLiteDatabaseCorruptException("The database file is damaged")
     }
 
-    private fun isFine(): Boolean = try {
-        // Read only, with a handler that does nothing: a check must not change the file.
-        SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY) {}.use { database ->
-            database.rawQuery("PRAGMA integrity_check(1)", null).use { it.moveToFirst() && it.getString(0) == "ok" }
+    private fun setAsideFile(aside: File, atMillis: Long) = SetAsideFile(
+        atMillis,
+        bytes = aside.walk().filter(File::isFile).sumOf(File::length),
+        lost = File(aside, name).length() == 0L,
+    )
+
+    /** Also true if there is no file: its length is then 0. */
+    private fun holdsNothing(): Boolean = file.length() == 0L
+
+    private fun isFine(): Boolean {
+        // SQLite would call an empty file fine, and delete the write-ahead file beside it, even on a connection that only reads.
+        if (holdsNothing()) return false
+        return try {
+            // Read only, with a handler that does nothing: a check must not change the file.
+            SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY) {}.use { database ->
+                database.rawQuery("PRAGMA integrity_check(1)", null).use { it.moveToFirst() && it.getString(0) == "ok" }
+            }
+        } catch (_: SQLException) {
+            false
         }
-    } catch (_: SQLException) {
-        false
     }
 
     /** The folder of a [startEmpty] that is not finished, or null. */

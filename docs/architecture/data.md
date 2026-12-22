@@ -516,6 +516,13 @@ The files are in the no-backup files folder, in `shk-damaged/`:
 - An app whose records name files gives `DatabaseFile` their folder, as
   Notes and Meals do. Beside an empty database, the sweep at the start of
   the app would delete them as files that no record needs.
+- For SQLite, a file of 0 bytes is a new database, and so is a file that
+  is gone. SQLite even deletes a `-wal` file that is left beside it. But
+  if that folder still holds a file, the app had a database. So the file
+  then counts as damaged from the start of the app (`isLost`), nothing
+  opens it, and the question has its own words, as no notes or meals are
+  left in it. No mark is written: each start looks again.
+- **Try again** never finds a file of 0 bytes fine.
 - The keys, the settings of the app lock and the other phone-only files
   stay. The state of sync is in the database, so sync is off.
 - Alarms stay as they are while the file is damaged: `core/notify` keeps
@@ -524,10 +531,9 @@ The files are in the no-backup files folder, in `shk-damaged/`:
 
 What it does not cover:
 
-- An empty file, of 0 bytes, is a new database for SQLite, and so is a
-  file that is gone. The app then starts empty and says nothing. In
-  Notes and Meals, the sweep of that start deletes the attached files
-  and photos, as no record names them.
+- A file that is empty or gone, in an app without a folder of files, or
+  while that folder is empty. It looks as at the first start of the app,
+  so the app starts empty and says nothing.
 - A file that SQLite can read, but whose version or identity is not
   Room's, closes the app at each start. Nothing is deleted.
 - If the phone has no room for the mark, the next start finds the damage

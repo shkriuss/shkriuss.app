@@ -52,7 +52,7 @@ fun DamagedFileGate(file: DatabaseFile, words: DamagedFileWords, content: @Compo
     val isDamaged by file.isDamaged.collectAsState()
     // Also while all is well: it reads what was put aside, so that the section of Settings is there when Settings opens.
     val model = damagedFileViewModel(file)
-    if (isDamaged) DamagedFileQuestion(model, words) else content()
+    if (isDamaged) DamagedFileQuestion(model, words.of(file.isLost)) else content()
 }
 
 @Composable
@@ -107,7 +107,7 @@ fun ColumnScope.DamagedFileSection(file: DatabaseFile, words: DamagedFileWords) 
     screen.askingToDelete?.let { aside ->
         ShkDialog(
             title = stringResource(R.string.sec_damaged_delete_question),
-            text = stringResource(words.delete, dateOf(aside)),
+            text = stringResource(words.of(aside.lost).delete, dateOf(aside)),
             confirmAction = ShkDialogAction(stringResource(R.string.sec_damaged_delete_confirm), { model.delete(aside) }, destructive = true),
             dismissAction = ShkDialogAction(stringResource(R.string.sec_cancel), {}),
             onDismissRequest = model::closeQuestion,
