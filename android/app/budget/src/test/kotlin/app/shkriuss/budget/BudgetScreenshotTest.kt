@@ -878,6 +878,9 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.budget_save)
         compose.waitForText(words(R.string.budget_month_ended, "December 2026"))
         compose.waitForGone(hasText(words(R.string.budget_limit_for, "Food")))
+        // Behind the snackbar, the screen moves on to January, on the tablet in both panes. That takes another read.
+        compose.waitForText(words(R.string.budget_no_entries, "January 2027"))
+        if (config.device == ScreenshotConfig.Device.Tablet) compose.waitForText("January 2027")
         captureWindows("MonthEndedSnackbar")
     }
 
