@@ -98,6 +98,16 @@
             tools:node="remove" />
 
         <!--
+            Room comes with core/security, which uses core/data for the
+            question about a damaged database. Catalog has no database, so
+            Room's service for a database open in several processes is
+            removed.
+        -->
+        <service
+            android:name="androidx.room3.MultiInstanceInvalidationService"
+            tools:node="remove" />
+
+        <!--
             Emoji support would look for a downloadable font from a system
             font provider. On most phones that is Google Play services, which
             the suite never uses. Android ships its own emoji font.

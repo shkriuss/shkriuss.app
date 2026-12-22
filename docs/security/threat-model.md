@@ -239,10 +239,14 @@ What does not:
    ([its spec](../apps/meals/spec.md#deleting-and-the-wipe)). Before a
    backup, Meals too wipes every deleted record first, and makes no
    backup if it cannot.
-   What a wipe cannot reach: a backup made before it, and old blocks
-   that the flash storage keeps, under Android's file-based encryption.
-   An old block that held a wrapped key could still be opened with the
-   app's `file-key`. Water, Reminders and Tasks do not wipe.
+   What a wipe cannot reach: a backup made before it, a damaged database
+   that **Start empty** put aside, and old blocks that the flash storage
+   keeps, under Android's file-based encryption. An old block that held a
+   wrapped key could still be opened with the app's `file-key`. The
+   damaged database holds the records in the clear until the user
+   deletes it in Settings
+   ([ADR 0051](../adr/0051-a-damaged-database-is-kept.md)). Water,
+   Reminders and Tasks do not wipe.
 
 ### Other apps on the phone
 

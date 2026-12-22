@@ -509,9 +509,10 @@ The files are in the no-backup files folder, in `shk-damaged/`:
 | `<time>/` | The files that were put aside: the database file, its `-wal`, `-shm` and `-journal` files, and the folders that the app named. |
 
 - The move is a few renames on one file system. If the app stops in the
-  middle of it, the next start goes on. The last rename gives the folder
-  its last name. Until then the database stays closed, so no new one can
-  start beside what is left of the old one. No file is ever overwritten.
+  middle of it, the next start goes on. When all is moved, the mark goes,
+  and the last rename gives the folder its last name. Until then the
+  database stays closed, so no new one can start beside what is left of
+  the old one, the mark included. No file is ever overwritten.
 - An app whose records name files gives `DatabaseFile` their folder, as
   Notes and Meals do. Beside an empty database, the sweep at the start of
   the app would delete them as files that no record needs.
@@ -523,8 +524,10 @@ The files are in the no-backup files folder, in `shk-damaged/`:
 
 What it does not cover:
 
-- An empty file, of 0 bytes, is a new database for SQLite. The app then
-  starts empty and says nothing.
+- An empty file, of 0 bytes, is a new database for SQLite, and so is a
+  file that is gone. The app then starts empty and says nothing. In
+  Notes and Meals, the sweep of that start deletes the attached files
+  and photos, as no record names them.
 - A file that SQLite can read, but whose version or identity is not
   Room's, closes the app at each start. Nothing is deleted.
 - If the phone has no room for the mark, the next start finds the damage

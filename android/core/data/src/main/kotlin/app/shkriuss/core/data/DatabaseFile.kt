@@ -129,10 +129,12 @@ class DatabaseFile(
 
     /**
      * Moves the database file and [folders] into the folder that
-     * [startEmpty] made, and then gives that folder its last name. The app
-     * can stop after each step: the next start goes on where it ended, and
-     * until the last name is there the database stays closed. No file is
-     * ever overwritten.
+     * [startEmpty] made, deletes the mark of the old file, and then gives
+     * that folder its last name. The app can stop after each step: the next
+     * start goes on where it ended, and until the last name is there the
+     * database stays closed. So the mark is never left beside a new
+     * database, which would then count as damaged. No file is ever
+     * overwritten.
      */
     private fun finishStartEmpty() {
         val wanted = wanted() ?: return
@@ -141,7 +143,8 @@ class DatabaseFile(
             val to = File(wanted, part.name)
             if (to.exists() || !part.renameTo(to)) return
         }
-        if (wanted.renameTo(File(folder, wanted.name.removeSuffix(WANTED)))) mark.delete()
+        if (mark.exists() && !mark.delete()) return
+        wanted.renameTo(File(folder, wanted.name.removeSuffix(WANTED)))
     }
 
     private companion object {

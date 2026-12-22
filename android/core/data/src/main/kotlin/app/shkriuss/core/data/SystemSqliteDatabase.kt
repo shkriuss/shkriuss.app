@@ -63,8 +63,18 @@ internal class SystemSqliteDatabase(private val database: SQLiteDatabase, privat
 
     override fun beginTransactionReadOnly() = file.watched { database.beginTransactionReadOnly() }
 
-    /** Refused once the file is damaged, so [endTransaction] then takes back what the transaction wrote. */
-    override fun setTransactionSuccessful() = file.watched { database.setTransactionSuccessful() }
+    /**
+     * Refused once the file is damaged. The transaction then ends here, which
+     * takes back what it wrote: `androidx.sqlite` calls this and
+     * [endTransaction] as one step, so after a refusal nobody calls that one,
+     * and the file would stay locked until the process of the app ends.
+     */
+    override fun setTransactionSuccessful() = try {
+        file.watched { database.setTransactionSuccessful() }
+    } catch (corrupt: SQLiteDatabaseCorruptException) {
+        database.endTransaction()
+        throw corrupt
+    }
 
     // Never refused: a transaction has to end, also on a damaged file.
     override fun endTransaction() = database.endTransaction()

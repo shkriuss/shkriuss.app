@@ -1,6 +1,8 @@
 package app.shkriuss.core.data
 
+import android.database.DatabaseUtils
 import android.database.SQLException
+import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import androidx.room3.executeSQL
 import androidx.room3.withWriteTransaction
@@ -107,6 +109,32 @@ class DatabaseFileTest {
         assertStays(damagedBytes, path)
     }
 
+    /**
+     * Another read can find the damage while a write is under way. The end
+     * of the write is then refused, and the transaction ends all the same:
+     * otherwise the file stays locked until the process of the app ends.
+     */
+    @Test
+    fun aWriteThatIsUnderWayWhenTheDamageIsFoundEndsAndWritesNothing() {
+        val file = file()
+        val database = opened(file)
+
+        assertThrows(SQLiteDatabaseCorruptException::class.java) {
+            runBlocking {
+                database.withWriteTransaction {
+                    executeSQL("UPDATE sample_note SET title = 'new'")
+                    file.foundDamaged()
+                }
+            }
+        }
+
+        SQLiteDatabase.openDatabase(path.path, null, SQLiteDatabase.OPEN_READWRITE) {}.use { other ->
+            other.beginTransaction()
+            other.endTransaction()
+            assertEquals(0L, DatabaseUtils.longForQuery(other, "SELECT COUNT(*) FROM sample_note WHERE title = 'new'", null))
+        }
+    }
+
     @Test
     fun aFileThatIsFineCountsAsFine() {
         val file = file()
@@ -206,6 +234,35 @@ class DatabaseFileTest {
         assertFalse(next.isDamaged.value)
         assertEquals(setOf(NAME, STREAMS), checkNotNull(aside.listFiles()).single { it.isDirectory }.list()?.toSet())
         assertEquals(0, notesOf(opened(next)))
+    }
+
+    /**
+     * The app can also stop when all is moved, before the folder gets its
+     * last name. The mark of the old file is gone by then: beside a new
+     * database, it would call that one damaged.
+     */
+    @Test
+    fun aMoveThatStoppedAtItsEndNeverCallsTheNewDatabaseDamaged() {
+        RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+        runBlocking { found().startEmpty() }
+        // The mark cannot be deleted: a folder that is not empty stands in its place.
+        val mark = File(aside, "damaged")
+        assertTrue(mark.delete())
+        val inIt = File(mark, "in it").apply { mkdirs() }
+
+        // All is moved, but the mark is still there, so no new database may start.
+        assertTrue(file().isDamaged.value)
+        assertFalse(path.exists())
+        assertEquals(1, checkNotNull(aside.list()).count { it.endsWith(".wanted") })
+
+        assertTrue(inIt.delete())
+        val next = file()
+        assertFalse(next.isDamaged.value)
+        assertFalse(mark.exists())
+        addTo(opened(next))
+        closeAll()
+        assertFalse(file().isDamaged.value)
+        assertEquals(1, notesOf(opened(file())))
     }
 
     /** A file of the same name in its way: nothing is overwritten, and the app does not start empty beside what is left. */
