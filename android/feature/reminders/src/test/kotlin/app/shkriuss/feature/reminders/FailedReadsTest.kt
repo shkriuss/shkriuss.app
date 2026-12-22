@@ -155,6 +155,8 @@ class FailedReadsTest {
     @Test
     fun theFormStaysOpenWhileTheSecondLookAtItsReminderFails() {
         val pills = addPills()
+        // Once a list shows its rows, Room watches the table. It could not start to watch the view below.
+        upcoming().state.await { it.rows.size == 1 }
         val form = form()
         form.openEdit(pills)
         form.state.await { it.form != null }

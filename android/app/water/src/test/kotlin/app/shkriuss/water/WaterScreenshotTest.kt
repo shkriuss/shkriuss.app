@@ -2,6 +2,7 @@ package app.shkriuss.water
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyDescendant
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -228,6 +230,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         refuseWritesTo(IntakeEntity.TABLE)
         compose.tap(R.string.water_save)
         compose.waitForText(words(R.string.water_drink_not_saved))
+        // The field keeps the focus only if the sheet comes back before it has slid down. The image always has it.
+        field(R.string.water_amount).performSemanticsAction(SemanticsActions.RequestFocus)
         captureWindows("AddDrinkNotSaved")
     }
 
@@ -272,11 +276,16 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         compose.waitForText(words(R.string.water_yesterday))
         compose.tap(words(R.string.water_yesterday))
         compose.waitForText("Thursday, November 12, 2026")
+        // The date shows before the drinks of the day do.
+        compose.waitForText(words(R.string.water_add_drink))
         testApp.test.database.refuseReadsOfShown(IntakeEntity.TABLE)
         testApp.test.database.writeTo(IntakeEntity.TABLE)
         compose.waitForGone(hasText(words(R.string.water_add_drink)))
         compose.waitForGone(hasText(words(R.string.water_goal_reached)))
-        compose.waitForText(words(R.string.water_could_not_open))
+        val panes = if (config.device == ScreenshotConfig.Device.Tablet) 2 else 1
+        compose.waitUntil(5_000L) {
+            compose.onAllNodes(hasText(words(R.string.water_could_not_open))).fetchSemanticsNodes().size == panes
+        }
         compose.captureWholeScreen("DayCouldNotOpen", config)
     }
 
