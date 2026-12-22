@@ -314,7 +314,8 @@ cannot allow a phone to join a server: both come with its next version.
 
 "Could not open your drinks." means that Water could not read them just
 now. Water tries again every two seconds, and shows them as soon as it
-can. If the message stays for more than a few seconds, swipe Water away
+can. In **Settings**, the section **Sync** can be missing until you leave
+Water and come back. If the message stays for more than a few seconds, swipe Water away
 in the list of recent apps, and open it again.
 
 ## TalkBack

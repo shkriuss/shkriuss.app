@@ -1,5 +1,8 @@
 package app.shkriuss.feature.reminders
 
+import android.database.SQLException
+import androidx.room3.executeSQL
+import androidx.room3.withWriteTransaction
 import app.shkriuss.core.testing.StartedModels
 import app.shkriuss.core.testing.acceptReadsOfShown
 import app.shkriuss.core.testing.refuseReadsOfShown
@@ -11,11 +14,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -146,6 +151,29 @@ class FailedReadsTest {
         form.state.await { it.form == null }
     }
 
+    /** The list no longer holds the reminder of the form, and the second look, which would tell why, fails. */
+    @Test
+    fun theFormStaysOpenWhileTheSecondLookAtItsReminderFails() {
+        val pills = addPills()
+        val form = form()
+        form.openEdit(pills)
+        form.state.await { it.form != null }
+
+        // In place of the table: a view that lists the reminders, but fails for a deleted one.
+        database.rename("reminder RENAME TO reminder_away")
+        run("CREATE VIEW reminder AS SELECT *, CASE WHEN deletedAt IS NOT NULL THEN abs(deletedAt - deletedAt + $SMALLEST) END AS fails FROM reminder_away")
+        run("UPDATE reminder_away SET deletedAt = updatedAt")
+        assertEquals(emptyList<Reminder>(), runBlocking { repository.reminders().first() }.getOrThrow())
+        assertThrows(SQLException::class.java) { runBlocking { repository.find(pills.id) } }
+        stays { form.state.value.form != null }
+
+        run("DROP VIEW reminder")
+        database.rename("reminder_away RENAME TO reminder")
+        database.writeTo(ReminderEntity.TABLE)
+
+        form.state.await { it.form == null }
+    }
+
     /** Upcoming then says that it cannot open the reminders. The tap must not close the app. */
     @Test
     fun aTapOnANotificationOpensUpcomingWhileTheDatabaseCannotBeRead() {
@@ -206,7 +234,12 @@ class FailedReadsTest {
         stays(LONGER_THAN_A_NEW_START) { upcoming.state.value.failed && past.state.value.failed }
     }
 
+    private fun run(sql: String) = runBlocking { database.withWriteTransaction { executeSQL(sql) } }
+
     private companion object {
+        /** The smallest number of SQLite. It has no positive one, so `abs` of it fails. */
+        const val SMALLEST = "-9223372036854775808"
+
         /** While the table cannot be read, the reads start again after two seconds. */
         const val LONGER_THAN_A_NEW_START = 3_000L
     }

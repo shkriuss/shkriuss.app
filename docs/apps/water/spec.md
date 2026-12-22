@@ -258,7 +258,10 @@ is "Drinks", not "Drinks today".
    stays. A sheet that is open stays, with what you typed, and so does a
    snackbar with its **Undo**.
 2. [Settings](#settings-screen) shows the same in place of Drinking and
-   Reminders. The other sections stay.
+   Reminders. Backup, Security and About stay. Sync stays too, if Water
+   could read its `sync_` tables once since it started. Otherwise Sync is
+   missing until Water comes to the front again and can read them
+   ([The line](#the-line)).
 3. Water reads again every two seconds. Once a read works, each screen
    shows what it holds, with no tap, and follows each change again.
 4. If Room fails at the moment it starts to watch the tables for
