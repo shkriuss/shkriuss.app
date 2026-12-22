@@ -496,7 +496,6 @@ Other:
     **Save** and **Cancel**. Wait a few seconds until it goes.
 24. If "Could not open your meals." stays for more than a few seconds,
     swipe Meals away in the list of recent apps, and open it again.
-    Until then, another screen of Meals can miss a change you make.
 
 Not in this version:
 

@@ -346,19 +346,32 @@ class ViewModelsTest {
     /**
      * Room does not start to watch a table a second time, so a screen that
      * read again would show the meals of now and miss each later change.
+     * Room fails for one of the screens only: the others must say so too,
+     * also one that opens later.
      */
     @Test
-    fun aDatabaseThatCanBeReadButNotWatchedKeepsItsWordsInsteadOfOldMeals() {
-        phone.meal("Soup")
+    fun aDatabaseThatCanBeReadButNotWatchedKeepsItsWordsEverywhereInsteadOfOldMeals() {
+        val soup = phone.meal("Soup")
         phone.database.keepRoomFromWatching()
         val day = dayModel()
-        assertTrue(day.state.await { it.loaded }.failed)
+        val history = history()
+        val settings = SettingsViewModel(repository, work)
+        val form = openEdit(soup)
+        day.state.await { it.failed }
+        history.state.await { it.failed }
+        settings.photos.await { it == PhotosLine.Failed }
+        form.state.await { it.failed }
 
         phone.database.letRoomWatch()
         phone.meal("Tea")
+        val later = dayModel()
+        later.state.await { it.failed }
 
         // Longer than the pause after which a read that failed is tried again.
-        stays(3_000) { day.state.value.failed }
+        stays(3_000) {
+            day.state.value.failed && history.state.value.failed && settings.photos.value == PhotosLine.Failed &&
+                form.state.value.failed && later.state.value.failed
+        }
     }
 
     // The meal form.
@@ -1033,8 +1046,9 @@ class ViewModelsTest {
     }
 
     @Test
-    fun aPhotoStateThatCannotBeReadSaysSoAndALaterReadPutsItRight() {
-        val id = phone.meal("Soup", photos = listOf(phone.newPhoto()))
+    fun aPhotoStateThatCannotBeReadSaysSoUntilItCanAndIsReadAgainWhenAsked() {
+        val photo = phone.newPhoto()
+        val id = phone.meal("Soup", photos = listOf(photo))
         canStart.value = false
         val model = openEdit(id)
         model.state.await { it.photos.size == 1 }
@@ -1045,9 +1059,12 @@ class ViewModelsTest {
 
         assertNull(model.state.await { it.failed }.photos.single().state)
         phone.database.acceptReadsOf("photo")
-        model.checkPhotosAgain()
         val read = model.state.await { !it.failed && it.photos.single().state != null }.photos.single().state
         assertTrue("A stand-in key opens nothing", read != PhotoState.READY)
+
+        assertTrue(repository.store.stream(photo.id).delete())
+        model.checkPhotosAgain()
+        model.state.await { it.photos.single().state == PhotoState.NOT_ON_PHONE }
     }
 
     @Test

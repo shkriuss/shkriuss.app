@@ -12,6 +12,7 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,9 +24,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -253,9 +254,8 @@ class MealFormViewModel(
     /**
      * The state of each shown photo, read only while the keys may be used,
      * and again each time they may, and after each stream that sync or a
-     * restore moved in. Null if the database could not be read for it: the
-     * form says so, and the next read, such as after [checkPhotosAgain],
-     * can put it right.
+     * restore moved in. Null while the database cannot be read for it: the
+     * form says so, and it is tried again every [READ_AGAIN_MILLIS].
      */
     private val states: Flow<Map<String, PhotoState>?> =
         combine(
@@ -265,11 +265,16 @@ class MealFormViewModel(
             reader.streamsMovedIn,
         ) { photos, usable, _, _ ->
             photos.takeIf { usable }
-        }.mapLatest { photos ->
-            try {
-                photos?.let { readStates(it) }.orEmpty()
-            } catch (_: SQLException) {
-                null
+        }.transformLatest { photos ->
+            while (true) {
+                val read = try {
+                    photos?.let { readStates(it) }.orEmpty()
+                } catch (_: SQLException) {
+                    null
+                }
+                emit(read)
+                if (read != null) break
+                delay(READ_AGAIN_MILLIS)
             }
         }
 
