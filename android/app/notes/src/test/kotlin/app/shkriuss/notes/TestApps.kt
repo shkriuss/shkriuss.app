@@ -3,6 +3,7 @@ package app.shkriuss.notes
 import android.app.Application
 import android.content.Intent
 import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.security.AppGate
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.sync.SyncApp
@@ -46,6 +47,8 @@ class TestNotes(
     val ids: TestIdSource = TestIdSource(),
     /** The Sync app on the phone of the test. Not installed, unless the test says otherwise. */
     val syncApp: FakeSyncApp = FakeSyncApp(),
+    /** The file of [database], when the test keeps one, and of the question about a damaged file. */
+    databaseFile: DatabaseFile = NotesDatabase.file(app),
 ) {
     private val host = app as SecurityHost
 
@@ -55,6 +58,7 @@ class TestNotes(
     /** What the app class hands to the screens. */
     val services: NotesServices = NotesServices(
         app,
+        databaseFile,
         database,
         clock,
         ids,

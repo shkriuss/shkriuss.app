@@ -9,14 +9,16 @@ import androidx.room3.useWriterConnection
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
-import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
+import app.shkriuss.core.data.SystemSqliteDriver
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.core.testing.acceptReadsOfShown
 import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
+import app.shkriuss.core.testing.refuseReadsOfShown
 import app.shkriuss.feature.meals.data.MealDao
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.MealsDatabase
@@ -61,11 +63,11 @@ internal fun TestClock.setTo(time: LocalDateTime) {
 }
 
 /** A Meals database in memory, on the system SQLite driver or [driver], with `secure_delete` on. Close it at the end of the test. */
-internal fun memoryDatabase(driver: SQLiteDriver = AndroidSQLiteDriver()): MealsDatabase =
+internal fun memoryDatabase(driver: SQLiteDriver = SystemSqliteDriver()): MealsDatabase =
     inMemoryTestDatabaseBuilder<MealsDatabase>(context).setDriver(driver).addCallback(SecureDelete).build()
 
 /** The system SQLite driver, which counts how often a statement with [words] in it runs: for what must be read only once. */
-internal class CountedReads(private val words: String, private val driver: SQLiteDriver = AndroidSQLiteDriver()) : SQLiteDriver by driver {
+internal class CountedReads(private val words: String, private val driver: SQLiteDriver = SystemSqliteDriver()) : SQLiteDriver by driver {
     private val runs = AtomicInteger()
 
     /** How often such a statement ran so far. */

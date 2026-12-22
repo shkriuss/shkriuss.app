@@ -1,0 +1,372 @@
+package app.shkriuss.core.data
+
+import android.database.DatabaseUtils
+import android.database.SQLException
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import androidx.room3.executeSQL
+import androidx.room3.withWriteTransaction
+import androidx.test.platform.app.InstrumentationRegistry
+import app.shkriuss.core.data.sample.SampleDatabase
+import app.shkriuss.core.data.sample.SampleNote
+import app.shkriuss.core.testing.TestClock
+import app.shkriuss.core.testing.TestIdSource
+import java.io.File
+import java.io.RandomAccessFile
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * A damaged database file stays, is touched no more, and goes aside only
+ * when the user asks (docs/architecture/data.md, "A damaged file"). Each
+ * test damages the bytes of a real file with 400 notes. A new
+ * [DatabaseFile] stands for the next start of the app.
+ */
+@RunWith(RobolectricTestRunner::class)
+class DatabaseFileTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val path: File = context.getDatabasePath(NAME)
+    private val aside = File(context.noBackupFilesDir, "shk-damaged")
+    private val streams = File(context.noBackupFilesDir, STREAMS)
+    private val clock = TestClock()
+    private val open = mutableListOf<SampleDatabase>()
+
+    @Before
+    fun aFileWithNotes() {
+        val database = opened(file())
+        val writer = RecordWriter(database, database.notes(), clock, TestIdSource())
+        runBlocking { repeat(NOTES) { n -> writer.create { record, change -> SampleNote(record, change, "Note $n " + "x".repeat(200), false) } } }
+        closeAll()
+    }
+
+    @After
+    fun removeAll() {
+        closeAll()
+        context.deleteDatabase(NAME)
+        aside.deleteRecursively()
+        streams.deleteRecursively()
+    }
+
+    @Test
+    fun aDamagedHeaderDeletesNothing() = staysAfter { it.overwrite(at = 0, length = 100) }
+
+    @Test
+    fun aDamagedFirstPageDeletesNothing() = staysAfter { it.overwrite(at = 100, length = PAGE - 100) }
+
+    @Test
+    fun oneDamagedPageInTheMiddleDeletesNothing() = staysAfter(::aPageInTheMiddle)
+
+    @Test
+    fun aFileCutInHalfDeletesNothing() = staysAfter { it.setLength(it.length() / 2 / PAGE * PAGE) }
+
+    /** The read finds the damage, says so, and the file is as it was, also after more reads, writes and starts of the app. */
+    private fun staysAfter(damage: (RandomAccessFile) -> Unit) {
+        RandomAccessFile(path, "rw").use(damage)
+        val damagedBytes = path.readBytes()
+        val file = file()
+        val database = opened(file)
+
+        assertThrows(SQLException::class.java) { runBlocking { database.notes().all() } }
+        assertTrue(file.isDamaged.value)
+        assertThrows(SQLException::class.java) { runBlocking { database.notes().all() } }
+        assertThrows(SQLException::class.java) { addTo(database) }
+        closeAll()
+
+        val next = file()
+        assertTrue(next.isDamaged.value)
+        assertThrows(SQLiteDatabaseCorruptException::class.java) { runBlocking { opened(next).notes().all() } }
+        assertThrows(SQLiteDatabaseCorruptException::class.java) { addTo(opened(next)) }
+        closeAll()
+        assertStays(damagedBytes, path)
+    }
+
+    /** What the transaction wrote before it met the damage is taken back, and the transaction ends. */
+    @Test
+    fun aWriteThatFindsTheDamageLeavesNothingHalf() {
+        RandomAccessFile(path, "rw").use(::aPageInTheMiddle)
+        val damagedBytes = path.readBytes()
+        val database = opened(file())
+
+        assertThrows(SQLException::class.java) {
+            runBlocking {
+                database.withWriteTransaction {
+                    executeSQL("UPDATE sample_note SET title = 'new' WHERE rowid = 1")
+                    executeSQL("UPDATE sample_note SET title = 'new'")
+                }
+            }
+        }
+        closeAll()
+
+        assertStays(damagedBytes, path)
+    }
+
+    /**
+     * Another read can find the damage while a write is under way. The end
+     * of the write is then refused, and the transaction ends all the same:
+     * otherwise the file stays locked until the process of the app ends.
+     */
+    @Test
+    fun aWriteThatIsUnderWayWhenTheDamageIsFoundEndsAndWritesNothing() {
+        val file = file()
+        val database = opened(file)
+
+        assertThrows(SQLiteDatabaseCorruptException::class.java) {
+            runBlocking {
+                database.withWriteTransaction {
+                    executeSQL("UPDATE sample_note SET title = 'new'")
+                    file.foundDamaged()
+                }
+            }
+        }
+
+        SQLiteDatabase.openDatabase(path.path, null, SQLiteDatabase.OPEN_READWRITE) {}.use { other ->
+            other.beginTransaction()
+            other.endTransaction()
+            assertEquals(0L, DatabaseUtils.longForQuery(other, "SELECT COUNT(*) FROM sample_note WHERE title = 'new'", null))
+        }
+    }
+
+    @Test
+    fun aFileThatIsFineCountsAsFine() {
+        val file = file()
+
+        assertEquals(NOTES, notesOf(opened(file)))
+        assertFalse(file.isDamaged.value)
+        assertFalse(file().isDamaged.value)
+    }
+
+    @Test
+    fun tryAgainSaysNoWhileTheFileIsDamagedAndChangesNothing() {
+        RandomAccessFile(path, "rw").use(::aPageInTheMiddle)
+        val damagedBytes = path.readBytes()
+        val file = found()
+
+        assertFalse(runBlocking { file.tryAgain() })
+
+        assertTrue(file.isDamaged.value)
+        assertTrue(file().isDamaged.value)
+        assertStays(damagedBytes, path)
+    }
+
+    /** As after a read of the phone's storage that failed once. */
+    @Test
+    fun tryAgainOpensAFileThatIsFineNow() {
+        val fine = path.readBytes()
+        RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+        val file = found()
+        path.writeBytes(fine)
+
+        assertTrue(runBlocking { file.tryAgain() })
+
+        // The app starts again: until then nothing reads the file, as what runs has met the damage.
+        assertTrue(file.isDamaged.value)
+        val next = file()
+        assertFalse(next.isDamaged.value)
+        assertEquals(NOTES, notesOf(opened(next)))
+    }
+
+    /** Changes that SQLite had not yet written into the main file belong to it too. */
+    @Test
+    fun tryAgainReadsWhatIsStillInTheWriteAheadFile() {
+        val database = opened(file())
+        addTo(database)
+        val main = path.readBytes()
+        val ahead = File("$path-wal").readBytes()
+        assertTrue(ahead.isNotEmpty())
+        closeAll()
+        path.writeBytes(main)
+        File("$path-wal").writeBytes(ahead)
+        aside.mkdirs()
+        File(aside, "damaged").createNewFile()
+
+        assertTrue(runBlocking { file().tryAgain() })
+
+        assertEquals(NOTES + 1, notesOf(opened(file())))
+    }
+
+    @Test
+    fun startEmptyPutsTheFileAsideAtTheNextStartWithWhatBelongsToIt() {
+        RandomAccessFile(path, "rw").use(::aPageInTheMiddle)
+        val damagedBytes = path.readBytes()
+        File("$path-wal").writeBytes(byteArrayOf(1, 2, 3))
+        streams.mkdirs()
+        File(streams, "a file").writeBytes(ByteArray(1000))
+        val file = found()
+        clock.nowMillis = PRESSED
+
+        assertTrue(runBlocking { file.startEmpty() })
+        // Nothing moves while the app still runs on the file.
+        assertTrue(path.exists())
+        assertTrue(runBlocking { file.setAside() }.isEmpty())
+
+        val next = file()
+        assertFalse(next.isDamaged.value)
+        assertEquals(0, notesOf(opened(next)))
+        val put = File(aside, PRESSED.toString())
+        assertStays(damagedBytes, File(put, NAME))
+        assertEquals(1000L, File(put, "$STREAMS/a file").length())
+        assertFalse(streams.exists())
+        assertEquals(listOf(SetAsideFile(PRESSED, put.walk().filter { it.isFile }.sumOf { it.length() })), runBlocking { next.setAside() })
+        assertFalse(file().isDamaged.value)
+    }
+
+    /** The app can stop after each rename. Until all is moved, nothing opens a new database. */
+    @Test
+    fun aMoveThatStoppedHalfWayGoesOnAtTheNextStart() {
+        RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+        streams.mkdirs()
+        runBlocking { found().startEmpty() }
+        val wanted = checkNotNull(aside.listFiles()).single { it.isDirectory }
+        // The database is moved, and the rest is not.
+        assertTrue(path.renameTo(File(wanted, NAME)))
+
+        val next = file()
+
+        assertFalse(next.isDamaged.value)
+        assertEquals(setOf(NAME, STREAMS), checkNotNull(aside.listFiles()).single { it.isDirectory }.list()?.toSet())
+        assertEquals(0, notesOf(opened(next)))
+    }
+
+    /**
+     * The app can also stop when all is moved, before the folder gets its
+     * last name. The mark of the old file is gone by then: beside a new
+     * database, it would call that one damaged.
+     */
+    @Test
+    fun aMoveThatStoppedAtItsEndNeverCallsTheNewDatabaseDamaged() {
+        RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+        runBlocking { found().startEmpty() }
+        // The mark cannot be deleted: a folder that is not empty stands in its place.
+        val mark = File(aside, "damaged")
+        assertTrue(mark.delete())
+        val inIt = File(mark, "in it").apply { mkdirs() }
+
+        // All is moved, but the mark is still there, so no new database may start.
+        assertTrue(file().isDamaged.value)
+        assertFalse(path.exists())
+        assertEquals(1, checkNotNull(aside.list()).count { it.endsWith(".wanted") })
+
+        assertTrue(inIt.delete())
+        val next = file()
+        assertFalse(next.isDamaged.value)
+        assertFalse(mark.exists())
+        addTo(opened(next))
+        closeAll()
+        assertFalse(file().isDamaged.value)
+        assertEquals(1, notesOf(opened(file())))
+    }
+
+    /** A file of the same name in its way: nothing is overwritten, and the app does not start empty beside what is left. */
+    @Test
+    fun aMoveThatCannotEndKeepsTheDatabaseClosed() {
+        RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+        streams.mkdirs()
+        runBlocking { found().startEmpty() }
+        val inTheWay = File(checkNotNull(aside.listFiles()).single { it.isDirectory }, STREAMS)
+        assertTrue(inTheWay.createNewFile())
+
+        val next = file()
+
+        assertTrue(next.isDamaged.value)
+        assertFalse(runBlocking { next.tryAgain() })
+        assertThrows(SQLException::class.java) { runBlocking { opened(next).notes().all() } }
+        assertFalse(path.exists())
+        // Once the way is free, the next start ends the move.
+        assertTrue(inTheWay.delete())
+        assertFalse(file().isDamaged.value)
+    }
+
+    /** A file that is fine again is not put aside by a **Start empty** that did not begin. */
+    @Test
+    fun tryAgainCallsOffAStartEmptyThatDidNotBegin() {
+        val fine = path.readBytes()
+        RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+        val file = found()
+        runBlocking { file.startEmpty() }
+        path.writeBytes(fine)
+
+        assertTrue(runBlocking { file.tryAgain() })
+
+        assertEquals(NOTES, notesOf(opened(file())))
+    }
+
+    @Test
+    fun everyDamagedFileStaysUntilItIsDeleted() {
+        for (time in listOf(PRESSED, PRESSED + 1)) {
+            clock.nowMillis = time
+            opened(file()).let(::addTo)
+            closeAll()
+            RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+            runBlocking { found().startEmpty() }
+            file()
+        }
+        val file = file()
+        assertEquals(listOf(PRESSED + 1, PRESSED), runBlocking { file.setAside() }.map { it.atMillis })
+
+        assertTrue(runBlocking { file.delete(file.setAside().first()) })
+
+        assertEquals(listOf(PRESSED), runBlocking { file.setAside() }.map { it.atMillis })
+        assertFalse(File(aside, "${PRESSED + 1}").exists())
+        assertTrue(File(aside, "$PRESSED/$NAME").exists())
+    }
+
+    private fun file() = DatabaseFile(context, NAME, listOf(STREAMS), clock)
+
+    /** The damaged file, after a read that found the damage. */
+    private fun found(): DatabaseFile {
+        val file = file()
+        assertThrows(SQLException::class.java) { runBlocking { opened(file).notes().all() } }
+        closeAll()
+        assertTrue(file.isDamaged.value)
+        return file
+    }
+
+    private fun opened(file: DatabaseFile): SampleDatabase = systemSqliteDatabaseBuilder<SampleDatabase>(file).build().also { open += it }
+
+    private fun notesOf(database: SampleDatabase): Int = runBlocking { database.notes().all().size }
+
+    private fun addTo(database: SampleDatabase) = runBlocking {
+        RecordWriter(database, database.notes(), clock, IdSource.RandomUuid).create { record, change -> SampleNote(record, change, "One more", false) }
+    }
+
+    /**
+     * Every byte is as it was, but for two numbers in the header: SQLite
+     * counts up there when an app opens the file, before a read can find
+     * the damage.
+     */
+    private fun assertStays(before: ByteArray, now: File) = assertArrayEquals(before.withoutCounters(), now.readBytes().withoutCounters())
+
+    /** The change counter, and the number that names the change counter of the last write (sqlite.org/fileformat.html). */
+    private fun ByteArray.withoutCounters() = copyOf().also { bytes -> listOf(24, 92).forEach { bytes.fill(0, it, it + 4) } }
+
+    private fun closeAll() {
+        open.forEach { it.close() }
+        open.clear()
+    }
+
+    private fun aPageInTheMiddle(file: RandomAccessFile) = file.overwrite(at = 12L * PAGE, length = PAGE)
+
+    private fun RandomAccessFile.overwrite(at: Long, length: Int) {
+        seek(at)
+        write(ByteArray(length) { 7 })
+    }
+
+    private companion object {
+        const val NAME = "damaged-test.db"
+        const val STREAMS = "streams-test"
+        const val NOTES = 400
+        const val PAGE = 4096
+
+        /** 22 December 2026, 09:00 UTC. */
+        const val PRESSED = 1_797_930_000_000L
+    }
+}

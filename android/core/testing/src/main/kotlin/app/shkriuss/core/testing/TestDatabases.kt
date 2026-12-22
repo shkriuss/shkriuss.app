@@ -3,7 +3,7 @@ package app.shkriuss.core.testing
 import android.content.Context
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
-import androidx.sqlite.driver.AndroidSQLiteDriver
+import app.shkriuss.core.data.SystemSqliteDriver
 
 /**
  * Starts the builder of a database that lives in memory only, on the same
@@ -11,4 +11,4 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
  * Close the database at the end of the test.
  */
 inline fun <reified T : RoomDatabase> inMemoryTestDatabaseBuilder(context: Context): RoomDatabase.Builder<T> =
-    Room.inMemoryDatabaseBuilder<T>(context).setDriver(AndroidSQLiteDriver())
+    Room.inMemoryDatabaseBuilder<T>(context).setDriver(SystemSqliteDriver())

@@ -7,6 +7,14 @@ year. Its specification is
 
 ## Unreleased
 
+- If the file with your reminders is damaged, Reminders no longer
+  deletes it. It says so in place of its screens, with two buttons.
+  **Try again** checks the file once more. **Start empty** puts it
+  aside and starts with no reminders, so that you can restore a backup
+  or turn on sync. Settings then has the section **Damaged file**,
+  where you delete it once you no longer need it. Before, Android
+  deleted the damaged file, and Reminders started empty without a
+  word.
 - When Reminders cannot read its database, Upcoming and Past now say
   "Could not open your reminders." They try again every two seconds, and
   show their lists as soon as Reminders can. What you typed in the form

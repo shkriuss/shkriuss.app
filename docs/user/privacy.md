@@ -25,6 +25,12 @@ every app is in [Permissions](../security/permissions.md).
 
 ## What each app stores
 
+If the file with an app's data is damaged and you tap **Start empty**,
+the app puts that file aside and keeps it, in its own storage. It holds
+what the app held until then, also what was deleted but not yet cleared.
+It goes when you delete it in the app's Settings, under **Damaged
+file**, or clear the app's storage.
+
 ### Catalog
 
 Catalog is a gallery of the design components, for development. It

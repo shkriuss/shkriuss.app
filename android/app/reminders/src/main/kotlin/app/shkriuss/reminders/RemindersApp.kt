@@ -36,9 +36,11 @@ class RemindersApp : Application(), SecurityHost, RemindersHost, NotifyHost, Cou
     }
 
     override val reminders: RemindersServices by lazy {
+        val file = RemindersDatabase.file(this)
         RemindersServices(
             this,
-            RemindersDatabase.open(this),
+            file,
+            RemindersDatabase.open(file),
             Clock.System,
             IdSource.RandomUuid,
             openReminders(),

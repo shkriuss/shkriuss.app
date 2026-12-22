@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.notes.BackupViewModel
 import app.shkriuss.feature.notes.NoteImages
@@ -24,6 +25,9 @@ import app.shkriuss.feature.notes.SettingsViewModel
  * view are these ViewModels and the screen's saved state.
  */
 class NotesModels(owner: ViewModelStoreOwner, services: NotesServices) {
+    /** The file of the database, for the section "Damaged file" of Settings. */
+    internal val databaseFile: DatabaseFile = services.databaseFile
+
     private val provider = ViewModelProvider(
         owner,
         viewModelFactory {

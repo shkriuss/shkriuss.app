@@ -11,6 +11,7 @@ import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.feature.budget.data.BudgetDatabase
 import app.shkriuss.feature.budget.data.CategoryEntity
 import app.shkriuss.feature.budget.data.EntryEntity
 import java.io.File
@@ -60,7 +61,7 @@ class BackupViewModelTest {
     private var zone: ZoneId = ZoneOffset.UTC
     private val keys = SoftwareKeysApp(File(context.filesDir, "shk-keys"), BudgetServices.APP_NAME)
     private val crypto get() = keys.crypto
-    private val services = BudgetServices(context, database, clock, TestIdSource(), keys.crypto, Dispatchers.Unconfined, zone = { zone })
+    private val services = BudgetServices(context, BudgetDatabase.file(context), database, clock, TestIdSource(), keys.crypto, Dispatchers.Unconfined, zone = { zone })
     private val repository get() = services.repository
     private val model = BackupViewModel(services.backups, Dispatchers.Unconfined)
     private val state get() = model.state.value

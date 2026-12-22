@@ -119,7 +119,7 @@ internal const val CORE_TESTING = ":core:testing"
 /**
  * Fails dependency resolution if anything asks for the bundled SQLite
  * driver. It ships its own SQLite as a native library (hard rule 2,
- * ADR 0004). Databases use `AndroidSQLiteDriver`, the system SQLite. The
+ * ADR 0004). Databases use `SystemSqliteDriver`, the system SQLite. The
  * APK rules check would also catch its native library, but only when an APK
  * is built, and never in a library's unit tests.
  */
@@ -129,7 +129,7 @@ private fun Project.refuseBundledSqlite() {
             if (requested.group == SQLITE_GROUP && requested.name.startsWith(BUNDLED_SQLITE_PREFIX)) {
                 throw GradleException(
                     "${requested.group}:${requested.name} is the bundled SQLite driver, which ships " +
-                        "native code (hard rule 2, ADR 0004). Use AndroidSQLiteDriver, the system SQLite.",
+                        "native code (hard rule 2, ADR 0004). Use SystemSqliteDriver, the system SQLite.",
                 )
             }
         }

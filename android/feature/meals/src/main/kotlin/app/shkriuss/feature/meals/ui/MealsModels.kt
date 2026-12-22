@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.meals.BackupViewModel
 import app.shkriuss.feature.meals.DayViewModel
@@ -30,6 +31,9 @@ import kotlinx.coroutines.flow.Flow
  * over whatever shows.
  */
 class MealsModels(owner: ViewModelStoreOwner, services: MealsServices) {
+    /** The file of the database, for the section "Damaged file" of Settings. */
+    internal val databaseFile: DatabaseFile = services.databaseFile
+
     private val provider = ViewModelProvider(
         owner,
         viewModelFactory {

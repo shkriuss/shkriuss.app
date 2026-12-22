@@ -5,6 +5,7 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.data.ChangeCounter
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.systemSqliteDatabaseBuilder
@@ -53,7 +54,7 @@ class SampleMigrationTest {
         migrations.createDatabase(1).use(::insertVersion1Rows)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-        val database = systemSqliteDatabaseBuilder<SampleDatabase>(context, migrations.databaseName)
+        val database = systemSqliteDatabaseBuilder<SampleDatabase>(DatabaseFile(context, migrations.databaseName))
             .addMigrations(*SampleMigrations.All.toTypedArray())
             .build()
         val writer = RecordWriter(database, database.notes(), TestClock(), TestIdSource())

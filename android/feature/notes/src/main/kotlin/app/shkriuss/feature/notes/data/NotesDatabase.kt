@@ -8,6 +8,7 @@ import androidx.room3.useWriterConnection
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import app.shkriuss.core.data.ChangeCounter
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.systemSqliteDatabaseBuilder
 import app.shkriuss.core.sync.SyncBatchRow
 import app.shkriuss.core.sync.SyncDamagedRow
@@ -17,6 +18,7 @@ import app.shkriuss.core.sync.SyncStateRow
 import app.shkriuss.core.sync.SyncStreamRow
 import app.shkriuss.core.sync.SyncTables
 import app.shkriuss.core.sync.SyncTakenRow
+import app.shkriuss.feature.notes.NotesServices
 
 /**
  * Notes' one database, `notes.db`, on the system SQLite
@@ -63,9 +65,12 @@ abstract class NotesDatabase : RoomDatabase() {
         /** The file name, in the app's database folder. */
         const val FILE_NAME: String = "notes.db"
 
-        /** Opens `notes.db` with every migration and `secure_delete` on. Room stops if a step is missing; nothing is ever deleted. */
-        fun open(context: Context): NotesDatabase =
-            systemSqliteDatabaseBuilder<NotesDatabase>(context, FILE_NAME)
+        /** The file `notes.db`, and the folder with the files of the notes. No damage deletes them (docs/architecture/data.md, "A damaged file"). */
+        fun file(context: Context): DatabaseFile = DatabaseFile(context, FILE_NAME, listOf(NotesServices.ATTACHMENTS_FOLDER))
+
+        /** Opens [file], `notes.db`, with every migration and `secure_delete` on. Room stops if a step is missing; nothing is ever deleted. */
+        fun open(file: DatabaseFile): NotesDatabase =
+            systemSqliteDatabaseBuilder<NotesDatabase>(file)
                 .addMigrations(*NotesMigrations.All.toTypedArray())
                 .addCallback(SecureDelete)
                 .build()

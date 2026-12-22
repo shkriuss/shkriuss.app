@@ -50,6 +50,7 @@ network, and never converts one currency into another.
 | [Backup and restore screens](../water/spec.md#backup-and-restore-screens) | "Water" becomes "Budget", "drinks" becomes "entries": "It holds 420 entries." The file: `budget-2026-12-16.shkbackup`. |
 | [Licences](../water/spec.md#licences), [Every screen](../water/spec.md#every-screen) | Nothing. Budget keeps its own list and texts, as Tasks does. |
 | [The database](../water/spec.md#the-database) | `budget.db`, version 1, the tables [`category`](#table-category), [`entry`](#table-entry), [`month_limit`](#table-month_limit), [`settings`](#table-settings), `change_counter` and the seven `sync_` tables of `core/sync-client` from the start ([ADR 0044](../../adr/0044-sync-tables-in-each-data-app.md)). |
+| [A damaged file](../water/spec.md#a-damaged-file) | The same, for `budget.db`. "Water" becomes "Budget", "drinks" becomes "budget", with no words about reminders. "Start empty?" says "Budget starts with no categories and no entries". |
 | [Files](../water/spec.md#files) | Nothing: no files. The pending file key move is finished at once, with the same warning. |
 | [Asking for notifications](../water/spec.md#asking-for-notifications) | Nothing: Budget shows no notifications. |
 | [Permissions](../water/spec.md#permissions) | See [Permissions](#permissions). |

@@ -34,9 +34,11 @@ class MealsApp : Application(), SecurityHost, MealsHost, CourierHost {
     override val appLock: AppLockWatcher by lazy { AppLockWatcher(this, crypto, onTextHidden = null) }
 
     override val meals: MealsServices by lazy {
+        val file = MealsDatabase.file(this)
         MealsServices(
             this,
-            MealsDatabase.open(this),
+            file,
+            MealsDatabase.open(file),
             Clock.System,
             IdSource.RandomUuid,
             crypto,

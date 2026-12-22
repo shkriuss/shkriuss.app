@@ -315,8 +315,8 @@ class ViewModelsTest {
     fun aTapOnACategoryDeletedBeforeTheScreensReadHasTheDeleteOpensNothing() {
         // Two databases on one file: the screen's database does not hear of a write through the other one,
         // so its read keeps Food, as in the moment between a delete and the screen's next read.
-        val screens = BudgetDatabase.open(context)
-        val elsewhere = BudgetDatabase.open(context)
+        val screens = BudgetDatabase.open(BudgetDatabase.file(context))
+        val elsewhere = BudgetDatabase.open(BudgetDatabase.file(context))
         try {
             val stored = BudgetRepository(screens, clock, TestIdSource(), checkpoint = { true })
             val food = runBlocking { checkNotNull(stored.addCategory("Food", Kind.SPENDING)) }

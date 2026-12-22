@@ -1,53 +1,58 @@
 package app.shkriuss.notes
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.doubleClick
-import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
-import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import android.content.Intent
-import android.net.Uri
-import app.shkriuss.core.security.R as SecurityR
-import app.shkriuss.core.security.SecurityHost
-import app.shkriuss.core.sync.CourierCall
-import app.shkriuss.core.sync.ExportRequest
-import app.shkriuss.core.sync.R as SyncR
-import app.shkriuss.core.sync.SyncId
-import app.shkriuss.core.sync.SyncAppAnswer
-import app.shkriuss.core.sync.SyncAppState
-import app.shkriuss.core.sync.SyncStop
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.security.R as SecurityR
+import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.sync.CourierCall
+import app.shkriuss.core.sync.ExportRequest
+import app.shkriuss.core.sync.R as SyncR
+import app.shkriuss.core.sync.SyncAppAnswer
+import app.shkriuss.core.sync.SyncAppState
+import app.shkriuss.core.sync.SyncId
+import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
-import app.shkriuss.feature.notes.BackupViewModel
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
-import com.github.takahirom.roborazzi.captureScreenRoboImage
+import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.feature.notes.AddProblem
+import app.shkriuss.feature.notes.BackupViewModel
 import app.shkriuss.feature.notes.CopyResult
 import app.shkriuss.feature.notes.NotesListViewModel
 import app.shkriuss.feature.notes.NotesMessage
+import app.shkriuss.feature.notes.NotesServices
 import app.shkriuss.feature.notes.OpenNoteViewModel
 import app.shkriuss.feature.notes.PickedFile
 import app.shkriuss.feature.notes.R
 import app.shkriuss.feature.notes.TextEdit
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
-import app.shkriuss.core.crypto.AppName
-import app.shkriuss.feature.notes.NotesServices
+import app.shkriuss.feature.notes.data.NotesDatabase
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
 import java.io.FileNotFoundException
 import java.time.LocalDateTime
@@ -65,7 +70,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import app.shkriuss.core.design.R as DesignR
 
 /**
  * Screenshots of every screen, dialog and menu of Notes
@@ -1138,6 +1142,48 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.waitForText(fileCount(count), substring = true)
     }
 
+    // The damaged file.
+
+    /** The question in place of every screen, while `notes.db` is damaged. */
+    @Test
+    fun damagedFile() {
+        start(words(R.string.notes_no_notes))
+        findDamaged(testApp.test.services.databaseFile)
+        compose.waitForText(words(R.string.notes_damaged_title))
+        compose.captureWholeScreen("DamagedFile", config)
+    }
+
+    @Test
+    fun damagedFileStartEmpty() {
+        start(words(R.string.notes_no_notes))
+        findDamaged(testApp.test.services.databaseFile)
+        compose.tap(SecurityR.string.sec_damaged_start_empty)
+        compose.waitForText(words(R.string.notes_damaged_start_empty))
+        captureWindows("DamagedFileStartEmpty")
+    }
+
+    /** Settings from its top, with the section "Damaged file". */
+    @Test
+    fun settingsWithADamagedFile() {
+        openSettingsWithADamagedFile()
+        captureWindows("SettingsDamagedFile")
+    }
+
+    @Test
+    fun damagedFileDelete() {
+        openSettingsWithADamagedFile()
+        compose.tap(SecurityR.string.sec_damaged_delete)
+        compose.waitForText(words(SecurityR.string.sec_damaged_delete_question))
+        captureWindows("DamagedFileDelete")
+    }
+
+    /** Opens Settings on a phone with a damaged file of 2.4 MB, put aside three days before. */
+    private fun openSettingsWithADamagedFile() {
+        putDamagedAside(ApplicationProvider.getApplicationContext(), NotesDatabase.FILE_NAME, testApp.test.clock.nowMillis - THREE_DAYS, size = 2_400_000)
+        openSettings()
+        compose.waitForText(words(SecurityR.string.sec_damaged_delete))
+    }
+
     /** Starts Notes, waits until the list shows [ready], and opens Settings, with all of its sections. */
     private fun openSettings(ready: String = words(R.string.notes_no_notes)) {
         start(ready)
@@ -1214,6 +1260,8 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         LocalDateTime.of(year, month, day, hour, minute).toInstant(ZoneOffset.UTC).toEpochMilli()
 
     companion object {
+        private const val THREE_DAYS = 3 * 86_400_000L
+
         /** Settings, the part that scrolls and holds Version: not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val SETTINGS
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.notes_version)))

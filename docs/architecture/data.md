@@ -12,7 +12,8 @@ The code is in `android/core/data`. The test helpers are in
 | Part | What | Where |
 |---|---|---|
 | Database library | Room 3.0.3 | `android/gradle/libs.versions.toml` |
-| SQLite | The system SQLite, through `AndroidSQLiteDriver` (`androidx.sqlite` 2.7.1) | `systemSqliteDatabaseBuilder` |
+| SQLite | The system SQLite, through `SystemSqliteDriver`, on `androidx.sqlite` 2.7.1 | `systemSqliteDatabaseBuilder` |
+| A damaged file | Kept. The app asks what to do. | `DatabaseFile` |
 | Room's code generator | Room's compiler, run by KSP 2.3.13 | `shkriuss.android.room` plugin |
 | Record fields | `id`, `createdAt`, `updatedAt`, `deletedAt` | `RecordFields` |
 | Change number | `changeNumber`, local, from one counter per database | `Record`, `ChangeCounter` |
@@ -26,24 +27,30 @@ The code is in `android/core/data`. The test helpers are in
 Decisions: [ADR 0004](../adr/0004-room-on-system-sqlite-no-sqlcipher.md)
 (Room on the system SQLite),
 [ADR 0026](../adr/0026-room-build-tools.md) (KSP, Room's Gradle plugin,
-the committed schemas) and
+the committed schemas),
 [ADR 0027](../adr/0027-record-fields-and-stamping.md) (how the record
-fields and the change number are stored and stamped).
+fields and the change number are stored and stamped) and
+[ADR 0051](../adr/0051-a-damaged-database-is-kept.md) (a damaged file is
+kept).
 
 ## The database
 
 1. Every app database is a Room database on the system SQLite. The driver
-   is `AndroidSQLiteDriver`. The app ships no SQLite and no native code.
-2. Build every database with `systemSqliteDatabaseBuilder`:
+   is `SystemSqliteDriver`. The app ships no SQLite and no native code.
+2. Build every database with `systemSqliteDatabaseBuilder`. It takes the
+   app's one `DatabaseFile` ([A damaged file](#a-damaged-file)):
 
    ```kotlin
-   val database = systemSqliteDatabaseBuilder<WaterDatabase>(context, "water.db")
+   val file = DatabaseFile(context, "water.db")
+   val database = systemSqliteDatabaseBuilder<WaterDatabase>(file)
        .addMigrations(*WaterMigrations.All.toTypedArray())
        .build()
    ```
 
-3. Room 3 also picks `AndroidSQLiteDriver` when no driver is set. The
-   builder sets it anyway, so the choice is visible in the code.
+3. Room 3 picks `AndroidSQLiteDriver` of `androidx.sqlite` when no driver
+   is set. Never build a database without the builder: that driver lets
+   Android delete a damaged file. `SystemSqliteDriver` works in the same
+   way but for that.
 4. The build refuses the bundled SQLite driver (`androidx.sqlite:sqlite-bundled`)
    in every module, with a message that names hard rule 2. The APK rules
    check would also find its native library in an APK
@@ -53,7 +60,7 @@ fields and the change number are stored and stamped).
 6. Room checks, when it opens a database, that a migration exists for every
    version step. If one is missing, it stops. Never call
    `fallbackToDestructiveMigration`: it deletes every record.
-7. Write transactions work with `AndroidSQLiteDriver`. DAO calls inside
+7. Write transactions work with `SystemSqliteDriver`. DAO calls inside
    `withWriteTransaction` run in that transaction, and a failure rolls all
    of them back. `RecordWriterTest` checks this.
 
@@ -466,6 +473,66 @@ private fun <T> reads(read: suspend () -> T): Flow<Result<T>> =
 5. Only an `SQLException` counts as a failure of a read. Any other
    exception is a fault of the app, and closes it.
 
+## A damaged file
+
+SQLite finds a file damaged when bytes of it are not what they must be,
+such as after a fault of the phone's storage. Android's default then
+deletes the file, and the app starts with an empty one and says nothing.
+No app of the suite does that (ADR 0051).
+
+1. `SystemSqliteDriver` opens the file with a handler of its own, which
+   deletes nothing. It also catches the damage that Android tells no
+   handler of, such as damage found while a statement is prepared.
+2. `DatabaseFile` then marks the file as damaged. From here on, also
+   after a restart, every open, read and write fails with
+   `SQLiteDatabaseCorruptException`, without touching the file. Only the
+   end of an open transaction still reaches SQLite, which takes back what
+   the transaction wrote.
+3. `DamagedFileGate` of `core/security` shows the question in place of
+   the app's screens, inside `AppLockGate`. The words and the steps are in
+   [Water's specification](../apps/water/spec.md#a-damaged-file).
+4. **Try again** runs `PRAGMA integrity_check` on a connection that only
+   reads. If SQLite finds nothing, the mark goes.
+5. **Start empty** only writes down that the file is to go aside. The
+   move is at the next start, when `DatabaseFile` is made: before the
+   database opens, and before the app looks at its files.
+6. After both, the app's process ends and its screen opens again. What
+   runs has met the damage: Room may no longer follow the writes, and a
+   service may hold what it read in part.
+
+The files are in the no-backup files folder, in `shk-damaged/`:
+
+| Name | What it is |
+|---|---|
+| `damaged` | The mark: an empty file, while the database file counts as damaged. It counts only while there is a database file. |
+| `<time>.wanted/` | **Start empty** was tapped at this time, in milliseconds since 1970. The next start moves the files into it. |
+| `<time>/` | The files that were put aside: the database file, its `-wal`, `-shm` and `-journal` files, and the folders that the app named. |
+
+- The move is a few renames on one file system. If the app stops in the
+  middle of it, the next start goes on. When all is moved, the mark goes,
+  and the last rename gives the folder its last name. Until then the
+  database stays closed, so no new one can start beside what is left of
+  the old one, the mark included. No file is ever overwritten.
+- An app whose records name files gives `DatabaseFile` their folder, as
+  Notes and Meals do. Beside an empty database, the sweep at the start of
+  the app would delete them as files that no record needs.
+- The keys, the settings of the app lock and the other phone-only files
+  stay. The state of sync is in the database, so sync is off.
+- Alarms stay as they are while the file is damaged: `core/notify` keeps
+  them when its source fails. After **Start empty** no record wants one,
+  and they go.
+
+What it does not cover:
+
+- An empty file, of 0 bytes, is a new database for SQLite, and so is a
+  file that is gone. The app then starts empty and says nothing. In
+  Notes and Meals, the sweep of that start deletes the attached files
+  and photos, as no record names them.
+- A file that SQLite can read, but whose version or identity is not
+  Room's, closes the app at each start. Nothing is deleted.
+- If the phone has no room for the mark, the next start finds the damage
+  by itself. If it has none for **Start empty**, the question stays.
+
 ## Rules for DAOs
 
 A table's DAO extends `RecordDao`, which gives `RecordWriter` its
@@ -582,7 +649,7 @@ numbers and the counter as they are. A new record table starts with the
 ### Migration tests
 
 `MigrationTestRule` in `core/testing` wraps Room's `MigrationTestHelper` on
-`AndroidSQLiteDriver`. It runs in Robolectric unit tests.
+`SystemSqliteDriver`. It runs in Robolectric unit tests.
 
 1. `createDatabase(version)` creates the database at an old version from
    its committed schema file. Insert rows with SQL, then close it.
@@ -652,6 +719,7 @@ a wrong migration and a missing step fail.
 |---|---|---|
 | `RecordWriterTest` | `core/data` | Stamping on create, update, delete and restore; deletes only mark; `updatedAt` moves forward when the clock is set back, stops at the last time a record can hold and never moves back; a clock before 1970 or past the year 9999 stamps the nearest time a record can hold, and a backup takes those records; every write gets a new change number, across the tables of a database; a number is not used again after a purge; a failed write transaction rolls back, its numbers with it. For `takeFromBackup`: each of its three answers, the record fields kept, a change number only for a write, a deletion as an edit like any other, the same records taken twice, several calls that roll back together, and a time that no record can hold refused. For `wipe` and `sealFileKeyAgain`: the four record fields kept, `updatedAt` too, a new change number, the record fields the caller changes ignored, a deleted record sealed again, nothing written when there is nothing to do, and a wipe that does not change which edit wins in a restore. For a reserved ID: it comes from the writer's `IdSource`, a create stores the record under it, only an ID this writer reserved and that is not stored is taken, and a create that rolls back keeps the ID reserved. For `createCopy`: a new ID and change number, the content and `createdAt` kept, `updatedAt` now and never before `createdAt`, the record it copies left as it is, nothing written for a missing or deleted record, and a copy that rolls back with its transaction. For `repair`: a time before 1970 held to 0 and one past the year 9999 moved to the time of the repair, or to a later time of the record within the limits, `createdAt` and `deletedAt` never after `updatedAt`, a given time, a later edit and delete that still move forward, a deleted record too, the content the function changes, a new change number, and a backup on another phone that takes the repaired records; nothing written for a record within the limits or a missing one, and the record fields and the change number the function changes ignored. |
 | `ChangedSinceTest` | `core/data` | Paging reads every change once, in order, deleted records included; a clock set back hides no change; a write that commits while a reader is paging is read after it; the query plan uses the index. |
+| `DatabaseFileTest` | `core/data` | A real file, damaged in different ways: it stays byte for byte, but for the counter in its header that SQLite raises when an app opens it; the app is told, and every later use fails without touching it; **Try again** on a file that is fine and on one that is not; the move at the next start, with its folders and after a stop half way; what is put aside, and its deletion. |
 | `SampleMigrationTest` | `core/data` | The example migration with its change numbers and counter, Room opening the migrated file and counting on, every version migrating to the newest, the record conventions, and that a wrong migration and a missing step fail, the missing step with Room's own message. |
 | `RecordConventionsTest` | `core/testing` | The conventions check passes a good database and names each problem; the change number check finds shared and too high numbers. |
 | `TestSourcesTest` | `core/testing` | `TestIdSource` gives valid UUIDs in order; `TestClock` moves only when told. |

@@ -7,6 +7,7 @@ import app.shkriuss.core.crypto.RecordKeyIds
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
@@ -368,6 +369,6 @@ private fun databaseOf(name: String?): ListsDatabase {
     return if (name == null) {
         inMemoryTestDatabaseBuilder<ListsDatabase>(context).build()
     } else {
-        systemSqliteDatabaseBuilder<ListsDatabase>(context, name).build()
+        systemSqliteDatabaseBuilder<ListsDatabase>(DatabaseFile(context, name)).build()
     }
 }

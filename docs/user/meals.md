@@ -329,6 +329,33 @@ own and the Sync app of shkriuss.app. It works as
   while they are open, as any picker does: when you come back, Meals
   asks first, and then adds the photos.
 
+## If the file with your meals is damaged
+
+Meals keeps your meals in one file on the phone. A fault of the phone's
+storage can damage it. Meals then shows "The file with your meals is
+damaged" in place of its screens. The file is still on the phone, and
+nothing was deleted. Until you choose, you cannot use Meals.
+
+1. Tap **Try again**. Meals checks the file once more. If the fault
+   passed, Meals opens as usual.
+2. If the same screen comes back, restart the phone, open Meals, and tap
+   **Try again** once more.
+3. If that does not help, tap **Start empty**, and **Start empty** again
+   in the question. Meals closes, opens again, and is empty. The damaged
+   file is put aside. It is not deleted. Your photos are put aside with
+   it.
+4. In Meals, open **Settings**. Tap **Restore a backup** to bring back
+   your latest backup ([Back up and restore](#back-up-and-restore)). Or
+   turn sync on again: it is off after this ([Sync](#sync)). What is in
+   neither is only in the damaged file.
+5. When you have your meals back, delete the damaged file: in
+   **Settings**, under **Damaged file**, tap **Delete the damaged
+   file**. It holds the meals and the photos you had until that day. You
+   cannot undo this.
+
+If Meals does not open again by itself after step 3, open it yourself.
+With the app lock on, you unlock Meals once more.
+
 ## TalkBack
 
 - Each meal row is one item, such as "Khachapuri, lunch at 13:05, 2

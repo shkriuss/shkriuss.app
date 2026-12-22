@@ -51,7 +51,9 @@ Other components that libraries add, none of them a permission:
   draws the screens' content on two pages of its own. Catalog has no app
   lock, so nothing registers the screen-off receiver of the app lock
   either.
-
+- `androidx.room3.MultiInstanceInvalidationService`: added by Room, which
+  comes with `core/security`. Removed in Catalog's manifest. Catalog has
+  no database.
 - `androidx.startup.InitializationProvider`: not exported. Starts
   libraries when the app starts.
 - `androidx.profileinstaller.ProfileInstallReceiver`: exported, but only

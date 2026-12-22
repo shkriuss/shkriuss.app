@@ -31,7 +31,8 @@ class BudgetApp : Application(), SecurityHost, BudgetHost, CourierHost {
     override val appLock: AppLockWatcher by lazy { AppLockWatcher(this, crypto, onTextHidden = null) }
 
     override val budget: BudgetServices by lazy {
-        BudgetServices(this, BudgetDatabase.open(this), Clock.System, IdSource.RandomUuid, crypto)
+        val file = BudgetDatabase.file(this)
+        BudgetServices(this, file, BudgetDatabase.open(file), Clock.System, IdSource.RandomUuid, crypto)
     }
 
     override val courier: CourierAnswers get() = budget.courier

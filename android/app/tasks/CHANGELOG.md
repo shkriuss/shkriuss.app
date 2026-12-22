@@ -7,6 +7,13 @@ specification is
 
 ## Unreleased
 
+- If the file with your tasks is damaged, Tasks no longer deletes it.
+  It says so in place of its screens, with two buttons. **Try again**
+  checks the file once more. **Start empty** puts it aside and starts
+  with no tasks, so that you can restore a backup or turn on sync.
+  Settings then has the section **Damaged file**, where you delete it
+  once you no longer need it. Before, Android deleted the damaged
+  file, and Tasks started empty without a word.
 - After "Could not open your tasks.", Today, Lists, an open list and the
   task form try again every two seconds, and show what they hold as soon
   as Tasks can read its database. What you typed in the form stays.

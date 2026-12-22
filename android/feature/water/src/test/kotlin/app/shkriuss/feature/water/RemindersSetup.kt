@@ -11,6 +11,7 @@ import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.notify.fixtures.ShownNotification
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.feature.water.data.WaterDatabase
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -101,7 +102,7 @@ internal class RemindersSetup(val clock: TestClock) {
     }
 
     private fun newServices() =
-        WaterServices(app, database, clock, ids, open, notify = { app.notify }, crypto = keys.crypto, zone = ::readZone, work = Dispatchers.Unconfined)
+        WaterServices(app, WaterDatabase.file(app), database, clock, ids, open, notify = { app.notify }, crypto = keys.crypto, zone = ::readZone, work = Dispatchers.Unconfined)
 
     private fun readZone(): ZoneId {
         if (nextZoneReadFails) {

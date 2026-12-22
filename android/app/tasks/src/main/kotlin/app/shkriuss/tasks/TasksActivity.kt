@@ -7,7 +7,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.security.AppLockGate
+import app.shkriuss.core.security.DamagedFileGate
 import app.shkriuss.feature.tasks.tasksServices
+import app.shkriuss.feature.tasks.ui.TasksDamagedFile
 import app.shkriuss.feature.tasks.ui.TasksModels
 import app.shkriuss.feature.tasks.ui.TasksScreens
 
@@ -38,7 +40,9 @@ class TasksActivity : ComponentActivity() {
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             ShkTheme {
-                AppLockGate { TasksScreens(models, versionName) }
+                AppLockGate {
+                    DamagedFileGate(tasksServices.databaseFile, TasksDamagedFile) { TasksScreens(models, versionName) }
+                }
             }
         }
     }

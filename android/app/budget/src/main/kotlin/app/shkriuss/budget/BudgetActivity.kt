@@ -6,7 +6,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.security.AppLockGate
+import app.shkriuss.core.security.DamagedFileGate
 import app.shkriuss.feature.budget.budgetServices
+import app.shkriuss.feature.budget.ui.BudgetDamagedFile
 import app.shkriuss.feature.budget.ui.BudgetModels
 import app.shkriuss.feature.budget.ui.BudgetScreens
 
@@ -30,7 +32,9 @@ class BudgetActivity : ComponentActivity() {
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             ShkTheme {
-                AppLockGate { BudgetScreens(models, versionName) }
+                AppLockGate {
+                    DamagedFileGate(budgetServices.databaseFile, BudgetDamagedFile) { BudgetScreens(models, versionName) }
+                }
             }
         }
     }

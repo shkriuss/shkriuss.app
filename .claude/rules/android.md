@@ -19,8 +19,9 @@ These add to CLAUDE.md. They never replace it.
 - `gradle/verification-metadata.xml` and `gradle/wrapper/` are owner-only.
   Change them only when the owner asks for exactly that change.
 - Min SDK 35. Target and compile SDK 37.
-- Room runs on the system SQLite through `AndroidSQLiteDriver`. No bundled
-  SQLite, no SQLCipher, no EncryptedSharedPreferences.
+- Room runs on the system SQLite through the driver of `core/data`, which
+  never deletes a damaged file. No bundled SQLite, no SQLCipher, no
+  EncryptedSharedPreferences.
 - Only `app/sync` declares `android.permission.INTERNET`. A new permission
   updates `docs/security/permissions.md` in the same pull request.
 - Native code only in `app/grammar`, under its ADR.

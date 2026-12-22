@@ -282,6 +282,49 @@ is "Drinks", not "Drinks today".
    changes, each screen keeps the message until Water starts again. It
    would show old data as current otherwise.
 
+### A damaged file
+
+`water.db` is damaged when SQLite says so: the phone's storage changed
+or lost bytes of it. Water then never deletes it, and reads and writes
+no more of it.
+
+1. The full screen shows `ShkErrorState` in place of every screen,
+   sheet and dialog of Water, as soon as a read or a write finds the
+   damage, and at each start until you chose. It is behind the app lock,
+   as every screen is.
+   - Title: "The file with your drinks is damaged".
+   - Text: "Water cannot open it. It is still on this phone. Nothing was
+     deleted." Then: "Until you choose, you cannot use Water, and
+     reminders may not come."
+   - Two buttons: **Try again**, and under it **Start empty**.
+2. **Try again** checks the whole file once more, and changes nothing in
+   it. "Checking the file" shows meanwhile. If the file is fine now, as
+   after a fault that passed, Water starts again and opens as usual. If
+   not, the question comes back.
+3. **Start empty** asks "Start empty?": "Water starts with no drinks and
+   with its first settings. Then restore your latest backup, or turn on
+   sync, in Settings." Then: "The damaged file stays on this phone until
+   you delete it in Settings." Buttons: **Cancel** and **Start empty**.
+   Water then starts again. Before it opens a database, it puts the
+   damaged file aside, with the files SQLite keeps beside it.
+4. The keys and the app lock stay as they are. Sync is off, since its
+   state was in the damaged file ([On and off](#on-and-off)).
+5. [Settings](#settings-screen) starts with the section **Damaged
+   file** while one was put aside. The row "Delete the damaged file",
+   with "Put aside on 22 December 2026, 2.4 MB" under it, asks "Delete
+   the damaged file?": "It holds the drinks you had until 22 December
+   2026, and Water cannot open it. Delete it once you have your drinks
+   back. You cannot undo this." Buttons: **Cancel** and **Delete**.
+   Each file that was put aside has a row of its own, the newest first.
+   Water never deletes one by itself.
+6. Water starts again by ending its process and opening its screen. With
+   the app lock on, you unlock it once more. What was typed and not
+   saved is lost.
+
+How it works is in
+[data.md](../../architecture/data.md#a-damaged-file), and why in
+[ADR 0051](../../adr/0051-a-damaged-database-is-kept.md).
+
 ### Settings screen
 
 One column of list items under section headers. Each item shows its
@@ -1606,6 +1649,7 @@ Water needed these. All are built.
 | `core/design` | Two additions (owner's decision), each with a sample in Catalog and tests: `ShkProgressDialog`, a dialog with a progress circle and no button, and an optional third button for `ShkDialog` (`otherAction`), whose default leaves every existing dialog as it was. |
 | `core/testing` | App classes with no recovery key (`NewAppForTests`) and with a setup that stopped (`StoppedSetupAppForTests`), and `TestDocuments`, the documents of the file picker for unit tests. |
 | `core/sync-client` | For [Sync](#sync): the courier provider of every data app, declared once in its manifest, which checks the caller and passes each call to the app's `SyncClient` (`CourierProvider`, `CourierHost`); and the calls of a data app to the Sync app, `poke` and `state` (`SyncAppCalls`). |
+| `core/data`, `core/security`, `core/design` | For [a damaged file](#a-damaged-file), in every data app: the database file that no damage deletes (`DatabaseFile`), the question and the section of Settings (`DamagedFileGate`, `DamagedFileSection`), and an optional second button for `ShkErrorState`, with a sample in Catalog. |
 | `core/security` | For [Sync](#sync): the first-need dialog for sync (`RecoveryKeyNeed.SYNC`), with its sentence; and the check of the Sync app, for a caller of the courier provider and before a call to the Sync app (`isSyncApp`, `syncAppLaunchIntent`). |
 
 ## Decided by the owner
@@ -1631,6 +1675,7 @@ The owner's decisions on this page. Each is built into the page above.
 | A change that cannot be saved | Nothing changes, and Water says so. A Save of a drink opens the sheet again with what was typed: "Could not save the drink. Try again." A quick amount, a delete or an Undo: "Could not change your drinks. Try again." A setting: "Could not save the setting. Try again." ([Today](#today), [Add a drink](#add-a-drink-and-edit-a-drink), [Settings screen](#settings-screen)). |
 | A clock before 1970 or after 9999 | Today is held to the days Water keeps, 1 January 1970 to 31 December 9999, as Budget holds its dates. A drink or a goal is saved on that day, not refused ([Units](#units), point 12). When the clock stays wrong past its midnight, the drinks of 31 December 1969 count for its 1 January, which may then have no reminder: accepted, and the reminder rule does not change. |
 | Water 1.0.0 | **Accessibility checks on an emulator**: none for Water 1.0 ([Open](#open), item 8). **Two tables of this page**: the app lock's on and off is not in `core/security`'s file but is which key wraps `file-key`, and "Lock the app" starts at "When it leaves the screen" ([Settings](#settings)); "On this phone only" names `core/notify`'s fired times and its question flag, the set-aside key files and the restore staging folder ([On this phone only](#on-this-phone-only)). **Reminders and a watch**: a known problem of 1.0.0, decided after its release ([Open](#open), item 9). |
+| A damaged file | Kept, never deleted by the app, and never read in part. The app says so in place of its screens, with **Try again** and **Start empty** ([A damaged file](#a-damaged-file), [ADR 0051](../../adr/0051-a-damaged-database-is-kept.md)). The owner approved the screens and the words, for every data app. No rescue of the records that can still be read. |
 
 ## Assumptions
 

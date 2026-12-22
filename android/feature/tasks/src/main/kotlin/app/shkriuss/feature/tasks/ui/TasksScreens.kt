@@ -85,7 +85,7 @@ fun TasksScreens(models: TasksModels, versionName: String) {
                 TasksDestination.SETTINGS -> if (licences) {
                     LicencesContent(onBack = { licencesOpen = false })
                 } else {
-                    SettingsContent(models.backup, models.sync, firstNeed, versionName, onLicences = { licencesOpen = true })
+                    SettingsContent(models.databaseFile, models.backup, models.sync, firstNeed, versionName, onLicences = { licencesOpen = true })
                 }
             }
         }

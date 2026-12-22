@@ -1,6 +1,7 @@
 package app.shkriuss.feature.meals
 
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.feature.meals.data.MealsDatabase
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -31,7 +32,7 @@ class MealsServicesTest {
     private val clock = clockAt()
     private val ids = TestIdSource()
     private val keys by lazy { cryptoIn(temporary.newFolder()) }
-    private val services by lazy { MealsServices(context, database, clock, ids, keys.crypto, MutableStateFlow(true), Dispatchers.Unconfined) }
+    private val services by lazy { MealsServices(context, MealsDatabase.file(context), database, clock, ids, keys.crypto, MutableStateFlow(true), Dispatchers.Unconfined) }
     private val photos = File(context.noBackupFilesDir, MealsServices.PHOTOS_FOLDER)
     private val cameraFolder = File(context.noBackupFilesDir, MealsServices.CAMERA_FOLDER)
 

@@ -5,6 +5,8 @@ development.
 
 ## Unreleased
 
+- **Empty, loading and error states** shows an error state with two
+  buttons, as an app whose file is damaged has.
 - **Progress bars** shows the progress circle, a turning circle for
   work under way in a small place, as the square of a photo that Meals
   is making.

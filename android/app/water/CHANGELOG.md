@@ -7,6 +7,13 @@ get reminders during the hours you choose. Its specification is
 
 ## Unreleased
 
+- If the file with your drinks is damaged, Water no longer deletes it.
+  It says so in place of its screens, with two buttons. **Try again**
+  checks the file once more. **Start empty** puts it aside and starts
+  with no drinks, so that you can restore a backup or turn on sync.
+  Settings then has the section **Damaged file**, where you delete it
+  once you no longer need it. Before, Android deleted the damaged
+  file, and Water started empty without a word.
 - When Water cannot read its database, Today, History, an open day and
   Settings now say "Could not open your drinks." They try again every
   two seconds, and show what they hold as soon as Water can. In

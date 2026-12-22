@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.budget.BackupViewModel
 import app.shkriuss.feature.budget.BudgetNow
@@ -34,6 +35,9 @@ import kotlinx.coroutines.launch
  * opens, so a form or a dialog stays open over whatever shows.
  */
 class BudgetModels(owner: ViewModelStoreOwner, services: BudgetServices) {
+    /** The file of the database, for the section "Damaged file" of Settings. */
+    internal val databaseFile: DatabaseFile = services.databaseFile
+
     private val provider = ViewModelProvider(
         owner,
         viewModelFactory {

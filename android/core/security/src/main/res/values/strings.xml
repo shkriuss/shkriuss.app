@@ -288,4 +288,15 @@
     <string name="sec_turn_on_at_keeper">Or let an app that keeps your recovery key check four of your words.</string>
     <string name="sec_turn_on_check_at">Check the words in %1$s</string>
     <string name="sec_turn_on_keeper_failed">The words could not be checked in %1$s. Try again, or enter all 24 words.</string>
+
+    <!-- The damaged database file. The app gives its own words for the question and for the two dialogs (DamagedFileWords). -->
+    <string name="sec_damaged_checking">Checking the file</string>
+    <string name="sec_damaged_start_empty">Start empty</string>
+    <string name="sec_damaged_start_empty_question">Start empty?</string>
+    <string name="sec_damaged_section">Damaged file</string>
+    <string name="sec_damaged_delete">Delete the damaged file</string>
+    <!-- %1$s is a date, such as "22 December 2026". %2$s is a size, such as "2.4 MB". -->
+    <string name="sec_damaged_put_aside">Put aside on %1$s, %2$s</string>
+    <string name="sec_damaged_delete_question">Delete the damaged file?</string>
+    <string name="sec_damaged_delete_confirm">Delete</string>
 </resources>

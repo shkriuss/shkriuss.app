@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
@@ -23,6 +24,8 @@ import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.refuseReadsOfShown
 import app.shkriuss.core.testing.rename
 import app.shkriuss.core.testing.writeTo
@@ -35,6 +38,7 @@ import app.shkriuss.feature.water.WaterUnit
 import app.shkriuss.feature.water.data.GoalEntity
 import app.shkriuss.feature.water.data.IntakeEntity
 import app.shkriuss.feature.water.data.SettingsEntity
+import app.shkriuss.feature.water.data.WaterDatabase
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
@@ -795,6 +799,48 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("LicenceNotice", config)
     }
 
+    // The damaged file.
+
+    /** The question in place of every screen, while `water.db` is damaged. */
+    @Test
+    fun damagedFile() {
+        start()
+        findDamaged(testApp.test.services.databaseFile)
+        compose.waitForText(words(R.string.water_damaged_title))
+        compose.captureWholeScreen("DamagedFile", config)
+    }
+
+    @Test
+    fun damagedFileStartEmpty() {
+        start()
+        findDamaged(testApp.test.services.databaseFile)
+        compose.tap(SecurityR.string.sec_damaged_start_empty)
+        compose.waitForText(words(R.string.water_damaged_start_empty))
+        captureWindows("DamagedFileStartEmpty")
+    }
+
+    /** Settings from its top, with the section "Damaged file". */
+    @Test
+    fun settingsWithADamagedFile() {
+        openSettingsWithADamagedFile()
+        captureWindows("SettingsDamagedFile")
+    }
+
+    @Test
+    fun damagedFileDelete() {
+        openSettingsWithADamagedFile()
+        compose.tap(SecurityR.string.sec_damaged_delete)
+        compose.waitForText(words(SecurityR.string.sec_damaged_delete_question))
+        captureWindows("DamagedFileDelete")
+    }
+
+    /** Opens Settings on a phone with a damaged file of 2.4 MB, put aside three days before. */
+    private fun openSettingsWithADamagedFile() {
+        putDamagedAside(ApplicationProvider.getApplicationContext(), WaterDatabase.FILE_NAME, testApp.test.clock.nowMillis - THREE_DAYS, size = 2_400_000)
+        openSettings()
+        compose.waitForText(words(SecurityR.string.sec_damaged_delete))
+    }
+
     /** Starts Water and opens Settings, with all of its sections. */
     private fun openSettings() {
         start()
@@ -868,6 +914,8 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     companion object {
+        private const val THREE_DAYS = 3 * 86_400_000L
+
         /** Settings, the part that scrolls and holds Version: not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val SETTINGS
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.water_version)))

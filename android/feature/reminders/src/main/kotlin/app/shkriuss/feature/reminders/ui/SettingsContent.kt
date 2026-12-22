@@ -7,10 +7,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkTopBar
+import app.shkriuss.core.security.DamagedFileSection
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.sync.SyncSectionContent
 import app.shkriuss.core.sync.SyncSectionViewModel
@@ -28,6 +30,7 @@ import app.shkriuss.feature.reminders.R
  */
 @Composable
 internal fun SettingsContent(
+    databaseFile: DatabaseFile,
     backup: BackupViewModel,
     sync: SyncSectionViewModel,
     firstNeed: RecoveryKeyFirstNeedState,
@@ -37,6 +40,7 @@ internal fun SettingsContent(
     val keys by backup.state.collectAsState()
     val syncSection by sync.state.collectAsState()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.reminders_settings)) }, scrollable = true) {
+        DamagedFileSection(databaseFile, RemindersDamagedFile)
         // The three sections show together, so that none comes in above a row a finger is on.
         if (syncSection.loaded) {
             BackupAndSecuritySections(keys, firstNeed) {

@@ -335,6 +335,33 @@ them just now. It tries again every two seconds, and shows them as soon
 as it can. If the message stays for more than a few seconds, swipe
 Reminders away in the list of recent apps, and open it again.
 
+## If the file with your reminders is damaged
+
+Reminders keeps your reminders in one file on the phone. A fault of the phone's
+storage can damage it. Reminders then shows "The file with your reminders is
+damaged" in place of its screens. The file is still on the phone, and
+nothing was deleted. Until you choose, you cannot use Reminders, and reminders may not come.
+
+1. Tap **Try again**. Reminders checks the file once more. If the fault
+   passed, Reminders opens as usual.
+2. If the same screen comes back, restart the phone, open Reminders, and
+   tap **Try again** once more.
+3. If that does not help, tap **Start empty**, and **Start empty** again
+   in the question. Reminders closes, opens again, and is empty. The
+   damaged file is put aside. It is not deleted.
+4. In Reminders, open **Settings**. Tap **Restore a backup** to bring
+   back your latest backup ([Back up and
+   restore](#back-up-and-restore)). Or turn sync on again: it is off
+   after this ([Sync](#sync)). What is in neither is only in the damaged
+   file.
+5. When you have your reminders back, delete the damaged file: in
+   **Settings**, under **Damaged file**, tap **Delete the damaged
+   file**. It holds the reminders you had until that day. You cannot
+   undo this.
+
+If Reminders does not open again by itself after step 3, open it yourself.
+With the app lock on, you unlock Reminders once more.
+
 ## TalkBack
 
 - Each row of Upcoming and Past is one item, such as "Pills, tomorrow at

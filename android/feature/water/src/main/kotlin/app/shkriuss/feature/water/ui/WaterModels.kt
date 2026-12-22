@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.water.BackupViewModel
 import app.shkriuss.feature.water.DayViewModel
@@ -19,6 +20,9 @@ import app.shkriuss.feature.water.WaterServices
  * are these ViewModels and the screen's saved state.
  */
 class WaterModels(owner: ViewModelStoreOwner, services: WaterServices) {
+    /** The file of the database, for the section "Damaged file" of Settings. */
+    internal val databaseFile: DatabaseFile = services.databaseFile
+
     /** Today's date: the one source that Today, History, the open day, Settings and the reminder line observe. */
     private val date = services.today.also { it.check() }
 

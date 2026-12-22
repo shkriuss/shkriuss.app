@@ -23,6 +23,11 @@ Not released yet.
 - If the database cannot be read, the screen says "Could not open your
   meals." It tries again every two seconds until it can. If the message
   stays, close Meals and open it again.
+- If the file with your meals is damaged, Meals does not delete it. It
+  says so in place of its screens, with **Try again** and **Start
+  empty**. **Start empty** puts the file aside with your photos.
+  Settings then has the section **Damaged file**, where you delete it
+  once you no longer need it.
 - **Take a photo** starts the camera app, which writes the photo into
   one private file through Meals' own camera provider. **Choose
   photos** opens Android's photo picker. While a photo is being made,

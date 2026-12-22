@@ -7,6 +7,13 @@ month against the limits you plan. Its specification is
 
 ## Unreleased
 
+- If the file with your budget is damaged, Budget no longer deletes
+  it. It says so in place of its screens, with two buttons. **Try
+  again** checks the file once more. **Start empty** puts it aside and
+  starts with no entries, so that you can restore a backup or turn on
+  sync. Settings then has the section **Damaged file**, where you
+  delete it once you no longer need it. Before, Android deleted the
+  damaged file, and Budget started empty without a word.
 - After "Could not open your budget.", Month, Entries, an open category,
   the entry form and Settings try again every two seconds, and show what
   they hold as soon as Budget can read its database. What you typed in

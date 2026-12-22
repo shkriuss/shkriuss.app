@@ -1,13 +1,13 @@
 package app.shkriuss.core.design
 
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +42,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -255,6 +256,24 @@ class ShkContentComponentsTest(private val fontScale: Float) {
         assertEquals(listOf(TITLE, BODY), texts(compose.onNode(hasText(TITLE)).fetchSemanticsNode().config))
         assertEquals(listOf(ACTION), texts(compose.onNode(hasClickAction()).fetchSemanticsNode().config))
         assertNoContentDescriptions()
+    }
+
+    @Test
+    fun eachButtonOfAnErrorStateDoesItsOwnAction() {
+        val taps = mutableListOf<String>()
+        show {
+            ShkErrorState(
+                title = TITLE,
+                action = ShkStateAction(ACTION) { taps += ACTION },
+                secondAction = ShkStateAction(SECOND_ACTION) { taps += SECOND_ACTION },
+            )
+        }
+
+        compose.onAllNodes(hasClickAction()).assertCountEquals(2)
+        compose.onNode(hasText(SECOND_ACTION)).performClick()
+        compose.onNode(hasText(ACTION)).performClick()
+
+        assertEquals(listOf(SECOND_ACTION, ACTION), taps)
     }
 
     @Test
@@ -521,6 +540,7 @@ class ShkContentComponentsTest(private val fontScale: Float) {
         private const val TITLE = "No notes yet"
         private const val BODY = "Notes you write show here."
         private const val ACTION = "New note"
+        private const val SECOND_ACTION = "Start empty"
         private const val LOADING = "Loading notes"
         private const val NO_RESULTS = "No results"
         private const val NO_RESULTS_BODY = "Try other words."

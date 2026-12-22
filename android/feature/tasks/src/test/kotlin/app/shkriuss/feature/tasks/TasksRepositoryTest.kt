@@ -3,6 +3,7 @@ package app.shkriuss.feature.tasks
 import android.content.Context
 import android.database.SQLException
 import app.shkriuss.core.data.Clock
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.systemSqliteDatabaseBuilder
@@ -500,7 +501,7 @@ class TasksRepositoryTest {
     fun aClearedTickTwiceKeepsTheMarkOfThePressThatCounted() {
         // A database in a file, so that a read can run while a write is open, as in the app.
         context.deleteDatabase(FILE_DATABASE)
-        val fileDatabase = systemSqliteDatabaseBuilder<TasksDatabase>(context, FILE_DATABASE).build()
+        val fileDatabase = systemSqliteDatabaseBuilder<TasksDatabase>(DatabaseFile(context, FILE_DATABASE)).build()
         val inWrite = CompletableDeferred<Unit>()
         val mayCommit = CompletableDeferred<Unit>()
         // The first reopen's write waits, inside its transaction, until the test lets it commit.

@@ -5,7 +5,7 @@ import androidx.room3.RoomDatabase
 import androidx.room3.migration.Migration
 import androidx.room3.testing.MigrationTestHelper
 import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.driver.AndroidSQLiteDriver
+import app.shkriuss.core.data.SystemSqliteDriver
 import kotlin.reflect.KClass
 import kotlinx.coroutines.runBlocking
 import org.junit.rules.TestRule
@@ -43,7 +43,7 @@ class MigrationTestRule(
     private val helper = MigrationTestHelper(
         instrumentation = instrumentation,
         file = instrumentation.targetContext.getDatabasePath(databaseName),
-        driver = AndroidSQLiteDriver(),
+        driver = SystemSqliteDriver(),
         databaseClass = databaseClass,
     )
 

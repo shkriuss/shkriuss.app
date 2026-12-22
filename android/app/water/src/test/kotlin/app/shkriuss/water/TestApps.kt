@@ -3,6 +3,7 @@ package app.shkriuss.water
 import android.app.Application
 import android.content.Intent
 import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyHost
 import app.shkriuss.core.security.SecurityHost
@@ -53,10 +54,13 @@ class TestWater(
     open: Intent = Intent(app, WaterActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
     /** The Sync app on the phone of the test. Not installed, unless the test says otherwise. */
     val syncApp: FakeSyncApp = FakeSyncApp(),
+    /** The file of [database], when the test keeps one, and of the question about a damaged file. */
+    databaseFile: DatabaseFile = WaterDatabase.file(app),
 ) {
     /** What the app class hands to the screens. */
     val services: WaterServices = WaterServices(
         app,
+        databaseFile,
         database,
         clock,
         ids,

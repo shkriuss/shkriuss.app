@@ -1,0 +1,225 @@
+package app.shkriuss.core.security
+
+import android.content.ComponentName
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import app.shkriuss.core.data.DatabaseFile
+import app.shkriuss.core.design.ShkText
+import app.shkriuss.core.design.ShkTheme
+import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.putDamagedAside
+import java.io.File
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The question about a damaged database file ([DamagedFileGate]) and its
+ * section of Settings ([DamagedFileSection]). The start of the app that
+ * follows both answers ends the process, so here it is only counted; what
+ * the next start does is a new [DatabaseFile].
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DamagedFileGateTest {
+    private val compose = createAndroidComposeRule<ComponentActivity>()
+
+    /** The plain activity is in no manifest, so it is added to Robolectric's package manager first. */
+    private val plainActivity = object : ExternalResource() {
+        override fun before() {
+            val app = RuntimeEnvironment.getApplication()
+            shadowOf(app.packageManager).addActivityIfNotPresent(ComponentName(app, ComponentActivity::class.java))
+        }
+    }
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(plainActivity).around(compose)
+
+    private val context get() = RuntimeEnvironment.getApplication()
+    private val path: File get() = context.getDatabasePath(NAME)
+    private val file by lazy { DatabaseFile(context, NAME) }
+
+    /** How often the app was started again. */
+    private var starts = 0
+
+    @Test
+    fun theScreensOfTheAppShowWhileTheFileIsFine() {
+        showGate()
+
+        compose.onNodeWithText(CONTENT).assertExists()
+        compose.onNodeWithText(TITLE).assertDoesNotExist()
+    }
+
+    /** As when a screen reads the damaged part of the file. */
+    @Test
+    fun theQuestionTakesThePlaceOfTheScreensAsSoonAsTheDamageIsFound() {
+        showGate()
+
+        findDamaged(file)
+        waitFor(TITLE)
+
+        compose.onNodeWithText(BODY).assertExists()
+        compose.onNodeWithText(CONTENT).assertDoesNotExist()
+        assertEquals(0, starts)
+    }
+
+    @Test
+    fun tryAgainAsksAgainWhileTheFileIsDamaged() {
+        findDamaged(file)
+        val damaged = path.readBytes()
+        showGate()
+
+        compose.onNodeWithText("Try again").performClick()
+        waitFor("Checking the file")
+        waitFor(TITLE)
+
+        assertEquals(0, starts)
+        assertTrue(damaged.contentEquals(path.readBytes()))
+    }
+
+    @Test
+    fun tryAgainStartsTheAppAgainIfTheFileIsFineNow() {
+        findDamaged(file)
+        // An empty file is a new database for SQLite: nothing is wrong with it.
+        path.writeBytes(ByteArray(0))
+        showGate()
+
+        compose.onNodeWithText("Try again").performClick()
+        waitForTheStart()
+
+        assertFalse(DatabaseFile(context, NAME).isDamaged.value)
+    }
+
+    @Test
+    fun startEmptyAsksFirst() {
+        findDamaged(file)
+        showGate()
+
+        compose.onNodeWithText("Start empty").performClick()
+        compose.onNodeWithText("Start empty?").assertExists()
+        compose.onNodeWithText(START).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Start empty?").assertDoesNotExist()
+        assertEquals(0, starts)
+        assertTrue(DatabaseFile(context, NAME).isDamaged.value)
+    }
+
+    @Test
+    fun startEmptyPutsTheFileAsideAtTheNextStart() {
+        findDamaged(file)
+        val damaged = path.readBytes()
+        showGate()
+
+        compose.onNodeWithText("Start empty").performClick()
+        compose.onNode(hasText("Start empty") and hasAnyAncestor(isDialog())).performClick()
+        waitForTheStart()
+
+        assertTrue("Nothing moves before the next start", damaged.contentEquals(path.readBytes()))
+        val next = DatabaseFile(context, NAME)
+        assertFalse(next.isDamaged.value)
+        assertFalse(path.exists())
+        assertEquals(damaged.size.toLong(), runBlocking { next.setAside() }.single().bytes)
+    }
+
+    @Test
+    fun settingsShowsNothingWithoutADamagedFile() {
+        showSection()
+
+        compose.onNodeWithText(CONTENT).assertExists()
+        compose.onNodeWithText("Damaged file").assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsDeletesTheFileOnlyAfterAYes() {
+        putDamagedAside(context, NAME, MAY)
+        showSection()
+        waitFor("Damaged file")
+
+        compose.onNodeWithText("Put aside on May 4, 2026, 8.2 kB").performClick()
+        compose.onNodeWithText("Delete the damaged file?").assertExists()
+        compose.onNode(hasText("May 4, 2026", substring = true) and hasAnyAncestor(isDialog())).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        assertEquals(1, runBlocking { file.setAside() }.size)
+
+        compose.onNodeWithText("Put aside on May 4, 2026, 8.2 kB").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(hasText("Damaged file")).fetchSemanticsNodes().isEmpty() }
+
+        assertTrue(runBlocking { file.setAside() }.isEmpty())
+    }
+
+    @Test
+    fun settingsShowsEachFileThatWasPutAside() {
+        putDamagedAside(context, NAME, MAY)
+        putDamagedAside(context, NAME, MAY + DAY)
+        showSection()
+        waitFor("Damaged file")
+
+        compose.onNodeWithText("Put aside on May 5, 2026, 8.2 kB").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(hasText("May 5", substring = true)).fetchSemanticsNodes().isEmpty() }
+
+        compose.onNodeWithText("Put aside on May 4, 2026, 8.2 kB").assertExists()
+    }
+
+    private fun showGate() = show { DamagedFileGate(file, WORDS) { ShkText(CONTENT) } }
+
+    private fun showSection() = show {
+        Column {
+            DamagedFileSection(file, WORDS)
+            ShkText(CONTENT)
+        }
+    }
+
+    private fun show(content: @Composable () -> Unit) {
+        compose.setContent {
+            ShkTheme { CompositionLocalProvider(LocalStartAgain provides { starts++ }, content = content) }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun waitFor(text: String) = compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+
+    /** Each look lets the main thread run what waits for it. */
+    private fun waitForTheStart() = compose.waitUntil(WAIT_MILLIS) {
+        compose.waitForIdle()
+        starts == 1
+    }
+
+    private companion object {
+        const val NAME = "gate-test.db"
+        const val CONTENT = "The screens of the app"
+        const val WAIT_MILLIS = 5_000L
+
+        /** 4 May 2026, 12:00 UTC, and one day. */
+        const val MAY = 1_777_896_000_000L
+        const val DAY = 86_400_000L
+
+        /** Words of this module in place of an app's own. */
+        val WORDS = DamagedFileWords(R.string.sec_failed, R.string.sec_unfinished, R.string.sec_no_key, R.string.sec_set_up)
+        val TITLE: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_failed)
+        val BODY: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_unfinished)
+        val START: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_no_key)
+    }
+}

@@ -62,7 +62,7 @@ class BudgetDatabaseTest {
 
     @Test
     fun theConnectionThatWritesHasSecureDeleteOn() = runBlocking {
-        val database = BudgetDatabase.open(context)
+        val database = BudgetDatabase.open(BudgetDatabase.file(context))
         try {
             BudgetRepository(database, clockAt(), TestIdSource()).addCategory("Food", Kind.SPENDING)
             val secureDelete = database.useWriterConnection { connection ->
@@ -79,7 +79,7 @@ class BudgetDatabaseTest {
 
     @Test
     fun theCheckpointCutsTheWriteAheadFileToZero() = runBlocking {
-        val database = BudgetDatabase.open(context)
+        val database = BudgetDatabase.open(BudgetDatabase.file(context))
         try {
             val repository = BudgetRepository(database, clockAt(), TestIdSource())
             repeat(5) { repository.addEntry(NewEntry(Kind.SPENDING, gel(1250L + it), NO_CATEGORY, DEC_16, "Bread ".repeat(16).trim())) }

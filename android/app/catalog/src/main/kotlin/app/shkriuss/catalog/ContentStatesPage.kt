@@ -86,6 +86,14 @@ fun ContentStatesPage(modifier: Modifier = Modifier) {
                         action = ShkStateAction(text = stringResource(R.string.sample_try_again), onClick = {}),
                     )
                 },
+                ComponentState(R.string.state_with_two_buttons) {
+                    ShkErrorState(
+                        title = stringResource(R.string.sample_damaged),
+                        body = stringResource(R.string.sample_damaged_body),
+                        action = ShkStateAction(text = stringResource(R.string.sample_try_again), onClick = {}),
+                        secondAction = ShkStateAction(text = stringResource(R.string.sample_start_empty), onClick = {}),
+                    )
+                },
                 ComponentState(R.string.state_without_button) {
                     ShkErrorState(
                         title = stringResource(R.string.sample_load_error),

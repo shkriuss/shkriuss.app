@@ -1,0 +1,113 @@
+package app.shkriuss.core.security
+
+import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.shkriuss.core.data.DatabaseFile
+import app.shkriuss.core.data.SetAsideFile
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * An app's own words about its damaged file, since each app names what it
+ * holds: tasks, notes, drinks (docs/apps/water/spec.md, "A damaged file").
+ * The words that are the same in every app are in this module.
+ */
+class DamagedFileWords(
+    /** "The file with your tasks is damaged". */
+    @param:StringRes val title: Int,
+    /** What follows from it, and that nothing was deleted. */
+    @param:StringRes val body: Int,
+    /** The text of "Start empty?": what the app starts with, and what stays on the phone. */
+    @param:StringRes val startEmpty: Int,
+    /** The text of "Delete the damaged file?", with the date it was put aside as `%1$s`. */
+    @param:StringRes val delete: Int,
+)
+
+/** What an app shows of its damaged file: the question in place of its screens, and the section of Settings. */
+internal data class DamagedFileScreen(
+    /** True while **Try again** checks the file. */
+    val checking: Boolean = false,
+    /** True while "Start empty?" is open. */
+    val askingToStart: Boolean = false,
+    /** True once the app has to start again: the file is fine, or goes aside at that start. */
+    val startAgain: Boolean = false,
+    /** The files that were put aside, the newest first. Settings shows a row for each. */
+    val setAside: List<SetAsideFile> = emptyList(),
+    /** The file that "Delete the damaged file?" is open for, or null. */
+    val askingToDelete: SetAsideFile? = null,
+)
+
+/**
+ * The ViewModel of an app's damaged database [file], the same in every app
+ * with a database. [DamagedFileGate] and [DamagedFileSection] make it.
+ */
+internal class DamagedFileViewModel(
+    private val file: DatabaseFile,
+    private val work: CoroutineContext = EmptyCoroutineContext,
+) : ViewModel() {
+    private val screen = MutableStateFlow(DamagedFileScreen())
+
+    /** What shows. */
+    val state: StateFlow<DamagedFileScreen> = screen.asStateFlow()
+
+    init {
+        // Something goes aside only while the app starts, so one read is enough.
+        viewModelScope.launch(work) { readSetAside() }
+    }
+
+    /**
+     * **Try again**: checks the file once more, and starts the app again if
+     * it is fine. The words "Checking the file" show for a moment at least:
+     * otherwise a file that is still damaged would look like a button that
+     * does nothing.
+     */
+    fun tryAgain() {
+        if (screen.value.checking || screen.value.startAgain) return
+        screen.update { it.copy(checking = true) }
+        viewModelScope.launch(work) {
+            val fine = async { file.tryAgain() }
+            delay(SHOWN_MILLIS)
+            val startAgain = fine.await()
+            screen.update { it.copy(checking = false, startAgain = startAgain) }
+        }
+    }
+
+    /** **Start empty**: asks first. */
+    fun askToStart() = screen.update { it.copy(askingToStart = true) }
+
+    /** **Start empty** in the question: the file goes aside when the app starts again, which is at once. */
+    fun startEmpty() {
+        viewModelScope.launch(work) { if (file.startEmpty()) screen.update { it.copy(startAgain = true) } }
+    }
+
+    /** **Delete the damaged file**: asks first. */
+    fun askToDelete(aside: SetAsideFile) = screen.update { it.copy(askingToDelete = aside) }
+
+    /** **Delete** in the question. If something of it stays, its row stays too. */
+    fun delete(aside: SetAsideFile) {
+        viewModelScope.launch(work) {
+            file.delete(aside)
+            readSetAside()
+        }
+    }
+
+    /** The open question closes. */
+    fun closeQuestion() = screen.update { it.copy(askingToStart = false, askingToDelete = null) }
+
+    private suspend fun readSetAside() {
+        val aside = file.setAside()
+        screen.update { it.copy(setAside = aside) }
+    }
+
+    private companion object {
+        const val SHOWN_MILLIS = 700L
+    }
+}

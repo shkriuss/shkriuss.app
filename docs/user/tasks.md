@@ -370,6 +370,32 @@ It works as [in Water](water.md#sync).
   ([The app lock](app-lock.md)). It needs the recovery key. Tasks still
   shows your reminders at their time while it is locked.
 
+## If the file with your tasks is damaged
+
+Tasks keeps your tasks in one file on the phone. A fault of the phone's
+storage can damage it. Tasks then shows "The file with your tasks is
+damaged" in place of its screens. The file is still on the phone, and
+nothing was deleted. Until you choose, you cannot use Tasks, and reminders may not come.
+
+1. Tap **Try again**. Tasks checks the file once more. If the fault
+   passed, Tasks opens as usual.
+2. If the same screen comes back, restart the phone, open Tasks, and tap
+   **Try again** once more.
+3. If that does not help, tap **Start empty**, and **Start empty** again
+   in the question. Tasks closes, opens again, and is empty. The damaged
+   file is put aside. It is not deleted.
+4. In Tasks, open **Settings**. Tap **Restore a backup** to bring back
+   your latest backup ([Back up and restore](#back-up-and-restore)). Or
+   turn sync on again: it is off after this ([Sync](#sync)). What is in
+   neither is only in the damaged file.
+5. When you have your tasks back, delete the damaged file: in
+   **Settings**, under **Damaged file**, tap **Delete the damaged
+   file**. It holds the tasks you had until that day. You cannot undo
+   this.
+
+If Tasks does not open again by itself after step 3, open it yourself.
+With the app lock on, you unlock Tasks once more.
+
 ## TalkBack
 
 - Each task row is one item, such as "Pay rent, due today at 10:00,

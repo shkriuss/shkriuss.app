@@ -63,7 +63,7 @@ class RemindersDatabaseTest {
     @Test
     fun remindersOpensTheMigratedDatabase() {
         migrations.createDatabase(1).use(::insertVersion1Rows)
-        val database = RemindersDatabase.open(context)
+        val database = RemindersDatabase.open(RemindersDatabase.file(context))
         try {
             val reminders = runBlocking { database.reminders().all() }
             assertEquals(listOf(PILLS, GYM), reminders.map { it.record.id })

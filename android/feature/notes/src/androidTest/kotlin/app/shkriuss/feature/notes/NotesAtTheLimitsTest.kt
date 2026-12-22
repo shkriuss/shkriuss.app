@@ -70,7 +70,7 @@ class NotesAtTheLimitsTest {
     @Before
     fun anEmptyDatabase() {
         context.deleteDatabase(NotesDatabase.FILE_NAME)
-        database = NotesDatabase.open(context)
+        database = NotesDatabase.open(NotesDatabase.file(context))
     }
 
     @After

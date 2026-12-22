@@ -813,6 +813,7 @@ screen, so the Catalog has no sample.
 | With supporting or trailing text, with an icon | List item. |
 | Announced (`announce = true`) | Empty state, when it answers something the user just did. Loading and error states are always announced. See [TalkBack](#talkback). |
 | With a button (`action` given) | Empty state, error state. `action` is a `ShkStateAction`: the words on the button and what a tap does, together, so a state cannot show a button that does nothing (owner decision). |
+| With a second button (`secondAction` given) | Error state, for the rare problem with another way out, such as "Start empty". It is a text button under the first one, which weighs less. |
 | With Back (`onBack` given), with actions (`actions` given) | Top bar. Each action is a `ShkTopBarAction`: its icon, its label and what a tap does. An action can be turned off (`enabled = false`). |
 | Announcing its title (`announceTitle = true`) | Top bar. |
 | Selected (`selectedIndex`) | One destination of the navigation. A destination has no disabled state: leave out a place that is not there. |
@@ -843,9 +844,9 @@ making the components look bigger. Floating action buttons are 56 dp.
 A card that can be tapped is one touch target, as large as the card and
 at least 48 dp tall. A list item that can be tapped is one touch target,
 at least 48 dp tall, text included, as the row of a checkbox is. The
-button of an empty or error state is a tonal button. A card without
-`onClick`, the section header, the divider and the loading state cannot
-be touched.
+button of an empty or error state is a tonal button, and the second
+button of an error state is a text button. A card without `onClick`, the
+section header, the divider and the loading state cannot be touched.
 
 A checkbox, switch or radio button sits in a row with its text. The
 whole row is one touch target, at least 48 dp tall, so a tap on the text
@@ -1521,8 +1522,9 @@ Components:
 14. **Empty, loading and error**: the empty state with an icon and a
     button, answering a search (announced), with a title only and with
     long text; the
-    loading state with short and long text; the error state with and
-    without a button and with long text; then an error state to try,
+    loading state with short and long text; the error state with a
+    button, with two buttons, without a button and with long text; then
+    an error state to try,
     which turns into a loading state (owner decision).
 15. **Top bars**: the top bar with a title only, with Back, with actions,
     with Back and an action, with an action turned off, with a title

@@ -5,12 +5,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkTopBar
+import app.shkriuss.core.security.DamagedFileSection
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.sync.SyncSectionContent
 import app.shkriuss.core.sync.SyncSectionViewModel
@@ -33,6 +35,7 @@ import app.shkriuss.feature.notes.SettingsViewModel
  */
 @Composable
 internal fun SettingsContent(
+    databaseFile: DatabaseFile,
     model: SettingsViewModel,
     backup: BackupViewModel,
     sync: SyncSectionViewModel,
@@ -46,6 +49,7 @@ internal fun SettingsContent(
     val syncSection by sync.state.collectAsState()
     val format = rememberNotesFormat()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.notes_settings)) }, scrollable = true, snackbarHostState = snackbar) {
+        DamagedFileSection(databaseFile, NotesDamagedFile)
         ShkSectionHeader(stringResource(R.string.notes_section_files))
         when (val line = files) {
             FilesLine.Loading -> Unit

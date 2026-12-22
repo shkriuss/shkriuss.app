@@ -78,7 +78,7 @@ fun RemindersScreens(models: RemindersModels, versionName: String) {
                 RemindersDestination.SETTINGS -> if (licences) {
                     LicencesContent(onBack = { licencesOpen = false })
                 } else {
-                    SettingsContent(models.backup, models.sync, firstNeed, versionName, onLicences = { licencesOpen = true })
+                    SettingsContent(models.databaseFile, models.backup, models.sync, firstNeed, versionName, onLicences = { licencesOpen = true })
                 }
             }
         }
