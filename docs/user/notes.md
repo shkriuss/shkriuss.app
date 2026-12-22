@@ -365,11 +365,12 @@ nothing. But it cannot open the attached files that are left: each one
 needs its note, which a backup or sync brings back together with its
 files.
 
-A second file holds the changes since Notes last started. If only that
-one is still on the phone, Notes shows the same screen, and cannot open
-it alone either. If that one is empty or gone too, for example because
-you changed nothing since then, Notes cannot tell this from its first
-start, and starts empty.
+A second file often holds your latest changes. Notes moves them into the
+first file at each start, before each backup, and each time it clears
+what you deleted. If only the second file is left, with changes in it,
+Notes shows the same screen, and cannot open it alone either. If that one
+is empty or gone too, for example because you changed nothing since then,
+Notes cannot tell this from its first start, and starts empty.
 
 ## TalkBack
 
