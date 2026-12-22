@@ -249,7 +249,7 @@ class NoteImagesTest {
         val before = runBlocking { phone.repository.shownFileCount(note) }
         adds.add(note, listOf(pick))
         eventually { runBlocking { phone.repository.shownFileCount(note) } > before }
-        return runBlocking { phone.repository.filesOf(note).first().last() }
+        return runBlocking { phone.repository.filesOf(note).first().getOrThrow().last() }
     }
 
     /** A blue image of [width] by [height] pixels; with [middle], blue only in a band of that width in its middle, red at both sides. */

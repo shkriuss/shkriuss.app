@@ -917,7 +917,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 17 test classes with 332 tests: the limits of every
+- `feature/notes` has 18 test classes with 347 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -931,7 +931,8 @@ second build must write the same mapping file, or the release stops. See
   repository, with Undo, the wipe, the sweep at start, which first
   repairs the times that Notes 1.0.0 stored outside the limits, and
   deletes a file of a deleted note only with the note's time, a sweep
-  the database refuses, which still checkpoints, and the pokes
+  the database refuses, which still checkpoints, the pokes, and that a
+  save reads the note's files again only after a read of them failed
   (`NotesRepositoryTest`); the adds of files, reading them back, the
   state of each row, **Save a copy**, which never deletes its document,
   so that nothing logs its name, the type of a picked file read without
@@ -950,6 +951,12 @@ second build must write the same mapping file, or the release stops. See
   something typed waits, and its one poke when it closes, and which
   note is open, also after Android
   stopped Notes (`OpenNoteViewModelTest`);
+  that the list, a search, an open note with what is typed, its files
+  and their states, and Settings show their data again after a read
+  failed, or if the database could not be read when they started, with
+  and without a write, that another search does not wait for one that
+  could not be read, and that every screen keeps its error once Room
+  could not begin to watch the tables for writes (`FailedReadsTest`);
   that a cursor move the text field sends before it draws a version
   from sync is not taken for typing over it, with the real field
   (`BodyEditorTest`);
@@ -964,7 +971,9 @@ second build must write the same mapping file, or the release stops. See
   and a save are the test's own, and so is the clock of the save times.
   A trigger that aborts every write to a table stands for a disk that
   refuses a write, and one that aborts only bringing a deleted row back
-  for a disk that refuses an Undo and would take its wipe. A test that
+  for a disk that refuses an Undo and would take its wipe. Another name
+  for a column or a table stands for a database that cannot be read for
+  a moment. A test that
   acts while such a write waits gives its database `HoldableWork` to
   work on, and holds it: a write that the test does not hold can be
   done before the test has acted. The limit of
@@ -1369,7 +1378,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 14 test classes with 246 tests: the schema,
+- `feature/budget` has 15 test classes with 259 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1401,7 +1410,14 @@ second build must write the same mapping file, or the release stops. See
   or at 100,000 entries, opens the form again, that **Add an entry**
   reads the clock at the press, and that the settings currency follows
   a change of the region
-  (`ViewModelsTest`); and how
+  (`ViewModelsTest`); that Month, Entries, a category, the form with
+  what is typed, and Settings show their data again after a read failed,
+  or if the database could not be read when they started, with and
+  without a write, that every screen keeps its error once Room could not
+  begin to watch the tables for writes, also after a move to another
+  month, that the month bar stays meanwhile
+  and a move reads again, and that the form and the dialogs still follow
+  their records (`FailedReadsTest`); and how
   the screens write months, days, amounts, lines and the problems of an
   amount, and what TalkBack reads for them, also in German
   (`BudgetFormatTest`); backup and restore and the licences
@@ -1411,7 +1427,8 @@ second build must write the same mapping file, or the release stops. See
   tests of the repository, the snackbar, the sweep and the ViewModels
   use a database in memory. Each test waits for the
   state it expects. A trigger that aborts every write to a table
-  stands for a disk that refuses a write.
+  stands for a disk that refuses a write, and another name for a column
+  or a table for a database that cannot be read for a moment.
   - The tests of backup and restore use real keys from
     `SoftwareKeysApp`, and a second phone with the same recovery key
     (`AnotherPhone`), so that a test can restore what another phone

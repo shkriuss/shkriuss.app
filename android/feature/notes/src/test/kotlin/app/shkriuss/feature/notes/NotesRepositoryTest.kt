@@ -9,7 +9,11 @@ import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -59,6 +63,9 @@ class NotesRepositoryTest {
         repository.releaseFileId(id)
         id
     }
+
+    /** Saves the note [id] with the title [title], as typing does: its files stay as they are. */
+    private fun retitle(id: String, title: String) = runBlocking { assertEquals(Saved.WRITTEN, repository.save(id, title, "")) }
 
     @Test
     fun aNewNoteWritesNothingUntilItHasATitleOrAText() = runBlocking {
@@ -648,12 +655,39 @@ class NotesRepositoryTest {
         val ticket = file(shown)
         file(shown, "old.jpg").also { checkNotNull(repository.removeFile(it)) }
 
-        assertEquals(listOf(shown), repository.noteMarks().first().map { it.id })
-        assertEquals(listOf(ticket), repository.filesOf(shown).first().map { it.id })
-        assertNull(repository.note(gone).first())
-        assertEquals(1, repository.totals().first().count)
-        assertEquals(10L, repository.totals().first().bytes)
+        assertEquals(listOf(shown), repository.noteMarks().first().getOrThrow().map { it.id })
+        assertEquals(listOf(ticket), repository.filesOf(shown).first().getOrThrow().map { it.id })
+        assertEquals(Result.success(null), repository.note(gone).first())
+        assertEquals(1, repository.totals().first().getOrThrow().count)
+        assertEquals(10L, repository.totals().first().getOrThrow().bytes)
         assertEquals(10L, repository.shownBytes())
+    }
+
+    @Test
+    fun aSaveNeverReadsTheFilesAgainAlsoAfterAReadOfThemFailed() {
+        val id = phone.note("Trip")
+        val ticket = file(id)
+        val reads = CopyOnWriteArrayList<Result<List<NoteFile>>>()
+        val watching = CoroutineScope(Dispatchers.IO).launch { repository.filesOf(id).collect { reads += it } }
+        try {
+            eventually { reads.size == 1 }
+            retitle(id, "Trip to Batumi")
+            stays { reads.size == 1 }
+            phone.database.refuseReadsOfShown(AttachmentEntity.TABLE)
+            phone.database.writeTo(AttachmentEntity.TABLE)
+            eventually { reads.last().isFailure }
+
+            phone.database.acceptReadsOfShown(AttachmentEntity.TABLE)
+
+            // How often the read failed meanwhile depends on how fast the test runs.
+            eventually { reads.last().isSuccess }
+            assertEquals(listOf(ticket), reads.last().getOrThrow().map { it.id })
+            val once = reads.size
+            retitle(id, "Trip to Kutaisi")
+            stays { reads.size == once }
+        } finally {
+            watching.cancel()
+        }
     }
 
     @Test

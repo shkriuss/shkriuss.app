@@ -116,7 +116,6 @@ private fun MonthPane(
         topBar = {
             MonthTopBar(
                 bar = screen.bar,
-                title = stringResource(R.string.budget_month),
                 format = format,
                 onPrevious = month::previousMonth,
                 onNext = month::nextMonth,
@@ -132,12 +131,11 @@ private fun MonthPane(
         val room = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large
         // A state ends above the floating button, so that its words, scrolled to, are not under it.
         val stateSpace = Modifier.weight(1f).padding(bottom = room)
-        val bar = screen.bar
         when {
             !screen.loaded -> Unit
-            screen.failed || bar == null -> ShkErrorState(title = stringResource(R.string.budget_could_not_open), modifier = stateSpace)
+            screen.failed -> ShkErrorState(title = stringResource(R.string.budget_could_not_open), modifier = stateSpace)
             screen.isEmpty -> ShkEmptyState(
-                title = stringResource(R.string.budget_month_empty_title, format.month(bar.month)),
+                title = stringResource(R.string.budget_month_empty_title, format.month(screen.bar.month)),
                 body = stringResource(R.string.budget_month_empty_body),
                 modifier = stateSpace,
             )

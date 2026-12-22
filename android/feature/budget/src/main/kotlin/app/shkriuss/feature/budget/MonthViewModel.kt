@@ -40,10 +40,10 @@ internal fun newEntryMonth(bar: MonthBar): Int? = bar.month.takeUnless { bar.isT
 data class MonthScreen(
     /** False until the first read of the database is in. */
     val loaded: Boolean,
-    /** True if the database could not be read: "Could not open your budget." */
+    /** True while the database cannot be read: "Could not open your budget." It is read again until that works, and at once by a move. */
     val failed: Boolean = false,
-    /** The month bar: before the first read, as [ShownMonth.current] has it; none if the database could not be read. */
-    val bar: MonthBar? = null,
+    /** The month bar: before the first read, as [ShownMonth.current] has it. It stays while the database cannot be read. */
+    val bar: MonthBar,
     /** A card for each currency that an entry of the shown month has, the settings currency first, then by code. */
     val cards: List<CurrencyCard> = emptyList(),
     /** The sections **Spending** and **Income**. */
@@ -74,7 +74,8 @@ class MonthViewModel(
 ) : ViewModel() {
     /** What the screen shows. */
     val state: StateFlow<MonthScreen> = shownMonth.bar.flatMapLatest { bar ->
-        combine(repository.month(bar.month), now.reading) { records, _ ->
+        combine(repository.month(bar.month), now.reading) { read, _ ->
+            val records = read.getOrElse { return@combine MonthScreen(loaded = true, failed = true, bar = bar) }
             MonthScreen(
                 loaded = true,
                 bar = bar,
@@ -84,8 +85,7 @@ class MonthViewModel(
                 newEntry = NewEntryStart(Kind.SPENDING, NO_CATEGORY, newEntryMonth(bar), records.currency),
             )
         }
-    }.onReadFailure { MonthScreen(loaded = true, failed = true) }
-        .stateIn(viewModelScope + work, SharingStarted.Eagerly, MonthScreen(loaded = false, bar = shownMonth.current))
+    }.stateIn(viewModelScope + work, SharingStarted.Eagerly, MonthScreen(loaded = false, bar = shownMonth.current))
 
     /** **Previous month**. */
     fun previousMonth() = shownMonth.previous()
@@ -101,10 +101,10 @@ class MonthViewModel(
 data class EntriesScreen(
     /** False until the first read of the database is in. */
     val loaded: Boolean,
-    /** True if the database could not be read: "Could not open your budget." */
+    /** True while the database cannot be read: "Could not open your budget." It is read again until that works, and at once by a move. */
     val failed: Boolean = false,
     /** The month bar, as on [MonthScreen.bar]. */
-    val bar: MonthBar? = null,
+    val bar: MonthBar,
     /** The entries of the shown month by day, the latest day first. With none: "No entries in December 2026." */
     val days: List<EntryDay> = emptyList(),
     /** This year: a day heading has its year when it is another. */
@@ -127,7 +127,8 @@ class EntriesViewModel(
 ) : ViewModel() {
     /** What the screen shows. */
     val state: StateFlow<EntriesScreen> = shownMonth.bar.flatMapLatest { bar ->
-        combine(repository.month(bar.month), now.reading) { records, reading ->
+        combine(repository.month(bar.month), now.reading) { read, reading ->
+            val records = read.getOrElse { return@combine EntriesScreen(loaded = true, failed = true, bar = bar) }
             EntriesScreen(
                 loaded = true,
                 bar = bar,
@@ -136,8 +137,7 @@ class EntriesViewModel(
                 newEntry = NewEntryStart(Kind.SPENDING, NO_CATEGORY, newEntryMonth(bar), records.currency),
             )
         }
-    }.onReadFailure { EntriesScreen(loaded = true, failed = true) }
-        .stateIn(viewModelScope + work, SharingStarted.Eagerly, EntriesScreen(loaded = false, bar = shownMonth.current))
+    }.stateIn(viewModelScope + work, SharingStarted.Eagerly, EntriesScreen(loaded = false, bar = shownMonth.current))
 
     /** **Previous month**. */
     fun previousMonth() = shownMonth.previous()

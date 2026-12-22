@@ -151,7 +151,7 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
     /**
      * What Month says when the database cannot be read. As on a phone,
      * Month draws the shown month before its first read fails, and its top
-     * bar keeps that month.
+     * bar stays, with **Previous month** and **Next month**.
      */
     @Test
     fun monthWhenTheDatabaseCannotBeRead() {

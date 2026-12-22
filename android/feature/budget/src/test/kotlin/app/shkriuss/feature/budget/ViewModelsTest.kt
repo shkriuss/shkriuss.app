@@ -19,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -57,27 +58,30 @@ class ViewModelsTest {
     private val shownMonth = ShownMonth(now)
     private val work = Dispatchers.Unconfined
 
+    private val models = StartedModels()
+
     @After
     fun close() {
+        models.end()
         scope.cancel()
         database.close()
     }
 
-    private fun month() = MonthViewModel(repository, shownMonth, now, work) { Locale.ENGLISH }
+    private fun month() = models.started(MonthViewModel(repository, shownMonth, now, work) { Locale.ENGLISH })
 
-    private fun entries() = EntriesViewModel(repository, shownMonth, now, work)
+    private fun entries() = models.started(EntriesViewModel(repository, shownMonth, now, work))
 
-    private fun category(work: CoroutineContext = this.work) = CategoryViewModel(repository, snackbars, shownMonth, now, work)
+    private fun category(work: CoroutineContext = this.work) = models.started(CategoryViewModel(repository, snackbars, shownMonth, now, work))
 
-    private fun categoryDialog() = CategoryDialogViewModel(repository, work)
+    private fun categoryDialog() = models.started(CategoryDialogViewModel(repository, work))
 
-    private fun limitDialog() = LimitDialogViewModel(repository, snackbars, now, work) { ENGLISH_MARKS }
+    private fun limitDialog() = models.started(LimitDialogViewModel(repository, snackbars, now, work) { ENGLISH_MARKS })
 
-    private fun currencyDialog() = CurrencyDialogViewModel(repository, now, work) { Locale.ENGLISH }
+    private fun currencyDialog() = models.started(CurrencyDialogViewModel(repository, now, work) { Locale.ENGLISH })
 
-    private fun form(work: CoroutineContext = this.work) = EntryFormViewModel(repository, snackbars, now, work, { ENGLISH_MARKS }) { Locale.ENGLISH }
+    private fun form(work: CoroutineContext = this.work) = models.started(EntryFormViewModel(repository, snackbars, now, work, { ENGLISH_MARKS }) { Locale.ENGLISH })
 
-    private fun settings() = SettingsViewModel(repository, snackbars, work)
+    private fun settings() = models.started(SettingsViewModel(repository, snackbars, work))
 
     private fun addCategory(name: String, kind: Kind = Kind.SPENDING): Category = runBlocking { checkNotNull(repository.addCategory(name, kind)) }
 
@@ -88,7 +92,7 @@ class ViewModelsTest {
 
     /** Waits until the month's records are as [condition] says. A write starts and returns at once, so a test waits for it. */
     private fun recordsBecome(condition: (MonthRecords) -> Boolean): MonthRecords = runBlocking {
-        withTimeout(5_000) { repository.month(DECEMBER).first(condition) }
+        withTimeout(5_000) { repository.month(DECEMBER).map { it.getOrThrow() }.first(condition) }
     }
 
     /** Moves the clock to [time] and lets the clock of the screens read it, as at a whole minute. */
@@ -113,8 +117,8 @@ class ViewModelsTest {
         }
         val november = MonthBar(DECEMBER - 1, isThisMonth = false)
 
-        assertEquals(MonthScreen(loaded = false, bar = november), MonthViewModel(repository, shownMonth, now, held) { Locale.ENGLISH }.state.value)
-        assertEquals(EntriesScreen(loaded = false, bar = november), EntriesViewModel(repository, shownMonth, now, held).state.value)
+        assertEquals(MonthScreen(loaded = false, bar = november), models.started(MonthViewModel(repository, shownMonth, now, held) { Locale.ENGLISH }).state.value)
+        assertEquals(EntriesScreen(loaded = false, bar = november), models.started(EntriesViewModel(repository, shownMonth, now, held)).state.value)
     }
 
     @Test
@@ -145,15 +149,15 @@ class ViewModelsTest {
         val entries = entries()
         addEntry(gel(100), day = LocalDate.of(2026, 11, 20))
         month.previousMonth()
-        val screen = entries.state.await { it.bar?.month == DECEMBER - 1 && it.days.isNotEmpty() }
+        val screen = entries.state.await { it.bar.month == DECEMBER - 1 && it.days.isNotEmpty() }
         assertEquals(LocalDate.of(2026, 11, 20), screen.days.single().day)
-        val start = checkNotNull(month.state.await { it.bar?.month == DECEMBER - 1 }.newEntry)
+        val start = checkNotNull(month.state.await { it.bar.month == DECEMBER - 1 }.newEntry)
         assertEquals(DECEMBER - 1, start.month)
         val form = form()
         form.openNew(start)
         assertEquals(LocalDate.of(2026, 11, 1), form.state.await { it.form != null }.form!!.day)
         entries.thisMonth()
-        assertEquals(MonthBar(DECEMBER, isThisMonth = true), month.state.await { it.bar?.month == DECEMBER }.bar)
+        assertEquals(MonthBar(DECEMBER, isThisMonth = true), month.state.await { it.bar.month == DECEMBER }.bar)
     }
 
     @Test
@@ -315,7 +319,7 @@ class ViewModelsTest {
         try {
             val stored = BudgetRepository(screens, clock, TestIdSource(), checkpoint = { true })
             val food = runBlocking { checkNotNull(stored.addCategory("Food", Kind.SPENDING)) }
-            val viewModel = CategoryViewModel(stored, snackbars, shownMonth, now, work)
+            val viewModel = models.started(CategoryViewModel(stored, snackbars, shownMonth, now, work))
             viewModel.open(CategoryKey(food.id, Kind.SPENDING))
             viewModel.state.await { it.category != null }
             viewModel.close()
@@ -418,7 +422,7 @@ class ViewModelsTest {
         dialog.onNameChange("Gifts")
         dialog.closeIfOpenedByTheForm()
         assertNull(dialog.state.value)
-        assertTrue(runBlocking { repository.month(DECEMBER).first() }.categories.isEmpty())
+        assertTrue(runBlocking { repository.month(DECEMBER).first().getOrThrow() }.categories.isEmpty())
     }
 
     @Test

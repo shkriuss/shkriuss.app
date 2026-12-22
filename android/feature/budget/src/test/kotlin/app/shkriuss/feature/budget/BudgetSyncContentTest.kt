@@ -136,7 +136,7 @@ class BudgetSyncContentTest {
             client.export(call, ExportRequest(comparison = false, mostRecords = 100, mostBytes = 524_288)) == ExportResult.NothingToSend
 
         /** What Month shows of [month] on this phone now. */
-        suspend fun month(month: Int = DECEMBER): MonthRecords = repository.month(month).first()
+        suspend fun month(month: Int = DECEMBER): MonthRecords = repository.month(month).first().getOrThrow()
     }
 
     private val recoveryKey by lazy { SoftwareKeysApp(temporary.newFolder(), BudgetServices.APP_NAME).crypto.setup.createRecoveryKey() }

@@ -355,14 +355,11 @@ class NotesSnackbars(
     fun forget(noteId: String) = synchronized(kept) { kept -= noteId }
 
     /**
-     * The note [noteId] opens: [read] reads it, after a look at it that
-     * runs now, and it is not looked at again until it closes. So a note
-     * is never deleted while it opens or is open.
+     * The note [noteId] opens, and is read after this. It waits for a look
+     * at it that runs now, and it is not looked at again until it closes.
+     * So a note is never deleted while it opens or is open.
      */
-    suspend fun <T> opening(noteId: String, read: suspend () -> T): T = looks.withLock {
-        synchronized(kept) { kept -= noteId }
-        read()
-    }
+    suspend fun opening(noteId: String) = looks.withLock { synchronized(kept) { kept -= noteId } }
 
     /**
      * Looks again at the closed note [noteId], once the Undo of a file

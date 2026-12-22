@@ -215,7 +215,7 @@ class BudgetRepositoryTest {
 
     @Test
     fun theFirstChangeOfTheCurrencyCreatesTheSettingsRecordAndLaterOnesUpdateIt() = runBlocking {
-        assertEquals("GEL", repository.currency().first())
+        assertEquals("GEL", repository.currency().first().getOrThrow())
         assertEquals("The default writes nothing", Written.NOTHING, repository.setCurrency("GEL"))
         assertEquals(0, database.settings().every().size)
         assertEquals(Written.WRITTEN, repository.setCurrency("USD"))
@@ -223,7 +223,7 @@ class BudgetRepositoryTest {
         assertEquals(Written.NOTHING, repository.setCurrency("EUR"))
         val records = database.settings().every()
         assertEquals(listOf("EUR"), records.map { it.currency })
-        assertEquals("EUR", repository.currency().first())
+        assertEquals("EUR", repository.currency().first().getOrThrow())
         assertThrowsIllegalArgument { repository.setCurrency("XXX") }
     }
 
@@ -242,7 +242,7 @@ class BudgetRepositoryTest {
         repository.deleteEntry(deleted.id)
         repository.deleteCategory(gone.id)
 
-        val records = repository.month(DECEMBER).first()
+        val records = repository.month(DECEMBER).first().getOrThrow()
         assertEquals(listOf(food.id), records.categories.map { it.id })
         assertEquals(listOf(DECEMBER - 3), records.limits.map { it.fromMonth })
         assertEquals(setOf(first.id, last.id), records.entries.map { it.id }.toSet())

@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -115,7 +115,7 @@ sealed interface NotesListState {
     /** The notes are being read. */
     data object Loading : NotesListState
 
-    /** The database cannot be read: `ShkErrorState`, "Could not open your notes." */
+    /** The database could not be read: `ShkErrorState`, "Could not open your notes." It is read again until that works. */
     data object Failed : NotesListState
 
     /**
@@ -149,7 +149,8 @@ data class NotesListScreen(
  * The list of Notes, its search and **New note** (docs/apps/notes/spec.md,
  * "Notes" and "Search"). What is typed filters the list 300 ms after the
  * last key; clearing the field shows every note at once. Nothing of a
- * search is stored. [wait] is the pause, which tests control.
+ * search is stored. [wait] is that pause, and the one before a list that
+ * could not be read is read again. Tests control both.
  *
  * It has one state, [state]. What is typed is set in it at once, on the
  * thread of the press, so the field never shows an older text; the list
@@ -183,12 +184,22 @@ class NotesListViewModel(
 
     init {
         viewModelScope.launch(work) {
-            combine(repository.noteMarks(), repository.fileCounts(), searched) { marks, files, query -> Triple(marks, files, query) }
+            val marks = repository.noteMarks()
+            val fileCounts = repository.fileCounts()
+            // Counts up to read the list again after what it reads besides those two failed.
+            val again = MutableStateFlow(0)
+            combine(marks, fileCounts, searched, again) { notes, files, query, _ -> Triple(notes, files, query) }
                 // One answer is read to its end before the next starts, so what a read kept is there for the next.
                 .conflate()
-                .map { (marks, files, query) -> shown(marks, files, query) as NotesListState }
-                .catch { error -> if (error is SQLException) emit(NotesListState.Failed) else throw error }
-                .collect { list -> screen.update { it.copy(list = list) } }
+                .map { (notes, files, query) -> listFor(notes, files, query) }
+                // Another search, or a write, ends the wait: it is read at once.
+                .collectLatest { list ->
+                    screen.update { it.copy(list = list) }
+                    if (list == NotesListState.Failed) {
+                        wait(TRY_AGAIN_MILLIS)
+                        again.update { it + 1 }
+                    }
+                }
         }
     }
 
@@ -241,6 +252,17 @@ class NotesListViewModel(
     /** A new note that was reserved and never opened is given up, so that it no longer counts towards 5,000. */
     override fun onCleared() {
         screen.value.newNote?.let(repository::giveUpNewNote)
+    }
+
+    /**
+     * The list for [marks], [fileCounts] and [query], or
+     * [NotesListState.Failed] if one of them, or what the list reads
+     * besides, could not be read.
+     */
+    private suspend fun listFor(marks: Result<List<NoteMark>>, fileCounts: Result<Map<String, Int>>, query: String): NotesListState = try {
+        shown(marks.getOrThrow(), fileCounts.getOrThrow(), query)
+    } catch (_: SQLException) {
+        NotesListState.Failed
     }
 
     private suspend fun shown(marks: List<NoteMark>, fileCounts: Map<String, Int>, query: String): NotesListState.Shown {

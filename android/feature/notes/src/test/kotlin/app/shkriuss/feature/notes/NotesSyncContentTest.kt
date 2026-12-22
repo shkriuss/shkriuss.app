@@ -416,14 +416,14 @@ class NotesSyncContentTest {
 
         assertEquals(emptyList<String>(), listed(phone).first)
         assertEquals(emptyList<String>(), listed(phone).second)
-        assertEquals("Settings and the limit of 1 GB do not count it", FileTotals(0, 0), phone.repository.totals().first())
+        assertEquals("Settings and the limit of 1 GB do not count it", FileTotals(0, 0), phone.repository.totals().first().getOrThrow())
         assertEquals(0L, phone.repository.shownBytes())
 
         phone.takeOne(checkNotNull(tablet.notes.database.notes().find(id)).copy(changeNumber = 0))
         assertEquals(listOf(id, file.record.id), listed(phone).first)
         assertEquals(listOf(file.record.id), listed(phone).second)
         assertEquals(listOf(file.record.id), phone.notes.filesOf(id).map { it.record.id })
-        assertEquals(FileTotals(1, file.size), phone.repository.totals().first())
+        assertEquals(FileTotals(1, file.size), phone.repository.totals().first().getOrThrow())
         assertEquals(file.size, phone.repository.shownBytes())
     }
 

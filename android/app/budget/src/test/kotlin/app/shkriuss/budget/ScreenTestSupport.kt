@@ -92,21 +92,21 @@ suspend fun BudgetRepository.newEntry(
 
 /** The entries of the month of [day] that are not deleted, as the database holds them now. */
 fun storedEntries(day: LocalDate = TODAY): List<Entry> = runBlocking {
-    testApp.test.services.repository.month(Months.of(day)).first().entries
+    testApp.test.services.repository.month(Months.of(day)).first().getOrThrow().entries
 }
 
 /** The categories that are not deleted, as the database holds them now. */
 fun storedCategories(): List<Category> = runBlocking {
-    testApp.test.services.repository.month(DECEMBER).first().categories
+    testApp.test.services.repository.month(DECEMBER).first().getOrThrow().categories
 }
 
 /** The limits that are not deleted, as the database holds them now. */
 fun storedLimits(): List<MonthLimit> = runBlocking {
-    testApp.test.services.repository.month(DECEMBER).first().limits
+    testApp.test.services.repository.month(DECEMBER).first().getOrThrow().limits
 }
 
 /** The settings currency, as the database holds it now. */
-fun storedCurrency(): String = runBlocking { testApp.test.services.repository.currency().first() }
+fun storedCurrency(): String = runBlocking { testApp.test.services.repository.currency().first().getOrThrow() }
 
 /** Every write to the table [table] fails from now on, as on a disk that refuses. */
 fun refuseWritesTo(table: String) = runBlocking {

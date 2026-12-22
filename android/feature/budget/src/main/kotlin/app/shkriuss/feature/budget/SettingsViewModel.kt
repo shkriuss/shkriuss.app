@@ -16,7 +16,7 @@ import kotlinx.coroutines.plus
 data class MoneySettings(
     /** False until the first read of the database is in. */
     val loaded: Boolean,
-    /** True if the database could not be read: "Could not open your budget." */
+    /** True while the database cannot be read: "Could not open your budget." It is read again until that works. */
     val failed: Boolean = false,
     /** The settings currency: "Georgian lari (GEL)", with "New entries and limits start in this currency." */
     val currency: String = "",
@@ -39,8 +39,7 @@ class SettingsViewModel(
 ) : ViewModel() {
     /** What the section shows. */
     val state: StateFlow<MoneySettings> = repository.currency()
-        .map { MoneySettings(loaded = true, currency = it) }
-        .onReadFailure { MoneySettings(loaded = true, failed = true) }
+        .map { read -> read.fold({ MoneySettings(loaded = true, currency = it) }, { MoneySettings(loaded = true, failed = true) }) }
         .stateIn(viewModelScope + work, SharingStarted.Eagerly, MoneySettings(loaded = false))
 
     /** The currency dialog chose [currency]: it becomes the settings currency. */
