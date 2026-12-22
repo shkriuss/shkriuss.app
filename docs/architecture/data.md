@@ -504,7 +504,7 @@ The files are in the no-backup files folder, in `shk-damaged/`:
 
 | Name | What it is |
 |---|---|
-| `damaged` | The mark: an empty file, while the database file counts as damaged. It counts only while there is a database file. |
+| `damaged` | The mark: an empty file, while the database file counts as damaged. A start without a database file deletes it. |
 | `<time>.wanted/` | **Start empty** was tapped at this time, in milliseconds since 1970. The next start moves the files into it. |
 | `<time>/` | The files that were put aside: the database file, its `-wal`, `-shm` and `-journal` files, and the folders that the app named. |
 
@@ -519,9 +519,10 @@ The files are in the no-backup files folder, in `shk-damaged/`:
 - For SQLite, a file of 0 bytes is a new database, and so is a file that
   is gone. SQLite even deletes a `-wal` file that is left beside it. But
   if that folder still holds a file, the app had a database. So the file
-  then counts as damaged from the start of the app (`isLost`), nothing
-  opens it, and the question has its own words, as no notes or meals are
-  left in it. No mark is written: each start looks again.
+  then counts as damaged from the start of the app (`isLost`), and
+  nothing opens it. No mark is written: each start looks again. The
+  question has its own words, as only the files are left, and the `-wal`
+  file, if there is one, with the latest records.
 - **Try again** never finds a file of 0 bytes fine.
 - The keys, the settings of the app lock and the other phone-only files
   stay. The state of sync is in the database, so sync is off.

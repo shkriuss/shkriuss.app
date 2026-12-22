@@ -19,7 +19,11 @@ data class SetAsideFile(
     val atMillis: Long,
     /** The size of all that was put aside, in bytes. */
     val bytes: Long,
-    /** True if the database file was empty or gone ([DatabaseFile.isLost]): only the files that its records named are in it. */
+    /**
+     * True if the database file was empty or gone ([DatabaseFile.isLost]).
+     * Then the files that its records named were put aside, and the
+     * write-ahead file, which can hold the latest records, if one was left.
+     */
     val lost: Boolean,
 )
 
@@ -69,6 +73,8 @@ class DatabaseFile(
     init {
         // Before the database is opened, and before the app looks at its files. A few renames on one file system.
         finishStartEmpty()
+        // The mark of a file that is gone would call the next one damaged.
+        if (!file.exists()) mark.delete()
     }
 
     /**

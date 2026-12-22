@@ -341,6 +341,7 @@ class DatabaseFileTest {
     @Test
     fun startEmptyPutsTheFilesOfALostDatabaseAside() {
         aStream()
+        File("$path-wal").writeBytes(byteArrayOf(1, 2, 3))
         assertTrue(path.delete())
         clock.nowMillis = PRESSED
 
@@ -352,7 +353,8 @@ class DatabaseFileTest {
         assertEquals(0, notesOf(opened(next)))
         assertFalse(streams.exists())
         assertEquals(1000L, File(aside, "$PRESSED/$STREAMS/a file").length())
-        assertEquals(listOf(SetAsideFile(PRESSED, bytes = 1000, lost = true)), runBlocking { next.setAside() })
+        assertEquals(3L, File(aside, "$PRESSED/$NAME-wal").length())
+        assertEquals(listOf(SetAsideFile(PRESSED, bytes = 1003, lost = true)), runBlocking { next.setAside() })
     }
 
     /** As on a new phone: the folder is not there, or empty. */
@@ -366,6 +368,25 @@ class DatabaseFileTest {
         assertFalse(file.isLost)
         assertFalse(file.isDamaged.value)
         assertEquals(0, notesOf(opened(file)))
+    }
+
+    /**
+     * Found damaged, and gone since, with no file of its records left: the
+     * app starts empty. The mark of the old file goes, as it would call the
+     * new one damaged at the start after that.
+     */
+    @Test
+    fun theMarkOfAFileThatIsGoneNeverCallsTheNewDatabaseDamaged() {
+        RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+        found()
+        assertTrue(path.delete())
+
+        addTo(opened(file()))
+        closeAll()
+
+        val next = file()
+        assertFalse(next.isDamaged.value)
+        assertEquals(1, notesOf(opened(next)))
     }
 
     /** Found damaged, and empty since: **Try again** does not start with a new database, which only **Start empty** may. */
