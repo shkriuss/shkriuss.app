@@ -42,7 +42,8 @@ import kotlinx.coroutines.withContext
  * - As the [ButtonHandler], it logs a drink or sets a snooze.
  * - [afterChange] runs after every write of [repository]: it removes a
  *   reminder that is answered and calls `notify.sync()`. [afterRestore]
- *   does the same after a backup was restored.
+ *   does the same after a backup was restored, and [afterFetch] after a
+ *   fetch of sync.
  *
  * The handler, a press and [afterChange] take turns on one lock, so a
  * drink logged in the very moment a reminder is due never leaves that
@@ -301,32 +302,18 @@ class WaterReminders(
 
     /**
      * Runs after every write that changed something. A reminder that is
-     * showing is removed when a drink was logged, reminders are off,
-     * today's goal is met, or it is from another day (spec, "What a
-     * reminder shows", point 6). Then the alarm moves.
+     * showing and is answered is removed ([removeIfAnswered]). Then the
+     * alarm moves.
      *
      * The change is stored by now. So a read that the database refuses
      * here must not end in the answer that nothing was saved: the
      * reminder then stays until the next change.
      */
     suspend fun afterChange(change: WaterChange) {
-        withContext(work) {
-            lock.withLock {
-                val showing = book.entries.value.showing ?: return@withLock
-                val today = time.today()
-                val answered = try {
-                    change == WaterChange.DRINK_ADDED ||
-                        !repository.settingsNow().remindersOn ||
-                        repository.factsOf(today).goalMet ||
-                        time.dayAt(showing) != today
-                } catch (_: SQLException) {
-                    false
-                }
-                if (answered) {
-                    book.update { it.copy(showing = null) }
-                    notify().notifications.cancel(KEY)
-                }
-            }
+        try {
+            removeIfAnswered(change)
+        } catch (_: SQLException) {
+            // The change stands, and the reminder stays.
         }
         notify().sync()
     }
@@ -340,6 +327,37 @@ class WaterReminders(
      * the alarm moves to the time the rule gives now.
      */
     suspend fun afterRestore() = afterChange(WaterChange.RESTORED)
+
+    /**
+     * Runs after the last page of a fetch (spec, "What syncs", point 6),
+     * and does what [afterRestore] does. But a read that the database
+     * refuses goes on to sync, which then calls this again at its next
+     * call.
+     */
+    suspend fun afterFetch() {
+        removeIfAnswered(WaterChange.RESTORED)
+        notify().sync()
+    }
+
+    /**
+     * Removes the reminder that is showing when a drink was logged,
+     * reminders are off, today's goal is met, or it is from another day
+     * (spec, "What a reminder shows", point 6).
+     */
+    private suspend fun removeIfAnswered(change: WaterChange) = withContext(work) {
+        lock.withLock {
+            val showing = book.entries.value.showing ?: return@withLock
+            val today = time.today()
+            val answered = change == WaterChange.DRINK_ADDED ||
+                !repository.settingsNow().remindersOn ||
+                repository.factsOf(today).goalMet ||
+                time.dayAt(showing) != today
+            if (answered) {
+                book.update { it.copy(showing = null) }
+                notify().notifications.cancel(KEY)
+            }
+        }
+    }
 
     // For the screens.
 

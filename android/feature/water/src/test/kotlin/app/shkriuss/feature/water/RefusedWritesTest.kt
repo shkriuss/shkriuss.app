@@ -211,6 +211,37 @@ class RefusedWritesTest {
         assertNull(day.state.value.sheet)
     }
 
+    /** The sheet opened again on a day that the user had left, where nobody sees it. */
+    @Test
+    fun aSaveThatIsRefusedAfterItsDayWasLeftSaysSoOnTheNextDay() = onABusyPhone { stored, work ->
+        val day = openDay(THE_DAY, stored, work)
+        day.openAdd()
+        day.onAmountChange("330")
+        day.save()
+        day.state.await { it.sheet?.saveFailed == true }
+        day.show(yesterday)
+        work.awaitIdle()
+
+        day.couldNotChange()
+        assertEquals(yesterday, day.state.value.day)
+        assertNull(day.state.value.sheet)
+    }
+
+    @Test
+    fun aDeleteThatIsRefusedAfterItsDayWasLeftSaysSoOnTheNextDay() {
+        val drink = drink(250)
+        val day = openDay(THE_DAY, repository, Dispatchers.Unconfined)
+        day.openEdit(drink)
+        database.refuseWritesTo(IntakeEntity.TABLE)
+        day.delete()
+        val refusal = day.couldNotChange()
+        day.show(yesterday)
+
+        assertEquals(refusal, day.state.await { it.loaded && it.day == yesterday }.snackbar)
+        day.snackbarDismissed(refusal)
+        assertNull(day.state.await { it.snackbar == null }.snackbar)
+    }
+
     /**
      * Runs [test] with a screen and its database on one thread that the
      * test holds ([NewestFirstWork]), and with every write of a drink

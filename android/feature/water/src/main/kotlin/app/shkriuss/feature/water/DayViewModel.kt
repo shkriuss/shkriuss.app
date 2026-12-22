@@ -12,8 +12,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -221,14 +223,16 @@ class DayViewModel(
      * The open Day of History shows [shown] from now on. Until its drinks
      * are read, the state is not loaded: nothing of the day before shows
      * in its place. The sheet and the snackbar of the day before close.
-     * Today follows the phone's clock, so it refuses this.
+     * Only a refusal goes along: the user may have left that day before it
+     * came, and its words are not about one day. Today follows the phone's
+     * clock, so it refuses this.
      */
     fun show(shown: LocalDate) {
         check(fixedDay != null) { "Today follows the phone's clock" }
         synchronized(dayLock) {
             if (day.value == shown) return
-            sheet.value = null
-            snackbar.value = null
+            val refused = sheet.getAndUpdate { null }?.saveFailed == true
+            snackbar.update { last -> last as? DaySnackbar.CouldNotChange ?: if (refused) DaySnackbar.CouldNotChange() else null }
             openedDay.value = shown
             // Unless the new day already shows, it shows as not loaded from now on.
             if (screen.value.day != shown) screen.value = notLoaded(shown, screen.value)
