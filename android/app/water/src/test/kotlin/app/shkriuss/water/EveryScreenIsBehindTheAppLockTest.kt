@@ -126,7 +126,12 @@ class EveryScreenIsBehindTheAppLockTest {
     fun theQuestionForNotificationsGoesWhenTheAppLocks() {
         // Android has not asked yet, so turning reminders on opens the dialog before its question.
         NotifyTestDevice(ApplicationProvider.getApplicationContext<AppLockOnWaterApp>()).allowNotifications(false)
-        openSetting(R.string.water_remind_me)
+        openThenLock {
+            tap(R.string.water_settings)
+            tap(R.string.water_remind_me)
+            // The question comes once the switch is stored.
+            compose.waitForText(words(R.string.water_question_text))
+        }
     }
 
     @Test
