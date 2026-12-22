@@ -20,6 +20,7 @@ import app.shkriuss.feature.meals.MealsHost
 import app.shkriuss.feature.meals.MealsServices
 import app.shkriuss.feature.meals.data.MealsDatabase
 import app.shkriuss.feature.meals.data.SecureDelete
+import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicInteger
@@ -127,12 +128,14 @@ class UnlockedMealsApp : UnlockedAppForTests(MEALS), MealsTestApp {
         get() = started ?: TestMeals(this).also { started = it }
 
     /**
-     * The same app on a phone with no meals: new objects on an empty
-     * database, with the same keys, clock and source of IDs. As a second
-     * phone that has entered the same recovery words, before a restore.
+     * The same app on a phone with no meals and no photos: new objects
+     * on an empty database, with the same keys, clock and source of IDs.
+     * As a second phone that has entered the same recovery words, before a
+     * restore.
      */
     fun startOnAPhoneWithNoData() {
         val before = test
+        File(noBackupFilesDir, MealsServices.PHOTOS_FOLDER).deleteRecursively()
         started = TestMeals(this, before.clock, ids = before.ids, syncApp = before.syncApp)
     }
 }

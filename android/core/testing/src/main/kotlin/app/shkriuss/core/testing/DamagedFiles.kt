@@ -5,6 +5,7 @@ import android.database.SQLException
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.SystemSqliteDriver
 import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -47,6 +48,30 @@ fun putDamagedAside(context: Context, name: String, atMillis: Long, size: Int = 
     // The next start of the app.
     DatabaseFile(context, name)
     check(File(context.noBackupFilesDir, "shk-damaged/$atMillis/$name").length() == size.toLong()) { "The file was not put aside" }
+}
+
+/**
+ * Leaves one file of [size] bytes in [folder], in the no-backup files
+ * folder, and no database file, as a fault of the phone's storage can.
+ * An app whose records name the files of [folder] then finds its database
+ * file lost at its next start. Call it before the app makes its
+ * [DatabaseFile]. Returns the file.
+ */
+fun loseDatabase(context: Context, folder: String, size: Int = SOME_PAGES): File {
+    val left = File(context.noBackupFilesDir, "$folder/${UUID.randomUUID()}")
+    checkNotNull(left.parentFile).mkdirs()
+    return left.apply { writeBytes(ByteArray(size) { 7 }) }
+}
+
+/** As [putDamagedAside], for a database file that is lost: one file of [size] bytes in [folder] goes aside. */
+fun putLostAside(context: Context, name: String, folder: String, atMillis: Long, size: Int = SOME_PAGES) {
+    loseDatabase(context, folder, size)
+    val file = DatabaseFile(context, name, listOf(folder), TestClock(atMillis))
+    check(file.isLost) { "The file does not count as lost" }
+    check(runBlocking { file.startEmpty() }) { "Start empty was not written down" }
+    // The next start of the app.
+    DatabaseFile(context, name, listOf(folder))
+    check(File(context.noBackupFilesDir, "shk-damaged/$atMillis/$folder").list()?.size == 1) { "The folder was not put aside" }
 }
 
 private const val SOME_PAGES = 8_192

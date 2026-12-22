@@ -33,7 +33,9 @@ import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.loseDatabase
 import app.shkriuss.core.testing.putDamagedAside
+import app.shkriuss.core.testing.putLostAside
 import app.shkriuss.feature.meals.BackupViewModel
 import app.shkriuss.feature.meals.MealKind
 import app.shkriuss.feature.meals.MealsServices
@@ -901,6 +903,37 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(SecurityR.string.sec_damaged_delete)
         compose.waitForText(words(SecurityR.string.sec_damaged_delete_question))
         captureWindows("DamagedFileDelete")
+    }
+
+    /** The question on a phone that lost `meals.db`, but not the stream of a photo. */
+    @Test
+    fun lostFile() {
+        startWithALostFile()
+        compose.captureWholeScreen("LostFile", config)
+    }
+
+    @Test
+    fun lostFileStartEmpty() {
+        startWithALostFile()
+        compose.tap(SecurityR.string.sec_damaged_start_empty)
+        compose.waitForText(words(R.string.meals_lost_start_empty))
+        captureWindows("LostFileStartEmpty")
+    }
+
+    @Test
+    fun lostFileDelete() {
+        putLostAside(ApplicationProvider.getApplicationContext(), MealsDatabase.FILE_NAME, MealsServices.PHOTOS_FOLDER, testApp.test.clock.nowMillis - THREE_DAYS)
+        start()
+        openSettings()
+        compose.tap(SecurityR.string.sec_damaged_delete)
+        compose.waitForText(words(SecurityR.string.sec_damaged_delete_question))
+        captureWindows("LostFileDelete")
+    }
+
+    /** The stream is there before Meals makes its objects, as at a start of the app. */
+    private fun startWithALostFile() {
+        loseDatabase(ApplicationProvider.getApplicationContext(), MealsServices.PHOTOS_FOLDER)
+        start(words(R.string.meals_lost_title))
     }
 
     /** Opens Settings on a phone with a damaged file of 2.4 MB, put aside three days before. */

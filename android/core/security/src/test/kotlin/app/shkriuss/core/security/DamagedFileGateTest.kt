@@ -1,6 +1,7 @@
 package app.shkriuss.core.security
 
 import android.content.ComponentName
+import android.database.sqlite.SQLiteDatabase
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -15,7 +16,9 @@ import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.loseDatabase
 import app.shkriuss.core.testing.putDamagedAside
+import app.shkriuss.core.testing.putLostAside
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -98,14 +101,42 @@ class DamagedFileGateTest {
     @Test
     fun tryAgainStartsTheAppAgainIfTheFileIsFineNow() {
         findDamaged(file)
-        // An empty file is a new database for SQLite: nothing is wrong with it.
-        path.writeBytes(ByteArray(0))
+        assertTrue(path.delete())
+        SQLiteDatabase.openOrCreateDatabase(path, null).use { it.execSQL("CREATE TABLE fine (id INTEGER)") }
         showGate()
 
         compose.onNodeWithText("Try again").performClick()
         waitForTheStart()
 
         assertFalse(DatabaseFile(context, NAME).isDamaged.value)
+    }
+
+    /** A lost file has its own words in the question, in "Start empty?" and in Settings. */
+    @Test
+    fun aLostFileHasItsOwnWords() {
+        loseDatabase(context, FOLDER)
+        val lost = DatabaseFile(context, NAME, listOf(FOLDER))
+        show { DamagedFileGate(lost, WORDS_WITH_LOST) { ShkText(CONTENT) } }
+
+        compose.onNodeWithText(LOST_TITLE).assertExists()
+        compose.onNodeWithText(TITLE).assertDoesNotExist()
+        compose.onNodeWithText("Start empty").performClick()
+        compose.onNodeWithText(LOST_START).assertExists()
+    }
+
+    @Test
+    fun settingsSaysWhatIsLeftOfALostFile() {
+        putDamagedAside(context, NAME, MAY)
+        putLostAside(context, NAME, FOLDER, MAY + DAY)
+        showSection(WORDS_WITH_LOST)
+        waitFor("Damaged file")
+
+        compose.onNodeWithText("Put aside on May 5, 2026, 8.2 kB").performClick()
+        compose.onNodeWithText(LOST_DELETE).assertExists()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Put aside on May 4, 2026, 8.2 kB").performClick()
+        compose.onNodeWithText(DELETE).assertExists()
+        compose.onNodeWithText(LOST_DELETE).assertDoesNotExist()
     }
 
     @Test
@@ -185,9 +216,9 @@ class DamagedFileGateTest {
 
     private fun showGate() = show { DamagedFileGate(file, WORDS) { ShkText(CONTENT) } }
 
-    private fun showSection() = show {
+    private fun showSection(words: DamagedFileWords = WORDS) = show {
         Column {
-            DamagedFileSection(file, WORDS)
+            DamagedFileSection(file, words)
             ShkText(CONTENT)
         }
     }
@@ -209,6 +240,7 @@ class DamagedFileGateTest {
 
     private companion object {
         const val NAME = "gate-test.db"
+        const val FOLDER = "gate-test-files"
         const val CONTENT = "The screens of the app"
         const val WAIT_MILLIS = 5_000L
 
@@ -221,5 +253,20 @@ class DamagedFileGateTest {
         val TITLE: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_failed)
         val BODY: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_unfinished)
         val START: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_no_key)
+
+        /** With the date the file was put aside in it. */
+        val DELETE: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_set_up, "May 4, 2026")
+
+        /** The same with words of this module for a file that is lost. */
+        val WORDS_WITH_LOST = DamagedFileWords(
+            R.string.sec_failed,
+            R.string.sec_unfinished,
+            R.string.sec_no_key,
+            R.string.sec_set_up,
+            lost = DamagedFileWords(R.string.sec_show_damaged, R.string.sec_show_enter, R.string.sec_lock_damaged, R.string.sec_get_keys_damaged),
+        )
+        val LOST_TITLE: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_show_damaged)
+        val LOST_START: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_lock_damaged)
+        val LOST_DELETE: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_get_keys_damaged)
     }
 }

@@ -198,8 +198,7 @@ class DatabaseFileTest {
         RandomAccessFile(path, "rw").use(::aPageInTheMiddle)
         val damagedBytes = path.readBytes()
         File("$path-wal").writeBytes(byteArrayOf(1, 2, 3))
-        streams.mkdirs()
-        File(streams, "a file").writeBytes(ByteArray(1000))
+        aStream()
         val file = found()
         clock.nowMillis = PRESSED
 
@@ -215,7 +214,7 @@ class DatabaseFileTest {
         assertStays(damagedBytes, File(put, NAME))
         assertEquals(1000L, File(put, "$STREAMS/a file").length())
         assertFalse(streams.exists())
-        assertEquals(listOf(SetAsideFile(PRESSED, put.walk().filter { it.isFile }.sumOf { it.length() })), runBlocking { next.setAside() })
+        assertEquals(listOf(SetAsideFile(PRESSED, put.walk().filter { it.isFile }.sumOf { it.length() }, lost = false)), runBlocking { next.setAside() })
         assertFalse(file().isDamaged.value)
     }
 
@@ -300,6 +299,111 @@ class DatabaseFileTest {
     }
 
     @Test
+    fun anEmptyFileIsLostWhileAFileOfItsRecordsIsThere() = isLostAfter { path.writeBytes(ByteArray(0)) }
+
+    @Test
+    fun aFileThatIsGoneIsLostWhileAFileOfItsRecordsIsThere() = isLostAfter { assertTrue(path.delete()) }
+
+    /**
+     * SQLite would start a new database, and delete the write-ahead file
+     * beside it. So nothing opens the file, also not to check it, until it
+     * is back or the user chose.
+     */
+    private fun isLostAfter(lose: () -> Unit) {
+        val fine = path.readBytes()
+        val ahead = File("$path-wal").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        aStream()
+        lose()
+        val exists = path.exists()
+        val file = file()
+
+        assertTrue(file.isLost)
+        assertTrue(file.isDamaged.value)
+        assertThrows(SQLException::class.java) { runBlocking { opened(file).notes().all() } }
+        assertThrows(SQLException::class.java) { addTo(opened(file)) }
+        assertFalse(runBlocking { file.tryAgain() })
+        closeAll()
+
+        assertEquals(exists, path.exists())
+        assertEquals(0L, path.length())
+        assertEquals(3L, ahead.length())
+        assertEquals(1, streams.list()?.size)
+        assertTrue(file().isDamaged.value)
+
+        assertTrue(ahead.delete())
+        path.writeBytes(fine)
+        assertTrue(runBlocking { file.tryAgain() })
+        val next = file()
+        assertFalse(next.isLost)
+        assertEquals(NOTES, notesOf(opened(next)))
+    }
+
+    @Test
+    fun startEmptyPutsTheFilesOfALostDatabaseAside() {
+        aStream()
+        File("$path-wal").writeBytes(byteArrayOf(1, 2, 3))
+        assertTrue(path.delete())
+        clock.nowMillis = PRESSED
+
+        assertTrue(runBlocking { file().startEmpty() })
+
+        val next = file()
+        assertFalse(next.isLost)
+        assertFalse(next.isDamaged.value)
+        assertEquals(0, notesOf(opened(next)))
+        assertFalse(streams.exists())
+        assertEquals(1000L, File(aside, "$PRESSED/$STREAMS/a file").length())
+        assertEquals(3L, File(aside, "$PRESSED/$NAME-wal").length())
+        assertEquals(listOf(SetAsideFile(PRESSED, bytes = 1003, lost = true)), runBlocking { next.setAside() })
+    }
+
+    /** As on a new phone: the folder is not there, or empty. */
+    @Test
+    fun aFirstStartIsNotLost() {
+        assertTrue(path.delete())
+        assertFalse(file().isLost)
+        streams.mkdirs()
+        val file = file()
+
+        assertFalse(file.isLost)
+        assertFalse(file.isDamaged.value)
+        assertEquals(0, notesOf(opened(file)))
+    }
+
+    /**
+     * Found damaged, and gone since, with no file of its records left: the
+     * app starts empty. The mark of the old file goes, as it would call the
+     * new one damaged at the start after that.
+     */
+    @Test
+    fun theMarkOfAFileThatIsGoneNeverCallsTheNewDatabaseDamaged() {
+        RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+        found()
+        assertTrue(path.delete())
+
+        addTo(opened(file()))
+        closeAll()
+
+        val next = file()
+        assertFalse(next.isDamaged.value)
+        assertEquals(1, notesOf(opened(next)))
+    }
+
+    /** Found damaged, and empty since: **Try again** does not start with a new database, which only **Start empty** may. */
+    @Test
+    fun tryAgainNeverCallsAnEmptyFileFine() {
+        RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+        val file = found()
+        path.writeBytes(ByteArray(0))
+        val ahead = File("$path-wal").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+
+        assertFalse(runBlocking { file.tryAgain() })
+
+        assertTrue(file().isDamaged.value)
+        assertEquals(3L, ahead.length())
+    }
+
+    @Test
     fun everyDamagedFileStaysUntilItIsDeleted() {
         for (time in listOf(PRESSED, PRESSED + 1)) {
             clock.nowMillis = time
@@ -320,6 +424,12 @@ class DatabaseFileTest {
     }
 
     private fun file() = DatabaseFile(context, NAME, listOf(STREAMS), clock)
+
+    /** A file that a record names, of 1,000 bytes. */
+    private fun aStream() {
+        streams.mkdirs()
+        File(streams, "a file").writeBytes(ByteArray(1000))
+    }
 
     /** The damaged file, after a read that found the damage. */
     private fun found(): DatabaseFile {

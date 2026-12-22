@@ -9,4 +9,10 @@ val NotesDamagedFile: DamagedFileWords = DamagedFileWords(
     body = R.string.notes_damaged_body,
     startEmpty = R.string.notes_damaged_start_empty,
     delete = R.string.notes_damaged_delete,
+    lost = DamagedFileWords(
+        title = R.string.notes_lost_title,
+        body = R.string.notes_lost_body,
+        startEmpty = R.string.notes_lost_start_empty,
+        delete = R.string.notes_lost_delete,
+    ),
 )

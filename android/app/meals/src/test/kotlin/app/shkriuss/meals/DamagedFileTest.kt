@@ -8,6 +8,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.UnlockedAppForTests
+import app.shkriuss.core.testing.loseDatabase
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.writeDamaged
 import app.shkriuss.feature.meals.MealsServices
@@ -17,6 +18,7 @@ import java.io.File
 import java.util.UUID
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,6 +62,28 @@ class DamagedFileTest {
         assertEquals(1, File(context.noBackupFilesDir, MealsServices.PHOTOS_FOLDER).list()?.size)
     }
 
+    /**
+     * `meals.db` is gone, and the stream of a photo is not. SQLite would
+     * start a new database, and the sweep of this start would then delete
+     * the stream.
+     */
+    @Test
+    @Config(application = LostMealsApp::class)
+    fun theAppStartsWithoutItsFileAndAsks() {
+        ActivityScenario.launch(MealsActivity::class.java).use {
+            compose.waitForText(words(R.string.meals_lost_title))
+            compose.onNodeWithText(words(R.string.meals_lost_body)).assertExists()
+            compose.onNodeWithText(words(R.string.meals_settings)).assertDoesNotExist()
+
+            compose.tap(SecurityR.string.sec_damaged_start_empty)
+            compose.waitForText(words(R.string.meals_lost_start_empty))
+            compose.tap(SecurityR.string.sec_cancel)
+        }
+
+        assertFalse(context.getDatabasePath(MealsDatabase.FILE_NAME).exists())
+        assertEquals(1, File(context.noBackupFilesDir, MealsServices.PHOTOS_FOLDER).list()?.size)
+    }
+
     @Test
     @Config(application = UnlockedMealsApp::class)
     fun settingsDeletesTheDamagedFileThatWasPutAside() {
@@ -92,6 +116,15 @@ class DamagedMealsApp : UnlockedAppForTests(MealsServices.APP_NAME), MealsTestAp
         damaged = writeDamaged(file)
         File(noBackupFilesDir, MealsServices.PHOTOS_FOLDER).mkdirs()
         File(noBackupFilesDir, "${MealsServices.PHOTOS_FOLDER}/${UUID.randomUUID()}").writeBytes(byteArrayOf(1))
+        TestMeals(this, database = MealsDatabase.open(file), databaseFile = file)
+    }
+}
+
+/** Meals' app class on a phone that lost `meals.db`, but not the stream of a photo: it opens the file as `MealsApp` does. */
+class LostMealsApp : UnlockedAppForTests(MealsServices.APP_NAME), MealsTestApp {
+    override val test: TestMeals by lazy {
+        loseDatabase(this, MealsServices.PHOTOS_FOLDER)
+        val file = MealsDatabase.file(this)
         TestMeals(this, database = MealsDatabase.open(file), databaseFile = file)
     }
 }

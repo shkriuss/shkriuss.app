@@ -8,6 +8,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.UnlockedAppForTests
+import app.shkriuss.core.testing.loseDatabase
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.writeDamaged
 import app.shkriuss.feature.notes.NotesServices
@@ -17,6 +18,7 @@ import java.io.File
 import java.util.UUID
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,6 +62,28 @@ class DamagedFileTest {
         assertEquals(1, File(context.noBackupFilesDir, NotesServices.ATTACHMENTS_FOLDER).list()?.size)
     }
 
+    /**
+     * `notes.db` is gone, and the stream of an attached file is not. SQLite would
+     * start a new database, and the sweep of this start would then delete
+     * the stream.
+     */
+    @Test
+    @Config(application = LostNotesApp::class)
+    fun theAppStartsWithoutItsFileAndAsks() {
+        ActivityScenario.launch(NotesActivity::class.java).use {
+            compose.waitForText(words(R.string.notes_lost_title))
+            compose.onNodeWithText(words(R.string.notes_lost_body)).assertExists()
+            compose.onNodeWithText(words(R.string.notes_settings)).assertDoesNotExist()
+
+            compose.tap(SecurityR.string.sec_damaged_start_empty)
+            compose.waitForText(words(R.string.notes_lost_start_empty))
+            compose.tap(SecurityR.string.sec_cancel)
+        }
+
+        assertFalse(context.getDatabasePath(NotesDatabase.FILE_NAME).exists())
+        assertEquals(1, File(context.noBackupFilesDir, NotesServices.ATTACHMENTS_FOLDER).list()?.size)
+    }
+
     @Test
     @Config(application = UnlockedNotesApp::class)
     fun settingsDeletesTheDamagedFileThatWasPutAside() {
@@ -92,6 +116,15 @@ class DamagedNotesApp : UnlockedAppForTests(NotesServices.APP_NAME), NotesTestAp
         damaged = writeDamaged(file)
         File(noBackupFilesDir, NotesServices.ATTACHMENTS_FOLDER).mkdirs()
         File(noBackupFilesDir, "${NotesServices.ATTACHMENTS_FOLDER}/${UUID.randomUUID()}").writeBytes(byteArrayOf(1))
+        TestNotes(this, database = NotesDatabase.open(file), databaseFile = file)
+    }
+}
+
+/** Notes' app class on a phone that lost `notes.db`, but not the stream of an attached file: it opens the file as `NotesApp` does. */
+class LostNotesApp : UnlockedAppForTests(NotesServices.APP_NAME), NotesTestApp {
+    override val test: TestNotes by lazy {
+        loseDatabase(this, NotesServices.ATTACHMENTS_FOLDER)
+        val file = NotesDatabase.file(this)
         TestNotes(this, database = NotesDatabase.open(file), databaseFile = file)
     }
 }

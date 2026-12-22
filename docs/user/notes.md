@@ -358,6 +358,14 @@ nothing was deleted. Until you choose, you cannot use Notes.
 If Notes does not open again by itself after step 3, open it yourself.
 With the app lock on, you unlock Notes once more.
 
+A fault can also leave that file empty, or take it away. If your
+attached files are still on the phone, Notes then shows "The file with
+your notes is empty or gone", and the steps are the same. Notes deletes
+nothing. But it cannot open the attached files that are left: each one
+needs its note, which a backup or sync brings back together with its
+files. With no attached files on the phone, Notes cannot tell this from
+its first start, and starts empty.
+
 ## TalkBack
 
 - Each note row is one item, such as "Trip, pinned, changed Monday 16

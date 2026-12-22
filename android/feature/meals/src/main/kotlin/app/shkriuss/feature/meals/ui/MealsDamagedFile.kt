@@ -9,4 +9,10 @@ val MealsDamagedFile: DamagedFileWords = DamagedFileWords(
     body = R.string.meals_damaged_body,
     startEmpty = R.string.meals_damaged_start_empty,
     delete = R.string.meals_damaged_delete,
+    lost = DamagedFileWords(
+        title = R.string.meals_lost_title,
+        body = R.string.meals_lost_body,
+        startEmpty = R.string.meals_lost_start_empty,
+        delete = R.string.meals_lost_delete,
+    ),
 )

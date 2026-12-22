@@ -504,7 +504,7 @@ The files are in the no-backup files folder, in `shk-damaged/`:
 
 | Name | What it is |
 |---|---|
-| `damaged` | The mark: an empty file, while the database file counts as damaged. It counts only while there is a database file. |
+| `damaged` | The mark: an empty file, while the database file counts as damaged. A start without a database file deletes it. |
 | `<time>.wanted/` | **Start empty** was tapped at this time, in milliseconds since 1970. The next start moves the files into it. |
 | `<time>/` | The files that were put aside: the database file, its `-wal`, `-shm` and `-journal` files, and the folders that the app named. |
 
@@ -516,6 +516,14 @@ The files are in the no-backup files folder, in `shk-damaged/`:
 - An app whose records name files gives `DatabaseFile` their folder, as
   Notes and Meals do. Beside an empty database, the sweep at the start of
   the app would delete them as files that no record needs.
+- For SQLite, a file of 0 bytes is a new database, and so is a file that
+  is gone. SQLite even deletes a `-wal` file that is left beside it. But
+  if that folder still holds a file, the app had a database. So the file
+  then counts as damaged from the start of the app (`isLost`), and
+  nothing opens it. No mark is written: each start looks again. The
+  question has its own words, as only the files are left, and the `-wal`
+  file, if there is one, with the latest records.
+- **Try again** never finds a file of 0 bytes fine.
 - The keys, the settings of the app lock and the other phone-only files
   stay. The state of sync is in the database, so sync is off.
 - Alarms stay as they are while the file is damaged: `core/notify` keeps
@@ -524,10 +532,9 @@ The files are in the no-backup files folder, in `shk-damaged/`:
 
 What it does not cover:
 
-- An empty file, of 0 bytes, is a new database for SQLite, and so is a
-  file that is gone. The app then starts empty and says nothing. In
-  Notes and Meals, the sweep of that start deletes the attached files
-  and photos, as no record names them.
+- A file that is empty or gone, in an app without a folder of files, or
+  while that folder is empty. It looks as at the first start of the app,
+  so the app starts empty and says nothing.
 - A file that SQLite can read, but whose version or identity is not
   Room's, closes the app at each start. Nothing is deleted.
 - If the phone has no room for the mark, the next start finds the damage
