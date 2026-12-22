@@ -102,9 +102,12 @@ fun ComposeTestRule.tap(matcher: SemanticsMatcher) {
 /** A tap as TalkBack makes it. */
 fun SemanticsNodeInteraction.tapAsTalkBack(): SemanticsNodeInteraction = performSemanticsAction(SemanticsActions.OnClick)
 
-/** The text field labelled [label]. */
-fun ComposeTestRule.field(label: String): SemanticsNodeInteraction =
-    onNode(hasText(label) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
+/** The text field labelled [label]. It waits for it first, as [tap] does. */
+fun ComposeTestRule.field(label: String): SemanticsNodeInteraction {
+    val field = hasText(label) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
+    waitFor(field)
+    return onNode(field)
+}
 
 /**
  * Waits until Settings shows all of its sections. Backup and Security come
