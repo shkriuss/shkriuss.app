@@ -20,6 +20,7 @@ import app.shkriuss.feature.notes.NotesHost
 import app.shkriuss.feature.notes.NotesServices
 import app.shkriuss.feature.notes.data.NotesDatabase
 import app.shkriuss.feature.notes.data.SecureDelete
+import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicInteger
@@ -154,12 +155,14 @@ class UnlockedNotesApp : UnlockedAppForTests(NOTES), NotesTestApp {
         get() = started ?: TestNotes(this).also { started = it }
 
     /**
-     * The same app on a phone with no notes: new objects on an empty
-     * database, with the same keys, clock and source of IDs. As a second
-     * phone that has entered the same recovery words, before a restore.
+     * The same app on a phone with no notes and no attached files: new objects
+     * on an empty database, with the same keys, clock and source of IDs.
+     * As a second phone that has entered the same recovery words, before a
+     * restore.
      */
     fun startOnAPhoneWithNoData() {
         val before = test
+        File(noBackupFilesDir, NotesServices.ATTACHMENTS_FOLDER).deleteRecursively()
         started = TestNotes(this, before.clock, ids = before.ids, syncApp = before.syncApp)
     }
 }
