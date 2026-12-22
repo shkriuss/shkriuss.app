@@ -1,18 +1,23 @@
 package app.shkriuss.feature.water
 
+import android.database.SQLException
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.notify.Alarm
 import app.shkriuss.core.sync.CourierCall
 import app.shkriuss.core.sync.ExportRequest
 import app.shkriuss.core.sync.ExportResult
 import app.shkriuss.core.sync.ImportResult
 import app.shkriuss.core.sync.SyncClient
+import app.shkriuss.core.sync.SyncContent
 import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.sync.SyncKeys
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.core.testing.rename
+import app.shkriuss.feature.water.data.GoalEntity
 import app.shkriuss.feature.water.data.WaterDatabase
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -21,13 +26,16 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Water's records through sync (docs/apps/water/spec.md, "What syncs"):
@@ -120,6 +128,49 @@ class WaterSyncContentTest {
         assertEquals("the reminders follow the data", 1, tablet.fetchesEnded)
         assertEquals(2_500, tablet.repository.factsOf(THE_DAY).goalMl)
         assertTrue(tablet.repository.settingsNow().remindersOn)
+    }
+
+    /** With the content that the app's own services give sync, so that the step after a fetch is the real one. */
+    @Test
+    @Config(application = RemindersTestApp::class)
+    fun aStepAfterAFetchThatCannotReadIsDoneAgainAtTheNextCall() = runBlocking<Unit> {
+        val tablet = phone()
+        tablet.client.setOn(true)
+        tablet.client.status(tablet.call)
+        // So the goal gets the third ID: on the other phone, the settings and a drink have the first two.
+        repeat(2) { tablet.repository.addDrink(THE_DAY.minusDays(1), 600, 250) }
+        tablet.repository.setGoal(THE_DAY, 1_000)
+        val batch = tablet.client.export(tablet.call, ExportRequest(comparison = false, mostRecords = 100, mostBytes = 524_288)) as ExportResult.Batch
+
+        val water = RemindersSetup(clockAt(at(14, 5)))
+        databases += water.database
+        water.keys.crypto.setup.storeDerivedKeys(recoveryKey)
+        water.repository.changeSettings { it.copy(remindersOn = true) }
+        water.repository.addDrink(THE_DAY, 9 * 60, 1_200)
+        water.clock.setTo(at(15, 0))
+        water.reminders.onAlarm(Alarm(WaterReminders.ALARM, water.millisOf(at(15, 0))), water.app.notify.notifications)
+        assertNotNull(water.reminder())
+        var readsFail = true
+        val content = object : SyncContent by water.services.syncContent {
+            override suspend fun afterImport() {
+                if (readsFail) water.database.rename("${GoalEntity.TABLE} RENAME TO goal_away")
+                try {
+                    water.services.syncContent.afterImport()
+                } finally {
+                    if (readsFail) water.database.rename("goal_away RENAME TO ${GoalEntity.TABLE}")
+                }
+            }
+        }
+        val client = SyncClient(water.database, content, SyncKeys.ofSealer(water.keys.crypto.records), water.clock, temporary.newFolder())
+        client.setOn(true)
+        assertThrows(SQLException::class.java) { runBlocking { client.import(tablet.call, pageOf(batch.bytes)) } }
+        assertEquals("The page is stored", 1_000, water.repository.factsOf(THE_DAY).goalMl)
+        assertNotNull(water.reminder())
+
+        readsFail = false
+        client.status(tablet.call)
+
+        assertNull("The goal that came is met", water.reminder())
     }
 
     @Test

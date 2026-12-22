@@ -210,9 +210,9 @@ Rules:
 5. A Save that the database refuses, as on a full disk, changes nothing.
    The sheet opens again with what was typed, and says above its
    buttons: "Could not save the drink. Try again." The words stay until
-   the next Save. If another sheet or another day opened meanwhile, that
-   one stays, and the snackbar says "Could not change your drinks. Try
-   again."
+   the next Save. If another sheet or another day opens before you see
+   it, that one stays, and the snackbar says "Could not change your
+   drinks. Try again."
 
 On every width the sheet is a bottom sheet. From 600dp it is no wider
 than the design system's sheet allows.
@@ -252,7 +252,8 @@ One day from History, today included.
 4. The drinks of that day, newest first, as on Today. A tap edits a
    drink. With no drinks: "No drinks on this day."
 5. The same snackbars as Today after a new drink, a delete, or a change
-   that the database refuses.
+   that the database refuses. When you open another day, the snackbar
+   goes. A refusal stays: you may have left the day before it came.
 
 The goal shown is the goal that day had
 ([The goal of a day](#the-goal-of-a-day)). A change of the goal never
@@ -1365,10 +1366,12 @@ takes sealed records from it. Sync is off at first.
 5. Water stores no files and does not wipe deleted records. It never
    holds a record back: every change goes in the next batch.
 6. After the last page of a fetch, the reminders follow the data, as
-   [after a restore](#after-a-restore), point 1. A drink that came from
-   another phone does not answer a reminder by itself: Drank on one
-   phone does not take away the reminder on another. The next change,
-   or the next fetch, moves the alarm. The protocol accepts this
+   [after a restore](#after-a-restore), point 1. But if the database
+   refuses a read in this step, sync does the step again at the next
+   call of the Sync app. A drink that came from another phone does not
+   answer a reminder by itself: Drank on one phone does not take away
+   the reminder on another. The next change, or the next fetch, moves
+   the alarm. The protocol accepts this
    ([Open questions](../../architecture/sync-protocol.md#open-questions),
    question 4).
 7. Today and History show what came at once: their screens read the

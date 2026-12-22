@@ -97,14 +97,19 @@ class WaterServices(
     )
 
     /**
-     * Sync in Water: its state in the `sync_` tables of [database], its
-     * records sealed with the record keys of [crypto]. After the last page
-     * of a fetch the reminders follow the data, as after a restore
+     * Water's records, as sync hands them over. After the last page of a
+     * fetch the reminders follow the data, as after a restore
      * (docs/apps/water/spec.md, "What syncs", point 6).
+     */
+    internal val syncContent = WaterSyncContent(database, clock, ids) { reminders.afterFetch() }
+
+    /**
+     * Sync in Water: its state in the `sync_` tables of [database], its
+     * records sealed with the record keys of [crypto].
      */
     private val syncClient = SyncClient(
         database,
-        WaterSyncContent(database, clock, ids) { reminders.afterRestore() },
+        syncContent,
         SyncKeys.ofSealer(crypto.records),
         clock,
         // Water fetches no streams, so nothing is ever written here. In the no-backup files folder, as sync's state.
