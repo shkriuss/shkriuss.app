@@ -541,8 +541,9 @@ What it does not cover:
 
 - A file that is empty or gone while nothing else is left. It looks as at
   the first start of the app, so the app starts empty and says nothing.
-  The `-wal` file is there from the first change on. It is empty after a
-  wipe of deleted records, until the next change.
+  The `-wal` file is there from the first change on. In Notes, Budget and
+  Meals it is empty after every start and after every wipe, until the
+  next change.
 - A file that SQLite can read, but whose version or identity is not
   Room's, closes the app at each start. Nothing is deleted.
 - If the phone has no room for the mark, the next start finds the damage
