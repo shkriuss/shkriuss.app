@@ -16,6 +16,7 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -272,6 +273,9 @@ class TasksRepository(
         database.withReadTransaction { TasksAndLists(tasks.live().map(::taskOf), lists.live().map(::taskListOf)) }
     }
 
+    /** The failure of Room to start to watch the tables, once it happened: Tasks then cannot follow a write until it starts again ([startedAgain]). */
+    private val cannotWatch = MutableStateFlow<SQLException?>(null)
+
     /**
      * What [read] gives, read again after each write of a task or a list.
      * A read that fails gives its failure and is tried again until it
@@ -285,7 +289,7 @@ class TasksRepository(
     private fun <T> reads(read: suspend () -> T): Flow<Result<T>> =
         database.invalidationTracker.createFlow(TaskEntity.TABLE, TaskListEntity.TABLE)
             .readEach { read() }
-            .startedAgain { tasks.tryTables() }
+            .startedAgain(cannotWatch) { tasks.tryTables() }
 
     /** The phone-only entries, by task `id`, as written. They change after every write, and when an alarm or a button changes them. */
     val entries: StateFlow<Map<String, TaskEntry>> = book.entries

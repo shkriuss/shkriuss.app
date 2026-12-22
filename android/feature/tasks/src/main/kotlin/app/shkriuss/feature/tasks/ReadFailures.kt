@@ -1,11 +1,17 @@
 package app.shkriuss.feature.tasks
 
 import android.database.SQLException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.transform
 
@@ -34,22 +40,32 @@ internal fun <T, R> Flow<T>.readEach(read: suspend (T) -> R): Flow<Result<R>> = 
  * [readEach] tries it again.
  *
  * Room starts to watch a table only once. If the tables can be read but
- * that start fails, this gives the failure and ends: Room would take the
- * table for watched from then on, so reads begun again would show the
- * data once, as if it were current, and follow no write. The screen
- * keeps its error until the app starts again.
+ * that start fails, Room takes the table for watched from then on: a read
+ * would show the data once, as if it were current, and follow no write.
+ * So the failure goes into [cannotWatch], which all flows of a repository
+ * share. Each of them gives it from then on, also one that started at the
+ * same moment or starts later, and the screens keep their error until the
+ * app starts again.
  */
-internal fun <T> Flow<Result<T>>.startedAgain(tryTables: suspend () -> Unit): Flow<Result<T>> {
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun <T> Flow<Result<T>>.startedAgain(
+    cannotWatch: MutableStateFlow<SQLException?>,
+    tryTables: suspend () -> Unit,
+): Flow<Result<T>> {
     val reads = this
-    return flow {
-        tryTables()
-        emitAll(reads.catch { failed -> if (failed is SQLException) emit(Result.failure(failed)) else throw failed })
-    }.retryWhen { failed, _ ->
-        if (failed !is SQLException) return@retryWhen false
-        emit(Result.failure(failed))
-        delay(TRY_AGAIN_MILLIS)
-        true
-    }
+    return cannotWatch.flatMapLatest { failure ->
+        if (failure != null) return@flatMapLatest flowOf(Result.failure(failure))
+        flow {
+            tryTables()
+            emitAll(reads.catch { failed -> if (failed is SQLException) cannotWatch.value = failed else throw failed })
+        }.retryWhen { failed, _ ->
+            if (failed !is SQLException) return@retryWhen false
+            emit(Result.failure(failed))
+            delay(TRY_AGAIN_MILLIS)
+            true
+        }
+        // Without a buffer, no old reads queue up for a screen that is slow to take them.
+    }.buffer(Channel.RENDEZVOUS)
 }
 
 /** How long a read that failed waits before it is tried again. */

@@ -273,6 +273,34 @@ class FailedReadsTest {
         stays(LONGER_THAN_A_NEW_START) { list.state.value.failed }
     }
 
+    /**
+     * Only the first read runs into the failure of Room. The others would
+     * show tasks once and follow no write: one that starts with it, and
+     * one of a later screen.
+     */
+    @Test
+    fun onceRoomCannotWatchEveryScreenKeepsTheErrorAlsoOneThatOpensLater() {
+        val home = addList("Home")
+        add("Pills", Due(MONDAY), home.id)
+        val (today, lists) = database.whileRoomCannotStartToWatch {
+            Pair(today(), lists()).also { (today, lists) ->
+                today.state.await { it.failed }
+                lists.state.await { it.failed }
+            }
+        }
+        val list = list(home.id)
+        val form = form()
+        form.openNewIn(home.id)
+
+        add("Dishes", Due(MONDAY), home.id)
+
+        list.state.await { it.failed }
+        form.state.await { it.failed }
+        stays(LONGER_THAN_A_NEW_START) {
+            today.state.value.failed && lists.state.value.failed && list.state.value.failed && form.state.value.failed
+        }
+    }
+
     private companion object {
         /** While the tables cannot be read, the reads start again after two seconds. */
         const val LONGER_THAN_A_NEW_START = 3_000L
