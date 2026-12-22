@@ -9,7 +9,6 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
-import kotlinx.coroutines.flow.Flow
 
 /**
  * One task: a title in a list, with a due day, a repeat and a reminder
@@ -63,11 +62,11 @@ interface TaskDao : RecordDao<TaskEntity> {
     @Query("SELECT * FROM task WHERE " + RecordSql.CHANGED_SINCE)
     override suspend fun changedSince(afterChangeNumber: Long, limit: Int): List<TaskEntity>
 
-    /** The tasks that are not deleted. The screens put them in their order. */
-    @Query("SELECT * FROM task WHERE deletedAt IS NULL")
-    fun observeLive(): Flow<List<TaskEntity>>
+    /** Fails while one of the two tables of Tasks cannot be read. What it gives means nothing. */
+    @Query("SELECT EXISTS(SELECT 1 FROM task) OR EXISTS(SELECT 1 FROM task_list)")
+    suspend fun tryTables(): Boolean
 
-    /** The tasks that are not deleted, once. */
+    /** The tasks that are not deleted. The screens put them in their order. */
     @Query("SELECT * FROM task WHERE deletedAt IS NULL")
     suspend fun live(): List<TaskEntity>
 

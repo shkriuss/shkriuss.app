@@ -7,6 +7,16 @@ specification is
 
 ## Unreleased
 
+- After "Could not open your tasks.", Today, Lists, an open list and the
+  task form try again every two seconds, and show what they hold as soon
+  as Tasks can read its database. What you typed in the form stays.
+  Before, the message stayed until Android stopped Tasks, also when only
+  one read had failed.
+- **Back** closes a list that says "Could not open your tasks.", and
+  another list opens. Before, the list stayed on the screen.
+- After a read of the database failed once, the form of a task still
+  closes when the task is deleted, for example by sync. Before, it no
+  longer did.
 - If you swipe the task form away, or close it with Back, while it
   saves, and the save fails, the form now opens again with what you
   typed and says why. Before, what you typed was lost without a word.

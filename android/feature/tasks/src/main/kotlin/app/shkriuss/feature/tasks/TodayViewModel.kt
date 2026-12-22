@@ -58,9 +58,12 @@ class TodayViewModel(
     private val snackbar = MutableStateFlow<TasksSnackbar?>(null)
     private val rows = RowActions(repository, time, viewModelScope, work, snackbar)
 
-    /** What the screen shows. */
+    /** What the screen shows. A snackbar stays while the database cannot be read: its Undo still counts. */
     val state: StateFlow<TodayScreen> =
-        combine(repository.tasksAndLists(), now.reading, snackbar, repository.entries) { (tasks, lists), reading, shown, entries ->
+        combine(repository.tasksAndLists(), now.reading, snackbar, repository.entries) { read, reading, shown, entries ->
+            val (tasks, lists) = read.getOrElse {
+                return@combine TodayScreen(loaded = true, failed = true, today = reading.today, snackbar = shown)
+            }
             val sections = TaskOrder.today(tasks, lists, reading.today)
             TodayScreen(
                 loaded = true,
@@ -70,8 +73,7 @@ class TodayViewModel(
                 snackbar = shown,
                 reminderToCome = tasks.any { TaskReminders.alarmOf(it, entries[it.id], reading) != null },
             )
-        }.onReadFailure { TodayScreen(loaded = true, failed = true, today = now.reading.value.today) }
-        .stateIn(viewModelScope + work, SharingStarted.Eagerly, TodayScreen(loaded = false, today = now.reading.value.today))
+        }.stateIn(viewModelScope + work, SharingStarted.Eagerly, TodayScreen(loaded = false, today = now.reading.value.today))
 
     /** A tick on [row]. */
     fun tick(row: TaskRow) = rows.tick(row)

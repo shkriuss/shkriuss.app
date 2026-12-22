@@ -130,10 +130,10 @@ class BackupViewModelTest {
     private fun asked(): Pair<LocalDateTime, Long>? = (state.step as? BackupStep.Question)?.let { it.madeAt to it.tasks }
 
     /** The titles of the tasks that are not deleted. */
-    private fun titles(): List<String> = runBlocking { repository.tasks().first() }.map { it.title }.sorted()
+    private fun titles(): List<String> = runBlocking { repository.tasks().first().getOrThrow() }.map { it.title }.sorted()
 
     /** The names of the lists that are not deleted. */
-    private fun listNames(): List<String> = runBlocking { repository.lists().first() }.map { it.name }.sorted()
+    private fun listNames(): List<String> = runBlocking { repository.lists().first().getOrThrow() }.map { it.name }.sorted()
 
     /** A list, and three tasks, one of them deleted: two count. A list is no task, so it does not count either. */
     private fun twoTasksAndADeletedOne() {
@@ -406,8 +406,8 @@ class BackupViewModelTest {
         assertEquals(BackupStep.Restored, state.step)
         assertEquals(listOf("Call the bank", "Gym", "Pills"), titles())
         assertEquals(listOf("Home"), listNames())
-        val home = runBlocking { repository.lists().first() }.single()
-        assertEquals("a task is in its list again", home.id, runBlocking { repository.tasks().first() }.single { it.title == "Pills" }.listId)
+        val home = runBlocking { repository.lists().first().getOrThrow() }.single()
+        assertEquals("a task is in its list again", home.id, runBlocking { repository.tasks().first().getOrThrow() }.single { it.title == "Pills" }.listId)
     }
 
     @Test
@@ -494,7 +494,7 @@ class BackupViewModelTest {
         restore()
 
         assertEquals("09:00 and 10:00 are dealt with: no missed reminder shows", emptyList<Long>(), setup.waiting())
-        val restored = runBlocking { repository.tasks().first() }.associateBy { it.title }
+        val restored = runBlocking { repository.tasks().first().getOrThrow() }.associateBy { it.title }
         restored.values.forEach { assertNull(setup.shown(it)) }
         assertEquals(TaskEntry.countingFrom(checkNotNull(TaskReminders.numberOf(pills)), monday(12)), setup.entryOf(restored.getValue("Pills")))
         assertEquals(TaskEntry.countingFrom(checkNotNull(TaskReminders.numberOf(bank)), monday(12)), setup.entryOf(restored.getValue("Call the bank")))

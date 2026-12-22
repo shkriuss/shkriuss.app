@@ -643,7 +643,7 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
     fun aListWithTheSnackbarOfDeleteDoneTasks() {
         seedTasks()
         seed {
-            val tap = tasks().first().single { it.title == "Fix the tap" }
+            val tap = tasks().first().getOrThrow().single { it.title == "Fix the tap" }
             checkNotNull(tick(tap.id, null, Repeat.ONCE))
         }
         start(ready = "Pills")

@@ -61,9 +61,9 @@ class TasksRepositoryTest {
 
     private fun now() = time.reading()
 
-    private fun tasks() = runBlocking { repository.tasks().first() }
+    private fun tasks() = runBlocking { repository.tasks().first().getOrThrow() }
 
-    private fun lists() = runBlocking { repository.lists().first() }
+    private fun lists() = runBlocking { repository.lists().first().getOrThrow() }
 
     private fun row(id: String): TaskEntity = runBlocking { checkNotNull(database.tasks().find(id)) }
 

@@ -519,7 +519,7 @@ class TasksSyncContentTest {
 
         // The task comes first, the list later.
         tablet.takeOne(phone.stored(pills))
-        assertEquals(home.id, tablet.repository.tasks().first().single().listId)
+        assertEquals(home.id, tablet.repository.tasks().first().getOrThrow().single().listId)
         assertNull("no list is stored, so the task shows in Inbox", tablet.repository.findList(home.id))
         val list = checkNotNull(phone.database.lists().find(home.id)).copy(changeNumber = 0)
         tablet.database.withWriteTransaction {
@@ -527,7 +527,7 @@ class TasksSyncContentTest {
         }
 
         assertEquals(home.id, tablet.repository.findList(home.id)?.id)
-        assertEquals(home.id, tablet.repository.tasks().first().single().listId)
+        assertEquals(home.id, tablet.repository.tasks().first().getOrThrow().single().listId)
         assertEquals(phone.records(), tablet.records())
     }
 

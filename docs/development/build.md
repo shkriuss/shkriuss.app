@@ -818,7 +818,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 16 test classes with 367 tests: the dates of each
+- `feature/tasks` has 17 test classes with 378 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -827,7 +827,13 @@ second build must write the same mapping file, or the release stops. See
   file, its limits and the reminder number its entries count for, also
   after the disk refused a write (`TaskBookTest`), the schema
   (`TasksDatabaseTest`), and the repository and the ViewModels on a
-  database in memory (`TasksRepositoryTest`, `ViewModelsTest`), how
+  database in memory (`TasksRepositoryTest`, `ViewModelsTest`), that
+  Today, Lists, an open list with its question and its snackbar, and
+  the form with what is typed show their data again after a read
+  failed, or if the database could not be read when they started, with
+  and without a write, that the form still
+  closes with its task, and that every screen keeps its error once Room
+  could not begin to watch the tables for writes (`FailedReadsTest`), how
   the screens write dates, times, repeats and rows, and what TalkBack
   reads for them (`TasksFormatTest`), and the reminders
   (`TasksAlarmsTest`, `NotificationsViewModelTest`), on a real `Notify`
@@ -842,6 +848,8 @@ second build must write the same mapping file, or the release stops. See
   aborts every write to a table stands for a disk that refuses a
   write, and a table that is gone for a database that cannot be read:
   the tests check that nothing changes and what the screen says.
+  Another name for a column or a table stands for a database that cannot
+  be read for a moment.
   - `TasksBackupContentTest` checks the bytes of the spec's example,
     every limit and rule that a restore refuses, and writes a whole
     backup through `Backups` and restores it on a second app with the

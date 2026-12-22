@@ -16,8 +16,8 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -256,23 +256,40 @@ class TasksRepository(
     private val listWriter = RecordWriter(database, lists, clock, ids)
     private val taskWriter = RecordWriter(database, tasks, clock, ids)
 
-    /** The lists that are not deleted, in no order. */
-    fun lists(): Flow<List<TaskList>> = lists.observeLive().map { rows -> rows.map(::taskListOf) }
+    /** The lists that are not deleted, in no order, and again after each write ([reads]). */
+    fun lists(): Flow<Result<List<TaskList>>> = reads { lists.live().map(::taskListOf) }
 
-    /** The tasks that are not deleted, in no order. */
-    fun tasks(): Flow<List<Task>> = tasks.observeLive().map { rows -> rows.map(::taskOf) }
+    /** The tasks that are not deleted, in no order, and again after each write ([reads]). */
+    fun tasks(): Flow<Result<List<Task>>> = reads { liveTasks() }
 
     /**
-     * The tasks and the lists that are not deleted, read again after each
-     * write of either, both in one read transaction. A write of both, such
-     * as **Delete list**, a restore or what sync brings, is seen whole: a
-     * screen never shows a task of a list that the same write deleted,
-     * as if it were in Inbox, for a moment.
+     * The tasks and the lists that are not deleted, both in one read
+     * transaction, and again after each write ([reads]). A write of both,
+     * such as **Delete list**, a restore or what sync brings, is seen
+     * whole: a screen never shows a task of a list that the same write
+     * deleted, as if it were in Inbox, for a moment.
      */
-    fun tasksAndLists(): Flow<TasksAndLists> =
-        database.invalidationTracker.createFlow(TaskEntity.TABLE, TaskListEntity.TABLE).map {
-            database.withReadTransaction { TasksAndLists(tasks.live().map(::taskOf), lists.live().map(::taskListOf)) }
-        }
+    fun tasksAndLists(): Flow<Result<TasksAndLists>> = reads {
+        database.withReadTransaction { TasksAndLists(tasks.live().map(::taskOf), lists.live().map(::taskListOf)) }
+    }
+
+    /** The failure of Room to start to watch the tables, once it happened: Tasks then cannot follow a write until it starts again ([startedAgain]). */
+    private val cannotWatch = MutableStateFlow<SQLException?>(null)
+
+    /**
+     * What [read] gives, read again after each write of a task or a list.
+     * A read that fails gives its failure and is tried again until it
+     * works ([readEach]). While a table cannot be read at all, the reads
+     * start again too ([startedAgain]).
+     *
+     * It follows both tables, also when [read] needs only one: so Room
+     * starts to watch both with the first screen, and one that opens later
+     * cannot fail at that start.
+     */
+    private fun <T> reads(read: suspend () -> T): Flow<Result<T>> =
+        database.invalidationTracker.createFlow(TaskEntity.TABLE, TaskListEntity.TABLE)
+            .readEach { read() }
+            .startedAgain(cannotWatch) { tasks.tryTables() }
 
     /** The phone-only entries, by task `id`, as written. They change after every write, and when an alarm or a button changes them. */
     val entries: StateFlow<Map<String, TaskEntry>> = book.entries
