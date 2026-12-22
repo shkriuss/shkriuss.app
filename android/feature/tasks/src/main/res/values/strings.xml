@@ -281,4 +281,11 @@
         <item quantity="one">Snooze %1$s min</item>
         <item quantity="other">Snooze %1$s min</item>
     </plurals>
+
+    <!-- The damaged database file (docs/apps/water/spec.md, "A damaged file"). The words that every app shares are in core/security. -->
+    <string name="tasks_damaged_title">The file with your tasks is damaged</string>
+    <string name="tasks_damaged_body">Tasks cannot open it. It is still on this phone. Nothing was deleted.\n\nUntil you choose, you cannot use Tasks, and reminders may not come.</string>
+    <string name="tasks_damaged_start_empty">Tasks starts with no tasks and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nThe damaged file stays on this phone until you delete it in Settings.</string>
+    <!-- %1$s is the date the file was put aside, such as "22 December 2026". -->
+    <string name="tasks_damaged_delete">It holds the tasks you had until %1$s, and Tasks cannot open it. Delete it once you have your tasks back. You cannot undo this.</string>
 </resources>

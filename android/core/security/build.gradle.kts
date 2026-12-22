@@ -12,6 +12,9 @@ dependencies {
     // The app class hands out its ShkCrypto through SecurityHost, so the
     // module shows core/crypto to the apps that use it.
     api(project(":core:crypto"))
+    // The question about a damaged database file takes the app's
+    // DatabaseFile (DamagedFileGate).
+    api(project(":core:data"))
     implementation(project(":core:design"))
     implementation(libs.activity.compose)
     implementation(libs.lifecycle.viewmodel)

@@ -45,6 +45,7 @@ Each part below is as Water's spec says, with the change named.
 | [Backup and restore screens](../water/spec.md#backup-and-restore-screens) | "Water" becomes "Reminders", "drinks" becomes "reminders": "It holds 42 reminders." The file name: `reminders-2026-11-16.shkbackup`. |
 | [Licences](../water/spec.md#licences), [Every screen](../water/spec.md#every-screen) | Nothing. Reminders keeps a list of its own, with its notices and licence texts ([Decided by the owner](#decided-by-the-owner), point 12). |
 | [The database](../water/spec.md#the-database) | `reminders.db`, version 2, the table [`reminder`](#table-reminder), `change_counter` and the seven `sync_` tables. Version 2 adds the `sync_` tables: the step from version 1 creates them empty and changes no record. |
+| [A damaged file](../water/spec.md#a-damaged-file) | The same, for `reminders.db`. "Water" becomes "Reminders", "drinks" becomes "reminders". The words about reminders that may not come stay. |
 | [On this phone only](../water/spec.md#on-this-phone-only) | Its first row is [Reminders' own file](#on-this-phone-only). The `sync_` tables are in `reminders.db`. |
 | [Files](../water/spec.md#files) | Nothing: no files, the pending file key move finished at once, with the same warning. |
 | [The recovery key when first needed](../water/spec.md#the-recovery-key-when-first-needed) | See [The recovery key](#the-recovery-key). |

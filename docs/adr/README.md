@@ -140,3 +140,4 @@ How a record may be edited or replaced is in point 7 of
 | 0048 | [Money as whole minor units](0048-money-as-whole-minor-units.md) | Accepted |
 | 0049 | [The repair of record times outside the limits](0049-repair-of-record-times-outside-the-limits.md) | Accepted |
 | 0050 | [A file that cannot be sent gives way to its deletion](0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md) | Accepted |
+| 0051 | [A damaged database is kept](0051-a-damaged-database-is-kept.md) | Accepted |

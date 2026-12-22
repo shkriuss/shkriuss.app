@@ -23,6 +23,7 @@ import androidx.room3.useWriterConnection
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.sync.R as SyncR
@@ -30,6 +31,8 @@ import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.feature.tasks.BackupViewModel
 import app.shkriuss.feature.tasks.Due
 import app.shkriuss.feature.tasks.R
@@ -41,6 +44,7 @@ import app.shkriuss.feature.tasks.TasksServices
 import app.shkriuss.feature.tasks.Weekdays
 import app.shkriuss.feature.tasks.data.TaskEntity
 import app.shkriuss.feature.tasks.data.TaskListEntity
+import app.shkriuss.feature.tasks.data.TasksDatabase
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
@@ -63,7 +67,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import app.shkriuss.core.design.R as DesignR
 
 /**
  * Screenshots of every screen, sheet, dialog and menu of Tasks
@@ -1005,6 +1008,48 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("LicenceNotice", config)
     }
 
+    // The damaged file.
+
+    /** The question in place of every screen, while `tasks.db` is damaged. */
+    @Test
+    fun damagedFile() {
+        start()
+        findDamaged(testApp.test.services.databaseFile)
+        compose.waitForText(words(R.string.tasks_damaged_title))
+        compose.captureWholeScreen("DamagedFile", config)
+    }
+
+    @Test
+    fun damagedFileStartEmpty() {
+        start()
+        findDamaged(testApp.test.services.databaseFile)
+        compose.tap(SecurityR.string.sec_damaged_start_empty)
+        compose.waitForText(words(R.string.tasks_damaged_start_empty))
+        captureWindows("DamagedFileStartEmpty")
+    }
+
+    /** Settings from its top, with the section "Damaged file". */
+    @Test
+    fun settingsWithADamagedFile() {
+        openSettingsWithADamagedFile()
+        captureWindows("SettingsDamagedFile")
+    }
+
+    @Test
+    fun damagedFileDelete() {
+        openSettingsWithADamagedFile()
+        compose.tap(SecurityR.string.sec_damaged_delete)
+        compose.waitForText(words(SecurityR.string.sec_damaged_delete_question))
+        captureWindows("DamagedFileDelete")
+    }
+
+    /** Opens Settings on a phone with a damaged file of 2.4 MB, put aside three days before. */
+    private fun openSettingsWithADamagedFile() {
+        putDamagedAside(ApplicationProvider.getApplicationContext(), TasksDatabase.FILE_NAME, testApp.test.clock.nowMillis - THREE_DAYS, size = 2_400_000)
+        openSettings()
+        compose.waitForText(words(SecurityR.string.sec_damaged_delete))
+    }
+
     /** Starts Tasks, waits until Today shows [ready], and opens Settings, with all of its sections. */
     private fun openSettings(ready: String = words(R.string.tasks_nothing_due_today)) {
         start(ready)
@@ -1067,6 +1112,8 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     companion object {
+        private const val THREE_DAYS = 3 * 86_400_000L
+
         /** A title of 201 characters, one more than a title may have, in words, so that it wraps as a real one would. */
         private val LONG_TITLE: String =
             "Take the winter tyres to the garage before the first snow comes, and ask about the noise of the brakes. "

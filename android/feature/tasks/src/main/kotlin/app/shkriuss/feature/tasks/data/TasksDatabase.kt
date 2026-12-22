@@ -5,6 +5,7 @@ import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.migration.Migration
 import app.shkriuss.core.data.ChangeCounter
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.systemSqliteDatabaseBuilder
 import app.shkriuss.core.sync.SyncBatchRow
 import app.shkriuss.core.sync.SyncDamagedRow
@@ -54,9 +55,12 @@ abstract class TasksDatabase : RoomDatabase() {
         /** The file name, in the app's database folder. */
         const val FILE_NAME: String = "tasks.db"
 
-        /** Opens `tasks.db` with every migration. Room stops if a step is missing; nothing is ever deleted. */
-        fun open(context: Context): TasksDatabase =
-            systemSqliteDatabaseBuilder<TasksDatabase>(context, FILE_NAME)
+        /** The file `tasks.db`. No damage deletes it (docs/architecture/data.md, "A damaged file"). */
+        fun file(context: Context): DatabaseFile = DatabaseFile(context, FILE_NAME)
+
+        /** Opens [file], `tasks.db`, with every migration. Room stops if a step is missing; nothing is ever deleted. */
+        fun open(file: DatabaseFile): TasksDatabase =
+            systemSqliteDatabaseBuilder<TasksDatabase>(file)
                 .addMigrations(*TasksMigrations.All.toTypedArray())
                 .build()
     }

@@ -8,6 +8,7 @@ import app.shkriuss.core.backup.Backups
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.sync.AndroidSyncApp
@@ -47,6 +48,8 @@ import kotlinx.coroutines.sync.Mutex
  */
 class RemindersServices(
     context: Context,
+    /** The file of [database], for the question that shows when it is damaged. */
+    val databaseFile: DatabaseFile,
     /** The app's one database. */
     val database: RemindersDatabase,
     clock: Clock,

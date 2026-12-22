@@ -71,7 +71,7 @@ class MealsDatabaseTest {
 
     @Test
     fun theConnectionThatWritesHasSecureDeleteOn() = runBlocking {
-        val database = MealsDatabase.open(context)
+        val database = MealsDatabase.open(MealsDatabase.file(context))
         try {
             repositoryOn(database).addMeal(NewMeal(MealKind.LUNCH, "Khachapuri", DayTime(DEC_16, FIVE_PAST_ONE), ""))
             val secureDelete = database.useWriterConnection { connection ->
@@ -88,7 +88,7 @@ class MealsDatabaseTest {
 
     @Test
     fun theCheckpointCutsTheWriteAheadFileToZero() = runBlocking {
-        val database = MealsDatabase.open(context)
+        val database = MealsDatabase.open(MealsDatabase.file(context))
         try {
             val repository = repositoryOn(database)
             repeat(5) { repository.addMeal(NewMeal(MealKind.LUNCH, "Khachapuri ".repeat(8).trim(), DayTime(DEC_16, FIVE_PAST_ONE + it), "")) }

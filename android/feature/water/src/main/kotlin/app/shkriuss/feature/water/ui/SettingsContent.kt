@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
 import app.shkriuss.core.design.ShkErrorState
@@ -32,6 +33,7 @@ import app.shkriuss.core.design.ShkTextField
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.design.ShkTimePicker
 import app.shkriuss.core.design.ShkTopBar
+import app.shkriuss.core.security.DamagedFileSection
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.sync.SyncSectionContent
 import app.shkriuss.core.sync.SyncSectionViewModel
@@ -61,6 +63,7 @@ import java.time.LocalTime
  */
 @Composable
 internal fun SettingsContent(
+    databaseFile: DatabaseFile,
     model: SettingsViewModel,
     reminders: RemindersViewModel,
     backup: BackupViewModel,
@@ -76,6 +79,7 @@ internal fun SettingsContent(
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     val close = { dialog = null }
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.water_settings)) }, scrollable = true) {
+        DamagedFileSection(databaseFile, WaterDamagedFile)
         if (!screen.loaded && !screen.failed) return@ShkScreen
         if (screen.failed) {
             ShkSectionHeader(stringResource(R.string.water_section_drinking))

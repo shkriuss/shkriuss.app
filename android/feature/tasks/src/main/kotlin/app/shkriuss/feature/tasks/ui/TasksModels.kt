@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.tasks.BackupViewModel
 import app.shkriuss.feature.tasks.ListNameViewModel
@@ -25,6 +26,9 @@ import app.shkriuss.feature.tasks.TodayViewModel
  * Reminders keeps its open reminder.
  */
 class TasksModels(owner: ViewModelStoreOwner, services: TasksServices) {
+    /** The file of the database, for the section "Damaged file" of Settings. */
+    internal val databaseFile: DatabaseFile = services.databaseFile
+
     /** The clock of the screens: the one source that every ViewModel observes. */
     private val now = services.now.also { it.check() }
 

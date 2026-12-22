@@ -349,11 +349,15 @@ second build must write the same mapping file, or the release stops. See
     Robolectric's own smaller screen its long samples at font scale 2.0
     would not fit, and their text would be squeezed.
 - `core/data` has `RecordWriterTest`, `ChangedSinceTest`,
-  `ReadFailuresTest` and `SampleMigrationTest`, and `core/testing` has
+  `ReadFailuresTest`, `DatabaseFileTest` and `SampleMigrationTest`, and
+  `core/testing` has
   `RecordConventionsTest`, `TestSourcesTest` and `SchemaHistoryTest`.
   They check how records are written, the "changed since" query, reads
-  that fail and are tried again, the example migration and the migration
-  test helpers, on the system SQLite driver under Robolectric
+  that fail and are tried again, a damaged database file, the example
+  migration and the migration test helpers, on the apps' own driver of
+  the system SQLite under Robolectric. `DatabaseFileTest` damages the
+  bytes of a real file in four ways, and compares all of them after it
+  but the counter that SQLite raises when an app opens the file
   ([architecture/data.md](../architecture/data.md#tests)).
   `core/testing` also has `MergedManifestTest`, for how the app lock
   check reads a merged manifest, and how the manifest tests find the
@@ -573,7 +577,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 26 test classes with 268 tests
+- `core/security` has 27 test classes with 277 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -624,6 +628,9 @@ second build must write the same mapping file, or the release stops. See
   - `SecurityContentTest` draws the security screen with no key, with a
     setup that stopped and with a key, and checks that only the first
     says how to enter a key that another app of the suite has.
+  - `DamagedFileGateTest` draws the question about a damaged file and
+    its section of Settings, and counts the new starts of the app, which
+    would end the test.
   - `AppLockContentTest` draws the app lock screen with the app lock on,
     and checks that an app without notifications gets no choice about
     their text. It draws the lock screen of an app that cannot tell
@@ -703,12 +710,16 @@ second build must write the same mapping file, or the release stops. See
     has a name, a
     notice and a licence text, and that each licence text has the
     SHA-256 that [third-party.md](third-party.md) records.
-- `app/water` has seven test classes on the JVM, and one on the
+- `app/water` has eight test classes on the JVM, and one on the
   emulator. Most of their tests are screenshots.
   - `EveryScreenIsBehindTheAppLockTest` also locks the app over each
     sheet and dialog, with the dialogs of backup and restore and the
     progress dialog, held open by the test. It covers the Licences list
     and a notice too.
+  - `DamagedFileTest` starts Water on a phone whose `water.db` is
+    damaged, on a real file: the question shows in place of the screens,
+    and the file stays byte for byte. In Settings it deletes a file that
+    was put aside. Every data app has a copy of it.
   - `WaterManifestTest` names everything Water's merged manifest lets
     another app reach: five permissions and none that it defines;
     Water's screen, with the launcher's intent filter and no other, and
@@ -800,12 +811,13 @@ second build must write the same mapping file, or the release stops. See
     reminder the restore took loses its notification and its snooze,
     while one it did not take keeps its snooze.
   - `LicencesTest` is a copy of Water's.
-- `app/reminders` has seven test classes:
+- `app/reminders` has eight test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also
     locks the app over the form, new and to edit, its date and time
     pickers, the question of Delete all, the question for
     notifications, the dialogs of backup and restore and the progress
     dialog, held open by the test, and the Licences list and a notice.
+  - `DamagedFileTest`, a copy of Water's.
   - `RemindersManifestTest` names everything Reminders' merged manifest
     lets another app reach, as `WaterManifestTest` does for Water: five
     permissions and none that it defines, Reminders' screen, with the
@@ -900,7 +912,7 @@ second build must write the same mapping file, or the release stops. See
     sync brought takes its notification away and pokes no Sync app, nor
     do the handler and **Snooze 10 min**, while every write of the
     app's own does.
-- `app/tasks` has seven test classes:
+- `app/tasks` has eight test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also
     locks the app over the form, new and to edit, its list dialog and
     its date and time pickers, the dialog of New list and Rename, a
@@ -908,6 +920,7 @@ second build must write the same mapping file, or the release stops. See
     the question for notifications, the dialogs of backup and restore
     and the progress dialog, held open by the test, and the Licences
     list and a notice.
+  - `DamagedFileTest`, a copy of Water's.
   - `TasksBackupScreensTest`, a copy of Reminders'
     `RemindersBackupScreensTest`: the rows of Backup and Security and
     what each opens, the first-need dialog with the sentence about
@@ -1047,13 +1060,15 @@ second build must write the same mapping file, or the release stops. See
     deletion from another phone, that a file
     whose note has not come is left out of a backup, where a fetched
     stream may move in, and what a restore would refuse.
-- `app/notes` has five test classes:
+- `app/notes` has six test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also
     locks the app over the menu of a note, the menu of a file, the menu
     of the image view, the question "This note is not saved", the
     dialog "Saving a copy", the dialogs of backup and restore and the
     progress dialog, held open by the test, and the Licences list and a
     notice.
+  - `DamagedFileTest`, a copy of Water's. The stream of an attached file
+    stays too.
   - `NotesBackupScreensTest`, a copy of Tasks' `TasksBackupScreensTest`:
     the rows of Backup and Security and what each opens, the first-need
     dialog, a backup and a restore on the screen, with sync on the
@@ -1483,7 +1498,7 @@ second build must write the same mapping file, or the release stops. See
     valid. After a page that took a deletion, the repository
     checkpoints; one that cannot finish or fails is tried again after
     the last page, and a page never throws.
-- `app/budget` has six test classes:
+- `app/budget` has seven test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Water's. It also
     locks the app over the form, new and to edit, its category dialog
     and its date picker, the currency dialog from the form, from the
@@ -1492,6 +1507,7 @@ second build must write the same mapping file, or the release stops. See
     of Delete category, the limit dialog, the dialogs of backup and
     restore and the progress dialog, held open by the test, and the
     Licences list and a notice.
+  - `DamagedFileTest`, a copy of Water's.
   - `BudgetBackupScreensTest`, a copy of Tasks' `TasksBackupScreensTest`:
     the rows of Backup and Security and what each opens, the first-need
     dialog, a backup and a restore on the screen, which pokes the Sync
@@ -1630,13 +1646,14 @@ second build must write the same mapping file, or the release stops. See
     sync takes does not. The changes of both tables come lowest change
     number first, and a record that a restore would refuse is not
     valid.
-- `app/meals` has seven test classes:
+- `app/meals` has eight test classes:
   - `EveryScreenIsBehindTheAppLockTest`, a copy of Budget's. It also
     locks the app over the form, new and to edit, its date picker and
     its time picker, the question before a changed form closes, the
     photo view and its menu, the progress dialog of **Save a copy** and
     of a backup, held open by the test, the dialogs of backup and
     restore, and the Licences list and a notice.
+  - `DamagedFileTest`, a copy of Notes', with the stream of a photo.
   - `MealsBackupScreensTest`, a copy of Budget's
     `BudgetBackupScreensTest`: the rows of Backup and Security and what
     each opens, the order of the sections, the first-need dialog, a
@@ -1778,7 +1795,9 @@ the `FailedReadsTest` of an app. `rename` gives a table or a column
 another name, `refuseReadsOfShown` and `acceptReadsOfShown` do so for the
 column that every read of a screen needs, `writeTo` is a write that
 changes nothing, and `whileRoomCannotStartToWatch` lets Room fail when it
-starts to watch the tables. `StartedModels` holds the ViewModels of a
+starts to watch the tables. `DamagedFiles.kt` writes a damaged database
+file, lets SQLite find it, or puts one aside, for the `DamagedFileTest`
+and the screenshots of each app. `StartedModels` holds the ViewModels of a
 test and stops them at its end.
 
 The app lock check is three parts:

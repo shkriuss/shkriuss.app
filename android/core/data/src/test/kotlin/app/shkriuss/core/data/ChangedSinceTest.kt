@@ -94,7 +94,7 @@ class ChangedSinceTest {
         // connections at the same time, as in an app.
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.deleteDatabase(PAGING_FILE)
-        val fileDatabase = systemSqliteDatabaseBuilder<SampleDatabase>(context, PAGING_FILE).build()
+        val fileDatabase = systemSqliteDatabaseBuilder<SampleDatabase>(DatabaseFile(context, PAGING_FILE)).build()
         val fileWriter = RecordWriter(fileDatabase, fileDatabase.notes(), clock, TestIdSource())
         try {
             runBlocking {
@@ -132,8 +132,8 @@ class ChangedSinceTest {
 
     @Test
     fun sqliteReadsTheChangeIndexAndDoesNotSort() {
-        // A table that follows the record conventions. AndroidSQLiteDriver
-        // cannot run EXPLAIN, so this uses the framework's SQLiteDatabase.
+        // A table that follows the record conventions. The driver of
+        // the apps cannot run EXPLAIN, so this uses the framework's SQLiteDatabase.
         val plan = SQLiteDatabase.create(null).use { db ->
             db.execSQL(
                 "CREATE TABLE note (id TEXT NOT NULL, createdAt INTEGER NOT NULL, updatedAt INTEGER NOT NULL, " +

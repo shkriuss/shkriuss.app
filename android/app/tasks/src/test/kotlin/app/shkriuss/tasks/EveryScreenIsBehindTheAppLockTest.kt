@@ -10,12 +10,17 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
+import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.AppLockCheck
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.feature.tasks.Due
 import app.shkriuss.feature.tasks.R
 import app.shkriuss.feature.tasks.Repeat
+import app.shkriuss.feature.tasks.data.TasksDatabase
 import java.util.concurrent.CountDownLatch
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -27,7 +32,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import app.shkriuss.core.design.R as DesignR
 
 /**
  * Every screen of Tasks is behind the app lock
@@ -214,6 +218,23 @@ class EveryScreenIsBehindTheAppLockTest {
         openThenLock {
             pick(R.string.tasks_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
             compose.waitForText(words(R.string.tasks_refused_not_a_backup_title))
+        }
+    }
+
+    @Test
+    @Config(application = AppLockOnTasksApp::class)
+    fun theQuestionAboutADamagedFileGoesWhenTheAppLocks() = openThenLock {
+        findDamaged(testApp.test.services.databaseFile)
+        compose.tap(SecurityR.string.sec_damaged_start_empty)
+    }
+
+    @Test
+    @Config(application = AppLockOnTasksApp::class)
+    fun theQuestionOfDeletingADamagedFileGoesWhenTheAppLocks() {
+        putDamagedAside(ApplicationProvider.getApplicationContext(), TasksDatabase.FILE_NAME, testApp.test.clock.nowMillis)
+        openThenLock {
+            compose.tap(R.string.tasks_settings)
+            compose.tap(SecurityR.string.sec_damaged_delete)
         }
     }
 

@@ -34,9 +34,9 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
  *   ([CheckRoomSchemasTask]). `recordRoomSchemas` writes the files.
  * - Unit tests read the committed schemas as assets, so the migration tests
  *   of `core/testing` can create a database at any old version.
- * - Only `AndroidSQLiteDriver` from `androidx.sqlite:sqlite-framework` is
- *   added. [configureAndroidCommon] refuses the bundled SQLite driver in
- *   every module.
+ * - Only the system SQLite of `androidx.sqlite:sqlite-framework` is added,
+ *   for `SystemSqliteDriver`. [configureAndroidCommon] refuses the bundled
+ *   SQLite driver in every module.
  */
 class AndroidRoomConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {

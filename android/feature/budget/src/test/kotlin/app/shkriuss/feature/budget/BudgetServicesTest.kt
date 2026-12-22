@@ -2,6 +2,7 @@ package app.shkriuss.feature.budget
 
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.feature.budget.data.BudgetDatabase
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -23,7 +24,7 @@ class BudgetServicesTest {
     private val clock = clockAt()
     private val ids = TestIdSource()
     private val keys = SoftwareKeysApp(File(context.filesDir, "shk-keys"), BudgetServices.APP_NAME)
-    private val services = BudgetServices(context, database, clock, ids, keys.crypto, Dispatchers.Unconfined)
+    private val services = BudgetServices(context, BudgetDatabase.file(context), database, clock, ids, keys.crypto, Dispatchers.Unconfined)
 
     @After
     fun close() {

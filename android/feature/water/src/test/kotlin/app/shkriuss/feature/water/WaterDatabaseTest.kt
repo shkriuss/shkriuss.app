@@ -75,7 +75,7 @@ class WaterDatabaseTest {
     @Test
     fun waterOpensTheMigratedDatabaseAndSyncIsOffThere() {
         migrations.createDatabase(1).use(::insertVersion1Rows)
-        val database = WaterDatabase.open(context)
+        val database = WaterDatabase.open(WaterDatabase.file(context))
         try {
             val drinks = runBlocking { database.intake().all() }
             assertEquals(listOf(DRINK, DELETED_DRINK), drinks.map { it.record.id })

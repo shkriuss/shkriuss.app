@@ -81,7 +81,7 @@ fun NotesScreens(models: NotesModels, versionName: String) {
                 NotesDestination.SETTINGS -> if (licences) {
                     LicencesContent(onBack = { licencesOpen = false })
                 } else {
-                    SettingsContent(models.settings, models.backup, models.sync, firstNeed, versionName, snackbar, onLicences = { licencesOpen = true })
+                    SettingsContent(models.databaseFile, models.settings, models.backup, models.sync, firstNeed, versionName, snackbar, onLicences = { licencesOpen = true })
                 }
             }
         }

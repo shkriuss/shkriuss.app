@@ -6,6 +6,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.security.AppLockGate
+import app.shkriuss.core.security.DamagedFileGate
+import app.shkriuss.feature.water.ui.WaterDamagedFile
 import app.shkriuss.feature.water.ui.WaterModels
 import app.shkriuss.feature.water.ui.WaterScreens
 import app.shkriuss.feature.water.waterServices
@@ -26,7 +28,9 @@ class WaterActivity : ComponentActivity() {
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             ShkTheme {
-                AppLockGate { WaterScreens(models, versionName) }
+                AppLockGate {
+                    DamagedFileGate(waterServices.databaseFile, WaterDamagedFile) { WaterScreens(models, versionName) }
+                }
             }
         }
     }

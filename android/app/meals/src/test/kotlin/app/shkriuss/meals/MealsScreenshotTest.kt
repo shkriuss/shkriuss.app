@@ -19,7 +19,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.sync.CourierCall
 import app.shkriuss.core.sync.ExportRequest
@@ -29,11 +32,14 @@ import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.feature.meals.BackupViewModel
 import app.shkriuss.feature.meals.MealKind
 import app.shkriuss.feature.meals.MealsServices
 import app.shkriuss.feature.meals.R
 import app.shkriuss.feature.meals.data.MealEntity
+import app.shkriuss.feature.meals.data.MealsDatabase
 import app.shkriuss.feature.meals.data.PhotoEntity
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -54,8 +60,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import app.shkriuss.core.design.R as DesignR
-import app.shkriuss.core.security.R as SecurityR
 
 /**
  * Screenshots of every screen, sheet, dialog and menu of Meals
@@ -864,6 +868,49 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
 
     private fun openHistory() = compose.tap(DESTINATION(words(R.string.meals_history)))
 
+    // The damaged file.
+
+    /** The question in place of every screen, while `meals.db` is damaged. */
+    @Test
+    fun damagedFile() {
+        start()
+        findDamaged(testApp.test.services.databaseFile)
+        compose.waitForText(words(R.string.meals_damaged_title))
+        compose.captureWholeScreen("DamagedFile", config)
+    }
+
+    @Test
+    fun damagedFileStartEmpty() {
+        start()
+        findDamaged(testApp.test.services.databaseFile)
+        compose.tap(SecurityR.string.sec_damaged_start_empty)
+        compose.waitForText(words(R.string.meals_damaged_start_empty))
+        captureWindows("DamagedFileStartEmpty")
+    }
+
+    /** Settings from its top, with the section "Damaged file". */
+    @Test
+    fun settingsWithADamagedFile() {
+        openSettingsWithADamagedFile()
+        captureWindows("SettingsDamagedFile")
+    }
+
+    @Test
+    fun damagedFileDelete() {
+        openSettingsWithADamagedFile()
+        compose.tap(SecurityR.string.sec_damaged_delete)
+        compose.waitForText(words(SecurityR.string.sec_damaged_delete_question))
+        captureWindows("DamagedFileDelete")
+    }
+
+    /** Opens Settings on a phone with a damaged file of 2.4 MB, put aside three days before. */
+    private fun openSettingsWithADamagedFile() {
+        putDamagedAside(ApplicationProvider.getApplicationContext(), MealsDatabase.FILE_NAME, testApp.test.clock.nowMillis - THREE_DAYS, size = 2_400_000)
+        start()
+        openSettings()
+        compose.waitForText(words(SecurityR.string.sec_damaged_delete))
+    }
+
     /** Opens Settings and waits until it shows all of its sections. */
     private fun openSettings() {
         compose.tap(DESTINATION(words(R.string.meals_settings)))
@@ -936,6 +983,8 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     companion object {
+        private const val THREE_DAYS = 3 * 86_400_000L
+
         /** Settings, the part that scrolls and holds Version: not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val SETTINGS
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.meals_version)))

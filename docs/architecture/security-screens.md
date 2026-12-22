@@ -501,10 +501,24 @@ class WaterApp : Application(), SecurityHost, NotifyHost {
 class WaterActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { ShkTheme { AppLockGate { WaterScreens(models, versionName) } } }
+        setContent {
+            ShkTheme {
+                AppLockGate {
+                    DamagedFileGate(waterServices.databaseFile, WaterDamagedFile) { WaterScreens(models, versionName) }
+                }
+            }
+        }
     }
 }
 ```
+
+`DamagedFileGate` shows the question about a damaged database file in
+place of the app's screens
+([data.md](data.md#a-damaged-file)). It is always inside `AppLockGate`:
+the question tells which app holds records, and its answers change
+them. The dialogs of the question and of the section "Damaged file" in
+Settings (`DamagedFileSection`) are checked behind the app lock in each
+app, as every other dialog is.
 
 ### The gate
 
@@ -842,6 +856,9 @@ file says that.
   target.
 - `ConfirmWordsTest`: the four fields that confirm a new key name letters
   that start no word, each under its own field.
+- `DamagedFileGateTest`: the question about a damaged file in place of
+  the app, both buttons, the dialog of **Start empty**, a check that
+  finds the file fine, and the section of Settings with its deletion.
 - `DialogShieldTest`: the four dialogs take the shield of their screen. A
   dialog over a screen without one has none.
 - `ManifestTest`: the module asks for exactly `USE_BIOMETRIC` and

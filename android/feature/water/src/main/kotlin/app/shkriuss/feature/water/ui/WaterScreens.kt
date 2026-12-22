@@ -59,6 +59,7 @@ fun WaterScreens(models: WaterModels, versionName: String) {
                     LicencesContent(onBack = { licencesOpen = false })
                 } else {
                     SettingsContent(
+                        databaseFile = models.databaseFile,
                         model = models.settings,
                         reminders = models.reminders,
                         backup = models.backup,

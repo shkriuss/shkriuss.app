@@ -10,9 +10,13 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
+import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.AppLockCheck
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.feature.water.R
+import app.shkriuss.feature.water.data.WaterDatabase
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -171,6 +175,23 @@ class EveryScreenIsBehindTheAppLockTest {
         openThenLock {
             pick(R.string.water_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
             compose.waitForText(words(R.string.water_refused_not_a_backup_title))
+        }
+    }
+
+    @Test
+    @Config(application = AppLockOnWaterApp::class)
+    fun theQuestionAboutADamagedFileGoesWhenTheAppLocks() = openThenLock {
+        findDamaged(testApp.test.services.databaseFile)
+        compose.tap(SecurityR.string.sec_damaged_start_empty)
+    }
+
+    @Test
+    @Config(application = AppLockOnWaterApp::class)
+    fun theQuestionOfDeletingADamagedFileGoesWhenTheAppLocks() {
+        putDamagedAside(ApplicationProvider.getApplicationContext(), WaterDatabase.FILE_NAME, testApp.test.clock.nowMillis)
+        openThenLock {
+            compose.tap(R.string.water_settings)
+            compose.tap(SecurityR.string.sec_damaged_delete)
         }
     }
 

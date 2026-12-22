@@ -36,7 +36,8 @@ class WaterApp : Application(), SecurityHost, WaterHost, NotifyHost, CourierHost
     }
 
     override val water: WaterServices by lazy {
-        WaterServices(this, WaterDatabase.open(this), Clock.System, IdSource.RandomUuid, openToday(), notify = { notify }, crypto = crypto)
+        val file = WaterDatabase.file(this)
+        WaterServices(this, file, WaterDatabase.open(file), Clock.System, IdSource.RandomUuid, openToday(), notify = { notify }, crypto = crypto)
     }
 
     override val courier: CourierAnswers get() = water.courier

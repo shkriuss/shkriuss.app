@@ -22,6 +22,7 @@ import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.feature.meals.data.MealEntity
+import app.shkriuss.feature.meals.data.MealsDatabase
 import app.shkriuss.feature.meals.data.PhotoEntity
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -81,6 +82,7 @@ internal class MealsPhone(
     val database = memoryDatabase()
     val services = MealsServices(
         PhoneContext(context, File(folder, "no-backup")),
+        MealsDatabase.file(PhoneContext(context, File(folder, "no-backup"))),
         database,
         clock,
         IdSource.RandomUuid,

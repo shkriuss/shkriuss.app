@@ -7,7 +7,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.security.AppLockGate
+import app.shkriuss.core.security.DamagedFileGate
 import app.shkriuss.feature.reminders.remindersServices
+import app.shkriuss.feature.reminders.ui.RemindersDamagedFile
 import app.shkriuss.feature.reminders.ui.RemindersModels
 import app.shkriuss.feature.reminders.ui.RemindersScreens
 
@@ -36,7 +38,9 @@ class RemindersActivity : ComponentActivity() {
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             ShkTheme {
-                AppLockGate { RemindersScreens(models, versionName) }
+                AppLockGate {
+                    DamagedFileGate(remindersServices.databaseFile, RemindersDamagedFile) { RemindersScreens(models, versionName) }
+                }
             }
         }
     }

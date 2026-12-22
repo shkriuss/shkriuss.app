@@ -16,6 +16,7 @@ import app.shkriuss.core.sync.SyncApp
 import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.feature.reminders.data.RemindersDatabase
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -105,6 +106,7 @@ internal class AlarmsSetup(var zone: ZoneId = TBILISI) {
     private fun newServices() =
         RemindersServices(
             context,
+            RemindersDatabase.file(context),
             database,
             clock,
             ids,

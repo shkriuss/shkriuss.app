@@ -331,6 +331,33 @@ It works as [in Water](water.md#sync).
   ([The app lock](app-lock.md)). It needs the recovery key. Notes shows
   no notifications, so its app lock screen has no choice about them.
 
+## If the file with your notes is damaged
+
+Notes keeps your notes in one file on the phone. A fault of the phone's
+storage can damage it. Notes then shows "The file with your notes is
+damaged" in place of its screens. The file is still on the phone, and
+nothing was deleted. Until you choose, you cannot use Notes.
+
+1. Tap **Try again**. Notes checks the file once more. If the fault
+   passed, Notes opens as usual.
+2. If the same screen comes back, restart the phone, open Notes, and tap
+   **Try again** once more.
+3. If that does not help, tap **Start empty**, and **Start empty** again
+   in the question. Notes closes, opens again, and is empty. The damaged
+   file is put aside. It is not deleted. Your attached files are put
+   aside with it.
+4. In Notes, open **Settings**. Tap **Restore a backup** to bring back
+   your latest backup ([Back up and restore](#back-up-and-restore)). Or
+   turn sync on again: it is off after this ([Sync](#sync)). What is in
+   neither is only in the damaged file.
+5. When you have your notes back, delete the damaged file: in
+   **Settings**, under **Damaged file**, tap **Delete the damaged
+   file**. It holds the notes and the attached files you had until that
+   day. You cannot undo this.
+
+If Notes does not open again by itself after step 3, open it yourself.
+With the app lock on, you unlock Notes once more.
+
 ## TalkBack
 
 - Each note row is one item, such as "Trip, pinned, changed Monday 16

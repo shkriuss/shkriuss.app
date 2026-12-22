@@ -6,7 +6,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.security.AppLockGate
+import app.shkriuss.core.security.DamagedFileGate
 import app.shkriuss.feature.meals.mealsServices
+import app.shkriuss.feature.meals.ui.MealsDamagedFile
 import app.shkriuss.feature.meals.ui.MealsModels
 import app.shkriuss.feature.meals.ui.MealsScreens
 
@@ -32,7 +34,9 @@ class MealsActivity : ComponentActivity() {
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             ShkTheme {
-                AppLockGate { MealsScreens(models, versionName) }
+                AppLockGate {
+                    DamagedFileGate(mealsServices.databaseFile, MealsDamagedFile) { MealsScreens(models, versionName) }
+                }
             }
         }
     }

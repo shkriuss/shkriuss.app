@@ -13,6 +13,7 @@ import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkTopBar
+import app.shkriuss.core.security.DamagedFileSection
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.sync.SyncSectionContent
 import app.shkriuss.feature.budget.CurrencyOpener
@@ -43,6 +44,7 @@ internal fun SettingsContent(
     val syncSection by models.sync.state.collectAsState()
     val format = rememberBudgetFormat()
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.budget_settings)) }, scrollable = true, snackbarHostState = snackbar) {
+        DamagedFileSection(models.databaseFile, BudgetDamagedFile)
         ShkSectionHeader(stringResource(R.string.budget_section_money))
         when {
             !money.loaded -> Unit

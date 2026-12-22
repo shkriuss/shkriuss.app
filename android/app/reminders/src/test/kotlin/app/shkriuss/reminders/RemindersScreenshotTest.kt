@@ -19,11 +19,16 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
+import app.shkriuss.core.security.R as SecurityR
+import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.rename
 import app.shkriuss.feature.reminders.BackupViewModel
 import app.shkriuss.feature.reminders.R
@@ -32,6 +37,7 @@ import app.shkriuss.feature.reminders.Repeat
 import app.shkriuss.feature.reminders.Schedule
 import app.shkriuss.feature.reminders.Weekdays
 import app.shkriuss.feature.reminders.data.ReminderEntity
+import app.shkriuss.feature.reminders.data.RemindersDatabase
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
@@ -51,9 +57,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import app.shkriuss.core.design.R as DesignR
-import app.shkriuss.core.security.R as SecurityR
-import app.shkriuss.core.sync.R as SyncR
 
 /**
  * Screenshots of every screen, sheet and dialog of Reminders
@@ -540,6 +543,48 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("LicenceNotice", config)
     }
 
+    // The damaged file.
+
+    /** The question in place of every screen, while `reminders.db` is damaged. */
+    @Test
+    fun damagedFile() {
+        start()
+        findDamaged(testApp.test.services.databaseFile)
+        compose.waitForText(words(R.string.reminders_damaged_title))
+        compose.captureWholeScreen("DamagedFile", config)
+    }
+
+    @Test
+    fun damagedFileStartEmpty() {
+        start()
+        findDamaged(testApp.test.services.databaseFile)
+        compose.tap(SecurityR.string.sec_damaged_start_empty)
+        compose.waitForText(words(R.string.reminders_damaged_start_empty))
+        captureWindows("DamagedFileStartEmpty")
+    }
+
+    /** Settings from its top, with the section "Damaged file". */
+    @Test
+    fun settingsWithADamagedFile() {
+        openSettingsWithADamagedFile()
+        captureWindows("SettingsDamagedFile")
+    }
+
+    @Test
+    fun damagedFileDelete() {
+        openSettingsWithADamagedFile()
+        compose.tap(SecurityR.string.sec_damaged_delete)
+        compose.waitForText(words(SecurityR.string.sec_damaged_delete_question))
+        captureWindows("DamagedFileDelete")
+    }
+
+    /** Opens Settings on a phone with a damaged file of 2.4 MB, put aside three days before. */
+    private fun openSettingsWithADamagedFile() {
+        putDamagedAside(ApplicationProvider.getApplicationContext(), RemindersDatabase.FILE_NAME, testApp.test.clock.nowMillis - THREE_DAYS, size = 2_400_000)
+        openSettings()
+        compose.waitForText(words(SecurityR.string.sec_damaged_delete))
+    }
+
     /** Starts Reminders, waits until Upcoming shows [ready], and opens Settings, with all of its sections. */
     private fun openSettings(ready: String = words(R.string.reminders_upcoming_empty_title)) {
         start(ready)
@@ -598,6 +643,8 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     companion object {
+        private const val THREE_DAYS = 3 * 86_400_000L
+
         /** The day the tests start on: Monday 16 November 2026. */
         private val TODAY: LocalDate = THE_TIME.toLocalDate()
 

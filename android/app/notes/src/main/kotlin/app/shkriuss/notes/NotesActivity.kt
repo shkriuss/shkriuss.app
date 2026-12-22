@@ -6,7 +6,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.security.AppLockGate
+import app.shkriuss.core.security.DamagedFileGate
 import app.shkriuss.feature.notes.notesServices
+import app.shkriuss.feature.notes.ui.NotesDamagedFile
 import app.shkriuss.feature.notes.ui.NotesModels
 import app.shkriuss.feature.notes.ui.NotesScreens
 
@@ -31,7 +33,9 @@ class NotesActivity : ComponentActivity() {
         val versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             ShkTheme {
-                AppLockGate { NotesScreens(models, versionName) }
+                AppLockGate {
+                    DamagedFileGate(notesServices.databaseFile, NotesDamagedFile) { NotesScreens(models, versionName) }
+                }
             }
         }
     }

@@ -14,22 +14,28 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.lifecycle.ViewModelProvider
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
-import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.feature.budget.BackupViewModel
 import app.shkriuss.feature.budget.BudgetServices
 import app.shkriuss.feature.budget.Kind
 import app.shkriuss.feature.budget.Money
 import app.shkriuss.feature.budget.Months
 import app.shkriuss.feature.budget.R
+import app.shkriuss.feature.budget.data.BudgetDatabase
 import app.shkriuss.feature.budget.data.CategoryEntity
 import app.shkriuss.feature.budget.data.EntryEntity
 import app.shkriuss.feature.budget.data.MonthLimitEntity
@@ -57,8 +63,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import app.shkriuss.core.design.R as DesignR
-import app.shkriuss.core.security.R as SecurityR
 
 /**
  * Screenshots of every screen, sheet, dialog and menu of Budget
@@ -924,6 +928,48 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         compose.waitForText(ready)
     }
 
+    // The damaged file.
+
+    /** The question in place of every screen, while `budget.db` is damaged. */
+    @Test
+    fun damagedFile() {
+        start()
+        findDamaged(testApp.test.services.databaseFile)
+        compose.waitForText(words(R.string.budget_damaged_title))
+        compose.captureWholeScreen("DamagedFile", config)
+    }
+
+    @Test
+    fun damagedFileStartEmpty() {
+        start()
+        findDamaged(testApp.test.services.databaseFile)
+        compose.tap(SecurityR.string.sec_damaged_start_empty)
+        compose.waitForText(words(R.string.budget_damaged_start_empty))
+        captureWindows("DamagedFileStartEmpty")
+    }
+
+    /** Settings from its top, with the section "Damaged file". */
+    @Test
+    fun settingsWithADamagedFile() {
+        openSettingsWithADamagedFile()
+        captureWindows("SettingsDamagedFile")
+    }
+
+    @Test
+    fun damagedFileDelete() {
+        openSettingsWithADamagedFile()
+        compose.tap(SecurityR.string.sec_damaged_delete)
+        compose.waitForText(words(SecurityR.string.sec_damaged_delete_question))
+        captureWindows("DamagedFileDelete")
+    }
+
+    /** Opens Settings on a phone with a damaged file of 2.4 MB, put aside three days before. */
+    private fun openSettingsWithADamagedFile() {
+        putDamagedAside(ApplicationProvider.getApplicationContext(), BudgetDatabase.FILE_NAME, testApp.test.clock.nowMillis - THREE_DAYS, size = 2_400_000)
+        openSettings()
+        compose.waitForText(words(SecurityR.string.sec_damaged_delete))
+    }
+
     /** Starts Budget with GEL as the settings currency, waits until Month shows [ready], and opens Settings, with all of its sections. */
     private fun openSettings(ready: String = words(R.string.budget_month_empty_body)) {
         seed { setCurrency("GEL") }
@@ -967,6 +1013,8 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     companion object {
+        private const val THREE_DAYS = 3 * 86_400_000L
+
         /** Settings, the part that scrolls and holds Version: not the navigation rail beside it on a tablet, which has a scroll action too. */
         private val SETTINGS
             get() = hasScrollAction() and hasAnyDescendant(hasText(words(R.string.budget_version)))

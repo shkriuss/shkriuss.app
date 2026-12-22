@@ -1,7 +1,9 @@
 # 0004 Room on system SQLite, no SQLCipher
 
 - Status: Accepted. Point 4 superseded by
-  [0036](0036-app-settings-as-records.md).
+  [0036](0036-app-settings-as-records.md). The driver of point 1
+  superseded by [0051](0051-a-damaged-database-is-kept.md): it is the
+  apps' own, on the same system SQLite.
 - Date: 2026-11-10
 - Source: [plan](../plan/PLAN.md) sections 1, 2 (decisions 3 and 7), 3, 5
   and 17, and the owner's review of

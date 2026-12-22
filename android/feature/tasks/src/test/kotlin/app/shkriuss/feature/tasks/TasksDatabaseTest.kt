@@ -65,7 +65,7 @@ class TasksDatabaseTest {
     @Test
     fun tasksOpensTheMigratedDatabase() {
         migrations.createDatabase(1).use(::insertVersion1Rows)
-        val database = TasksDatabase.open(context)
+        val database = TasksDatabase.open(TasksDatabase.file(context))
         try {
             assertEquals(listOf(HOME), runBlocking { database.lists().all() }.map { it.record.id })
             assertEquals(listOf(PILLS, BANK), runBlocking { database.tasks().all() }.map { it.record.id }.sorted())

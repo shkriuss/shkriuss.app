@@ -9,9 +9,9 @@ import app.shkriuss.core.data.ChangeCounter
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.sync.SyncTables
 import app.shkriuss.core.testing.MigrationTestRule
-import app.shkriuss.core.testing.changeNumberProblems
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.core.testing.changeNumberProblems
 import app.shkriuss.feature.notes.data.NotesDatabase
 import app.shkriuss.feature.notes.data.NotesMigrations
 import app.shkriuss.feature.notes.data.checkpoint
@@ -83,7 +83,7 @@ class NotesDatabaseTest {
     @Test
     fun notesOpensTheMigratedDatabase() {
         migrations.createDatabase(1).use(::insertVersion1Rows)
-        val database = NotesDatabase.open(context)
+        val database = NotesDatabase.open(NotesDatabase.file(context))
         try {
             assertEquals(listOf(TRIP, GONE), runBlocking { database.notes().every() }.map { it.record.id })
             assertEquals(listOf(TICKET, OLD), runBlocking { database.attachments().every() }.map { it.record.id })
@@ -105,7 +105,7 @@ class NotesDatabaseTest {
 
     @Test
     fun theConnectionThatWritesHasSecureDeleteOn() = runBlocking {
-        val database = NotesDatabase.open(context)
+        val database = NotesDatabase.open(NotesDatabase.file(context))
         try {
             NotesRepository(database, TestClock(THE_TIME), TestIdSource(), NoteFileStore(File(context.filesDir, "attachments"))).apply {
                 save(reserveNoteId(), "Trip", "Passport")
@@ -124,7 +124,7 @@ class NotesDatabaseTest {
 
     @Test
     fun theCheckpointCutsTheWriteAheadFileToZero() = runBlocking {
-        val database = NotesDatabase.open(context)
+        val database = NotesDatabase.open(NotesDatabase.file(context))
         try {
             val repository = NotesRepository(database, TestClock(THE_TIME), TestIdSource(), NoteFileStore(File(context.filesDir, "attachments")))
             repeat(5) { repository.save(repository.reserveNoteId(), "Trip $it", "Passport ".repeat(200)) }

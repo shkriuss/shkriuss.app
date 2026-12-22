@@ -1,0 +1,12 @@
+package app.shkriuss.feature.meals.ui
+
+import app.shkriuss.core.security.DamagedFileWords
+import app.shkriuss.feature.meals.R
+
+/** The words of Meals about its damaged file, for the question in place of its screens and for Settings. */
+val MealsDamagedFile: DamagedFileWords = DamagedFileWords(
+    title = R.string.meals_damaged_title,
+    body = R.string.meals_damaged_body,
+    startEmpty = R.string.meals_damaged_start_empty,
+    delete = R.string.meals_damaged_delete,
+)

@@ -36,9 +36,11 @@ class TasksApp : Application(), SecurityHost, TasksHost, NotifyHost, CourierHost
     }
 
     override val tasks: TasksServices by lazy {
+        val file = TasksDatabase.file(this)
         TasksServices(
             this,
-            TasksDatabase.open(this),
+            file,
+            TasksDatabase.open(file),
             Clock.System,
             IdSource.RandomUuid,
             openTasks(),

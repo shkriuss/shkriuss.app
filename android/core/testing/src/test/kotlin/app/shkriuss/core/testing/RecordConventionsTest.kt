@@ -1,8 +1,8 @@
 package app.shkriuss.core.testing
 
 import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.sqlite.execSQL
+import app.shkriuss.core.data.SystemSqliteDriver
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -16,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
  */
 @RunWith(RobolectricTestRunner::class)
 class RecordConventionsTest {
-    private val connection: SQLiteConnection = AndroidSQLiteDriver().open(":memory:")
+    private val connection: SQLiteConnection = SystemSqliteDriver().open(":memory:")
 
     @After
     fun close() {

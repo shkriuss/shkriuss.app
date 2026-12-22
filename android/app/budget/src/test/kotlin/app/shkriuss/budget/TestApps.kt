@@ -3,6 +3,7 @@ package app.shkriuss.budget
 import android.app.Application
 import android.content.Intent
 import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.sync.SyncApp
 import app.shkriuss.core.sync.SyncAppAnswer
@@ -44,10 +45,12 @@ class TestBudget(
     val ids: TestIdSource = TestIdSource(),
     /** The Sync app on the phone of the test. Not installed, unless the test says otherwise. */
     val syncApp: FakeSyncApp = FakeSyncApp(),
+    /** The file of [database], when the test keeps one, and of the question about a damaged file. */
+    databaseFile: DatabaseFile = BudgetDatabase.file(app),
 ) {
     /** What the app class hands to the screens. */
     val services: BudgetServices =
-        BudgetServices(app, database, clock, ids, (app as SecurityHost).crypto, zone = { ZoneOffset.UTC }, syncApp = syncApp)
+        BudgetServices(app, databaseFile, database, clock, ids, (app as SecurityHost).crypto, zone = { ZoneOffset.UTC }, syncApp = syncApp)
 }
 
 /** A Sync app that a test controls: whether it passes the check, what it answers to `state`, and the pokes it got. */

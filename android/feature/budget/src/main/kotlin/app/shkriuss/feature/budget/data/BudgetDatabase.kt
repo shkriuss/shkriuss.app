@@ -8,6 +8,7 @@ import androidx.room3.useWriterConnection
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import app.shkriuss.core.data.ChangeCounter
+import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.systemSqliteDatabaseBuilder
 import app.shkriuss.core.sync.SyncBatchRow
 import app.shkriuss.core.sync.SyncDamagedRow
@@ -70,9 +71,12 @@ abstract class BudgetDatabase : RoomDatabase() {
         /** The file name, in the app's database folder. */
         const val FILE_NAME: String = "budget.db"
 
-        /** Opens `budget.db` with every migration and `secure_delete` on. Room stops if a step is missing; nothing is ever deleted. */
-        fun open(context: Context): BudgetDatabase =
-            systemSqliteDatabaseBuilder<BudgetDatabase>(context, FILE_NAME)
+        /** The file `budget.db`. No damage deletes it (docs/architecture/data.md, "A damaged file"). */
+        fun file(context: Context): DatabaseFile = DatabaseFile(context, FILE_NAME)
+
+        /** Opens [file], `budget.db`, with every migration and `secure_delete` on. Room stops if a step is missing; nothing is ever deleted. */
+        fun open(file: DatabaseFile): BudgetDatabase =
+            systemSqliteDatabaseBuilder<BudgetDatabase>(file)
                 .addMigrations(*BudgetMigrations.All.toTypedArray())
                 .addCallback(SecureDelete)
                 .build()

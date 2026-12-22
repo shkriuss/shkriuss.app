@@ -31,9 +31,11 @@ class NotesApp : Application(), SecurityHost, NotesHost, CourierHost {
     override val appLock: AppLockWatcher by lazy { AppLockWatcher(this, crypto, onTextHidden = null) }
 
     override val notes: NotesServices by lazy {
+        val file = NotesDatabase.file(this)
         NotesServices(
             this,
-            NotesDatabase.open(this),
+            file,
+            NotesDatabase.open(file),
             Clock.System,
             IdSource.RandomUuid,
             crypto,

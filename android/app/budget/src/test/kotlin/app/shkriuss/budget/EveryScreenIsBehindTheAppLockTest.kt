@@ -13,9 +13,14 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.AppLockCheck
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.feature.budget.R
+import app.shkriuss.feature.budget.data.BudgetDatabase
 import java.util.concurrent.CountDownLatch
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -27,7 +32,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import app.shkriuss.core.design.R as DesignR
 
 /**
  * Every screen of Budget is behind the app lock
@@ -240,6 +244,23 @@ class EveryScreenIsBehindTheAppLockTest {
         openThenLock {
             pick(R.string.budget_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
             compose.waitForText(words(R.string.budget_refused_not_a_backup_title))
+        }
+    }
+
+    @Test
+    @Config(application = AppLockOnBudgetApp::class)
+    fun theQuestionAboutADamagedFileGoesWhenTheAppLocks() = openThenLock {
+        findDamaged(testApp.test.services.databaseFile)
+        compose.tap(SecurityR.string.sec_damaged_start_empty)
+    }
+
+    @Test
+    @Config(application = AppLockOnBudgetApp::class)
+    fun theQuestionOfDeletingADamagedFileGoesWhenTheAppLocks() {
+        putDamagedAside(ApplicationProvider.getApplicationContext(), BudgetDatabase.FILE_NAME, testApp.test.clock.nowMillis)
+        openThenLock {
+            compose.tap(R.string.budget_settings)
+            compose.tap(SecurityR.string.sec_damaged_delete)
         }
     }
 

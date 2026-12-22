@@ -318,6 +318,32 @@ can. In **Settings**, the section **Sync** can be missing until you leave
 Water and come back. If the message stays for more than a few seconds, swipe Water away
 in the list of recent apps, and open it again.
 
+## If the file with your drinks is damaged
+
+Water keeps your drinks in one file on the phone. A fault of the phone's
+storage can damage it. Water then shows "The file with your drinks is
+damaged" in place of its screens. The file is still on the phone, and
+nothing was deleted. Until you choose, you cannot use Water, and reminders may not come.
+
+1. Tap **Try again**. Water checks the file once more. If the fault
+   passed, Water opens as usual.
+2. If the same screen comes back, restart the phone, open Water, and tap
+   **Try again** once more.
+3. If that does not help, tap **Start empty**, and **Start empty** again
+   in the question. Water closes, opens again, and is empty. The damaged
+   file is put aside. It is not deleted.
+4. In Water, open **Settings**. Tap **Restore a backup** to bring back
+   your latest backup ([Back up and restore](#back-up-and-restore)). Or
+   turn sync on again: it is off after this ([Sync](#sync)). What is in
+   neither is only in the damaged file.
+5. When you have your drinks back, delete the damaged file: in
+   **Settings**, under **Damaged file**, tap **Delete the damaged
+   file**. It holds the drinks you had until that day. You cannot undo
+   this.
+
+If Water does not open again by itself after step 3, open it yourself.
+With the app lock on, you unlock Water once more.
+
 ## TalkBack
 
 - Amounts are read with the unit in words, such as "250 millilitres" or

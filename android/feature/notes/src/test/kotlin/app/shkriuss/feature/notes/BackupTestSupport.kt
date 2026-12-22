@@ -23,6 +23,7 @@ import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
+import app.shkriuss.feature.notes.data.NotesDatabase
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.time.ZoneOffset
@@ -71,6 +72,7 @@ internal class NotesPhone(
     val database = memoryDatabase()
     val services = NotesServices(
         PhoneContext(context, File(folder, "no-backup")),
+        NotesDatabase.file(PhoneContext(context, File(folder, "no-backup"))),
         database,
         clock,
         IdSource.RandomUuid,

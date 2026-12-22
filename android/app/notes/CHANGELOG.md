@@ -7,6 +7,14 @@ again with search. Its specification is
 
 ## Unreleased
 
+- If the file with your notes is damaged, Notes no longer deletes it.
+  It says so in place of its screens, with two buttons. **Try again**
+  checks the file once more. **Start empty** puts it aside with your
+  attached files and starts with no notes, so that you can restore a
+  backup or turn on sync. Settings then has the section **Damaged
+  file**, where you delete it once you no longer need it. Before,
+  Android deleted the damaged file, and Notes started empty without a
+  word, and then deleted your attached files.
 - After "Could not open your notes.", the list, an open note and the
   section Files of Settings try again every two seconds, and show what
   they hold as soon as Notes can read its database. What you typed in

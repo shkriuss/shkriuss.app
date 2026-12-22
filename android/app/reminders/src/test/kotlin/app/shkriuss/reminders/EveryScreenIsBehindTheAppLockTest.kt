@@ -10,11 +10,15 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
+import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.AppLockCheck
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.feature.reminders.R
 import app.shkriuss.feature.reminders.Repeat
 import app.shkriuss.feature.reminders.Schedule
+import app.shkriuss.feature.reminders.data.RemindersDatabase
 import java.util.concurrent.CountDownLatch
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -166,6 +170,23 @@ class EveryScreenIsBehindTheAppLockTest {
         openThenLock {
             pick(R.string.reminders_restore_backup, Intent.ACTION_OPEN_DOCUMENT, TestDocuments.uri("photo.jpg"))
             compose.waitForText(words(R.string.reminders_refused_not_a_backup_title))
+        }
+    }
+
+    @Test
+    @Config(application = AppLockOnRemindersApp::class)
+    fun theQuestionAboutADamagedFileGoesWhenTheAppLocks() = openThenLock {
+        findDamaged(testApp.test.services.databaseFile)
+        compose.tap(SecurityR.string.sec_damaged_start_empty)
+    }
+
+    @Test
+    @Config(application = AppLockOnRemindersApp::class)
+    fun theQuestionOfDeletingADamagedFileGoesWhenTheAppLocks() {
+        putDamagedAside(ApplicationProvider.getApplicationContext(), RemindersDatabase.FILE_NAME, testApp.test.clock.nowMillis)
+        openThenLock {
+            compose.tap(R.string.reminders_settings)
+            compose.tap(SecurityR.string.sec_damaged_delete)
         }
     }
 

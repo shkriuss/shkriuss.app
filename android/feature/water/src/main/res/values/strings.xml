@@ -226,4 +226,11 @@
     <string name="water_licences_intro">Water contains these parts made by others. Tap one to read its notice and its licence.</string>
     <string name="water_choose_a_part">Choose a part.</string>
     <string name="water_licence_notice">Notice</string>
+
+    <!-- The damaged database file (docs/apps/water/spec.md, "A damaged file"). The words that every app shares are in core/security. -->
+    <string name="water_damaged_title">The file with your drinks is damaged</string>
+    <string name="water_damaged_body">Water cannot open it. It is still on this phone. Nothing was deleted.\n\nUntil you choose, you cannot use Water, and reminders may not come.</string>
+    <string name="water_damaged_start_empty">Water starts with no drinks and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nThe damaged file stays on this phone until you delete it in Settings.</string>
+    <!-- %1$s is the date the file was put aside, such as "22 December 2026". -->
+    <string name="water_damaged_delete">It holds the drinks you had until %1$s, and Water cannot open it. Delete it once you have your drinks back. You cannot undo this.</string>
 </resources>

@@ -75,6 +75,7 @@ fun ShkEmptyState(
         iconColor = ShkTheme.colors.textSecondary,
         announce = announce,
         action = action,
+        secondAction = null,
         modifier = modifier,
     )
 }
@@ -127,7 +128,9 @@ fun ShkLoadingState(text: String, modifier: Modifier = Modifier) {
  *
  * [title] says what went wrong, in plain words. [body] is an optional line
  * on why, or what to do. Pass [action] for a button that tries again or
- * fixes it, such as "Try again".
+ * fixes it, such as "Try again". [secondAction] is for the rare problem
+ * with another way out, such as "Start empty": a text button under the
+ * first one, which weighs less.
  *
  * It shows the suite's error icon in the error colour, so the state does
  * not rely on the words alone. The icon is decorative. It is a status
@@ -141,6 +144,7 @@ fun ShkErrorState(
     modifier: Modifier = Modifier,
     body: String? = null,
     action: ShkStateAction? = null,
+    secondAction: ShkStateAction? = null,
 ) {
     StateMessage(
         title = title,
@@ -149,12 +153,13 @@ fun ShkErrorState(
         iconColor = ShkTheme.colors.error,
         announce = true,
         action = action,
+        secondAction = secondAction,
         modifier = modifier,
     )
 }
 
 /**
- * The button of an empty or an error state: the words on it and what a
+ * A button of an empty or an error state: the words on it and what a
  * tap does. They come as one value, so a state can never show a button
  * that does nothing, or an action without its words (owner decision).
  */
@@ -167,7 +172,7 @@ class ShkStateAction(
 
 /**
  * The layout of the empty and the error state: the icon, the title and
- * the body, centred one under the other, and the button under them.
+ * the body, centred one under the other, and the buttons under them.
  * TalkBack reads the title and the body as one item. With [announce], it
  * also announces them politely when they appear.
  */
@@ -179,10 +184,19 @@ private fun StateMessage(
     iconColor: Color,
     announce: Boolean,
     action: ShkStateAction?,
+    secondAction: ShkStateAction?,
     modifier: Modifier,
 ) {
     StateColumn(words = title to body, modifier = modifier) {
-        StateContent(title, body, icon, iconColor, announce, action)
+        StateContent(title, body, icon, iconColor, announce)
+        if (action != null) {
+            Spacer(Modifier.height(ShkSpacing.Large))
+            ShkTonalButton(text = action.text, onClick = action.onClick)
+        }
+        if (secondAction != null) {
+            Spacer(Modifier.height(ShkSpacing.Small))
+            ShkTextButton(text = secondAction.text, onClick = secondAction.onClick)
+        }
     }
 }
 
@@ -234,9 +248,9 @@ private fun Modifier.heightOfContentWhenUnbounded(): Modifier = layout { measura
     layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
-/** The icon, the title and the body, and the button of a [StateMessage], one under the other. */
+/** The icon, the title and the body of a [StateMessage], one under the other. */
 @Composable
-private fun StateContent(title: String, body: String?, icon: Painter?, iconColor: Color, announce: Boolean, action: ShkStateAction?) {
+private fun StateContent(title: String, body: String?, icon: Painter?, iconColor: Color, announce: Boolean) {
     val colors = ShkTheme.colors
     if (icon != null) {
         Icon(
@@ -258,10 +272,6 @@ private fun StateContent(title: String, body: String?, icon: Painter?, iconColor
         if (body != null) {
             CentredText(text = body, style = ShkTextStyle.Body, color = colors.textSecondary)
         }
-    }
-    if (action != null) {
-        Spacer(Modifier.height(ShkSpacing.Large))
-        ShkTonalButton(text = action.text, onClick = action.onClick)
     }
 }
 

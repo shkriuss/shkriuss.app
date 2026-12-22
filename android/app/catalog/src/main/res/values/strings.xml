@@ -208,6 +208,7 @@
     <string name="state_between_list_items">Between list items</string>
     <string name="state_with_icon_button">With an icon and a button</string>
     <string name="state_with_button">With a button</string>
+    <string name="state_with_two_buttons">With two buttons</string>
     <string name="state_without_button">Without a button</string>
     <string name="state_answers_search">Answering a search, announced by TalkBack</string>
     <string name="state_title_only">Title only</string>
@@ -374,6 +375,9 @@
     <string name="sample_backup_error">Could not open the backup</string>
     <string name="sample_backup_error_body">The file is damaged, or it is not a backup.</string>
     <string name="sample_try_again">Try again</string>
+    <string name="sample_damaged">The file with your notes is damaged</string>
+    <string name="sample_damaged_body">It is still on this phone. Nothing was deleted.</string>
+    <string name="sample_start_empty">Start empty</string>
     <string name="sample_load_error">Could not show the notes</string>
     <string name="sample_load_error_body">Close the app and open it again.</string>
     <string name="sample_long_error_title">Could not open the backup file you chose</string>
