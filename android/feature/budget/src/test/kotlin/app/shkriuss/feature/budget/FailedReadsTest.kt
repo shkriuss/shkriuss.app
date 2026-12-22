@@ -1,6 +1,12 @@
 package app.shkriuss.feature.budget
 
+import app.shkriuss.core.testing.StartedModels
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.core.testing.acceptReadsOfShown
+import app.shkriuss.core.testing.refuseReadsOfShown
+import app.shkriuss.core.testing.rename
+import app.shkriuss.core.testing.whileRoomCannotStartToWatch
+import app.shkriuss.core.testing.writeTo
 import app.shkriuss.feature.budget.data.CategoryEntity
 import app.shkriuss.feature.budget.data.EntryEntity
 import app.shkriuss.feature.budget.data.MonthLimitEntity

@@ -9,7 +9,6 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
-import kotlinx.coroutines.flow.Flow
 
 /**
  * One change of the daily goal, with the first day it counts for (table
@@ -49,10 +48,6 @@ interface GoalDao : RecordDao<GoalEntity> {
     override suspend fun changedSince(afterChangeNumber: Long, limit: Int): List<GoalEntity>
 
     /** The goals that are not deleted. */
-    @Query("SELECT * FROM goal WHERE deletedAt IS NULL")
-    fun observeLive(): Flow<List<GoalEntity>>
-
-    /** The goals that are not deleted, once. */
     @Query("SELECT * FROM goal WHERE deletedAt IS NULL")
     suspend fun live(): List<GoalEntity>
 

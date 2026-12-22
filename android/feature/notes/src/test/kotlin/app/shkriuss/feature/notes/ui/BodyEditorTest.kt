@@ -12,12 +12,12 @@ import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.design.ShkTheme
+import app.shkriuss.core.testing.StartedModels
 import app.shkriuss.feature.notes.FileAdds
 import app.shkriuss.feature.notes.FileReader
 import app.shkriuss.feature.notes.NoteViewModel
 import app.shkriuss.feature.notes.NotesSnackbars
 import app.shkriuss.feature.notes.Phone
-import app.shkriuss.feature.notes.StartedModels
 import app.shkriuss.feature.notes.await
 import app.shkriuss.feature.notes.cryptoIn
 import java.io.File

@@ -29,7 +29,7 @@ class WaterRepositoryTest {
     @After
     fun closeTheDatabase() = database.close()
 
-    private fun drinks() = runBlocking { repository.drinksOf(THE_DAY).first() }
+    private fun drinks() = runBlocking { repository.drinksOf(THE_DAY).first().getOrThrow() }
 
     @Test
     fun aDrinkIsStoredWithItsDayTimeAndAmount() = runBlocking {
@@ -96,7 +96,7 @@ class WaterRepositoryTest {
         repository.addDrink(THE_DAY.minusDays(2), 700, 150)
         repository.deleteDrink(repository.addDrink(THE_DAY, 800, 1_000).id)
 
-        val totals = repository.dayTotals().first().sortedBy { it.day }
+        val totals = repository.dayTotals().first().getOrThrow().sortedBy { it.day }
         assertEquals(listOf(DayTotal(THE_DAY.minusDays(2).asWaterDay(), 150), DayTotal(THE_DAY.asWaterDay(), 750)), totals)
         assertEquals(DayFacts(totalMl = 750, goalMl = 2_000, latestDrinkMinute = 700), repository.factsOf(THE_DAY))
         assertEquals(DayFacts(totalMl = 0, goalMl = 2_000, latestDrinkMinute = null), repository.factsOf(THE_DAY.minusDays(1)))
@@ -107,7 +107,7 @@ class WaterRepositoryTest {
         repository.setGoal(THE_DAY.minusDays(3), 1_500)
         repository.setGoal(THE_DAY, 2_500)
 
-        val goals = repository.goals().first()
+        val goals = repository.goals().first().getOrThrow()
         assertEquals(2_000, goals.goalOf(THE_DAY.minusDays(4).asWaterDay()))
         assertEquals(1_500, goals.goalOf(THE_DAY.minusDays(1).asWaterDay()))
         assertEquals(2_500, goals.goalOf(THE_DAY.asWaterDay()))
@@ -129,7 +129,7 @@ class WaterRepositoryTest {
 
     @Test
     fun theFirstChangeOfASettingCreatesTheRecordAndLaterChangesUpdateIt() = runBlocking {
-        assertEquals(WaterSettings(), repository.settings().first())
+        assertEquals(WaterSettings(), repository.settings().first().getOrThrow())
 
         repository.changeSettings { it.copy(remindersOn = true) }
         clock.advanceBy(1_000)
@@ -137,7 +137,7 @@ class WaterRepositoryTest {
 
         val stored = database.settings().all()
         assertEquals(1, stored.size)
-        assertEquals(WaterSettings(remindersOn = true, intervalMinutes = 90), repository.settings().first())
+        assertEquals(WaterSettings(remindersOn = true, intervalMinutes = 90), repository.settings().first().getOrThrow())
         assertEquals(clock.nowMillis, stored.single().record.updatedAt)
     }
 

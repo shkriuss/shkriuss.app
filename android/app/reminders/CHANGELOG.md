@@ -7,6 +7,11 @@ year. Its specification is
 
 ## Unreleased
 
+- When Reminders cannot read its database, Upcoming and Past now say
+  "Could not open your reminders." They try again every two seconds, and
+  show their lists as soon as Reminders can. What you typed in the form
+  stays, and a tap on a notification opens Upcoming. Before, Reminders
+  closed.
 - A save that fails, as when the phone's storage is full, now keeps the
   form open with what you typed, and says "Could not save the reminder.
   Try again." Before, Reminders could close.

@@ -29,8 +29,10 @@ data class HistoryDay(
 
 /** What History shows (docs/apps/water/spec.md, "History"). */
 data class HistoryScreen(
-    /** False until the first read of the database is in. */
+    /** False until the database was read, and while it cannot be. */
     val loaded: Boolean,
+    /** True while the database cannot be read: "Could not open your drinks." It is read again until that works. */
+    val failed: Boolean = false,
     /** Today, so that the screen can say "Today" and "Yesterday". */
     val today: LocalDate,
     /** The unit amounts are shown in. */
@@ -64,7 +66,13 @@ class HistoryViewModel(
         repository.settings(),
         today.date,
         openDay,
-    ) { totals, goals, settings, shownToday, open ->
+    ) { readTotals, readGoals, readSettings, shownToday, open ->
+        val totals = readTotals.getOrNull()
+        val goals = readGoals.getOrNull()
+        val settings = readSettings.getOrNull()
+        if (totals == null || goals == null || settings == null) {
+            return@combine HistoryScreen(loaded = false, failed = true, today = shownToday, openDay = open)
+        }
         HistoryScreen(
             loaded = true,
             today = shownToday,

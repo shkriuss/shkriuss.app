@@ -21,12 +21,17 @@ import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.refuseReadsOfShown
+import app.shkriuss.core.testing.rename
+import app.shkriuss.core.testing.writeTo
 import app.shkriuss.feature.water.BackupViewModel
 import app.shkriuss.feature.water.R
 import app.shkriuss.feature.water.SettingsRules
 import app.shkriuss.feature.water.WaterReminders
 import app.shkriuss.feature.water.WaterServices
 import app.shkriuss.feature.water.WaterUnit
+import app.shkriuss.feature.water.data.GoalEntity
+import app.shkriuss.feature.water.data.IntakeEntity
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
@@ -212,7 +217,42 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         captureWindows("AddDrinkTime")
     }
 
+    /** Today while the database cannot be read: "Could not open your drinks." in place of all of it. */
+    @Test
+    fun todayWhenTheDatabaseCannotBeRead() {
+        noGoalsCanBeRead()
+        start(ready = words(R.string.water_could_not_open))
+        compose.captureWholeScreen("TodayCouldNotOpen", config)
+    }
+
     // History.
+
+    /** History while the database cannot be read. On the tablet, beside "Choose a day." */
+    @Test
+    fun historyWhenTheDatabaseCannotBeRead() {
+        noGoalsCanBeRead()
+        start(ready = words(R.string.water_could_not_open))
+        compose.tap(R.string.water_history)
+        compose.waitForText(words(R.string.water_could_not_open))
+        compose.captureWholeScreen("HistoryCouldNotOpen", config)
+    }
+
+    /** An open day when the database can no longer be read: its date stays in the top bar. On the tablet, both panes say so. */
+    @Test
+    fun anOpenDayWhenTheDatabaseCannotBeRead() {
+        seedAWeek()
+        start()
+        compose.tap(R.string.water_history)
+        compose.waitForText(words(R.string.water_yesterday))
+        compose.tap(words(R.string.water_yesterday))
+        compose.waitForText("Thursday, November 12, 2026")
+        testApp.test.database.refuseReadsOfShown(IntakeEntity.TABLE)
+        testApp.test.database.writeTo(IntakeEntity.TABLE)
+        compose.waitForGone(hasText(words(R.string.water_add_drink)))
+        compose.waitForGone(hasText(words(R.string.water_goal_reached)))
+        compose.waitForText(words(R.string.water_could_not_open))
+        compose.captureWholeScreen("DayCouldNotOpen", config)
+    }
 
     @Test
     fun historyEmpty() {
@@ -238,8 +278,9 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.water_history)
         compose.waitForText(words(R.string.water_yesterday))
         compose.tap(words(R.string.water_yesterday))
-        // The title of the day shows once that day's drinks are read.
         compose.waitForText("Thursday, November 12, 2026")
+        // The title shows at once, and the rest once that day's drinks are read.
+        compose.waitForText(words(R.string.water_add_drink))
         compose.captureWholeScreen("DayOpen", config)
     }
 
@@ -251,6 +292,16 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.water_settings)
         compose.waitForSettings()
         compose.captureWholeScreen("Settings", config, SETTINGS)
+    }
+
+    /** Settings while the database cannot be read: "Could not open your drinks." in place of Drinking and Reminders. */
+    @Test
+    fun settingsWhenTheDatabaseCannotBeRead() {
+        noGoalsCanBeRead()
+        start(ready = words(R.string.water_could_not_open))
+        compose.tap(R.string.water_settings)
+        compose.waitForSettings()
+        compose.captureWholeScreen("SettingsCouldNotOpen", config, SETTINGS)
     }
 
     @Test
@@ -716,12 +767,14 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
     /** Whether Android lets Water show notifications. */
     private fun notificationsAllowed(allowed: Boolean) = NotifyTestDevice(RuntimeEnvironment.getApplication()).allowNotifications(allowed)
 
-    /** Starts Water on Today. */
-    private fun start() {
+    /** The goals cannot be read from now on, as when the database cannot: every screen of Water needs them. */
+    private fun noGoalsCanBeRead() = testApp.test.database.rename("${GoalEntity.TABLE} RENAME TO goal_away")
+
+    /** Starts Water on Today, which shows its buttons, or [ready], once the first read of the database is in. */
+    private fun start(ready: String = words(R.string.water_other_amount)) {
         use24HourClock()
         scenario = ActivityScenario.launch(WaterActivity::class.java)
-        // Today shows its buttons once the first read of the database is in.
-        compose.waitForText(words(R.string.water_other_amount))
+        compose.waitForText(ready)
     }
 
     /** Starts Water, opens Settings and the dialog of the setting [name]. */

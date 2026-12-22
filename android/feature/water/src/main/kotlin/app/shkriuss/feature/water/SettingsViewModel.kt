@@ -8,6 +8,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -19,8 +20,15 @@ import kotlinx.coroutines.plus
  * "Backup" and "Security" are [BackupViewModel]'s.
  */
 data class SettingsScreen(
-    /** False until the first read of the database is in. */
+    /** False until a read of the database worked. */
     val loaded: Boolean,
+    /**
+     * True while the database cannot be read: "Could not open your drinks."
+     * in place of the sections Drinking and Reminders. It is read again
+     * until that works. The settings and the goal stay as they were read
+     * last, so a dialog that is open goes on in its unit.
+     */
+    val failed: Boolean = false,
     /** The settings in use. */
     val settings: WaterSettings = WaterSettings(),
     /** The goal of today, in millilitres. It follows the date. */
@@ -44,9 +52,16 @@ class SettingsViewModel(
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
     /** What the screen shows. */
-    val state: StateFlow<SettingsScreen> = combine(repository.settings(), repository.goals(), today.date) { settings, goals, dateToday ->
-        SettingsScreen(loaded = true, settings = settings, goalMl = goals.goalOf(dateToday.asWaterDay()))
-    }.stateIn(viewModelScope + work, SharingStarted.Eagerly, SettingsScreen(loaded = false))
+    val state: StateFlow<SettingsScreen> = combine(repository.settings(), repository.goals(), today.date, ::Triple)
+        .runningFold(SettingsScreen(loaded = false)) { before, (readSettings, readGoals, dateToday) ->
+            val settings = readSettings.getOrNull()
+            val goals = readGoals.getOrNull()
+            if (settings == null || goals == null) {
+                before.copy(failed = true)
+            } else {
+                SettingsScreen(loaded = true, settings = settings, goalMl = goals.goalOf(dateToday.asWaterDay()))
+            }
+        }.stateIn(viewModelScope + work, SharingStarted.Eagerly, SettingsScreen(loaded = false))
 
     private val settings: WaterSettings get() = state.value.settings
 

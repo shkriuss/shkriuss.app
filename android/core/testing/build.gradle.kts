@@ -14,6 +14,9 @@ dependencies {
     api(libs.room.runtime)
     implementation(libs.room.testing)
     implementation(libs.sqlite.framework)
+    // The ViewModels that a test stops at its end (StartedModels). Compile
+    // only: a module that tests ViewModels has them already.
+    compileOnly(libs.lifecycle.viewmodel)
 
     // The check that every screen of an app is behind the app lock
     // (AppLockCheck). Compile only: the app's own unit tests bring these at

@@ -52,7 +52,7 @@ suspend fun RemindersRepository.addSaved(title: String, schedule: Schedule, save
     checkNotNull(add(title, schedule, ClockReading(savedAt.toInstant(ZoneOffset.UTC).toEpochMilli(), ZoneOffset.UTC)))
 
 /** The reminders that are not deleted, as the database holds them now. */
-fun storedReminders(): List<Reminder> = runBlocking { testApp.test.services.repository.reminders().first() }
+fun storedReminders(): List<Reminder> = runBlocking { testApp.test.services.repository.reminders().first().getOrThrow() }
 
 /** The phone's "Use 24-hour format", as in the spec's examples: "09:00". */
 fun use24HourClock() {

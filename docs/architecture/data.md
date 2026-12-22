@@ -18,6 +18,7 @@ The code is in `android/core/data`. The test helpers are in
 | Change number | `changeNumber`, local, from one counter per database | `Record`, `ChangeCounter` |
 | Writes | Stamped by `RecordWriter`. Deletes only mark. | `RecordWriter` |
 | Changes since a point | `RecordDao.changedSince`, by change number | `ChangedSince.kt` |
+| Reads for a screen | Read again after each write, and after a failure | `ReadFailures.kt` |
 | DAO rules | DAOs only read; only `RecordWriter` writes | `checkDaoRules` |
 | Schemas | One JSON file per database version, committed | `schemas/` in each module |
 | Migration tests | `MigrationTestRule` | `core/testing` |
@@ -435,6 +436,36 @@ The pattern that sync uses to find what changed
 The SQL is in `RecordSql.CHANGED_SINCE`. Room needs each table's name
 written in its own query, so each DAO joins it to its own `SELECT`.
 
+## Reads that feed a screen
+
+A read can fail for a moment. A query of a DAO that returns a `Flow` ends
+at its first failure, and the screen behind it never shows its data
+again. So no DAO of an app returns one. A repository reads through
+`core/data`:
+
+```kotlin
+private fun <T> reads(read: suspend () -> T): Flow<Result<T>> =
+    database.invalidationTracker.createFlow(IntakeEntity.TABLE, GoalEntity.TABLE, SettingsEntity.TABLE)
+        .readEach { read() }
+        .startedAgain(cannotWatch) { intake.tryTables() }
+```
+
+1. `readEach` reads at the start and after each write to one of the
+   tables. A read that fails gives its failure, and is tried again every
+   two seconds (`TRY_AGAIN_MILLIS`) until it works. The screen shows
+   "Could not open ..." meanwhile.
+2. `startedAgain` reads the tables once before Room starts to watch them.
+   While that read fails, it is tried again in the same way.
+3. If Room itself fails when it starts to watch the tables, it still
+   counts them as watched, and nothing tells of a write until the app
+   starts again. The repository keeps that failure in one `cannotWatch`,
+   so every screen gives the error from then on, also one that opens
+   later. It would show old data as current otherwise.
+4. `ignoreReadFailure` is for what follows a record beside its screen,
+   such as a form that closes when its record is deleted.
+5. Only an `SQLException` counts as a failure of a read. Any other
+   exception is a fault of the app, and closes it.
+
 ## Rules for DAOs
 
 A table's DAO extends `RecordDao`, which gives `RecordWriter` its
@@ -450,8 +481,8 @@ interface IntakeDao : RecordDao<IntakeEntity> {
     @Query("SELECT * FROM intake WHERE " + RecordSql.CHANGED_SINCE)
     override suspend fun changedSince(afterChangeNumber: Long, limit: Int): List<IntakeEntity>
 
-    @Query("SELECT * FROM intake WHERE deletedAt IS NULL ORDER BY createdAt DESC")
-    fun observeLive(): Flow<List<IntakeEntity>>
+    @Query("SELECT day, SUM(amountMl) AS totalMl FROM intake WHERE deletedAt IS NULL GROUP BY day")
+    suspend fun totals(): List<DayTotal>
 }
 ```
 

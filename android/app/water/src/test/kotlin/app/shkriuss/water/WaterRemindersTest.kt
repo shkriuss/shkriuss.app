@@ -77,7 +77,7 @@ class WaterRemindersTest {
     /** The user presses button [index] of the reminder, after the phone's unlock: Android sends its pending intent. */
     private fun press(index: Int) = device.press(WaterReminders.KEY, index)
 
-    private fun drinksToday(): List<Drink> = runBlocking { app.test.services.repository.drinksOf(THE_DAY).first() }
+    private fun drinksToday(): List<Drink> = runBlocking { app.test.services.repository.drinksOf(THE_DAY).first().getOrThrow() }
 
     /** Restores the backup of [writeABackup] as the screen does: the file is checked, then taken, and the reminders follow. */
     private fun restoreTheBackup() = runBlocking {

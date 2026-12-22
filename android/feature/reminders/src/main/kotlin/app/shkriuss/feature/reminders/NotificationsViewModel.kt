@@ -1,6 +1,7 @@
 package app.shkriuss.feature.reminders
 
 import android.content.Intent
+import android.database.SQLException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.shkriuss.core.notify.NotifyState
@@ -34,7 +35,7 @@ sealed interface TappedReminder {
     /** The form of [reminder], on Past if [past], else on Upcoming. */
     data class Open(val reminder: Reminder, val past: Boolean) : TappedReminder
 
-    /** That reminder is deleted, or no reminder has that id: Upcoming. */
+    /** That reminder is deleted, no reminder has that id, or the database cannot be read: Upcoming. */
     data object Missing : TappedReminder
 }
 
@@ -114,11 +115,17 @@ class NotificationsViewModel(
     /**
      * A tap on the notification of the reminder [id], or on the notice of
      * `core/notify` in its place: the form of that reminder, on the list it
-     * is in now, or Upcoming if it is deleted or there is none.
+     * is in now, or Upcoming if it is deleted or there is none. A read that
+     * fails opens Upcoming too, which says that it cannot open the
+     * reminders.
      */
     fun open(id: String) {
         viewModelScope.launch(work) {
-            val reminder = repository.find(id)
+            val reminder = try {
+                repository.find(id)
+            } catch (_: SQLException) {
+                null
+            }
             tapped.value = if (reminder == null) {
                 TappedReminder.Missing
             } else {

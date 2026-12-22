@@ -9,7 +9,6 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
-import kotlinx.coroutines.flow.Flow
 
 /**
  * The settings that belong to the user's data (table `settings` in
@@ -62,10 +61,6 @@ interface SettingsDao : RecordDao<SettingsEntity> {
     override suspend fun changedSince(afterChangeNumber: Long, limit: Int): List<SettingsEntity>
 
     /** The settings records that are not deleted. */
-    @Query("SELECT * FROM settings WHERE deletedAt IS NULL")
-    fun observeLive(): Flow<List<SettingsEntity>>
-
-    /** The settings records that are not deleted, once. */
     @Query("SELECT * FROM settings WHERE deletedAt IS NULL")
     suspend fun live(): List<SettingsEntity>
 

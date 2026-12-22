@@ -106,6 +106,18 @@ Both lists, by width: under 840dp one list, with the form as a bottom
 sheet. From 840dp `ShkListDetailScaffold`: the list, 360dp wide, and the
 form beside it, or "Choose a reminder."
 
+### When the database cannot be read
+
+As in [Water](../water/spec.md#when-the-database-cannot-be-read), with
+"Could not open your reminders.":
+
+1. Upcoming and Past show it in place of their list. Upcoming then has
+   no line about notifications, and Past no **Delete all**. **Add a
+   reminder** stays.
+2. The open form stays, with what you typed, and so do the question of
+   **Delete all** and a snackbar with its **Undo**.
+3. A tap on a notification opens Upcoming, and no form.
+
 ### The reminder form
 
 "New reminder" or "Edit reminder", from top to bottom:

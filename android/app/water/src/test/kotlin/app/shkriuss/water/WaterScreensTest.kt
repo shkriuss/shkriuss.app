@@ -304,6 +304,8 @@ class WaterScreensTest {
 
         compose.tap(row)
         compose.waitForText("Wednesday, October 14, 2026")
+        // The title shows at once, and the rest once that day's drinks are read.
+        compose.waitForText(words(R.string.water_add_drink))
         compose.onNode(hasText(words(R.string.water_add_drink)) and hasClickAction()).assertIsDisplayed()
         pressBack()
 
@@ -603,10 +605,10 @@ class WaterScreensTest {
     }
 
     private fun goalOfToday(): Int = runBlocking {
-        testApp.test.services.repository.goals().first().goalOf(THE_DAY.toEpochDay().toInt())
+        testApp.test.services.repository.goals().first().getOrThrow().goalOf(THE_DAY.toEpochDay().toInt())
     }
 
-    private fun settings() = runBlocking { testApp.test.services.repository.settings().first() }
+    private fun settings() = runBlocking { testApp.test.services.repository.settings().first().getOrThrow() }
 }
 
 /** A phone, close to the Pixel 9 Pro, as in the screenshots. */

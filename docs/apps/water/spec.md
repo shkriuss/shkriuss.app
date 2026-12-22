@@ -251,6 +251,20 @@ An open Day keeps showing the day that was opened. After midnight it is
 no longer today: its title is the full date, and the header of its list
 is "Drinks", not "Drinks today".
 
+### When the database cannot be read
+
+1. Today, History and an open [Day](#day) show `ShkErrorState`, "Could
+   not open your drinks.", in place of what they hold. The top bar
+   stays. A sheet that is open stays, with what you typed, and so does a
+   snackbar with its **Undo**.
+2. [Settings](#settings-screen) shows the same in place of Drinking and
+   Reminders. The other sections stay.
+3. Water reads again every two seconds. Once a read works, each screen
+   shows what it holds, with no tap, and follows each change again.
+4. If Room fails at the moment it starts to watch the tables for
+   changes, each screen keeps the message until Water starts again. It
+   would show old data as current otherwise.
+
 ### Settings screen
 
 One column of list items under section headers. Each item shows its

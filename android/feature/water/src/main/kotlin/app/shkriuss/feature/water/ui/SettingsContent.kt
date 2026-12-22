@@ -19,6 +19,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
+import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkRadioButton
 import app.shkriuss.core.design.ShkRadioGroup
@@ -47,7 +48,9 @@ import java.time.LocalTime
 /**
  * Settings (docs/apps/water/spec.md, "Settings screen"): one column of
  * items under section headers, each with its value under its name. A tap
- * opens a dialog, and a change takes effect at once.
+ * opens a dialog, and a change takes effect at once. While the database
+ * cannot be read, `ShkErrorState` "Could not open your drinks." stands in
+ * place of Drinking and Reminders, so the rest stays in reach.
  *
  * It shows Drinking; Reminders, with the switch "Remind me to drink", the
  * hours and, while reminders are on, the same reminder line as Today under
@@ -73,60 +76,13 @@ internal fun SettingsContent(
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     val close = { dialog = null }
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.water_settings)) }, scrollable = true) {
-        if (!screen.loaded) return@ShkScreen
-        val settings = screen.settings
-        val unit = settings.unit
-
-        ShkSectionHeader(stringResource(R.string.water_section_drinking))
-        SettingItem(
-            name = stringResource(R.string.water_daily_goal),
-            value = format.amount(screen.goalMl, unit),
-            spokenValue = format.amountSpoken(screen.goalMl, unit),
-            onClick = { dialog = SettingsDialog.GOAL },
-        )
-        SettingItem(
-            name = stringResource(R.string.water_unit),
-            value = format.unitName(unit),
-            onClick = { dialog = SettingsDialog.UNIT },
-        )
-        val amounts = settings.quickAmountsMl
-        SettingItem(
-            name = stringResource(R.string.water_quick_amounts),
-            value = stringResource(R.string.water_three_amounts, *amounts.map { format.amount(it, unit) }.toTypedArray()),
-            spokenValue = stringResource(R.string.water_three_amounts, *amounts.map { format.amountSpoken(it, unit) }.toTypedArray()),
-            onClick = { dialog = SettingsDialog.QUICK_AMOUNTS },
-        )
-
-        ShkSectionHeader(stringResource(R.string.water_section_reminders))
-        ShkSwitch(
-            text = stringResource(R.string.water_remind_me),
-            checked = settings.remindersOn,
-            onCheckedChange = { on ->
-                model.setRemindersOn(on)
-                // Turning it on may start the question for notifications (spec, "Asking for notifications").
-                if (on) reminders.remindersTurnedOn()
-            },
-        )
-        SettingItem(
-            name = stringResource(R.string.water_every),
-            value = format.interval(settings.intervalMinutes),
-            onClick = { dialog = SettingsDialog.EVERY },
-        )
-        SettingItem(
-            name = stringResource(R.string.water_from),
-            value = format.time(settings.fromMinute),
-            onClick = { dialog = SettingsDialog.FROM },
-        )
-        SettingItem(
-            name = stringResource(R.string.water_until),
-            value = format.time(settings.untilMinute),
-            onClick = { dialog = SettingsDialog.UNTIL },
-        )
-        if (screen.noReminderFits) {
-            Spacer(Modifier.height(ShkSpacing.Small))
-            ShkText(text = stringResource(R.string.water_no_reminder_fits), color = ShkTheme.colors.textSecondary)
+        if (!screen.loaded && !screen.failed) return@ShkScreen
+        if (screen.failed) {
+            ShkSectionHeader(stringResource(R.string.water_section_drinking))
+            ShkErrorState(title = stringResource(R.string.water_could_not_open))
+        } else {
+            DrinkingAndReminders(screen, model, reminders, format, onOpen = { dialog = it })
         }
-        ReminderLineRow(reminders, format, Modifier.padding(top = ShkSpacing.Small))
 
         // The three sections show together, so that none comes in above a row a finger is on.
         if (syncSection.loaded) BackupAndSecuritySections(keys, firstNeed) { SyncSectionContent(syncSection, sync, firstNeed, stringResource(R.string.water_sync_app_name)) }
@@ -136,7 +92,8 @@ internal fun SettingsContent(
         ShkListItem(headline = stringResource(R.string.water_licences), onClick = onLicences)
     }
 
-    when (dialog) {
+    // A dialog that Android brings back waits for the first read that works: its fields are in the unit of the settings.
+    when (dialog.takeIf { screen.loaded }) {
         SettingsDialog.GOAL -> GoalDialog(screen, model, format, close)
         SettingsDialog.UNIT -> UnitDialog(screen.settings.unit, model, format, close)
         SettingsDialog.QUICK_AMOUNTS -> QuickAmountsDialog(screen, model, format, close)
@@ -146,6 +103,73 @@ internal fun SettingsContent(
         null -> Unit
     }
     NotificationQuestion(reminders)
+}
+
+/**
+ * The sections Drinking and Reminders, which show what the database
+ * holds. A tap on an item opens its dialog with [onOpen].
+ */
+@Composable
+private fun DrinkingAndReminders(
+    screen: SettingsScreen,
+    model: SettingsViewModel,
+    reminders: RemindersViewModel,
+    format: WaterFormat,
+    onOpen: (SettingsDialog) -> Unit,
+) {
+    val settings = screen.settings
+    val unit = settings.unit
+
+    ShkSectionHeader(stringResource(R.string.water_section_drinking))
+    SettingItem(
+        name = stringResource(R.string.water_daily_goal),
+        value = format.amount(screen.goalMl, unit),
+        spokenValue = format.amountSpoken(screen.goalMl, unit),
+        onClick = { onOpen(SettingsDialog.GOAL) },
+    )
+    SettingItem(
+        name = stringResource(R.string.water_unit),
+        value = format.unitName(unit),
+        onClick = { onOpen(SettingsDialog.UNIT) },
+    )
+    val amounts = settings.quickAmountsMl
+    SettingItem(
+        name = stringResource(R.string.water_quick_amounts),
+        value = stringResource(R.string.water_three_amounts, *amounts.map { format.amount(it, unit) }.toTypedArray()),
+        spokenValue = stringResource(R.string.water_three_amounts, *amounts.map { format.amountSpoken(it, unit) }.toTypedArray()),
+        onClick = { onOpen(SettingsDialog.QUICK_AMOUNTS) },
+    )
+
+    ShkSectionHeader(stringResource(R.string.water_section_reminders))
+    ShkSwitch(
+        text = stringResource(R.string.water_remind_me),
+        checked = settings.remindersOn,
+        onCheckedChange = { on ->
+            model.setRemindersOn(on)
+            // Turning it on may start the question for notifications (spec, "Asking for notifications").
+            if (on) reminders.remindersTurnedOn()
+        },
+    )
+    SettingItem(
+        name = stringResource(R.string.water_every),
+        value = format.interval(settings.intervalMinutes),
+        onClick = { onOpen(SettingsDialog.EVERY) },
+    )
+    SettingItem(
+        name = stringResource(R.string.water_from),
+        value = format.time(settings.fromMinute),
+        onClick = { onOpen(SettingsDialog.FROM) },
+    )
+    SettingItem(
+        name = stringResource(R.string.water_until),
+        value = format.time(settings.untilMinute),
+        onClick = { onOpen(SettingsDialog.UNTIL) },
+    )
+    if (screen.noReminderFits) {
+        Spacer(Modifier.height(ShkSpacing.Small))
+        ShkText(text = stringResource(R.string.water_no_reminder_fits), color = ShkTheme.colors.textSecondary)
+    }
+    ReminderLineRow(reminders, format, Modifier.padding(top = ShkSpacing.Small))
 }
 
 /** The dialogs of Settings. At most one is open; which one is kept while the phone is turned. */

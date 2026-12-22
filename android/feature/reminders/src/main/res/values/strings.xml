@@ -12,6 +12,9 @@
     <string name="reminders_past">Past</string>
     <string name="reminders_settings">Settings</string>
 
+    <!-- In place of a list, while the database cannot be read. It is tried again by itself. -->
+    <string name="reminders_could_not_open">Could not open your reminders.</string>
+
     <!-- When a reminder shows: "Today, 09:00", "Tomorrow, 09:00", "Wed 18 Nov, 18:30". -->
     <string name="reminders_today_at">Today, %1$s</string>
     <string name="reminders_tomorrow_at">Tomorrow, %1$s</string>

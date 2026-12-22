@@ -7,6 +7,9 @@ import androidx.room3.withWriteTransaction
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.testing.acceptReadsOfShown
+import app.shkriuss.core.testing.refuseReadsOfShown
+import app.shkriuss.core.testing.writeTo
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
 import java.util.concurrent.CopyOnWriteArrayList

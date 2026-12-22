@@ -23,9 +23,15 @@ data class DayScreen(
     /**
      * False until the drinks of [day] are read: at the start, and again
      * from the moment the day changes until the new day's drinks are in.
-     * So a screen never shows one day with another day's numbers.
+     * So a screen never shows one day with another day's numbers. False
+     * too while the database cannot be read ([failed]).
      */
     val loaded: Boolean,
+    /**
+     * True while the database cannot be read: "Could not open your drinks."
+     * It is read again until that works. An open sheet and a snackbar stay.
+     */
+    val failed: Boolean = false,
     /** The day shown. */
     val day: LocalDate,
     /** True if [day] is today. It follows the date, also while [day] stays the same. */
@@ -141,21 +147,31 @@ class DayViewModel(
      */
     val state: StateFlow<DayScreen> = screen.asStateFlow()
 
-    /** Every state of the database for the day asked for, in the order Room gives them. */
+    /**
+     * Every state of the database for the day asked for, in the order Room
+     * gives them. While one of the reads fails, the day is not loaded, and
+     * the state says so.
+     */
     private val fromTheDatabase = combine(
         // A new day starts with no drinks read, so the day before is never shown in its place.
         day.flatMapLatest { shown ->
             repository.drinksOf(shown)
-                .map<List<Drink>, DrinksOfDay> { DrinksOfDay(shown, it) }
-                .onStart { emit(DrinksOfDay(shown, drinks = null)) }
+                .map<Result<List<Drink>>, DrinksOfDay> { DrinksOfDay(shown, it) }
+                .onStart { emit(DrinksOfDay(shown, read = null)) }
         },
         repository.settings(),
         repository.goals(),
         combine(sheet, snackbar, ::Pair),
         today.date,
-    ) { ofDay, settings, goals, (openSheet, shownSnackbar), dateToday ->
+    ) { ofDay, readSettings, readGoals, (openSheet, shownSnackbar), dateToday ->
         val shown = ofDay.day
-        val drinks = ofDay.drinks
+        val settings = readSettings.getOrNull()
+        val goals = readGoals.getOrNull()
+        if (settings == null || goals == null || ofDay.read?.isFailure == true) {
+            // An open sheet goes on in the unit it opened with, and an Undo still counts.
+            return@combine notLoaded(shown, screen.value).copy(failed = true, sheet = openSheet, snackbar = shownSnackbar)
+        }
+        val drinks = ofDay.read?.getOrNull()
         DayScreen(
             loaded = drinks != null,
             day = shown,
@@ -328,8 +344,8 @@ class DayViewModel(
 
     private fun isInTheFuture(on: LocalDate, minuteOfDay: Int): Boolean = on == time.today() && minuteOfDay > time.minuteNow()
 
-    /** The drinks of [day], or null while they are not read yet. */
-    private data class DrinksOfDay(val day: LocalDate, val drinks: List<Drink>?)
+    /** The [read] of the drinks of [day], or null while there was none yet. */
+    private data class DrinksOfDay(val day: LocalDate, val read: Result<List<Drink>>?)
 
     private companion object {
         /** Where the time of a drink starts on a day that is not today: 12:00. */

@@ -1,9 +1,12 @@
 package app.shkriuss.feature.water
 
+import android.database.SQLException
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.data.readEach
+import app.shkriuss.core.data.startedAgain
 import app.shkriuss.feature.water.data.DayTotal
 import app.shkriuss.feature.water.data.GoalEntity
 import app.shkriuss.feature.water.data.IntakeEntity
@@ -11,8 +14,8 @@ import app.shkriuss.feature.water.data.SettingsEntity
 import app.shkriuss.feature.water.data.WaterDatabase
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 
 /** One drink, as the screens show it. */
 data class Drink(
@@ -94,19 +97,35 @@ class WaterRepository(
     private val goalWriter = RecordWriter(database, goals, clock, ids)
     private val settingsWriter = RecordWriter(database, settings, clock, ids)
 
-    /** The drinks of [day], newest first. */
-    fun drinksOf(day: LocalDate): Flow<List<Drink>> =
-        intake.observeDay(day.asWaterDay()).map { rows -> rows.map(::drinkOf) }
+    /** The drinks of [day], newest first, and again after each write ([reads]). */
+    fun drinksOf(day: LocalDate): Flow<Result<List<Drink>>> = reads { intake.ofDay(day.asWaterDay()).map(::drinkOf) }
 
-    /** The total of every day that has a drink. Days without one are not in it. */
-    fun dayTotals(): Flow<List<DayTotal>> = intake.observeTotals()
+    /** The total of every day that has a drink, and again after each write ([reads]). Days without one are not in it. */
+    fun dayTotals(): Flow<Result<List<DayTotal>>> = reads { intake.totals() }
 
-    /** The goals that are not deleted, ready to give the goal of any day. */
-    fun goals(): Flow<GoalRules.Timeline> = goals.observeLive().map(GoalRules::Timeline)
+    /** The goals that are not deleted, ready to give the goal of any day, and again after each write ([reads]). */
+    fun goals(): Flow<Result<GoalRules.Timeline>> = reads { GoalRules.Timeline(goals.live()) }
 
-    /** The settings in use: those of the newest settings record, or the defaults. */
-    fun settings(): Flow<WaterSettings> =
-        settings.observeLive().map { SettingsRules.settingsOf(SettingsRules.inUse(it)) }.distinctUntilChanged()
+    /** The settings in use: those of the newest settings record, or the defaults. They come again when they change ([reads]). */
+    fun settings(): Flow<Result<WaterSettings>> = reads { settingsNow() }.distinctUntilChanged()
+
+    /** The failure of Room to start to watch the tables, once it happened: Water then cannot follow a write until it starts again ([startedAgain]). */
+    private val cannotWatch = MutableStateFlow<SQLException?>(null)
+
+    /**
+     * What [read] gives, read again after each write of Water, of any of
+     * the three tables. A read that fails gives its failure and is tried
+     * again until it works ([readEach]). While a table cannot be read at
+     * all, the reads start again too ([startedAgain]).
+     *
+     * It follows every table, also those that [read] does not need: so
+     * Room starts to watch them all with the first screen, and a day that
+     * opens later cannot fail at that start.
+     */
+    private fun <T> reads(read: suspend () -> T): Flow<Result<T>> =
+        database.invalidationTracker.createFlow(IntakeEntity.TABLE, GoalEntity.TABLE, SettingsEntity.TABLE)
+            .readEach { read() }
+            .startedAgain(cannotWatch) { intake.tryTables() }
 
     /** The total, the goal and the latest drink of [day], read once. For the rule of the next reminder. */
     suspend fun factsOf(day: LocalDate): DayFacts {

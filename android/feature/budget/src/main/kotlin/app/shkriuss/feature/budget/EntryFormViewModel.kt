@@ -3,6 +3,7 @@ package app.shkriuss.feature.budget
 import android.database.SQLException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.shkriuss.core.data.ignoreReadFailure
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext

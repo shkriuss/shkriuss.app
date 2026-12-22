@@ -110,9 +110,9 @@ internal fun <T> StateFlow<T>.await(condition: (T) -> Boolean): T = runBlocking 
     withTimeout(5_000) { first(condition) }
 }
 
-/** Checks for a second that [condition] stays true: for what must not happen, such as a lookup that runs on another thread. */
-internal fun stays(condition: () -> Boolean) {
-    val end = System.currentTimeMillis() + 1_000
+/** Checks for a second, or for [millis], that [condition] stays true: for what must not happen, such as a lookup that runs on another thread. */
+internal fun stays(millis: Long = 1_000, condition: () -> Boolean) {
+    val end = System.currentTimeMillis() + millis
     while (System.currentTimeMillis() < end) {
         check(condition()) { "Changed while it had to stay as it was" }
         Thread.sleep(5)

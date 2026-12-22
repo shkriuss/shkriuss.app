@@ -61,6 +61,11 @@ fun ComposeTestRule.waitFor(matcher: SemanticsMatcher) {
     waitUntil(WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
 }
 
+/** Waits until nothing matches [matcher] any more. */
+fun ComposeTestRule.waitForGone(matcher: SemanticsMatcher) {
+    waitUntil(WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
+}
+
 /** A field whose error, which TalkBack announces, is [text]. The text under the field is not read as well. */
 fun hasError(text: String): SemanticsMatcher = SemanticsMatcher.expectValue(SemanticsProperties.Error, text)
 

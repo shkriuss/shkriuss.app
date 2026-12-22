@@ -7,6 +7,11 @@ get reminders during the hours you choose. Its specification is
 
 ## Unreleased
 
+- When Water cannot read its database, Today, History, an open day and
+  Settings now say "Could not open your drinks." They try again every
+  two seconds, and show what they hold as soon as Water can. In
+  Settings, Backup, Sync, Security and About stay in reach meanwhile.
+  Before, Water closed.
 - While Water cannot read whether the app lock is on, and the phone has
   a screen lock, the row **App lock** in Settings now says "Needs
   repair", as the app lock screen does. Before, it said "Off", while

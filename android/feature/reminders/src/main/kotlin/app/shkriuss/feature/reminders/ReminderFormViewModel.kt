@@ -3,6 +3,7 @@ package app.shkriuss.feature.reminders
 import android.database.SQLException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.shkriuss.core.data.ignoreReadFailure
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -241,11 +242,19 @@ class ReminderFormViewModel(
     init {
         // A reminder deleted anywhere, by the other list's form, by Delete all or by a restore, closes a form open on it:
         // a Save there could write nothing. The list can be a moment behind the database, so a reminder missing from it
-        // is looked up once more before its form closes.
+        // is looked up once more before its form closes. A read that fails closes nothing, and the next one that works looks
+        // again.
         viewModelScope.launch(work) {
-            combine(form, repository.reminders()) { open, live -> open?.reminderId?.takeIf { id -> live.none { it.id == id } } }
-                .collect { missing -> if (missing != null && repository.find(missing) == null) closeIfDeleted(missing) }
+            combine(form, repository.reminders().ignoreReadFailure()) { open, live -> open?.reminderId?.takeIf { id -> live.none { it.id == id } } }
+                .collect { missing -> if (missing != null && isGone(missing)) closeIfDeleted(missing) }
         }
+    }
+
+    /** True if the reminder [id] is deleted, or there is none. False also when the database cannot be read: then no form closes. */
+    private suspend fun isGone(id: String): Boolean = try {
+        repository.find(id) == null
+    } catch (_: SQLException) {
+        false
     }
 
     /** **Add a reminder**: an empty form, Once, today, at the next full hour. */

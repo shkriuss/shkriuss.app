@@ -288,7 +288,7 @@ class ViewModelsTest {
         model.sheetThat { it.amountText == "250" }
         model.cancel()
         model.sheetClosed()
-        assertEquals(emptyList<Drink>(), runBlocking { repository.drinksOf(THE_DAY).first() })
+        assertEquals(emptyList<Drink>(), runBlocking { repository.drinksOf(THE_DAY).first().getOrThrow() })
     }
 
     @Test
@@ -371,7 +371,7 @@ class ViewModelsTest {
             listOf(1L, 2L).map { checkNotNull(database.intake().find(TestIdSource.idNumber(it))).day }
         }
         assertEquals("a day that every backup takes", listOf(WATER_DAYS.first, WATER_DAYS.first), days)
-        assertEquals(1_800, runBlocking { repository.goals().first { it.goalOf(WATER_DAYS.first) == 1_800 }.goalOf(WATER_DAYS.first) })
+        assertEquals(1_800, runBlocking { repository.goals().first { it.getOrThrow().goalOf(WATER_DAYS.first) == 1_800 }.getOrThrow().goalOf(WATER_DAYS.first) })
         val history = history().state.await { it.loaded && it.days.firstOrNull()?.goalMl == 1_800 }
         assertEquals(listOf(HistoryDay(first, 550, 1_800)), history.days)
     }
@@ -392,7 +392,7 @@ class ViewModelsTest {
         assertEquals(WATER_DAYS.last, runBlocking { checkNotNull(database.intake().find(drink.id)).day })
         val goal = settings()
         assertTrue(goal.setGoal("1800", goal.state.await { it.loaded }.goalMl))
-        assertEquals(1_800, runBlocking { repository.goals().first { it.goalOf(WATER_DAYS.last) == 1_800 }.goalOf(WATER_DAYS.last) })
+        assertEquals(1_800, runBlocking { repository.goals().first { it.getOrThrow().goalOf(WATER_DAYS.last) == 1_800 }.getOrThrow().goalOf(WATER_DAYS.last) })
     }
 
     @Test
@@ -564,7 +564,7 @@ class ViewModelsTest {
 
         assertEquals("the goal of the day that is today now", 1_500, model.state.await { it.goalMl != 3_000 }.goalMl)
         assertTrue(model.setGoal("1800", model.state.value.goalMl))
-        val goals = runBlocking { repository.goals().first { it.goalOf(THE_DAY.minusDays(1).asWaterDay()) == 1_800 } }
+        val goals = runBlocking { repository.goals().first { it.getOrThrow().goalOf(THE_DAY.minusDays(1).asWaterDay()) == 1_800 }.getOrThrow() }
         assertEquals("the day before keeps its goal", 1_500, goals.goalOf(THE_DAY.minusDays(2).asWaterDay()))
     }
 
@@ -683,7 +683,7 @@ class ViewModelsTest {
             work.letGo()
             work.awaitIdle()
 
-            val goals = runBlocking { stored.goals().first() }
+            val goals = runBlocking { stored.goals().first().getOrThrow() }
             assertEquals("The goal saved last is the one that is stored", 3_000, goals.goalOf(THE_DAY.asWaterDay()))
             assertEquals("and the one that shows", 3_000, model.state.value.goalMl)
         } finally {
@@ -711,7 +711,7 @@ class ViewModelsTest {
             work.letGo()
             work.awaitIdle()
 
-            val goals = runBlocking { stored.goals().first() }
+            val goals = runBlocking { stored.goals().first().getOrThrow() }
             assertEquals("The goal counts from the day it was saved", 2_500, goals.goalOf(THE_DAY.asWaterDay()))
             assertEquals(30, runBlocking { stored.settingsNow() }.intervalMinutes)
         } finally {

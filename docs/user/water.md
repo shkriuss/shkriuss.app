@@ -310,6 +310,13 @@ cannot allow a phone to join a server: both come with its next version.
   PIN, pattern or password, before it shows anything
   ([The app lock](app-lock.md)).
 
+## If Water cannot open your drinks
+
+"Could not open your drinks." means that Water could not read them just
+now. Water tries again every two seconds, and shows them as soon as it
+can. If the message stays for more than a few seconds, swipe Water away
+in the list of recent apps, and open it again.
+
 ## TalkBack
 
 - Amounts are read with the unit in words, such as "250 millilitres" or

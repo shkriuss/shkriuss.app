@@ -72,14 +72,14 @@ class ViewModelsTest {
 
     private fun add(title: String, schedule: Schedule): Reminder = runBlocking { checkNotNull(repository.add(title, schedule)) }
 
-    private fun live() = runBlocking { repository.reminders().first() }
+    private fun live() = runBlocking { repository.reminders().first().getOrThrow() }
 
     /**
      * Waits until the reminders that are not deleted are [expected]. Undo
      * starts its write and returns at once, so a test waits for it.
      */
     private fun liveBecomes(expected: List<Reminder>) = runBlocking {
-        withTimeout(5_000) { repository.reminders().first { it == expected } }
+        withTimeout(5_000) { repository.reminders().first { it.getOrThrow() == expected } }
     }
 
     /** Waits until the phone-only entry of [id] is [expected]. The repository writes it right after the database. */
