@@ -353,8 +353,8 @@ A fault can also leave that file empty, or take it away. A second file
 often holds your latest changes. If that one is still on the phone,
 Water shows "The file with your drinks is empty or gone", and the steps
 are the same. Water deletes nothing. But it cannot open the second file
-alone. If that one is gone too, Water cannot tell this from its first
-start, and starts empty.
+alone. If that one is empty or gone too, Water cannot tell this from its
+first start, and starts empty.
 
 ## TalkBack
 

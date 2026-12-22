@@ -420,10 +420,11 @@ If Budget does not open again by itself after step 3, open it yourself.
 With the app lock on, you unlock Budget once more.
 
 A fault can also leave that file empty, or take it away. A second file
-often holds your latest changes. If that one is still on the phone,
-Budget shows "The file with your budget is empty or gone", and the steps
-are the same. Budget deletes nothing. But it cannot open the second file
-alone. If that one is gone too, Budget cannot tell this from its first
+holds the changes since Budget last started. If that one is still on the
+phone, Budget shows "The file with your budget is empty or gone", and
+the steps are the same. Budget deletes nothing. But it cannot open the
+second file alone. If that one is empty or gone too, for example because
+you changed nothing since then, Budget cannot tell this from its first
 start, and starts empty.
 
 ## TalkBack
