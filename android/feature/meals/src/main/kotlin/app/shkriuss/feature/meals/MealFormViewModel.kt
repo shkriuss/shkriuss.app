@@ -12,11 +12,11 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -24,8 +24,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
@@ -225,21 +226,23 @@ class MealFormViewModel(
     /** Asks for the states of the photos again, as after a screen of `core/security`. */
     private val checkAgain = MutableStateFlow(0)
 
-    /** True while the last read of the open meal failed: the form says so, and the next write of a meal reads again. */
+    /** True while the last read of the open meal failed: the form says so until a read works. */
     private val mealUnread = MutableStateFlow(false)
 
     /**
      * The stored photos of the open meal, in photo order, read again after
-     * each write; null while they cannot be read. A read that fails ends
-     * nothing: the next write of a photo reads again.
+     * each write; null while they cannot be read, until a read works. Each
+     * read is one for the whole form: with one of its own, the [states]
+     * could miss a failure that the photos did not, and a photo would wait
+     * for its state with no word of why.
      */
     private val stored: Flow<List<Photo>?> = form.map { it?.mealId }.distinctUntilChanged().flatMapLatest { id ->
         if (id == null) {
             flowOf(emptyList())
         } else {
-            repository.photosOf(id).map { it.getOrNull() }.catch { if (it is SQLException) emit(null) else throw it }
+            repository.photosOf(id).map { it.getOrNull() }
         }
-    }
+    }.shareIn(viewModelScope + work, SharingStarted.Eagerly, replay = 1)
 
     private val shownPhotos: Flow<List<FormPhoto>?> = combine(stored, form) { photos, open ->
         if (photos == null) return@combine null
@@ -251,9 +254,8 @@ class MealFormViewModel(
     /**
      * The state of each shown photo, read only while the keys may be used,
      * and again each time they may, and after each stream that sync or a
-     * restore moved in. Null if the database could not be read for it: the
-     * form says so, and the next read, such as after [checkPhotosAgain],
-     * can put it right.
+     * restore moved in. Null while the database cannot be read for it: the
+     * form says so, and it is tried again every [READ_AGAIN_MILLIS].
      */
     private val states: Flow<Map<String, PhotoState>?> =
         combine(
@@ -263,11 +265,16 @@ class MealFormViewModel(
             reader.streamsMovedIn,
         ) { photos, usable, _, _ ->
             photos.takeIf { usable }
-        }.mapLatest { photos ->
-            try {
-                photos?.let { readStates(it) }.orEmpty()
-            } catch (_: SQLException) {
-                null
+        }.transformLatest { photos ->
+            while (true) {
+                val read = try {
+                    photos?.let { readStates(it) }.orEmpty()
+                } catch (_: SQLException) {
+                    null
+                }
+                emit(read)
+                if (read != null) break
+                delay(READ_AGAIN_MILLIS)
             }
         }
 
@@ -297,13 +304,13 @@ class MealFormViewModel(
 
     init {
         restore()
-        // A meal deleted anywhere closes a form open on it. A read that fails closes nothing: [state] shows it, and the
-        // next write of a meal reads again.
+        // A meal deleted anywhere closes a form open on it. A read that fails closes nothing: [state] shows it until a
+        // read works.
         viewModelScope.launch(work) {
             form.map { it?.mealId }.distinctUntilChanged().collectLatest { id ->
                 mealUnread.value = false
                 if (id != null) {
-                    repository.meal(id).catch { if (it is SQLException) emit(Result.failure(it)) else throw it }.collect { read ->
+                    repository.meal(id).collect { read ->
                         mealUnread.value = read.isFailure
                         if (read.isSuccess && read.getOrNull() == null) closeIfOpenOn(id)
                     }
@@ -922,10 +929,10 @@ class MealFormViewModel(
         }
         saved[MEAL_ID] = open.mealId
         saved[KIND] = open.kind.code
-        saved[NAME] = open.name
+        saved[NAME] = kept(open.name)
         saved[DAY] = open.day.toEpochDay()
         saved[MINUTE] = open.minuteOfDay
-        saved[NOTE] = open.note
+        saved[NOTE] = kept(open.note)
         saved[START_KIND] = open.start.kind.code
         saved[START_NAME] = open.start.name
         saved[START_DAY] = open.start.dayTime.day.toEpochDay()
@@ -935,6 +942,23 @@ class MealFormViewModel(
         saved[LOST] = open.photosLost || open.newPhotos.isNotEmpty() || flag.making || flag.cameraOpen
         // The picker's answer still comes after a stop (docs/architecture/security-screens.md, "Pickers and the share sheet").
         saved[CHOOSING] = flag.choosing
+    }
+
+    /**
+     * What [saved] keeps of [typed]. Android stops an app whose saved
+     * state is too large, so a very long pasted text must not go there
+     * whole. A text longer than [MealLimits.MOST_KEPT_TYPED] first loses
+     * the spaces and line breaks at either end, which **Save** does not
+     * store either. If it is still longer, its first so many characters
+     * stay, never half of one that takes two. So only a text that **Save**
+     * refuses is cut.
+     */
+    private fun kept(typed: String): String {
+        val most = MealLimits.MOST_KEPT_TYPED
+        if (typed.length <= most) return typed
+        val text = typed.trim()
+        if (text.length <= most) return text
+        return text.take(if (text[most - 1].isHighSurrogate()) most - 1 else most)
     }
 
     /**

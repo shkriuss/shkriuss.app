@@ -1,11 +1,13 @@
 package app.shkriuss.meals
 
+import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
+import android.os.Bundle
 import android.provider.MediaStore
 import android.view.ViewGroup
 import androidx.compose.ui.semantics.SemanticsActions
@@ -53,6 +55,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -257,6 +260,30 @@ class MealsScreensTest {
         compose.waitFor(readsAs(words(R.string.meals_photo_of, "1", "1")))
         assertThrows("The camera returned: the provider opens the file no more", FileNotFoundException::class.java) {
             resolver().openOutputStream(capture, "w")
+        }
+    }
+
+    /** Android stops Meals in the background while the form is open, and brings it back later with its saved state alone. */
+    @Test
+    fun aFormThatComesBackAfterAStopSaysThatItsNewPhotosWereNotKept() {
+        val state = Bundle()
+        Robolectric.buildActivity(MealsActivity::class.java).setup().use { first ->
+            compose.tap(R.string.meals_add_meal)
+            compose.waitForText(words(R.string.meals_new_meal))
+            compose.onNode(field(words(R.string.meals_what_you_ate))).performTextInput("Khachapuri")
+            compose.tap(R.string.meals_choose_photos)
+            val opened = shadowOf(first.get()).nextStartedActivityForResult
+            shadowOf(first.get()).receiveResult(opened.intent, Activity.RESULT_OK, pickedAnswer(document("plate.jpg", plate(Color.RED))))
+            compose.waitFor(readsAs(words(R.string.meals_photo_of, "1", "1")))
+            assertNoText(words(R.string.meals_photos_lost))
+            compose.waitForTheWork()
+            first.saveInstanceState(state)
+        }
+
+        Robolectric.buildActivity(MealsActivity::class.java).setup(state).use {
+            compose.waitForText(words(R.string.meals_photos_lost))
+            compose.onNode(field(words(R.string.meals_what_you_ate))).assert(hasText("Khachapuri"))
+            compose.onAllNodes(readsAs(words(R.string.meals_photo_of, "1", "1"))).assertCountEquals(0)
         }
     }
 

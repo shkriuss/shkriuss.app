@@ -81,7 +81,7 @@ sealed interface Made {
  * transparent parts become white, and of an animation the first frame is
  * kept. Then `Bitmap.compress` writes a JPEG at quality 85 into memory.
  * Nothing of the original but its pixels is kept: no place, time, camera,
- * comment or thumbnail (docs/apps/meals/spec.md, "Making the stored
+ * comment, thumbnail or gain map (docs/apps/meals/spec.md, "Making the stored
  * photo"). The decoded image is dropped once the JPEG is written.
  */
 object PhotoMaker {
@@ -140,6 +140,9 @@ object PhotoMaker {
     /** The JPEG of [image], on white where it is transparent, or null if Android wrote none. */
     private fun jpegOf(image: Bitmap): ByteArray? {
         val opaque = if (image.hasAlpha()) onWhite(image) else image
+        // An "Ultra HDR" photo holds a gain map: a second, smaller image of the same scene. Android reads it with the
+        // photo and would write it into the JPEG, with its own metadata. It can still show what an editor covered.
+        opaque.gainmap = null
         try {
             val output = ByteArrayOutputStream()
             return if (opaque.compress(Bitmap.CompressFormat.JPEG, MealLimits.JPEG_QUALITY, output)) output.toByteArray() else null

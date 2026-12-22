@@ -22,14 +22,25 @@ import java.nio.file.StandardCopyOption
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/** The pause between a read for a screen that failed and the next try. */
+internal const val READ_AGAIN_MILLIS = 2_000L
 
 /**
  * What **Undo** acts on: the meal of one "Meal deleted" snackbar and its
@@ -176,18 +187,52 @@ class MealsRepository(
      */
     val streams: Mutex = Mutex()
 
-    /** Each write of one of the two tables. */
-    private fun changes(): Flow<Set<String>> = database.invalidationTracker.createFlow(MealEntity.TABLE, PhotoEntity.TABLE)
+    /**
+     * The failure of Room to start to watch a table, once it happened. Room
+     * does not repeat that start: it takes the table for watched from then
+     * on, and no write shows on a screen until Android stops Meals.
+     */
+    private val cannotWatch = MutableStateFlow<SQLException?>(null)
+
+    /**
+     * What [read] answers, at once and again after each write of one of
+     * [tables]. A read that fails with an [SQLException] gives its failure,
+     * and it all starts again every [READ_AGAIN_MILLIS] until a read works,
+     * so "Could not open your meals." goes by itself.
+     *
+     * One read, whose answer is not used, comes before Room starts to watch
+     * the tables: a database that cannot be read does not get that far. If
+     * that start fails all the same, every screen gives its failure from
+     * then on ([cannotWatch]), also one that opens later: any read would
+     * show the records of now as current, and miss every later write.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> reads(vararg tables: String, read: suspend () -> T): Flow<Result<T>> = cannotWatch.flatMapLatest { failure ->
+        if (failure != null) return@flatMapLatest flowOf(Result.failure(failure))
+        flow {
+            read()
+            emitAll(
+                database.invalidationTracker.createFlow(*tables)
+                    .catch { failed -> if (failed is SQLException) cannotWatch.value = failed else throw failed }
+                    .map { Result.success(read()) },
+            )
+        }.retryWhen { failed, _ ->
+            if (failed !is SQLException) return@retryWhen false
+            emit(Result.failure(failed))
+            delay(READ_AGAIN_MILLIS)
+            true
+        }
+    }
 
     /**
      * The shown meals of [day], in the order of the day, each with its
      * shown photos in photo order, read again after each write of a meal
      * or a photo, in one read transaction: a Save, a restore or what sync
-     * brings is seen whole.
+     * brings is seen whole. A read that fails gives its failure ([reads]).
      */
-    fun day(day: LocalDate): Flow<List<MealRow>> {
+    fun day(day: LocalDate): Flow<Result<List<MealRow>>> {
         val stored = MealDays.of(day)
-        return changes().map {
+        return reads(MealEntity.TABLE, PhotoEntity.TABLE) {
             database.withReadTransaction {
                 val byMeal = photos.shownOn(stored).map(::photoOf).groupBy { it.mealId }
                 meals.shownOn(stored).map(::mealOf).sortedWith(MealOrder.MEALS).map { meal ->
@@ -197,8 +242,12 @@ class MealsRepository(
         }
     }
 
-    /** The rows of History: each day with a shown meal, newest first, read again after each write of a meal or a photo. */
-    fun history(): Flow<List<DaySummary>> = changes().map {
+    /**
+     * The rows of History: each day with a shown meal, newest first, read
+     * again after each write of a meal or a photo. A read that fails gives
+     * its failure ([reads]).
+     */
+    fun history(): Flow<Result<List<DaySummary>>> = reads(MealEntity.TABLE, PhotoEntity.TABLE) {
         database.withReadTransaction {
             val photoCounts = photos.shownCountsByDay().associate { it.day to it.count }
             meals.shownCountsByDay()
@@ -213,28 +262,23 @@ class MealsRepository(
     /**
      * The meal [id], read again after each write of a meal. Null while it
      * is deleted or not stored: a form open on it closes. A read that
-     * fails gives its failure, and the flow goes on: the next write reads
-     * again.
+     * fails gives its failure ([reads]).
      */
-    fun meal(id: String): Flow<Result<Meal?>> = database.invalidationTracker.createFlow(MealEntity.TABLE).map { reading { findMeal(id) } }
+    fun meal(id: String): Flow<Result<Meal?>> = reads(MealEntity.TABLE) { findMeal(id) }
 
     /**
      * The shown photos of the meal [id], in photo order, read again after
-     * each write of a photo. A read that fails gives its failure, and the
-     * flow goes on: the next write reads again.
+     * each write of a photo. A read that fails gives its failure ([reads]).
      */
     fun photosOf(id: String): Flow<Result<List<Photo>>> =
-        database.invalidationTracker.createFlow(PhotoEntity.TABLE).map { reading { photos.shownRowsOf(id).map(::photoOf).sortedWith(MealOrder.PHOTOS) } }
+        reads(PhotoEntity.TABLE) { photos.shownRowsOf(id).map(::photoOf).sortedWith(MealOrder.PHOTOS) }
 
-    /** The answer of [read], or the [SQLException] it threw, so that a flow of reads outlives one that fails. */
-    private suspend fun <T> reading(read: suspend () -> T): Result<T> = try {
-        Result.success(read())
-    } catch (failed: SQLException) {
-        Result.failure(failed)
-    }
-
-    /** How many photos are shown, and their bytes, read again after each write of a meal or a photo: the line of Settings. */
-    fun totals(): Flow<PhotoTotals> = changes().map { photos.shownTotals() }
+    /**
+     * How many photos are shown, and their bytes, read again after each
+     * write of a meal or a photo: the line of Settings. A read that fails
+     * gives its failure ([reads]).
+     */
+    fun totals(): Flow<Result<PhotoTotals>> = reads(MealEntity.TABLE, PhotoEntity.TABLE) { photos.shownTotals() }
 
     /** The meal [id], or null if it is not stored or is deleted. */
     suspend fun findMeal(id: String): Meal? = meals.find(id)?.takeUnless { it.record.isDeleted }?.let(::mealOf)

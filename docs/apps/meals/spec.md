@@ -429,7 +429,7 @@ that no record names, and the next start removes it.
 
 | Action | Writes, in order | If Meals stops in between |
 |---|---|---|
-| Add a photo | The capture file (camera only); the part; the rename | Not added. The next start removes what is left. A form that Android brings back has its fields, no new photo, and says: "Meals was stopped, so the new photos were not kept. Add them again." |
+| Add a photo | The capture file (camera only); the part; the rename | Not added. The next start removes what is left. A form that Android brings back has its fields, of a name or note over 10,000 characters only the start, no new photo, and says: "Meals was stopped, so the new photos were not kept. Add them again." |
 | Save | One transaction; then the wipe of removed photos, their streams, the checkpoint | After the transaction it is saved. The next start does the rest. |
 | Delete, **Undo** | One transaction | Done. After a delete, **Undo** is gone, and the next start wipes. |
 | The wipe | One transaction; the streams; the checkpoint | The next start removes the streams and checkpoints. |
@@ -714,7 +714,7 @@ Choices this page made without a decision by the owner on that point.
    ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
    question 13).
 2. **Backups made before a wipe** still hold the deleted meals and
-   photos. The user guide will say so, as Notes' does.
+   photos. The user guide says so, as Notes' does.
 3. **Photos lost when Android stops Meals** while the form or the
    camera is open. Keeping them needs a reserved ID that outlives a
    stop, a new `RecordWriter` write.

@@ -224,7 +224,7 @@ class MealsSyncContentTest {
         tablet.take(second)
         assertEquals(phone.records(), tablet.records())
         assertEquals("the record is there, its stream not yet", PhotoState.NOT_ON_PHONE, tablet.meals.stateOf(photo))
-        val day = tablet.repository.day(DEC_16).first().single()
+        val day = tablet.repository.day(DEC_16).first().getOrThrow().single()
         assertEquals("the day shows what came at once", id, day.meal.id)
         assertEquals(listOf(photo.record.id), day.photos.map { it.id })
 
@@ -381,15 +381,15 @@ class MealsSyncContentTest {
 
         assertEquals(emptyList<String>(), listed(phone).first)
         assertEquals(emptyList<String>(), listed(phone).second)
-        assertEquals("Settings and the limit of 2 GB do not count it", PhotoTotals(0, 0), phone.repository.totals().first())
+        assertEquals("Settings and the limit of 2 GB do not count it", PhotoTotals(0, 0), phone.repository.totals().first().getOrThrow())
         assertEquals(0L, phone.repository.shownBytes())
-        assertEquals(emptyList<DaySummary>(), phone.repository.history().first())
+        assertEquals(emptyList<DaySummary>(), phone.repository.history().first().getOrThrow())
 
         phone.takeOne(checkNotNull(tablet.meal(id)))
         assertEquals(listOf(id, photo.record.id), listed(phone).first)
         assertEquals(listOf(photo.record.id), listed(phone).second)
         assertEquals(listOf(photo.record.id), phone.meals.photosOf(id).map { it.record.id })
-        assertEquals(PhotoTotals(1, photo.size), phone.repository.totals().first())
+        assertEquals(PhotoTotals(1, photo.size), phone.repository.totals().first().getOrThrow())
         assertEquals(photo.size, phone.repository.shownBytes())
         assertEquals(PhotoState.READY, phone.meals.stateOf(photo))
     }

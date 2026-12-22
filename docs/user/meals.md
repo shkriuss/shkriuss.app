@@ -53,8 +53,9 @@ with no meal are left out.
   "Yesterday" or "Thu, 12 Nov", with its year when it is not this year,
   and under it "3 meals · 2 photos".
 - Tap a row to open the day. On a phone it opens in place of History,
-  and **Back** goes back. On a tablet it opens beside History. With
-  none open, that side says "Choose a day."
+  and **Back** goes back. On a wide screen, such as a tablet held
+  sideways, it opens beside History. With none open, that side says
+  "Choose a day."
 - An open day shows its meals as Today does. **Add a meal** there
   starts a meal on that day at 12:00. On today, it starts at the
   current minute.
@@ -490,6 +491,11 @@ Other:
     them: "No backup was made" when Meals cannot use its keys, and the
     answer "No keys" of a restore. Their words were not checked at a
     large font size.
+23. A message that shows while a meal's form is open, such as "Meals
+    cannot read this photo.", covers the bottom of the form, with
+    **Save** and **Cancel**. Wait a few seconds until it goes.
+24. If "Could not open your meals." stays for more than a few seconds,
+    swipe Meals away in the list of recent apps, and open it again.
 
 Not in this version:
 

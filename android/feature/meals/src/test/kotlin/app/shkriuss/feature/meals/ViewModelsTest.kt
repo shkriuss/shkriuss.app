@@ -135,7 +135,7 @@ class ViewModelsTest {
 
     private fun findMeal(id: String): Meal? = runBlocking { repository.findMeal(id) }
 
-    private fun shownMeals(day: LocalDate = DEC_16): List<Meal> = runBlocking { repository.day(day).first() }.map { it.meal }
+    private fun shownMeals(day: LocalDate = DEC_16): List<Meal> = runBlocking { repository.day(day).first() }.getOrThrow().map { it.meal }
 
     /** Moves the clock to [time] and lets the clock of the screens read it, as at a whole minute. */
     private fun clockTo(time: LocalDateTime) {
@@ -211,10 +211,22 @@ class ViewModelsTest {
     }
 
     @Test
-    fun aDayThatCannotBeReadSaysSo() {
-        phone.database.refuseReadsOf("photo")
+    fun aDayThatCannotBeReadSaysSoUntilALaterReadWorks() {
+        phone.database.refuseReadsOfShown("photo")
+        val model = dayModel()
+        val earlier = dayModel(DEC_16.minusDays(1))
 
-        assertTrue(dayModel().state.await { it.loaded }.failed)
+        val failed = model.state.await { it.loaded }
+        assertTrue(failed.failed)
+        assertTrue("Its title stays \"Today\"", failed.isToday)
+        assertTrue(earlier.state.await { it.loaded }.failed)
+        assertFalse(earlier.state.value.isToday)
+
+        phone.database.acceptReadsOfShown("photo")
+        phone.meal("Soup")
+
+        assertEquals("Soup", model.state.await { !it.failed }.rows.single().meal.name)
+        assertEquals(emptyList<MealRow>(), earlier.state.await { !it.failed }.rows)
     }
 
     // History.
@@ -254,12 +266,17 @@ class ViewModelsTest {
     }
 
     @Test
-    fun historyThatCannotBeReadSaysSoAndShowsNoImage() {
+    fun historyThatCannotBeReadSaysSoAndShowsNoImageUntilALaterReadWorks() {
+        phone.database.refuseReadsOfShown("photo")
         val model = history()
-        phone.database.refuseReadsOf("photo")
 
-        assertTrue(history().state.await { it.loaded }.failed)
+        assertTrue(model.state.await { it.loaded }.failed)
         assertNull(runBlocking { model.firstPhotoOn(DEC_16) })
+
+        phone.database.acceptReadsOfShown("photo")
+        phone.meal("Soup")
+
+        assertEquals(listOf(DaySummary(DEC_16, 1, 0)), model.state.await { !it.failed }.days)
     }
 
     // Settings.
@@ -277,10 +294,84 @@ class ViewModelsTest {
     }
 
     @Test
-    fun settingsThatCannotReadSaysSo() {
-        phone.database.refuseReadsOf("photo")
+    fun settingsThatCannotReadSaysSoUntilALaterReadWorks() {
+        phone.database.refuseReadsOfShown("photo")
+        val model = SettingsViewModel(repository, work)
 
-        assertEquals(PhotosLine.Failed, SettingsViewModel(repository, work).photos.await { it != PhotosLine.Loading })
+        assertEquals(PhotosLine.Failed, model.photos.await { it != PhotosLine.Loading })
+
+        phone.database.acceptReadsOfShown("photo")
+        phone.meal("Soup")
+
+        assertEquals(PhotosLine.Counted(PhotoTotals(0, 0)), model.photos.await { it != PhotosLine.Failed })
+    }
+
+    /**
+     * Room cannot even watch a table that is away, as when the database
+     * does not open. The screens and the form try again by themselves, with
+     * no write in between, and then follow the writes again.
+     */
+    @Test
+    fun aDatabaseThatCannotEvenBeWatchedSaysSoEverywhereUntilItCan() {
+        val photo = phone.newPhoto()
+        val soup = phone.meal("Soup", photos = listOf(photo))
+        phone.database.refuseReadsOf("photo")
+        val day = dayModel()
+        val history = history()
+        val settings = SettingsViewModel(repository, work)
+        val form = openEdit(soup)
+
+        val failed = day.state.await { it.loaded }
+        assertTrue(failed.failed)
+        assertTrue(failed.isToday)
+        assertTrue(history.state.await { it.loaded }.failed)
+        assertEquals(PhotosLine.Failed, settings.photos.await { it != PhotosLine.Loading })
+        form.state.await { it.failed }
+
+        phone.database.acceptReadsOf("photo")
+
+        assertEquals(listOf(photo.id), day.state.await { !it.failed }.rows.single().photos.map { it.id })
+        assertEquals(listOf(DaySummary(DEC_16, 1, 1)), history.state.await { !it.failed }.days)
+        assertEquals(PhotosLine.Counted(PhotoTotals(1, photo.size)), settings.photos.await { it != PhotosLine.Failed })
+        assertEquals(listOf(photo.id), form.state.await { !it.failed }.photos.map { it.id })
+
+        phone.meal("Tea", photos = listOf(phone.newPhoto(600)))
+        day.state.await { it.rows.size == 2 }
+        history.state.await { it.days == listOf(DaySummary(DEC_16, 2, 2)) }
+        settings.photos.await { it == PhotosLine.Counted(PhotoTotals(2, photo.size + 600)) }
+        runBlocking { repository.deleteMeal(soup) }
+        form.state.await { it.form == null }
+    }
+
+    /**
+     * Room does not start to watch a table a second time, so a screen that
+     * read again would show the meals of now and miss each later change.
+     * Room fails for one of the screens only: the others must say so too,
+     * also one that opens later.
+     */
+    @Test
+    fun aDatabaseThatCanBeReadButNotWatchedKeepsItsWordsEverywhereInsteadOfOldMeals() {
+        val soup = phone.meal("Soup")
+        phone.database.keepRoomFromWatching()
+        val day = dayModel()
+        val history = history()
+        val settings = SettingsViewModel(repository, work)
+        val form = openEdit(soup)
+        day.state.await { it.failed }
+        history.state.await { it.failed }
+        settings.photos.await { it == PhotosLine.Failed }
+        form.state.await { it.failed }
+
+        phone.database.letRoomWatch()
+        phone.meal("Tea")
+        val later = dayModel()
+        later.state.await { it.failed }
+
+        // Longer than the pause after which a read that failed is tried again.
+        stays(3_000) {
+            day.state.value.failed && history.state.value.failed && settings.photos.value == PhotosLine.Failed &&
+                form.state.value.failed && later.state.value.failed
+        }
     }
 
     // The meal form.
@@ -917,6 +1008,7 @@ class ViewModelsTest {
     fun aMealThatCannotBeReadSaysSoAndADeleteOnceItCanStillClosesTheForm() {
         val soup = phone.meal("Soup")
         val model = openEdit(soup)
+        phone.database.awaitWatched("meal")
         // The next read of the meal fails: its table is away when a write of it is seen.
         runBlocking {
             phone.database.useWriterConnection {
@@ -928,27 +1020,51 @@ class ViewModelsTest {
 
         assertEquals("Soup", model.state.await { it.failed }.form?.name)
 
-        runBlocking { phone.database.useWriterConnection { it.executeSQL("ALTER TABLE meal_away RENAME TO meal") } }
+        phone.database.acceptReadsOf("meal")
         runBlocking { repository.deleteMeal(soup) }
         model.state.await { it.form == null }
     }
 
+    /** Two reads of the same photos could differ: one fails, the other works, and a photo waits for its state with no word of why. */
     @Test
-    fun aPhotoStateThatCannotBeReadSaysSoAndALaterReadPutsItRight() {
-        val id = phone.meal("Soup", photos = listOf(phone.newPhoto()))
+    fun anOpenFormReadsItsPhotosOnceAfterEachWrite() {
+        val reads = CountedReads("FROM photo WHERE deletedAt IS NULL AND mealId = ")
+        Phone(temporary.newFolder(), memoryDatabase(reads)).use { counted ->
+            val id = counted.meal("Soup", photos = listOf(counted.newPhoto()))
+            val model = MealFormViewModel(counted.repository, adds, reader, snackbars, today, SavedStateHandle(), scope, work, canStart, camera) {}
+            model.openEdit(checkNotNull(runBlocking { counted.repository.findMeal(id) }))
+            model.state.await { it.photos.size == 1 }
+            // One read before Room starts to watch the photos, and one after.
+            stays { reads.count == 2 }
+
+            runBlocking { counted.database.useWriterConnection { it.executeSQL("UPDATE photo SET size = size + 1") } }
+            counted.database.invalidationTracker.refreshAsync()
+
+            eventually { reads.count > 2 }
+            stays { reads.count == 3 }
+        }
+    }
+
+    @Test
+    fun aPhotoStateThatCannotBeReadSaysSoUntilItCanAndIsReadAgainWhenAsked() {
+        val photo = phone.newPhoto()
+        val id = phone.meal("Soup", photos = listOf(photo))
         canStart.value = false
         val model = openEdit(id)
         model.state.await { it.photos.size == 1 }
         // Only the read of the photo's key fails: the list of photos was read before.
-        runBlocking { phone.database.useWriterConnection { it.executeSQL("ALTER TABLE photo RENAME TO photo_away") } }
+        phone.database.refuseReadsOf("photo")
 
         canStart.value = true
 
         assertNull(model.state.await { it.failed }.photos.single().state)
-        runBlocking { phone.database.useWriterConnection { it.executeSQL("ALTER TABLE photo_away RENAME TO photo") } }
-        model.checkPhotosAgain()
+        phone.database.acceptReadsOf("photo")
         val read = model.state.await { !it.failed && it.photos.single().state != null }.photos.single().state
         assertTrue("A stand-in key opens nothing", read != PhotoState.READY)
+
+        assertTrue(repository.store.stream(photo.id).delete())
+        model.checkPhotosAgain()
+        model.state.await { it.photos.single().state == PhotoState.NOT_ON_PHONE }
     }
 
     @Test
@@ -1048,6 +1164,41 @@ class ViewModelsTest {
         // Android keeps the saved state while Meals waits in the background, and the wipe of a deleted meal cannot reach it.
         assertEquals(setOf("meal_form_open"), saved.keys())
         assertNull(form(saved).state.value.form)
+    }
+
+    @Test
+    fun aVeryLongPastedTextGoesOnlyInPartIntoTheSavedStateAndTheFormKeepsItWhole() {
+        // Android stops an app whose saved state is too large. The last character that would fit takes two Chars.
+        val pasted = "a".repeat(MealLimits.MOST_KEPT_TYPED - 1) + "\uD83E\uDD5A".repeat(200_000)
+        val saved = SavedStateHandle()
+        val model = form(saved)
+        model.openNew(null)
+        model.state.await { it.form != null }
+
+        model.onNameChange(pasted)
+        model.onNoteChange("b".repeat(300_000))
+        shadowOf(Looper.getMainLooper()).idle()
+
+        assertEquals("Never half a character", "a".repeat(MealLimits.MOST_KEPT_TYPED - 1), saved.get<String>("meal_form_name"))
+        assertEquals("b".repeat(MealLimits.MOST_KEPT_TYPED), saved.get<String>("meal_form_note"))
+        assertEquals(pasted, model.state.value.form!!.name)
+        assertEquals(300_000, model.state.value.form!!.note.length)
+    }
+
+    @Test
+    fun aTextThatSaveAcceptsComesBackWholeAlsoAfterAVeryLongStartOfLineBreaks() {
+        val saved = SavedStateHandle()
+        val model = form(saved)
+        model.openNew(null)
+        model.state.await { it.form != null }
+
+        model.onNameChange(" ".repeat(MealLimits.MOST_KEPT_TYPED) + "Soup")
+        model.onNoteChange("\n".repeat(MealLimits.MOST_KEPT_TYPED) + "Hot\n")
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val back = form(saved).state.await { it.form != null }.form!!
+        assertEquals("Soup", back.name)
+        assertEquals("Hot", back.note)
     }
 
     @Test

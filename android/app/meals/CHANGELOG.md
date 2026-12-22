@@ -20,6 +20,9 @@ Not released yet.
   why under it. A change asks "Discard your changes?" before the form
   closes without **Cancel**. A save that fails keeps the form, with what
   was typed and its photos.
+- If the database cannot be read, the screen says "Could not open your
+  meals." It tries again every two seconds until it can. If the message
+  stays, close Meals and open it again.
 - **Take a photo** starts the camera app, which writes the photo into
   one private file through Meals' own camera provider. **Choose
   photos** opens Android's photo picker. While a photo is being made,
@@ -49,7 +52,8 @@ Not released yet.
   own key.
 - A photo is stored shrunk, as a JPEG at most 2,048 pixels on its long
   side, with nothing of the original but its pixels: no place, time or
-  camera details. An image of more than 200 million pixels is refused
+  camera details, and not the second image, the gain map, that an
+  "Ultra HDR" photo holds. An image of more than 200 million pixels is refused
   before it is read. At most 2 GB of photos in all.
 - The rules of the specification work as plain code, with tests: the
   limits of every value; Today, which moves at midnight; History with

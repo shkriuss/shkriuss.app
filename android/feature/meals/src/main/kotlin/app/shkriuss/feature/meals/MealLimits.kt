@@ -15,6 +15,9 @@ object MealLimits {
     /** The longest note, in code points. */
     const val MOST_NOTE: Int = 500
 
+    /** How much of a typed name, and of a typed note, outlives a stop of Meals, in `Char`s: far more than **Save** takes. */
+    const val MOST_KEPT_TYPED: Int = 10_000
+
     /** No photo is added to a meal that holds this many. A restore or sync can bring more. */
     const val MOST_PHOTOS_PER_MEAL: Int = 4
 

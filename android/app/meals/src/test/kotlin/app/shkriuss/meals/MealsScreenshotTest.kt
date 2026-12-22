@@ -169,6 +169,34 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("Day", config, LIST.takeIf { config.device == ScreenshotConfig.Device.Phone })
     }
 
+    /** An open day whose last meal went while it was open: "No meals on this day." */
+    @Test
+    fun aDayOfHistoryWithNoMeals() {
+        val soup = seed { newMeal("Soup", day = TODAY.minusDays(1)) }
+        start()
+        openHistory()
+        compose.tap(readsAs("Yesterday, 1 meal"))
+        compose.waitFor(rowMatcher("Soup, "))
+        seed { deleteMeal(soup) }
+        compose.waitForText(words(R.string.meals_no_meals_on_day))
+        compose.waitForTheWork()
+        compose.captureWholeScreen("DayEmpty", config)
+    }
+
+    /** What an open day says when the database cannot be read: its title stays its date. */
+    @Test
+    fun aDayOfHistoryWhenTheDatabaseCannotBeRead() {
+        seed { newMeal("Soup", day = TODAY.minusDays(1)) }
+        start()
+        openHistory()
+        compose.tap(readsAs("Yesterday, 1 meal"))
+        compose.waitFor(rowMatcher("Soup, "))
+        refuseReadsOf(MealEntity.TABLE)
+        compose.waitForText(words(R.string.meals_could_not_open))
+        compose.waitForTheWork()
+        compose.captureWholeScreen("DayCouldNotOpen", config)
+    }
+
     // The meal form.
 
     /** A new meal from Today: Lunch at 13:05 today, with no photo yet. */
