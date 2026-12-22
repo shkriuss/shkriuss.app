@@ -16,8 +16,10 @@ import kotlinx.coroutines.plus
 
 /** What Past shows (docs/apps/reminders/spec.md, "Past"). */
 data class PastScreen(
-    /** False until the first read of the database is in. */
+    /** False until the database was read, and while it cannot be. */
     val loaded: Boolean,
+    /** True while the database cannot be read: "Could not open your reminders." It is read again until that works. A question and a snackbar stay. */
+    val failed: Boolean = false,
     /** Today, so that a row can leave out the year of this year. */
     val today: LocalDate,
     /** The past reminders, newest first. */
@@ -93,11 +95,13 @@ class PastViewModel(
         now.reading,
         question,
         snackbar,
-    ) { reminders, entries, reading, openQuestion, shownSnackbar ->
+    ) { read, entries, reading, openQuestion, shownSnackbar ->
+        val reminders = read.getOrNull()
         PastScreen(
-            loaded = true,
+            loaded = reminders != null,
+            failed = reminders == null,
             today = reading.today,
-            rows = ReminderLists.of(reminders, entries, reading).past,
+            rows = reminders?.let { ReminderLists.of(it, entries, reading).past }.orEmpty(),
             question = openQuestion,
             snackbar = shownSnackbar,
         )

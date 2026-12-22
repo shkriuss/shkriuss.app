@@ -7,6 +7,19 @@ get reminders during the hours you choose. Its specification is
 
 ## Unreleased
 
+- When Water cannot read its database, Today, History, an open day and
+  Settings now say "Could not open your drinks." They try again every
+  two seconds, and show what they hold as soon as Water can. In
+  Settings, Backup, Security and About stay in reach meanwhile. Sync can
+  be missing there until you come back to Water. Before, Water closed.
+- When Water cannot save, for example because the phone's storage is
+  full, it now says so, and nothing changes. After **Save** in **Add a
+  drink** or **Edit drink**, the sheet comes back with what you typed
+  and says "Could not save the drink. Try again." After a quick amount,
+  **Delete** or **Undo**, a message says "Could not change your drinks.
+  Try again." After a change in Settings, a message says "Could not save
+  the setting. Try again.", and the old value stays. Before, Water
+  closed.
 - While Water cannot read whether the app lock is on, and the phone has
   a screen lock, the row **App lock** in Settings now says "Needs
   repair", as the app lock screen does. Before, it said "Off", while

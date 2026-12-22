@@ -3,6 +3,7 @@ package app.shkriuss.feature.water
 import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.shkriuss.core.data.readEach
 import app.shkriuss.core.notify.NotifyState
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -11,7 +12,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.plus
 
@@ -41,7 +44,7 @@ sealed interface ReminderLine {
 
 /** What the reminder line shows, and whether the question for notifications is open. */
 data class RemindersScreen(
-    /** The line, or null while reminders are off. */
+    /** The line, or null while reminders are off, and while the database cannot be read: the screen then says so. */
     val line: ReminderLine? = null,
     /** True while the dialog before Android's question shows: **Continue** and **Not now**. */
     val asking: Boolean = false,
@@ -78,7 +81,10 @@ class RemindersViewModel(
         // A new date reads the line again, as Today moves to the new day.
         combine(permission, refreshes, today.date) { state, _, _ -> state },
     ) { settings, _, _, _, state -> settings to state }
-        .mapLatest { (settings, state) -> if (settings.remindersOn) lineOf(state) else null }
+        .flatMapLatest { (settings, state) ->
+            // The line reads the database too: a read that fails there is tried again, as those of the screens are.
+            flowOf(settings.getOrNull()).readEach { read -> if (read?.remindersOn == true) lineOf(state) else null }
+        }.map { it.getOrNull() }
 
     /** What the line shows. */
     val state: StateFlow<RemindersScreen> = combine(line, asking) { shown, open -> RemindersScreen(shown, open) }

@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkFilledButton
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSpacing
@@ -53,9 +54,14 @@ internal fun TodayContent(
     val twoPanes = windowWidth == ShkWindowWidth.Expanded
     ShkScreen(
         topBar = { ShkTopBar(title = stringResource(R.string.water_today)) },
-        scrollable = !twoPanes,
+        // The error fills the screen and scrolls by itself.
+        scrollable = !twoPanes && !screen.failed,
         snackbarHostState = snackbars,
     ) {
+        if (screen.failed) {
+            ShkErrorState(title = stringResource(R.string.water_could_not_open), modifier = Modifier.weight(1f))
+            return@ShkScreen
+        }
         if (!screen.loaded) return@ShkScreen
         if (twoPanes) {
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(ShkSpacing.ExtraLarge)) {

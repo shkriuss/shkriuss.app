@@ -1,11 +1,14 @@
 package app.shkriuss.feature.reminders
 
+import android.database.SQLException
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.isDeleted
+import app.shkriuss.core.data.readEach
+import app.shkriuss.core.data.startedAgain
 import app.shkriuss.feature.reminders.data.ReminderEntity
 import app.shkriuss.feature.reminders.data.RemindersDatabase
 import java.time.LocalDate
@@ -13,8 +16,8 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -112,8 +115,19 @@ class RemindersRepository(
     private val reminders = database.reminders()
     private val writer = RecordWriter(database, reminders, clock, ids)
 
-    /** The reminders that are not deleted, in no order. */
-    fun reminders(): Flow<List<Reminder>> = reminders.observeLive().map { rows -> rows.map(::reminderOf) }
+    /** The failure of Room to start to watch the table, once it happened: Reminders then cannot follow a write until it starts again ([startedAgain]). */
+    private val cannotWatch = MutableStateFlow<SQLException?>(null)
+
+    /**
+     * The reminders that are not deleted, in no order, and again after each
+     * write. A read that fails gives its failure and is tried again until
+     * it works ([readEach]). While the table cannot be read at all, the
+     * reads start again too ([startedAgain]).
+     */
+    fun reminders(): Flow<Result<List<Reminder>>> =
+        database.invalidationTracker.createFlow(ReminderEntity.TABLE)
+            .readEach { live() }
+            .startedAgain(cannotWatch) { reminders.tryTables() }
 
     /** The phone-only entries, by reminder `id`. They change after every write, and when an alarm or a button changes them. */
     val entries: StateFlow<Map<String, ReminderEntry>> = book.entries

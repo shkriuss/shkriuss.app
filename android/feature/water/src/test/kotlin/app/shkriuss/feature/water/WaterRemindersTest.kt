@@ -80,7 +80,7 @@ class WaterRemindersTest {
         reminders.onButton(ButtonPress(WaterReminders.KEY, action, water.millisOf(time), value), water.app.notify.notifications)
     }
 
-    private fun drinksToday(): List<Drink> = runBlocking { repository.drinksOf(THE_DAY).first() }
+    private fun drinksToday(): List<Drink> = runBlocking { repository.drinksOf(THE_DAY).first().getOrThrow() }
 
     // The alarm Water names.
 
@@ -675,7 +675,7 @@ class WaterRemindersTest {
         // Android removed the reminder at midnight. A watch hands the press over later.
         press(WaterReminders.DRANK, at(21, 0), pressedAt = THE_DAY.plusDays(1).atTime(0, 10), value = 150)
 
-        assertEquals(emptyList<Drink>(), runBlocking { repository.drinksOf(THE_DAY.plusDays(1)).first() })
+        assertEquals(emptyList<Drink>(), runBlocking { repository.drinksOf(THE_DAY.plusDays(1)).first().getOrThrow() })
         assertNull(reminders.entries.value.showing)
         assertNull(water.reminder())
     }
@@ -708,7 +708,7 @@ class WaterRemindersTest {
         clock.nowMillis = due.atMillis + 3 * 60_000
         reminders.onButton(ButtonPress(WaterReminders.KEY, WaterReminders.DRANK, due.atMillis, 150), water.app.notify.notifications)
 
-        val drinks = runBlocking { repository.drinksOf(LocalDate.of(1970, 1, 1)).first() }
+        val drinks = runBlocking { repository.drinksOf(LocalDate.of(1970, 1, 1)).first().getOrThrow() }
         assertEquals(listOf(20 * 60 + 3 to 150), drinks.map { it.minuteOfDay to it.amountMl })
         assertNull(water.reminder())
         assertEquals("one hour after the drink", listOf(water.millisOf(LocalDateTime.of(1969, 12, 31, 21, 3))), water.waiting())

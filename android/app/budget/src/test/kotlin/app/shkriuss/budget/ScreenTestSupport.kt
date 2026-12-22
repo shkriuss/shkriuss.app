@@ -195,8 +195,14 @@ fun ComposeTestRule.tap(matcher: SemanticsMatcher) {
 /** A tap as TalkBack makes it. */
 fun SemanticsNodeInteraction.tapAsTalkBack(): SemanticsNodeInteraction = performSemanticsAction(SemanticsActions.OnClick)
 
-/** The item that TalkBack reads as words that start with [start], one item that can be tapped. */
-fun ComposeTestRule.row(start: String): SemanticsNodeInteraction = onNode(rowMatcher(start))
+/**
+ * The item that TalkBack reads as words that start with [start], one item
+ * that can be tapped. It waits for it first.
+ */
+fun ComposeTestRule.row(start: String): SemanticsNodeInteraction {
+    waitFor(rowMatcher(start))
+    return onNode(rowMatcher(start))
+}
 
 /** What [row] finds. */
 fun rowMatcher(start: String): SemanticsMatcher =

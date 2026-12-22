@@ -14,6 +14,8 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.BackupChecker
@@ -51,6 +53,22 @@ fun words(@StringRes id: Int, vararg args: Any): String =
 /** Writes what a test starts with, before the screen starts, as the user would have. */
 fun seed(write: suspend WaterRepository.() -> Unit) = runBlocking { testApp.test.services.repository.write() }
 
+/** From now on the database refuses every write to [table], as on a full disk, until [acceptWritesTo]. */
+fun refuseWritesTo(table: String) = runBlocking {
+    testApp.test.database.useWriterConnection {
+        it.executeSQL("CREATE TRIGGER refuse_insert_$table BEFORE INSERT ON $table BEGIN SELECT RAISE(ABORT, 'refused'); END")
+        it.executeSQL("CREATE TRIGGER refuse_update_$table BEFORE UPDATE ON $table BEGIN SELECT RAISE(ABORT, 'refused'); END")
+    }
+}
+
+/** The database takes writes to [table] again. */
+fun acceptWritesTo(table: String) = runBlocking {
+    testApp.test.database.useWriterConnection {
+        it.executeSQL("DROP TRIGGER refuse_insert_$table")
+        it.executeSQL("DROP TRIGGER refuse_update_$table")
+    }
+}
+
 /** The phone's "Use 24-hour format", as in the spec's examples: "14:05". */
 fun use24HourClock() {
     Settings.System.putString(ApplicationProvider.getApplicationContext<Application>().contentResolver, Settings.System.TIME_12_24, "24")
@@ -59,6 +77,11 @@ fun use24HourClock() {
 /** Waits up to five seconds, for the database, until something matches [matcher]. */
 fun ComposeTestRule.waitFor(matcher: SemanticsMatcher) {
     waitUntil(WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+}
+
+/** Waits until nothing matches [matcher] any more. */
+fun ComposeTestRule.waitForGone(matcher: SemanticsMatcher) {
+    waitUntil(WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
 }
 
 /** A field whose error, which TalkBack announces, is [text]. The text under the field is not read as well. */

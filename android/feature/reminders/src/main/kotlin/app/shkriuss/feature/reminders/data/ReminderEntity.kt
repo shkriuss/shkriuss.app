@@ -9,7 +9,6 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
-import kotlinx.coroutines.flow.Flow
 
 /**
  * One reminder: a title, and when it shows (table `reminder` in
@@ -59,11 +58,11 @@ interface ReminderDao : RecordDao<ReminderEntity> {
     @Query("SELECT * FROM reminder WHERE " + RecordSql.CHANGED_SINCE)
     override suspend fun changedSince(afterChangeNumber: Long, limit: Int): List<ReminderEntity>
 
-    /** The reminders that are not deleted. The screens put them in their order. */
-    @Query("SELECT * FROM reminder WHERE deletedAt IS NULL")
-    fun observeLive(): Flow<List<ReminderEntity>>
+    /** Fails while the table cannot be read. What it gives means nothing. */
+    @Query("SELECT EXISTS(SELECT 1 FROM reminder)")
+    suspend fun tryTables(): Boolean
 
-    /** The reminders that are not deleted, once. */
+    /** The reminders that are not deleted. The screens put them in their order. */
     @Query("SELECT * FROM reminder WHERE deletedAt IS NULL")
     suspend fun live(): List<ReminderEntity>
 

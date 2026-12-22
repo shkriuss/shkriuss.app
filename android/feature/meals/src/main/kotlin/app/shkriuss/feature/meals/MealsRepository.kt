@@ -8,6 +8,8 @@ import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.isDeleted
+import app.shkriuss.core.data.readEach
+import app.shkriuss.core.data.startedAgain
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.MealsDatabase
 import app.shkriuss.feature.meals.data.PhotoEntity
@@ -22,25 +24,16 @@ import java.nio.file.StandardCopyOption
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-
-/** The pause between a read for a screen that failed and the next try. */
-internal const val READ_AGAIN_MILLIS = 2_000L
 
 /**
  * What **Undo** acts on: the meal of one "Meal deleted" snackbar and its
@@ -196,33 +189,19 @@ class MealsRepository(
 
     /**
      * What [read] answers, at once and again after each write of one of
-     * [tables]. A read that fails with an [SQLException] gives its failure,
-     * and it all starts again every [READ_AGAIN_MILLIS] until a read works,
-     * so "Could not open your meals." goes by itself.
+     * [tables]. A read that fails gives its failure and is tried again
+     * until it works ([readEach]), so "Could not open your meals." goes by
+     * itself.
      *
      * One read, whose answer is not used, comes before Room starts to watch
      * the tables: a database that cannot be read does not get that far. If
      * that start fails all the same, every screen gives its failure from
-     * then on ([cannotWatch]), also one that opens later: any read would
-     * show the records of now as current, and miss every later write.
+     * then on ([startedAgain]), also one that opens later.
      */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun <T> reads(vararg tables: String, read: suspend () -> T): Flow<Result<T>> = cannotWatch.flatMapLatest { failure ->
-        if (failure != null) return@flatMapLatest flowOf(Result.failure(failure))
-        flow {
-            read()
-            emitAll(
-                database.invalidationTracker.createFlow(*tables)
-                    .catch { failed -> if (failed is SQLException) cannotWatch.value = failed else throw failed }
-                    .map { Result.success(read()) },
-            )
-        }.retryWhen { failed, _ ->
-            if (failed !is SQLException) return@retryWhen false
-            emit(Result.failure(failed))
-            delay(READ_AGAIN_MILLIS)
-            true
-        }
-    }
+    private fun <T> reads(vararg tables: String, read: suspend () -> T): Flow<Result<T>> =
+        database.invalidationTracker.createFlow(*tables)
+            .readEach { read() }
+            .startedAgain(cannotWatch) { read() }
 
     /**
      * The shown meals of [day], in the order of the day, each with its

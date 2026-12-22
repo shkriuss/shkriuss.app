@@ -3,6 +3,7 @@ package app.shkriuss.feature.tasks
 import android.database.SQLException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.shkriuss.core.data.ignoreReadFailure
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime

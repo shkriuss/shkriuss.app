@@ -131,6 +131,10 @@ From top to bottom, in one column:
 After each new drink a snackbar says "Added 250 ml", with **Undo**. Undo
 marks that drink as deleted.
 
+A quick amount, a delete or an **Undo** that the database refuses, as on
+a full disk, changes nothing: the snackbar says "Could not change your
+drinks. Try again.", with no **Undo**.
+
 The reminder line:
 
 | State | The line says | Button |
@@ -203,6 +207,12 @@ Rules:
    add it on that day first, then delete it. Deleting first can take
    that day out of History, which starts at the first day with a drink.
 4. Save with no change closes the sheet and writes nothing.
+5. A Save that the database refuses, as on a full disk, changes nothing.
+   The sheet opens again with what was typed, and says above its
+   buttons: "Could not save the drink. Try again." The words stay until
+   the next Save. If another sheet or another day opens before you see
+   it, that one stays, and the snackbar says "Could not change your
+   drinks. Try again."
 
 On every width the sheet is a bottom sheet. From 600dp it is no wider
 than the design system's sheet allows.
@@ -241,7 +251,9 @@ One day from History, today included.
    [Add a drink](#add-a-drink-and-edit-a-drink) for that day.
 4. The drinks of that day, newest first, as on Today. A tap edits a
    drink. With no drinks: "No drinks on this day."
-5. The same snackbars as Today after a new drink or a delete.
+5. The same snackbars as Today after a new drink, a delete, or a change
+   that the database refuses. When you open another day, the snackbar
+   goes. A refusal stays: you may have left the day before it came.
 
 The goal shown is the goal that day had
 ([The goal of a day](#the-goal-of-a-day)). A change of the goal never
@@ -250,6 +262,25 @@ changes how a past day looks.
 An open Day keeps showing the day that was opened. After midnight it is
 no longer today: its title is the full date, and the header of its list
 is "Drinks", not "Drinks today".
+
+### When the database cannot be read
+
+1. Today, History and an open [Day](#day) show `ShkErrorState`, "Could
+   not open your drinks.", in place of what they hold. The top bar
+   stays. A sheet that is open stays, with what you typed, and so does a
+   snackbar with its **Undo**. A **Save** or an **Undo** that fails
+   meanwhile says so, as on a full disk
+   ([Today](#today), [Add a drink](#add-a-drink-and-edit-a-drink)).
+2. [Settings](#settings-screen) shows the same in place of Drinking and
+   Reminders. Backup, Security and About stay. Sync stays too, if Water
+   could read its `sync_` tables once since it started. Otherwise Sync is
+   missing until Water comes to the front again and can read them
+   ([The line](#the-line)).
+3. Water reads again every two seconds. Once a read works, each screen
+   shows what it holds, with no tap, and follows each change again.
+4. If Room fails at the moment it starts to watch the tables for
+   changes, each screen keeps the message until Water starts again. It
+   would show old data as current otherwise.
 
 ### Settings screen
 
@@ -363,6 +394,11 @@ The dialogs (owner's decisions):
    keeps its old time. The time can be changed, or the picker cancelled.
 6. A number field shows its unit after the number, "ml" or "fl oz", as
    the drink sheet does.
+
+A change that the database refuses, as on a full disk, keeps the old
+value, and a snackbar says "Could not save the setting. Try again." The
+switch "Remind me to drink" then stays as it was, and starts no
+[question](#asking-for-notifications).
 
 Two more rules of the owner:
 
@@ -1246,8 +1282,8 @@ that this backup holds something this version of Water cannot read.
      (`WaterReminders.afterRestore`).
    - If the database refuses a read in this step, the restore still
      stands, since its records are written. A reminder that is showing
-     then stays until the next change, and the sync waits for the next
-     start of Water.
+     then stays until the next change, and so does the alarm. The step
+     after a change in Water does the same.
 2. Today and History show the restored drinks at once: their screens
    read the database through flows.
 3. If the backup turned reminders on and Android has not asked on this
@@ -1287,10 +1323,12 @@ takes sealed records from it. Sync is off at first.
 5. Water stores no files and does not wipe deleted records. It never
    holds a record back: every change goes in the next batch.
 6. After the last page of a fetch, the reminders follow the data, as
-   [after a restore](#after-a-restore), point 1. A drink that came from
-   another phone does not answer a reminder by itself: Drank on one
-   phone does not take away the reminder on another. The next change,
-   or the next fetch, moves the alarm. The protocol accepts this
+   [after a restore](#after-a-restore), point 1. But if the database
+   refuses a read in this step, sync does the step again at the next
+   call of the Sync app. A drink that came from another phone does not
+   answer a reminder by itself: Drank on one phone does not take away
+   the reminder on another. The next change, or the next fetch, moves
+   the alarm. The protocol accepts this
    ([Open questions](../../architecture/sync-protocol.md#open-questions),
    question 4).
 7. Today and History show what came at once: their screens read the
@@ -1492,7 +1530,8 @@ first that applies:
 3. **Quick amounts.** Each button is read "Add 250 millilitres". "Other
    amount" is read as it is.
 4. **Changes are announced.** The snackbars after an add and a delete
-   are read, with their Undo action.
+   are read, with their Undo action. So are the words after a change
+   that could not be saved.
 5. **A drink row is one item**: "14:05, 250 millilitres". Its action is
    "Edit".
 6. **A History row is one item**: "Thursday 12 November, 1,800 of 2,000
@@ -1589,6 +1628,7 @@ The owner's decisions on this page. Each is built into the page above.
 | Limits and ties | The words for a goal and for a quick amount outside their limits ([Settings screen](#settings-screen)). Three rules, accepted: on the same `updatedAt` the larger `id` counts, which the sync design keeps ([Open](#open), item 7); a change of "From" that leaves less than 30 minutes before "Until" is refused, like a change of "Until"; setting the goal to the value it already has writes nothing. The receiver of `androidx.profileinstaller` is removed from Water's manifest ([Permissions](#permissions)). |
 | Backup and restore | **When a backup is checked**: after every backup, by itself. Water reads the file again and checks it to its last byte. There is no item to check a file on its own; **Restore a backup** checks first and can be cancelled ([Backup and restore screens](#backup-and-restore-screens); [Open](#open), item 4). **How many drinks a backup holds**: `core/backup` counts the records of each type name that are not deleted, and Water shows the count of `intake`. No change to the file format. **Two dialogs the design system lacked**: `ShkProgressDialog` and a third button for `ShkDialog`, added to `core/design`. The owner also accepted: the same progress dialog while a restore runs; the three outcomes of the check after a backup, and that Water does not delete a file that fails it; which reminder "no longer fits" after a restore ([After a restore](#after-a-restore)); "Off" for the app lock after a reset; that Water goes on when the flow's screen closes and the keys are there, however it was closed; that the first-need dialog is checked behind the app lock in `core/security`, because it can never show while the app lock is on; Licences as one entry per project, opened in place of Settings; and the words of the dialogs. |
 | The app lock that cannot be read | Settings says "Needs repair" in the row "App lock", as the app lock screen does, and not "Off" ([Settings screen](#settings-screen)). Reminders, Tasks and Notes show the same row. |
+| A change that cannot be saved | Nothing changes, and Water says so. A Save of a drink opens the sheet again with what was typed: "Could not save the drink. Try again." A quick amount, a delete or an Undo: "Could not change your drinks. Try again." A setting: "Could not save the setting. Try again." ([Today](#today), [Add a drink](#add-a-drink-and-edit-a-drink), [Settings screen](#settings-screen)). |
 | A clock before 1970 or after 9999 | Today is held to the days Water keeps, 1 January 1970 to 31 December 9999, as Budget holds its dates. A drink or a goal is saved on that day, not refused ([Units](#units), point 12). When the clock stays wrong past its midnight, the drinks of 31 December 1969 count for its 1 January, which may then have no reminder: accepted, and the reminder rule does not change. |
 | Water 1.0.0 | **Accessibility checks on an emulator**: none for Water 1.0 ([Open](#open), item 8). **Two tables of this page**: the app lock's on and off is not in `core/security`'s file but is which key wraps `file-key`, and "Lock the app" starts at "When it leaves the screen" ([Settings](#settings)); "On this phone only" names `core/notify`'s fired times and its question flag, the set-aside key files and the restore staging folder ([On this phone only](#on-this-phone-only)). **Reminders and a watch**: a known problem of 1.0.0, decided after its release ([Open](#open), item 9). |
 

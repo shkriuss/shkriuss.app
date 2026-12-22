@@ -4,6 +4,7 @@ import android.database.SQLException
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.shkriuss.core.data.TRY_AGAIN_MILLIS
 import java.io.IOException
 import java.time.LocalDate
 import java.util.Locale
@@ -255,7 +256,7 @@ class MealFormViewModel(
      * The state of each shown photo, read only while the keys may be used,
      * and again each time they may, and after each stream that sync or a
      * restore moved in. Null while the database cannot be read for it: the
-     * form says so, and it is tried again every [READ_AGAIN_MILLIS].
+     * form says so, and it is tried again every [TRY_AGAIN_MILLIS].
      */
     private val states: Flow<Map<String, PhotoState>?> =
         combine(
@@ -274,7 +275,7 @@ class MealFormViewModel(
                 }
                 emit(read)
                 if (read != null) break
-                delay(READ_AGAIN_MILLIS)
+                delay(TRY_AGAIN_MILLIS)
             }
         }
 

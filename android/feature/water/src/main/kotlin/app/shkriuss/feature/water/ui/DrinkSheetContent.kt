@@ -83,13 +83,10 @@ private fun SheetFields(sheet: DrinkSheet, unit: WaterUnit, model: DayViewModel,
         supportingText = format.time(sheet.minuteOfDay),
         onClick = { pickingTime = true },
     )
-    if (sheet.timeError) {
-        // A live region, so TalkBack announces it when it appears.
-        ShkText(
-            text = stringResource(R.string.water_time_not_yet),
-            color = ShkTheme.colors.error,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        )
+    if (sheet.timeError) ErrorLine(stringResource(R.string.water_time_not_yet))
+    if (sheet.saveFailed) {
+        Spacer(Modifier.height(ShkSpacing.Small))
+        ErrorLine(stringResource(R.string.water_drink_not_saved))
     }
     Spacer(Modifier.height(ShkSpacing.Large))
     FlowRow(
@@ -110,6 +107,16 @@ private fun SheetFields(sheet: DrinkSheet, unit: WaterUnit, model: DayViewModel,
             onDismissRequest = { pickingTime = false },
         )
     }
+}
+
+/** Words that refuse the time or the Save, in the error colour. A live region, so TalkBack announces them when they appear. */
+@Composable
+private fun ErrorLine(text: String) {
+    ShkText(
+        text = text,
+        color = ShkTheme.colors.error,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 private const val MINUTES_PER_HOUR = 60

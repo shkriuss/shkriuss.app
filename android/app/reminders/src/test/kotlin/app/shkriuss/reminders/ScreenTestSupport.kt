@@ -52,7 +52,7 @@ suspend fun RemindersRepository.addSaved(title: String, schedule: Schedule, save
     checkNotNull(add(title, schedule, ClockReading(savedAt.toInstant(ZoneOffset.UTC).toEpochMilli(), ZoneOffset.UTC)))
 
 /** The reminders that are not deleted, as the database holds them now. */
-fun storedReminders(): List<Reminder> = runBlocking { testApp.test.services.repository.reminders().first() }
+fun storedReminders(): List<Reminder> = runBlocking { testApp.test.services.repository.reminders().first().getOrThrow() }
 
 /** The phone's "Use 24-hour format", as in the spec's examples: "09:00". */
 fun use24HourClock() {
@@ -102,9 +102,12 @@ fun ComposeTestRule.tap(matcher: SemanticsMatcher) {
 /** A tap as TalkBack makes it. */
 fun SemanticsNodeInteraction.tapAsTalkBack(): SemanticsNodeInteraction = performSemanticsAction(SemanticsActions.OnClick)
 
-/** The text field labelled [label]. */
-fun ComposeTestRule.field(label: String): SemanticsNodeInteraction =
-    onNode(hasText(label) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
+/** The text field labelled [label]. It waits for it first, as [tap] does. */
+fun ComposeTestRule.field(label: String): SemanticsNodeInteraction {
+    val field = hasText(label) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
+    waitFor(field)
+    return onNode(field)
+}
 
 /**
  * Waits until Settings shows all of its sections. Backup and Security come

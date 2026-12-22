@@ -55,7 +55,7 @@ class RemindersRepositoryTest {
     @After
     fun closeTheDatabase() = database.close()
 
-    private fun live() = runBlocking { repository.reminders().first() }
+    private fun live() = runBlocking { repository.reminders().first().getOrThrow() }
 
     private fun add(title: String = "Pills", schedule: Schedule = pills()) = runBlocking { checkNotNull(repository.add(title, schedule)) }
 

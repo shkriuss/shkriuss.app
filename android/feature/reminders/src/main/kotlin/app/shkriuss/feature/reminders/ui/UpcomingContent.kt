@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import app.shkriuss.core.design.ShkEmptyState
+import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkExtendedFloatingActionButton
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkScreen
@@ -70,20 +71,25 @@ internal fun UpcomingContent(
             },
             snackbarHostState = snackbars,
         ) {
+            val roomForButton = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large
+            // A state ends above the floating button, so that its words, scrolled to, are not under it.
+            val stateSpace = Modifier.weight(1f).padding(bottom = roomForButton)
+            if (screen.failed) {
+                ShkErrorState(title = stringResource(R.string.reminders_could_not_open), modifier = stateSpace)
+                return@ShkScreen
+            }
             if (!screen.loaded) return@ShkScreen
             if (screen.isEmpty) {
                 ShkEmptyState(
                     title = stringResource(R.string.reminders_upcoming_empty_title),
                     body = stringResource(R.string.reminders_upcoming_empty_body),
-                    // It ends above the floating button, so that its words, scrolled to, are not under it.
-                    modifier = Modifier.weight(1f).padding(bottom = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large),
+                    modifier = stateSpace,
                 )
                 return@ShkScreen
             }
             notificationsScreen.line?.let { line ->
                 NotificationLineRow(line, notifications, Modifier.padding(bottom = ShkSpacing.Small))
             }
-            val roomForButton = with(LocalDensity.current) { buttonHeight.toDp() } + ShkSpacing.Large
             LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                 items(screen.rows, key = { it.reminder.id }) { row ->
                     val open = formScreen.form?.reminderId == row.reminder.id

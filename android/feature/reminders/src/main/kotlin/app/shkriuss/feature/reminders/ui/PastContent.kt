@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
 import app.shkriuss.core.design.ShkEmptyState
+import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkSnackbarResult
@@ -61,6 +62,10 @@ internal fun PastContent(
             },
             snackbarHostState = snackbars,
         ) {
+            if (screen.failed) {
+                ShkErrorState(title = stringResource(R.string.reminders_could_not_open), modifier = Modifier.weight(1f))
+                return@ShkScreen
+            }
             if (!screen.loaded) return@ShkScreen
             if (screen.isEmpty) {
                 ShkEmptyState(

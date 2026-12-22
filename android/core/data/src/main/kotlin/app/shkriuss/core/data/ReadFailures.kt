@@ -1,4 +1,4 @@
-package app.shkriuss.feature.notes
+package app.shkriuss.core.data
 
 import android.database.SQLException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.transform
  * does not wait for the next write: a screen that cannot show its data
  * offers hardly a way to write.
  */
-internal fun <T, R> Flow<T>.readEach(read: suspend (T) -> R): Flow<Result<R>> = transform { value ->
+fun <T, R> Flow<T>.readEach(read: suspend (T) -> R): Flow<Result<R>> = transform { value ->
     do {
         val answer: Result<R> = try {
             Result.success(read(value))
@@ -48,7 +48,7 @@ internal fun <T, R> Flow<T>.readEach(read: suspend (T) -> R): Flow<Result<R>> = 
  * app starts again.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-internal fun <T> Flow<Result<T>>.startedAgain(
+fun <T> Flow<Result<T>>.startedAgain(
     cannotWatch: MutableStateFlow<SQLException?>,
     tryTables: suspend () -> Unit,
 ): Flow<Result<T>> {
@@ -68,5 +68,12 @@ internal fun <T> Flow<Result<T>>.startedAgain(
     }.buffer(Channel.RENDEZVOUS)
 }
 
-/** How long a read that failed waits before it is tried again. */
-internal const val TRY_AGAIN_MILLIS = 2_000L
+/** How long a read that failed waits before it is tried again, in milliseconds. */
+const val TRY_AGAIN_MILLIS: Long = 2_000
+
+/**
+ * What the reads that work give. One that fails changes nothing, and the
+ * flow goes on with the next. For what follows a record beside its screen,
+ * which shows the failure itself where it matters.
+ */
+fun <T> Flow<Result<T>>.ignoreReadFailure(): Flow<T> = transform { read -> read.onSuccess { emit(it) } }

@@ -13,8 +13,10 @@ import kotlinx.coroutines.plus
 
 /** What Upcoming shows (docs/apps/reminders/spec.md, "Upcoming"). */
 data class UpcomingScreen(
-    /** False until the first read of the database is in. */
+    /** False until the database was read, and while it cannot be. */
     val loaded: Boolean,
+    /** True while the database cannot be read: "Could not open your reminders." It is read again until that works. */
+    val failed: Boolean = false,
     /** Today, so that a row can say "Today, 09:00" and leave out the year of this year. */
     val today: LocalDate,
     /** The upcoming reminders, soonest first. */
@@ -37,7 +39,10 @@ class UpcomingViewModel(
     work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
     /** What the screen shows. */
-    val state: StateFlow<UpcomingScreen> = combine(repository.reminders(), repository.entries, now.reading) { reminders, entries, reading ->
-        UpcomingScreen(loaded = true, today = reading.today, rows = ReminderLists.of(reminders, entries, reading).upcoming)
+    val state: StateFlow<UpcomingScreen> = combine(repository.reminders(), repository.entries, now.reading) { read, entries, reading ->
+        read.fold(
+            { reminders -> UpcomingScreen(loaded = true, today = reading.today, rows = ReminderLists.of(reminders, entries, reading).upcoming) },
+            { UpcomingScreen(loaded = false, failed = true, today = reading.today) },
+        )
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, UpcomingScreen(loaded = false, today = now.reading.value.today))
 }

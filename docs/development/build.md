@@ -348,11 +348,12 @@ second build must write the same mapping file, or the release stops. See
     the screenshot tests, 411 by 914 dp, with `@Config(qualifiers)`. On
     Robolectric's own smaller screen its long samples at font scale 2.0
     would not fit, and their text would be squeezed.
-- `core/data` has `RecordWriterTest`, `ChangedSinceTest` and
-  `SampleMigrationTest`, and `core/testing` has `RecordConventionsTest`,
-  `TestSourcesTest` and `SchemaHistoryTest`. They check how records are
-  written, the "changed since" query, the example migration and the
-  migration test helpers, on the system SQLite driver under Robolectric
+- `core/data` has `RecordWriterTest`, `ChangedSinceTest`,
+  `ReadFailuresTest` and `SampleMigrationTest`, and `core/testing` has
+  `RecordConventionsTest`, `TestSourcesTest` and `SchemaHistoryTest`.
+  They check how records are written, the "changed since" query, reads
+  that fail and are tried again, the example migration and the migration
+  test helpers, on the system SQLite driver under Robolectric
   ([architecture/data.md](../architecture/data.md#tests)).
   `core/testing` also has `MergedManifestTest`, for how the app lock
   check reads a merged manifest, and how the manifest tests find the
@@ -639,14 +640,22 @@ second build must write the same mapping file, or the release stops. See
   - `AppLockGateTest` and `AppLockActivitiesTest` wait for the state
     they read
     ([Tests that wait for a background thread](#tests-that-wait-for-a-background-thread)).
-- `feature/water` has 14 test classes with 273 tests: the units, the
+- `feature/water` has 16 test classes with 299 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the
   ViewModels on a database in memory (`WaterRepositoryTest`,
   `WaterBackupContentTest`, `ViewModelsTest`), how numbers are shown
   (`WaterFormatTest`), the reminders (`WaterRemindersTest`,
-  `ReminderBookTest`, `RemindersViewModelTest`), backup and restore
+  `ReminderBookTest`, `RemindersViewModelTest`), that Today, History, an
+  open day, Settings and the reminder line show their data again after a
+  read failed, or if the database could not be read when they started,
+  with and without a write, that an open sheet, its unit, an Undo and
+  the settings read last stay meanwhile, and that every screen keeps its
+  error once Room could not begin to watch the tables for writes
+  (`FailedReadsTest`), that a write which the database refuses changes
+  nothing, is named on the screen and keeps what was typed
+  (`RefusedWritesTest`), backup and restore
   and the licences (`BackupViewModelTest`, `LicencesTest`), and sync
   (`WaterSyncContentTest`). The tests of its section "Sync" are in
   `core/sync-client`.
@@ -734,7 +743,7 @@ second build must write the same mapping file, or the release stops. See
   - `SyncAppOnAndroidTest` runs on the emulator, inside Water, with the
     Sync app installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/reminders` has 15 test classes with 287 tests: the occurrences
+- `feature/reminders` has 16 test classes with 295 tests: the occurrences
   of each repeat, the rule and the mark with the examples of the spec,
   in Tbilisi and Berlin, the limits, and when a time of the form has
   passed, also in the two hours of summer time, as plain code
@@ -746,7 +755,11 @@ second build must write the same mapping file, or the release stops. See
   (`RemindersDatabaseTest`), and the repository, the backup content and
   the ViewModels on a database in memory (`RemindersRepositoryTest`,
   `RemindersBackupContentTest`, `ViewModelsTest`), the notifications
-  (`RemindersAlarmsTest`, `NotificationsViewModelTest`), backup and
+  (`RemindersAlarmsTest`, `NotificationsViewModelTest`), that both
+  lists, with the question and the snackbar of Past, and the form with
+  what is typed show their data again after a read failed, as Water's
+  screens do, and that a tap on a notification then opens Upcoming
+  (`FailedReadsTest`), backup and
   restore and the licences (`BackupViewModelTest`, `LicencesTest`), and
   sync (`RemindersSyncContentTest`). The ViewModels run their work at
   once, as Water's do. The tests of a form whose sheet was swiped away
@@ -1762,6 +1775,14 @@ runner of the tests on an emulator, and the check that every screen of
 an app is behind the app lock
 ([security-screens.md](../architecture/security-screens.md#every-screen-is-behind-the-gate)).
 
+`FailedReads.kt` makes a database that cannot be read for a moment, for
+the `FailedReadsTest` of an app. `rename` gives a table or a column
+another name, `refuseReadsOfShown` and `acceptReadsOfShown` do so for the
+column that every read of a screen needs, `writeTo` is a write that
+changes nothing, and `whileRoomCannotStartToWatch` lets Room fail when it
+starts to watch the tables. `StartedModels` holds the ViewModels of a
+test and stops them at its end.
+
 The app lock check is three parts:
 
 1. `AppLockCheck.checkEveryScreen` starts every activity of the app's
@@ -1805,8 +1826,8 @@ Why the helper lives in `core/testing`:
   of their own in the APK rules check ([Test fixtures](#test-fixtures),
   point 5), which is owner-only.
 - `core/testing` names `core/security`, the test fixtures of
-  `core/crypto`, Activity Compose and the Compose test library as
-  `compileOnly`. An app's unit tests bring all of them at run time. The
+  `core/crypto`, Activity Compose, the Compose test library and
+  Lifecycle's ViewModel as `compileOnly`. An app's unit tests bring all of them at run time. The
   tests on an emulator, which use `core/testing` too, get none of them
   from it.
 - Activity Compose comes before the Compose test library in its build

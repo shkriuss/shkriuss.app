@@ -147,3 +147,12 @@ internal fun WaterDatabase.refuseReadsOf(table: String) = runBlocking {
 internal fun <T> StateFlow<T>.await(condition: (T) -> Boolean): T = runBlocking {
     withTimeout(5_000) { first(condition) }
 }
+
+/** Checks for [millis] that [condition] stays true: for what must not happen, such as a read that works again. */
+internal fun stays(millis: Long, condition: () -> Boolean) {
+    val end = System.currentTimeMillis() + millis
+    while (System.currentTimeMillis() < end) {
+        check(condition()) { "Changed while it had to stay as it was" }
+        Thread.sleep(5)
+    }
+}

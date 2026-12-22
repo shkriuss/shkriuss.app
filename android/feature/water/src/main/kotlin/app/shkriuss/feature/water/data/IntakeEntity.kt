@@ -9,7 +9,6 @@ import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordSql
-import kotlinx.coroutines.flow.Flow
 
 /**
  * One drink: an amount of water with its day and time (table `intake` in
@@ -59,16 +58,20 @@ interface IntakeDao : RecordDao<IntakeEntity> {
     @Query("SELECT * FROM intake WHERE " + RecordSql.CHANGED_SINCE)
     override suspend fun changedSince(afterChangeNumber: Long, limit: Int): List<IntakeEntity>
 
+    /** Fails while one of the three tables of Water cannot be read. What it gives means nothing. */
+    @Query("SELECT EXISTS(SELECT 1 FROM intake) OR EXISTS(SELECT 1 FROM goal) OR EXISTS(SELECT 1 FROM settings)")
+    suspend fun tryTables(): Boolean
+
     /** The drinks of [day] that are not deleted, newest first (spec, table `intake`). */
     @Query(
         "SELECT * FROM intake WHERE deletedAt IS NULL AND day = :day " +
             "ORDER BY minuteOfDay DESC, createdAt DESC, id DESC",
     )
-    fun observeDay(day: Int): Flow<List<IntakeEntity>>
+    suspend fun ofDay(day: Int): List<IntakeEntity>
 
     /** The total of every day with a drink that is not deleted. */
     @Query("SELECT day, SUM(amountMl) AS totalMl FROM intake WHERE deletedAt IS NULL GROUP BY day")
-    fun observeTotals(): Flow<List<DayTotal>>
+    suspend fun totals(): List<DayTotal>
 
     /** The total of [day], in millilitres. 0 for a day with no drink. */
     @Query("SELECT COALESCE(SUM(amountMl), 0) FROM intake WHERE deletedAt IS NULL AND day = :day")

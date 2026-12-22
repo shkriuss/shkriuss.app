@@ -24,6 +24,7 @@ import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.rename
 import app.shkriuss.feature.reminders.BackupViewModel
 import app.shkriuss.feature.reminders.R
 import app.shkriuss.feature.reminders.RemindersAlarms
@@ -310,7 +311,25 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         captureWindows("DatePicker")
     }
 
+    /** Upcoming while the database cannot be read: "Could not open your reminders." **Add a reminder** stays. */
+    @Test
+    fun upcomingWhenTheDatabaseCannotBeRead() {
+        noReminderCanBeRead()
+        start(ready = words(R.string.reminders_could_not_open))
+        compose.captureWholeScreen("UpcomingCouldNotOpen", config)
+    }
+
     // Past.
+
+    /** Past while the database cannot be read, with no **Delete all**. */
+    @Test
+    fun pastWhenTheDatabaseCannotBeRead() {
+        noReminderCanBeRead()
+        start(ready = words(R.string.reminders_could_not_open))
+        compose.tap(R.string.reminders_past)
+        compose.waitForText(words(R.string.reminders_could_not_open))
+        compose.captureWholeScreen("PastCouldNotOpen", config)
+    }
 
     @Test
     fun pastEmpty() {
@@ -542,6 +561,9 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
         compose.waitForIdle()
         captureScreenRoboImage("src/test/screenshots/${name}_${config.name}.png")
     }
+
+    /** The reminders cannot be read from now on, as when the database cannot. */
+    private fun noReminderCanBeRead() = testApp.test.database.rename("${ReminderEntity.TABLE} RENAME TO reminder_away")
 
     /** Starts Reminders on Upcoming, and waits until it shows [ready]: a row, or the line for none. */
     private fun start(ready: String = words(R.string.reminders_upcoming_empty_title)) {

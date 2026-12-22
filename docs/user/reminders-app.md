@@ -328,6 +328,13 @@ version. It works as [in Water](water.md#sync).
   ([The app lock](app-lock.md)). It needs the recovery key. Reminders
   still shows your reminders at their time while it is locked.
 
+## If Reminders cannot open your reminders
+
+"Could not open your reminders." means that Reminders could not read
+them just now. It tries again every two seconds, and shows them as soon
+as it can. If the message stays for more than a few seconds, swipe
+Reminders away in the list of recent apps, and open it again.
+
 ## TalkBack
 
 - Each row of Upcoming and Past is one item, such as "Pills, tomorrow at

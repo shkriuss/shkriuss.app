@@ -119,16 +119,22 @@ fun ComposeTestRule.tap(matcher: SemanticsMatcher) {
 /** A tap as TalkBack makes it. */
 fun SemanticsNodeInteraction.tapAsTalkBack(): SemanticsNodeInteraction = performSemanticsAction(SemanticsActions.OnClick)
 
-/** The text field labelled [label]. */
-fun ComposeTestRule.field(label: String): SemanticsNodeInteraction =
-    onNode(hasText(label) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText))
+/** The text field labelled [label]. It waits for it first, as [tap] does. */
+fun ComposeTestRule.field(label: String): SemanticsNodeInteraction {
+    val field = hasText(label) and SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
+    waitFor(field)
+    return onNode(field)
+}
 
 /**
  * The row of the task or list [name], as TalkBack reads it: the one item
  * that holds [name] and offers a tap, not a text field, and not a tick
- * box, which TalkBack skips.
+ * box, which TalkBack skips. It waits for it first, as [tap] does.
  */
-fun ComposeTestRule.row(name: String): SemanticsNodeInteraction = onNode(rowMatcher(name))
+fun ComposeTestRule.row(name: String): SemanticsNodeInteraction {
+    waitFor(rowMatcher(name))
+    return onNode(rowMatcher(name))
+}
 
 /** What [row] finds. */
 fun rowMatcher(name: String): SemanticsMatcher =

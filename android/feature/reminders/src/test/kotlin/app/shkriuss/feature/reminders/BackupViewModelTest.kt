@@ -113,7 +113,7 @@ class BackupViewModelTest {
     private fun asked(): Pair<LocalDateTime, Long>? = (state.step as? BackupStep.Question)?.let { it.madeAt to it.reminders }
 
     /** The titles of the reminders that are not deleted. */
-    private fun titles(): List<String> = runBlocking { repository.reminders().first() }.map { it.title }.sorted()
+    private fun titles(): List<String> = runBlocking { repository.reminders().first().getOrThrow() }.map { it.title }.sorted()
 
     /** Three reminders, one of them deleted: two count. */
     private fun twoRemindersAndADeletedOne() {
@@ -531,7 +531,7 @@ class BackupViewModelTest {
         restore()
 
         assertEquals("\"Pills\" next on Tuesday at 09:00, and no missed 09:00 today", listOf(setup.millisOf(day(1, 9))), setup.waiting())
-        val ids = runBlocking { repository.reminders().first() }.associate { it.title to it.id }
+        val ids = runBlocking { repository.reminders().first().getOrThrow() }.associate { it.title to it.id }
         assertEquals(ReminderEntry(mark = monday(12)), setup.repository.entries.value[ids.getValue("Pills")])
         assertEquals(ReminderEntry(mark = monday(12)), setup.repository.entries.value[ids.getValue("Call the bank")])
     }

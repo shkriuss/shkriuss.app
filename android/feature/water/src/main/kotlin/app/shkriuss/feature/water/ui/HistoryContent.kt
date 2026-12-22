@@ -15,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.shkriuss.core.design.ShkEmptyState
+import app.shkriuss.core.design.ShkErrorState
 import app.shkriuss.core.design.ShkListDetailScaffold
 import app.shkriuss.core.design.ShkListItem
 import app.shkriuss.core.design.ShkScreen
@@ -71,6 +72,10 @@ internal fun HistoryContent(
 @Composable
 private fun HistoryList(screen: HistoryScreen, format: WaterFormat, onOpen: (LocalDate) -> Unit) {
     ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.water_history)) }) {
+        if (screen.failed) {
+            ShkErrorState(title = stringResource(R.string.water_could_not_open), modifier = Modifier.weight(1f))
+            return@ShkScreen
+        }
         if (!screen.loaded) return@ShkScreen
         if (screen.isEmpty) {
             ShkEmptyState(
@@ -132,9 +137,14 @@ internal fun DayContent(model: DayViewModel, day: LocalDate, isToday: Boolean, o
     DaySnackbars(screen, model, snackbars, format)
     ShkScreen(
         topBar = { ShkTopBar(title = format.dayTitle(day, isToday), onBack = onBack) },
-        scrollable = true,
+        // The error fills the screen and scrolls by itself.
+        scrollable = !screen.failed,
         snackbarHostState = snackbars,
     ) {
+        if (screen.failed) {
+            ShkErrorState(title = stringResource(R.string.water_could_not_open), modifier = Modifier.weight(1f))
+            return@ShkScreen
+        }
         if (!screen.loaded || screen.day != day) return@ShkScreen
         DaySummary(screen, format)
         Spacer(Modifier.height(ShkSpacing.ExtraLarge))

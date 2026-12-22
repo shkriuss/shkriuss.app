@@ -82,7 +82,7 @@ class WaterBackupScreensTest {
     /** The class of the screen of core/security that Water opened for a result. */
     private fun openedScreen(): String? = scenario.openedForResult()?.component?.className
 
-    private fun drinks() = runBlocking { testApp.test.services.repository.drinksOf(THE_DAY).first() }
+    private fun drinks() = runBlocking { testApp.test.services.repository.drinksOf(THE_DAY).first().getOrThrow() }
 
     private fun pressBack() {
         scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }

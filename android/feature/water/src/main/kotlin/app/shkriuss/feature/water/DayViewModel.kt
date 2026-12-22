@@ -1,5 +1,6 @@
 package app.shkriuss.feature.water
 
+import android.database.SQLException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.LocalDate
@@ -11,8 +12,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -23,9 +26,15 @@ data class DayScreen(
     /**
      * False until the drinks of [day] are read: at the start, and again
      * from the moment the day changes until the new day's drinks are in.
-     * So a screen never shows one day with another day's numbers.
+     * So a screen never shows one day with another day's numbers. False
+     * too while the database cannot be read ([failed]).
      */
     val loaded: Boolean,
+    /**
+     * True while the database cannot be read: "Could not open your drinks."
+     * It is read again until that works. An open sheet and a snackbar stay.
+     */
+    val failed: Boolean = false,
     /** The day shown. */
     val day: LocalDate,
     /** True if [day] is today. It follows the date, also while [day] stays the same. */
@@ -42,8 +51,8 @@ data class DayScreen(
     val quickAmountsMl: List<Int> = WaterUnit.MILLILITRES.defaultQuickAmountsMl,
     /** The sheet "Add a drink" or "Edit drink", while it is open. */
     val sheet: DrinkSheet? = null,
-    /** The snackbar after a new drink or a delete, with Undo, while it shows. */
-    val snackbar: DrinkSnackbar? = null,
+    /** The snackbar after a new drink, a delete, or a change that the database refused, while it shows. */
+    val snackbar: DaySnackbar? = null,
 ) {
     /** The total as a share of the goal, in percent, rounded down. It can pass 100. */
     val percent: Int
@@ -72,6 +81,12 @@ data class DrinkSheet(
     val amountError: Boolean = false,
     /** True while the time is later than now on today: the time row says "That time has not come yet." */
     val timeError: Boolean = false,
+    /**
+     * True after a Save that the database refused, as on a full disk: the
+     * sheet opened again, and says "Could not save the drink. Try again."
+     * until the next Save.
+     */
+    val saveFailed: Boolean = false,
     /** What the amount field showed when the sheet opened. */
     val openedText: String = amountText,
     /** The time when the sheet opened. */
@@ -84,6 +99,17 @@ data class DrinkSheet(
         get() = drinkId != null
 }
 
+/** A snackbar of Today or of a Day. */
+sealed interface DaySnackbar {
+    /**
+     * "Could not change your drinks. Try again.": a quick amount, a Delete
+     * or an Undo that the database refused, as on a full disk. Nothing
+     * changed. Each refusal is a snackbar of its own, equal only to
+     * itself, so a second one shows again.
+     */
+    class CouldNotChange : DaySnackbar
+}
+
 /** The snackbar after a change of one drink, with Undo. */
 data class DrinkSnackbar(
     /** Which change it tells of. */
@@ -92,8 +118,8 @@ data class DrinkSnackbar(
     val drinkId: String,
     /** The amount of that drink, in millilitres, for "Added 250 ml". */
     val amountMl: Int,
-) {
-    /** The two snackbars of a day. */
+) : DaySnackbar {
+    /** The two changes that a snackbar can undo. */
     enum class Kind {
         /** "Added 250 ml". Undo marks the drink as deleted. */
         ADDED,
@@ -112,7 +138,8 @@ data class DrinkSnackbar(
  * only whether it is today follows [today].
  *
  * Every change runs in [work] on top of the ViewModel's scope. Tests pass
- * `Dispatchers.Unconfined`.
+ * `Dispatchers.Unconfined`. A change that the database refuses, as on a
+ * full disk, writes nothing, and the screen says so.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DayViewModel(
@@ -128,7 +155,7 @@ class DayViewModel(
     /** The day shown: the date itself for Today, so it moves in the same step as the date, and the opened day for a Day. */
     private val day: StateFlow<LocalDate> = if (fixedDay == null) today.date else openedDay
     private val sheet = MutableStateFlow<DrinkSheet?>(null)
-    private val snackbar = MutableStateFlow<DrinkSnackbar?>(null)
+    private val snackbar = MutableStateFlow<DaySnackbar?>(null)
     private val screen = MutableStateFlow(notLoaded(day.value))
 
     /** Guards [day] and [screen] together, so a late result of another day never replaces the one shown. */
@@ -141,21 +168,31 @@ class DayViewModel(
      */
     val state: StateFlow<DayScreen> = screen.asStateFlow()
 
-    /** Every state of the database for the day asked for, in the order Room gives them. */
+    /**
+     * Every state of the database for the day asked for, in the order Room
+     * gives them. While one of the reads fails, the day is not loaded, and
+     * the state says so.
+     */
     private val fromTheDatabase = combine(
         // A new day starts with no drinks read, so the day before is never shown in its place.
         day.flatMapLatest { shown ->
             repository.drinksOf(shown)
-                .map<List<Drink>, DrinksOfDay> { DrinksOfDay(shown, it) }
-                .onStart { emit(DrinksOfDay(shown, drinks = null)) }
+                .map<Result<List<Drink>>, DrinksOfDay> { DrinksOfDay(shown, it) }
+                .onStart { emit(DrinksOfDay(shown, read = null)) }
         },
         repository.settings(),
         repository.goals(),
         combine(sheet, snackbar, ::Pair),
         today.date,
-    ) { ofDay, settings, goals, (openSheet, shownSnackbar), dateToday ->
+    ) { ofDay, readSettings, readGoals, (openSheet, shownSnackbar), dateToday ->
         val shown = ofDay.day
-        val drinks = ofDay.drinks
+        val settings = readSettings.getOrNull()
+        val goals = readGoals.getOrNull()
+        if (settings == null || goals == null || ofDay.read?.isFailure == true) {
+            // An open sheet goes on in the unit it opened with, and an Undo still counts.
+            return@combine notLoaded(shown, screen.value).copy(failed = true, sheet = openSheet, snackbar = shownSnackbar)
+        }
+        val drinks = ofDay.read?.getOrNull()
         DayScreen(
             loaded = drinks != null,
             day = shown,
@@ -186,14 +223,16 @@ class DayViewModel(
      * The open Day of History shows [shown] from now on. Until its drinks
      * are read, the state is not loaded: nothing of the day before shows
      * in its place. The sheet and the snackbar of the day before close.
-     * Today follows the phone's clock, so it refuses this.
+     * Only a refusal goes along: the user may have left that day before it
+     * came, and its words are not about one day. Today follows the phone's
+     * clock, so it refuses this.
      */
     fun show(shown: LocalDate) {
         check(fixedDay != null) { "Today follows the phone's clock" }
         synchronized(dayLock) {
             if (day.value == shown) return
-            sheet.value = null
-            snackbar.value = null
+            val refused = sheet.getAndUpdate { null }?.saveFailed == true
+            snackbar.update { last -> last as? DaySnackbar.CouldNotChange ?: if (refused) DaySnackbar.CouldNotChange() else null }
             openedDay.value = shown
             // Unless the new day already shows, it shows as not loaded from now on.
             if (screen.value.day != shown) screen.value = notLoaded(shown, screen.value)
@@ -215,7 +254,7 @@ class DayViewModel(
         if (!screen.loaded) return
         val amount = screen.quickAmountsMl[index]
         val now = time.now()
-        add(time.dayOf(now), now.hour * 60 + now.minute, amount)
+        viewModelScope.launch(work) { changing { add(time.dayOf(now), now.hour * 60 + now.minute, amount) } }
     }
 
     /** "Other amount" on Today, or "Add a drink" on a Day: the sheet, empty, at now on today and at 12:00 on another day. */
@@ -254,7 +293,8 @@ class DayViewModel(
     /**
      * Save in the sheet. It closes the sheet and writes the drink, unless
      * the amount or the time is refused: then it does nothing but name
-     * them. With no change it closes the sheet and writes nothing.
+     * them. With no change it closes the sheet and writes nothing. If the
+     * database refuses the drink, the sheet opens again ([openAgain]).
      */
     fun save() {
         val open = sheet.value ?: return
@@ -265,16 +305,32 @@ class DayViewModel(
         val amount = amountOf(open)
         val future = isInTheFuture(open.day, open.minuteOfDay)
         if (amount == null || future) {
-            sheet.value = open.copy(amountError = amount == null, timeError = future)
+            sheet.value = open.copy(amountError = amount == null, timeError = future, saveFailed = false)
             return
         }
         sheet.value = null
         val id = open.drinkId
-        if (id == null) {
-            add(open.day, open.minuteOfDay, amount)
-        } else {
-            viewModelScope.launch(work) { repository.changeDrink(id, open.minuteOfDay, amount) }
+        viewModelScope.launch(work) {
+            try {
+                if (id == null) add(open.day, open.minuteOfDay, amount) else repository.changeDrink(id, open.minuteOfDay, amount)
+            } catch (_: SQLException) {
+                openAgain(open)
+            }
         }
+    }
+
+    /**
+     * The database refused the Save of the sheet [refused], and nothing is
+     * written. The sheet opens again with what was typed, and says so. If
+     * another sheet or another day opened meanwhile, that one stays, and
+     * the snackbar says that nothing changed.
+     */
+    private fun openAgain(refused: DrinkSheet) {
+        val opened = synchronized(dayLock) {
+            val sameDay = fixedDay == null || refused.day == day.value
+            sameDay && sheet.compareAndSet(null, refused.copy(amountError = false, timeError = false, saveFailed = true))
+        }
+        if (!opened) snackbar.value = DaySnackbar.CouldNotChange()
     }
 
     /** Cancel in the sheet: it closes and nothing is written. */
@@ -287,7 +343,7 @@ class DayViewModel(
         val id = sheet.value?.drinkId ?: return
         sheet.value = null
         viewModelScope.launch(work) {
-            repository.deleteDrink(id)?.let { snackbar.value = DrinkSnackbar(DrinkSnackbar.Kind.DELETED, it.id, it.amountMl) }
+            changing { repository.deleteDrink(id) }?.let { snackbar.value = DrinkSnackbar(DrinkSnackbar.Kind.DELETED, it.id, it.amountMl) }
         }
     }
 
@@ -300,23 +356,32 @@ class DayViewModel(
     fun undo(shown: DrinkSnackbar) {
         snackbar.compareAndSet(shown, null)
         viewModelScope.launch(work) {
-            when (shown.kind) {
-                DrinkSnackbar.Kind.ADDED -> repository.deleteDrink(shown.drinkId)
-                DrinkSnackbar.Kind.DELETED -> repository.bringBackDrink(shown.drinkId)
+            changing {
+                when (shown.kind) {
+                    DrinkSnackbar.Kind.ADDED -> repository.deleteDrink(shown.drinkId)
+                    DrinkSnackbar.Kind.DELETED -> repository.bringBackDrink(shown.drinkId)
+                }
             }
         }
     }
 
     /** The snackbar [shown] went away without Undo. A newer one stays. */
-    fun snackbarDismissed(shown: DrinkSnackbar) {
+    fun snackbarDismissed(shown: DaySnackbar) {
         snackbar.compareAndSet(shown, null)
     }
 
-    private fun add(on: LocalDate, minuteOfDay: Int, amountMl: Int) {
-        viewModelScope.launch(work) {
-            val drink = repository.addDrink(on, minuteOfDay, amountMl)
-            snackbar.value = DrinkSnackbar(DrinkSnackbar.Kind.ADDED, drink.id, drink.amountMl)
-        }
+    /** Logs a drink, and says so in the snackbar. */
+    private suspend fun add(on: LocalDate, minuteOfDay: Int, amountMl: Int) {
+        val drink = repository.addDrink(on, minuteOfDay, amountMl)
+        snackbar.value = DrinkSnackbar(DrinkSnackbar.Kind.ADDED, drink.id, drink.amountMl)
+    }
+
+    /** Runs [write]. If the database refuses it, nothing changed, and the snackbar says so. */
+    private suspend fun <T> changing(write: suspend () -> T): T? = try {
+        write()
+    } catch (_: SQLException) {
+        snackbar.value = DaySnackbar.CouldNotChange()
+        null
     }
 
     /** The amount the sheet holds in millilitres, or null if it is refused. An edit that kept the text keeps the stored amount. */
@@ -328,8 +393,8 @@ class DayViewModel(
 
     private fun isInTheFuture(on: LocalDate, minuteOfDay: Int): Boolean = on == time.today() && minuteOfDay > time.minuteNow()
 
-    /** The drinks of [day], or null while they are not read yet. */
-    private data class DrinksOfDay(val day: LocalDate, val drinks: List<Drink>?)
+    /** The [read] of the drinks of [day], or null while there was none yet. */
+    private data class DrinksOfDay(val day: LocalDate, val read: Result<List<Drink>>?)
 
     private companion object {
         /** Where the time of a drink starts on a day that is not today: 12:00. */

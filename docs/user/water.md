@@ -48,7 +48,8 @@ Log another amount, or a drink from earlier today:
 
 1. Tap **Other amount**. The sheet **Add a drink** opens.
 2. Type the amount. Tap the time to change it.
-3. Tap **Save**.
+3. Tap **Save**. If the save fails, the sheet comes back with what you
+   typed and says "Could not save the drink. Try again."
 
 Below the buttons are today's drinks, newest first, such as "14:05 ·
 250 ml". With no drink yet, it says "No drinks yet today."
@@ -74,6 +75,8 @@ reminders may not come.
 
 Good to know:
 
+- If a quick amount, **Delete** or **Undo** cannot be written, a message
+  says "Could not change your drinks. Try again." and nothing changes.
 - An amount must be from 1 to 3,000 ml (1 to 101 fl oz).
 - On today, a time later than now is refused: "That time has not come
   yet."
@@ -101,7 +104,9 @@ today. Past days do not change.
 
 ## Settings
 
-Tap an item to change it. A change takes effect at once.
+Tap an item to change it. A change takes effect at once. If it cannot be
+saved, a message says "Could not save the setting. Try again." and the
+old value stays.
 
 **Drinking**
 
@@ -310,6 +315,14 @@ cannot allow a phone to join a server: both come with its next version.
   PIN, pattern or password, before it shows anything
   ([The app lock](app-lock.md)).
 
+## If Water cannot open your drinks
+
+"Could not open your drinks." means that Water could not read them just
+now. Water tries again every two seconds, and shows them as soon as it
+can. In **Settings**, the section **Sync** can be missing until you leave
+Water and come back. If the message stays for more than a few seconds, swipe Water away
+in the list of recent apps, and open it again.
+
 ## TalkBack
 
 - Amounts are read with the unit in words, such as "250 millilitres" or
@@ -437,11 +450,10 @@ Limits of backups:
 
 Other:
 
-15. When the phone's storage is completely full, a quick amount,
-    **Save** or a change in **Settings** can close Water. What was
-    saved before stays. A restore says "Not enough room on the phone"
-    and changes nothing. A snooze can be lost when Water stops. Free
-    some room on the phone.
+15. When the phone's storage is completely full, a new drink or a change
+    can fail. What was saved before stays. A restore says "Not enough
+    room on the phone" and changes nothing. A snooze can be lost when
+    Water stops. Free some room on the phone.
 16. Never type your real recovery words into a preview build of a pull
     request. Use test words.
 17. No accessibility checks run on an emulator for Water. A TalkBack

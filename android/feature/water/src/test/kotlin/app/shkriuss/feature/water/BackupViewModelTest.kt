@@ -432,7 +432,7 @@ class BackupViewModelTest {
 
         assertEquals("read again while \"Restoring the backup\" shows", listOf<BackupStep?>(BackupStep.Checking, BackupStep.Restoring), steps.toList())
         assertEquals(BackupStep.Restored, state.step)
-        assertEquals(listOf(300, 250, 150), runBlocking { repository.drinksOf(THE_DAY).first() }.map { it.amountMl })
+        assertEquals(listOf(300, 250, 150), runBlocking { repository.drinksOf(THE_DAY).first().getOrThrow() }.map { it.amountMl })
         assertEquals(3_000, runBlocking { repository.factsOf(THE_DAY) }.goalMl)
     }
 
@@ -459,7 +459,7 @@ class BackupViewModelTest {
         restore()
 
         assertEquals(BackupStep.Restored, state.step)
-        assertEquals(listOf(250, 150), runBlocking { repository.drinksOf(THE_DAY).first() }.map { it.amountMl })
+        assertEquals(listOf(250, 150), runBlocking { repository.drinksOf(THE_DAY).first().getOrThrow() }.map { it.amountMl })
     }
 
     @Test
@@ -495,7 +495,7 @@ class BackupViewModelTest {
         restore()
 
         assertEquals(BackupStep.Restored, state.step)
-        assertEquals("the deletion is the newer edit, so it stays", emptyList<Drink>(), runBlocking { repository.drinksOf(THE_DAY).first() })
+        assertEquals("the deletion is the newer edit, so it stays", emptyList<Drink>(), runBlocking { repository.drinksOf(THE_DAY).first().getOrThrow() })
     }
 
     @Test
