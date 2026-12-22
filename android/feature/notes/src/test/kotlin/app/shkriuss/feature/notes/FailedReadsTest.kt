@@ -6,8 +6,10 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -58,7 +60,9 @@ class FailedReadsTest {
         phone.close()
     }
 
-    private fun list() = models.started(NotesListViewModel(repository, snackbars, Dispatchers.IO, wait = {}))
+    /** A list that searches with no pause. [beforeATry] is the wait before a list that could not be read is read again. */
+    private fun list(beforeATry: suspend () -> Unit = { delay(TRY_AGAIN_MILLIS) }) =
+        models.started(NotesListViewModel(repository, snackbars, Dispatchers.IO, wait = { if (it == TRY_AGAIN_MILLIS) beforeATry() }))
 
     private fun open(id: String) = models.started(NoteViewModel(repository, adds, reader, snackbars, id, scope, Dispatchers.IO, { endPause.receive() }) { 0 })
 
@@ -240,21 +244,31 @@ class FailedReadsTest {
     }
 
     @Test
-    fun aSearchShowsWhatItFindsWithoutAWriteAndAClearedOneDoesNotWaitForIt() {
+    fun aSearchShowsWhatItFindsWithoutAWriteOnceTheNamesOfTheFilesCanBeRead() {
         noteWithFile("Trip")
         val list = list()
         list.shown { it.others.singleOrNull()?.fileCount == 1 }
         database.rename("attachment RENAME COLUMN name TO gone")
         list.search("ticket")
         list.state.await { it.list == NotesListState.Failed }
-        list.search("")
-        assertEquals("Trip", list.shown { it.query.isEmpty() }.others.single().title)
-        list.search("ticket")
-        list.state.await { it.list == NotesListState.Failed }
 
         database.rename("attachment RENAME COLUMN gone TO name")
 
         assertEquals("ticket.jpg", list.shown { it.query == "ticket" }.others.single().match?.fileName)
+    }
+
+    @Test
+    fun anotherSearchDoesNotWaitUntilTheOneThatCouldNotBeReadIsReadAgain() {
+        noteWithFile("Trip")
+        val list = list(beforeATry = { awaitCancellation() })
+        list.shown { it.others.singleOrNull()?.fileCount == 1 }
+        database.rename("attachment RENAME COLUMN name TO gone")
+        list.search("ticket")
+        list.state.await { it.list == NotesListState.Failed }
+
+        list.search("")
+
+        assertEquals("Trip", list.shown { it.query.isEmpty() }.others.single().title)
     }
 
     /**
@@ -300,6 +314,31 @@ class FailedReadsTest {
         save(id, "Trip", "Passport and tickets")
 
         stays(LONGER_THAN_A_NEW_START) { note.state.value.failed }
+    }
+
+    /**
+     * Only the first read runs into the failure of Room. The others would
+     * show notes once and follow no write: one that starts with it, and
+     * one of a later screen.
+     */
+    @Test
+    fun onceRoomCannotWatchEveryScreenKeepsTheErrorAlsoOneThatOpensLater() {
+        val id = noteWithFile("Trip")
+        val (list, settings) = database.whileRoomCannotStartToWatch {
+            Pair(list(), models.started(SettingsViewModel(repository))).also { (list, settings) ->
+                list.state.await { it.list == NotesListState.Failed }
+                settings.files.await { it == FilesLine.Failed }
+            }
+        }
+        val note = open(id)
+
+        save(id, "Trip", "Passport and tickets")
+
+        note.state.await { it.noteFailed && it.filesFailed }
+        stays(LONGER_THAN_A_NEW_START) {
+            list.state.value.list == NotesListState.Failed && settings.files.value == FilesLine.Failed &&
+                note.state.value.noteFailed && note.state.value.filesFailed
+        }
     }
 
     private companion object {

@@ -272,6 +272,40 @@ class FailedReadsTest {
         stays(LONGER_THAN_A_NEW_START) { entries.state.value.failed }
     }
 
+    /**
+     * Only the first read runs into the failure of Room. The others would
+     * show entries once and follow no write: one that starts with it, one
+     * that a move to another month starts, and one of a later screen.
+     */
+    @Test
+    fun onceRoomCannotWatchEveryScreenKeepsTheErrorAlsoAfterAMoveAndWhenItOpensLater() {
+        val food = addCategory("Food")
+        addEntry(food.id)
+        val (month, entries) = database.whileRoomCannotStartToWatch {
+            Pair(month(), entries()).also { (month, entries) ->
+                month.state.await { it.failed }
+                entries.state.await { it.failed }
+            }
+        }
+        val category = category()
+        category.open(CategoryKey(food.id, Kind.SPENDING))
+        val form = form()
+        form.openNew(NewEntryStart(Kind.SPENDING, food.id, null, "GEL"))
+        val settings = models.started(SettingsViewModel(repository, snackbars, work))
+
+        month.previousMonth()
+        month.nextMonth()
+        addEntry(food.id)
+
+        category.state.await { it.failed }
+        form.state.await { it.failed }
+        settings.state.await { it.failed }
+        stays(LONGER_THAN_A_NEW_START) {
+            month.state.value.failed && entries.state.value.failed && category.state.value.failed &&
+                form.state.value.failed && settings.state.value.failed
+        }
+    }
+
     @Test
     fun noLimitFollowsTheLimitAgainAfterItCouldNotBeRead() {
         val food = addCategory("Food")

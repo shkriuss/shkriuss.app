@@ -149,7 +149,8 @@ data class NotesListScreen(
  * The list of Notes, its search and **New note** (docs/apps/notes/spec.md,
  * "Notes" and "Search"). What is typed filters the list 300 ms after the
  * last key; clearing the field shows every note at once. Nothing of a
- * search is stored. [wait] is the pause, which tests control.
+ * search is stored. [wait] is that pause, and the one before a list that
+ * could not be read is read again. Tests control both.
  *
  * It has one state, [state]. What is typed is set in it at once, on the
  * thread of the press, so the field never shows an older text; the list
@@ -195,7 +196,7 @@ class NotesListViewModel(
                 .collectLatest { list ->
                     screen.update { it.copy(list = list) }
                     if (list == NotesListState.Failed) {
-                        delay(TRY_AGAIN_MILLIS)
+                        wait(TRY_AGAIN_MILLIS)
                         again.update { it + 1 }
                     }
                 }

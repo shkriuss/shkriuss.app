@@ -664,7 +664,7 @@ class NotesRepositoryTest {
     }
 
     @Test
-    fun aSaveReadsTheFilesAgainOnlyAfterAReadOfThemFailed() {
+    fun aSaveNeverReadsTheFilesAgainAlsoAfterAReadOfThemFailed() {
         val id = phone.note("Trip")
         val ticket = file(id)
         val reads = CopyOnWriteArrayList<Result<List<NoteFile>>>()
@@ -675,15 +675,16 @@ class NotesRepositoryTest {
             stays { reads.size == 1 }
             phone.database.refuseReadsOfShown(AttachmentEntity.TABLE)
             phone.database.writeTo(AttachmentEntity.TABLE)
-            eventually { reads.size == 2 && reads.last().isFailure }
+            eventually { reads.last().isFailure }
 
             phone.database.acceptReadsOfShown(AttachmentEntity.TABLE)
-            retitle(id, "Trip to Tbilisi")
 
-            eventually { reads.size == 3 }
+            // How often the read failed meanwhile depends on how fast the test runs.
+            eventually { reads.last().isSuccess }
             assertEquals(listOf(ticket), reads.last().getOrThrow().map { it.id })
+            val once = reads.size
             retitle(id, "Trip to Kutaisi")
-            stays { reads.size == 3 }
+            stays { reads.size == once }
         } finally {
             watching.cancel()
         }

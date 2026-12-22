@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -204,6 +205,9 @@ class NotesRepository(
      */
     fun totals(): Flow<Result<FileTotals>> = reads(NoteEntity.TABLE, AttachmentEntity.TABLE) { attachments.shownTotals() }
 
+    /** The failure of Room to start to watch the tables, once it happened: Notes then cannot follow a write until it starts again ([startedAgain]). */
+    private val cannotWatch = MutableStateFlow<SQLException?>(null)
+
     /**
      * What [read] gives, read again after each write of one of [tables]. A
      * read that fails gives its failure and is tried again until it works
@@ -218,7 +222,7 @@ class NotesRepository(
         database.invalidationTracker.createFlow(NoteEntity.TABLE, AttachmentEntity.TABLE)
             .filter { written -> tables.any { it in written } }
             .readEach { read() }
-            .startedAgain { notes.tryTables() }
+            .startedAgain(cannotWatch) { notes.tryTables() }
 
     /** The note [id], or null if it is not stored or is deleted. */
     suspend fun findNote(id: String): Note? = notes.find(id)?.takeUnless { it.record.isDeleted }?.let(::noteOf)

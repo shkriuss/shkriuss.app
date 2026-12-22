@@ -124,6 +124,9 @@ class BudgetRepository(
         regionCurrency.value = defaultCurrency()
     }
 
+    /** The failure of Room to start to watch the tables, once it happened: Budget then cannot follow a write until it starts again ([startedAgain]). */
+    private val cannotWatch = MutableStateFlow<SQLException?>(null)
+
     /**
      * What [read] gives with the region's currency, read again after each
      * write of Budget, of any of the four tables, and after a change of
@@ -139,7 +142,7 @@ class BudgetRepository(
         database.invalidationTracker.createFlow(CategoryEntity.TABLE, EntryEntity.TABLE, MonthLimitEntity.TABLE, SettingsEntity.TABLE)
             .combine(regionCurrency) { _, region -> region }
             .readEach(read)
-            .startedAgain { settings.tryTables() }
+            .startedAgain(cannotWatch) { settings.tryTables() }
 
     /**
      * The records of [month], all in one read transaction, and again after
