@@ -223,4 +223,10 @@
     <string name="reminders_damaged_start_empty">Reminders starts with no reminders and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nThe damaged file stays on this phone until you delete it in Settings.</string>
     <!-- %1$s is the date the file was put aside, such as "22 December 2026". -->
     <string name="reminders_damaged_delete">It holds the reminders you had until %1$s, and Reminders cannot open it. Delete it once you have your reminders back. You cannot undo this.</string>
+    <!-- The file is empty or gone, and only the file that SQLite keeps beside it is left. -->
+    <string name="reminders_lost_title">The file with your reminders is empty or gone</string>
+    <string name="reminders_lost_body">Only a file with your latest changes is still on this phone, and Reminders cannot open it alone. Reminders deleted nothing.\n\nUntil you choose, you cannot use Reminders, and reminders may not come.</string>
+    <string name="reminders_lost_start_empty">Reminders starts with no reminders and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
+    <!-- %1$s is a date, such as 22 December 2026. -->
+    <string name="reminders_lost_delete">It holds the latest changes to your reminders until %1$s, and Reminders cannot open it alone. Delete it once you have your reminders back. You cannot undo this.</string>
 </resources>

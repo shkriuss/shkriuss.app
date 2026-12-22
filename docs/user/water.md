@@ -349,6 +349,13 @@ nothing was deleted. Until you choose, you cannot use Water, and reminders may n
 If Water does not open again by itself after step 3, open it yourself.
 With the app lock on, you unlock Water once more.
 
+A fault can also leave that file empty, or take it away. A second file
+often holds your latest changes. If that one is still on the phone,
+Water shows "The file with your drinks is empty or gone", and the steps
+are the same. Water deletes nothing. But it cannot open the second file
+alone. If that one is gone too, Water cannot tell this from its first
+start, and starts empty.
+
 ## TalkBack
 
 - Amounts are read with the unit in words, such as "250 millilitres" or

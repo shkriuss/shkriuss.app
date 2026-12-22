@@ -1,5 +1,6 @@
 package app.shkriuss.feature.tasks.ui
 
+import app.shkriuss.core.data.Remains
 import app.shkriuss.core.security.DamagedFileWords
 import app.shkriuss.feature.tasks.R
 
@@ -9,4 +10,12 @@ val TasksDamagedFile: DamagedFileWords = DamagedFileWords(
     body = R.string.tasks_damaged_body,
     startEmpty = R.string.tasks_damaged_start_empty,
     delete = R.string.tasks_damaged_delete,
+    lost = mapOf(
+        Remains.CHANGES to DamagedFileWords(
+            title = R.string.tasks_lost_title,
+            body = R.string.tasks_lost_body,
+            startEmpty = R.string.tasks_lost_start_empty,
+            delete = R.string.tasks_lost_delete,
+        ),
+    ),
 )

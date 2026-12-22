@@ -14,6 +14,10 @@ month against the limits you plan. Its specification is
   sync. Settings then has the section **Damaged file**, where you
   delete it once you no longer need it. Before, Android deleted the
   damaged file, and Budget started empty without a word.
+- If the file with your budget is empty or gone, but the file with
+  your latest changes is still on the phone, Budget says so, with the
+  same two buttons, and keeps what is left. Before, Budget started
+  empty without a word, and the latest changes were deleted.
 - After "Could not open your budget.", Month, Entries, an open category,
   the entry form and Settings try again every two seconds, and show what
   they hold as soon as Budget can read its database. What you typed in

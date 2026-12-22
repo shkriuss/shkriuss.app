@@ -14,6 +14,10 @@ specification is
   Settings then has the section **Damaged file**, where you delete it
   once you no longer need it. Before, Android deleted the damaged
   file, and Tasks started empty without a word.
+- If the file with your tasks is empty or gone, but the file with your
+  latest changes is still on the phone, Tasks says so, with the same
+  two buttons, and keeps what is left. Before, Tasks started empty
+  without a word, and the latest changes were deleted.
 - After "Could not open your tasks.", Today, Lists, an open list and the
   task form try again every two seconds, and show what they hold as soon
   as Tasks can read its database. What you typed in the form stays.

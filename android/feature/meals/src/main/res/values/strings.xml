@@ -244,4 +244,9 @@
     <string name="meals_lost_start_empty">Meals starts with no meals and no photos, and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nYour photos stay on this phone until you delete them in Settings.</string>
     <!-- %1$s is the date the files were put aside, such as "22 December 2026". -->
     <string name="meals_lost_delete">It holds the photos you had until %1$s, and can also hold your latest meals. Meals cannot open them. Delete it once you have your meals back. You cannot undo this.</string>
+    <!-- The file is empty or gone, and only the file that SQLite keeps beside it is left. -->
+    <string name="meals_lost_changes_body">Only a file with your latest changes is still on this phone, and Meals cannot open it alone. Meals deleted nothing.\n\nUntil you choose, you cannot use Meals.</string>
+    <string name="meals_lost_changes_start_empty">Meals starts with no meals and no photos, and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
+    <!-- %1$s is a date, such as 22 December 2026. -->
+    <string name="meals_lost_changes_delete">It holds the latest changes to your meals until %1$s, and Meals cannot open it alone. Delete it once you have your meals back. You cannot undo this.</string>
 </resources>

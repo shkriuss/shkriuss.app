@@ -8,6 +8,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.UnlockedAppForTests
+import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.writeDamaged
 import app.shkriuss.feature.budget.BudgetServices
@@ -16,6 +17,7 @@ import app.shkriuss.feature.budget.data.BudgetDatabase
 import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,6 +59,28 @@ class DamagedFileTest {
         assertArrayEquals((context as DamagedBudgetApp).damaged, context.getDatabasePath(BudgetDatabase.FILE_NAME).readBytes())
     }
 
+    /**
+     * `budget.db` is gone, and its write-ahead file is not. SQLite would start a
+     * new database, and delete the write-ahead file.
+     */
+    @Test
+    @Config(application = BudgetAppWithOnlyChanges::class)
+    fun theAppStartsWithOnlyTheLatestChangesAndAsks() {
+        ActivityScenario.launch(BudgetActivity::class.java).use {
+            compose.waitForText(words(R.string.budget_lost_title))
+            compose.onNodeWithText(words(R.string.budget_lost_body)).assertExists()
+            compose.onNodeWithText(words(R.string.budget_settings)).assertDoesNotExist()
+
+            compose.tap(SecurityR.string.sec_damaged_start_empty)
+            compose.waitForText(words(R.string.budget_lost_start_empty))
+            compose.tap(SecurityR.string.sec_cancel)
+        }
+
+        val file = context.getDatabasePath(BudgetDatabase.FILE_NAME)
+        assertFalse(file.exists())
+        assertArrayEquals((context as BudgetAppWithOnlyChanges).left, File("${file.path}-wal").readBytes())
+    }
+
     @Test
     @Config(application = UnlockedBudgetApp::class)
     fun settingsDeletesTheDamagedFileThatWasPutAside() {
@@ -87,6 +111,19 @@ class DamagedBudgetApp : UnlockedAppForTests(BudgetServices.APP_NAME), BudgetTes
     override val test: TestBudget by lazy {
         val file = BudgetDatabase.file(this)
         damaged = writeDamaged(file)
+        TestBudget(this, database = BudgetDatabase.open(file), databaseFile = file)
+    }
+}
+
+/** Budget's app class on a phone that lost `budget.db`, but not its write-ahead file: it opens the file as `BudgetApp` does. */
+class BudgetAppWithOnlyChanges : UnlockedAppForTests(BudgetServices.APP_NAME), BudgetTestApp {
+    /** The bytes of the write-ahead file. */
+    lateinit var left: ByteArray
+        private set
+
+    override val test: TestBudget by lazy {
+        left = loseAllButChanges(this, BudgetDatabase.FILE_NAME).readBytes()
+        val file = BudgetDatabase.file(this)
         TestBudget(this, database = BudgetDatabase.open(file), databaseFile = file)
     }
 }

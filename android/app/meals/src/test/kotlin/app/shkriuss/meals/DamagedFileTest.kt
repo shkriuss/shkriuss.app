@@ -8,6 +8,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.UnlockedAppForTests
+import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.loseDatabase
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.writeDamaged
@@ -84,6 +85,28 @@ class DamagedFileTest {
         assertEquals(1, File(context.noBackupFilesDir, MealsServices.PHOTOS_FOLDER).list()?.size)
     }
 
+    /**
+     * `meals.db` is gone, and its write-ahead file is not. SQLite would start a
+     * new database, and delete the write-ahead file.
+     */
+    @Test
+    @Config(application = MealsAppWithOnlyChanges::class)
+    fun theAppStartsWithOnlyTheLatestChangesAndAsks() {
+        ActivityScenario.launch(MealsActivity::class.java).use {
+            compose.waitForText(words(R.string.meals_lost_title))
+            compose.onNodeWithText(words(R.string.meals_lost_changes_body)).assertExists()
+            compose.onNodeWithText(words(R.string.meals_settings)).assertDoesNotExist()
+
+            compose.tap(SecurityR.string.sec_damaged_start_empty)
+            compose.waitForText(words(R.string.meals_lost_changes_start_empty))
+            compose.tap(SecurityR.string.sec_cancel)
+        }
+
+        val file = context.getDatabasePath(MealsDatabase.FILE_NAME)
+        assertFalse(file.exists())
+        assertArrayEquals((context as MealsAppWithOnlyChanges).left, File("${file.path}-wal").readBytes())
+    }
+
     @Test
     @Config(application = UnlockedMealsApp::class)
     fun settingsDeletesTheDamagedFileThatWasPutAside() {
@@ -124,6 +147,19 @@ class DamagedMealsApp : UnlockedAppForTests(MealsServices.APP_NAME), MealsTestAp
 class LostMealsApp : UnlockedAppForTests(MealsServices.APP_NAME), MealsTestApp {
     override val test: TestMeals by lazy {
         loseDatabase(this, MealsServices.PHOTOS_FOLDER)
+        val file = MealsDatabase.file(this)
+        TestMeals(this, database = MealsDatabase.open(file), databaseFile = file)
+    }
+}
+
+/** Meals' app class on a phone that lost `meals.db`, but not its write-ahead file: it opens the file as `MealsApp` does. */
+class MealsAppWithOnlyChanges : UnlockedAppForTests(MealsServices.APP_NAME), MealsTestApp {
+    /** The bytes of the write-ahead file. */
+    lateinit var left: ByteArray
+        private set
+
+    override val test: TestMeals by lazy {
+        left = loseAllButChanges(this, MealsDatabase.FILE_NAME).readBytes()
         val file = MealsDatabase.file(this)
         TestMeals(this, database = MealsDatabase.open(file), databaseFile = file)
     }

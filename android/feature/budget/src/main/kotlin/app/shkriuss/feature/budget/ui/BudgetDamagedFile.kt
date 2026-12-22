@@ -1,5 +1,6 @@
 package app.shkriuss.feature.budget.ui
 
+import app.shkriuss.core.data.Remains
 import app.shkriuss.core.security.DamagedFileWords
 import app.shkriuss.feature.budget.R
 
@@ -9,4 +10,12 @@ val BudgetDamagedFile: DamagedFileWords = DamagedFileWords(
     body = R.string.budget_damaged_body,
     startEmpty = R.string.budget_damaged_start_empty,
     delete = R.string.budget_damaged_delete,
+    lost = mapOf(
+        Remains.CHANGES to DamagedFileWords(
+            title = R.string.budget_lost_title,
+            body = R.string.budget_lost_body,
+            startEmpty = R.string.budget_lost_start_empty,
+            delete = R.string.budget_lost_delete,
+        ),
+    ),
 )
