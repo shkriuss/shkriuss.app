@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
@@ -31,6 +32,8 @@ import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.feature.water.R
+import app.shkriuss.feature.water.data.IntakeEntity
+import app.shkriuss.feature.water.data.SettingsEntity
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -194,6 +197,29 @@ class WaterScreensTest {
         compose.waitForText(words(R.string.water_no_drinks_today))
         compose.tap(R.string.water_undo)
         compose.waitForText("09:30 · 350 ml")
+    }
+
+    @Test
+    fun aSaveThatTheDatabaseRefusesKeepsTheSheetAndTheNextSaveWorks() {
+        start()
+        compose.tap(R.string.water_other_amount)
+        field(R.string.water_amount).performTextReplacement("330")
+        refuseWritesTo(IntakeEntity.TABLE)
+
+        compose.tap(R.string.water_save)
+
+        val refused = words(R.string.water_drink_not_saved)
+        compose.waitForText(refused)
+        // TalkBack announces it when it appears.
+        compose.onNode(hasText(refused)).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        field(R.string.water_amount).assert(hasText("330"))
+
+        acceptWritesTo(IntakeEntity.TABLE)
+        compose.tap(R.string.water_save)
+
+        compose.waitForText("14:05 · 330 ml")
+        compose.waitForText("Added 330 ml")
+        compose.waitForGone(hasText(refused))
     }
 
     @Test
@@ -512,6 +538,20 @@ class WaterScreensTest {
         compose.waitForText(words(R.string.water_reminder_not_asked))
         assertTrue(settings().remindersOn)
         scenario.onActivity { assertNull("Android was not asked", shadowOf(it).lastRequestedPermission) }
+    }
+
+    @Test
+    fun aSwitchThatCannotBeStoredStaysOffAndAsksNothing() {
+        notificationsAllowed(false)
+        openSettings()
+        refuseWritesTo(SettingsEntity.TABLE)
+
+        compose.tap(R.string.water_remind_me)
+
+        compose.waitForText(words(R.string.water_setting_not_saved))
+        compose.onNode(hasText(words(R.string.water_remind_me)) and hasClickAction())
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+        compose.onAllNodes(hasText(words(R.string.water_question_text))).assertCountEquals(0)
     }
 
     @Test

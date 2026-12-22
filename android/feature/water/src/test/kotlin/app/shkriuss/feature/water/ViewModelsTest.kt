@@ -111,7 +111,7 @@ class ViewModelsTest {
         assertEquals(250, screen.totalMl)
         assertEquals(12, screen.percent)
 
-        model.undo(screen.snackbar!!)
+        model.undo(screen.snackbar as DrinkSnackbar)
         val undone = model.state.await { it.drinks.isEmpty() && it.snackbar == null }
         assertNull(undone.snackbar)
         assertNotNull("Undo only marks the drink as deleted", runBlocking { database.intake().find(TestIdSource.idNumber(1)) })
@@ -184,7 +184,7 @@ class ViewModelsTest {
         // The snackbar comes when the drink is written, the list when Room tells of it: either can come first.
         val saved = model.state.await { it.drinks.isNotEmpty() && it.snackbar != null }
         assertEquals(THE_DAY.minusDays(1), saved.drinks.single().day)
-        assertEquals(DrinkSnackbar.Kind.ADDED, saved.snackbar?.kind)
+        assertEquals(DrinkSnackbar.Kind.ADDED, (saved.snackbar as DrinkSnackbar).kind)
     }
 
     @Test
@@ -242,7 +242,7 @@ class ViewModelsTest {
         assertNull(deleted.sheet)
         assertEquals(DrinkSnackbar(DrinkSnackbar.Kind.DELETED, drink.id, 250), deleted.snackbar)
 
-        model.undo(deleted.snackbar!!)
+        model.undo(deleted.snackbar as DrinkSnackbar)
         assertEquals(listOf(drink), model.state.await { it.drinks.isNotEmpty() }.drinks)
     }
 
@@ -251,9 +251,9 @@ class ViewModelsTest {
         val model = today()
         model.loaded()
         model.addQuick(1)
-        val first = model.state.await { it.snackbar != null }.snackbar!!
+        val first = model.state.await { it.snackbar != null }.snackbar as DrinkSnackbar
         model.addQuick(2)
-        val second = model.state.await { it.drinks.size == 2 && it.snackbar != first }.snackbar!!
+        val second = model.state.await { it.drinks.size == 2 && it.snackbar != first }.snackbar as DrinkSnackbar
 
         // Undo on "Added 250 ml" comes after the second drink was stored, before its snackbar replaced the first.
         model.undo(first)

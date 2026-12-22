@@ -1,10 +1,12 @@
 package app.shkriuss.feature.water
 
+import android.database.SQLException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -33,6 +35,8 @@ data class SettingsScreen(
     val settings: WaterSettings = WaterSettings(),
     /** The goal of today, in millilitres. It follows the date. */
     val goalMl: Int = GoalRules.DEFAULT_GOAL_ML,
+    /** The snackbar after a change that the database refused, while it shows. */
+    val notSaved: SettingNotSaved? = null,
 ) {
     /** True when no reminder fits between "From" and "Until": a line says so. It blocks nothing. */
     val noReminderFits: Boolean
@@ -40,17 +44,27 @@ data class SettingsScreen(
 }
 
 /**
+ * "Could not save the setting. Try again.": a change of a setting that the
+ * database refused, as on a full disk. The old value stays. Each refusal
+ * is equal only to itself, so a second one shows again.
+ */
+class SettingNotSaved
+
+/**
  * The ViewModel of Settings. A change takes effect at once: there is no
  * Save button. Each change checks what was typed first and says whether it
  * was taken, so that the dialog can name what is wrong and keep the old
- * value. The goal it shows and the goal it saves are those of the date of
- * [today], the one source of today's date.
+ * value. A change that the database refuses keeps the old value too, and
+ * the screen says so. The goal it shows and the goal it saves are those of
+ * the date of [today], the one source of today's date.
  */
 class SettingsViewModel(
     private val repository: WaterRepository,
     private val today: WaterToday,
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
+    private val notSaved = MutableStateFlow<SettingNotSaved?>(null)
+
     /** What the screen shows. */
     val state: StateFlow<SettingsScreen> = combine(repository.settings(), repository.goals(), today.date, ::Triple)
         .runningFold(SettingsScreen(loaded = false)) { before, (readSettings, readGoals, dateToday) ->
@@ -61,7 +75,8 @@ class SettingsViewModel(
             } else {
                 SettingsScreen(loaded = true, settings = settings, goalMl = goals.goalOf(dateToday.asWaterDay()))
             }
-        }.stateIn(viewModelScope + work, SharingStarted.Eagerly, SettingsScreen(loaded = false))
+        }.combine(notSaved) { screen, shown -> screen.copy(notSaved = shown) }
+        .stateIn(viewModelScope + work, SharingStarted.Eagerly, SettingsScreen(loaded = false))
 
     private val settings: WaterSettings get() = state.value.settings
 
@@ -114,11 +129,16 @@ class SettingsViewModel(
     }
 
     /**
-     * The switch "Remind me to drink". It takes effect at once. Turning it
-     * on may start the question for notifications, which
-     * [RemindersViewModel.remindersTurnedOn] decides.
+     * The switch "Remind me to drink". It takes effect at once, and
+     * [onSaved] runs once it is stored. Turning it on may start the
+     * question for notifications, which
+     * [RemindersViewModel.remindersTurnedOn] decides. A switch that could
+     * not be stored must not ask.
      */
-    fun setRemindersOn(on: Boolean) = change { it.copy(remindersOn = on) }
+    fun setRemindersOn(on: Boolean, onSaved: () -> Unit = {}) = inOrder {
+        repository.changeSettings { it.copy(remindersOn = on) }
+        onSaved()
+    }
 
     /** "Every": one of [SettingsRules.INTERVALS]. It can be changed while reminders are off. */
     fun setInterval(minutes: Int) {
@@ -169,13 +189,23 @@ class SettingsViewModel(
      * ended. Each write is a coroutine of its own, and nothing else keeps
      * two of them in line: on a busy phone a change made an instant after
      * another could reach the database first, and the older change would
-     * then be the one that stays.
+     * then be the one that stays. If the database refuses [write], the old
+     * value stays, and the snackbar says so.
      */
     private fun inOrder(write: suspend () -> Unit) {
         val before = lastWrite
         lastWrite = viewModelScope.launch(work) {
             before?.join()
-            write()
+            try {
+                write()
+            } catch (_: SQLException) {
+                notSaved.value = SettingNotSaved()
+            }
         }
+    }
+
+    /** The snackbar [shown] went away. A newer one stays. */
+    fun notSavedDismissed(shown: SettingNotSaved) {
+        notSaved.compareAndSet(shown, null)
     }
 }

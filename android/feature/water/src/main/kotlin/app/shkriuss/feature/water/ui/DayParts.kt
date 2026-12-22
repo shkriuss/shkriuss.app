@@ -33,6 +33,7 @@ import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.feature.water.DayScreen
 import app.shkriuss.feature.water.DayViewModel
 import app.shkriuss.feature.water.Drink
+import app.shkriuss.feature.water.DaySnackbar
 import app.shkriuss.feature.water.DrinkSnackbar
 import app.shkriuss.feature.water.R
 import app.shkriuss.core.design.R as DesignR
@@ -128,24 +129,27 @@ internal fun DrinkList(screen: DayScreen, format: WaterFormat, onEdit: (Drink) -
 
 /**
  * Shows the snackbar of [screen] on [host]: "Added 250 ml" or "Drink
- * deleted", each with Undo. TalkBack announces it with its action.
+ * deleted", each with Undo, or "Could not change your drinks. Try again."
+ * after a change that the database refused. TalkBack announces it with its
+ * action.
  */
 @Composable
 internal fun DaySnackbars(screen: DayScreen, model: DayViewModel, host: ShkSnackbarHostState, format: WaterFormat) {
     val snackbar = screen.snackbar
-    val message = when (snackbar?.kind) {
-        DrinkSnackbar.Kind.ADDED -> stringResource(R.string.water_added, format.amount(snackbar.amountMl, screen.unit))
-        DrinkSnackbar.Kind.DELETED -> stringResource(R.string.water_drink_deleted)
+    val message = when (snackbar) {
+        is DrinkSnackbar -> when (snackbar.kind) {
+            DrinkSnackbar.Kind.ADDED -> stringResource(R.string.water_added, format.amount(snackbar.amountMl, screen.unit))
+            DrinkSnackbar.Kind.DELETED -> stringResource(R.string.water_drink_deleted)
+        }
+        is DaySnackbar.CouldNotChange -> stringResource(R.string.water_could_not_change)
         null -> null
     }
-    val undo = stringResource(R.string.water_undo)
+    val undo = if (snackbar is DrinkSnackbar) stringResource(R.string.water_undo) else null
     LaunchedEffect(snackbar) {
         if (snackbar == null || message == null) return@LaunchedEffect
-        when (host.show(message, undo)) {
-            // The snackbar that was shown, not the newest one: Undo changes back the drink its message named.
-            ShkSnackbarResult.ActionPerformed -> model.undo(snackbar)
-            ShkSnackbarResult.Dismissed -> model.snackbarDismissed(snackbar)
-        }
+        val result = host.show(message, undo)
+        // The snackbar that was shown, not the newest one: Undo changes back the drink its message named.
+        if (result == ShkSnackbarResult.ActionPerformed && snackbar is DrinkSnackbar) model.undo(snackbar) else model.snackbarDismissed(snackbar)
     }
 }
 

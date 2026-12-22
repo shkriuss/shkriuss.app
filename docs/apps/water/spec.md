@@ -131,6 +131,10 @@ From top to bottom, in one column:
 After each new drink a snackbar says "Added 250 ml", with **Undo**. Undo
 marks that drink as deleted.
 
+A quick amount, a delete or an **Undo** that the database refuses, as on
+a full disk, changes nothing: the snackbar says "Could not change your
+drinks. Try again.", with no **Undo**.
+
 The reminder line:
 
 | State | The line says | Button |
@@ -203,6 +207,12 @@ Rules:
    add it on that day first, then delete it. Deleting first can take
    that day out of History, which starts at the first day with a drink.
 4. Save with no change closes the sheet and writes nothing.
+5. A Save that the database refuses, as on a full disk, changes nothing.
+   The sheet opens again with what was typed, and says above its
+   buttons: "Could not save the drink. Try again." The words stay until
+   the next Save. If another sheet or another day opened meanwhile, that
+   one stays, and the snackbar says "Could not change your drinks. Try
+   again."
 
 On every width the sheet is a bottom sheet. From 600dp it is no wider
 than the design system's sheet allows.
@@ -241,7 +251,8 @@ One day from History, today included.
    [Add a drink](#add-a-drink-and-edit-a-drink) for that day.
 4. The drinks of that day, newest first, as on Today. A tap edits a
    drink. With no drinks: "No drinks on this day."
-5. The same snackbars as Today after a new drink or a delete.
+5. The same snackbars as Today after a new drink, a delete, or a change
+   that the database refuses.
 
 The goal shown is the goal that day had
 ([The goal of a day](#the-goal-of-a-day)). A change of the goal never
@@ -256,7 +267,9 @@ is "Drinks", not "Drinks today".
 1. Today, History and an open [Day](#day) show `ShkErrorState`, "Could
    not open your drinks.", in place of what they hold. The top bar
    stays. A sheet that is open stays, with what you typed, and so does a
-   snackbar with its **Undo**.
+   snackbar with its **Undo**. A **Save** or an **Undo** that fails
+   meanwhile says so, as on a full disk
+   ([Today](#today), [Add a drink](#add-a-drink-and-edit-a-drink)).
 2. [Settings](#settings-screen) shows the same in place of Drinking and
    Reminders. Backup, Security and About stay. Sync stays too, if Water
    could read its `sync_` tables once since it started. Otherwise Sync is
@@ -423,6 +436,11 @@ The dialogs (owner's decisions):
    keeps its old time. The time can be changed, or the picker cancelled.
 6. A number field shows its unit after the number, "ml" or "fl oz", as
    the drink sheet does.
+
+A change that the database refuses, as on a full disk, keeps the old
+value, and a snackbar says "Could not save the setting. Try again." The
+switch "Remind me to drink" then stays as it was, and starts no
+[question](#asking-for-notifications).
 
 Two more rules of the owner:
 
@@ -1306,8 +1324,8 @@ that this backup holds something this version of Water cannot read.
      (`WaterReminders.afterRestore`).
    - If the database refuses a read in this step, the restore still
      stands, since its records are written. A reminder that is showing
-     then stays until the next change, and the sync waits for the next
-     start of Water.
+     then stays until the next change, and so does the alarm. The step
+     after a change in Water does the same.
 2. Today and History show the restored drinks at once: their screens
    read the database through flows.
 3. If the backup turned reminders on and Android has not asked on this
@@ -1552,7 +1570,8 @@ first that applies:
 3. **Quick amounts.** Each button is read "Add 250 millilitres". "Other
    amount" is read as it is.
 4. **Changes are announced.** The snackbars after an add and a delete
-   are read, with their Undo action.
+   are read, with their Undo action. So are the words after a change
+   that could not be saved.
 5. **A drink row is one item**: "14:05, 250 millilitres". Its action is
    "Edit".
 6. **A History row is one item**: "Thursday 12 November, 1,800 of 2,000
