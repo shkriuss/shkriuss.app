@@ -32,6 +32,7 @@ import app.shkriuss.feature.water.WaterServices
 import app.shkriuss.feature.water.WaterUnit
 import app.shkriuss.feature.water.data.GoalEntity
 import app.shkriuss.feature.water.data.IntakeEntity
+import app.shkriuss.feature.water.data.SettingsEntity
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
@@ -217,6 +218,31 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         captureWindows("AddDrinkTime")
     }
 
+    /** A Save that the database refuses, as on a full disk: the sheet comes back with what was typed, and says so. */
+    @Test
+    fun addADrinkThatCannotBeSaved() {
+        start()
+        compose.tap(R.string.water_other_amount)
+        compose.waitForText(words(R.string.water_add_drink))
+        field(R.string.water_amount).performTextReplacement("330")
+        refuseWritesTo(IntakeEntity.TABLE)
+        compose.tap(R.string.water_save)
+        compose.waitForText(words(R.string.water_drink_not_saved))
+        captureWindows("AddDrinkNotSaved")
+    }
+
+    /** A quick amount that the database refuses: nothing is added, and the snackbar says so, with no Undo. */
+    @Test
+    fun todayWhenAQuickAmountCannotBeSaved() {
+        seed { addDrink(THE_DAY, 8 * 60 + 10, 300) }
+        start()
+        compose.waitForText("08:10", substring = true)
+        refuseWritesTo(IntakeEntity.TABLE)
+        compose.onNode(hasContentDescription("Add 250 millilitres")).tapAsTalkBack()
+        compose.waitForText(words(R.string.water_could_not_change))
+        captureWindows("TodayCouldNotChange")
+    }
+
     /** Today while the database cannot be read: "Could not open your drinks." in place of all of it. */
     @Test
     fun todayWhenTheDatabaseCannotBeRead() {
@@ -302,6 +328,17 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.water_settings)
         compose.waitForSettings()
         compose.captureWholeScreen("SettingsCouldNotOpen", config, SETTINGS)
+    }
+
+    /** A setting that the database refuses keeps its old value, and the snackbar says so. */
+    @Test
+    fun settingsWhenAChangeCannotBeSaved() {
+        openSetting(R.string.water_every)
+        compose.tap(R.string.water_every_30)
+        refuseWritesTo(SettingsEntity.TABLE)
+        compose.tap(R.string.water_save)
+        compose.waitForText(words(R.string.water_setting_not_saved))
+        captureWindows("SettingsNotSaved")
     }
 
     @Test

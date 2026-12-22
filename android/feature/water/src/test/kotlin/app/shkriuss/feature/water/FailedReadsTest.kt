@@ -194,7 +194,7 @@ class FailedReadsTest {
         assertEquals("12 is fluid ounces, not millilitres", WaterUnit.US_FLUID_OUNCES, failed.unit)
         today.save()
         today.state.await { it.sheet == null }
-        today.undo(checkNotNull(added.snackbar))
+        today.undo(added.snackbar as DrinkSnackbar)
 
         database.acceptReadsOfShown(GoalEntity.TABLE)
 

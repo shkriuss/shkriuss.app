@@ -2,6 +2,7 @@ package app.shkriuss.feature.water
 
 import android.content.Context
 import android.content.Intent
+import android.database.SQLException
 import android.text.format.DateFormat
 import app.shkriuss.core.notify.Alarm
 import app.shkriuss.core.notify.AlarmHandler
@@ -303,16 +304,24 @@ class WaterReminders(
      * showing is removed when a drink was logged, reminders are off,
      * today's goal is met, or it is from another day (spec, "What a
      * reminder shows", point 6). Then the alarm moves.
+     *
+     * The change is stored by now. So a read that the database refuses
+     * here must not end in the answer that nothing was saved: the
+     * reminder then stays until the next change.
      */
     suspend fun afterChange(change: WaterChange) {
         withContext(work) {
             lock.withLock {
                 val showing = book.entries.value.showing ?: return@withLock
                 val today = time.today()
-                val answered = change == WaterChange.DRINK_ADDED ||
-                    !repository.settingsNow().remindersOn ||
-                    repository.factsOf(today).goalMet ||
-                    time.dayAt(showing) != today
+                val answered = try {
+                    change == WaterChange.DRINK_ADDED ||
+                        !repository.settingsNow().remindersOn ||
+                        repository.factsOf(today).goalMet ||
+                        time.dayAt(showing) != today
+                } catch (_: SQLException) {
+                    false
+                }
                 if (answered) {
                     book.update { it.copy(showing = null) }
                     notify().notifications.cancel(KEY)

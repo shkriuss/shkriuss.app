@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -25,6 +26,7 @@ import app.shkriuss.core.design.ShkRadioButton
 import app.shkriuss.core.design.ShkRadioGroup
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSectionHeader
+import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.design.ShkSwitch
 import app.shkriuss.core.design.ShkText
@@ -32,6 +34,7 @@ import app.shkriuss.core.design.ShkTextField
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.design.ShkTimePicker
 import app.shkriuss.core.design.ShkTopBar
+import app.shkriuss.core.design.rememberShkSnackbarHostState
 import app.shkriuss.core.security.RecoveryKeyFirstNeedState
 import app.shkriuss.core.sync.SyncSectionContent
 import app.shkriuss.core.sync.SyncSectionViewModel
@@ -75,7 +78,13 @@ internal fun SettingsContent(
     val format = rememberWaterFormat()
     var dialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     val close = { dialog = null }
-    ShkScreen(topBar = { ShkTopBar(title = stringResource(R.string.water_settings)) }, scrollable = true) {
+    val snackbars = rememberShkSnackbarHostState()
+    NotSavedSnackbar(screen, model, snackbars)
+    ShkScreen(
+        topBar = { ShkTopBar(title = stringResource(R.string.water_settings)) },
+        snackbarHostState = snackbars,
+        scrollable = true,
+    ) {
         if (!screen.loaded && !screen.failed) return@ShkScreen
         if (screen.failed) {
             ShkSectionHeader(stringResource(R.string.water_section_drinking))
@@ -145,9 +154,8 @@ private fun DrinkingAndReminders(
         text = stringResource(R.string.water_remind_me),
         checked = settings.remindersOn,
         onCheckedChange = { on ->
-            model.setRemindersOn(on)
             // Turning it on may start the question for notifications (spec, "Asking for notifications").
-            if (on) reminders.remindersTurnedOn()
+            model.setRemindersOn(on, onSaved = { if (on) reminders.remindersTurnedOn() })
         },
     )
     SettingItem(
@@ -170,6 +178,18 @@ private fun DrinkingAndReminders(
         ShkText(text = stringResource(R.string.water_no_reminder_fits), color = ShkTheme.colors.textSecondary)
     }
     ReminderLineRow(reminders, format, Modifier.padding(top = ShkSpacing.Small))
+}
+
+/** Shows "Could not save the setting. Try again." on [host] after a change that the database refused. TalkBack announces it. */
+@Composable
+private fun NotSavedSnackbar(screen: SettingsScreen, model: SettingsViewModel, host: ShkSnackbarHostState) {
+    val notSaved = screen.notSaved
+    val message = stringResource(R.string.water_setting_not_saved)
+    LaunchedEffect(notSaved) {
+        if (notSaved == null) return@LaunchedEffect
+        host.show(message)
+        model.notSavedDismissed(notSaved)
+    }
 }
 
 /** The dialogs of Settings. At most one is open; which one is kept while the phone is turned. */

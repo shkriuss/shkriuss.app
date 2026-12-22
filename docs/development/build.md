@@ -640,7 +640,7 @@ second build must write the same mapping file, or the release stops. See
   - `AppLockGateTest` and `AppLockActivitiesTest` wait for the state
     they read
     ([Tests that wait for a background thread](#tests-that-wait-for-a-background-thread)).
-- `feature/water` has 15 test classes with 283 tests: the units, the
+- `feature/water` has 16 test classes with 296 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the
@@ -653,7 +653,9 @@ second build must write the same mapping file, or the release stops. See
   with and without a write, that an open sheet, its unit, an Undo and
   the settings read last stay meanwhile, and that every screen keeps its
   error once Room could not begin to watch the tables for writes
-  (`FailedReadsTest`), backup and restore
+  (`FailedReadsTest`), that a write which the database refuses changes
+  nothing, is named on the screen and keeps what was typed
+  (`RefusedWritesTest`), backup and restore
   and the licences (`BackupViewModelTest`, `LicencesTest`), and sync
   (`WaterSyncContentTest`). The tests of its section "Sync" are in
   `core/sync-client`.
