@@ -37,6 +37,7 @@ import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.loseDatabase
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.putLostAside
@@ -1201,6 +1202,14 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(SecurityR.string.sec_damaged_delete)
         compose.waitForText(words(SecurityR.string.sec_damaged_delete_question))
         captureWindows("LostFileDelete")
+    }
+
+    /** The question on a phone where only the write-ahead file of `notes.db` is left. */
+    @Test
+    fun lostFileChanges() {
+        loseAllButChanges(ApplicationProvider.getApplicationContext(), NotesDatabase.FILE_NAME)
+        start(words(R.string.notes_lost_title))
+        compose.captureWholeScreen("LostFileChanges", config)
     }
 
     /** The stream is there before Notes makes its objects, as at a start of the app. */

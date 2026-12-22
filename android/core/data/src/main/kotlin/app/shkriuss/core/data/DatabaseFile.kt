@@ -19,13 +19,18 @@ data class SetAsideFile(
     val atMillis: Long,
     /** The size of all that was put aside, in bytes. */
     val bytes: Long,
-    /**
-     * True if the database file was empty or gone ([DatabaseFile.isLost]).
-     * Then the files that its records named were put aside, and the
-     * write-ahead file, which can hold the latest records, if one was left.
-     */
-    val lost: Boolean,
+    /** What was put aside if the database file was empty or gone, or null if it is there. */
+    val remains: Remains?,
 )
+
+/** What is left of the records of an app whose database file is empty or gone ([DatabaseFile.remains]). */
+enum class Remains {
+    /** Files that the records name, such as photos, and perhaps [CHANGES] too. */
+    FILES,
+
+    /** Only the write-ahead file, with the latest changes. SQLite cannot read it without the database file. */
+    CHANGES,
+}
 
 /**
  * The database file of an app, which is never deleted because it is
@@ -49,9 +54,9 @@ data class SetAsideFile(
  * An app class makes one, before its database. [folders] are the folders
  * of files that the records name, in the no-backup files folder. They go
  * aside with the database: with an empty one, the app would delete those
- * files as files that no record needs. For the same reason a database file
- * that is empty or gone while they hold a file counts as damaged
- * ([isLost]).
+ * files as files that no record needs. A database file that is empty or
+ * gone while something is left of its records counts as damaged too
+ * ([remains]).
  */
 class DatabaseFile(
     /** The app. */
@@ -78,17 +83,20 @@ class DatabaseFile(
     }
 
     /**
-     * True if, as the app started, the file was empty or gone while
-     * [folders] still held a file. SQLite takes that for a new database and
-     * finds no damage, but no app makes such files before it opened its
-     * database.
+     * What was left as the app started, if the file was empty or gone then.
+     * Null if the file is there, and if nothing is left, as at the first
+     * start. SQLite takes such a file for a new database, finds no damage,
+     * and deletes the write-ahead file. But nothing of this is there before
+     * a database is: no app makes files for its records first, and SQLite
+     * writes the database file before it puts anything into the write-ahead
+     * file.
      */
-    val isLost: Boolean = wanted() == null && holdsNothing() && folders.any { File(context.noBackupFilesDir, it).walk().any(File::isFile) }
+    val remains: Remains? = if (wanted() == null) remainsOf(file, context.noBackupFilesDir) else null
 
     /** Also while a move did not end: no new database may start beside what is left of the old one. */
-    private val damaged = MutableStateFlow(isLost || wanted() != null || (mark.exists() && file.exists()))
+    private val damaged = MutableStateFlow(remains != null || wanted() != null || (mark.exists() && file.exists()))
 
-    /** True once SQLite found the file damaged, or if it [isLost], until the app started again after [tryAgain] or [startEmpty]. */
+    /** True once SQLite found the file damaged, or if only its [remains] are there, until the app started again after [tryAgain] or [startEmpty]. */
     val isDamaged: StateFlow<Boolean> = damaged.asStateFlow()
 
     /**
@@ -136,8 +144,16 @@ class DatabaseFile(
     private fun setAsideFile(aside: File, atMillis: Long) = SetAsideFile(
         atMillis,
         bytes = aside.walk().filter(File::isFile).sumOf(File::length),
-        lost = File(aside, name).length() == 0L,
+        remains = remainsOf(File(aside, name), aside),
     )
+
+    /** What is left of the records of [database], whose [folders] are in [parent], or null if it is there or nothing is left. */
+    private fun remainsOf(database: File, parent: File): Remains? = when {
+        database.length() > 0 -> null
+        folders.any { File(parent, it).walk().any(File::isFile) } -> Remains.FILES
+        File("${database.path}$WRITE_AHEAD").length() > 0 -> Remains.CHANGES
+        else -> null
+    }
 
     /** Also true if there is no file: its length is then 0. */
     private fun holdsNothing(): Boolean = file.length() == 0L
@@ -184,7 +200,10 @@ class DatabaseFile(
         const val MARK = "damaged"
         const val WANTED = ".wanted"
 
+        /** SQLite writes a change here first, and later into the database file. */
+        const val WRITE_AHEAD = "-wal"
+
         /** The database and the files that SQLite keeps beside it, which belong to it. */
-        val SQLITE_FILES = listOf("", "-wal", "-shm", "-journal")
+        val SQLITE_FILES = listOf("", WRITE_AHEAD, "-shm", "-journal")
     }
 }

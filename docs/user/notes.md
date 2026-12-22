@@ -363,8 +363,12 @@ attached files are still on the phone, Notes then shows "The file with
 your notes is empty or gone", and the steps are the same. Notes deletes
 nothing. But it cannot open the attached files that are left: each one
 needs its note, which a backup or sync brings back together with its
-files. With no attached files on the phone, Notes cannot tell this from
-its first start, and starts empty.
+files.
+
+A second file often holds your latest changes. If only that one is still
+on the phone, Notes shows the same screen, and cannot open it alone
+either. If that one is gone too, Notes cannot tell this from its first
+start, and starts empty.
 
 ## TalkBack
 

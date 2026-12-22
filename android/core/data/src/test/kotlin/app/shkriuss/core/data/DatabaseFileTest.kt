@@ -18,6 +18,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -214,7 +215,7 @@ class DatabaseFileTest {
         assertStays(damagedBytes, File(put, NAME))
         assertEquals(1000L, File(put, "$STREAMS/a file").length())
         assertFalse(streams.exists())
-        assertEquals(listOf(SetAsideFile(PRESSED, put.walk().filter { it.isFile }.sumOf { it.length() }, lost = false)), runBlocking { next.setAside() })
+        assertEquals(listOf(SetAsideFile(PRESSED, put.walk().filter { it.isFile }.sumOf { it.length() }, remains = null)), runBlocking { next.setAside() })
         assertFalse(file().isDamaged.value)
     }
 
@@ -317,7 +318,7 @@ class DatabaseFileTest {
         val exists = path.exists()
         val file = file()
 
-        assertTrue(file.isLost)
+        assertEquals(Remains.FILES, file.remains)
         assertTrue(file.isDamaged.value)
         assertThrows(SQLException::class.java) { runBlocking { opened(file).notes().all() } }
         assertThrows(SQLException::class.java) { addTo(opened(file)) }
@@ -334,8 +335,60 @@ class DatabaseFileTest {
         path.writeBytes(fine)
         assertTrue(runBlocking { file.tryAgain() })
         val next = file()
-        assertFalse(next.isLost)
+        assertNull(next.remains)
         assertEquals(NOTES, notesOf(opened(next)))
+    }
+
+    @Test
+    fun anEmptyFileIsLostWhileItsWriteAheadFileIsThere() = isLostWithTheLatestChanges { path.writeBytes(ByteArray(0)) }
+
+    @Test
+    fun aFileThatIsGoneIsLostWhileItsWriteAheadFileIsThere() = isLostWithTheLatestChanges { assertTrue(path.delete()) }
+
+    /**
+     * The app stopped before SQLite moved its last note from the write-ahead
+     * file into the main file, and then the main file was lost. The
+     * write-ahead file stays byte for byte, also after a start, a read, a
+     * write and **Try again**. If the main file comes back, all is there.
+     */
+    private fun isLostWithTheLatestChanges(lose: () -> Unit) {
+        addTo(opened(file()))
+        val main = path.readBytes()
+        val ahead = File("$path-wal")
+        val latest = ahead.readBytes()
+        assertTrue(latest.isNotEmpty())
+        closeAll()
+        ahead.writeBytes(latest)
+        lose()
+        val file = file()
+
+        assertEquals(Remains.CHANGES, file.remains)
+        assertTrue(file.isDamaged.value)
+        assertThrows(SQLException::class.java) { runBlocking { opened(file).notes().all() } }
+        assertThrows(SQLException::class.java) { addTo(opened(file)) }
+        assertFalse(runBlocking { file.tryAgain() })
+        closeAll()
+        assertTrue(file().isDamaged.value)
+        assertArrayEquals(latest, ahead.readBytes())
+        assertEquals(0L, path.length())
+
+        path.writeBytes(main)
+        assertTrue(runBlocking { file.tryAgain() })
+        val next = file()
+        assertFalse(next.isDamaged.value)
+        assertEquals(NOTES + 1, notesOf(opened(next)))
+    }
+
+    /** The app can stop at any time after its first start. SQLite writes the main file before it puts anything into the write-ahead file. */
+    @Test
+    fun aFirstStartThatStopsIsNotLost() {
+        assertTrue(path.delete())
+        addTo(opened(file()))
+        assertTrue(File("$path-wal").length() > 0)
+
+        // The database is still open: its files are as a stop of the app leaves them.
+        assertFalse(file().isDamaged.value)
+        assertTrue(path.length() > 0)
     }
 
     @Test
@@ -348,24 +401,39 @@ class DatabaseFileTest {
         assertTrue(runBlocking { file().startEmpty() })
 
         val next = file()
-        assertFalse(next.isLost)
+        assertNull(next.remains)
         assertFalse(next.isDamaged.value)
         assertEquals(0, notesOf(opened(next)))
         assertFalse(streams.exists())
         assertEquals(1000L, File(aside, "$PRESSED/$STREAMS/a file").length())
         assertEquals(3L, File(aside, "$PRESSED/$NAME-wal").length())
-        assertEquals(listOf(SetAsideFile(PRESSED, bytes = 1003, lost = true)), runBlocking { next.setAside() })
+        assertEquals(listOf(SetAsideFile(PRESSED, bytes = 1003, remains = Remains.FILES)), runBlocking { next.setAside() })
+    }
+
+    @Test
+    fun startEmptyPutsAWriteAheadFileWithoutItsDatabaseAside() {
+        File("$path-wal").writeBytes(byteArrayOf(1, 2, 3))
+        assertTrue(path.delete())
+        clock.nowMillis = PRESSED
+
+        assertTrue(runBlocking { file().startEmpty() })
+
+        val next = file()
+        assertFalse(next.isDamaged.value)
+        assertEquals(0, notesOf(opened(next)))
+        assertEquals(3L, File(aside, "$PRESSED/$NAME-wal").length())
+        assertEquals(listOf(SetAsideFile(PRESSED, bytes = 3, remains = Remains.CHANGES)), runBlocking { next.setAside() })
     }
 
     /** As on a new phone: the folder is not there, or empty. */
     @Test
     fun aFirstStartIsNotLost() {
         assertTrue(path.delete())
-        assertFalse(file().isLost)
+        assertNull(file().remains)
         streams.mkdirs()
         val file = file()
 
-        assertFalse(file.isLost)
+        assertNull(file.remains)
         assertFalse(file.isDamaged.value)
         assertEquals(0, notesOf(opened(file)))
     }

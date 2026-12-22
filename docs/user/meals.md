@@ -360,9 +360,12 @@ A fault can also leave that file empty, or take it away. If your photos
 are still on the phone, Meals then shows "The file with your meals is
 empty or gone", and the steps are the same. Meals deletes nothing. But
 it cannot open the photos that are left: each one needs its meal, which
-a backup or sync brings back together with its photos. With no photos on
-the phone, Meals cannot tell this from its first start, and starts
-empty.
+a backup or sync brings back together with its photos.
+
+A second file often holds your latest changes. If only that one is still
+on the phone, Meals shows the same screen, and cannot open it alone
+either. If that one is gone too, Meals cannot tell this from its first
+start, and starts empty.
 
 ## TalkBack
 

@@ -320,6 +320,20 @@ no more of it.
 6. Water starts again by ending its process and opening its screen. With
    the app lock on, you unlock it once more. What was typed and not
    saved is lost.
+7. `water.db` also counts as damaged if it is empty or gone while its
+   write-ahead file, where SQLite writes each change first, still holds
+   something. All of the above is the same, with these words:
+   - The question: "The file with your drinks is empty or gone". "Only a
+     file with your latest changes is still on this phone, and Water
+     cannot open it alone. Water deleted nothing." Then: "Until you
+     choose, you cannot use Water, and reminders may not come."
+   - "Start empty?" ends with "The file with your latest changes stays
+     on this phone until you delete it in Settings."
+   - "Delete the damaged file?": "It holds the latest changes to your
+     drinks until 22 December 2026, and Water cannot open it alone.
+     Delete it once you have your drinks back. You cannot undo this."
+
+   If nothing is left, Water starts empty, as at its first start.
 
 How it works is in
 [data.md](../../architecture/data.md#a-damaged-file), and why in

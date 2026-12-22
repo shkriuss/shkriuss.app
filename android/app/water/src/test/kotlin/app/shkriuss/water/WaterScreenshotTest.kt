@@ -25,6 +25,8 @@ import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.loseAllButChanges
+import app.shkriuss.core.testing.putChangesAside
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.refuseReadsOfShown
 import app.shkriuss.core.testing.rename
@@ -832,6 +834,36 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(SecurityR.string.sec_damaged_delete)
         compose.waitForText(words(SecurityR.string.sec_damaged_delete_question))
         captureWindows("DamagedFileDelete")
+    }
+
+    /** The question on a phone that lost `water.db`, but not its write-ahead file. */
+    @Test
+    fun lostFile() {
+        startWithALostFile()
+        compose.captureWholeScreen("LostFile", config)
+    }
+
+    @Test
+    fun lostFileStartEmpty() {
+        startWithALostFile()
+        compose.tap(SecurityR.string.sec_damaged_start_empty)
+        compose.waitForText(words(R.string.water_lost_start_empty))
+        captureWindows("LostFileStartEmpty")
+    }
+
+    @Test
+    fun lostFileDelete() {
+        putChangesAside(ApplicationProvider.getApplicationContext(), WaterDatabase.FILE_NAME, testApp.test.clock.nowMillis - THREE_DAYS)
+        openSettings()
+        compose.tap(SecurityR.string.sec_damaged_delete)
+        compose.waitForText(words(SecurityR.string.sec_damaged_delete_question))
+        captureWindows("LostFileDelete")
+    }
+
+    /** The write-ahead file is there before Water makes its objects, as at a start of the app. */
+    private fun startWithALostFile() {
+        loseAllButChanges(ApplicationProvider.getApplicationContext(), WaterDatabase.FILE_NAME)
+        start(words(R.string.water_lost_title))
     }
 
     /** Opens Settings on a phone with a damaged file of 2.4 MB, put aside three days before. */
