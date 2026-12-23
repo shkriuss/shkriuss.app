@@ -5,8 +5,8 @@ what happens when something goes wrong, and what goes into its backup.
 Where Water or Reminders already decided a part, this page links to
 [Water's specification](../water/spec.md) or
 [Reminders' specification](../reminders/spec.md) and says only what
-differs. If this page is wrong or silent, the fix is a change to this
-page first, agreed with the owner.
+differs. If this page is wrong, or silent on something that is not
+small, the fix is a change to this page first, agreed with the owner.
 
 - Package `app.shkriuss.tasks`. App name in keys and backups: `tasks`.
   Modules `android/feature/tasks` and `android/app/tasks`.

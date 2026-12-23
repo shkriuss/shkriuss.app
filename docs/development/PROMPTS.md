@@ -10,7 +10,7 @@ claude.ai/code or the Code tab of the Claude app.
 2. Set the mode in the mode menu: **Accept edits**, or **Plan** where
    the prompt says so.
 3. Send `/model <name>` and then `/effort <level>` as two short messages,
-   as the prompt says. Skip this when it says "default".
+   as the prompt says.
 4. Paste the prompt. Replace anything in `<angle brackets>`.
 5. Claude opens a pull request and stays with it. Merge when it writes
    "Ready to merge", the checks are green and no review thread is open.
@@ -36,15 +36,21 @@ password, token or recovery key into a session.
 |---|---|---|---|
 | Typos, wording, changelog, small doc edits | `haiku` | `low` | Accept edits |
 | Docs, strings, small UI fixes, dependency updates, a release | `sonnet` | `medium` | Accept edits |
-| Building an app that follows an existing pattern | default | `medium` | Accept edits |
+| Building an app that follows an existing pattern | `opus` | `medium` | Accept edits |
 | New module, database migration, notifications, CI workflows, bug fixes | `opus` | `high` | Accept edits |
 | A specification, the audit before a release | `opus` | `high` | Plan |
 | Cryptography, backup format, sync protocol, release workflow | `opus` | `xhigh` | Plan first |
 | A problem that survived two attempts, or the hardest designs | `fable` | `high` | Plan first |
 
-"default" is what Claude Code picks for your plan. Higher effort uses
-your plan's limits faster. `fable` may be billed to usage credits on some
-plans.
+Higher effort uses your plan's limits faster. `fable` may be billed to
+usage credits on some plans.
+
+- Effort is saved for each model on its own. Check it after a change of
+  model.
+- If Claude Code says that a safety check moved the session to another
+  model, the session stays there. Send `/model opus` before you go on,
+  and have the session do again what the other model reviewed. If it
+  happens again, start a new session for the rest.
 
 ---
 
@@ -65,7 +71,8 @@ folder to docs/apps/README.md. No code.
 
 Ask me up to five questions first if the answer changes the design.
 
-Aim at 550 lines. Cover: what the app does, in two sentences; each
+Set no length target. Keep sentences short, and leave out no limit,
+rule or edge case. Cover: what the app does, in two sentences; each
 screen, in words, for phone and tablet; the data; limits and defaults;
 units; reminders, if any; settings; permissions; TalkBack; and what is
 left out of the first version. Keep the first version small. For the
@@ -84,14 +91,17 @@ time zone changes.
 
 ### 2. Build
 
-Model: default. Effort: `medium` (`high` for reminders, backup and the
+Model: `opus`. Effort: `medium` (`high` for reminders, backup and the
 app lock). One session for each part.
 
 ```text
 Read CLAUDE.md and docs/apps/<app>/spec.md. Build <part> of <app>.
-Follow the spec. If it is wrong or silent, stop and ask me. Include
-tests, screenshot tests for new or changed screens, the docs the change
-makes wrong, and the changelog under "Unreleased".
+Follow the spec. Stop and ask me only if it is wrong, or silent on
+something that is not small (CLAUDE.md, "Reviews and questions").
+Include tests, screenshot tests for new or changed screens, the docs
+the change makes wrong, and the changelog under "Unreleased".
+
+While you work, run only the tests of the modules you change.
 
 Before the first push, run the command that CI runs (CLAUDE.md,
 "Commands"), and have a subagent with a fresh context review the diff
@@ -137,11 +147,6 @@ Prompt [R6](#r6-prepare-a-release). Then follow
 
 Add the lines for the app to the specification prompt:
 
-- **Reminders**: one-time and repeating reminders, snooze, time-zone changes,
-  what happens to reminders missed while the phone was off.
-- **Tasks**: lists, due dates, repeating tasks, optional reminder per task.
-- **Notes**: plain text with simple formatting, attachments as encrypted
-  files through the system picker, search.
 - **Budget** and **Trades**: money as whole minor units, never floating
   point. Currencies. No network price data.
 - **Meals**, **Repairs**, **Shelf**: photos as encrypted files, no camera
@@ -158,79 +163,11 @@ Add the lines for the app to the specification prompt:
 
 ---
 
-## Sync
-
-### 5.1 Protocol design
-
-Model: `fable` or `opus`. Effort: `xhigh`. Mode: **Plan**. No code.
-
-```text
-Read CLAUDE.md, docs/plan/PLAN.md sections 6, 7 and 10, and
-docs/security/crypto-design.md. Write `docs/architecture/sync-protocol.md`
-and complete ADRs 0005 and 0009.
-
-Cover: device enrolment with the recovery key; device signing keys and how
-the server checks them; the request and response formats; cursors and
-sequence numbers; batching within the free-plan limits; file chunks; conflict
-rules on the device; deletion markers and when they may be purged; replay,
-rollback and reordering by a hostile server; lost and revoked devices; what
-the server can still learn (sizes, timing, counts); format versioning.
-
-The server stores only ciphertext and must never be trusted. End with a list
-of attacks you considered and how each one fails, and every open question.
-
-Also decide with me, and record each in the document or an ADR. They are
-points 5, 6 and 12 under "Found while writing this page" in
-docs/security/threat-model.md:
-- Whether the Sync app needs a way to make users update. For the data apps
-  I decided on 2026-11-13: no forced update, because they have no
-  network and updates come through Obtainium. The Sync app has a network,
-  so this is decided again for it.
-- The Sync app's TLS settings, and whether it pins the server
-  (NETWORK-1 and NETWORK-2).
-- Whether the recovery words alone can add a device to the sync server.
-```
-
-### 5.2 to 5.5 Build it
-
-Model: `opus`. Effort: `high`. One session each.
-
-```text
-Read CLAUDE.md and docs/architecture/sync-protocol.md. Build step <n> of
-sync: <step>. Follow the protocol document exactly. If it is wrong or silent,
-stop and ask.
-```
-
-Steps:
-
-- 5.2 `backend/`: the Worker with D1 and R2, tests that run locally, pinned
-  dependencies with a lockfile, an AGPL-3.0 licence file, and a deploy
-  workflow that uses the `cloudflare` environment (I am the owner and I ask
-  for that workflow).
-- 5.3 `core/sync-client`: change-set export and import, conflict rules,
-  property tests with many random edit orders. I am the owner and I ask you
-  to add the include lines for the new modules to
-  android/settings.gradle.kts, and nothing else in that file.
-- 5.4 `app/sync` and the signature-protected interface in Water. Only
-  `app/sync` declares the network permission. I am the owner and I ask you
-  to add the include lines for the new modules to
-  android/settings.gradle.kts, and nothing else in that file. Then the
-  same interface in every other released data app, one session and one
-  pull request for each.
-- 5.5 `docs/self-hosting/`: deploy from a phone browser, upgrade, costs,
-  limits, how to delete everything.
-
-### 5.6 Independent security review
-
-Use prompt R2 in a new session on each sync pull request before you merge it.
-
----
-
 ## Recurring prompts
 
 ### R1 Checks fail on a pull request
 
-Model: default. Effort: `high`.
+Model: `opus`. Effort: `high`.
 
 ```text
 The checks on pull request #<number> fail. Find the cause and fix the cause.
@@ -271,13 +208,13 @@ the spec or needs an owner-only file. List what stays open in the pull
 request and under the known problems of the user guide.
 ```
 
-For a sync pull request ([5.6](#56-independent-security-review)): write
-"pull request #<number>" in place of "<app> on main", change no files,
-and end with one line: "merge", "merge after fixes" or "do not merge".
+For a sync pull request: write "pull request #<number>" in place of
+"<app> on main", change no files, and end with one line: "merge", "merge
+after fixes" or "do not merge".
 
 ### R3 Change something you saw on the phone
 
-Model: default. Effort: `medium`.
+Model: `opus`. Effort: `medium`.
 
 ```text
 In <app>, on the <screen> screen: <what you see>. I want: <what you want>.
@@ -402,20 +339,18 @@ the next step of the project. Do it only if point 4 allows.
 2. Its next step is the first of "Every app" in PROMPTS.md that is not
    done: the specification, each part of the build that applies to the
    app, in its order, the audit, then the pull request that prepares
-   the release. For Sync, the steps are 5.1 to 5.5 of "Sync", then the
-   audit and the release of "Every app". Find out what is done from
-   docs/apps/<app>/spec.md, from "Unreleased" in
-   android/app/<app>/CHANGELOG.md and from the merged pull requests.
+   the release. Find out what is done from docs/apps/<app>/spec.md,
+   from "Unreleased" in android/app/<app>/CHANGELOG.md and from the
+   merged pull requests.
 3. If a pull request for that step is open, change nothing and tell me
-   which one. For a step of "Sync", also tell me that 5.6 asks for
-   prompt R2 on it before I merge.
+   which one.
 4. Do the step, as its prompt says, only if that prompt and the notes
    for the app ask for no more than `opus`, `high` and Accept edits:
-   a part of the build, 5.2 to 5.5, or the pull request that prepares a
-   release. Where that prompt needs an answer from me, such as a
-   version, or a sentence that starts "I am the owner and I ask you",
-   ask me first and wait.
-5. For every other step, such as a specification, an audit, 5.1 or a
-   step of Grammar, change nothing. Tell me the step, its prompt, and
-   the model, effort and mode that prompt asks for.
+   a part of the build, or the pull request that prepares a release.
+   Where that prompt needs an answer from me, such as a version, or a
+   sentence that starts "I am the owner and I ask you", ask me first and
+   wait.
+5. For every other step, such as a specification, an audit or a step of
+   Grammar, change nothing. Tell me the step, its prompt, and the model,
+   effort and mode that prompt asks for.
 ```

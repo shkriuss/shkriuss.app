@@ -51,9 +51,9 @@
    content, is in no backup and is never synced.
 4. **No DataStore.** Point 4 of 0004 is decided by this record.
 5. **Which settings are per device under sync** is for the sync design
-   (step 5.1). For example, Water's reminder settings are a record, so
-   with sync they would reach every device, and every device would
-   remind.
+   ([sync-protocol.md](../architecture/sync-protocol.md)). For example,
+   Water's reminder settings are a record, so with sync they would reach
+   every device, and every device would remind.
 
 ## Options rejected
 
@@ -74,6 +74,6 @@
   superseded by this record. Its status says so.
   [0032](0032-app-lock-settings-in-android-preferences.md) points here,
   and stays as it is: its file is state of one phone, as point 3 says.
-- Step 5.1 decides which settings sync and which stay per device.
+- The sync design decides which settings sync and which stay per device.
 - Water is the first app that follows this record
   ([spec.md](../apps/water/spec.md#table-settings)).

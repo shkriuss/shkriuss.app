@@ -8,8 +8,8 @@ this page links to [Water's specification](../water/spec.md),
 [Notes' specification](../notes/spec.md) and says only what differs.
 Meals keeps its photos as Notes keeps its files: each one encrypted
 with its own key, wiped after a delete, and synced as a stream. If this
-page is wrong or silent, the fix is a change to this page first, agreed
-with the owner.
+page is wrong, or silent on something that is not small, the fix is a
+change to this page first, agreed with the owner.
 
 - Package `app.shkriuss.meals`. App name in keys and backups: `meals`.
   Modules `android/feature/meals` and `android/app/meals`.

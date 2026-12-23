@@ -42,8 +42,8 @@ Pages:
   change gets from a session to `main`.
 - [Cloud environment](cloud-environment.md): the Claude Code cloud
   environment `android`.
-- [Prompts](PROMPTS.md): ready-to-paste prompts: the four for every app,
-  sync, and the recurring ones.
+- [Prompts](PROMPTS.md): ready-to-paste prompts: the four for every app
+  and the recurring ones.
 
 What else belongs here, as each part is built:
 

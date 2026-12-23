@@ -6,8 +6,9 @@ the networked app of [sync-protocol.md](../../architecture/sync-protocol.md),
 [ADR 0005](../../adr/0005-no-network-permission-in-data-apps.md) and
 [ADR 0009](../../adr/0009-sync-protocol-and-server.md). They fix joining,
 the list of devices, every call and when Sync runs. This page says only
-what they leave to it. If this page is wrong or silent, the fix is a
-change to this page first, agreed with the owner.
+what they leave to it. If this page is wrong, or silent on something
+that is not small, the fix is a change to this page first, agreed with
+the owner.
 
 - Package `app.shkriuss.sync`. App name in keys: `sync`. Modules
   `android/feature/sync` (screens, the run, the server client, the

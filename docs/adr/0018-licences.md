@@ -25,8 +25,7 @@
 ## Consequences
 
 - The root [LICENSE](../../LICENSE) holds the GPL-3.0 text.
-- The backend gets its own AGPL-3.0 licence file in `backend/` (step 5.2 in
-  [PROMPTS.md](../development/PROMPTS.md)).
+- The backend gets its own AGPL-3.0 licence file in `backend/`.
 - Open: "GPL-3.0-only" or "GPL-3.0-or-later" (section 17). The owner
   decides later.
 - Open: "AGPL-3.0-only" or "AGPL-3.0-or-later" for the backend. The plan

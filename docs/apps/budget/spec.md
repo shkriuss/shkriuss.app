@@ -6,8 +6,8 @@ backup. Where Water, Tasks or Notes already decided a part, this page
 links to [Water's specification](../water/spec.md),
 [Tasks' specification](../tasks/spec.md) or
 [Notes' specification](../notes/spec.md) and says only what differs. If
-this page is wrong or silent, the fix is a change to this page first,
-agreed with the owner.
+this page is wrong, or silent on something that is not small, the fix is
+a change to this page first, agreed with the owner.
 
 - Package `app.shkriuss.budget`. App name in keys and backups: `budget`.
   Modules `android/feature/budget` and `android/app/budget`.

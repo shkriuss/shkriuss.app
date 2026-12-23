@@ -14,10 +14,9 @@ what goes into its backup. The app is built from this page.
   [Decided by the owner](#decided-by-the-owner). Everything else this
   page chose is listed under [Assumptions](#assumptions), which the owner
   accepted.
-- If this page is wrong or silent, the fix is a change to this page
-  first, agreed with the owner ("If the spec is wrong or silent, stop and
-  ask" in the build prompt of
-  [PROMPTS.md](../../development/PROMPTS.md#2-build)).
+- If this page is wrong, or silent on something that is not small, the
+  fix is a change to this page first, agreed with the owner, as the build
+  prompt of [PROMPTS.md](../../development/PROMPTS.md#2-build) says.
 - Package name: `app.shkriuss.water`. App name in keys and backups:
   `water`.
 - Three decision records come from this page. The owner accepted all

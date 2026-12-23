@@ -7,8 +7,13 @@ paths:
 
 These add to CLAUDE.md. They never replace it.
 
-- Run Gradle from `android/`. Before you push, run `./gradlew check` and
-  `./gradlew verifyRoborazziDebug`.
+- Run Gradle from `android/`.
+  - While you work: the tests of the modules you change.
+  - Before the first push: the command that CI runs (CLAUDE.md,
+    "Commands").
+  - Before a later push: `check` and `verifyRoborazziDebug` for the
+    changed modules and those that depend on them. After a change in
+    `core/` or `build-logic/`, the whole command again.
 - All module build config lives in `build-logic/` convention plugins.
 - Repositories are `google()` and `mavenCentral()` only. No project
   repositories. Never add the cloud-only Maven mirror to the project.

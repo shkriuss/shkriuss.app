@@ -3,8 +3,9 @@
 What Reminders does, screen by screen, what it stores, when a reminder
 shows, and what goes into its backup. Where Water already decided a
 part, this page links to [Water's specification](../water/spec.md) and
-says only what differs. If this page is wrong or silent, the fix is a
-change to this page first, agreed with the owner.
+says only what differs. If this page is wrong, or silent on something
+that is not small, the fix is a change to this page first, agreed with
+the owner.
 
 - Package `app.shkriuss.reminders`. App name in keys and backups:
   `reminders`. Modules `android/feature/reminders` and
