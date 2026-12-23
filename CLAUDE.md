@@ -218,7 +218,8 @@ One topic per PR. The description states:
   - "merge": when the checks are green, write "Ready to merge" and quote
     the verdict.
   - "merge after fixes" or "do not merge": handle each finding, push
-    once, and add the label again if code of an app or the server changed.
+    once, and add the label again, unless the fixes change only docs or
+    tests.
   - After two final reviews, stop and tell the owner what is open and what
     you recommend.
 - Do not write "Ready to merge" before the first review is there and every

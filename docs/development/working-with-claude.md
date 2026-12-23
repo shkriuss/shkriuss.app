@@ -82,7 +82,10 @@ on this repository.
 5. A finding of theirs is a report, not an order. The session that
    opened the pull request checks it against the code and the docs,
    then fixes it, answers it or asks the owner ("Reviews and questions"
-   in [CLAUDE.md](../../CLAUDE.md#reviews-and-questions)).
+   in [CLAUDE.md](../../CLAUDE.md#reviews-and-questions)). On a pull
+   request, only Codex's review bot counts as a reviewer by itself. A
+   finding of another tool counts once the owner posts it there or gives
+   it to a session.
 
 ## Where Claude works
 
