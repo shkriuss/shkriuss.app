@@ -72,7 +72,7 @@ address.
 ### 2. Turn on Backend, and only Backend
 
 A fork starts with its workflows off. Your server needs only
-**Backend**. The others would run the apps' checks for about 45 minutes
+**Backend**. The others would run the apps' checks for about half an hour
 at each update, and **Site** would fail each time, because your fork has
 no site to deploy.
 
