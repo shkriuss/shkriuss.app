@@ -208,10 +208,10 @@ One topic per PR. The description states:
   options, the recommended one first, and one sentence on what a wrong
   choice costs. If the question dialog closes without an answer, ask
   again as plain text. Never decide an owner's question yourself.
-- A pull request that changes `android/core/`, `feature/sync`, `backend/`,
-  a workflow, a dependency, a database or a format also needs the final
-  review. When nothing else is open, add the label `final-review`
-  yourself.
+- A pull request that changes `android/core/`, `feature/sync`, `app/sync`,
+  `backend/`, a workflow, a dependency, a database or a format also needs
+  the final review. When nothing else is open, add the label
+  `final-review` yourself.
 - The final verdict counts for the commit it names. Later commits that
   change only docs or tests, or merge `main` without conflicts, need no
   new one.
