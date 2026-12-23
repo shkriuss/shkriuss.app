@@ -13,10 +13,13 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.shkriuss.core.data.DatabaseFile
+import app.shkriuss.core.data.Remains
 import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.loseDatabase
+import app.shkriuss.core.testing.putChangesAside
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.putLostAside
 import java.io.File
@@ -58,7 +61,7 @@ class DamagedFileGateTest {
 
     private val context get() = RuntimeEnvironment.getApplication()
     private val path: File get() = context.getDatabasePath(NAME)
-    private val file by lazy { DatabaseFile(context, NAME) }
+    private val file by lazy { DatabaseFile(context, NAME, listOf(FOLDER)) }
 
     /** How often the app was started again. */
     private var starts = 0
@@ -122,6 +125,29 @@ class DamagedFileGateTest {
         compose.onNodeWithText(TITLE).assertDoesNotExist()
         compose.onNodeWithText("Start empty").performClick()
         compose.onNodeWithText(LOST_START).assertExists()
+    }
+
+    /** The write-ahead file alone, in an app without files of its records too. */
+    @Test
+    fun aLostFileOfWhichOnlyTheChangesAreLeftHasItsOwnWords() {
+        loseAllButChanges(context, NAME)
+        val lost = DatabaseFile(context, NAME)
+        show { DamagedFileGate(lost, WORDS_WITH_LOST) { ShkText(CONTENT) } }
+
+        compose.onNodeWithText(LOST_TITLE).assertExists()
+        compose.onNodeWithText("Start empty").performClick()
+        compose.onNodeWithText(CHANGES_START).assertExists()
+        compose.onNodeWithText(LOST_START).assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsSaysThatOnlyTheChangesOfALostFileAreLeft() {
+        putChangesAside(context, NAME, MAY)
+        showSection(WORDS_WITH_LOST)
+        waitFor("Damaged file")
+
+        compose.onNodeWithText("Put aside on May 4, 2026, 8.2 kB").performClick()
+        compose.onNodeWithText(CHANGES_DELETE).assertExists()
     }
 
     @Test
@@ -263,10 +289,15 @@ class DamagedFileGateTest {
             R.string.sec_unfinished,
             R.string.sec_no_key,
             R.string.sec_set_up,
-            lost = DamagedFileWords(R.string.sec_show_damaged, R.string.sec_show_enter, R.string.sec_lock_damaged, R.string.sec_get_keys_damaged),
+            lost = mapOf(
+                Remains.FILES to DamagedFileWords(R.string.sec_show_damaged, R.string.sec_show_enter, R.string.sec_lock_damaged, R.string.sec_get_keys_damaged),
+                Remains.CHANGES to DamagedFileWords(R.string.sec_show_damaged, R.string.sec_show_enter, R.string.sec_get_keys_done_title, R.string.sec_lock_not_now),
+            ),
         )
         val LOST_TITLE: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_show_damaged)
         val LOST_START: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_lock_damaged)
         val LOST_DELETE: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_get_keys_damaged)
+        val CHANGES_START: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_get_keys_done_title)
+        val CHANGES_DELETE: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_lock_not_now)
     }
 }

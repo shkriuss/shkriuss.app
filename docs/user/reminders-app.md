@@ -362,6 +362,13 @@ nothing was deleted. Until you choose, you cannot use Reminders, and reminders m
 If Reminders does not open again by itself after step 3, open it yourself.
 With the app lock on, you unlock Reminders once more.
 
+A fault can also leave that file empty, or take it away. A second file
+often holds your latest changes. If that one is still on the phone,
+Reminders shows "The file with your reminders is empty or gone", and the
+steps are the same. Reminders deletes nothing. But it cannot open the
+second file alone. If that one is empty or gone too, Reminders cannot
+tell this from its first start, and starts empty.
+
 ## TalkBack
 
 - Each row of Upcoming and Past is one item, such as "Pills, tomorrow at

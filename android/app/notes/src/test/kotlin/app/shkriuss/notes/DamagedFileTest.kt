@@ -8,6 +8,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.UnlockedAppForTests
+import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.loseDatabase
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.writeDamaged
@@ -84,6 +85,28 @@ class DamagedFileTest {
         assertEquals(1, File(context.noBackupFilesDir, NotesServices.ATTACHMENTS_FOLDER).list()?.size)
     }
 
+    /**
+     * `notes.db` is gone, and its write-ahead file is not. SQLite would start a
+     * new database, and delete the write-ahead file.
+     */
+    @Test
+    @Config(application = NotesAppWithOnlyChanges::class)
+    fun theAppStartsWithOnlyTheLatestChangesAndAsks() {
+        ActivityScenario.launch(NotesActivity::class.java).use {
+            compose.waitForText(words(R.string.notes_lost_title))
+            compose.onNodeWithText(words(R.string.notes_lost_changes_body)).assertExists()
+            compose.onNodeWithText(words(R.string.notes_settings)).assertDoesNotExist()
+
+            compose.tap(SecurityR.string.sec_damaged_start_empty)
+            compose.waitForText(words(R.string.notes_lost_changes_start_empty))
+            compose.tap(SecurityR.string.sec_cancel)
+        }
+
+        val file = context.getDatabasePath(NotesDatabase.FILE_NAME)
+        assertFalse(file.exists())
+        assertArrayEquals((context as NotesAppWithOnlyChanges).left, File("${file.path}-wal").readBytes())
+    }
+
     @Test
     @Config(application = UnlockedNotesApp::class)
     fun settingsDeletesTheDamagedFileThatWasPutAside() {
@@ -124,6 +147,19 @@ class DamagedNotesApp : UnlockedAppForTests(NotesServices.APP_NAME), NotesTestAp
 class LostNotesApp : UnlockedAppForTests(NotesServices.APP_NAME), NotesTestApp {
     override val test: TestNotes by lazy {
         loseDatabase(this, NotesServices.ATTACHMENTS_FOLDER)
+        val file = NotesDatabase.file(this)
+        TestNotes(this, database = NotesDatabase.open(file), databaseFile = file)
+    }
+}
+
+/** Notes' app class on a phone that lost `notes.db`, but not its write-ahead file: it opens the file as `NotesApp` does. */
+class NotesAppWithOnlyChanges : UnlockedAppForTests(NotesServices.APP_NAME), NotesTestApp {
+    /** The bytes of the write-ahead file. */
+    lateinit var left: ByteArray
+        private set
+
+    override val test: TestNotes by lazy {
+        left = loseAllButChanges(this, NotesDatabase.FILE_NAME).readBytes()
         val file = NotesDatabase.file(this)
         TestNotes(this, database = NotesDatabase.open(file), databaseFile = file)
     }

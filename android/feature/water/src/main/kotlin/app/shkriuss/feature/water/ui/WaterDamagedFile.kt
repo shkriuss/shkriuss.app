@@ -1,5 +1,6 @@
 package app.shkriuss.feature.water.ui
 
+import app.shkriuss.core.data.Remains
 import app.shkriuss.core.security.DamagedFileWords
 import app.shkriuss.feature.water.R
 
@@ -9,4 +10,12 @@ val WaterDamagedFile: DamagedFileWords = DamagedFileWords(
     body = R.string.water_damaged_body,
     startEmpty = R.string.water_damaged_start_empty,
     delete = R.string.water_damaged_delete,
+    lost = mapOf(
+        Remains.CHANGES to DamagedFileWords(
+            title = R.string.water_lost_title,
+            body = R.string.water_lost_body,
+            startEmpty = R.string.water_lost_start_empty,
+            delete = R.string.water_lost_delete,
+        ),
+    ),
 )

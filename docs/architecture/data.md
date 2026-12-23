@@ -518,11 +518,18 @@ The files are in the no-backup files folder, in `shk-damaged/`:
   the app would delete them as files that no record needs.
 - For SQLite, a file of 0 bytes is a new database, and so is a file that
   is gone. SQLite even deletes a `-wal` file that is left beside it. But
-  if that folder still holds a file, the app had a database. So the file
-  then counts as damaged from the start of the app (`isLost`), and
-  nothing opens it. No mark is written: each start looks again. The
-  question has its own words, as only the files are left, and the `-wal`
-  file, if there is one, with the latest records.
+  if that folder still holds a file, or the `-wal` file holds something,
+  the app had a database. So the file then counts as damaged from the
+  start of the app, and nothing opens it. No mark is written: each start
+  looks again.
+- `remains` says what is left then, and the question has its own words
+  for each. `FILES`: a file in the folder, and perhaps the `-wal` file
+  too. `CHANGES`: only the `-wal` file. It holds the latest changes, and
+  SQLite cannot read it without the database file.
+- A first start that stops half-way does not look like this. SQLite
+  writes the first page of a new database into the database file before
+  it makes the `-wal` file, and the app opens its database before it
+  makes a file for a record.
 - **Try again** never finds a file of 0 bytes fine.
 - The keys, the settings of the app lock and the other phone-only files
   stay. The state of sync is in the database, so sync is off.
@@ -532,9 +539,11 @@ The files are in the no-backup files folder, in `shk-damaged/`:
 
 What it does not cover:
 
-- A file that is empty or gone, in an app without a folder of files, or
-  while that folder is empty. It looks as at the first start of the app,
-  so the app starts empty and says nothing.
+- A file that is empty or gone while nothing else is left. It looks as at
+  the first start of the app, so the app starts empty and says nothing.
+  The `-wal` file is there from the first change on. Notes, Budget
+  and Meals empty it at every start, before every backup and after every
+  wipe. It then stays empty until the next change.
 - A file that SQLite can read, but whose version or identity is not
   Room's, closes the app at each start. Nothing is deleted.
 - If the phone has no room for the mark, the next start finds the damage

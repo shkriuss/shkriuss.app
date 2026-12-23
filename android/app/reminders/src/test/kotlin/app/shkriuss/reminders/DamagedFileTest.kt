@@ -8,6 +8,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.UnlockedAppForTests
+import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.writeDamaged
 import app.shkriuss.feature.reminders.R
@@ -16,6 +17,7 @@ import app.shkriuss.feature.reminders.data.RemindersDatabase
 import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,6 +59,28 @@ class DamagedFileTest {
         assertArrayEquals((context as DamagedRemindersApp).damaged, context.getDatabasePath(RemindersDatabase.FILE_NAME).readBytes())
     }
 
+    /**
+     * `reminders.db` is gone, and its write-ahead file is not. SQLite would start a
+     * new database, and delete the write-ahead file.
+     */
+    @Test
+    @Config(application = RemindersAppWithOnlyChanges::class)
+    fun theAppStartsWithOnlyTheLatestChangesAndAsks() {
+        ActivityScenario.launch(RemindersActivity::class.java).use {
+            compose.waitForText(words(R.string.reminders_lost_title))
+            compose.onNodeWithText(words(R.string.reminders_lost_body)).assertExists()
+            compose.onNodeWithText(words(R.string.reminders_settings)).assertDoesNotExist()
+
+            compose.tap(SecurityR.string.sec_damaged_start_empty)
+            compose.waitForText(words(R.string.reminders_lost_start_empty))
+            compose.tap(SecurityR.string.sec_cancel)
+        }
+
+        val file = context.getDatabasePath(RemindersDatabase.FILE_NAME)
+        assertFalse(file.exists())
+        assertArrayEquals((context as RemindersAppWithOnlyChanges).left, File("${file.path}-wal").readBytes())
+    }
+
     @Test
     @Config(application = UnlockedRemindersApp::class)
     fun settingsDeletesTheDamagedFileThatWasPutAside() {
@@ -87,6 +111,19 @@ class DamagedRemindersApp : UnlockedAppForTests(RemindersServices.APP_NAME), Rem
     override val test: TestReminders by lazy {
         val file = RemindersDatabase.file(this)
         damaged = writeDamaged(file)
+        TestReminders(this, database = RemindersDatabase.open(file), databaseFile = file)
+    }
+}
+
+/** Reminders' app class on a phone that lost `reminders.db`, but not its write-ahead file: it opens the file as `RemindersApp` does. */
+class RemindersAppWithOnlyChanges : UnlockedAppForTests(RemindersServices.APP_NAME), RemindersTestApp {
+    /** The bytes of the write-ahead file. */
+    lateinit var left: ByteArray
+        private set
+
+    override val test: TestReminders by lazy {
+        left = loseAllButChanges(this, RemindersDatabase.FILE_NAME).readBytes()
+        val file = RemindersDatabase.file(this)
         TestReminders(this, database = RemindersDatabase.open(file), databaseFile = file)
     }
 }

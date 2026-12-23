@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.shkriuss.core.data.DatabaseFile
+import app.shkriuss.core.data.Remains
 import app.shkriuss.core.data.SetAsideFile
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -29,15 +30,11 @@ class DamagedFileWords(
     @param:StringRes val startEmpty: Int,
     /** The text of "Delete the damaged file?", with the date it was put aside as `%1$s`. */
     @param:StringRes val delete: Int,
-    /**
-     * The same words for a file that is empty or gone, in an app whose
-     * records name files, such as the photos of meals. Null in the other
-     * apps: they cannot tell such a file from a first start.
-     */
-    val lost: DamagedFileWords? = null,
+    /** The same words for a file that is empty or gone, for each of the [Remains] that the app can have. */
+    val lost: Map<Remains, DamagedFileWords> = emptyMap(),
 ) {
-    /** The words for a file that is [lost] or not. */
-    internal fun of(lost: Boolean): DamagedFileWords = this.lost?.takeIf { lost } ?: this
+    /** The words for a file of which only [remains] are left, or for one that is there if that is null. */
+    internal fun of(remains: Remains?): DamagedFileWords = lost[remains] ?: this
 }
 
 /** What an app shows of its damaged file: the question in place of its screens, and the section of Settings. */

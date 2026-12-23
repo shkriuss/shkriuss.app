@@ -15,6 +15,10 @@ year. Its specification is
   where you delete it once you no longer need it. Before, Android
   deleted the damaged file, and Reminders started empty without a
   word.
+- If the file with your reminders is empty or gone, but the file with
+  your latest changes is still on the phone, Reminders says so, with
+  the same two buttons, and keeps what is left. Before, Reminders
+  started empty without a word, and the latest changes were deleted.
 - When Reminders cannot read its database, Upcoming and Past now say
   "Could not open your reminders." They try again every two seconds, and
   show their lists as soon as Reminders can. What you typed in the form

@@ -358,7 +358,8 @@ second build must write the same mapping file, or the release stops. See
   the system SQLite under Robolectric. `DatabaseFileTest` damages the
   bytes of a real file in four ways, and compares all of them after it
   but the counter that SQLite raises when an app opens the file. It also
-  empties and deletes the file while a file of its records is there
+  empties and deletes the file while a file of its records, or its
+  write-ahead file, is there
   ([architecture/data.md](../architecture/data.md#tests)).
   `core/testing` also has `MergedManifestTest`, for how the app lock
   check reads a merged manifest, and how the manifest tests find the
@@ -578,7 +579,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 27 test classes with 279 tests
+- `core/security` has 27 test classes with 281 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -721,8 +722,9 @@ second build must write the same mapping file, or the release stops. See
     and a notice too.
   - `DamagedFileTest` starts Water on a phone whose `water.db` is
     damaged, on a real file: the question shows in place of the screens,
-    and the file stays byte for byte. In Settings it deletes a file that
-    was put aside. Every data app has a copy of it.
+    and the file stays byte for byte. It does the same where only the
+    write-ahead file is left. In Settings it deletes a file that was put
+    aside. Every data app has a copy of it.
   - `WaterManifestTest` names everything Water's merged manifest lets
     another app reach: five permissions and none that it defines;
     Water's screen, with the launcher's intent filter and no other, and
@@ -1800,9 +1802,9 @@ column that every read of a screen needs, `writeTo` is a write that
 changes nothing, and `whileRoomCannotStartToWatch` lets Room fail when it
 starts to watch the tables. `DamagedFiles.kt` writes a damaged database
 file, lets SQLite find it, puts one aside, or leaves the files of the
-records without a database, for the `DamagedFileTest` and the screenshots
-of each app. `StartedModels` holds the ViewModels of a test and stops them
-at its end.
+records or a write-ahead file without a database, for the
+`DamagedFileTest` and the screenshots of each app. `StartedModels` holds
+the ViewModels of a test and stops them at its end.
 
 The app lock check is three parts:
 

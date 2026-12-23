@@ -8,6 +8,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.UnlockedAppForTests
+import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.writeDamaged
 import app.shkriuss.feature.water.R
@@ -16,6 +17,7 @@ import app.shkriuss.feature.water.data.WaterDatabase
 import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -57,6 +59,28 @@ class DamagedFileTest {
         assertArrayEquals((context as DamagedWaterApp).damaged, context.getDatabasePath(WaterDatabase.FILE_NAME).readBytes())
     }
 
+    /**
+     * `water.db` is gone, and its write-ahead file is not. SQLite would start a
+     * new database, and delete the write-ahead file.
+     */
+    @Test
+    @Config(application = WaterAppWithOnlyChanges::class)
+    fun theAppStartsWithOnlyTheLatestChangesAndAsks() {
+        ActivityScenario.launch(WaterActivity::class.java).use {
+            compose.waitForText(words(R.string.water_lost_title))
+            compose.onNodeWithText(words(R.string.water_lost_body)).assertExists()
+            compose.onNodeWithText(words(R.string.water_settings)).assertDoesNotExist()
+
+            compose.tap(SecurityR.string.sec_damaged_start_empty)
+            compose.waitForText(words(R.string.water_lost_start_empty))
+            compose.tap(SecurityR.string.sec_cancel)
+        }
+
+        val file = context.getDatabasePath(WaterDatabase.FILE_NAME)
+        assertFalse(file.exists())
+        assertArrayEquals((context as WaterAppWithOnlyChanges).left, File("${file.path}-wal").readBytes())
+    }
+
     @Test
     @Config(application = UnlockedWaterApp::class)
     fun settingsDeletesTheDamagedFileThatWasPutAside() {
@@ -87,6 +111,19 @@ class DamagedWaterApp : UnlockedAppForTests(WaterServices.APP_NAME), WaterTestAp
     override val test: TestWater by lazy {
         val file = WaterDatabase.file(this)
         damaged = writeDamaged(file)
+        TestWater(this, database = WaterDatabase.open(file), databaseFile = file)
+    }
+}
+
+/** Water's app class on a phone that lost `water.db`, but not its write-ahead file: it opens the file as `WaterApp` does. */
+class WaterAppWithOnlyChanges : UnlockedAppForTests(WaterServices.APP_NAME), WaterTestApp {
+    /** The bytes of the write-ahead file. */
+    lateinit var left: ByteArray
+        private set
+
+    override val test: TestWater by lazy {
+        left = loseAllButChanges(this, WaterDatabase.FILE_NAME).readBytes()
+        val file = WaterDatabase.file(this)
         TestWater(this, database = WaterDatabase.open(file), databaseFile = file)
     }
 }
