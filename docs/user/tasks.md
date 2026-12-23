@@ -400,7 +400,12 @@ A fault can also leave that file empty, or take it away. A second file
 often holds your latest changes. If that one is still on the phone,
 Tasks shows "The file with your tasks is empty or gone", and the steps
 are the same. Tasks deletes nothing. But it cannot open the second file
-alone. If that one is empty or gone too, Tasks cannot tell this from its
+alone. If that one is empty or gone too, Tasks shows the same screen,
+and says "Nothing of it is left on this phone." **Start empty** then
+leaves nothing to delete in Settings.
+
+Tasks knows that it had the file from a small mark in its own storage.
+If a fault takes that mark away too, Tasks cannot tell this from its
 first start, and starts empty.
 
 ## TalkBack

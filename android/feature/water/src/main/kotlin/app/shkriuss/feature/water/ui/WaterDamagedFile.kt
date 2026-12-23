@@ -17,5 +17,11 @@ val WaterDamagedFile: DamagedFileWords = DamagedFileWords(
             startEmpty = R.string.water_lost_start_empty,
             delete = R.string.water_lost_delete,
         ),
+        Remains.NOTHING to DamagedFileWords(
+            title = R.string.water_lost_title,
+            body = R.string.water_lost_nothing_body,
+            startEmpty = R.string.water_lost_nothing_start_empty,
+            delete = null,
+        ),
     ),
 )

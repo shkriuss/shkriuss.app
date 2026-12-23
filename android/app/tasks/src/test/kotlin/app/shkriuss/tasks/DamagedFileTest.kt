@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.UnlockedAppForTests
 import app.shkriuss.core.testing.loseAllButChanges
+import app.shkriuss.core.testing.loseEverything
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.writeDamaged
 import app.shkriuss.feature.tasks.R
@@ -81,6 +82,23 @@ class DamagedFileTest {
         assertArrayEquals((context as TasksAppWithOnlyChanges).left, File("${file.path}-wal").readBytes())
     }
 
+    /** `tasks.db` is gone, and so is all else of it. Without a word, Tasks would start as on a new phone. */
+    @Test
+    @Config(application = TasksAppWithNothingLeft::class)
+    fun theAppStartsWithNothingLeftAndAsks() {
+        ActivityScenario.launch(TasksActivity::class.java).use {
+            compose.waitForText(words(R.string.tasks_lost_title))
+            compose.onNodeWithText(words(R.string.tasks_lost_nothing_body)).assertExists()
+            compose.onNodeWithText(words(R.string.tasks_settings)).assertDoesNotExist()
+
+            compose.tap(SecurityR.string.sec_damaged_start_empty)
+            compose.waitForText(words(R.string.tasks_lost_nothing_start_empty))
+            compose.tap(SecurityR.string.sec_cancel)
+        }
+
+        assertFalse(context.getDatabasePath(TasksDatabase.FILE_NAME).exists())
+    }
+
     @Test
     @Config(application = UnlockedTasksApp::class)
     fun settingsDeletesTheDamagedFileThatWasPutAside() {
@@ -123,6 +141,15 @@ class TasksAppWithOnlyChanges : UnlockedAppForTests(TasksServices.APP_NAME), Tas
 
     override val test: TestTasks by lazy {
         left = loseAllButChanges(this, TasksDatabase.FILE_NAME).readBytes()
+        val file = TasksDatabase.file(this)
+        TestTasks(this, database = TasksDatabase.open(file), databaseFile = file)
+    }
+}
+
+/** Tasks' app class on a phone that lost `tasks.db` and all else of it, after an earlier start: it opens the file as `TasksApp` does. */
+class TasksAppWithNothingLeft : UnlockedAppForTests(TasksServices.APP_NAME), TasksTestApp {
+    override val test: TestTasks by lazy {
+        loseEverything(this, TasksDatabase.FILE_NAME)
         val file = TasksDatabase.file(this)
         TestTasks(this, database = TasksDatabase.open(file), databaseFile = file)
     }

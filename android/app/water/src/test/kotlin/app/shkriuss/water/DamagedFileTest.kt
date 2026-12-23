@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.UnlockedAppForTests
 import app.shkriuss.core.testing.loseAllButChanges
+import app.shkriuss.core.testing.loseEverything
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.writeDamaged
 import app.shkriuss.feature.water.R
@@ -81,6 +82,23 @@ class DamagedFileTest {
         assertArrayEquals((context as WaterAppWithOnlyChanges).left, File("${file.path}-wal").readBytes())
     }
 
+    /** `water.db` is gone, and so is all else of it. Without a word, Water would start as on a new phone. */
+    @Test
+    @Config(application = WaterAppWithNothingLeft::class)
+    fun theAppStartsWithNothingLeftAndAsks() {
+        ActivityScenario.launch(WaterActivity::class.java).use {
+            compose.waitForText(words(R.string.water_lost_title))
+            compose.onNodeWithText(words(R.string.water_lost_nothing_body)).assertExists()
+            compose.onNodeWithText(words(R.string.water_settings)).assertDoesNotExist()
+
+            compose.tap(SecurityR.string.sec_damaged_start_empty)
+            compose.waitForText(words(R.string.water_lost_nothing_start_empty))
+            compose.tap(SecurityR.string.sec_cancel)
+        }
+
+        assertFalse(context.getDatabasePath(WaterDatabase.FILE_NAME).exists())
+    }
+
     @Test
     @Config(application = UnlockedWaterApp::class)
     fun settingsDeletesTheDamagedFileThatWasPutAside() {
@@ -123,6 +141,15 @@ class WaterAppWithOnlyChanges : UnlockedAppForTests(WaterServices.APP_NAME), Wat
 
     override val test: TestWater by lazy {
         left = loseAllButChanges(this, WaterDatabase.FILE_NAME).readBytes()
+        val file = WaterDatabase.file(this)
+        TestWater(this, database = WaterDatabase.open(file), databaseFile = file)
+    }
+}
+
+/** Water's app class on a phone that lost `water.db` and all else of it, after an earlier start: it opens the file as `WaterApp` does. */
+class WaterAppWithNothingLeft : UnlockedAppForTests(WaterServices.APP_NAME), WaterTestApp {
+    override val test: TestWater by lazy {
+        loseEverything(this, WaterDatabase.FILE_NAME)
         val file = WaterDatabase.file(this)
         TestWater(this, database = WaterDatabase.open(file), databaseFile = file)
     }

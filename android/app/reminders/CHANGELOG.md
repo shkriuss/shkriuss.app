@@ -19,6 +19,9 @@ year. Its specification is
   your latest changes is still on the phone, Reminders says so, with
   the same two buttons, and keeps what is left. Before, Reminders
   started empty without a word, and the latest changes were deleted.
+- If nothing is left of that file either, Reminders now says so too,
+  in place of its screens, with the same two buttons. Before,
+  Reminders started empty without a word.
 - When Reminders cannot read its database, Upcoming and Past now say
   "Could not open your reminders." They try again every two seconds, and
   show their lists as soon as Reminders can. What you typed in the form

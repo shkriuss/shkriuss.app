@@ -18,6 +18,9 @@ get reminders during the hours you choose. Its specification is
   your latest changes is still on the phone, Water says so, with the
   same two buttons, and keeps what is left. Before, Water started
   empty without a word, and the latest changes were deleted.
+- If nothing is left of that file either, Water now says so too, in
+  place of its screens, with the same two buttons. Before, Water
+  started empty without a word.
 - When Water cannot read its database, Today, History, an open day and
   Settings now say "Could not open your drinks." They try again every
   two seconds, and show what they hold as soon as Water can. In

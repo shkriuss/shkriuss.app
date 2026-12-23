@@ -107,7 +107,7 @@ fun ColumnScope.DamagedFileSection(file: DatabaseFile, words: DamagedFileWords) 
     screen.askingToDelete?.let { aside ->
         ShkDialog(
             title = stringResource(R.string.sec_damaged_delete_question),
-            text = stringResource(words.of(aside.remains).delete, dateOf(aside)),
+            text = stringResource(checkNotNull(words.of(aside.remains).delete), dateOf(aside)),
             confirmAction = ShkDialogAction(stringResource(R.string.sec_damaged_delete_confirm), { model.delete(aside) }, destructive = true),
             dismissAction = ShkDialogAction(stringResource(R.string.sec_cancel), {}),
             onDismissRequest = model::closeQuestion,

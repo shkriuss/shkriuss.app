@@ -35,6 +35,7 @@ import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.findDamaged
 import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.loseDatabase
+import app.shkriuss.core.testing.loseEverything
 import app.shkriuss.core.testing.putChangesAside
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.putLostAside
@@ -955,6 +956,27 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(SecurityR.string.sec_damaged_delete)
         compose.waitForText(words(SecurityR.string.sec_damaged_delete_question))
         captureWindows("LostFileChangesDelete")
+    }
+
+    /** The question on a phone where nothing of `meals.db` is left. */
+    @Test
+    fun lostFileNothing() {
+        startWithNothingLeft()
+        compose.captureWholeScreen("LostFileNothing", config)
+    }
+
+    @Test
+    fun lostFileNothingStartEmpty() {
+        startWithNothingLeft()
+        compose.tap(SecurityR.string.sec_damaged_start_empty)
+        compose.waitForText(words(R.string.meals_lost_nothing_start_empty))
+        captureWindows("LostFileNothingStartEmpty")
+    }
+
+    /** The file is lost before Meals makes its objects, as at a start of the app. */
+    private fun startWithNothingLeft() {
+        loseEverything(ApplicationProvider.getApplicationContext(), MealsDatabase.FILE_NAME)
+        start(words(R.string.meals_lost_title))
     }
 
     /** The write-ahead file is there before Meals makes its objects, as at a start of the app. */

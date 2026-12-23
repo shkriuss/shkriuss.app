@@ -26,10 +26,10 @@ class DamagedFileWords(
     @param:StringRes val title: Int,
     /** What follows from it, and that nothing was deleted. */
     @param:StringRes val body: Int,
-    /** The text of "Start empty?": what the app starts with, and what stays on the phone. */
+    /** The text of "Start empty?": what the app starts with, and what stays on the phone, if anything does. */
     @param:StringRes val startEmpty: Int,
-    /** The text of "Delete the damaged file?", with the date it was put aside as `%1$s`. */
-    @param:StringRes val delete: Int,
+    /** The text of "Delete the damaged file?", with the date it was put aside as `%1$s`. Null for [Remains.NOTHING], of which nothing goes aside. */
+    @param:StringRes val delete: Int?,
     /** The same words for a file that is empty or gone, for each of the [Remains] that the app can have. */
     val lost: Map<Remains, DamagedFileWords> = emptyMap(),
 ) {

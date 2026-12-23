@@ -11,6 +11,7 @@ import app.shkriuss.core.data.sample.SampleDatabase
 import app.shkriuss.core.data.sample.SampleNote
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.core.testing.forgetDatabase
 import java.io.File
 import java.io.RandomAccessFile
 import kotlinx.coroutines.runBlocking
@@ -37,6 +38,7 @@ class DatabaseFileTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val path: File = context.getDatabasePath(NAME)
     private val aside = File(context.noBackupFilesDir, "shk-damaged")
+    private val had = File(context.noBackupFilesDir, "shk-had-$NAME")
     private val streams = File(context.noBackupFilesDir, STREAMS)
     private val clock = TestClock()
     private val open = mutableListOf<SampleDatabase>()
@@ -52,7 +54,7 @@ class DatabaseFileTest {
     @After
     fun removeAll() {
         closeAll()
-        context.deleteDatabase(NAME)
+        forgetDatabase(context, NAME)
         aside.deleteRecursively()
         streams.deleteRecursively()
     }
@@ -238,15 +240,19 @@ class DatabaseFileTest {
 
     /**
      * The app can also stop when all is moved, before the folder gets its
-     * last name. The mark of the old file is gone by then: beside a new
-     * database, it would call that one damaged.
+     * last name. The marks of the old file are gone by then: beside a new
+     * database, they would call that one damaged, or lost before it is made.
      */
     @Test
-    fun aMoveThatStoppedAtItsEndNeverCallsTheNewDatabaseDamaged() {
+    fun aMoveThatStoppedAtItsEndNeverCallsTheNewDatabaseDamaged() = stopsWhileItIsThere(File(aside, "damaged"))
+
+    @Test
+    fun aMoveThatStoppedAtItsEndNeverCallsTheNewDatabaseLost() = stopsWhileItIsThere(had)
+
+    private fun stopsWhileItIsThere(mark: File) {
         RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
         runBlocking { found().startEmpty() }
         // The mark cannot be deleted: a folder that is not empty stands in its place.
-        val mark = File(aside, "damaged")
         assertTrue(mark.delete())
         val inIt = File(mark, "in it").apply { mkdirs() }
 
@@ -379,10 +385,78 @@ class DatabaseFileTest {
         assertEquals(NOTES + 1, notesOf(opened(next)))
     }
 
+    @Test
+    fun anEmptyFileIsLostAlsoIfNothingIsLeft() = isLostWithNothingLeft { path.writeBytes(ByteArray(0)) }
+
+    @Test
+    fun aFileThatIsGoneIsLostAlsoIfNothingIsLeft() = isLostWithNothingLeft { assertTrue(path.delete()) }
+
+    /** Only the mark says that the app had a database. Nothing opens a new one until the user chose, or the file is back. */
+    private fun isLostWithNothingLeft(lose: () -> Unit) {
+        val fine = path.readBytes()
+        lose()
+        val exists = path.exists()
+        val file = file()
+
+        assertEquals(Remains.NOTHING, file.remains)
+        assertTrue(file.isDamaged.value)
+        assertThrows(SQLException::class.java) { runBlocking { opened(file).notes().all() } }
+        assertThrows(SQLException::class.java) { addTo(opened(file)) }
+        assertFalse(runBlocking { file.tryAgain() })
+        closeAll()
+        assertEquals(exists, path.exists())
+        assertEquals(0L, path.length())
+        assertEquals(Remains.NOTHING, file().remains)
+
+        path.writeBytes(fine)
+        assertTrue(runBlocking { file.tryAgain() })
+        val next = file()
+        assertNull(next.remains)
+        assertFalse(next.isDamaged.value)
+        assertEquals(NOTES, notesOf(opened(next)))
+    }
+
+    /** The version of the app before this one made no mark. */
+    @Test
+    fun aDatabaseOfAnEarlierVersionIsRememberedAtTheStart() {
+        assertTrue(had.delete())
+        file()
+
+        assertTrue(path.delete())
+
+        assertEquals(Remains.NOTHING, file().remains)
+    }
+
+    @Test
+    fun aNewDatabaseIsRememberedAtItsFirstStart() {
+        forgetDatabase(context, NAME)
+        assertEquals(0, notesOf(opened(file())))
+        closeAll()
+
+        assertTrue(path.delete())
+
+        assertEquals(Remains.NOTHING, file().remains)
+    }
+
+    /** The app can stop before it opens its database, or before SQLite wrote the first bytes of it. */
+    @Test
+    fun aFirstStartThatMadeNoDatabaseIsNotLost() {
+        forgetDatabase(context, NAME)
+        file()
+        assertNull(file().remains)
+        assertTrue(path.createNewFile())
+
+        val next = file()
+
+        assertNull(next.remains)
+        assertFalse(next.isDamaged.value)
+        assertEquals(0, notesOf(opened(next)))
+    }
+
     /** The app can stop at any time after its first start. SQLite writes the main file before it puts anything into the write-ahead file. */
     @Test
     fun aFirstStartThatStopsIsNotLost() {
-        assertTrue(path.delete())
+        forgetDatabase(context, NAME)
         addTo(opened(file()))
         assertTrue(File("$path-wal").length() > 0)
 
@@ -425,10 +499,41 @@ class DatabaseFileTest {
         assertEquals(listOf(SetAsideFile(PRESSED, bytes = 3, remains = Remains.CHANGES)), runBlocking { next.setAside() })
     }
 
+    /** There is nothing to put aside, so Settings has nothing to delete. The start after that is as on a new phone. */
+    @Test
+    fun startEmptyPutsNothingAsideIfNothingIsLeft() {
+        path.writeBytes(ByteArray(0))
+        File("$path-shm").writeBytes(ByteArray(PAGE))
+
+        assertTrue(runBlocking { file().startEmpty() })
+
+        val next = file()
+        assertNull(next.remains)
+        assertFalse(next.isDamaged.value)
+        assertTrue(runBlocking { next.setAside() }.isEmpty())
+        addTo(opened(next))
+        closeAll()
+        assertEquals(1, notesOf(opened(file())))
+    }
+
+    /** Found damaged, and empty since. The mark of the damage must not outlive the answer. */
+    @Test
+    fun startEmptyOfADamagedFileThatIsEmptyNowForgetsTheDamageToo() {
+        RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+        found()
+        path.writeBytes(ByteArray(0))
+        val file = file()
+        assertEquals(Remains.NOTHING, file.remains)
+
+        assertTrue(runBlocking { file.startEmpty() })
+
+        assertFalse(file().isDamaged.value)
+    }
+
     /** As on a new phone: the folder is not there, or empty. */
     @Test
     fun aFirstStartIsNotLost() {
-        assertTrue(path.delete())
+        forgetDatabase(context, NAME)
         assertNull(file().remains)
         streams.mkdirs()
         val file = file()
@@ -439,15 +544,16 @@ class DatabaseFileTest {
     }
 
     /**
-     * Found damaged, and gone since, with no file of its records left: the
-     * app starts empty. The mark of the old file goes, as it would call the
-     * new one damaged at the start after that.
+     * Found damaged, and gone since, with no file of its records left and no
+     * note that there was a database, as when the storage had no room for
+     * it: the app starts empty. The mark of the damage goes, as it would
+     * call the new one damaged at the start after that.
      */
     @Test
     fun theMarkOfAFileThatIsGoneNeverCallsTheNewDatabaseDamaged() {
         RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
         found()
-        assertTrue(path.delete())
+        forgetDatabase(context, NAME)
 
         addTo(opened(file()))
         closeAll()

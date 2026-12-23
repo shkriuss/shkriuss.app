@@ -10,6 +10,7 @@ import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.UnlockedAppForTests
 import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.loseDatabase
+import app.shkriuss.core.testing.loseEverything
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.writeDamaged
 import app.shkriuss.feature.meals.MealsServices
@@ -107,6 +108,23 @@ class DamagedFileTest {
         assertArrayEquals((context as MealsAppWithOnlyChanges).left, File("${file.path}-wal").readBytes())
     }
 
+    /** `meals.db` is gone, and so is all else of it. Without a word, Meals would start as on a new phone. */
+    @Test
+    @Config(application = MealsAppWithNothingLeft::class)
+    fun theAppStartsWithNothingLeftAndAsks() {
+        ActivityScenario.launch(MealsActivity::class.java).use {
+            compose.waitForText(words(R.string.meals_lost_title))
+            compose.onNodeWithText(words(R.string.meals_lost_nothing_body)).assertExists()
+            compose.onNodeWithText(words(R.string.meals_settings)).assertDoesNotExist()
+
+            compose.tap(SecurityR.string.sec_damaged_start_empty)
+            compose.waitForText(words(R.string.meals_lost_nothing_start_empty))
+            compose.tap(SecurityR.string.sec_cancel)
+        }
+
+        assertFalse(context.getDatabasePath(MealsDatabase.FILE_NAME).exists())
+    }
+
     @Test
     @Config(application = UnlockedMealsApp::class)
     fun settingsDeletesTheDamagedFileThatWasPutAside() {
@@ -160,6 +178,15 @@ class MealsAppWithOnlyChanges : UnlockedAppForTests(MealsServices.APP_NAME), Mea
 
     override val test: TestMeals by lazy {
         left = loseAllButChanges(this, MealsDatabase.FILE_NAME).readBytes()
+        val file = MealsDatabase.file(this)
+        TestMeals(this, database = MealsDatabase.open(file), databaseFile = file)
+    }
+}
+
+/** Meals' app class on a phone that lost `meals.db` and all else of it, after an earlier start: it opens the file as `MealsApp` does. */
+class MealsAppWithNothingLeft : UnlockedAppForTests(MealsServices.APP_NAME), MealsTestApp {
+    override val test: TestMeals by lazy {
+        loseEverything(this, MealsDatabase.FILE_NAME)
         val file = MealsDatabase.file(this)
         TestMeals(this, database = MealsDatabase.open(file), databaseFile = file)
     }

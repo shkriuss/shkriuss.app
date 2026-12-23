@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.UnlockedAppForTests
 import app.shkriuss.core.testing.loseAllButChanges
+import app.shkriuss.core.testing.loseEverything
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.writeDamaged
 import app.shkriuss.feature.budget.BudgetServices
@@ -81,6 +82,23 @@ class DamagedFileTest {
         assertArrayEquals((context as BudgetAppWithOnlyChanges).left, File("${file.path}-wal").readBytes())
     }
 
+    /** `budget.db` is gone, and so is all else of it. Without a word, Budget would start as on a new phone. */
+    @Test
+    @Config(application = BudgetAppWithNothingLeft::class)
+    fun theAppStartsWithNothingLeftAndAsks() {
+        ActivityScenario.launch(BudgetActivity::class.java).use {
+            compose.waitForText(words(R.string.budget_lost_title))
+            compose.onNodeWithText(words(R.string.budget_lost_nothing_body)).assertExists()
+            compose.onNodeWithText(words(R.string.budget_settings)).assertDoesNotExist()
+
+            compose.tap(SecurityR.string.sec_damaged_start_empty)
+            compose.waitForText(words(R.string.budget_lost_nothing_start_empty))
+            compose.tap(SecurityR.string.sec_cancel)
+        }
+
+        assertFalse(context.getDatabasePath(BudgetDatabase.FILE_NAME).exists())
+    }
+
     @Test
     @Config(application = UnlockedBudgetApp::class)
     fun settingsDeletesTheDamagedFileThatWasPutAside() {
@@ -123,6 +141,15 @@ class BudgetAppWithOnlyChanges : UnlockedAppForTests(BudgetServices.APP_NAME), B
 
     override val test: TestBudget by lazy {
         left = loseAllButChanges(this, BudgetDatabase.FILE_NAME).readBytes()
+        val file = BudgetDatabase.file(this)
+        TestBudget(this, database = BudgetDatabase.open(file), databaseFile = file)
+    }
+}
+
+/** Budget's app class on a phone that lost `budget.db` and all else of it, after an earlier start: it opens the file as `BudgetApp` does. */
+class BudgetAppWithNothingLeft : UnlockedAppForTests(BudgetServices.APP_NAME), BudgetTestApp {
+    override val test: TestBudget by lazy {
+        loseEverything(this, BudgetDatabase.FILE_NAME)
         val file = BudgetDatabase.file(this)
         TestBudget(this, database = BudgetDatabase.open(file), databaseFile = file)
     }

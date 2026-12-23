@@ -333,7 +333,18 @@ no more of it.
      drinks until 22 December 2026, and Water cannot open it alone.
      Delete it once you have your drinks back. You cannot undo this."
 
-   If nothing is left, Water starts empty, as at its first start.
+8. If nothing is left of an empty or missing `water.db`, it counts as
+   damaged too, as long as Water had one: an empty file in Water's own
+   storage notes that. All of the above is the same, but for this:
+   - The question: "The file with your drinks is empty or gone".
+     "Nothing of it is left on this phone. Water did not delete it."
+     Then: "Until you choose, you cannot use Water, and reminders may
+     not come."
+   - "Start empty?" says only "Water starts with no drinks and with its
+     first settings. Then restore your latest backup, or turn on sync,
+     in Settings."
+   - Nothing goes aside, so Settings has no section **Damaged file**
+     for it.
 
 How it works is in
 [data.md](../../architecture/data.md#a-damaged-file), and why in

@@ -229,4 +229,7 @@
     <string name="reminders_lost_start_empty">Reminders starts with no reminders and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
     <!-- %1$s is a date, such as 22 December 2026. -->
     <string name="reminders_lost_delete">It holds the latest changes to your reminders until %1$s, and Reminders cannot open it alone. Delete it once you have your reminders back. You cannot undo this.</string>
+    <!-- The same if nothing is left. Nothing goes aside then. -->
+    <string name="reminders_lost_nothing_body">Nothing of it is left on this phone. Reminders did not delete it.\n\nUntil you choose, you cannot use Reminders, and reminders may not come.</string>
+    <string name="reminders_lost_nothing_start_empty">Reminders starts with no reminders and with its first settings. Then restore your latest backup, or turn on sync, in Settings.</string>
 </resources>

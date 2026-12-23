@@ -249,4 +249,7 @@
     <string name="meals_lost_changes_start_empty">Meals starts with no meals and no photos, and with its first settings. Then restore your latest backup, or turn on sync, in Settings.\n\nThe file with your latest changes stays on this phone until you delete it in Settings.</string>
     <!-- %1$s is a date, such as 22 December 2026. -->
     <string name="meals_lost_changes_delete">It holds the latest changes to your meals until %1$s, and Meals cannot open it alone. Delete it once you have your meals back. You cannot undo this.</string>
+    <!-- The same if nothing is left. Nothing goes aside then. -->
+    <string name="meals_lost_nothing_body">Nothing of it is left on this phone. Meals did not delete it.\n\nUntil you choose, you cannot use Meals.</string>
+    <string name="meals_lost_nothing_start_empty">Meals starts with no meals and no photos, and with its first settings. Then restore your latest backup, or turn on sync, in Settings.</string>
 </resources>
