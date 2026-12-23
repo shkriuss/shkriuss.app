@@ -23,5 +23,11 @@ val NotesDamagedFile: DamagedFileWords = DamagedFileWords(
             startEmpty = R.string.notes_lost_changes_start_empty,
             delete = R.string.notes_lost_changes_delete,
         ),
+        Remains.NOTHING to DamagedFileWords(
+            title = R.string.notes_lost_title,
+            body = R.string.notes_lost_nothing_body,
+            startEmpty = R.string.notes_lost_nothing_start_empty,
+            delete = null,
+        ),
     ),
 )

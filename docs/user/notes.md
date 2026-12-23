@@ -368,9 +368,14 @@ files.
 A second file often holds your latest changes. Notes moves them into the
 first file at each start, before each backup, and each time it clears
 what you deleted. If only the second file is left, with changes in it,
-Notes shows the same screen, and cannot open it alone either. If that one
-is empty or gone too, for example because you changed nothing since then,
-Notes cannot tell this from its first start, and starts empty.
+Notes shows the same screen, and cannot open it alone either. If that
+one is empty or gone too, for example because you changed nothing since
+then, Notes shows the same screen, and says "Nothing of it is left on
+this phone." **Start empty** then leaves nothing to delete in Settings.
+
+Notes knows that it had the file from a small mark in its own storage.
+If a fault takes that mark away too, Notes cannot tell this from its
+first start, and starts empty.
 
 ## TalkBack
 

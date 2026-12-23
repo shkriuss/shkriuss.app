@@ -10,6 +10,7 @@ import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.UnlockedAppForTests
 import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.loseDatabase
+import app.shkriuss.core.testing.loseEverything
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.writeDamaged
 import app.shkriuss.feature.notes.NotesServices
@@ -107,6 +108,23 @@ class DamagedFileTest {
         assertArrayEquals((context as NotesAppWithOnlyChanges).left, File("${file.path}-wal").readBytes())
     }
 
+    /** `notes.db` is gone, and so is all else of it. Without a word, Notes would start as on a new phone. */
+    @Test
+    @Config(application = NotesAppWithNothingLeft::class)
+    fun theAppStartsWithNothingLeftAndAsks() {
+        ActivityScenario.launch(NotesActivity::class.java).use {
+            compose.waitForText(words(R.string.notes_lost_title))
+            compose.onNodeWithText(words(R.string.notes_lost_nothing_body)).assertExists()
+            compose.onNodeWithText(words(R.string.notes_settings)).assertDoesNotExist()
+
+            compose.tap(SecurityR.string.sec_damaged_start_empty)
+            compose.waitForText(words(R.string.notes_lost_nothing_start_empty))
+            compose.tap(SecurityR.string.sec_cancel)
+        }
+
+        assertFalse(context.getDatabasePath(NotesDatabase.FILE_NAME).exists())
+    }
+
     @Test
     @Config(application = UnlockedNotesApp::class)
     fun settingsDeletesTheDamagedFileThatWasPutAside() {
@@ -160,6 +178,15 @@ class NotesAppWithOnlyChanges : UnlockedAppForTests(NotesServices.APP_NAME), Not
 
     override val test: TestNotes by lazy {
         left = loseAllButChanges(this, NotesDatabase.FILE_NAME).readBytes()
+        val file = NotesDatabase.file(this)
+        TestNotes(this, database = NotesDatabase.open(file), databaseFile = file)
+    }
+}
+
+/** Notes' app class on a phone that lost `notes.db` and all else of it, after an earlier start: it opens the file as `NotesApp` does. */
+class NotesAppWithNothingLeft : UnlockedAppForTests(NotesServices.APP_NAME), NotesTestApp {
+    override val test: TestNotes by lazy {
+        loseEverything(this, NotesDatabase.FILE_NAME)
         val file = NotesDatabase.file(this)
         TestNotes(this, database = NotesDatabase.open(file), databaseFile = file)
     }

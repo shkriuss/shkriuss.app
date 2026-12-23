@@ -23,5 +23,11 @@ val MealsDamagedFile: DamagedFileWords = DamagedFileWords(
             startEmpty = R.string.meals_lost_changes_start_empty,
             delete = R.string.meals_lost_changes_delete,
         ),
+        Remains.NOTHING to DamagedFileWords(
+            title = R.string.meals_lost_title,
+            body = R.string.meals_lost_nothing_body,
+            startEmpty = R.string.meals_lost_nothing_start_empty,
+            delete = null,
+        ),
     ),
 )

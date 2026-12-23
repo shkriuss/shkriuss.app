@@ -30,6 +30,9 @@ enum class Remains {
 
     /** Only the write-ahead file, with the latest changes. SQLite cannot read it without the database file. */
     CHANGES,
+
+    /** None. Only a mark says that the app had a database. So nothing goes aside, and no [SetAsideFile] has this. */
+    NOTHING,
 }
 
 /**
@@ -55,8 +58,7 @@ enum class Remains {
  * of files that the records name, in the no-backup files folder. They go
  * aside with the database: with an empty one, the app would delete those
  * files as files that no record needs. A database file that is empty or
- * gone while something is left of its records counts as damaged too
- * ([remains]).
+ * gone counts as damaged too, if the app had one ([remains]).
  */
 class DatabaseFile(
     /** The app. */
@@ -75,23 +77,32 @@ class DatabaseFile(
     /** An empty file, there while the database file counts as damaged. */
     private val mark = File(folder, MARK)
 
+    /** An empty file, there once the app had a database, until **Start empty**. */
+    private val had = File(context.noBackupFilesDir, "$HAD$name")
+
+    /** True once [had] is there, so that not every write looks for it. */
+    @Volatile
+    private var remembered = false
+
     init {
         // Before the database is opened, and before the app looks at its files. A few renames on one file system.
         finishStartEmpty()
         // The mark of a file that is gone would call the next one damaged.
         if (!file.exists()) mark.delete()
+        remember()
     }
 
     /**
      * What was left as the app started, if the file was empty or gone then.
-     * Null if the file is there, and if nothing is left, as at the first
-     * start. SQLite takes such a file for a new database, finds no damage,
-     * and deletes the write-ahead file. But nothing of this is there before
-     * a database is: no app makes files for its records first, and SQLite
-     * writes the database file before it puts anything into the write-ahead
-     * file.
+     * Null if the file is there, and at the first start. SQLite takes such
+     * a file for a new database, finds no damage, and deletes the
+     * write-ahead file. But nothing of this is there before a database is:
+     * no app makes files for its records first, SQLite writes the database
+     * file before it puts anything into the write-ahead file, and [had] is
+     * made last.
      */
-    val remains: Remains? = if (wanted() == null) remainsOf(file, context.noBackupFilesDir) else null
+    val remains: Remains? =
+        if (wanted() == null) remainsOf(file, context.noBackupFilesDir) ?: Remains.NOTHING.takeIf { holdsNothing() && had.exists() } else null
 
     /** Also while a move did not end: no new database may start beside what is left of the old one. */
     private val damaged = MutableStateFlow(remains != null || wanted() != null || (mark.exists() && file.exists()))
@@ -111,9 +122,12 @@ class DatabaseFile(
 
     /**
      * Asks to put the damaged file aside at the next start of the app. True
-     * if that is written down, so that the app may start again.
+     * if that is written down, so that the app may start again. If nothing
+     * is left, nothing goes aside, and the next start is as the first one.
      */
-    suspend fun startEmpty(): Boolean = withContext(work) { wanted() != null || File(folder, "${clock.nowMillis()}$WANTED").mkdirs() }
+    suspend fun startEmpty(): Boolean = withContext(work) {
+        if (remains == Remains.NOTHING) forget() else wanted() != null || File(folder, "${clock.nowMillis()}$WANTED").mkdirs()
+    }
 
     /** What was put aside and is not deleted yet, the newest first. */
     suspend fun setAside(): List<SetAsideFile> = withContext(work) {
@@ -133,6 +147,21 @@ class DatabaseFile(
             mark.createNewFile()
         } catch (_: IOException) {
             // The storage is full, say. The next start then finds the damage again by itself.
+        }
+    }
+
+    /**
+     * Notes that the app has a database, if its file holds something: a
+     * later start that finds it empty or gone then knows that it is lost.
+     * Any thread. The end of each transaction calls this, and the first one
+     * makes the tables. If the storage is full, say, the next one tries again.
+     */
+    internal fun remember() {
+        if (remembered || holdsNothing()) return
+        remembered = try {
+            had.createNewFile() || had.exists()
+        } catch (_: IOException) {
+            false
         }
     }
 
@@ -176,12 +205,12 @@ class DatabaseFile(
 
     /**
      * Moves the database file and [folders] into the folder that
-     * [startEmpty] made, deletes the mark of the old file, and then gives
-     * that folder its last name. The app can stop after each step: the next
-     * start goes on where it ended, and until the last name is there the
-     * database stays closed. So the mark is never left beside a new
-     * database, which would then count as damaged. No file is ever
-     * overwritten.
+     * [startEmpty] made, deletes the marks of the old file ([forget]), and
+     * then gives that folder its last name. The app can stop after each
+     * step: the next start goes on where it ended, and until the last name
+     * is there the database stays closed. So no mark of the old database is
+     * left when a new one may start, which would then count as damaged or
+     * lost. No file is ever overwritten.
      */
     private fun finishStartEmpty() {
         val wanted = wanted() ?: return
@@ -190,15 +219,21 @@ class DatabaseFile(
             val to = File(wanted, part.name)
             if (to.exists() || !part.renameTo(to)) return
         }
-        if (mark.exists() && !mark.delete()) return
+        if (!forget()) return
         wanted.renameTo(File(folder, wanted.name.removeSuffix(WANTED)))
     }
+
+    /** Deletes what says that the app had a database, and that it was damaged. True if both are gone. */
+    private fun forget(): Boolean = listOf(mark, had).all { !it.exists() || it.delete() }
 
     private companion object {
         /** In the no-backup files folder, on the same file system as the database, so that a move is a rename. */
         const val FOLDER = "shk-damaged"
         const val MARK = "damaged"
         const val WANTED = ".wanted"
+
+        /** Before the name of the database, in the no-backup files folder. */
+        const val HAD = "shk-had-"
 
         /** SQLite writes a change here first, and later into the database file. */
         const val WRITE_AHEAD = "-wal"

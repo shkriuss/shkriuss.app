@@ -17,5 +17,11 @@ val RemindersDamagedFile: DamagedFileWords = DamagedFileWords(
             startEmpty = R.string.reminders_lost_start_empty,
             delete = R.string.reminders_lost_delete,
         ),
+        Remains.NOTHING to DamagedFileWords(
+            title = R.string.reminders_lost_title,
+            body = R.string.reminders_lost_nothing_body,
+            startEmpty = R.string.reminders_lost_nothing_start_empty,
+            delete = null,
+        ),
     ),
 )

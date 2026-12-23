@@ -365,9 +365,14 @@ a backup or sync brings back together with its photos.
 A second file often holds your latest changes. Meals moves them into the
 first file at each start, before each backup, and each time it clears
 what you deleted. If only the second file is left, with changes in it,
-Meals shows the same screen, and cannot open it alone either. If that one
-is empty or gone too, for example because you changed nothing since then,
-Meals cannot tell this from its first start, and starts empty.
+Meals shows the same screen, and cannot open it alone either. If that
+one is empty or gone too, for example because you changed nothing since
+then, Meals shows the same screen, and says "Nothing of it is left on
+this phone." **Start empty** then leaves nothing to delete in Settings.
+
+Meals knows that it had the file from a small mark in its own storage.
+If a fault takes that mark away too, Meals cannot tell this from its
+first start, and starts empty.
 
 ## TalkBack
 

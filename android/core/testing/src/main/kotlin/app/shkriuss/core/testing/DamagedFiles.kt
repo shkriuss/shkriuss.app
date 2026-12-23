@@ -98,4 +98,27 @@ fun putChangesAside(context: Context, name: String, atMillis: Long, size: Int = 
     check(File(context.noBackupFilesDir, "shk-damaged/$atMillis/$name-wal").length() == size.toLong()) { "The write-ahead file was not put aside" }
 }
 
+/**
+ * Leaves nothing of the database [name] that an earlier start of the app
+ * had, as a fault of the phone's storage can. The app then finds its
+ * database file lost at its next start. Call it before the app makes its
+ * [DatabaseFile].
+ */
+fun loseEverything(context: Context, name: String) {
+    writeDamaged(DatabaseFile(context, name))
+    // A start with a file, which notes that there is one.
+    DatabaseFile(context, name)
+    check(context.deleteDatabase(name)) { "The database file is still there" }
+}
+
+/**
+ * Deletes the database [name] and what the app knows of it, so that the
+ * next start is as the first one. For a test that opens the app's own
+ * file: without this, the next test finds that file lost.
+ */
+fun forgetDatabase(context: Context, name: String) {
+    context.deleteDatabase(name)
+    File(context.noBackupFilesDir, "shk-had-$name").delete()
+}
+
 private const val SOME_PAGES = 8_192

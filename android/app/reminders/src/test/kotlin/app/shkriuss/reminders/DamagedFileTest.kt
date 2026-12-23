@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.UnlockedAppForTests
 import app.shkriuss.core.testing.loseAllButChanges
+import app.shkriuss.core.testing.loseEverything
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.writeDamaged
 import app.shkriuss.feature.reminders.R
@@ -81,6 +82,23 @@ class DamagedFileTest {
         assertArrayEquals((context as RemindersAppWithOnlyChanges).left, File("${file.path}-wal").readBytes())
     }
 
+    /** `reminders.db` is gone, and so is all else of it. Without a word, Reminders would start as on a new phone. */
+    @Test
+    @Config(application = RemindersAppWithNothingLeft::class)
+    fun theAppStartsWithNothingLeftAndAsks() {
+        ActivityScenario.launch(RemindersActivity::class.java).use {
+            compose.waitForText(words(R.string.reminders_lost_title))
+            compose.onNodeWithText(words(R.string.reminders_lost_nothing_body)).assertExists()
+            compose.onNodeWithText(words(R.string.reminders_settings)).assertDoesNotExist()
+
+            compose.tap(SecurityR.string.sec_damaged_start_empty)
+            compose.waitForText(words(R.string.reminders_lost_nothing_start_empty))
+            compose.tap(SecurityR.string.sec_cancel)
+        }
+
+        assertFalse(context.getDatabasePath(RemindersDatabase.FILE_NAME).exists())
+    }
+
     @Test
     @Config(application = UnlockedRemindersApp::class)
     fun settingsDeletesTheDamagedFileThatWasPutAside() {
@@ -123,6 +141,15 @@ class RemindersAppWithOnlyChanges : UnlockedAppForTests(RemindersServices.APP_NA
 
     override val test: TestReminders by lazy {
         left = loseAllButChanges(this, RemindersDatabase.FILE_NAME).readBytes()
+        val file = RemindersDatabase.file(this)
+        TestReminders(this, database = RemindersDatabase.open(file), databaseFile = file)
+    }
+}
+
+/** Reminders' app class on a phone that lost `reminders.db` and all else of it, after an earlier start: it opens the file as `RemindersApp` does. */
+class RemindersAppWithNothingLeft : UnlockedAppForTests(RemindersServices.APP_NAME), RemindersTestApp {
+    override val test: TestReminders by lazy {
+        loseEverything(this, RemindersDatabase.FILE_NAME)
         val file = RemindersDatabase.file(this)
         TestReminders(this, database = RemindersDatabase.open(file), databaseFile = file)
     }

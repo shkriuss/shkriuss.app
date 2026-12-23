@@ -17,5 +17,11 @@ val TasksDamagedFile: DamagedFileWords = DamagedFileWords(
             startEmpty = R.string.tasks_lost_start_empty,
             delete = R.string.tasks_lost_delete,
         ),
+        Remains.NOTHING to DamagedFileWords(
+            title = R.string.tasks_lost_title,
+            body = R.string.tasks_lost_nothing_body,
+            startEmpty = R.string.tasks_lost_nothing_start_empty,
+            delete = null,
+        ),
     ),
 )

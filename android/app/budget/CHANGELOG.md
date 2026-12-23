@@ -18,6 +18,9 @@ month against the limits you plan. Its specification is
   your latest changes is still on the phone, Budget says so, with the
   same two buttons, and keeps what is left. Before, Budget started
   empty without a word, and the latest changes were deleted.
+- If nothing is left of that file either, Budget now says so too, in
+  place of its screens, with the same two buttons. Before, Budget
+  started empty without a word.
 - After "Could not open your budget.", Month, Entries, an open category,
   the entry form and Settings try again every two seconds, and show what
   they hold as soon as Budget can read its database. What you typed in

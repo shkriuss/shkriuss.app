@@ -37,9 +37,11 @@ what leaves the phone and how.
    Notes, Budget and Meals do.
 7. **A damaged database is kept.** If SQLite finds an app's database
    damaged, the app never deletes it. A database that is empty or gone
-   while its write-ahead file still holds something counts as damaged
-   too, and in Notes and Meals also while encrypted files are still
-   there. **Start empty** moves what there is into `shk-damaged/` in the
+   counts as damaged too, if the app had one. The empty file
+   `shk-had-<database name>` in the app's no-backup folder notes that it
+   had. That file says nothing else, is in no backup and never leaves
+   the phone. It goes with **Start empty** and with the app's storage.
+   **Start empty** moves what there is into `shk-damaged/` in the
    app's no-backup folder: the database, its write-ahead file, and in
    Notes and Meals the folder of the encrypted files.
    It holds what was left of the database, not encrypted by the app, and

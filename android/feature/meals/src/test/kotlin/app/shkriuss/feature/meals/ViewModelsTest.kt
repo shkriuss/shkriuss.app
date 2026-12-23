@@ -490,7 +490,8 @@ class ViewModelsTest {
         assertFalse(typed.requestClose())
         typed.state.await { it.askDiscard }
         typed.keepEditing()
-        assertEquals("Soup", typed.state.await { !it.askDiscard }.form?.name)
+        // Both, as what was typed and the end of the question come to the state each by itself.
+        typed.state.await { it.form?.name == "Soup" && !it.askDiscard }
         typed.requestClose()
         typed.discard()
         typed.state.await { it.form == null && !it.askDiscard }

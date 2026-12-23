@@ -500,36 +500,43 @@ No app of the suite does that (ADR 0051).
    runs has met the damage: Room may no longer follow the writes, and a
    service may hold what it read in part.
 
-The files are in the no-backup files folder, in `shk-damaged/`:
+The files are in the no-backup files folder. All but the first are in
+its folder `shk-damaged/`:
 
 | Name | What it is |
 |---|---|
+| `shk-had-<database name>`, for example `shk-had-water.db` | An empty file that notes that the app had a database. The end of each transaction makes it, and each start with a database, unless it is there. |
 | `damaged` | The mark: an empty file, while the database file counts as damaged. A start without a database file deletes it. |
 | `<time>.wanted/` | **Start empty** was tapped at this time, in milliseconds since 1970. The next start moves the files into it. |
 | `<time>/` | The files that were put aside: the database file, its `-wal`, `-shm` and `-journal` files, and the folders that the app named. |
 
 - The move is a few renames on one file system. If the app stops in the
-  middle of it, the next start goes on. When all is moved, the mark goes,
-  and the last rename gives the folder its last name. Until then the
-  database stays closed, so no new one can start beside what is left of
-  the old one, the mark included. No file is ever overwritten.
+  middle of it, the next start goes on. When all is moved, both marks
+  go, `damaged` and `shk-had-<database name>`, and the last rename gives
+  the folder its last name. Until then the database stays closed, so no
+  new one can start beside what is left of the old one, the marks
+  included. No file is ever overwritten.
 - An app whose records name files gives `DatabaseFile` their folder, as
   Notes and Meals do. Beside an empty database, the sweep at the start of
   the app would delete them as files that no record needs.
 - For SQLite, a file of 0 bytes is a new database, and so is a file that
   is gone. SQLite even deletes a `-wal` file that is left beside it. But
   if that folder still holds a file, or the `-wal` file holds something,
-  the app had a database. So the file then counts as damaged from the
-  start of the app, and nothing opens it. No mark is written: each start
-  looks again.
+  or `shk-had-<database name>` is there, the app had a database. So the
+  file then counts as damaged from the start of the app, and nothing
+  opens it. `damaged` is not written: each start looks again.
 - `remains` says what is left then, and the question has its own words
   for each. `FILES`: a file in the folder, and perhaps the `-wal` file
   too. `CHANGES`: only the `-wal` file. It holds the latest changes, and
-  SQLite cannot read it without the database file.
+  SQLite cannot read it without the database file. `NOTHING`: only
+  `shk-had-<database name>` says that there was a database. **Start
+  empty** then only deletes both marks. Nothing goes aside, so Settings
+  shows nothing.
 - A first start that stops half-way does not look like this. SQLite
   writes the first page of a new database into the database file before
   it makes the `-wal` file, and the app opens its database before it
-  makes a file for a record.
+  makes a file for a record. `shk-had-<database name>` is made only once
+  the database file holds something.
 - **Try again** never finds a file of 0 bytes fine.
 - The keys, the settings of the app lock and the other phone-only files
   stay. The state of sync is in the database, so sync is off.
@@ -539,11 +546,10 @@ The files are in the no-backup files folder, in `shk-damaged/`:
 
 What it does not cover:
 
-- A file that is empty or gone while nothing else is left. It looks as at
-  the first start of the app, so the app starts empty and says nothing.
-  The `-wal` file is there from the first change on. Notes, Budget
-  and Meals empty it at every start, before every backup and after every
-  wipe. It then stays empty until the next change.
+- A database file that is empty or gone while `shk-had-<database name>`
+  is gone too and nothing else is left. It looks as at the first start of
+  the app, so the app starts empty and says nothing. So does a phone that
+  had no room for that mark: the next transaction tries again.
 - A file that SQLite can read, but whose version or identity is not
   Room's, closes the app at each start. Nothing is deleted.
 - If the phone has no room for the mark, the next start finds the damage
@@ -735,7 +741,7 @@ a wrong migration and a missing step fail.
 |---|---|---|
 | `RecordWriterTest` | `core/data` | Stamping on create, update, delete and restore; deletes only mark; `updatedAt` moves forward when the clock is set back, stops at the last time a record can hold and never moves back; a clock before 1970 or past the year 9999 stamps the nearest time a record can hold, and a backup takes those records; every write gets a new change number, across the tables of a database; a number is not used again after a purge; a failed write transaction rolls back, its numbers with it. For `takeFromBackup`: each of its three answers, the record fields kept, a change number only for a write, a deletion as an edit like any other, the same records taken twice, several calls that roll back together, and a time that no record can hold refused. For `wipe` and `sealFileKeyAgain`: the four record fields kept, `updatedAt` too, a new change number, the record fields the caller changes ignored, a deleted record sealed again, nothing written when there is nothing to do, and a wipe that does not change which edit wins in a restore. For a reserved ID: it comes from the writer's `IdSource`, a create stores the record under it, only an ID this writer reserved and that is not stored is taken, and a create that rolls back keeps the ID reserved. For `createCopy`: a new ID and change number, the content and `createdAt` kept, `updatedAt` now and never before `createdAt`, the record it copies left as it is, nothing written for a missing or deleted record, and a copy that rolls back with its transaction. For `repair`: a time before 1970 held to 0 and one past the year 9999 moved to the time of the repair, or to a later time of the record within the limits, `createdAt` and `deletedAt` never after `updatedAt`, a given time, a later edit and delete that still move forward, a deleted record too, the content the function changes, a new change number, and a backup on another phone that takes the repaired records; nothing written for a record within the limits or a missing one, and the record fields and the change number the function changes ignored. |
 | `ChangedSinceTest` | `core/data` | Paging reads every change once, in order, deleted records included; a clock set back hides no change; a write that commits while a reader is paging is read after it; the query plan uses the index. |
-| `DatabaseFileTest` | `core/data` | A real file, damaged in different ways: it stays byte for byte, but for the counter in its header that SQLite raises when an app opens it; the app is told, and every later use fails without touching it; **Try again** on a file that is fine and on one that is not; the move at the next start, with its folders and after a stop half way; what is put aside, and its deletion. |
+| `DatabaseFileTest` | `core/data` | A real file, damaged in different ways: it stays byte for byte, but for the counter in its header that SQLite raises when an app opens it; the app is told, and every later use fails without touching it; **Try again** on a file that is fine and on one that is not; the move at the next start, with its folders and after a stop half way; what is put aside, and its deletion; a file that is empty or gone, by what is left of it, and first starts, which must not look like that. |
 | `SampleMigrationTest` | `core/data` | The example migration with its change numbers and counter, Room opening the migrated file and counting on, every version migrating to the newest, the record conventions, and that a wrong migration and a missing step fail, the missing step with Room's own message. |
 | `RecordConventionsTest` | `core/testing` | The conventions check passes a good database and names each problem; the change number check finds shared and too high numbers. |
 | `TestSourcesTest` | `core/testing` | `TestIdSource` gives valid UUIDs in order; `TestClock` moves only when told. |

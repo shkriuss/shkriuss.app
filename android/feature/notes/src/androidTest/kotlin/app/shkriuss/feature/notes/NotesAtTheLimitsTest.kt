@@ -12,6 +12,7 @@ import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestDevice
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.core.testing.forgetDatabase
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
 import app.shkriuss.feature.notes.data.NotesDatabase
@@ -69,7 +70,7 @@ class NotesAtTheLimitsTest {
 
     @Before
     fun anEmptyDatabase() {
-        context.deleteDatabase(NotesDatabase.FILE_NAME)
+        forgetDatabase(context, NotesDatabase.FILE_NAME)
         database = NotesDatabase.open(NotesDatabase.file(context))
     }
 
@@ -77,7 +78,7 @@ class NotesAtTheLimitsTest {
     fun deleteTheDatabase() {
         scope.cancel()
         database.close()
-        context.deleteDatabase(NotesDatabase.FILE_NAME)
+        forgetDatabase(context, NotesDatabase.FILE_NAME)
         streams.deleteRecursively()
     }
 

@@ -19,6 +19,7 @@ import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.testing.findDamaged
 import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.loseDatabase
+import app.shkriuss.core.testing.loseEverything
 import app.shkriuss.core.testing.putChangesAside
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.putLostAside
@@ -138,6 +139,24 @@ class DamagedFileGateTest {
         compose.onNodeWithText("Start empty").performClick()
         compose.onNodeWithText(CHANGES_START).assertExists()
         compose.onNodeWithText(LOST_START).assertDoesNotExist()
+    }
+
+    /** Nothing goes aside then, so Settings has nothing to delete after the start that follows. */
+    @Test
+    fun aLostFileOfWhichNothingIsLeftHasItsOwnWordsAndLeavesNothingInSettings() {
+        loseEverything(context, NAME)
+        val lost = DatabaseFile(context, NAME)
+        show { DamagedFileGate(lost, WORDS_WITH_LOST) { ShkText(CONTENT) } }
+
+        compose.onNodeWithText(LOST_TITLE).assertExists()
+        compose.onNodeWithText("Start empty").performClick()
+        compose.onNodeWithText(NOTHING_START).assertExists()
+        compose.onNode(hasText("Start empty") and hasAnyAncestor(isDialog())).performClick()
+        waitForTheStart()
+
+        val next = DatabaseFile(context, NAME)
+        assertFalse(next.isDamaged.value)
+        assertTrue(runBlocking { next.setAside() }.isEmpty())
     }
 
     @Test
@@ -292,12 +311,14 @@ class DamagedFileGateTest {
             lost = mapOf(
                 Remains.FILES to DamagedFileWords(R.string.sec_show_damaged, R.string.sec_show_enter, R.string.sec_lock_damaged, R.string.sec_get_keys_damaged),
                 Remains.CHANGES to DamagedFileWords(R.string.sec_show_damaged, R.string.sec_show_enter, R.string.sec_get_keys_done_title, R.string.sec_lock_not_now),
+                Remains.NOTHING to DamagedFileWords(R.string.sec_show_damaged, R.string.sec_show_enter, R.string.sec_repair, delete = null),
             ),
         )
         val LOST_TITLE: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_show_damaged)
         val LOST_START: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_lock_damaged)
         val LOST_DELETE: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_get_keys_damaged)
         val CHANGES_START: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_get_keys_done_title)
+        val NOTHING_START: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_repair)
         val CHANGES_DELETE: String get() = RuntimeEnvironment.getApplication().getString(R.string.sec_lock_not_now)
     }
 }

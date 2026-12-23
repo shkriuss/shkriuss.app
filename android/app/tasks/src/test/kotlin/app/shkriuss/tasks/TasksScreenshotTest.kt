@@ -33,6 +33,7 @@ import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.findDamaged
 import app.shkriuss.core.testing.loseAllButChanges
+import app.shkriuss.core.testing.loseEverything
 import app.shkriuss.core.testing.putChangesAside
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.feature.tasks.BackupViewModel
@@ -1067,6 +1068,27 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(SecurityR.string.sec_damaged_delete)
         compose.waitForText(words(SecurityR.string.sec_damaged_delete_question))
         captureWindows("LostFileDelete")
+    }
+
+    /** The question on a phone where nothing of `tasks.db` is left. */
+    @Test
+    fun lostFileNothing() {
+        startWithNothingLeft()
+        compose.captureWholeScreen("LostFileNothing", config)
+    }
+
+    @Test
+    fun lostFileNothingStartEmpty() {
+        startWithNothingLeft()
+        compose.tap(SecurityR.string.sec_damaged_start_empty)
+        compose.waitForText(words(R.string.tasks_lost_nothing_start_empty))
+        captureWindows("LostFileNothingStartEmpty")
+    }
+
+    /** The file is lost before Tasks makes its objects, as at a start of the app. */
+    private fun startWithNothingLeft() {
+        loseEverything(ApplicationProvider.getApplicationContext(), TasksDatabase.FILE_NAME)
+        start(words(R.string.tasks_lost_title))
     }
 
     /** The write-ahead file is there before Tasks makes its objects, as at a start of the app. */

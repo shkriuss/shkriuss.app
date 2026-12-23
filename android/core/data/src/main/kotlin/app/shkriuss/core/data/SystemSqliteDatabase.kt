@@ -77,7 +77,10 @@ internal class SystemSqliteDatabase(private val database: SQLiteDatabase, privat
     }
 
     // Never refused: a transaction has to end, also on a damaged file.
-    override fun endTransaction() = database.endTransaction()
+    override fun endTransaction() {
+        database.endTransaction()
+        file?.remember()
+    }
 
     override fun inTransaction(): Boolean = database.inTransaction()
 
