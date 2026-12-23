@@ -516,6 +516,24 @@ class DatabaseFileTest {
         assertEquals(1, notesOf(opened(file())))
     }
 
+    /** The app must not start again then, as it would only ask the same once more. */
+    @Test
+    fun startEmptyFailsWhileTheMarkCannotBeDeleted() {
+        assertTrue(path.delete())
+        // The mark cannot be deleted: a folder that is not empty stands in its place.
+        assertTrue(had.delete())
+        val inIt = File(had, "in it").apply { mkdirs() }
+
+        assertFalse(runBlocking { file().startEmpty() })
+
+        val file = file()
+        assertEquals(Remains.NOTHING, file.remains)
+        assertTrue(file.isDamaged.value)
+        assertTrue(inIt.delete())
+        assertTrue(runBlocking { file.startEmpty() })
+        assertFalse(file().isDamaged.value)
+    }
+
     /** Found damaged, and empty since. The mark of the damage must not outlive the answer. */
     @Test
     fun startEmptyOfADamagedFileThatIsEmptyNowForgetsTheDamageToo() {
