@@ -306,10 +306,8 @@ and it also chooses which Gradle runs: it could pass another home
 folder (`-g`, `-Dgradle.user.home`) or start another program. Neither
 is owner-only (Open).
 
-The runners differ in speed. On a fast one the job takes about 30
-minutes, on most about 40, and on a slow one 50 to 60. About one run in
-four gets a slow one. The job's limit is 90 minutes, so a slow runner
-still finishes.
+The job takes about half an hour. Some runs take longer. The job's limit
+is 90 minutes, so a slow run still finishes.
 
 A runner has 4 processors and 16 GB of memory. The build fits in that
 with room to spare, at about 11 GB at most:
@@ -321,6 +319,12 @@ with room to spare, at about 11 GB at most:
   main build, and `android/build-logic/gradle.properties` for the
   convention plugins, a build of its own. `KotlinInGradleDaemonTest` in
   `build-logic` checks both files.
+- The Gradle daemon has 512 MB for the code that Java compiles while it
+  runs: `-XX:ReservedCodeCacheSize` in `android/gradle.properties`. The
+  build fills more than 300 MB of it. Java's default is 240 MB. With
+  that, Java throws compiled code away and compiles it again. Lint and
+  the release builds then suffer most, and the whole job can take half
+  as long again.
 
 With four test JVMs and a Kotlin daemon, the build needs more than the
 runner has. The runner then stops answering, about ten minutes in, and
