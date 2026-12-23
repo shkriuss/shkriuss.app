@@ -306,9 +306,10 @@ and it also chooses which Gradle runs: it could pass another home
 folder (`-g`, `-Dgradle.user.home`) or start another program. Neither
 is owner-only (Open).
 
-The runners differ in speed. On a fast one the job takes about 20
-minutes, and on a slow one about 45. About one run in three gets a slow
-one. The job's limit is 60 minutes, so a slow runner still finishes.
+The runners differ in speed. On a fast one the job takes about 30
+minutes, on most about 40, and on a slow one 50 to 60. About one run in
+four gets a slow one. The job's limit is 90 minutes, so a slow runner
+still finishes.
 
 A runner has 4 processors and 16 GB of memory. The build fits in that
 with room to spare, at about 11 GB at most:
