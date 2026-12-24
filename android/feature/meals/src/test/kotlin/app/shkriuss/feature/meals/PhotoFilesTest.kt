@@ -358,6 +358,29 @@ class PhotoFilesTest {
     }
 
     @Test
+    fun theMoveDeletesTheOldKeysOnlyOnceTheNewSealsAreFlushed() = runBlocking {
+        saved()
+        crypto.getRecoveryKey()
+        // Whether the old keys were still there, and every key sealed again, each time the move flushed.
+        val whenFlushed = mutableListOf<Pair<Boolean, Boolean>>()
+        var flushes = false
+        val flushing = MealsRepository(phone.database, phone.clock, phone.ids, phone.store, checkpoint = {
+            whenFlushed += crypto.setup.fileKeyMoveIsPending() to
+                phone.database.photos().every().all { crypto.files.isSealedByCurrentKey(it.wrappedKey) }
+            flushes
+        })
+        val move = PhotoKeyMove(flushing, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope)
+
+        assertFalse(move.run())
+        assertTrue("A power loss could still bring the old seals back", crypto.setup.fileKeyMoveIsPending())
+
+        flushes = true
+        assertTrue(move.run())
+        assertFalse(crypto.setup.fileKeyMoveIsPending())
+        assertEquals(listOf(true to true, true to true), whenFlushed)
+    }
+
+    @Test
     fun theMoveWaitsWhileTheFormHoldsANewPhotoAndEndsOnceItIsSaved() = runBlocking {
         val new = kept()
         crypto.getRecoveryKey()
