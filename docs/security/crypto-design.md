@@ -408,9 +408,11 @@ destroying it.
      open. Safe: that `backup` was never used, and `file-key-old` only
      gains keys
      ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped)).
-   - **The keys of a damaged database.** A damaged `file-key-kept` is
-     copied to the set-aside folder and then written over or removed.
-     Safe: nothing could open it, and the copy is kept
+   - **The keys of a damaged database.** While such a database is put
+     aside, a damaged `file-key-kept` is copied to the set-aside folder
+     and then written over or removed. Safe: nothing could open it, and
+     the copy is kept. Once none is put aside, `file-key-kept` is deleted
+     without a copy, whether it opens or not. Safe: nothing needs it
      ([The keys of a damaged database](#the-keys-of-a-damaged-database)).
 3. A keyset is made only when its file does not exist. "Does not exist"
    is Android's certain answer for that file. A file that Android cannot

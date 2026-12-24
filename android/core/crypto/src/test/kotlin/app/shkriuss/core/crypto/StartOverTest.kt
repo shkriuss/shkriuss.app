@@ -398,16 +398,12 @@ class StartOverTest {
         assertTrue(KeysetCodec.sameKeys(union, KeysetCodec.parse(KeysetCodec.serialize(union), KeysetType.SEALING)))
 
         // Two keys under one ID: a keyset file written this way does not open.
-        val one = sealingKeysetWithId(5)
-        val two = sealingKeysetWithId(5)
+        val one = TestKeys.sealingKeysetWithId(5)
+        val two = TestKeys.sealingKeysetWithId(5)
         assertTrue(KeysetCodec.clashes(one, two))
         val twice = KeysetCodec.serialize(one) + KeysetCodec.serialize(two)
         assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { KeysetCodec.parse(twice, KeysetType.SEALING) })
     }
-
-    private fun sealingKeysetWithId(id: Int): KeysetHandle = KeysetHandle.newBuilder()
-        .addEntry(KeysetHandle.generateEntryFromParameters(KeysetType.SEALING.parameters).withFixedId(id).makePrimary())
-        .build()
 
     /** A `recovery` keyset for [key] whose key, and so every derived key, has the ID [id] instead of its own. */
     private fun withKeyId(key: RecoveryKey, id: KeyId): KeysetHandle = KeysetHandle.newBuilder()

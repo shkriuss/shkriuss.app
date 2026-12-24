@@ -425,6 +425,27 @@ class FileKeyMoveTest {
     }
 
     @Test
+    fun aKeptKeysetThatHoldsAnotherKeyUnderTheSameIdKeepsTheMovePending() {
+        val (app, files) = appWithADamagedFileAside()
+        val old = (app.also { it.open() }.vault.look(KeysetName.FILE_KEY_OLD) as Stored.Open)
+        val other = TestKeys.sealingKeysetWithId(KeysetCodec.primaryId(old.keyset).value)
+        app.vault.wrapAndStore(KeysetName.FILE_KEY_KEPT, other, old.key)
+        val before = app.snapshot()
+
+        val crypto = app.open()
+        try {
+            crypto.setup.finishFileKeyMove(keepOld = true)
+            fail("One ID cannot stand for two keys")
+        } catch (_: IllegalStateException) {
+            // Expected.
+        }
+
+        assertEquals("nothing is written", before, app.snapshot())
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+        assertEveryFileOpens(crypto, files)
+    }
+
+    @Test
     fun aKeptKeysetThatIsDamagedIsCopiedAsideBeforeTheNextOneTakesItsPlace() {
         val (app, files) = appWithADamagedFileAside()
         val old = (app.also { it.open() }.vault.look(KeysetName.FILE_KEY_OLD) as Stored.Open)
