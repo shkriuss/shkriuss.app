@@ -42,6 +42,24 @@ month against the limits you plan. Its specification is
   tries it again. Before, an **Undo** that ended just after that wipe
   failed could miss it, and the deleted records waited, not yet wiped,
   for a later **Undo** or the next start.
+- If Budget cannot save that you turned sync on or off, for example
+  because the phone's storage is full, the switch now always goes back
+  to what is stored. Before, it could stay where you had put it, also
+  while Budget went on syncing.
+- While Budget cannot tell whether its app lock is on, because a key
+  file is damaged or cannot be read, the security screen now says so.
+  Before, it said "The app lock is off.", while Budget locked as if it
+  were on.
+- While Budget cannot read for a moment whether this phone keeps the
+  recovery key, the security screen now says so, with **Try again**, and
+  **Show the words** asks to try again too. Before, both said that this
+  phone does not keep it, and sent you to enter the 24 words.
+- If Android cannot read one of Budget's key files just as a backup
+  starts to be written, Budget now says "No backup was made". Before, it
+  closed.
+- If the phone is locked before Budget has checked the backup it just
+  wrote, Budget now says "Backup written, not checked". Before, it said
+  "This backup cannot be used", also when the backup was good.
 
 ## 1.0.0 (2026-12-18)
 

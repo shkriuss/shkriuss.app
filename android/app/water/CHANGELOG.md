@@ -41,8 +41,9 @@ get reminders during the hours you choose. Its specification is
   closed.
 - While Water cannot read whether the app lock is on, and the phone has
   a screen lock, the row **App lock** in Settings now says "Needs
-  repair", as the app lock screen does. Before, it said "Off", while
-  Water locked as if the app lock were on.
+  repair", as the app lock screen does, and the security screen says
+  that Water cannot tell. Before, both said that the app lock is off,
+  while Water locked as if it were on.
 - When the phone's storage is full, a reminder no longer closes Water
   in the background. The notice that a reminder could not be shown
   still comes, and the next reminder is still set. A reminder may then
@@ -72,6 +73,16 @@ get reminders during the hours you choose. Its specification is
   opened, and turning on the app lock could delete the key of the file
   it could not read. A read of a key file that fails part way is now
   treated the same way. Before, it closed Water.
+- While Water cannot read for a moment whether this phone keeps the
+  recovery key, the security screen now says so, with **Try again**, and
+  **Show the words** asks to try again too. Before, both said that this
+  phone does not keep it, and sent you to enter the 24 words.
+- If Android cannot read one of Water's key files just as a backup
+  starts to be written, Water now says "No backup was made". Before, it
+  closed.
+- If the phone is locked before Water has checked the backup it just
+  wrote, Water now says "Backup written, not checked". Before, it said
+  "This backup cannot be used", also when the backup was good.
 - A backup or a synced change with a record whose ID is not of the form
   Water makes is now refused, as any record Water cannot read. Before,
   such a record was taken.

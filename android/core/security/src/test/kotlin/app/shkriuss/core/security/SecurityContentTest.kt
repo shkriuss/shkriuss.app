@@ -110,6 +110,27 @@ class SecurityContentTest {
     }
 
     @Test
+    fun whileTheKeptKeyCannotBeReadTheScreenDoesNotSayThatThePaperIsTheOnlyCopy() {
+        var retries = 0
+        val state = SecurityState(loaded = true, recoveryKey = RecoveryKeyState.SET_UP, keyId = "0a0b0c0d", kept = null)
+        securityScreen(state, SecurityActions(onRetry = { retries++ }))
+
+        compose.onNodeWithText(text(R.string.sec_kept_unsure)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_not_kept)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.sec_keep_here)).assertDoesNotExist()
+        tap(text(R.string.sec_try_again))
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun anAppLockWhoseStateNobodyCanTellIsNotCalledOff() {
+        securityScreen(SecurityState(loaded = true, recoveryKey = RecoveryKeyState.SET_UP, keyId = "0a0b0c0d", appLockUnsure = true), SecurityActions())
+
+        compose.onNodeWithText(text(R.string.sec_security_lock_unsure)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_security_lock_off)).assertDoesNotExist()
+    }
+
+    @Test
     fun aResetAppLockAndADamagedFileOfferTheKeysOfAKeeperOfTheSameKey() {
         val asked = mutableListOf<KeeperApp>()
         val state = SecurityState(

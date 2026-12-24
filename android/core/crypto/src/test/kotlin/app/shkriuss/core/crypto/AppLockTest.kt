@@ -263,10 +263,13 @@ class AppLockTest {
             if (file.name == "file-key") throw IOException("The read stopped part way")
             file.readBytes()
         })
-        val unread = ShkCrypto(KeyVault(TestKeys.water, failing, app.hardware)).appLock.read()
+        val crypto = ShkCrypto(KeyVault(TestKeys.water, failing, app.hardware))
+        val unread = crypto.appLock.read()
         assertEquals("no Lock key can be named, so the state reads as off", AppLockState.OFF, unread.state)
         assertFalse("but it is not certain", unread.isCertain)
         assertFalse(unread.isLocked)
+        assertFalse("the security screen learns that too", crypto.status().appLockIsCertain)
+        assertTrue(app.open().status().appLockIsCertain)
     }
 
     @Test

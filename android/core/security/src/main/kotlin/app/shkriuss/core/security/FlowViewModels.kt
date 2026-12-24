@@ -285,10 +285,17 @@ class ShowViewModel internal constructor(
 
     private fun work(work: suspend () -> Unit) {
         viewModelScope.launch {
-            try {
-                withContext(background) { work() }
-            } catch (failed: BlobException) {
-                screen.value = if (failed.answer == BlobAnswer.DAMAGED_OR_CHANGED) ShowDamaged else ShowNotKept
+            withContext(background) {
+                try {
+                    work()
+                } catch (failed: BlobException) {
+                    // "Not kept" only when that is certain. Storage or a Keystore that cannot say now asks to try again.
+                    screen.value = when {
+                        failed.answer == BlobAnswer.DAMAGED_OR_CHANGED -> ShowDamaged
+                        crypto.setup.keepsNoRecoveryKey() -> ShowNotKept
+                        else -> ShowNotNow
+                    }
+                }
             }
         }
     }
@@ -352,13 +359,16 @@ class SecurityViewModel internal constructor(
         kept = when {
             status.keepsRecoveryKey -> Kept.KEPT
             !status.hasScreenLock -> Kept.NO_SCREEN_LOCK
-            else -> Kept.NOT_KEPT
+            crypto.setup.keepsNoRecoveryKey() -> Kept.NOT_KEPT
+            else -> null
         },
         hasScreenLock = status.hasScreenLock,
         keys = status.hardwareKeys.map { KeyRow(it.kind, it.level) },
         needsRepair = status.needsRepair,
         filesCanBeGivenUp = status.filesCanBeGivenUp,
         appLock = status.appLock,
+        // Without a screen lock the app lock cannot be on, whatever its file holds.
+        appLockUnsure = !status.appLockIsCertain && status.hasScreenLock,
         keepers = keepers,
     )
 }

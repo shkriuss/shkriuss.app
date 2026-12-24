@@ -53,10 +53,10 @@ exported, with no permission: it checks the calling app first
 
 | Screen | What it shows |
 |---|---|
-| `SecurityActivity` | Where the recovery key stands: none, a setup that stopped, or set up with its key ID. With none, it says how to use a key that another app of the suite has: "If another shkriuss app already has your recovery key, tap I have a recovery key and enter the same words." With a keeper on the phone, also **Get the keys from Water**. Whether this phone keeps it, or which app does: "The recovery key is kept in Water", with **Open Water**. The screen lock. Each hardware key and where it lives: StrongBox, TEE, secure hardware of an unnamed kind, or software only. A repair notice, and "Give up these files" when a keyset no words can bring back is damaged. |
+| `SecurityActivity` | Where the recovery key stands: none, a setup that stopped, or set up with its key ID. With none, it says how to use a key that another app of the suite has: "If another shkriuss app already has your recovery key, tap I have a recovery key and enter the same words." With a keeper on the phone, also **Get the keys from Water**. Whether this phone keeps it, or which app does: "The recovery key is kept in Water", with **Open Water**. While the kept copy cannot be read, it says that it cannot tell, with **Try again**. The app lock: on, off, reset, or that it cannot tell. The screen lock. Each hardware key and where it lives: StrongBox, TEE, secure hardware of an unnamed kind, or software only. A repair notice, and "Give up these files" when a keyset no words can bring back is damaged. |
 | `CreateRecoveryKeyActivity` | Before the words; the 24 words; four of them to confirm at positions picked at random; storing; keeping the key with the system prompt; done. With the start-over extra, the new key starts a stopped setup over. |
 | `EnterRecoveryKeyActivity` | The 24 words, typed one at a time; the check; storing, which also repairs a damaged keyset; keeping; done. Other words in a stopped setup offer to start over. |
-| `ShowRecoveryKeyActivity` | Before the prompt; the words, once per prompt. |
+| `ShowRecoveryKeyActivity` | Before the prompt; the words, once per prompt. It says that this phone does not keep the key only when that is certain. While the keys cannot be read, it offers **Try again**. |
 | `AppLockActivity` | The app lock screen ([The app lock](#the-app-lock)). |
 | `TurnOnAppLockActivity` | Turning the app lock on: the warning, the words, the prompt. In an app that does not keep the key, with a keeper of its key on the phone, also **Check the words in Water**. |
 | `HandoverActivity` | A keeper's handover screen: another app of the suite asks for its own keys, or for four words to be checked. Exported with no permission. It checks the caller first and shows a refused caller nothing ([The handover between apps](#the-handover-between-apps)). |
@@ -592,7 +592,9 @@ app, as every other dialog is.
    - the app locks as soon as it leaves the screen, whatever the chosen
      time, and Android keeps no picture of it;
    - the app lock screen shows no setting. It says that the key file of
-     the app lock is damaged, with a button to the 24 words.
+     the app lock is damaged, with a button to the 24 words;
+   - the security screen says that the app cannot tell whether its app
+     lock is on, not that it is off.
 
    Without a screen lock the app lock is not on: removing the screen
    lock deletes the Lock key. No prompt could open the gate then, so it

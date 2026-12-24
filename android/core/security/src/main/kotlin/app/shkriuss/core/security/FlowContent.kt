@@ -218,6 +218,11 @@ fun ShowContent(screen: ShowScreen, previewBuild: Boolean, actions: ShowActions,
                 body = stringResource(R.string.sec_show_damaged),
                 action = ShkStateAction(stringResource(R.string.sec_show_enter), actions.onEnterWords),
             )
+            ShowNotNow -> ShkErrorState(
+                title = stringResource(R.string.sec_failed_title),
+                body = stringResource(R.string.sec_failed),
+                action = ShkStateAction(stringResource(R.string.sec_try_again), actions.onShow),
+            )
         }
     }
 }

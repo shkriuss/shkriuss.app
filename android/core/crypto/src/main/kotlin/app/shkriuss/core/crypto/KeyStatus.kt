@@ -22,6 +22,8 @@ class KeyStatus internal constructor(
     val keepsRecoveryKey: Boolean,
     /** The state of the app lock. */
     val appLock: AppLockState,
+    /** False if nobody can tell the state of the app lock ([AppLock.isStateCertain]): [appLock] then says off, though it may be on. */
+    val appLockIsCertain: Boolean,
     /** True if the phone has a screen lock. Without one, the recovery key is not kept and there is no app lock. */
     val hasScreenLock: Boolean,
     /** True while file keys are still sealed by a key that exists only on this phone. */

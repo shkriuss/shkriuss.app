@@ -169,6 +169,9 @@ data object ShowNotKept : ShowScreen
 /** The kept recovery key is damaged. The words repair it. */
 data object ShowDamaged : ShowScreen
 
+/** The keys cannot be read now, so nobody can tell whether the recovery key is kept. The user tries again. */
+data object ShowNotNow : ShowScreen
+
 /** Where the recovery key of this app stands. */
 enum class RecoveryKeyState {
     /** The app has no recovery key yet. */
@@ -190,13 +193,16 @@ data class SecurityState(
     val recoveryKey: RecoveryKeyState = RecoveryKeyState.NONE,
     /** The public short name of the recovery key, eight hex digits. */
     val keyId: String? = null,
-    val kept: Kept = Kept.NOT_KEPT,
+    /** Whether this app keeps the recovery key. Null while the kept copy cannot be read: then nobody can tell. */
+    val kept: Kept? = Kept.NOT_KEPT,
     val hasScreenLock: Boolean = true,
     val keys: List<KeyRow> = emptyList(),
     val needsRepair: Boolean = false,
     val filesCanBeGivenUp: Boolean = false,
     /** Whether the app lock is on, off, or was reset because the screen lock was removed. */
     val appLock: AppLockState = AppLockState.OFF,
+    /** True if nobody can tell whether the app lock is on, because its key file is damaged or cannot be read. */
+    val appLockUnsure: Boolean = false,
     /** True if the keys could not be read now. */
     val failed: Boolean = false,
     /** The other apps of the suite on this phone that keep a recovery key (ADR 0041). */

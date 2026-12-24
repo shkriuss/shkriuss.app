@@ -166,6 +166,23 @@ class StartOverTest {
     }
 
     @Test
+    fun aStoppedSetupSaysThatAKeyFileCannotBeReadBeforeTheUserWritesWords() {
+        val (app, _) = stoppedSetup()
+        val before = app.snapshot()
+
+        // Starting over, and finishing with the lost words, need every one of them.
+        for (name in listOf(KeysetName.BACKUP, KeysetName.FILE_KEY_OLD, KeysetName.FILE_KEY)) {
+            app.readFails = { it == name }
+            val crypto = app.open()
+            assertEquals("${name.text}: Start over is not offered", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.status() })
+            assertEquals(name.text, BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.startOver(fresh) })
+        }
+        assertEquals("nothing is written", before, app.snapshot())
+        app.readFails = null
+        assertTrue(app.open().status().setupIsUnfinished)
+    }
+
+    @Test
     fun aStoppedSetupWhoseKeptKeyAndroidCannotLookAtIsNotUnfinished() {
         val (app, _) = stoppedSetup()
         val before = app.snapshot()

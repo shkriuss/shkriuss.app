@@ -109,6 +109,20 @@ class SyncRunTest {
     }
 
     @Test
+    fun aRunTheUserAskedForServesEveryAppAlsoOneWhosePokeWasLost() {
+        joined()
+        run()
+        notes.toSend += id(9) to blob(server.keyId, 9)
+        run()
+        assertEquals("a run of Android's own knows nothing of the change", 1, notes.toSend.size)
+
+        assertEquals(RunEnd.WORKED, run(asked = true))
+
+        assertEquals(emptyList<Pair<ByteArray, ByteArray>>(), notes.toSend)
+        assertEquals(1L, server.heads["notes"])
+    }
+
+    @Test
     fun aServerPutBackToTheHeadBeforeThisPhoneSentIsNoticedAtTheNextRun() {
         joined()
         run()

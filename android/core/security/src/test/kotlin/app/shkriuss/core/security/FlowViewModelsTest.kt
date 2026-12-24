@@ -468,6 +468,34 @@ class FlowViewModelsTest {
     }
 
     @Test
+    fun aKeptKeyThatCannotBeReadNowIsNotSaidToBeGone() {
+        val (app, _) = newApp()
+        val key = app.crypto.setup.createRecoveryKey()
+        app.crypto.setup.storeDerivedKeys(key)
+        app.crypto.setup.beginKeepRecoveryKey(key)!!.finish()
+        val show = ShowViewModel(app.crypto, inline)
+        val security = SecurityViewModel(app.crypto, inline)
+        // Storage fails each read of the kept copy for a moment.
+        app.keysetReadFails = { name -> name == "recovery" }
+
+        show.onShow()
+        assertEquals(ShowNotNow, show.state.value)
+        security.refresh()
+        assertNull("nobody can tell whether the key is kept", security.state.value.kept)
+
+        app.keysetReadFails = null
+        show.onShow()
+        assertNotNull("Try again opens the prompt", (show.state.value as ShowIntro).prompt)
+        security.refresh()
+        assertEquals(Kept.KEPT, security.state.value.kept)
+
+        // The Keystore cannot say either.
+        app.keystoreFails = true
+        show.onShow()
+        assertEquals(ShowNotNow, show.state.value)
+    }
+
+    @Test
     fun aDamagedKeptKeySendsTheUserToTheWords() {
         val (app, folder) = newApp()
         val key = app.crypto.setup.createRecoveryKey()
@@ -573,6 +601,38 @@ class FlowViewModelsTest {
         model.refresh()
 
         assertEquals(RecoveryKeyState.UNFINISHED, model.state.value.recoveryKey)
+    }
+
+    @Test
+    fun whileAKeyFileOfAStoppedSetupCannotBeReadStartOverIsNotOffered() {
+        val (app, folder) = newApp()
+        stoppedSetup(app, folder, app.crypto.setup.createRecoveryKey())
+        val model = SecurityViewModel(app.crypto, inline)
+        app.keysetReadFails = { name -> name == "file-key" }
+
+        model.refresh()
+
+        assertTrue("the keys could not be read now", model.state.value.failed)
+        app.keysetReadFails = null
+        model.refresh()
+        assertEquals(RecoveryKeyState.UNFINISHED, model.state.value.recoveryKey)
+    }
+
+    @Test
+    fun anAppLockWhoseStateNobodyCanTellIsNotCalledOff() {
+        val (app, folder) = newApp()
+        app.crypto.setup.storeDerivedKeys(app.crypto.setup.createRecoveryKey())
+        val model = SecurityViewModel(app.crypto, inline)
+        model.refresh()
+        assertFalse(model.state.value.appLockUnsure)
+        cut(File(folder, "file-key"))
+
+        model.refresh()
+        assertTrue(model.state.value.appLockUnsure)
+
+        app.screenLock = false
+        model.refresh()
+        assertFalse("without a screen lock it cannot be on", model.state.value.appLockUnsure)
     }
 
     /** A setup with [key] that stopped just before `record`: its file is gone, the others are stored. */

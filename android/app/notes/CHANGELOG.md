@@ -51,8 +51,9 @@ again with search. Its specification is
   Tasks:".
 - While Notes cannot read whether the app lock is on, and the phone has
   a screen lock, the row **App lock** in Settings now says "Needs
-  repair", as the app lock screen does. Before, it said "Off", while
-  Notes locked as if the app lock were on.
+  repair", as the app lock screen does, and the security screen says
+  that Notes cannot tell. Before, both said that the app lock is off,
+  while Notes locked as if it were on.
 - A file that is not on this phone, for example one past Notes' room
   of 1 GB, no longer holds back what you change in it on this phone
   after **Compare everything**, such as **Undo** after **Remove**.
@@ -141,6 +142,15 @@ again with search. Its specification is
   opened, and turning on the app lock could delete the key of the file
   it could not read. A read of a key file that fails part way is now
   treated the same way. Before, it closed Notes.
+- While Notes cannot read for a moment whether this phone keeps the
+  recovery key, the security screen now says so, with **Try again**, and
+  **Show the words** asks to try again too. Before, both said that this
+  phone does not keep it, and sent you to enter the 24 words.
+- If Android cannot read one of Notes' key files just as a backup starts
+  to be written, Notes now says "No backup was made". Before, it closed.
+- If the phone is locked before Notes has checked the backup it just
+  wrote, Notes now says "Backup written, not checked". Before, it said
+  "This backup cannot be used", also when the backup was good.
 - While the key of files you added before you had a recovery key moves
   to the new key, and Android cannot read the old key file for a moment,
   Notes now keeps that file and its key. It makes no backup, and the app

@@ -1793,7 +1793,8 @@ cannot give them can start over:
 1. Start over is offered only while the setup is unfinished: there is no
    `record`, no kept recovery key, and a `backup` or a `file-key-old`
    file. The user asks for it, and makes a new recovery key or enters
-   other words.
+   other words. While Android cannot read one of these two files or
+   `file-key`, it is not offered: the security screen asks to try again.
 2. The stored `file-key` is kept. It joins `file-key-old`, which then
    holds every key it held before and every key of `file-key`. The
    primary of `file-key-old` stays its primary. `file-key-old` is

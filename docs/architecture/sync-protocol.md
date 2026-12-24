@@ -1961,7 +1961,8 @@ What that means:
      what `heads` says the server told this device;
    - an app that poked;
    - an app whose last `status` said that it has something to send,
-     to fetch or to compare.
+     to fetch or to compare;
+   - every data app, when the user asked for the run.
 
    It asks every data app for its `status` at least once a day. So a
    poke that was lost, or work that a full day stopped, is found

@@ -247,12 +247,17 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * finish it, or [startOver] begins again. "No" is Android's certain
      * answer: a `record` or a kept key that Android cannot look at now
      * may be there, and the setup counts as not unfinished. Throws
-     * [BlobException] if a `backup` or `file-key-old` file may be there
-     * but Android cannot read it now: then nobody can tell.
+     * [BlobException] if a `backup`, `file-key-old` or `file-key` file may
+     * be there but Android cannot read it now. Both ways on need all three
+     * files, and would fail only after the user wrote or typed 24 words.
      */
-    internal fun isUnfinished(): Boolean = vault.isMissing(KeysetName.RECORD) &&
-        vault.isMissing(KeysetName.RECOVERY) &&
-        (vault.blobIfReadable(KeysetName.BACKUP) != null || vault.blobIfReadable(KeysetName.FILE_KEY_OLD) != null)
+    internal fun isUnfinished(): Boolean {
+        if (!vault.isMissing(KeysetName.RECORD) || !vault.isMissing(KeysetName.RECOVERY)) return false
+        // Each one is read, also when the first says it already.
+        val leftBehind = listOf(KeysetName.BACKUP, KeysetName.FILE_KEY_OLD).filter { vault.blobIfReadable(it) != null }
+        if (leftBehind.isNotEmpty()) vault.blobIfReadable(KeysetName.FILE_KEY)
+        return leftBehind.isNotEmpty()
+    }
 
     /**
      * True if a keyset that the recovery words can bring back is damaged,

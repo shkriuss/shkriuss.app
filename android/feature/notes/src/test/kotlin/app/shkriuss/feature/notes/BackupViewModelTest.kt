@@ -324,6 +324,22 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun aBackupWhosePhoneLocksBeforeTheCheckIsWrittenButNotChecked() {
+        giveKeys()
+        phone.add(phone.note("Trip"), picked("ticket.jpg", 2_400))
+        TestDocuments.onOpen = { mode -> if (mode == "r") phone.keys.phoneLocked = true }
+
+        write(document)
+
+        assertEquals("nothing is known against the file", BackupStep.WrittenNotChecked(leftOut = 0), state.step)
+        model.close()
+        TestDocuments.onOpen = {}
+        phone.keys.phoneLocked = false
+        look(document)
+        assertTrue("it is a whole backup", state.step is BackupStep.Question)
+    }
+
+    @Test
     fun aBackupOfARecordNotesCannotRestoreIsNamedAtOnce() {
         giveKeys()
         phone.note("Kept")

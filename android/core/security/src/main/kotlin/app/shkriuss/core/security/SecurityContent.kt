@@ -78,10 +78,11 @@ fun SecurityContent(state: SecurityState, previewBuild: Boolean, actions: Securi
                 ShkSectionHeader(stringResource(R.string.sec_section_app_lock))
                 Paragraph(
                     stringResource(
-                        when (state.appLock) {
-                            AppLockState.ON -> R.string.sec_security_lock_on
-                            AppLockState.OFF -> R.string.sec_security_lock_off
-                            AppLockState.RESET -> R.string.sec_security_lock_reset
+                        when {
+                            state.appLockUnsure -> R.string.sec_security_lock_unsure
+                            state.appLock == AppLockState.ON -> R.string.sec_security_lock_on
+                            state.appLock == AppLockState.RESET -> R.string.sec_security_lock_reset
+                            else -> R.string.sec_security_lock_off
                         },
                     ),
                 )
@@ -150,6 +151,10 @@ private fun RecoveryKeySection(state: SecurityState, actions: SecurityActions) {
                     }
                 }
                 Kept.NO_SCREEN_LOCK -> Paragraph(stringResource(R.string.sec_not_kept_no_lock))
+                null -> {
+                    Paragraph(stringResource(R.string.sec_kept_unsure))
+                    Buttons { ShkTonalButton(stringResource(R.string.sec_try_again), actions.onRetry) }
+                }
             }
         }
     }
