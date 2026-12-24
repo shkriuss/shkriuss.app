@@ -313,6 +313,10 @@ The rules of
    shows with at least the currency's decimal places, and more only as
    needed: "100.00 USD", "1.08345 USD", "1,250 JPY". Both in the phone's
    number format, with grouping.
+6. **Sums of quantities are exact at any size too**: "Holds 10", "Bought
+   10", and whether a trade is closed. Ten of the largest quantities
+   already pass 64 bits. So they are added up in code as a `BigInteger`,
+   never with SQL's `SUM` and never in a 64-bit integer.
 
 ### Money
 
@@ -451,8 +455,18 @@ Every write of one is one transaction, in this order:
    very `updatedAt` that the trade got.
 
 So a trade is never older than one of its buys and sells, and it goes to
-other phones before them. If the trade is deleted or gone in that moment,
-nothing is written.
+other phones before them.
+
+Trades looks at both stored records before the first write. It writes
+nothing, not to the trade either, if in that moment:
+
+- the trade is deleted or gone;
+- the buy or sell to change or delete is deleted or gone, or the one to
+  bring back is no longer as its delete left it;
+- the save would change nothing in the buy or sell.
+
+Else a trade could move forward with no change of its own, and win over a
+text edit from another phone.
 
 ### Counts
 
@@ -593,7 +607,9 @@ the database.
 | **Undo** twice | Once. The snackbar goes at the first. |
 | **Undo** after the records changed again | As in [Tasks](../tasks/spec.md#a-press-twice-or-late): only on the records of its own snackbar whose change number is still the one the delete gave them. Each record counts on its own, as in Meals: if sync brought the trade back meanwhile, **Undo** still brings back its buys and sells. If the trade stays deleted, they stay deleted too. |
 | **Previous year** or **Next year** pressed fast | Each press moves one year. At either end the button is off. |
-| **Save** of a buy or sell whose trade was deleted in that moment | Nothing is written. The form closes, with the snackbar "The trade was deleted. Nothing was saved." |
+| **Save** when the trade was deleted in that moment, in its own form or in the form for a buy or sell | Nothing is written. The form closes, with the snackbar "The trade was deleted. Nothing was saved." |
+| **Save** of a buy or sell that was itself deleted in that moment | Nothing is written, not to the trade either. The form closes, with the snackbar "The buy was deleted. Nothing was saved." or "The sell was deleted. Nothing was saved." |
+| **Delete** or **Delete trade** on what was deleted in that moment | Nothing is written. The form or the dialog closes, with no snackbar and no **Undo**. |
 | A tap on a trade, or a buy or sell, deleted in that moment | Nothing opens. The row goes. |
 
 ### The clock or the time zone changes
@@ -713,8 +729,9 @@ Sync is off at first.
 2. A sealed record holds the record as a backup holds it, in data version
    1 ([Backup contents](#backup-contents)). A record that breaks a limit
    of a backup is skipped as "not valid". A trade's length gives away the
-   length of its asset, reason and lesson together, in bytes. A buy or
-   sell always has the same length. Nothing pads a trade
+   length of its asset, reason and lesson together, in bytes. Every buy
+   and sell has the same length, and 8 bytes more once it is deleted, so
+   the server can tell that it was. Nothing pads a trade
    ([threat-model.md](../../security/threat-model.md#the-sync-server),
    point 1). A trade at its limits takes about 16,200 bytes, far inside
    524,288.
@@ -739,11 +756,20 @@ Sync is off at first.
    in the transaction of each page of sync that takes the trade or the
    buy or sell. Never while an **Undo** may still bring the trade back.
    Notes' known limit on the order of arrival holds here too.
-6. **A buy added after the deletion.** If one phone deletes a trade, and
-   another, which has not seen that, adds a buy or sell to it later, the
-   trade comes back with its texts and only that one buy or sell. The
-   others were deleted with the trade. Every phone shows the same. The
-   user keeps it or deletes it again.
+6. **A known limit: a change after the deletion.** If one phone deletes a
+   trade, and another, which has not seen that, changes the trade later,
+   the trade comes back on every phone, with its texts. The buys and
+   sells that were deleted with it stay deleted, but for one that the
+   other phone also changed later:
+   - after a buy or sell is added or changed there, the trade comes back
+     with only that one;
+   - after a change of only a text, the asset or the currency, or the
+     delete of a buy or sell, it comes back with none, and stands under
+     Open with "No buys or sells yet".
+
+   Every phone shows the same. The user keeps the trade or deletes it
+   again. A restore of a backup that holds such a later change ends the
+   same.
 7. A new currency in the table raises Trades' data version, with what
    that costs in sync
    ([Budget](../budget/spec.md#what-syncs), point 5).
@@ -941,11 +967,14 @@ Choices this page made without a decision by the owner on that point.
 2. **A changed text or currency lost** when the same trade changes on two
    phones before they sync ([What syncs](#what-syncs), point 4). Notes
    and Meals have the same limit.
-3. **Backups made before a wipe** still hold the deleted trades. The user
+3. **A deleted trade that comes back without its buys and sells**, when
+   another phone changed it before it saw the deletion
+   ([What syncs](#what-syncs), point 6).
+4. **Backups made before a wipe** still hold the deleted trades. The user
    guide says so, as Notes' does.
-4. **Names of currencies**, as Budget's open item 2: Android may have no
+5. **Names of currencies**, as Budget's open item 2: Android may have no
    name, or no plural, for some codes.
-5. **Speed at the limits.** The list and Results work out every trade
+6. **Speed at the limits.** The list and Results work out every trade
    from its buys and sells. 50,000 of them are not measured.
-6. **More than 8 decimal places.** Some coins have up to 18. A smaller
+7. **More than 8 decimal places.** Some coins have up to 18. A smaller
    part of one cannot be typed.

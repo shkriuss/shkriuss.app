@@ -80,14 +80,17 @@
   cannot be typed.
 - The product of two such numbers can pass 64 bits. It is worked out as a
   `BigInteger`, also in the check of a limit.
+- A sum of quantities can pass 64 bits too: ten of the largest do. It is
+  worked out as a `BigInteger`, also to tell whether a trade is closed.
 - SQLite cannot add up values: a sum of products needs the rounding of
-  each. The app works them out in code.
+  each. Nor can it add up quantities: its `SUM` stops with an error past
+  64 bits. The app works out both in code.
 - A result can differ from a broker's by a cent or two, where the broker
   rounds in another way. The user can put the difference into the fee.
 - A price and a quantity are a fixed 8 bytes each in a backup and in
   sync, so a sealed record's length gives nothing away about them.
 - Tests cover typing and showing at each limit, the rounding on both
   sides of a half for currencies with 0, 2 and 3 decimal places, and
-  products past 64 bits.
+  products and sums of quantities past 64 bits.
 - A later app with prices of its own follows this record, or says in a
   new one why not.
