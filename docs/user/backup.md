@@ -110,7 +110,7 @@ it. You do not have to ask for the check.
 | Backup written, not checked | The file is written. The storage app did not let the app read it again, or it gave back another file, such as an older copy. | To check it: tap **Restore a backup**, pick the file, and tap **Cancel** when the app asks. |
 | The backup could not be written | Writing failed, for example because the storage is full. | Make room, or choose another place, and try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with **Restore a backup** first. |
 | No backup was made | The app cannot use its keys now. | Open **Recovery key** in the app's settings, then try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with **Restore a backup** first. |
-| No backup was made, "cannot move some files to your recovery key yet" or "some photos" | An app with files or photos has some whose keys could not move to the recovery key yet. | Remove the files or photos that are damaged or can no longer be opened, or open **Recovery key** in the app's settings. |
+| No backup was made, "cannot move some files to your recovery key yet" or "some photos" | An app with files or photos has some whose keys could not move to the recovery key yet. | If you have a backup, restore it first: it can mend some of them. Then remove the files or photos that are damaged or can no longer be opened, or open **Recovery key** in the app's settings. |
 | The backup could not be written, "could not finish deleting some notes first", "some entries or categories first" or "some meals first" | Notes, Budget or Meals could not first delete for good what you deleted, so that no backup holds it. | Try again. |
 
 If you saved over an older backup and no new one was made, the older one
@@ -149,8 +149,13 @@ A restore needs free room on the phone for about the size of the backup.
 
 After a restore, Water's reminders follow the restored settings at once.
 If reminders are on in the backup and this phone does not allow Water's
-notifications yet, the reminder line on **Today** says so and offers
-**Allow**.
+notifications, the reminder line on **Today** says so, with a button:
+
+- **Allow**, if Water has not asked on this phone yet. Tap it, and
+  answer the question.
+- **Open settings**, if you said no before, or turned **Drink
+  reminders** off in Android's settings. Tap it, and turn on Water's
+  notifications and **Drink reminders** there.
 
 After a restore in Reminders, each reminder the restore took counts from
 that moment: a time that passed before the restore does not show late.
@@ -159,9 +164,10 @@ repeats (02:00 to 03:00 in Central Europe), a reminder whose time in
 that hour already went by once can show at once as "Missed"
 ([Reminders' known problems](reminders-app.md#known-problems), point 8).
 Its snooze ends, and its notification goes. If this phone does not
-allow Reminders' notifications yet, and a reminder is still to come,
-**Upcoming** says so and offers **Allow**. A one-time reminder whose
-time passed before the restore goes to **Past** without showing.
+allow Reminders' notifications, and a reminder is still to come,
+**Upcoming** says so, with **Allow** or **Open settings** as in Water.
+A one-time reminder whose time passed before the restore goes to
+**Past** without showing.
 
 After a restore in Tasks, each task the restore took counts from that
 moment, as in Reminders: a reminder time that passed before the restore
@@ -171,8 +177,8 @@ whose time in that hour already went by once can remind at once as
 "Missed"
 ([Tasks' known problems](tasks.md#known-problems), point 7). Its snooze
 ends, and its notification goes. If this phone does not allow Tasks'
-notifications yet, and a task has a reminder still to come, **Today**
-says so and offers **Allow**.
+notifications, and a task has a reminder still to come, **Today** says
+so, with **Allow** or **Open settings** as in Water.
 
 After a restore in Notes, the files of the backup move in. A file of a
 note that is deleted, and older than the deletion, is deleted for good,

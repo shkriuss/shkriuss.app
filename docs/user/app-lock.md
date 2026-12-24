@@ -162,8 +162,13 @@ no **Later**, and one of Reminders or Tasks no **Done** and no **Snooze
 1. To show the text again, turn on **Show the text in notifications** on
    the app lock screen. Notes, Budget and Meals show no notifications,
    so their app lock screens have no such switch.
-2. When you turn the app lock on, or turn that switch off, the
-   notifications that are already showing change to the hidden form.
+2. When you turn that switch off, or turn the app lock on while the
+   switch is off, the notifications that are already showing change to
+   the hidden form.
+3. The switch keeps its setting when you turn the app lock off. If it
+   was on, notifications show their text also after you turn the app
+   lock on again. The switch shows only while the app lock is on, so
+   look at it then.
 
 ## Recent apps and screenshots
 

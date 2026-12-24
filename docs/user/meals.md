@@ -131,7 +131,12 @@ row then shows no image.
 | Not on this phone | The photo is not here, for example after a restore of a backup that did not hold it, or while sync has not brought it yet | Wait for sync, or restore a backup that holds the photo. If a restore said some photos could not be moved in, restore it again. **Remove** removes it, on every phone that syncs |
 | Meals cannot open its photos now. Open Recovery key in Settings. | The app lock was reset, or a key file is damaged | Open **Recovery key** in Settings |
 | This photo can no longer be opened | Its key was given up, or it needs another recovery key | **Remove** it |
-| This photo is damaged | Its stored copy is cut or changed | **Remove** it, and add it again |
+| This photo is damaged | Its stored copy, or its key, is cut or changed | First restore a backup that holds it, if you have one: that can bring the photo back. If it still says so, **Remove** it, and add it again |
+
+Restore before you remove. **Remove** is a newer change than anything in
+the backup, so a restore after it does not bring the photo back
+([What a restore does](backup.md#what-a-restore-does)). With sync on,
+the removal also reaches your other phones.
 
 Such a photo still counts in the 4 photos of its meal and in the 2 GB
 until you remove it.
@@ -274,8 +279,11 @@ own and the Sync app of shkriuss.app. It works as
 - If another phone changes a meal while its form is open here, the
   photos that come show in the form at once. **Save** writes only what
   you changed here, so it never brings back what the other phone
-  changed in another field. If the other phone deleted the meal, the
-  form closes, and what you changed in it is lost.
+  changed in another field. The date and the time count as one field: if
+  you change only the time, **Save** also writes the date that this form
+  shows. So if the other phone moved the meal, close the form and open
+  it again before you change either. If the other phone deleted the
+  meal, the form closes, and what you changed in it is lost.
 - A photo can come before its meal, or come later than its record.
   Until its meal is here, it shows nowhere, and Sync does not fetch it.
   Until the photo itself is here, it says "Not on this phone".
@@ -319,15 +327,21 @@ own and the Sync app of shkriuss.app. It works as
   exists only on this phone. Once Meals has your recovery key, it moves
   their keys to it by itself, while Meals is open. Until that is done,
   Meals makes no backup and cannot turn on the app lock, and the
-  records of those photos wait to sync. If a photo is damaged, the move
-  waits: remove the photos marked "This photo is damaged".
+  records of those photos wait to sync. If the key of a photo is damaged
+  or was given up, the move waits. Then restore a backup first, if you
+  have one: it can mend a photo whose copy was cut. After that, remove
+  the photos that still say "This photo is damaged" or "This photo can
+  no longer be opened".
 - **App lock** makes Meals ask for your fingerprint, or your phone's
   PIN, pattern or password, before it shows anything
   ([The app lock](app-lock.md)). It needs the recovery key. Meals shows
   no notifications, so its app lock screen has no choice about them.
-  With the app lock on, the camera and the photo picker lock Meals
-  while they are open, as any picker does: when you come back, Meals
-  asks first, and then adds the photos.
+  While the camera or the photo picker is open, Meals has left the
+  screen, so what you chose in **Lock the app** counts. With **When it
+  leaves the screen**, Meals asks each time you come back, and then adds
+  the photos. With a time, whoever comes back before it has passed is in
+  Meals without the prompt
+  ([Pickers and sharing](app-lock.md#pickers-and-sharing)).
 
 ## If the file with your meals is damaged
 
