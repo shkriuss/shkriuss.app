@@ -359,10 +359,11 @@ alarm per entry with a next one, its `id` as the alarm's id, and
    and showing, exact totals, and nothing converted.
 2. A cost is 1 to 999,999,999,999 minor units. A repair that cost nothing
    has no cost.
-3. A new entry starts in the currency of the shown entry with a cost that
-   was made last: the latest `createdAt`, then the larger `id`. With
-   none, in the currency of the phone's region, if the table has it, or
-   else USD. So Repairs has no setting for it.
+3. The form of a new entry, and of an entry with no cost, starts in the
+   currency of the shown entry with a cost that was made last: the latest
+   `createdAt`, then the larger `id`. With none, in the currency of the
+   phone's region, if the table has it, or else USD. So Repairs has no
+   setting for it.
 4. The table is one for both apps
    ([Changes to shared modules](#changes-to-shared-modules)). A new
    currency in it raises Repairs' data version as it raises Budget's, with
@@ -915,8 +916,9 @@ Choices this page made without a decision by the owner on that point.
 8. A kind, repair or service, is only shown. Nothing depends on it.
 9. An entry has a day and no time, and the day may not be later than
    today. A next one is not an entry of the future.
-10. A new entry starts in the currency of the entry with a cost that was
-    made last. So Repairs has no settings record.
+10. The form of a new entry, and of an entry with no cost, starts in the
+    currency of the entry with a cost that was made last. So Repairs has
+    no settings record.
 11. Limits: 200 things, 20,000 entries, a name of 60 characters, what was
     done of 100, a note of 2,000, 8 photos an entry, 2 GB, and a cost of 1
     to 999,999,999,999 minor units.
