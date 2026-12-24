@@ -21,9 +21,11 @@ month against the limits you plan. Its specification is
 - If nothing is left of that file either, Budget now says so too, in
   place of its screens, with the same two buttons. Before, Budget
   started empty without a word.
-- **Make a backup** over an older backup file now leaves the older file
-  as it is when Budget cannot read your budget. Before, Budget emptied
-  it first, and you were left with no backup.
+- **Make a backup** over an older backup file now leaves the older
+  file as it is when Budget cannot read your budget. Before, Budget
+  emptied it first, and you were left with no backup. When a backup
+  fails, the message now says to check such a file before you delete
+  it.
 - After "Could not open your budget.", Month, Entries, an open category,
   the entry form and Settings try again every two seconds, and show what
   they hold as soon as Budget can read its database. What you typed in

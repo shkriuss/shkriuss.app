@@ -496,8 +496,11 @@ phone's time zone and format.
    that, one record per transaction, with `updatedAt` as it was. It
    leaves alone the records of an **Undo** that is still open: a new
    change number would stop that **Undo**, and the file would be wiped.
-4. Only when every such key is sealed again, and no file is being added,
-   does Notes call `finishFileKeyMove()`. A file being added holds a key
+4. Only when every such key is sealed again, no file is being added, and
+   the new seals are flushed to the storage with a checkpoint, does Notes
+   call `finishFileKeyMove()`. Without the checkpoint, a power loss could
+   bring back a row that only the old keys open. If it cannot finish, the
+   move goes on later. A file being added holds a key
    wrapped before its record exists, so the move waits for every add to
    end, and no add starts while the move finishes. A stop in the middle
    goes on at the next start. Until then `core/crypto` refuses a backup
