@@ -672,7 +672,7 @@ Its rows hold the wrapped file keys, and nobody can seal them again. If
 the app had no recovery key, only the random keyset opens them. The move
 above finds no such row in the new, empty database, and would delete that
 keyset at once. So
-([ADR 0052](../adr/0052-the-old-file-keys-stay-with-a-damaged-database.md)):
+([ADR 0053](../adr/0053-the-old-file-keys-stay-with-a-damaged-database.md)):
 
 1. The app says to `core/crypto` whether a damaged database may be put
    aside (`finishFileKeyMove(keepOld)`). "No" needs a certain answer: if
@@ -2549,7 +2549,7 @@ and [notifications.md](../architecture/notifications.md#while-the-app-lock-is-on
 | How a user starts over after a setup that stopped half way (open question 11) | An explicit start over, offered only while the setup is unfinished. The old file keys join `file-key-old`, and the `backup` of the stopped setup is written over. It is an exception to rule 2, and the page says why it is safe ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped)). |
 | A keyset file that is damaged while its hardware key lives (open question 12) | Repair with proven words: an exact match of another stored keyset. The damaged file is copied aside and kept, never deleted, and the keyset is stored again ([A damaged keyset file](#a-damaged-keyset-file)). |
 | A damaged keyset that no words can bring back | "Give up these files", offered only when `file-key-old`, or the `file-key` of an app without `record`, is damaged. A plain warning comes first: those files can then not be opened on any device. |
-| The random file keys of a database that is damaged and put aside | Kept until the user deletes that database ([The keys of a damaged database](#the-keys-of-a-damaged-database), [ADR 0052](../adr/0052-the-old-file-keys-stay-with-a-damaged-database.md)). |
+| The random file keys of a database that is damaged and put aside | Kept until the user deletes that database ([The keys of a damaged database](#the-keys-of-a-damaged-database), [ADR 0053](../adr/0053-the-old-file-keys-stay-with-a-damaged-database.md)). |
 | `file-key` damaged under the app lock | Repaired under a key that needs no prompt. The app lock is then off, and the app lock screens tell the user. |
 | The permission `USE_BIOMETRIC` (open question 4) | [ADR 0031](../adr/0031-use-biometric-for-the-system-prompt.md): `core/security` declares it, Catalog removes it, and the APK rules check allows it per app. |
 | AndroidX Biometric (open question 5) | Used nowhere. The app lock uses Android's own prompt too. ADR 0003, point 4, says so. |

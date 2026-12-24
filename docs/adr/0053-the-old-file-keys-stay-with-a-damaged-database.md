@@ -1,4 +1,4 @@
-# 0052 The old file keys stay with a damaged database
+# 0053 The old file keys stay with a damaged database
 
 - Status: Accepted
 - Date: 2026-12-24
