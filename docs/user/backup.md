@@ -113,6 +113,10 @@ it. You do not have to ask for the check.
 | No backup was made, "cannot move some files to your recovery key yet" or "some photos" | An app with files or photos has some whose keys could not move to the recovery key yet. | Remove the files or photos marked damaged, or open **Recovery key** in the app's settings. |
 | The backup could not be written, "could not finish deleting some notes first", "some entries or categories first" or "some meals first" | Notes, Budget or Meals could not first delete for good what you deleted, so that no backup holds it. | Try again. |
 
+If you saved over an older backup and no new one was made, the older one
+may still be whole: when an app cannot read its own data, it stops
+before it touches the file. Check the file before you delete it.
+
 To check an older backup file: tap **Restore a backup**, pick the file,
 and read what the app says. If it asks "Restore this backup?", the file
 is whole, your recovery key opens it, and the app can read every record

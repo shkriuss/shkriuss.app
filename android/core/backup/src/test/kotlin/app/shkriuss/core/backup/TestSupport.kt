@@ -89,6 +89,12 @@ internal class FakeApp(private val fileStore: File, override val dataVersion: In
     var failure: Exception? = null
 
     /**
+     * How many more calls of [list] work before one throws [failure]. A
+     * backup lists twice: before its document is opened, and into it.
+     */
+    var listsThatWork = 0
+
+    /**
      * What the app's checks ([checker]) were given, in order:
      * "checker <data version>", "record <id>", "file <id> <length>" and
      * "end".
@@ -107,7 +113,7 @@ internal class FakeApp(private val fileStore: File, override val dataVersion: In
 
     override suspend fun list(into: BackupSink) {
         records.values.forEach { into.record(it) }
-        failure?.let { throw it }
+        if (listsThatWork > 0) listsThatWork-- else failure?.let { throw it }
         fileIds().forEach { id ->
             val file = File(fileStore, id)
             file.inputStream().use { into.file(id, file.length(), it) }

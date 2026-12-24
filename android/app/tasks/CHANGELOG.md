@@ -21,6 +21,9 @@ specification is
 - If nothing is left of that file either, Tasks now says so too, in
   place of its screens, with the same two buttons. Before, Tasks
   started empty without a word.
+- **Make a backup** over an older backup file now leaves the older file
+  as it is when Tasks cannot read your tasks. Before, Tasks emptied it
+  first, and you were left with no backup.
 - After "Could not open your tasks.", Today, Lists, an open list and the
   task form try again every two seconds, and show what they hold as soon
   as Tasks can read its database. What you typed in the form stays.

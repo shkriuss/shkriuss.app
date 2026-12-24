@@ -162,6 +162,7 @@ class BackupsTest {
         app.add(record(1))
         val stop = IOException("The app could not list its files")
         app.failure = stop
+        app.listsThatWork = 1
         val picked = document("failed.shkbackup")
         ShadowLog.clear()
 
@@ -277,6 +278,7 @@ class BackupsTest {
     fun aDatabaseThatFailsWhileABackupIsWrittenIsAFailedWrite() = runBlocking {
         app.add(record(1))
         app.failure = SQLiteException("disk I/O error")
+        app.listsThatWork = 1
         val picked = document("failed.shkbackup")
 
         val thrown = runCatching { backups.export(picked) }.exceptionOrNull()
@@ -286,6 +288,27 @@ class BackupsTest {
         assertEquals(emptyList<Uri>(), TestDocuments.deleteAsked)
         assertTrue("The unfinished file stays", fileOf("failed.shkbackup").exists())
         assertTrue("It is never taken for a backup", backups.check(picked) is CheckResult.Refused)
+    }
+
+    @Test
+    fun aDatabaseThatCannotBeReadLeavesTheOlderBackupInTheDocumentWhole() = runBlocking {
+        app.add(record(1), record(2, type = "file"))
+        app.putFile(2, pattern(4_000))
+        val picked = document("water.shkbackup")
+        backups.export(picked)
+        val older = backups.check(picked)
+        val bytes = fileOf("water.shkbackup").readBytes()
+        TestDocuments.modes.clear()
+
+        // The user picks the same file again, on the day the database cannot be read.
+        app.failure = SQLiteException("database disk image is malformed")
+        val thrown = runCatching { backups.export(picked) }.exceptionOrNull()
+
+        assertTrue("$thrown", thrown is IOException)
+        assertEquals("the document is not opened", emptyList<String>(), TestDocuments.modes)
+        assertTrue("the older backup is as it was", fileOf("water.shkbackup").readBytes().contentEquals(bytes))
+        assertTrue("$older", older is CheckResult.Good)
+        assertEquals(older, backups.check(picked))
     }
 
     @Test

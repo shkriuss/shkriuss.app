@@ -279,13 +279,11 @@ class BackupViewModelTest {
         val trip = phone.note("Trip", "Passport")
         val snackbars = phone.services.snackbars
         runBlocking { snackbars.offer(snackbars.leaveCount()) { NotesMessage.NoteDeleted(checkNotNull(phone.repository.deleteNote(trip))) } }
+        TestDocuments.onOpen = { error("no document is opened") }
 
         write(document)
 
         assertEquals(BackupStep.NotWiped, state.step)
-        model.close()
-        look(document)
-        assertTrue("what was written is no backup", state.step is BackupStep.Refused)
     }
 
     @Test

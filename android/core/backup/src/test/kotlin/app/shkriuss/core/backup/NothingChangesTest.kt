@@ -43,6 +43,7 @@ class NothingChangesTest {
         device.app.putFile(2, pattern(500))
         val stop = IOException("The app could not list its files")
         device.app.failure = stop
+        device.app.listsThatWork = 1
         val document = Document()
 
         val thrown = runBlocking { runCatching { device.engine.write { document } } }.exceptionOrNull()

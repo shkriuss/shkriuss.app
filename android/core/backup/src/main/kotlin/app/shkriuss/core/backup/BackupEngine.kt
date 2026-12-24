@@ -35,9 +35,14 @@ internal class BackupEngine(
      * throws, or the result is not [ExportResult.Written], what was
      * written is not a backup and never passes a check. [progress] is told
      * the bytes of the files written so far ([BackupProgress]).
+     *
+     * The app lists its records and files twice: once to nowhere, before
+     * [open] is called, and then into the backup. [open] may empty an
+     * older backup, so records that cannot be read must be found before.
      */
     suspend fun write(progress: (BackupProgress) -> Unit = {}, open: () -> OutputStream): ExportResult {
         if (!crypto.mayMakeBackup()) return ExportResult.NotReady
+        content.list(Nowhere)
         val header = try {
             BackupHeader.of(crypto.keyId(), appName.value)
         } catch (_: BlobException) {
@@ -163,5 +168,14 @@ internal class BackupEngine(
         BlobAnswer.NEEDS_ANOTHER_RECOVERY_KEY,
         BlobAnswer.DAMAGED_OR_CHANGED,
         -> BackupAnswer.Damaged
+    }
+
+    /** Where the app lists for the first time: only a failure to list counts, so nothing of a file is read. */
+    private object Nowhere : BackupSink {
+        override suspend fun record(record: BackupRecord) = Unit
+
+        override suspend fun file(id: String, length: Long, content: InputStream) = Unit
+
+        override fun filesLeftOut(count: Long) = Unit
     }
 }

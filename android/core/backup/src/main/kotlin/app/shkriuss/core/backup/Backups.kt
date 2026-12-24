@@ -64,9 +64,12 @@ class Backups(
      * (hard rule 10). A write that fails throws its [IOException]. So does
      * a read of the app's records that fails with an [SQLException], as on
      * a disk that refuses: an app that answers a failed write ends that
-     * backup as it ends any other. A document that could not even be
-     * opened for writing is left as it was: nothing of it was cut off, so
-     * an older backup in it is still whole.
+     * backup as it ends any other.
+     *
+     * The app's records are read once before the document is opened. If
+     * that fails, or the document cannot be opened for writing, it is left
+     * as it was: nothing of it was cut off, so an older backup in it is
+     * still whole.
      *
      * [progress] is told the bytes of the files written so far, out of the
      * total the app gave (`BackupSink.fileBytes`).
