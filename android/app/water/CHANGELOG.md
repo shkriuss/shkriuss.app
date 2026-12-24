@@ -21,6 +21,11 @@ get reminders during the hours you choose. Its specification is
 - If nothing is left of that file either, Water now says so too, in
   place of its screens, with the same two buttons. Before, Water
   started empty without a word.
+- **Make a backup** over an older backup file now leaves the older
+  file as it is when Water cannot read your drinks. Before, Water
+  emptied it first, and you were left with no backup. When a backup
+  fails, the message now says to check such a file before you delete
+  it.
 - When Water cannot read its database, Today, History, an open day and
   Settings now say "Could not open your drinks." They try again every
   two seconds, and show what they hold as soon as Water can. In

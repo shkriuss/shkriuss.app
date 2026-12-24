@@ -88,6 +88,8 @@ Android Keystore holds.
 Android also keeps some things for Water, outside Water's folders:
 
 - The alarm of the next reminder: its time and its name `next-drink`.
+  While Water cannot read its database, and for up to 15 minutes after,
+  also an alarm to try again, `core-notify-ask-again`.
 - A reminder while it shows, and Android's notification history if the
   user turned it on.
 - A picture of Water's screen in the recent apps. While the app lock is
@@ -263,7 +265,9 @@ Android also keeps some things for Reminders, outside Reminders'
 folders:
 
 - The alarm of each upcoming reminder: its time and the random ID of its
-  reminder. No title.
+  reminder. No title. While Reminders cannot read its database, and for
+  up to 15 minutes after, also an alarm to try again,
+  `core-notify-ask-again`.
 - A reminder's notification while it shows, with its title. If the user
   turned on Android's notification history, Android keeps the
   notifications of the last 24 hours there, titles too, also after the
@@ -421,7 +425,9 @@ Android Keystore holds.
 Android also keeps some things for Tasks, outside Tasks' folders:
 
 - The alarm of each task with a reminder to come: its time and the
-  random ID of its task. No title.
+  random ID of its task. No title. While Tasks cannot read its database,
+  and for up to 15 minutes after, also an alarm to try again,
+  `core-notify-ask-again`.
 - A task's notification while it shows, with its title. If the user
   turned on Android's notification history, Android keeps the
   notifications of the last 24 hours there, titles too, also after the

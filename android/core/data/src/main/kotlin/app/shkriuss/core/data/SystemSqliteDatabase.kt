@@ -20,7 +20,7 @@ import java.util.Locale
  * Runs [block], a step on the database of this file. It fails at once
  * while the file counts as damaged, and tells the file when SQLite finds
  * the damage now. Android tells its own handler of most finds, but not of
- * one while it prepares a statement or begins a transaction.
+ * one while it prepares a statement or begins or ends a transaction.
  */
 internal inline fun <T> DatabaseFile?.watched(block: () -> T): T {
     this?.refuseIfDamaged()
@@ -76,9 +76,18 @@ internal class SystemSqliteDatabase(private val database: SQLiteDatabase, privat
         throw corrupt
     }
 
-    // Never refused: a transaction has to end, also on a damaged file.
+    /**
+     * Never refused: a transaction has to end, also on a damaged file. The
+     * end is where SQLite writes, so it can be the first step that finds
+     * the damage, and Android tells no handler of that.
+     */
     override fun endTransaction() {
-        database.endTransaction()
+        try {
+            database.endTransaction()
+        } catch (corrupt: SQLiteDatabaseCorruptException) {
+            file?.foundDamaged()
+            throw corrupt
+        }
         file?.remember()
     }
 

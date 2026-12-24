@@ -22,6 +22,11 @@ year. Its specification is
 - If nothing is left of that file either, Reminders now says so too,
   in place of its screens, with the same two buttons. Before,
   Reminders started empty without a word.
+- **Make a backup** over an older backup file now leaves the older
+  file as it is when Reminders cannot read your reminders. Before,
+  Reminders emptied it first, and you were left with no backup. When a
+  backup fails, the message now says to check such a file before you
+  delete it.
 - When Reminders cannot read its database, Upcoming and Past now say
   "Could not open your reminders." They try again every two seconds, and
   show their lists as soon as Reminders can. What you typed in the form

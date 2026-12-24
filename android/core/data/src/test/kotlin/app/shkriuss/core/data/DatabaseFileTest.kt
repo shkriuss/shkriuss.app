@@ -138,6 +138,37 @@ class DatabaseFileTest {
         }
     }
 
+    /**
+     * SQLite keeps a map of the pages, which no read of a record touches.
+     * Its damage shows only at the end of a write that frees pages, and
+     * Android tells no handler of it.
+     */
+    @Test
+    fun damageThatOnlyTheEndOfAWriteFindsCountsToo() {
+        val writing = opened(file())
+        runBlocking {
+            val writer = RecordWriter(writing, writing.notes(), clock, IdSource.RandomUuid)
+            writer.create { record, change -> SampleNote(record, change, LONG, false) }
+            // The end of the file then has pages that move into those the long title gives back.
+            repeat(30) { writer.create { record, change -> SampleNote(record, change, "Later " + "x".repeat(200), false) } }
+        }
+        closeAll()
+        RandomAccessFile(path, "rw").use { it.overwrite(at = PAGE.toLong(), length = PAGE) }
+        val file = file()
+        val database = opened(file)
+        assertEquals(NOTES + 31, notesOf(database))
+        assertFalse(file.isDamaged.value)
+
+        assertThrows(SQLiteDatabaseCorruptException::class.java) {
+            runBlocking { database.withWriteTransaction { executeSQL("UPDATE sample_note SET title = '' WHERE title = '$LONG'") } }
+        }
+
+        assertTrue(file.isDamaged.value)
+        assertThrows(SQLiteDatabaseCorruptException::class.java) { notesOf(database) }
+        closeAll()
+        assertTrue(file().isDamaged.value)
+    }
+
     @Test
     fun aFileThatIsFineCountsAsFine() {
         val file = file()
@@ -667,6 +698,9 @@ class DatabaseFileTest {
         const val STREAMS = "streams-test"
         const val NOTES = 400
         const val PAGE = 4096
+
+        /** Longer than a page, so it takes one of its own. */
+        val LONG = "long ".repeat(1000)
 
         /** 22 December 2026, 09:00 UTC. */
         const val PRESSED = 1_797_930_000_000L

@@ -33,10 +33,11 @@ import kotlinx.coroutines.withContext
  * per transaction, with `updatedAt` as it was. It leaves alone the
  * records of the Undo that is still open, asked for each record in the
  * turn of the Undo ([undoTurns]). Only when every such key is sealed
- * again, holding [fileKeys] so that no photo is being made, and no form
- * holds a new photo, whose key is wrapped before its record exists, does
- * it call `finishFileKeyMove()`. A key that cannot be sealed again keeps
- * the move pending: Meals never ends it by itself.
+ * again, holding [fileKeys] so that no photo is being made, no form
+ * holds a new photo, whose key is wrapped before its record exists, and
+ * the new seals are flushed to storage, does it call
+ * `finishFileKeyMove()`. A key that cannot be sealed again keeps the move
+ * pending: Meals never ends it by itself.
  *
  * Once a run has finished the move, it calls [moved] once: the records
  * of photos wait for sync while the move is pending, and they may go now
@@ -121,7 +122,8 @@ class PhotoKeyMove(
             // key wrapped before its record exists: the move waits for the form to close, and runs again then.
             if (repository.hasNewPhotos()) return@withLock false
             val left = repository.photosToSealAgain(emptySet(), ::mayLoadKeys, needsNewSeal)
-            if (left == null || left.isNotEmpty()) {
+            // The new seals reach the storage before the old keys go: a power loss could otherwise bring the old seals back.
+            if (left == null || left.isNotEmpty() || !repository.flushWrites()) {
                 false
             } else {
                 // After this call a key that the old keyset sealed can never be opened again.

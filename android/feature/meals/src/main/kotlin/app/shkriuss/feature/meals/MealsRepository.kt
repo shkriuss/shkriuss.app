@@ -653,6 +653,14 @@ class MealsRepository(
         return false
     }
 
+    /**
+     * Flushes every write so far to storage, with a checkpoint. A write
+     * is not flushed when it ends, so a power loss can take it back.
+     * [PhotoKeyMove] asks for this before it deletes the old keys. False if it
+     * could not be done now.
+     */
+    internal suspend fun flushWrites(): Boolean = tryCheckpoint()
+
     /** Checkpoints the write-ahead file ([checkpoint]). False if it could not finish or failed: the next wipe or start tries again. */
     private suspend fun tryCheckpoint(): Boolean = try {
         checkpoint()

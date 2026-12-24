@@ -450,9 +450,10 @@ class NotesSnackbars(
  * per transaction, with `updatedAt` as it was. It leaves alone the
  * records of the Undo that is still open, asked for each record in the
  * turn of the Undo ([undoTurns]). Only when every
- * such key is sealed again, holding [fileKeys] so that no add runs, does
- * it call `finishFileKeyMove()`. A key that cannot be sealed again keeps
- * the move pending: Notes never ends it by itself.
+ * such key is sealed again, holding [fileKeys] so that no add runs, and
+ * the new seals are flushed to storage, does it call
+ * `finishFileKeyMove()`. A key that cannot be sealed again keeps the move
+ * pending: Notes never ends it by itself.
  *
  * Once a run has finished the move, it calls [moved] once: the records
  * of files wait for sync while the move is pending, and they may go now
@@ -535,7 +536,8 @@ class FileKeyMove(
         return fileKeys.withLock {
             // No add runs now: each holds the lock from its key to its record. A key wrapped meanwhile is checked here.
             val left = repository.filesToSealAgain(emptySet(), ::mayLoadKeys, needsNewSeal)
-            if (left == null || left.isNotEmpty()) {
+            // The new seals reach the storage before the old keys go: a power loss could otherwise bring the old seals back.
+            if (left == null || left.isNotEmpty() || !repository.flushWrites()) {
                 false
             } else {
                 // Water finishes the move at once, because it stores no files. Notes finishes it only here, once no

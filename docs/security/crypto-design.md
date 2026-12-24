@@ -624,7 +624,12 @@ When the app gets its recovery-key-derived keys:
    This can stop and go on later.
 3. When no row is left, `file-key-old` is deleted. Only once `record`
    exists: before that, the setup is not finished. A damaged
-   `file-key-old` is copied to the set-aside folder first.
+   `file-key-old` is copied to the set-aside folder first. An app that
+   stores files first flushes the new rows to storage, with a checkpoint
+   of its write-ahead file. A power loss can take back a row that is not
+   flushed, and only `file-key-old` opens the row before it. If the
+   checkpoint cannot finish, `file-key-old` stays, and the app tries
+   again later.
 4. To open a wrapped file key, the app tries `file-key` first, then
    `file-key-old`. A damaged `file-key-old` counts as absent here, so the
    files that `file-key` sealed still open. The user can give up the

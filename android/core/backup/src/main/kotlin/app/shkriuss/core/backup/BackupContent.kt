@@ -27,6 +27,9 @@ interface BackupContent {
      * ones too, and then every file whose stored stream is on this
      * device. All of it is one snapshot. A file that is left out is
      * counted with [BackupSink.filesLeftOut].
+     *
+     * A backup calls it twice: first to see that everything can be read,
+     * before the document is opened, and then to write it.
      */
     suspend fun list(into: BackupSink)
 

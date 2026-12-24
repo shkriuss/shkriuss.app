@@ -330,18 +330,22 @@ own pages. The first is Water
    has its keys from a recovery key and no file key is still sealed by
    the old random key. If not, the answer is "not ready", and nothing is
    written.
-2. Take the key ID of the current recovery key. If the `backup` keyset
+2. The app lists its records and its files once, and nothing is kept of
+   it. If a record cannot be read, or a stored file cannot be opened,
+   the backup fails here. The document is not opened yet, so an older
+   backup in it stays whole.
+3. Take the key ID of the current recovery key. If the `backup` keyset
    cannot be used now, the answer is "needs keys this app does not have
    now", and nothing is written. If the keys stop being usable in the
    moment after that, the answer is the same, and the document the app
    had just opened stays, with only the backup header, as below.
-3. Open the document for writing so that old content is cut off. Write
+4. Open the document for writing so that old content is cut off. Write
    the backup header.
-4. Open the stream with the backup header as its context.
-5. Write the Manifest: the app's data version, and now.
-6. The app lists its records, then its files. Each becomes one entry.
+5. Open the stream with the backup header as its context.
+6. Write the Manifest: the app's data version, and now.
+7. The app lists its records, then its files. Each becomes one entry.
    The app also says how many files it left out.
-7. Write End with the two counts. Close the stream. Closing writes the
+8. Write End with the two counts. Close the stream. Closing writes the
    last segment.
 
 While it writes, the app can be told how far it has come: the bytes of
@@ -365,6 +369,11 @@ delete fails, Android writes the storage app's error, which names the
 file, to the phone's log in the app's own process (hard rule 10). A
 half-written file has no End, so it never passes a check or a restore.
 A document that could not even be opened stays as it was.
+
+From step 4 on, an older backup in the document is gone. A failure after
+that leaves neither the old backup nor a new one: a full storage, a stop
+of the app, or a file whose bytes cannot be read, because step 2 does
+not read them.
 
 Mistakes of the calling code stop the backup at once: a record after a
 file, an ID that is not a UUID, a type name or a content outside the
@@ -944,7 +953,7 @@ On the format and `core/backup`:
 | Ties in sync | Decided with the sync protocol: one fixed order, so that all devices end the same ([sync-protocol.md](sync-protocol.md#conflict-rules)). `takeFromBackup` is not sync's function. |
 | The very large file test | If it takes more than about a minute in CI, a cheaper proof is used. |
 | A backup with a higher data version | It is refused right after the Manifest, before anything is staged. This is a rule of the order of reading, not of the file format. |
-| A backup that fails | The app never deletes its document, so that Android never writes the file's name to the phone's log ([Writing a backup](#writing-a-backup)). The dialogs for a backup that could not be written, and for keys that cannot be used now, say: "If an unfinished file stays, delete it. It is never taken for a backup." |
+| A backup that fails | The app never deletes its document, so that Android never writes the file's name to the phone's log ([Writing a backup](#writing-a-backup)). The dialogs for a backup that could not be written, and for keys that cannot be used now, say: "An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first." |
 
 On the backup and restore screens of Water:
 

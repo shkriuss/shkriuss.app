@@ -108,10 +108,14 @@ it. You do not have to ask for the check.
 | Backup written | The file is written and passed the check. | Nothing. |
 | This backup cannot be used | The file was written, but the app could not read it back as a whole backup that it can restore. | Make the backup again, in another place. Delete the file that cannot be used. If Water or Reminders says so every time, see [Known problems](#known-problems). |
 | Backup written, not checked | The file is written. The storage app did not let the app read it again, or it gave back another file, such as an older copy. | To check it: tap **Restore a backup**, pick the file, and tap **Cancel** when the app asks. |
-| The backup could not be written | Writing failed, for example because the storage is full. | Make room, or choose another place, and try again. If an unfinished file stays, delete it. It is never taken for a backup. |
-| No backup was made | The app cannot use its keys now. | Open **Recovery key** in the app's settings, then try again. If an unfinished file stays, delete it. It is never taken for a backup. |
+| The backup could not be written | Writing failed, for example because the storage is full. | Make room, or choose another place, and try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with **Restore a backup** first. |
+| No backup was made | The app cannot use its keys now. | Open **Recovery key** in the app's settings, then try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with **Restore a backup** first. |
 | No backup was made, "cannot move some files to your recovery key yet" or "some photos" | An app with files or photos has some whose keys could not move to the recovery key yet. | Remove the files or photos marked damaged, or open **Recovery key** in the app's settings. |
 | The backup could not be written, "could not finish deleting some notes first", "some entries or categories first" or "some meals first" | Notes, Budget or Meals could not first delete for good what you deleted, so that no backup holds it. | Try again. |
+
+If you saved over an older backup and no new one was made, the older one
+may still be whole: when an app cannot read its own data, it stops
+before it touches the file. Check the file before you delete it.
 
 To check an older backup file: tap **Restore a backup**, pick the file,
 and read what the app says. If it asks "Restore this backup?", the file
