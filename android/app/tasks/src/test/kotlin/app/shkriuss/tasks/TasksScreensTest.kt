@@ -352,7 +352,7 @@ class TasksScreensTest {
 
     @Test
     fun with5000TasksSaveSaysWhyAndTheFormStays() {
-        seed { repeat(TaskLimits.MOST_TASKS) { addTask("Task ${it + 1}") } }
+        seedTheMostTasks()
         start()
         compose.tap(R.string.tasks_add)
         compose.field(words(R.string.tasks_title)).performTextInput("One more")

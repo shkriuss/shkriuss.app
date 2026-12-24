@@ -37,6 +37,8 @@ import app.shkriuss.feature.tasks.Due
 import app.shkriuss.feature.tasks.INBOX
 import app.shkriuss.feature.tasks.NewTask
 import app.shkriuss.feature.tasks.Task
+import app.shkriuss.feature.tasks.TaskBook
+import app.shkriuss.feature.tasks.TaskLimits
 import app.shkriuss.feature.tasks.TaskList
 import app.shkriuss.feature.tasks.TasksRepository
 import app.shkriuss.feature.tasks.TasksServices
@@ -57,6 +59,19 @@ fun words(@StringRes id: Int, vararg args: Any): String =
 
 /** Writes what a test starts with, before the screen starts, as the user would have. */
 fun <T> seed(write: suspend TasksRepository.() -> T): T = runBlocking { testApp.test.services.repository.write() }
+
+/**
+ * Writes as many tasks as Tasks keeps, before the screen starts. No
+ * reminder listens meanwhile: after each new task the app's own
+ * repository looks for reminders in every task there is, and 5,000 times
+ * that takes about half a minute.
+ */
+fun seedTheMostTasks() = runBlocking {
+    val test = testApp.test
+    val book = TaskBook.of(ApplicationProvider.getApplicationContext<Application>())
+    val repository = TasksRepository(test.database, test.clock, test.ids, test.services.time, book)
+    repeat(TaskLimits.MOST_TASKS) { repository.addTask("Task ${it + 1}") }
+}
 
 /** Adds a task as the form would have, at the test's clock. */
 suspend fun TasksRepository.addTask(title: String, due: Due? = null, listId: String = INBOX): Task =
