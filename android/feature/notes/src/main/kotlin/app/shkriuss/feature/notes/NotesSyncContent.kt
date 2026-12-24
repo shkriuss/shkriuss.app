@@ -11,6 +11,7 @@ import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.sync.SyncChange
 import app.shkriuss.core.sync.SyncContent
 import app.shkriuss.core.sync.SyncRecord
+import app.shkriuss.core.sync.mayBeStored
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
 import app.shkriuss.feature.notes.data.NotesDatabase
@@ -150,6 +151,10 @@ class NotesSyncContent(
 
     override fun hasStream(fileId: String, length: Long): Boolean =
         NoteRules.isId(fileId) && store.stream(fileId).let { it.isFile && it.length() == length }
+
+    // The restore is asked first: when it no longer names the stream, the move has ended, and the look sees what it left.
+    override fun mayHaveStream(fileId: String, length: Long): Boolean =
+        NoteRules.isId(fileId) && (fileId in store.movingIn || mayBeStored(store.stream(fileId), length))
 
     override fun openStream(fileId: String): InputStream = FileInputStream(store.stream(fileId))
 

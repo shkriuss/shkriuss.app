@@ -492,16 +492,40 @@ class SyncClient(
     /**
      * `streamSent`: every chunk of the stream [fileId] with [hash] is on
      * the server, or, when [fits] is false, the stream on this phone did
-     * not fit its hash, and nothing of it was sent. The app then wants it
-     * fetched.
+     * not fit its hash, and nothing of it was sent. If the app finds the
+     * same ([doesNotFitHere]), it then wants the stream fetched.
      */
     suspend fun streamSent(call: CourierCall, fileId: String, hash: ByteArray, fits: Boolean) = oneAtATime.withLock {
+        val named = Hex.of(hash)
+        val file = database.withWriteTransaction<SyncRecord?> {
+            val store = SyncStore(this)
+            if (!store.begin(call).state.isOn) return@withWriteTransaction null
+            val stream = store.stream(fileId)?.takeIf { it.hash == named } ?: return@withWriteTransaction null
+            if (fits) store.putStream(stream.copy(onServer = true, here = true))
+            content.find(fileId)
+        }
+        if (fits || file == null || !doesNotFitHere(file, named)) return@withLock
         database.withWriteTransaction {
             val store = SyncStore(this)
-            if (!store.begin(call).state.isOn) return@withWriteTransaction
-            val stream = store.stream(fileId) ?: return@withWriteTransaction
-            if (stream.hash != Hex.of(hash)) return@withWriteTransaction
-            store.putStream(if (fits) stream.copy(onServer = true, here = true) else stream.copy(onServer = false, here = false, doesNotFit = true))
+            store.stream(fileId)?.takeIf { it.hash == named }?.let { store.putStream(it.copy(onServer = false, here = false, doesNotFit = true)) }
+        }
+    }
+
+    /**
+     * True if the bytes of [file]'s stream on this phone, read again, do
+     * not have the hash [hash]. The Sync app may say so of good bytes: it
+     * got none while the file was removed, and **Undo** brought the file
+     * back since, or one read of the storage failed. A row marked so would
+     * wait for a fetch, and the file would never be sent. A file that is
+     * deleted, or whose stream is not here or cannot be read now, proves
+     * nothing: each look finds by itself what is here.
+     */
+    private fun doesNotFitHere(file: SyncRecord, hash: String): Boolean {
+        val length = file.streamLength?.takeUnless { file.isDeleted } ?: return false
+        return try {
+            content.hasStream(file.id, length) && content.openStream(file.id).use(::sha256) != hash
+        } catch (_: IOException) {
+            false
         }
     }
 
@@ -587,7 +611,7 @@ class SyncClient(
             if (record == null) {
                 store.removeStream(fileId)
             } else {
-                store.putStream(stream.copy(toDelete = false, deletedNumber = null))
+                store.putStream(stream.copy(onServer = false, toDelete = false, deletedNumber = null))
             }
         }
     }
@@ -839,14 +863,11 @@ class SyncClient(
         val part = record.streamLength?.let { length ->
             // A deleted file needs no stream on the server, only the hash that its plaintext names.
             if (record.isDeleted) return@let StreamPart(length, storedStreamHash(record) ?: return null)
-            val stream = stream(record.id)
-            if (stream == null) {
+            val row = rowOfLive(record)
+            if (row == null) {
                 putStream(StreamState.of(record.id, length, here = content.hasStream(record.id, length)))
                 return null
             }
-            // A record that was deleted is live again: its stream may have work, and its row may name another length.
-            val row = fitted(stream, length)
-            if (row.recordDeleted) putStream(row.copy(recordDeleted = false))
             val hash = row.hash?.let(Hex::parse)
             if (!row.onServer || hash == null) return null
             StreamPart(length, hash)
@@ -870,8 +891,7 @@ class SyncClient(
                 unsend(id)
                 val stream = stream(id)
                 if (entry.deletedFile) {
-                    val known = stream ?: StreamState.of(id, 0, here = false)
-                    putStream(known.copy(toDelete = true, deletedNumber = outcome.number))
+                    putChunksToDelete(id, outcome.number)
                 } else if (outcome.result == SendResult.STORED_SEND_STREAM_AGAIN && stream != null) {
                     putStream(stream.copy(onServer = false))
                 }
@@ -941,6 +961,8 @@ class SyncClient(
         // Conflict rules, point 8: after a tie with a record sealed in a lower data version, the winner goes out
         // sealed in this app's own version.
         val tieWithOlder = whole.dataVersion < content.dataVersion && stored?.entry?.fields?.updatedAt == fields.updatedAt
+        // The stored version stays. Its stream's row may be one of the time when the file was deleted.
+        if (taken.answer != SyncTake.TAKEN && stored?.isDeleted == false) rowOfLive(stored)
         when (taken.answer) {
             SyncTake.TAKEN -> {
                 if (tieWithOlder) {
@@ -959,8 +981,7 @@ class SyncClient(
                 if (ownFile && record.isDeleted) {
                     // A deletion: the page names the number it was stored under, so the chunks are deleted as after
                     // the answer.
-                    val known = stream(came.id) ?: StreamState.of(came.id, 0, here = false)
-                    putStream(known.copy(toDelete = true, deletedNumber = came.number))
+                    putChunksToDelete(came.id, came.number)
                 } else if (ownFile) {
                     // A live file: the answer may have been `04`, so its stream counts as not known to be on the
                     // server, as after that answer. The Sync app sends the chunks that the server lacks. A stream that
@@ -974,10 +995,7 @@ class SyncClient(
                 if (fetching) addSeen(came.id)
                 // A file this phone had before sync was on, for example from a backup, gets its stream listed: it may
                 // be missing here, or on the server.
-                if (record.isFile && stream != null && stream(came.id) == null) {
-                    val length = stream.length
-                    putStream(StreamState.of(came.id, length, here = content.hasStream(came.id, length)).copy(hash = Hex.of(stream.hash)))
-                }
+                if (record.isFile && stream != null) keepHash(came.id, stream)
                 if (record.isFile && !record.isDeleted) countOnServerIfNotHere(came.id)
             }
             SyncTake.STORED_WINS -> {
@@ -988,18 +1006,49 @@ class SyncClient(
                 if (record.isDeleted && stored != null && stored.isFile) {
                     stream(came.id)?.let { putStream(it.copy(onServer = false)) }
                 }
-                // The stored version goes out, and its plaintext names its stream's hash. A file's stream is the same
-                // in every version of its record, so the hash that came is kept if this phone does not know it.
-                if (stream != null && stored?.streamLength != null && stream(came.id)?.hash == null) {
-                    val known = stream(came.id) ?: StreamState.of(came.id, stream.length, here = content.hasStream(came.id, stream.length))
-                    putStream(known.copy(hash = Hex.of(stream.hash)))
-                }
+                // The stored version goes out, and its plaintext names its stream's hash.
+                if (stream != null && stored?.streamLength != null) keepHash(came.id, stream)
                 // Only over a live version: one that won over a deleted one waits for its stream, which the deletion
                 // may have deleted from the server and from every phone ("Sending a file", point 7).
                 if (!record.isDeleted && stored != null && stored.isFile && !stored.isDeleted) countOnServerIfNotHere(came.id)
             }
         }
         return Step(state, taken.answer == SyncTake.TAKEN)
+    }
+
+    /**
+     * This phone's deletion of the file [fileId] is on the server, stored
+     * under [number]: its chunks are to be deleted there. From now on they
+     * may be gone, so a version of the file that a restore brings back
+     * goes only once its stream is known to be there again ("Sending a
+     * file", point 6).
+     */
+    private suspend fun SyncStore.putChunksToDelete(fileId: String, number: Long) {
+        val known = stream(fileId) ?: StreamState.of(fileId, 0, here = false)
+        putStream(known.copy(onServer = false, toDelete = true, deletedNumber = number))
+    }
+
+    /**
+     * The row of the stream of [file], a record that is not deleted, or
+     * null if there is none. The row may have been made, or marked, while
+     * the file was deleted, before a restore brought it back. So it first
+     * gets the length that the record names ([fitted]), which starts it
+     * again, and then says that the record is live, or no look sees it.
+     */
+    private suspend fun SyncStore.rowOfLive(file: SyncRecord): StreamState? {
+        val length = file.streamLength ?: return null
+        val row = fitted(stream(file.id) ?: return null, length)
+        return if (row.recordDeleted) row.copy(recordDeleted = false).also { putStream(it) } else row
+    }
+
+    /**
+     * Keeps the hash that came with [part] if this phone does not know the
+     * hash of the stream of [fileId]: a file's stream is the same in every
+     * version of its record.
+     */
+    private suspend fun SyncStore.keepHash(fileId: String, part: StreamPart) {
+        val known = stream(fileId) ?: StreamState.of(fileId, part.length, here = content.hasStream(fileId, part.length))
+        if (known.hash == null) putStream(known.copy(hash = Hex.of(part.hash)))
     }
 
     /** True if the stream of [stream]'s file is on this phone and fits its record: only such a stream can this phone send. */
@@ -1010,17 +1059,21 @@ class SyncClient(
      * fits it, or if it has no stream: only then can this phone send its
      * live version. A version that does not hold its stream gives way to
      * a deletion, which removes the bytes here. So when the row says that
-     * the bytes do not fit, which the Sync app may have said, this phone
-     * hashes them itself: a Sync app that was taken over cannot make it
-     * remove a file it holds. Bytes that cannot be read now are kept.
+     * the bytes do not fit, this phone hashes them again. If they do fit,
+     * the row says so from now on, and the stream goes to the server again.
+     * Bytes that cannot be looked at or read now are kept, and so are those
+     * that a restore moves in now.
      */
     private suspend fun SyncStore.holdsStream(file: SyncRecord): Boolean {
         val length = file.streamLength ?: return true
-        if (!content.hasStream(file.id, length)) return false
+        if (!content.mayHaveStream(file.id, length)) return false
         val stream = stream(file.id)
-        if (stream?.doesNotFit != true) return true
+        // A stream of another length says nothing about the one that a restore moves into its place now.
+        if (stream?.doesNotFit != true || !content.hasStream(file.id, length)) return true
         return try {
-            content.openStream(file.id).use(::sha256) == stream.hash
+            val fits = content.openStream(file.id).use(::sha256) == stream.hash
+            if (fits) putStream(stream.copy(here = true, doesNotFit = false, wrongAt = null))
+            fits
         } catch (_: IOException) {
             true
         }
@@ -1031,10 +1084,13 @@ class SyncClient(
      * not on this phone, counts as on the server: this phone cannot send
      * it, and its own later versions of the record go only while their
      * stream counts as on the server. So a comparison, which forgot every
-     * stream, does not hold them back ("Sending a file", point 7).
+     * stream, does not hold them back ("Sending a file", point 7). The row
+     * no longer says that it is here: one that is missing since the last
+     * look would else never be fetched, as no look sees a stream that is
+     * both here and on the server.
      */
     private suspend fun SyncStore.countOnServerIfNotHere(fileId: String) {
-        stream(fileId)?.takeIf { !it.onServer && !isHere(it) }?.let { putStream(it.copy(onServer = true)) }
+        stream(fileId)?.takeIf { !it.onServer && !isHere(it) }?.let { putStream(it.copy(onServer = true, here = false)) }
     }
 
     /**
@@ -1162,9 +1218,10 @@ class SyncClient(
      * record that is brought back.
      */
     private suspend fun SyncStore.workFor(stream: StreamState): StreamWork? {
-        // A deletion waits for the number its record was stored under: a new epoch or server made the app forget it.
-        if (stream.toDelete && stream.deletedNumber != null) return StreamWork.DELETE
         val record = content.find(stream.fileId)
+        // A deletion waits for the number its record was stored under: a new epoch or server made the app forget it. Not
+        // for a file that a restore has brought back since: the chunks may be all that is left of it.
+        if (stream.toDelete && stream.deletedNumber != null && record?.isDeleted != false) return StreamWork.DELETE
         if (record == null) {
             removeStream(stream.fileId)
             // A fetch that stopped part way leaves its bytes in the folder of fetches: nothing wants them now.

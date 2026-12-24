@@ -13,6 +13,7 @@ import app.shkriuss.core.sync.ExportResult
 import app.shkriuss.core.sync.ImportResult
 import app.shkriuss.core.sync.StreamFinish
 import app.shkriuss.core.sync.SyncId
+import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.FileTotals
@@ -21,6 +22,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.nio.ByteBuffer
+import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.UUID
 import kotlin.random.Random
@@ -269,6 +271,71 @@ class NotesSyncContentTest {
         val ofTheFile = { records: List<String> -> records.filter { file.record.id in it } }
         assertEquals("the deletion wins on the tablet", ofTheFile(phone.records()), ofTheFile(tablet.records()))
         assertTrue(NoteRules.isWiped(checkNotNull(tablet.notes.database.attachments().find(file.record.id))))
+    }
+
+    /**
+     * Removes [file] on [phone], and later on [tablet], which has not heard
+     * of that and where Undo brings it back: so the tablet's version is the
+     * later. Returns the deletion that the phone sends.
+     */
+    private suspend fun removedOnThePhoneAndKeptOnTheTablet(phone: Phone, tablet: Phone, file: AttachmentEntity): ByteArray {
+        phone.sendStreams(file.record.id)
+        tablet.take(phone.batch())
+        assertEquals(StreamFinish.STORED, tablet.fetchStream(file.record.id, phone))
+        phone.notes.clock.advanceBy(60_000)
+        phone.repository.wipe(checkNotNull(phone.repository.removeFile(file.record.id)))
+        tablet.notes.clock.advanceBy(120_000)
+        assertTrue(tablet.repository.undo(checkNotNull(tablet.repository.removeFile(file.record.id))))
+        return phone.batch()
+    }
+
+    /** A look at the storage can fail once. The deletion would remove the bytes of a file that is there. */
+    @Test
+    fun aFileWhoseStreamCannotBeLookedAtNowDoesNotGiveWayToAnOlderDeletion() = runBlocking<Unit> {
+        val phone = syncingPhone()
+        val tablet = syncingPhone()
+        val (id, file) = sentNoteWithFile(phone)
+        val deletion = removedOnThePhoneAndKeptOnTheTablet(phone, tablet, file)
+
+        // Every look into the folder fails, and none says that the stream is not there.
+        val folder = tablet.notes.store.folder
+        val away = File(temporary.newFolder(), folder.name)
+        assertTrue(folder.renameTo(away))
+        Files.createSymbolicLink(folder.toPath(), folder.toPath())
+        tablet.take(deletion)
+        assertTrue(folder.delete() && away.renameTo(folder))
+
+        assertEquals("the tablet keeps the file", listOf(file.record.id), tablet.notes.filesOf(id).map { it.record.id })
+        assertEquals(FileState.READY, tablet.notes.stateOf(file))
+    }
+
+    /** A restore writes the records first, and then moves the streams in. */
+    @Test
+    fun aFileWhoseStreamARestoreMovesInNowDoesNotGiveWayToAnOlderDeletion() = runBlocking<Unit> {
+        pickerDocumentsIn(temporary.newFolder())
+        val backup = TestDocuments.uri("notes.shkbackup")
+        val phone = syncingPhone()
+        val tablet = syncingPhone()
+        val (id, file) = sentNoteWithFile(phone)
+        val deletion = removedOnThePhoneAndKeptOnTheTablet(phone, tablet, file)
+        assertEquals(BackupStep.Written(notes = 1, files = 1, leftOut = 0), tablet.notes.services.backups.write(backup) {})
+
+        // A new phone restores the tablet's backup. The deletion comes once the records are written, before the streams move.
+        val restored = syncingPhone()
+        val backups = restored.notes.services.backups
+        val question = backups.look(backup) {} as BackupStep.Question
+        restored.repository.streams.lock()
+        val restore = async(Dispatchers.Default) { backups.restore(backup, question) {} }
+        eventually { restored.notes.files().isNotEmpty() }
+        val sync = async(Dispatchers.Default) { restored.take(deletion) }
+        eventually { sync.isCompleted || restored.notes.filesOf(id).isEmpty() }
+        restored.repository.streams.unlock()
+        assertEquals(BackupStep.Restored, restore.await())
+        sync.await()
+
+        assertEquals("the new phone keeps the file", listOf(file.record.id), restored.notes.filesOf(id).map { it.record.id })
+        assertEquals(FileState.READY, restored.notes.stateOf(file))
+        assertEquals("the restore has ended", emptySet<String>(), restored.notes.store.movingIn)
     }
 
     @Test
