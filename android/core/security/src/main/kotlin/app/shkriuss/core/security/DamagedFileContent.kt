@@ -127,7 +127,7 @@ private fun dateOf(aside: SetAsideFile): String {
 @Composable
 private fun damagedFileViewModel(file: DatabaseFile): DamagedFileViewModel {
     val activity = LocalActivity.current as? ComponentActivity ?: error("The damaged file needs the screen's ComponentActivity")
-    return remember(activity) { activity.viewModelOf { DamagedFileViewModel(file) } }
+    return remember(activity) { activity.viewModelOf { DamagedFileViewModel(file, activity.securityHost.crypto) } }
 }
 
 /** How the app starts again. A test gives its own, since the real one ends the process. */

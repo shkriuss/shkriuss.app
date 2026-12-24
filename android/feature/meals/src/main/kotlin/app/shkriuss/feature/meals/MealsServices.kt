@@ -10,6 +10,7 @@ import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.security.deleteUnneededFileKeys
 import app.shkriuss.core.sync.AndroidSyncApp
 import app.shkriuss.core.sync.CourierAnswers
 import app.shkriuss.core.sync.DataAppSync
@@ -114,7 +115,17 @@ class MealsServices(
      * use the file keys. Once it finished, the records of the photos may
      * go: a poke.
      */
-    val keyMove: PhotoKeyMove = PhotoKeyMove(repository, crypto, fileKeys, snackbars, work, fileKeysUsable, scope, moved = { sync.poke() })
+    val keyMove: PhotoKeyMove = PhotoKeyMove(
+        repository,
+        crypto,
+        fileKeys,
+        snackbars,
+        work,
+        fileKeysUsable,
+        scope,
+        databaseFile::mayHaveSetAside,
+        moved = { sync.poke() },
+    )
 
     /** The making of photos, while Meals is on the screen and the gate is open. */
     val adds: PhotoAdds = PhotoAdds(repository, crypto.files, fileKeysUsable, fileKeys, work)
@@ -206,14 +217,16 @@ class MealsServices(
      * are wiped, the photos of deleted and wiped meals go with their meal's
      * time, streams that no record needs and every part go, and the
      * write-ahead file is checkpointed. The bytes of a fetch of a deleted
-     * photo go too. Then it goes on with a pending move of the file keys.
-     * What fails is tried again at the next start.
+     * photo go too. The old file keys that were kept for a damaged database
+     * go, once none is put aside. Then it goes on with a pending move of
+     * the file keys. What fails is tried again at the next start.
      */
     fun start() {
         backups.start(scope)
         scope.launch {
             repository.store.removeCapture()
             sweep()
+            deleteUnneededFileKeys(databaseFile, crypto)
             keyMove.run()
         }
     }

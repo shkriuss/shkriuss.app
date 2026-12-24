@@ -209,7 +209,7 @@ class StartOverTest {
         assertFalse(crypto.backups.mayMakeBackup())
         files.wrapped.keys.forEach { id -> files.wrapped[id] = crypto.files.sealAgain(id, files.wrapped.getValue(id)) }
         assertTrue(files.wrapped.values.all { crypto.files.isSealedByCurrentKey(it) })
-        crypto.setup.finishFileKeyMove()
+        crypto.setup.finishFileKeyMove(keepOld = false)
         val done = app.open()
         assertEveryFileOpens(done, files)
         assertTrue(done.backups.mayMakeBackup())
@@ -378,7 +378,7 @@ class StartOverTest {
     fun theMoveCannotBeFinishedWhileTheSetupIsUnfinished() {
         val (app, files) = stoppedSetup()
         try {
-            app.open().setup.finishFileKeyMove()
+            app.open().setup.finishFileKeyMove(keepOld = false)
             fail("finished the move without record")
         } catch (_: IllegalStateException) {
             // The keys of the old keyset would be lost.

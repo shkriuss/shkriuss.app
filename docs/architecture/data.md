@@ -540,6 +540,11 @@ its folder `shk-damaged/`:
 - **Try again** never finds a file of 0 bytes fine.
 - The keys, the settings of the app lock and the other phone-only files
   stay. The state of sync is in the database, so sync is off.
+- In Notes and Meals, the rows of a database from before the recovery key
+  need the random file keys. With a recovery key the app would delete
+  those. It keeps them until the user deletes the last file that was put
+  aside
+  ([crypto-design.md](../security/crypto-design.md#the-keys-of-a-damaged-database)).
 - Alarms stay as they are while the file is damaged: `core/notify` keeps
   them when its source fails. After **Start empty** no record wants one,
   and they go.

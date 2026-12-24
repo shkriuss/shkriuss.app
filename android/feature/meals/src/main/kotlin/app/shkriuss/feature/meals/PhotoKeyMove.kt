@@ -39,6 +39,11 @@ import kotlinx.coroutines.withContext
  * `finishFileKeyMove()`. A key that cannot be sealed again keeps the move
  * pending: Meals never ends it by itself.
  *
+ * The rows of a damaged database that is put aside cannot be sealed
+ * again. While [mayHaveSetAside] says that there may be one, the old
+ * keys are kept for it (docs/security/crypto-design.md, "The keys of a
+ * damaged database").
+ *
  * Once a run has finished the move, it calls [moved] once: the records
  * of photos wait for sync while the move is pending, and they may go now
  * (docs/apps/meals/spec.md, "Sync", point 7). A run that sync asks for,
@@ -52,6 +57,7 @@ class PhotoKeyMove(
     private val work: CoroutineContext,
     private val fileKeysUsable: Flow<Boolean>,
     scope: CoroutineScope,
+    private val mayHaveSetAside: suspend () -> Boolean,
     private val moved: () -> Unit = {},
 ) {
     private val moving = Mutex()
@@ -126,8 +132,8 @@ class PhotoKeyMove(
             if (left == null || left.isNotEmpty() || !repository.flushWrites()) {
                 false
             } else {
-                // After this call a key that the old keyset sealed can never be opened again.
-                setup.finishFileKeyMove()
+                // After this call Meals can never open a key again that the old keyset sealed.
+                setup.finishFileKeyMove(keepOld = mayHaveSetAside())
                 finished = true
                 true
             }

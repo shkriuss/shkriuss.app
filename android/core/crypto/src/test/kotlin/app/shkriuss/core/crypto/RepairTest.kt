@@ -321,7 +321,7 @@ class RepairTest {
 
             // Only the nth read of file-key-old from here on fails, as a read of storage can.
             app.failOnlyRead(KeysetName.FILE_KEY_OLD, n)
-            val answer = TestKeys.answerOf { crypto.setup.finishFileKeyMove() }
+            val answer = TestKeys.answerOf { crypto.setup.finishFileKeyMove(keepOld = false) }
             val copy = File(app.setAsideFolder, "file-key-old-1")
             if (answer == null) {
                 assertTrue("read $n: removed only after a copy", copy.exists())

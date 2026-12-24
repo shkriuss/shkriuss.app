@@ -300,7 +300,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
 
     /** Every key ID in the keysets this app stores that open without a prompt. */
     internal fun knownKeyIds(): Set<KeyId> =
-        listOf(KeysetName.RECORD, KeysetName.BACKUP, KeysetName.FILE_KEY, KeysetName.FILE_KEY_OLD)
+        listOf(KeysetName.RECORD, KeysetName.BACKUP, KeysetName.FILE_KEY, KeysetName.FILE_KEY_OLD, KeysetName.FILE_KEY_KEPT)
             .mapNotNull { (vault.look(it) as? Stored.Open)?.keyset }
             .flatMap { KeysetCodec.keyIds(it) }
             .toSet()
@@ -640,24 +640,54 @@ class KeySetup internal constructor(private val vault: KeyVault) {
 
     /**
      * Deletes the old random file-key keyset. Call it only when no row is
-     * left whose file key it sealed: after this, such a file key can never
-     * be opened again. Only in an app that has its keys from a recovery
-     * key; otherwise this throws [IllegalStateException]. A damaged old
-     * keyset is copied to the set-aside folder first. An old keyset that
-     * Android cannot look at now stays, and this throws [BlobException]:
-     * it is removed once Android can look at it. The same answer comes
-     * while the `record` file cannot be read.
+     * left whose file key it sealed: after this, the app can never open
+     * such a file key again. Only in an app that has its keys from a
+     * recovery key; otherwise this throws [IllegalStateException]. A
+     * damaged old keyset is copied to the set-aside folder first. An old
+     * keyset that Android cannot look at now stays, and this throws
+     * [BlobException]: it is removed once Android can look at it. The same
+     * answer comes while the `record` file cannot be read.
+     *
+     * With [keepOld], its keys first go into `file-key-kept`, where they
+     * stay until [deleteKeptFileKeys]. An app says so while a damaged
+     * database file is put aside: that file may hold rows that only the
+     * old keys open, and nothing can seal them again. If the keys cannot
+     * be kept now, the old keyset stays, and the move is still pending.
      */
-    fun finishFileKeyMove() = vault.locked {
+    fun finishFileKeyMove(keepOld: Boolean) = vault.locked {
         check(vault.blobIfReadable(KeysetName.RECORD) != null) { "The app has no keys from a recovery key yet" }
         // One look decides. A second read that failed would make a damaged file look like one to remove without a copy.
-        when (vault.look(KeysetName.FILE_KEY_OLD)) {
+        when (val old = vault.look(KeysetName.FILE_KEY_OLD)) {
             is Stored.NotUsableNow -> throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
             is Stored.Damaged -> vault.setAside(KeysetName.FILE_KEY_OLD)
+            is Stored.Open -> if (keepOld) keep(old)
             else -> Unit
         }
         vault.remove(KeysetName.FILE_KEY_OLD)
         vault.forgetAll()
+    }
+
+    /** Puts the keys of [old] into `file-key-kept`, which only ever gains keys. A damaged one is copied aside first. */
+    private fun keep(old: Stored.Open) {
+        val kept = judged(KeysetName.FILE_KEY_KEPT)
+        if (kept is Stored.Open) {
+            check(!KeysetCodec.clashes(kept.keyset, old.keyset)) { "A key ID would stand for two keys" }
+            KeysetCodec.union(kept.keyset, old.keyset)?.let { vault.wrapAndStore(KeysetName.FILE_KEY_KEPT, it, kept.key) }
+            return
+        }
+        if (kept is Stored.Damaged) vault.setAside(KeysetName.FILE_KEY_KEPT)
+        vault.wrapAndStore(KeysetName.FILE_KEY_KEPT, old.keyset, old.key)
+    }
+
+    /**
+     * Deletes the keys that [finishFileKeyMove] kept for a damaged
+     * database file. Call it only once no such file is put aside any more:
+     * what only these keys open can then never be opened again. Without
+     * such keys it does nothing. It needs no hardware key, and an unlocked
+     * app stays unlocked.
+     */
+    fun deleteKeptFileKeys() = vault.locked {
+        if (!vault.isMissing(KeysetName.FILE_KEY_KEPT)) vault.remove(KeysetName.FILE_KEY_KEPT)
     }
 
     /**

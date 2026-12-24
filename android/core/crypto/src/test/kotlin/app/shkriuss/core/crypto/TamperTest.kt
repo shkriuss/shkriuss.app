@@ -348,6 +348,7 @@ class TamperTest {
             KeysetName.BACKUP to setOf(HardwareKeyKind.UNLOCKED),
             KeysetName.FILE_KEY to setOf(HardwareKeyKind.UNLOCKED, HardwareKeyKind.LOCK),
             KeysetName.FILE_KEY_OLD to setOf(HardwareKeyKind.UNLOCKED),
+            KeysetName.FILE_KEY_KEPT to setOf(HardwareKeyKind.UNLOCKED),
             KeysetName.RECOVERY to setOf(HardwareKeyKind.RECOVERY_GUARD),
         )
         KeysetName.entries.forEach { name ->

@@ -10,6 +10,7 @@ internal enum class KeysetName(val text: String, val type: KeysetType) {
     BACKUP("backup", KeysetType.STREAMING),
     FILE_KEY("file-key", KeysetType.SEALING),
     FILE_KEY_OLD("file-key-old", KeysetType.SEALING),
+    FILE_KEY_KEPT("file-key-kept", KeysetType.SEALING),
     RECOVERY("recovery", KeysetType.RECOVERY),
 }
 
@@ -28,7 +29,10 @@ enum class HardwareKeyKind(
     /** Usable whenever the app runs. Wraps the `record` keyset. */
     BACKGROUND(1, "background", false),
 
-    /** Usable while the phone is unlocked. Wraps `backup`, `file-key-old`, and `file-key` while the app lock is off. */
+    /**
+     * Usable while the phone is unlocked. Wraps `backup`, `file-key-old`,
+     * `file-key-kept`, and `file-key` while the app lock is off.
+     */
     UNLOCKED(2, "unlocked", false),
 
     /** Needs the system prompt. Exists while the app lock is on. */
@@ -44,7 +48,7 @@ enum class HardwareKeyKind(
      */
     internal fun mayWrap(name: KeysetName): Boolean = when (this) {
         BACKGROUND -> name == KeysetName.RECORD
-        UNLOCKED -> name == KeysetName.BACKUP || name == KeysetName.FILE_KEY || name == KeysetName.FILE_KEY_OLD
+        UNLOCKED -> name in listOf(KeysetName.BACKUP, KeysetName.FILE_KEY, KeysetName.FILE_KEY_OLD, KeysetName.FILE_KEY_KEPT)
         LOCK -> name == KeysetName.FILE_KEY
         RECOVERY_GUARD -> name == KeysetName.RECOVERY
     }

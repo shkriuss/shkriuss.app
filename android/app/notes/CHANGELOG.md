@@ -15,6 +15,9 @@ again with search. Its specification is
   file**, where you delete it once you no longer need it. Before,
   Android deleted the damaged file, and Notes started empty without a
   word, and then deleted your attached files.
+- If you set up the recovery key after **Start empty**, Notes keeps the
+  old key of the attached files that were put aside. It deletes that key
+  with the damaged file. No version of Notes can open such a file yet.
 - If the file with your notes is empty or gone, but your attached
   files or the file with your latest changes are still on the phone,
   Notes says so, with the same two buttons, and keeps what is left.

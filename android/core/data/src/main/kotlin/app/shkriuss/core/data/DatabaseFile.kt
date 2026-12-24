@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -134,6 +135,16 @@ class DatabaseFile(
         folder.listFiles().orEmpty()
             .mapNotNull { aside -> aside.name.toLongOrNull()?.let { at -> setAsideFile(aside, at) } }
             .sortedByDescending(SetAsideFile::atMillis)
+    }
+
+    /**
+     * False only if it is certain that no file is put aside, not even in
+     * part. The keys that such a file needs may go only then
+     * (docs/security/crypto-design.md, "The keys of a damaged database"). A
+     * list that fails, as a read of the storage can, makes nothing certain.
+     */
+    suspend fun mayHaveSetAside(): Boolean = withContext(work) {
+        folder.listFiles()?.any { it.name != MARK } ?: !Files.notExists(folder.toPath())
     }
 
     /** Deletes [aside] for good. True if nothing of it is left. */

@@ -455,6 +455,11 @@ class NotesSnackbars(
  * `finishFileKeyMove()`. A key that cannot be sealed again keeps the move
  * pending: Notes never ends it by itself.
  *
+ * The rows of a damaged database that is put aside cannot be sealed
+ * again. While [mayHaveSetAside] says that there may be one, the old
+ * keys are kept for it (docs/security/crypto-design.md, "The keys of a
+ * damaged database").
+ *
  * Once a run has finished the move, it calls [moved] once: the records
  * of files wait for sync while the move is pending, and they may go now
  * (docs/apps/notes/spec.md, "Sync", pokes). A run that sync asks for,
@@ -468,6 +473,7 @@ class FileKeyMove(
     private val work: CoroutineContext,
     private val fileKeysUsable: Flow<Boolean>,
     scope: CoroutineScope,
+    private val mayHaveSetAside: suspend () -> Boolean,
     private val moved: () -> Unit = {},
 ) {
     private val moving = Mutex()
@@ -541,8 +547,8 @@ class FileKeyMove(
                 false
             } else {
                 // Water finishes the move at once, because it stores no files. Notes finishes it only here, once no
-                // record holds a key that the old keyset sealed: after this call such a key can never be opened again.
-                setup.finishFileKeyMove()
+                // record holds a key that the old keyset sealed: after this call Notes can never open such a key again.
+                setup.finishFileKeyMove(keepOld = mayHaveSetAside())
                 finished = true
                 true
             }

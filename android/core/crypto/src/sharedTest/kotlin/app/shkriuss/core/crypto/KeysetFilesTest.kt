@@ -26,7 +26,7 @@ class KeysetFilesTest {
         KeysetName.entries.forEach { files.replace(it, it.text.toByteArray()) }
 
         assertEquals(
-            listOf("backup", "file-key", "file-key-old", "record", "recovery"),
+            listOf("backup", "file-key", "file-key-kept", "file-key-old", "record", "recovery"),
             folder.list()!!.sorted(),
         )
         KeysetName.entries.forEach { assertArrayEquals(it.text.toByteArray(), files.read(it)) }

@@ -36,6 +36,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
@@ -46,6 +47,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(application = TestHostApp::class)
 class DamagedFileGateTest {
     private val compose = createAndroidComposeRule<ComponentActivity>()
 
@@ -257,6 +259,31 @@ class DamagedFileGateTest {
         compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(hasText("May 5", substring = true)).fetchSemanticsNodes().isEmpty() }
 
         compose.onNodeWithText("Put aside on May 4, 2026, 8.2 kB").assertExists()
+    }
+
+    /** A file with a random key, then a recovery key, and the move of the file keys while a damaged file is put aside. */
+    @Test
+    fun theOldFileKeysGoWithTheLastFileThatWasPutAside() {
+        putDamagedAside(context, NAME, MAY)
+        putDamagedAside(context, NAME, MAY + DAY)
+        val crypto = (context as TestHostApp).crypto
+        crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", crypto.files.newFileKey())
+        crypto.setup.storeDerivedKeys(crypto.setup.createRecoveryKey())
+        crypto.setup.finishFileKeyMove(keepOld = true)
+        val kept = File(context.filesDir, "shk-keys/file-key-kept")
+        assertTrue(kept.exists())
+        showSection()
+        waitFor("Damaged file")
+
+        compose.onNodeWithText("Put aside on May 5, 2026, 8.2 kB").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(hasText("May 5", substring = true)).fetchSemanticsNodes().isEmpty() }
+        assertTrue("one damaged file still needs them", kept.exists())
+
+        compose.onNodeWithText("Put aside on May 4, 2026, 8.2 kB").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.waitUntil(WAIT_MILLIS) { compose.onAllNodes(hasText("Damaged file")).fetchSemanticsNodes().isEmpty() }
+        assertFalse(kept.exists())
     }
 
     private fun showGate() = show { DamagedFileGate(file, WORDS) { ShkText(CONTENT) } }

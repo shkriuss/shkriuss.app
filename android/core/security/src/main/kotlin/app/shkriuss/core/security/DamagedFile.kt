@@ -3,11 +3,15 @@ package app.shkriuss.core.security
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.shkriuss.core.crypto.BlobException
+import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.Remains
 import app.shkriuss.core.data.SetAsideFile
+import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +19,28 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Deletes the old file keys that an app kept for a damaged file
+ * ([app.shkriuss.core.crypto.KeySetup.finishFileKeyMove]), once it is
+ * certain that none is put aside any more. [DamagedFileSection] calls it
+ * after each file the user deletes. An app that stores files calls it at
+ * each start too: a stop after the last deletion leaves the keys behind,
+ * and so does a key that could not be deleted then.
+ */
+suspend fun deleteUnneededFileKeys(file: DatabaseFile, crypto: ShkCrypto) {
+    if (file.mayHaveSetAside()) return
+    withContext(Dispatchers.IO) {
+        try {
+            crypto.setup.deleteKeptFileKeys()
+        } catch (_: BlobException) {
+            // The next start tries again.
+        } catch (_: IOException) {
+            // As above.
+        }
+    }
+}
 
 /**
  * An app's own words about its damaged file, since each app names what it
@@ -53,10 +79,13 @@ internal data class DamagedFileScreen(
 
 /**
  * The ViewModel of an app's damaged database [file], the same in every app
- * with a database. [DamagedFileGate] and [DamagedFileSection] make it.
+ * with a database. [DamagedFileGate] and [DamagedFileSection] make it. With
+ * the last file that was put aside, the old file keys that [crypto] kept
+ * for it go too.
  */
 internal class DamagedFileViewModel(
     private val file: DatabaseFile,
+    private val crypto: ShkCrypto,
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
     private val screen = MutableStateFlow(DamagedFileScreen())
@@ -101,6 +130,7 @@ internal class DamagedFileViewModel(
     fun delete(aside: SetAsideFile) {
         viewModelScope.launch(work) {
             file.delete(aside)
+            deleteUnneededFileKeys(file, crypto)
             readSetAside()
         }
     }

@@ -87,10 +87,11 @@ class FileKeyMoveTest {
         left.forEach { id -> files.wrapped[id] = later.files.sealAgain(id, files.wrapped.getValue(id)) }
 
         // When no row is left, file-key-old is deleted.
-        later.setup.finishFileKeyMove()
+        later.setup.finishFileKeyMove(keepOld = false)
         val done = app.open()
         assertFalse(done.setup.fileKeyMoveIsPending())
         assertNull(app.keyOf(KeysetName.FILE_KEY_OLD))
+        assertNull("no damaged file needs it", app.keyOf(KeysetName.FILE_KEY_KEPT))
         assertEveryFileOpens(done, files)
         assertTrue(done.backups.mayMakeBackup())
         assertTrue(done.appLock.canTurnOn())
@@ -251,7 +252,7 @@ class FileKeyMoveTest {
         } catch (_: IllegalStateException) {
             // Turning it on would delete the hardware key that wraps file-key-old.
         }
-        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.finishFileKeyMove() })
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.finishFileKeyMove(keepOld = false) })
         assertEquals("nothing is written", emptyList<String>(), app.store.changes)
         assertEquals(before, app.snapshot())
         assertEquals("no hardware key is deleted", keysBefore, app.hardware.existing())
@@ -261,7 +262,7 @@ class FileKeyMoveTest {
         val later = app.open()
         assertEveryFileOpens(later, files)
         fileIds.forEach { id -> files.wrapped[id] = later.files.sealAgain(id, files.wrapped.getValue(id)) }
-        later.setup.finishFileKeyMove()
+        later.setup.finishFileKeyMove(keepOld = false)
         val done = app.open()
         assertEveryFileOpens(done, files)
         assertTrue(done.appLock.canTurnOn())
@@ -276,11 +277,11 @@ class FileKeyMoveTest {
 
         // Every read of record fails, as a read of storage can. The answer is "try again", not a crash.
         app.readFails = { it == KeysetName.RECORD }
-        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.finishFileKeyMove() })
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.finishFileKeyMove(keepOld = false) })
         assertEquals("nothing is written", before, app.snapshot())
 
         app.readFails = null
-        crypto.setup.finishFileKeyMove()
+        crypto.setup.finishFileKeyMove(keepOld = false)
         assertFalse(app.open().setup.fileKeyMoveIsPending())
     }
 
@@ -343,5 +344,174 @@ class FileKeyMoveTest {
         assertEquals(other.keyId, after.status().keyId)
         val file = TestKeys.encryptFile(key, id, "kept".toByteArray())
         assertArrayEquals("kept".toByteArray(), TestKeys.decryptFile(after.files.unwrap(id, wrapped), id, file))
+    }
+
+    /**
+     * An app whose move is done but for its end, while a damaged database
+     * file is put aside. The rows of that file cannot be sealed again:
+     * [Files.wrapped] is what they hold.
+     */
+    private fun appWithADamagedFileAside(): Pair<TestApp, Files> = appWithFiles().also { (app, _) ->
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+    }
+
+    /** Checks that `file-key-kept` opens every file whose row is in the damaged file. */
+    private fun assertTheKeptKeysetOpens(app: TestApp, files: Files) {
+        app.open()
+        val kept = (app.vault.look(KeysetName.FILE_KEY_KEPT) as Stored.Open).keyset
+        fileIds.forEach { id ->
+            val plain = SealedBlobs.open(BlobKind.WRAPPED_FILE_KEY, kept, AssociatedData.forId(BlobKind.WRAPPED_FILE_KEY, id), files.wrapped.getValue(id))
+            val key = FileKey(KeysetCodec.parse(plain, KeysetType.STREAMING, exactCount = 1))
+            assertArrayEquals("the file $id".toByteArray(), TestKeys.decryptFile(key, id, files.encrypted.getValue(id)))
+        }
+    }
+
+    @Test
+    fun theOldKeysetIsKeptForADamagedFileAndTheMoveIsDone() {
+        val (app, files) = appWithADamagedFileAside()
+
+        app.open().setup.finishFileKeyMove(keepOld = true)
+
+        assertEquals("kept before it is removed", listOf("file-key-kept", "-file-key-old"), app.store.changes)
+        assertTheKeptKeysetOpens(app, files)
+        val done = app.open()
+        assertFalse(done.setup.fileKeyMoveIsPending())
+        assertTrue(done.backups.mayMakeBackup())
+        assertTrue(done.appLock.canTurnOn())
+        assertEquals(HardwareKeyKind.UNLOCKED, app.keyOf(KeysetName.FILE_KEY_KEPT)?.kind)
+        // The app itself never uses it: a row that comes back with such a key is not one of its own.
+        assertEquals(BlobAnswer.NEEDS_ANOTHER_RECOVERY_KEY, TestKeys.answerOf { done.files.unwrap(fileIds[0], files.wrapped.getValue(fileIds[0])) })
+        // A new recovery key avoids its key IDs, as those of every stored keyset.
+        val kept = (app.vault.look(KeysetName.FILE_KEY_KEPT) as Stored.Open).keyset
+        assertTrue(app.vault.locked { KeySetup(app.vault).knownKeyIds() }.containsAll(KeysetCodec.keyIds(kept)))
+    }
+
+    @Test
+    fun aStopWhileTheOldKeysetIsKeptLosesNoKey() {
+        (1..2).forEach { stopBefore ->
+            val (app, files) = appWithADamagedFileAside()
+            val crypto = app.open()
+            app.store.stopBeforeChange = stopBefore
+            try {
+                crypto.setup.finishFileKeyMove(keepOld = true)
+                fail("did not stop")
+            } catch (_: Stopped) {
+                // The app was killed here.
+            }
+            assertTrue("stop $stopBefore", app.open().setup.fileKeyMoveIsPending())
+            assertEveryFileOpens(app.open(), files)
+
+            app.open().setup.finishFileKeyMove(keepOld = true)
+
+            assertFalse(app.open().setup.fileKeyMoveIsPending())
+            assertTheKeptKeysetOpens(app, files)
+        }
+    }
+
+    @Test
+    fun theKeptKeysetOnlyGainsKeys() {
+        val (app, files) = appWithADamagedFileAside()
+        app.open().setup.finishFileKeyMove(keepOld = true)
+        val other = KeysetCodec.newRandom(KeysetType.SEALING)
+        val key = checkNotNull(app.keyOf(KeysetName.FILE_KEY_KEPT))
+        app.vault.wrapAndStore(KeysetName.FILE_KEY_OLD, other, key)
+
+        app.open().setup.finishFileKeyMove(keepOld = true)
+
+        assertTheKeptKeysetOpens(app, files)
+        val kept = (app.vault.look(KeysetName.FILE_KEY_KEPT) as Stored.Open).keyset
+        assertTrue(KeysetCodec.keyIds(kept).containsAll(KeysetCodec.keyIds(other)))
+        assertEquals(2, kept.size())
+    }
+
+    @Test
+    fun aKeptKeysetThatIsDamagedIsCopiedAsideBeforeTheNextOneTakesItsPlace() {
+        val (app, files) = appWithADamagedFileAside()
+        val old = (app.also { it.open() }.vault.look(KeysetName.FILE_KEY_OLD) as Stored.Open)
+        app.vault.wrapAndStore(KeysetName.FILE_KEY_KEPT, KeysetCodec.newRandom(KeysetType.SEALING), old.key)
+        val damaged = damage(app, KeysetName.FILE_KEY_KEPT)
+
+        app.open().setup.finishFileKeyMove(keepOld = true)
+
+        assertEquals(listOf("~file-key-kept", "file-key-kept", "-file-key-old"), app.store.changes)
+        assertArrayEquals(damaged, File(app.setAsideFolder, "file-key-kept-1").readBytes())
+        assertTheKeptKeysetOpens(app, files)
+    }
+
+    @Test
+    fun aKeptKeysetThatAndroidCannotLookAtNowKeepsTheMovePending() {
+        val (app, files) = appWithADamagedFileAside()
+        val before = app.snapshot()
+        app.unreadable = setOf(KeysetName.FILE_KEY_KEPT)
+
+        val crypto = app.open()
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.finishFileKeyMove(keepOld = true) })
+
+        assertEquals("nothing is written", before, app.snapshot())
+        app.unreadable = emptySet()
+        app.open().setup.finishFileKeyMove(keepOld = true)
+        assertTheKeptKeysetOpens(app, files)
+    }
+
+    @Test
+    fun theKeptKeysetGoesOnItsOwn() {
+        val (app, _) = appWithADamagedFileAside()
+        app.open().setup.finishFileKeyMove(keepOld = true)
+        val before = app.snapshot()
+
+        app.open().setup.deleteKeptFileKeys()
+
+        assertEquals(listOf("-file-key-kept"), app.store.changes)
+        assertEquals(before - "file-key-kept", app.snapshot())
+        // Without one, nothing happens: every start asks.
+        app.open().setup.deleteKeptFileKeys()
+        assertEquals(emptyList<String>(), app.store.changes)
+    }
+
+    @Test
+    fun theAppLockTakesTheKeptKeysetToItsNewKey() {
+        val (app, files) = appWithADamagedFileAside()
+        app.open().setup.finishFileKeyMove(keepOld = true)
+
+        app.open().appLock.beginTurnOn(WordsProof(recoveryKey.keyId)).finish()
+
+        assertEquals(HardwareKeyRef(HardwareKeyKind.UNLOCKED, 2), app.keyOf(KeysetName.FILE_KEY_KEPT))
+        assertFalse("the key from before is gone", "shk.unlocked.1" in app.hardware.existing())
+        assertTheKeptKeysetOpens(app, files)
+    }
+
+    @Test
+    fun deletingTheKeptKeysetLocksNothing() {
+        val (app, _) = appWithADamagedFileAside()
+        app.open().setup.finishFileKeyMove(keepOld = true)
+        val crypto = app.open()
+        crypto.appLock.beginTurnOn(WordsProof(recoveryKey.keyId)).finish()
+        assertFalse(crypto.appLock.isLocked())
+
+        crypto.setup.deleteKeptFileKeys()
+
+        assertNull(app.keyOf(KeysetName.FILE_KEY_KEPT))
+        assertFalse("the file keys are still in memory", crypto.appLock.isLocked())
+    }
+
+    @Test
+    fun aDamagedKeptKeysetDoesNotHoldTheAppLockBack() {
+        val (app, _) = appWithADamagedFileAside()
+        app.open().setup.finishFileKeyMove(keepOld = true)
+        val damaged = damage(app, KeysetName.FILE_KEY_KEPT)
+
+        val crypto = app.open()
+        crypto.appLock.beginTurnOn(WordsProof(recoveryKey.keyId)).finish()
+
+        assertEquals(AppLockState.ON, crypto.appLock.state())
+        assertArrayEquals("its bytes stay", damaged, File(app.setAsideFolder, "file-key-kept-1").readBytes())
+        assertFalse("no file names the key from before, so it is gone", "shk.unlocked.1" in app.hardware.existing())
+    }
+
+    /** Changes the last byte of the file of [name], which its hardware key then refuses. Returns its bytes. */
+    private fun damage(app: TestApp, name: KeysetName): ByteArray {
+        val file = File(app.folder, name.text)
+        file.writeBytes(file.readBytes().also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() })
+        return file.readBytes()
     }
 }

@@ -27,7 +27,9 @@ Not released yet.
   says so in place of its screens, with **Try again** and **Start
   empty**. **Start empty** puts the file aside with your photos.
   Settings then has the section **Damaged file**, where you delete it
-  once you no longer need it. Meals does the same if that file is empty
+  once you no longer need it. If you set up the recovery key after
+  that, Meals keeps the old key of those photos until then. Meals does
+  the same if that file is empty
   or gone, and says what is left: your photos, the file with your
   latest changes, or nothing.
 - **Take a photo** starts the camera app, which writes the photo into
