@@ -12,6 +12,7 @@ import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.notify.ShkNotification
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.feature.reminders.data.ReminderEntity
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -912,6 +913,24 @@ class RemindersAlarmsTest {
         mondaysDone()
         assertNotNull("the press is not current, so it removes nothing", setup.shown(pills))
         assertEquals(setup.millisOf(day(1, 9)), setup.entryOf(pills).showingMillis)
+    }
+
+    @Test
+    fun aReminderDueWhileTheDatabaseCannotBeReadGetsItsNextAlarmThoughNobodyOpensReminders() {
+        val pills = savePills()
+        setup.database.hideTable(ReminderEntity.TABLE)
+
+        setup.fireAt(monday(9))
+
+        assertEquals(setup.app.getString(NotifyR.string.notify_reminder_failed), shownOf(pills).text)
+        assertEquals("core/notify asks again", listOf(setup.millisOf(monday(9, 15))), setup.waiting())
+
+        setup.database.showTable(ReminderEntity.TABLE)
+        setup.fireAt(monday(9, 15))
+
+        assertEquals(listOf(setup.millisOf(day(1, 9))), setup.waiting())
+        setup.fireAt(day(1, 9))
+        assertEquals("Every day", shownOf(pills).text)
     }
 
     @Test

@@ -83,7 +83,9 @@ An alarm is an id and a time: `Alarm(AlarmId, atMillis)`.
 
 - The id is the `id` of the record, or a fixed name such as
   `next-drink`. It has 1 to 64 characters: letters, digits, `.`, `_`
-  and `-`. It is never user content.
+  and `-`. It is never user content. An app cannot use
+  `core-notify-ask-again`: that alarm is `core/notify`'s own
+  ([How alarms are kept right](#how-alarms-are-kept-right)).
 - The time is in milliseconds since 1970-01-01T00:00:00Z, like every
   timestamp of a record.
 
@@ -171,8 +173,9 @@ almost due would make it late.
 When Android fires an alarm:
 
 1. The handler runs only if that alarm is registered and its time has
-   come on the clock. Anything else is an old or repeated broadcast and
-   is dropped. So **the handler runs once for one id and time.**
+   come on the clock. Anything else is an old or repeated broadcast, or
+   the alarm with which `core/notify` asks again, and is dropped. So
+   **the handler runs once for one id and time.**
 2. Then the alarm is written down as fired, and a sync follows. That
    sets the next time of a reminder that repeats.
    - If the broadcast was dropped, that sync sets all alarms again.
@@ -211,6 +214,17 @@ Four more rules:
   next sync asks the app again. An alarm that fires meanwhile runs the
   handler as usual; if that fails too, the user sees the notice
   (point 5).
+  - The alarm that just fired is gone, and its next time is not known.
+    So `core/notify` makes sure that a next sync comes: it sets one
+    alarm of its own, `core-notify-ask-again`, for 15 minutes later. It
+    is not written into the file, and the app's handler never gets it.
+    When it fires, a sync sets all alarms again, or, if the app still
+    cannot name them, sets it for 15 minutes later once more. A sync
+    that works removes it.
+  - It is not set while the database is damaged. Reads then fail until
+    the user answers the app's question, and each answer starts the app
+    anew
+    ([data.md](data.md#a-damaged-file)).
 - **The file cannot be written.** If the disk refuses a write of the
   file, as when it is full, nothing stops. The alarms that a sync set
   stay set. After an alarm fires, the notice of a failed handler still
@@ -226,6 +240,7 @@ Four more rules:
 | The app starts | | `Notify.start()` makes the channels, posts the shown notifications again in the hidden form if the text must be hidden, lets the app review what is on screen ([The end of a notification](#the-end-of-a-notification)), and runs a sync that sets all alarms again. |
 | The app changes a reminder | | The app calls `Notify.sync()`. New and changed alarms are set. |
 | An alarm fired | The alarm is gone. | The handler runs, then a sync as after a change. |
+| 15 minutes after the app could not name its alarms | The alarm of `core/notify` itself fires. | A sync sets all alarms again. |
 | Reboot | Every alarm is forgotten. After the first unlock, Android sends `BOOT_COMPLETED`. | `SystemEventReceiver` runs a sync that sets all alarms again. |
 | The profile of the app starts (a secondary user, Private Space unlocked) | The same as a reboot, for that profile. | The same. |
 | App update | The app is stopped, and its alarms can be lost with it. Android sends `MY_PACKAGE_REPLACED`. | The same. |

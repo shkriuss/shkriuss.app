@@ -101,6 +101,16 @@ internal fun RemindersDatabase.refuseReadsOf(table: String) = runBlocking {
     useWriterConnection { connection -> connection.executeSQL("DROP TABLE $table") }
 }
 
+/** Makes every read of [table] fail, as [refuseReadsOf] does, until [showTable] gives it back with all its rows. */
+internal fun RemindersDatabase.hideTable(table: String) = runBlocking {
+    useWriterConnection { connection -> connection.executeSQL("ALTER TABLE $table RENAME TO hidden_$table") }
+}
+
+/** Ends [hideTable]: the database can be read again. */
+internal fun RemindersDatabase.showTable(table: String) = runBlocking {
+    useWriterConnection { connection -> connection.executeSQL("ALTER TABLE hidden_$table RENAME TO $table") }
+}
+
 /** A book in a preferences file of its own, empty at the start. */
 internal fun emptyBook(name: String = ReminderBook.FILE): ReminderBook =
     ReminderBook(context.getSharedPreferences(name, Context.MODE_PRIVATE).also { check(it.edit().clear().commit()) })

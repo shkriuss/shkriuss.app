@@ -1,5 +1,6 @@
 package app.shkriuss.core.notify
 
+import android.database.sqlite.SQLiteDatabaseCorruptException
 import app.shkriuss.core.data.Clock
 
 /**
@@ -24,6 +25,9 @@ internal class AlarmSync(
     private val clock: Clock,
     private val failed: (Alarm) -> Unit,
 ) {
+    /** True while the alarm [ASK_AGAIN] that this object set may wait. One that an earlier process set costs one more sync. */
+    private var asksAgain = false
+
     /**
      * Registers what the app wants now, and removes what it no longer
      * wants.
@@ -42,6 +46,9 @@ internal class AlarmSync(
      * with [setAll] they are set again. The next sync asks the app again.
      * The failure would otherwise stop the app's process, also when
      * Android started it in the background, for an alarm or a broadcast.
+     * An alarm of this class makes that next sync sure to come
+     * ([askAgainLater]): the reminder that just fired may have no alarm
+     * now, and nothing else need happen before its next time.
      *
      * If the disk refuses the write of the file, the alarms set here stay
      * set, and the next write that the disk takes brings the file up to
@@ -52,12 +59,15 @@ internal class AlarmSync(
         val now = clock.nowMillis()
         val wanted = try {
             source.alarms()
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
             // Nothing is logged in core/notify (hard rule 10).
             if (setAll) registry.read().registered.forEach { (id, at) -> scheduler.set(Alarm(id, at)) }
+            // A damaged database stays so until the user answers the app's question, and each answer starts the app anew.
+            if (failure !is SQLiteDatabaseCorruptException) askAgainLater(now)
             return
         }
         require(wanted.map { it.id }.toSet().size == wanted.size) { "An AlarmSource names each alarm id once" }
+        require(wanted.none { it.id == ASK_AGAIN }) { "This alarm id belongs to core/notify" }
         val wantedNow = wanted.toSet()
         val before = registry.read()
 
@@ -74,14 +84,29 @@ internal class AlarmSync(
         next.filter { setAll || before.registered[it.id] != it.atMillis }.forEach(scheduler::set)
         // A write that the disk refuses leaves the alarms set: the next write that it takes catches up.
         registry.write(AlarmState(registered = next.associate { it.id to it.atMillis }, fired = fired))
+        if (asksAgain) {
+            scheduler.cancel(ASK_AGAIN)
+            asksAgain = false
+        }
+    }
+
+    /**
+     * Sets the alarm [ASK_AGAIN]. It is never written into the file, so
+     * when it fires, [fired] drops it before the app's handler and runs a
+     * sync that sets every alarm again. If the app still cannot name its
+     * alarms, that sync sets it once more.
+     */
+    private fun askAgainLater(now: Long) {
+        scheduler.set(Alarm(ASK_AGAIN, now + ASK_AGAIN_AFTER_MILLIS))
+        asksAgain = true
     }
 
     /**
      * Android fired the alarm [id]. The app's handler runs if that alarm
      * is registered and due, and so at most once for one id and time.
-     * Anything else is an old or repeated broadcast and is dropped. Then
-     * the alarms are registered again, which sets the next time of a
-     * reminder that repeats.
+     * Anything else is an old or repeated broadcast, or [ASK_AGAIN], and
+     * is dropped. Then the alarms are registered again, which sets the
+     * next time of a reminder that repeats.
      *
      * If the handler fails, [failed] shows the user a notice in place of
      * the reminder, and the alarms are registered again all the same, so
@@ -126,12 +151,21 @@ internal class AlarmSync(
         }
     }
 
-    private companion object {
+    companion object {
+        /**
+         * The alarm that [sync] sets for itself when the app could not
+         * name its alarms. No app may use this id, and no handler gets it.
+         */
+        val ASK_AGAIN = AlarmId("core-notify-ask-again")
+
+        /** How long after a sync that failed the app is asked again. */
+        private const val ASK_AGAIN_AFTER_MILLIS = 15 * 60 * 1_000L
+
         /**
          * How many alarms wait at Android at once. Android allows one app
          * 500. An app with more reminders than this still gets every one
          * of them, in order.
          */
-        const val MOST_ALARMS = 100
+        private const val MOST_ALARMS = 100
     }
 }

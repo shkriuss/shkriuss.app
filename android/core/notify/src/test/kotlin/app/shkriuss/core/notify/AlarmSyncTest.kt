@@ -1,6 +1,7 @@
 package app.shkriuss.core.notify
 
 import android.content.SharedPreferences
+import android.database.sqlite.SQLiteDatabaseCorruptException
 import app.shkriuss.core.testing.TestClock
 import java.time.LocalTime
 import java.time.ZoneId
@@ -390,18 +391,85 @@ class AlarmSyncTest {
         appStarts()
 
         assertEquals(askedBefore + 2, app.asked)
-        assertEquals("set again after the reboot, as registered", mapOf(a to start + HOUR, b to start + 2 * HOUR), android.waiting)
+        assertEquals(
+            "set again after the reboot, as registered, with the alarm that asks again",
+            mapOf(a to start + HOUR, b to start + 2 * HOUR, AlarmSync.ASK_AGAIN to start + 15 * MINUTE),
+            android.waiting,
+        )
         assertEquals(emptyList<Alarm>(), failures)
 
         // The alarm fires as registered, and the sync after it fails quietly too.
         advanceBy(HOUR)
         assertEquals(listOf(Alarm(a, start + HOUR)), app.handled)
-        assertEquals(mapOf(b to start + 2 * HOUR), android.waiting)
+        assertEquals(mapOf(b to start + 2 * HOUR, AlarmSync.ASK_AGAIN to start + HOUR + 15 * MINUTE), android.waiting)
 
         // Once the app can name its alarms again, the next sync makes them match.
         app.alarmsFailure = null
         appChanged()
         assertEquals(emptyMap<AlarmId, Long>(), android.waiting)
+    }
+
+    @Test
+    fun aReminderThatCameDueWhileNothingCouldBeReadGetsItsNextTimeOnceTheAppCanBeAskedAgain() {
+        app.reminders += TestReminder.Once(a, start + HOUR)
+        appChanged()
+        // The database cannot be read when the reminder is due. The app moves the reminder on all the same.
+        app.duringHandler = { app.reminders[0] = TestReminder.Once(a, start + 25 * HOUR) }
+        app.failure = IllegalStateException("the record cannot be read")
+        app.alarmsFailure = IllegalStateException("the database cannot be read")
+
+        advanceBy(HOUR)
+
+        assertEquals(listOf(Alarm(a, start + HOUR)), failures)
+        assertEquals("only the alarm that asks again waits", mapOf(AlarmSync.ASK_AGAIN to start + HOUR + 15 * MINUTE), android.waiting)
+
+        // Still not. It asks once more, and tells the user nothing more.
+        advanceBy(15 * MINUTE)
+        assertEquals(mapOf(AlarmSync.ASK_AGAIN to start + HOUR + 30 * MINUTE), android.waiting)
+
+        // The database can be read again. Nobody opens the app or changes anything.
+        app.failure = null
+        app.alarmsFailure = null
+        advanceBy(15 * MINUTE)
+
+        assertEquals(mapOf(a to start + 25 * HOUR), android.waiting)
+        assertEquals("the app never gets the alarm that asks again", listOf(Alarm(a, start + HOUR)), app.handled)
+        assertEquals(1, failures.size)
+        advanceBy(DAY)
+        assertEquals(listOf(Alarm(a, start + HOUR), Alarm(a, start + 25 * HOUR)), app.handled)
+    }
+
+    @Test
+    fun theAlarmThatAsksAgainGoesWithTheFirstSyncThatWorks() {
+        app.reminders += TestReminder.Once(a, start + HOUR)
+        app.alarmsFailure = IllegalStateException("the database cannot be read")
+        appChanged()
+        assertEquals(mapOf(AlarmSync.ASK_AGAIN to start + 15 * MINUTE), android.waiting)
+
+        app.alarmsFailure = null
+        appChanged()
+
+        assertEquals(mapOf(a to start + HOUR), android.waiting)
+    }
+
+    @Test
+    fun aDamagedDatabaseIsNotAskedAgainByItself() {
+        app.reminders += TestReminder.Once(a, start + HOUR)
+        appChanged()
+
+        // It stays damaged until the user answers the question, and each answer starts the app anew.
+        app.alarmsFailure = SQLiteDatabaseCorruptException("file is not a database")
+        appChanged()
+        appStarts()
+
+        assertEquals(mapOf(a to start + HOUR), android.waiting)
+    }
+
+    @Test
+    fun anAppCannotUseTheIdOfTheAlarmThatAsksAgain() {
+        app.reminders += TestReminder.Once(AlarmSync.ASK_AGAIN, start + HOUR)
+
+        assertThrows(IllegalArgumentException::class.java) { appChanged() }
     }
 
     @Test
