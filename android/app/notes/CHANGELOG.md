@@ -25,9 +25,11 @@ again with search. Its specification is
 - If nothing is left of any of these files, Notes now says so too, in
   place of its screens, with the same two buttons. Before, Notes
   started empty without a word.
-- **Make a backup** over an older backup file now leaves the older file
-  as it is when Notes cannot read your notes. Before, Notes emptied it
-  first, and you were left with no backup.
+- **Make a backup** over an older backup file now leaves the older
+  file as it is when Notes cannot read your notes. Before, Notes
+  emptied it first, and you were left with no backup. When a backup
+  fails, the message now says to check such a file before you delete
+  it.
 - If the phone loses its power just after you set up the recovery key,
   the files you attached before now still open. Before, in rare cases,
   they could no longer be opened, for good.
