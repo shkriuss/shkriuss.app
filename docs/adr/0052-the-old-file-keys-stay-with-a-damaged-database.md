@@ -23,7 +23,7 @@
 
 1. While a damaged database is put aside, the old keys are not deleted
    at the end of the move. They are kept in one more keyset,
-   `file-key-kept`.
+   `file-key-kept`. A key that `file-key` still uses is never kept there.
 2. It goes when the user deletes the last database that was put aside.
    Only a certain answer that none is there deletes it.
 3. The app that runs never uses it. It holds back no backup, no sync and

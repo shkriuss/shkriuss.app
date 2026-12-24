@@ -139,6 +139,26 @@ internal object KeysetCodec {
         return builder.build()
     }
 
+    /**
+     * [keyset] without the keys that [others] holds too, each under its
+     * own ID. If its primary goes, the first key that is left becomes the
+     * primary. Null if no key is left.
+     */
+    fun without(keyset: KeysetHandle, others: KeysetHandle): KeysetHandle? {
+        TinkSetup.ready()
+        val left = (0 until keyset.size()).map { keyset.getAt(it) }.filterNot { entry ->
+            (0 until others.size()).any { others.getAt(it).id == entry.id && others.getAt(it).key.equalsKey(entry.key) }
+        }
+        if (left.isEmpty()) return null
+        val primary = left.firstOrNull { it.isPrimary } ?: left.first()
+        val builder = KeysetHandle.newBuilder()
+        left.forEach { entry ->
+            val copy = KeysetHandle.importKey(entry.key).withFixedId(entry.id)
+            builder.addEntry(if (entry === primary) copy.makePrimary() else copy)
+        }
+        return builder.build()
+    }
+
     /** Tink's AEAD for a [KeysetType.SEALING] keyset. */
     fun aead(keyset: KeysetHandle): Aead {
         TinkSetup.ready()

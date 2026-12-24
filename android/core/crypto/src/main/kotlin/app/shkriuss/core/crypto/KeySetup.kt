@@ -667,16 +667,28 @@ class KeySetup internal constructor(private val vault: KeyVault) {
         vault.forgetAll()
     }
 
-    /** Puts the keys of [old] into `file-key-kept`, which only ever gains keys. A damaged one is copied aside first. */
+    /**
+     * Puts the keys of [old] into `file-key-kept`, which only ever gains
+     * keys. A damaged one is copied aside first.
+     *
+     * A key that `file-key` holds is left out: `file-key-old` can hold it
+     * after setups that stopped ([startOver]). `file-key-kept` never needs
+     * the prompt of the app lock, so with that key it would open every
+     * file of a locked app. `file-key` itself opens what the key sealed.
+     * If `file-key` does not open now, nobody can tell which keys those
+     * are: nothing is kept, and the move is still pending.
+     */
     private fun keep(old: Stored.Open) {
+        val current = judged(KeysetName.FILE_KEY) as? Stored.Open ?: throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+        val onlyOld = KeysetCodec.without(old.keyset, current.keyset) ?: return
         val kept = judged(KeysetName.FILE_KEY_KEPT)
         if (kept is Stored.Open) {
-            check(!KeysetCodec.clashes(kept.keyset, old.keyset)) { "A key ID would stand for two keys" }
-            KeysetCodec.union(kept.keyset, old.keyset)?.let { vault.wrapAndStore(KeysetName.FILE_KEY_KEPT, it, kept.key) }
+            check(!KeysetCodec.clashes(kept.keyset, onlyOld)) { "A key ID would stand for two keys" }
+            KeysetCodec.union(kept.keyset, onlyOld)?.let { vault.wrapAndStore(KeysetName.FILE_KEY_KEPT, it, kept.key) }
             return
         }
         if (kept is Stored.Damaged) vault.setAside(KeysetName.FILE_KEY_KEPT)
-        vault.wrapAndStore(KeysetName.FILE_KEY_KEPT, old.keyset, old.key)
+        vault.wrapAndStore(KeysetName.FILE_KEY_KEPT, onlyOld, old.key)
     }
 
     /**

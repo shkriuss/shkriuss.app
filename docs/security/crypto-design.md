@@ -679,8 +679,14 @@ keyset at once. So
    the folder cannot be listed, the keys are kept.
 2. Then the keys of `file-key-old` go into `file-key-kept`, and only
    after that is `file-key-old` deleted. `file-key-kept` only gains keys.
-   If it cannot be written now, or if a key ID would stand for two keys,
-   `file-key-old` stays, and the move is still pending.
+   - A key that `file-key` holds is left out. After setups that stopped,
+     `file-key-old` can hold it too
+     ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped)).
+     Kept, it would open every file without the prompt of the app lock.
+     `file-key` opens what it sealed. If no key is left, nothing is kept.
+   - If `file-key` does not open now, if `file-key-kept` cannot be
+     written, or if a key ID would stand for two keys, `file-key-old`
+     stays, and the move is still pending.
 3. `file-key-kept` never opens or seals anything of the app that runs.
    So it stops no backup, no sync and no app lock. It only leaves the way
    open for a later version that reads such a database.

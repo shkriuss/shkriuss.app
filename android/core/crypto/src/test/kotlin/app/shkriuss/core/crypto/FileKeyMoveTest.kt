@@ -23,6 +23,7 @@ class FileKeyMoveTest {
     val temporary = TemporaryFolder()
 
     private val recoveryKey = TestKeys.vectorRecoveryKey()
+    private val otherRecoveryKey = RecoveryKey.ofBytes(ByteArray(32) { (it + 100).toByte() })
     private val fileIds = listOf(
         "00000000-0000-4000-8000-000000000001",
         "00000000-0000-4000-8000-000000000002",
@@ -422,6 +423,94 @@ class FileKeyMoveTest {
         val kept = (app.vault.look(KeysetName.FILE_KEY_KEPT) as Stored.Open).keyset
         assertTrue(KeysetCodec.keyIds(kept).containsAll(KeysetCodec.keyIds(other)))
         assertEquals(2, kept.size())
+    }
+
+    /** Stops [change] before its write number [before], as if the app was killed there. */
+    private fun stopBefore(app: TestApp, before: Int, change: (KeySetup) -> Unit) {
+        app.open()
+        app.store.stopBeforeChange = before
+        try {
+            app.vault.locked { change(KeySetup(app.vault)) }
+            fail("did not stop")
+        } catch (_: Stopped) {
+            // The app was killed here.
+        }
+    }
+
+    private fun idsOf(app: TestApp, name: KeysetName): Set<KeyId> =
+        KeysetCodec.keyIds((app.vault.look(name) as Stored.Open).keyset).toSet()
+
+    /**
+     * Two setups that stopped, and then the first words again: now
+     * `file-key-old` also holds the key that `file-key` holds. Kept, that
+     * key would open every file without the prompt of the app lock.
+     */
+    @Test
+    fun theKeptKeysetNeverHoldsAKeyThatIsInUse() {
+        val (app, files) = appWithFiles()
+        stopBefore(app, 4) { it.storeDerivedKeys(recoveryKey) }
+        stopBefore(app, 2) { it.startOver(otherRecoveryKey) }
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+        val inUse = idsOf(app, KeysetName.FILE_KEY)
+        assertTrue("the state of this test", idsOf(app, KeysetName.FILE_KEY_OLD).containsAll(inUse))
+
+        app.open().setup.finishFileKeyMove(keepOld = true)
+
+        assertTheKeptKeysetOpens(app, files)
+        assertEquals(emptySet<KeyId>(), idsOf(app, KeysetName.FILE_KEY_KEPT) intersect inUse)
+    }
+
+    @Test
+    fun theKeptKeysetStillOpensItsFilesWhenItsPrimaryWasInUse() {
+        val app = TestApp(temporary.newFolder())
+        stopBefore(app, 3) { it.storeDerivedKeys(recoveryKey) }
+        stopBefore(app, 3) { it.startOver(otherRecoveryKey) }
+        val crypto = app.open()
+        val wrapped = fileIds.associateWith { crypto.files.wrap(it, crypto.files.newFileKey()) }
+        assertEquals(StartOverResult.STORED, app.open().setup.startOver(recoveryKey))
+        val inUse = idsOf(app, KeysetName.FILE_KEY)
+        val old = (app.vault.look(KeysetName.FILE_KEY_OLD) as Stored.Open).keyset
+        assertEquals("the state of this test", inUse, setOf(KeysetCodec.primaryId(old)))
+
+        app.open().setup.finishFileKeyMove(keepOld = true)
+
+        app.open()
+        val kept = (app.vault.look(KeysetName.FILE_KEY_KEPT) as Stored.Open).keyset
+        assertEquals(KeysetCodec.keyIds(old).toSet() - inUse, KeysetCodec.keyIds(kept).toSet())
+        wrapped.forEach { (id, blob) ->
+            SealedBlobs.open(BlobKind.WRAPPED_FILE_KEY, kept, AssociatedData.forId(BlobKind.WRAPPED_FILE_KEY, id), blob)
+        }
+    }
+
+    @Test
+    fun nothingIsKeptIfEveryOldKeyIsInUse() {
+        val app = TestApp(temporary.newFolder())
+        stopBefore(app, 3) { it.storeDerivedKeys(recoveryKey) }
+        stopBefore(app, 2) { it.startOver(otherRecoveryKey) }
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+        assertEquals("the state of this test", idsOf(app, KeysetName.FILE_KEY), idsOf(app, KeysetName.FILE_KEY_OLD))
+
+        app.open().setup.finishFileKeyMove(keepOld = true)
+
+        assertEquals(listOf("-file-key-old"), app.store.changes)
+        assertNull(app.keyOf(KeysetName.FILE_KEY_KEPT))
+    }
+
+    /** Which keys are in use cannot be told then, so none may be kept yet. The words repair it. */
+    @Test
+    fun aDamagedFileKeyKeysetKeepsTheMovePendingUntilTheWordsRepairIt() {
+        val (app, files) = appWithADamagedFileAside()
+        damage(app, KeysetName.FILE_KEY)
+        val before = app.snapshot()
+
+        val crypto = app.open()
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.finishFileKeyMove(keepOld = true) })
+        assertEquals("nothing is written", before, app.snapshot())
+
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+        app.open().setup.finishFileKeyMove(keepOld = true)
+        assertTheKeptKeysetOpens(app, files)
+        assertFalse(app.open().setup.fileKeyMoveIsPending())
     }
 
     @Test
