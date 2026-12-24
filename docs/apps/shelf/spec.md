@@ -759,3 +759,9 @@ Choices this page made without a decision by the owner on that point.
    ([Meals](../meals/spec.md#open), points 3, 4 and 6).
 6. **A damaged stream of the right length**, **a new recovery key** and
    **a backup that Android stops**, as Notes' open items 7, 9 and 3.
+7. **The Place dialog with many places.** It builds a row for every
+   place each time it opens, and it opens at the top, where the chosen
+   place can be out of view. Tasks and Budget do the same, with at most
+   100 rows. 500 rows are not measured. The build settles it, for
+   example with a list that builds only the rows in view. No format
+   depends on it.
