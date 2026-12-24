@@ -85,6 +85,10 @@
 - SQLite cannot add up values: a sum of products needs the rounding of
   each. Nor can it add up quantities: its `SUM` stops with an error past
   64 bits. The app works out both in code.
+- A price with more than 8 decimal places cannot be typed either, and
+  very cheap coins have such prices. A value from a rounded price is off by up to
+  0.01 of the currency for each million coins, unless the user adds the
+  difference to the fee.
 - A result can differ from a broker's by a cent or two, where the broker
   rounds in another way. The user can put the difference into the fee.
 - A price and a quantity are a fixed 8 bytes each in a backup and in

@@ -382,6 +382,12 @@ The user guide says this too.
 | Shares or coins you were given | A buy at price 0, or at their price that day |
 | A currency pair, EUR/USD | The asset "EUR/USD", the quantity in euros, the price in USD |
 | Your broker's amount differs by a cent | The fee, one cent higher or lower. It cannot go below 0. |
+| A price with more than 8 decimal places, as of a very cheap coin | For a buy the price rounded down, for a sell the price rounded up, and the difference added to the fee |
+
+An example of the last row: 100,000,000 coins at 0.000008123 USD are
+812.30 USD. A buy at 0.00000812 with a fee of 0.30 counts as 812.00 +
+0.30, and a sell at 0.00000813 with a fee of 0.70 as 813.00 − 0.70. Both
+are 812.30.
 
 In a short trade the zero-price rows are the other way round: a split is
 a sell at price 0, and worthless shares are a buy at price 0.
@@ -938,7 +944,8 @@ Choices this page made without a decision by the owner on that point.
    Results shows a year with its months.
 4. A closed trade counts as a whole in the month of its last buy or sell.
 5. The value of each buy or sell is rounded on its own, a half up. So the
-   rows add up, and a result can differ from a broker's by a cent or two.
+   rows add up, and a result can differ from a broker's by a cent or two,
+   and by more with a rounded price ([Open](#open), point 7).
 6. A price can be 0, for worthless shares, a split and a small rest. A
    quantity and a fee cannot be below 0.
 7. Selling more than you hold is allowed, and makes the trade short.
@@ -977,4 +984,7 @@ Choices this page made without a decision by the owner on that point.
 6. **Speed at the limits.** The list and Results work out every trade
    from its buys and sells. 50,000 of them are not measured.
 7. **More than 8 decimal places.** Some coins have up to 18. A smaller
-   part of one cannot be typed.
+   part of one cannot be typed, and neither can a price such as
+   0.000008123 USD. A value from a rounded price is off by up to 0.01 USD
+   for each million coins, unless the fee takes the difference
+   ([What to type for special cases](#what-to-type-for-special-cases)).
