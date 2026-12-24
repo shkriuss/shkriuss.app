@@ -766,6 +766,9 @@ keyset at once. So
    removed. The next use reads the files again. A keyset kept from before
    a change that failed half way would seal with the wrong key. Only the
    app lock keeps `file-key` again right after its own write.
+   - A change of `file-key-kept` drops nothing. That keyset is never held
+     in memory and seals nothing. So an unlocked app stays unlocked when
+     the user deletes a damaged file.
 
 ## Sync keys
 
@@ -2354,9 +2357,11 @@ constructor, and the tests pass a software one with the same byte layout.
     that holds more keys; a stop after the copy; a set-aside copy is
     never written over; damage that a prompt found; giving up, and what
     is never given up. In `RepairTest` and `KeysetFilesTest`.
-12. Every keyset in memory is dropped after a write,
+12. Every keyset in memory is dropped after a write
+    ([Keys in memory](#keys-in-memory), point 7),
     so that a change that failed half way leaves nothing stale behind.
-    In `StartOverTest`.
+    In `StartOverTest`. A change of `file-key-kept` locks nothing. In
+    `FileKeyMoveTest`.
 13. The checks of the words before the app lock.
     Four words of the kept key, and all 24 words, give a proof that names
     the key ID of `record`; a wrong word, another recovery key, three or
