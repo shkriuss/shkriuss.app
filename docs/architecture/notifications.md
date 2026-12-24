@@ -220,7 +220,9 @@ Four more rules:
     is not written into the file, and the app's handler never gets it.
     When it fires, a sync sets all alarms again, or, if the app still
     cannot name them, sets it for 15 minutes later once more. A sync
-    that works removes it.
+    that works removes it. But if Android ended the app's process in
+    between, that sync does not know of it. The alarm then fires once
+    more, and costs one more sync.
   - It is not set while the database is damaged. Reads then fail until
     the user answers the app's question, and each answer starts the app
     anew

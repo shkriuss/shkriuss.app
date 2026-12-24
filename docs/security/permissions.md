@@ -659,7 +659,12 @@ What they do not allow:
 - None of them gives access to the network, to files, to contacts or
   to any other data.
 - `USE_EXACT_ALARM` lets an app wake the phone at a time. The module
-  uses it only for the alarms the app names from its own reminders.
+  uses it only for the alarms the app names from its own reminders, and
+  for one alarm of its own. It sets that one 15 minutes ahead when the
+  app cannot read its database to name its alarms, and once more until
+  the app can. This alarm shows nothing. It only sets the app's alarms
+  again
+  ([notifications.md](../architecture/notifications.md#how-alarms-are-kept-right)).
 - The other permission for exact alarms, `SCHEDULE_EXACT_ALARM`, is not
   declared. Android denies it until the user allows it on a special
   page ([ADR 0010](../adr/0010-exact-alarms-and-reminder-storage.md)).
@@ -674,7 +679,7 @@ A receiver is a part of an app that Android can start for a broadcast.
 
 | Receiver | Exported | Starts for | What it does |
 |---|---|---|---|
-| `app.shkriuss.core.notify.AlarmReceiver` | No | The app's own alarm, sent by Android's `AlarmManager` at the alarm's time. It has no intent filter. | It hands the alarm's id to the app, which reads the reminder from its database and shows the notification. Then the alarms are set again. |
+| `app.shkriuss.core.notify.AlarmReceiver` | No | The app's own alarm, sent by Android's `AlarmManager` at the alarm's time. It has no intent filter. | It hands the alarm's id to the app, which reads the reminder from its database and shows the notification. Then the alarms are set again. For the module's own alarm it only sets the alarms again. |
 | `app.shkriuss.core.notify.SystemEventReceiver` | No | Four broadcasts of Android: `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED`, `TIME_SET` and `TIMEZONE_CHANGED`. | It sets the app's alarms again. It reads nothing from the broadcast. |
 | `app.shkriuss.core.notify.ButtonReceiver` | No | A press of a button on a notification of the app, after the phone's unlock: the button's own pending intent, which the app made. It has no intent filter. | It hands the press to the app, which logs a drink, marks a reminder done or sets a snooze, for example ([ADR 0034](../adr/0034-notification-buttons.md)). |
 
