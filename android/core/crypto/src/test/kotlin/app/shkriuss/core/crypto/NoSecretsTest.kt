@@ -239,7 +239,7 @@ class NoSecretsTest {
         show(app.open().setup.startOver(key))
         failing { app.open().setup.giveUpDamagedFileKeys() }
         failing { app.open().setup.beginKeepRecoveryKey(RecoveryKey.newRandom()) }
-        failing { TestApp(temporary.newFolder()).open().setup.finishFileKeyMove() }
+        failing { TestApp(temporary.newFolder()).open().setup.finishFileKeyMove(keepOld = false) }
         app.hardware.keystoreFails = true
         failing { app.open().backups.keyId() }
         failing { app.vault.newKey(HardwareKeyKind.LOCK) }

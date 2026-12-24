@@ -337,7 +337,7 @@ records or files, because StrongBox is slow.
 | Needs a screen lock | No | No | Yes | Yes |
 | Removed by removing the screen lock | No | No | Yes | Yes |
 | Removed by a fingerprint change | No | No | No | No |
-| Wraps | `record` | `backup`, `file-key-old`. `file-key` while the app lock is off. | `file-key` | `recovery` |
+| Wraps | `record` | `backup`, `file-key-old`, `file-key-kept`. `file-key` while the app lock is off. | `file-key` | `recovery` |
 
 "Whenever the app runs" means after the first unlock since the phone
 started. Before that, Android keeps the app's storage locked and the app
@@ -390,7 +390,7 @@ destroying it.
    - A tag that the Keystore refuses is neither: the blob is "damaged or
      changed".
 2. A keyset file that cannot be opened is never deleted or written over,
-   unless rule 1 says its hardware key is gone. This rule has three
+   unless rule 1 says its hardware key is gone. This rule has four
    exceptions. Each one writes over or removes a file
    whose hardware key lives. Each one is safe for the reason given:
    - **Repair.** A damaged `record`, `backup` or `file-key` is written
@@ -408,6 +408,12 @@ destroying it.
      open. Safe: that `backup` was never used, and `file-key-old` only
      gains keys
      ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped)).
+   - **The keys of a damaged database.** While such a database is put
+     aside, a damaged `file-key-kept` is copied to the set-aside folder
+     and then written over or removed. Safe: nothing could open it, and
+     the copy is kept. Once none is put aside, `file-key-kept` is deleted
+     without a copy, whether it opens or not. Safe: nothing needs it
+     ([The keys of a damaged database](#the-keys-of-a-damaged-database)).
 3. A keyset is made only when its file does not exist. "Does not exist"
    is Android's certain answer for that file. A file that Android cannot
    look at may be there: it counts as "not usable now", and nothing is
@@ -486,6 +492,7 @@ on a version below its minimum.
 | `backup` | `AesGcmHkdfStreamingKey`, the predefined `AES256_GCM_HKDF_1MB` | Derived from the recovery key | Unlocked key |
 | `file-key` | `XChaCha20Poly1305Key`, variant `TINK` | No recovery key: one random key. With one: derived from it. | Lock key if the app lock is on, else Unlocked key |
 | `file-key-old` | `XChaCha20Poly1305Key`, variant `TINK`. One or more keys: the random key, and after a start over also the keys of each setup that stopped. | Kept from `file-key` when the app gets its derived keys, or by start over | Unlocked key |
+| `file-key-kept` | As `file-key-old` | Kept from `file-key-old` at the end of the move, while a damaged database is put aside | Unlocked key |
 | File key | `AesGcmHkdfStreamingKey`, `AES256_GCM_HKDF_1MB` | Random, one per file content | The `file-key` keyset |
 
 `AES256_GCM_HKDF_1MB` means: a 32-byte key, a 32-byte AES-256-GCM key
@@ -505,6 +512,7 @@ pair:
 | `backup` | No | Yes | No | No |
 | `file-key` | No | Yes, while the app lock is off | Yes, while the app lock is on | No |
 | `file-key-old` | No | Yes | No | No |
+| `file-key-kept` | No | Yes | No | No |
 | `recovery` | No | No | No | Yes |
 
 ### The recovery key and its key ID
@@ -624,7 +632,10 @@ When the app gets its recovery-key-derived keys:
    This can stop and go on later.
 3. When no row is left, `file-key-old` is deleted. Only once `record`
    exists: before that, the setup is not finished. A damaged
-   `file-key-old` is copied to the set-aside folder first. An app that
+   `file-key-old` is copied to the set-aside folder first. While a
+   damaged database is put aside, the keys are kept for it
+   ([The keys of a damaged database](#the-keys-of-a-damaged-database)).
+   An app that
    stores files first flushes the new rows to storage, with a checkpoint
    of its write-ahead file. A power loss can take back a row that is not
    flushed, and only `file-key-old` opens the row before it. If the
@@ -653,12 +664,48 @@ When the app gets its recovery-key-derived keys:
    ([data.md](../architecture/data.md#writes-that-are-not-edits)). Notes,
    the first app that stores files, uses it for its table `attachment`.
 
+#### The keys of a damaged database
+
+**Start empty** puts a damaged database aside, with the encrypted files
+that its rows name ([data.md](../architecture/data.md#a-damaged-file)).
+Its rows hold the wrapped file keys, and nobody can seal them again. If
+the app had no recovery key, only the random keyset opens them. The move
+above finds no such row in the new, empty database, and would delete that
+keyset at once. So
+([ADR 0053](../adr/0053-the-old-file-keys-stay-with-a-damaged-database.md)):
+
+1. The app says to `core/crypto` whether a damaged database may be put
+   aside (`finishFileKeyMove(keepOld)`). "No" needs a certain answer: if
+   the folder cannot be listed, the keys are kept.
+2. Then the keys of `file-key-old` go into `file-key-kept`, and only
+   after that is `file-key-old` deleted. `file-key-kept` only gains keys.
+   - A key that `file-key` holds is left out. After setups that stopped,
+     `file-key-old` can hold it too
+     ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped)).
+     Kept, it would open every file without the prompt of the app lock.
+     `file-key` opens what it sealed. If no key is left, nothing is kept.
+   - If `file-key` does not open now, if `file-key-kept` cannot be
+     written, or if a key ID would stand for two keys, `file-key-old`
+     stays, and the move is still pending.
+3. `file-key-kept` never opens or seals anything of the app that runs.
+   So it stops no backup, no sync and no app lock. It only leaves the way
+   open for a later version that reads such a database.
+4. It is deleted when the user deletes the last database that was put
+   aside, in Settings. A start of an app that stores files does it too, if
+   none is there: the app may have stopped in between.
+5. It never leaves the phone, like `file-key-old`.
+6. The app lock moves it to the new Unlocked key, as it moves `backup`.
+   It does not go behind the system prompt
+   ([What the prompt guards](#what-the-prompt-guards)). A damaged one is
+   copied to the set-aside folder and removed then: no words repair it,
+   and it must not hold the app lock back.
+
 ### Where keys are stored
 
 | What | Where | Form |
 |---|---|---|
 | Hardware keys | Android Keystore | Cannot be read out |
-| `record`, `backup`, `file-key`, `file-key-old`, `recovery` | One file each in `shk-keys/` inside the app's no-backup files folder | Keyset wrapped by a hardware key (kind 5) |
+| `record`, `backup`, `file-key`, `file-key-old`, `file-key-kept`, `recovery` | One file each in `shk-keys/` inside the app's no-backup files folder | Keyset wrapped by a hardware key (kind 5) |
 | File keys | The file's database row | Wrapped file key (kind 4) |
 | Files | The app's private storage | File stream (kind 2) |
 | The recovery key in the clear | Nowhere. On paper, with the user. | 24 words |
@@ -669,7 +716,7 @@ When the app gets its recovery-key-derived keys:
    that exclude everything).
 2. A keyset file is replaced as rule 6 under "Hardware keys" says.
    - A file has the name of its keyset, with no ending: `record`,
-     `backup`, `file-key`, `file-key-old`, `recovery`.
+     `backup`, `file-key`, `file-key-old`, `file-key-kept`, `recovery`.
    - While a file is replaced, the new one is written as `<name>.tmp`. A
      `.tmp` file that a stop left behind is deleted at start.
    - Before a damaged keyset file is written over or given up, it is
@@ -719,6 +766,9 @@ When the app gets its recovery-key-derived keys:
    removed. The next use reads the files again. A keyset kept from before
    a change that failed half way would seal with the wrong key. Only the
    app lock keeps `file-key` again right after its own write.
+   - A change of `file-key-kept` drops nothing. That keyset is never held
+     in memory and seals nothing. So an unlocked app stays unlocked when
+     the user deletes a damaged file.
 
 ## Sync keys
 
@@ -1149,7 +1199,7 @@ associated data = the blob's own bytes before the ciphertext part
   returns, and what the direct cipher call returns for the prompt keys.
 - Key: the hardware key `shk.<kind>.<number>`. Associated data: the first
   10 bytes + the keyset name (`record`, `backup`, `file-key`,
-  `file-key-old` or `recovery`).
+  `file-key-old`, `file-key-kept` or `recovery`).
 - The plaintext is the keyset as Tink's binary keyset.
 - The reader checks that the hardware key kind is one that may wrap this
   keyset. For example `recovery` under any kind but 4 is refused.
@@ -1213,6 +1263,7 @@ This section fixes what it means for keys.
 |---|---|
 | The `file-key` keyset, while the app lock is on. With it: every file key, so every file and attachment. | The `record` keyset |
 | The `recovery` keyset, always | The `backup` keyset |
+| | The `file-key-kept` keyset, while a damaged database is put aside. With it: the files that were put aside, if they are from before the recovery key. |
 | | The database rows. The app lock only hides them behind a screen ([ADR 0004](../adr/0004-room-on-system-sqlite-no-sqlcipher.md)). |
 
 Every app has a `file-key` keyset once it has a recovery key, also an app
@@ -2284,7 +2335,9 @@ constructor, and the tests pass a software one with the same byte layout.
 6. A keyset with two recovery keys: both open old blobs, the primary
    seals.
 7. The move from a random `file-key` key to a derived one, stopped in the
-   middle and continued.
+   middle and continued. The keys that are kept for a damaged database:
+   a stop between the two writes, the app lock, damage, and their
+   deletion. In `FileKeyMoveTest`.
 8. The provider check, and a check that no module but `core/crypto`
    imports Tink, `javax.crypto`, `java.security.KeyStore` or
    `android.security.keystore`.
@@ -2304,9 +2357,11 @@ constructor, and the tests pass a software one with the same byte layout.
     that holds more keys; a stop after the copy; a set-aside copy is
     never written over; damage that a prompt found; giving up, and what
     is never given up. In `RepairTest` and `KeysetFilesTest`.
-12. Every keyset in memory is dropped after a write,
+12. Every keyset in memory is dropped after a write
+    ([Keys in memory](#keys-in-memory), point 7),
     so that a change that failed half way leaves nothing stale behind.
-    In `StartOverTest`.
+    In `StartOverTest`. A change of `file-key-kept` locks nothing. In
+    `FileKeyMoveTest`.
 13. The checks of the words before the app lock.
     Four words of the kept key, and all 24 words, give a proof that names
     the key ID of `record`; a wrong word, another recovery key, three or
@@ -2499,6 +2554,7 @@ and [notifications.md](../architecture/notifications.md#while-the-app-lock-is-on
 | How a user starts over after a setup that stopped half way (open question 11) | An explicit start over, offered only while the setup is unfinished. The old file keys join `file-key-old`, and the `backup` of the stopped setup is written over. It is an exception to rule 2, and the page says why it is safe ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped)). |
 | A keyset file that is damaged while its hardware key lives (open question 12) | Repair with proven words: an exact match of another stored keyset. The damaged file is copied aside and kept, never deleted, and the keyset is stored again ([A damaged keyset file](#a-damaged-keyset-file)). |
 | A damaged keyset that no words can bring back | "Give up these files", offered only when `file-key-old`, or the `file-key` of an app without `record`, is damaged. A plain warning comes first: those files can then not be opened on any device. |
+| The random file keys of a database that is damaged and put aside | Kept until the user deletes that database ([The keys of a damaged database](#the-keys-of-a-damaged-database), [ADR 0053](../adr/0053-the-old-file-keys-stay-with-a-damaged-database.md)). |
 | `file-key` damaged under the app lock | Repaired under a key that needs no prompt. The app lock is then off, and the app lock screens tell the user. |
 | The permission `USE_BIOMETRIC` (open question 4) | [ADR 0031](../adr/0031-use-biometric-for-the-system-prompt.md): `core/security` declares it, Catalog removes it, and the APK rules check allows it per app. |
 | AndroidX Biometric (open question 5) | Used nowhere. The app lock uses Android's own prompt too. ADR 0003, point 4, says so. |
@@ -2525,7 +2581,7 @@ Where the page was silent, the owner approved these readings of it:
    one is replaced ([Where keys are stored](#where-keys-are-stored)).
 5. Rule 4 decides the number of a new hardware key. A number can come
    back.
-6. What "a keyset is made" means in rule 3. Rule 2 has three exceptions
+6. What "a keyset is made" means in rule 3. Rule 2 has four exceptions
    ([Rules for making, replacing and losing a hardware key](#rules-for-making-replacing-and-losing-a-hardware-key)).
 7. `file-key-old` is wrapped by the Unlocked key, as `backup` is.
 8. The three states of the app lock.

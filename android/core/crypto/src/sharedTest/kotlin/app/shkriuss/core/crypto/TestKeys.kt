@@ -53,6 +53,11 @@ internal object TestKeys {
         return FileKey(keyset)
     }
 
+    /** A keyset like `file-key`, with one new random key whose ID is [id]. */
+    fun sealingKeysetWithId(id: Int): KeysetHandle = KeysetHandle.newBuilder()
+        .addEntry(KeysetHandle.generateEntryFromParameters(KeysetType.SEALING.parameters).withFixedId(id).makePrimary())
+        .build()
+
     /** The plaintext of the long stream vectors: byte number i is i mod 251. */
     fun pattern(size: Int): ByteArray = ByteArray(size) { (it % 251).toByte() }
 

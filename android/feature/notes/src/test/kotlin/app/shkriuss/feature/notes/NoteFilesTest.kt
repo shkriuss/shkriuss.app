@@ -3,6 +3,8 @@ package app.shkriuss.feature.notes
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
+import app.shkriuss.core.security.deleteUnneededFileKeys
+import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import java.io.File
 import java.io.FileInputStream
@@ -16,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
@@ -70,7 +73,7 @@ class NoteFilesTest {
             return action(openUndo)
         }
     }
-    private val keyMove by lazy { FileKeyMove(repository, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope) }
+    private val keyMove by lazy { FileKeyMove(repository, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope, { false }) }
 
     @After
     fun close() {
@@ -476,7 +479,7 @@ class NoteFilesTest {
             override suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T = throw java.io.IOException("The disk is full")
         }
 
-        assertFalse(FileKeyMove(repository, crypto, fileKeys, failing, Dispatchers.IO, canStart, scope).run())
+        assertFalse(FileKeyMove(repository, crypto, fileKeys, failing, Dispatchers.IO, canStart, scope, { false }).run())
 
         assertTrue(crypto.setup.fileKeyMoveIsPending())
         assertTrue("It goes on later", keyMove.run())
@@ -828,7 +831,7 @@ class NoteFilesTest {
                 phone.database.attachments().every().all { crypto.files.isSealedByCurrentKey(it.wrappedKey) }
             flushes
         })
-        val move = FileKeyMove(flushing, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope)
+        val move = FileKeyMove(flushing, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope, { false })
 
         assertFalse(move.run())
         assertTrue("A power loss could still bring the old seals back", crypto.setup.fileKeyMoveIsPending())
@@ -837,6 +840,42 @@ class NoteFilesTest {
         assertTrue(move.run())
         assertFalse(crypto.setup.fileKeyMoveIsPending())
         assertEquals(listOf(true to true, true to true), whenFlushed)
+    }
+
+    /** The rows of the damaged database hold keys that only the old keyset opens, and nothing can seal them again. */
+    @Test
+    fun theOldKeysStayWhileADamagedDatabaseIsPutAside() {
+        NotesPhone(folder).use { phone ->
+            val file = phone.services.databaseFile
+            val kept = File(phone.keysFolder, "file-key-kept")
+            phone.add(phone.note("Trip"), TestPick())
+            putDamagedAside(file.context, file.name, atMillis = 1)
+            phone.giveKeys()
+
+            assertTrue(runBlocking { phone.services.keyMove.run() })
+
+            assertFalse("The move is done all the same", phone.keys.crypto.setup.fileKeyMoveIsPending())
+            assertTrue(kept.exists())
+            runBlocking { deleteUnneededFileKeys(file, phone.keys.crypto) }
+            assertTrue("The damaged file is still there", kept.exists())
+
+            // As a stop right after Settings deleted the file leaves it: the next start deletes the keys.
+            assertTrue(runBlocking { file.delete(file.setAside().single()) })
+            phone.services.start()
+            runBlocking { withTimeout(5_000) { while (kept.exists()) delay(10) } }
+        }
+    }
+
+    @Test
+    fun theOldKeysGoWithTheMoveIfNoDatabaseIsPutAside() {
+        NotesPhone(folder).use { phone ->
+            phone.add(phone.note("Trip"), TestPick())
+            phone.giveKeys()
+
+            assertTrue(runBlocking { phone.services.keyMove.run() })
+
+            assertEquals(listOf("backup", "file-key", "record"), phone.keysFolder.list()?.sorted())
+        }
     }
 
     @Test
@@ -873,7 +912,7 @@ class NoteFilesTest {
             }
         }
 
-        assertFalse(FileKeyMove(repository, crypto, fileKeys, deleting, Dispatchers.IO, canStart, scope).run())
+        assertFalse(FileKeyMove(repository, crypto, fileKeys, deleting, Dispatchers.IO, canStart, scope, { false }).run())
 
         assertTrue("The Undo still counts for both files", repository.undo(checkNotNull(deleting.undo)))
         assertEquals(setOf(first.id, second.id), shown(id).map { it.id }.toSet())
@@ -957,7 +996,7 @@ class NoteFilesTest {
             }
         }
 
-        assertFalse(FileKeyMove(repository, crypto, fileKeys, leaving, Dispatchers.IO, canStart, scope).run())
+        assertFalse(FileKeyMove(repository, crypto, fileKeys, leaving, Dispatchers.IO, canStart, scope, { false }).run())
 
         assertEquals("Only the first file", 1, leaving.turns)
         assertEquals(1, files(id).count { !crypto.files.isSealedByCurrentKey(it.wrappedKey) })
@@ -989,7 +1028,7 @@ class NoteFilesTest {
         // The move's work runs one task at a time, so what watches the flows runs only once the move's turn is over,
         // and then finds both flows as they were before the turn: the wait that the turn set, and the open keys.
         val oneAtATime = Dispatchers.IO.limitedParallelism(1)
-        val move = FileKeyMove(repository, crypto, fileKeys, undoTurns, oneAtATime, flipping, scope)
+        val move = FileKeyMove(repository, crypto, fileKeys, undoTurns, oneAtATime, flipping, scope, { false })
         assertFalse("Notes is away: the move waits", move.run())
         // What makes the move go on once Notes is back watches the keys by now.
         withTimeout(10_000) { usable.subscriptionCount.first { it > 0 } }

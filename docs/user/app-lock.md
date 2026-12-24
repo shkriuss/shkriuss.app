@@ -26,7 +26,12 @@ lock: nothing there locks, unlocks or shows the system prompt.
 
 1. **Your files and attachments.** Their keys are behind the system
    prompt. Without your fingerprint or your phone's PIN, pattern or
-   password, the app cannot open them.
+   password, the app cannot open them. One exception: files that were put
+   aside with a damaged file of
+   [Notes](notes.md#if-the-file-with-your-notes-is-damaged) or
+   [Meals](meals.md#if-the-file-with-your-meals-is-damaged), if they are
+   from before your recovery key. Their old key has no prompt. It goes
+   when you delete the damaged file.
 2. **Your records are only hidden.** Records are things like reminders,
    notes and amounts. The app lock does not encrypt them. It only hides
    them behind the lock screen. Android's own encryption protects them

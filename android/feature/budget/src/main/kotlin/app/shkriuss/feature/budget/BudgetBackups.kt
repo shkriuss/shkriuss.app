@@ -244,7 +244,8 @@ class BudgetBackups(
         // recovery key"), before it calls finishFileKeyMove(). Otherwise the
         // files sealed with the old key can never be opened again: they are
         // lost.
-        crypto.setup.finishFileKeyMove()
+        // A damaged database that was put aside holds no such key either, so the old keys are not kept for one.
+        crypto.setup.finishFileKeyMove(keepOld = false)
     }
 
     /** The name suggested for a new backup, such as `budget-2026-12-16.shkbackup`. The user may change it. */

@@ -858,7 +858,8 @@ file says that.
   that start no word, each under its own field.
 - `DamagedFileGateTest`: the question about a damaged file in place of
   the app, both buttons, the dialog of **Start empty**, a check that
-  finds the file fine, and the section of Settings with its deletion.
+  finds the file fine, and the section of Settings with its deletion,
+  which takes the kept file keys with the last file.
 - `DialogShieldTest`: the four dialogs take the shield of their screen. A
   dialog over a screen without one has none.
 - `ManifestTest`: the module asks for exactly `USE_BIOMETRIC` and

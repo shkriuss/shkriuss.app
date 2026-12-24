@@ -646,6 +646,39 @@ class DatabaseFileTest {
         assertTrue(File(aside, "$PRESSED/$NAME").exists())
     }
 
+    @Test
+    fun aFileMayBeAsideFromStartEmptyUntilNothingOfItIsLeft() {
+        opened(file()).let(::addTo)
+        closeAll()
+        assertFalse("no folder yet", mayHaveSetAside(file()))
+        RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+        val file = found()
+        assertFalse("the mark alone puts nothing aside", mayHaveSetAside(file))
+
+        runBlocking { file.startEmpty() }
+        assertTrue("it goes aside at the next start", mayHaveSetAside(file))
+
+        val next = file()
+        assertTrue(mayHaveSetAside(next))
+        runBlocking { next.delete(next.setAside().single()) }
+        assertFalse(mayHaveSetAside(next))
+    }
+
+    @Test
+    fun aFolderThatCannotBeListedMayHoldAFile() {
+        // Android then gives no list, as for a file in the folder's place.
+        checkNotNull(aside.parentFile).mkdirs()
+        aside.writeBytes(ByteArray(1))
+        val file = file()
+
+        assertTrue(mayHaveSetAside(file))
+
+        assertTrue(aside.delete())
+        assertFalse("now it is certain", mayHaveSetAside(file))
+    }
+
+    private fun mayHaveSetAside(file: DatabaseFile): Boolean = runBlocking { file.mayHaveSetAside() }
+
     private fun file() = DatabaseFile(context, NAME, listOf(STREAMS), clock)
 
     /** A file that a record names, of 1,000 bytes. */

@@ -209,7 +209,7 @@ class StartOverTest {
         assertFalse(crypto.backups.mayMakeBackup())
         files.wrapped.keys.forEach { id -> files.wrapped[id] = crypto.files.sealAgain(id, files.wrapped.getValue(id)) }
         assertTrue(files.wrapped.values.all { crypto.files.isSealedByCurrentKey(it) })
-        crypto.setup.finishFileKeyMove()
+        crypto.setup.finishFileKeyMove(keepOld = false)
         val done = app.open()
         assertEveryFileOpens(done, files)
         assertTrue(done.backups.mayMakeBackup())
@@ -378,7 +378,7 @@ class StartOverTest {
     fun theMoveCannotBeFinishedWhileTheSetupIsUnfinished() {
         val (app, files) = stoppedSetup()
         try {
-            app.open().setup.finishFileKeyMove()
+            app.open().setup.finishFileKeyMove(keepOld = false)
             fail("finished the move without record")
         } catch (_: IllegalStateException) {
             // The keys of the old keyset would be lost.
@@ -398,16 +398,12 @@ class StartOverTest {
         assertTrue(KeysetCodec.sameKeys(union, KeysetCodec.parse(KeysetCodec.serialize(union), KeysetType.SEALING)))
 
         // Two keys under one ID: a keyset file written this way does not open.
-        val one = sealingKeysetWithId(5)
-        val two = sealingKeysetWithId(5)
+        val one = TestKeys.sealingKeysetWithId(5)
+        val two = TestKeys.sealingKeysetWithId(5)
         assertTrue(KeysetCodec.clashes(one, two))
         val twice = KeysetCodec.serialize(one) + KeysetCodec.serialize(two)
         assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { KeysetCodec.parse(twice, KeysetType.SEALING) })
     }
-
-    private fun sealingKeysetWithId(id: Int): KeysetHandle = KeysetHandle.newBuilder()
-        .addEntry(KeysetHandle.generateEntryFromParameters(KeysetType.SEALING.parameters).withFixedId(id).makePrimary())
-        .build()
 
     /** A `recovery` keyset for [key] whose key, and so every derived key, has the ID [id] instead of its own. */
     private fun withKeyId(key: RecoveryKey, id: KeyId): KeysetHandle = KeysetHandle.newBuilder()

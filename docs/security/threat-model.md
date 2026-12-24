@@ -191,9 +191,11 @@ What stops it:
 2. Hardware keys. Every keyset is wrapped by a key inside the Keystore,
    in StrongBox where the phone has it.
 3. The Unlocked key refuses to work while the phone is locked. It wraps
-   `backup`, and `file-key` while the app lock is off.
-4. With the app lock on, every file key needs the system prompt
-   ([The app lock](#the-app-lock)).
+   `backup`, `file-key` while the app lock is off, and the old file keys
+   that are kept for a damaged database.
+4. With the app lock on, every file key needs the system prompt. The one
+   exception: files from before the recovery key that were put aside with
+   a damaged database ([The app lock](#the-app-lock)).
 5. A kept recovery key always needs the system prompt, with the app lock
    on or off.
 6. Android's own backup and device transfer are off. crypto-design.md
@@ -1095,7 +1097,8 @@ What it protects:
 1. **Files and attachments.** With the app lock on, the `file-key`
    keyset is wrapped by the Lock key, which works for one operation per
    system prompt. So every file key needs the prompt
-   ([crypto-design.md](crypto-design.md#what-the-prompt-guards)).
+   ([crypto-design.md](crypto-design.md#what-the-prompt-guards)). One
+   exception is point 10 of the next list.
 2. **The screens.** While the app is locked, a screen's content is not
    composed. Nothing of it is drawn, and TalkBack cannot reach it
    ([security-screens.md](../architecture/security-screens.md#the-gate)).
@@ -1152,6 +1155,10 @@ What it does not protect:
    locked, the file waits until the system prompt is answered, or until
    the next start removes it
    ([spec.md](../apps/meals/spec.md#taking-a-photo), points 6 and 7).
+10. **Files that were put aside with a damaged database.** The keys of
+    those from before the recovery key are kept without the system
+    prompt, until the user deletes the damaged file in Settings
+    ([crypto-design.md](crypto-design.md#the-keys-of-a-damaged-database)).
 
 Also:
 

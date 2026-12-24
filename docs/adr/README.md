@@ -142,3 +142,4 @@ How a record may be edited or replaced is in point 7 of
 | 0050 | [A file that cannot be sent gives way to its deletion](0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md) | Accepted |
 | 0051 | [A damaged database is kept](0051-a-damaged-database-is-kept.md) | Accepted |
 | 0052 | [Prices and quantities as whole hundred-millionths](0052-prices-and-quantities-as-hundred-millionths.md) | Accepted |
+| 0053 | [The old file keys stay with a damaged database](0053-the-old-file-keys-stay-with-a-damaged-database.md) | Accepted |

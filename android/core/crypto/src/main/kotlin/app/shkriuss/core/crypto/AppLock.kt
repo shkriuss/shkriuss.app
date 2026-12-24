@@ -148,15 +148,26 @@ class AppLock internal constructor(private val vault: KeyVault) {
      * same kind. Each file is judged from one read. A keyset file that
      * Android cannot read now may be one of them and could not move, so
      * then nothing moves.
+     *
+     * A damaged `file-key-kept` opens nothing any more, and no words
+     * repair it. It is copied to the set-aside folder and removed: it must
+     * neither hold the app lock back nor go on naming [oldKey].
      */
     private fun moveOtherKeysetsOff(oldKey: HardwareKeyRef) {
-        val names = KeysetName.entries.filter { it != KeysetName.FILE_KEY && vault.namedKeyIfReadable(it) == oldKey }
-        if (names.isEmpty()) return
-        val opened = names.map { name ->
-            name to (vault.look(name) as? Stored.Open ?: throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW))
+        val named = KeysetName.entries.filter { it != KeysetName.FILE_KEY && vault.namedKeyIfReadable(it) == oldKey }
+        val looks = named.associateWith { vault.look(it) }
+        val keptIsDamaged = looks[KeysetName.FILE_KEY_KEPT] is Stored.Damaged
+        val opened = looks.filterKeys { it != KeysetName.FILE_KEY_KEPT || !keptIsDamaged }.mapValues { (_, stored) ->
+            stored as? Stored.Open ?: throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         }
-        val newKey = vault.newKey(oldKey.kind)
-        opened.forEach { (name, stored) -> vault.wrapAndStore(name, stored.keyset, newKey) }
+        if (opened.isNotEmpty()) {
+            val newKey = vault.newKey(oldKey.kind)
+            opened.forEach { (name, stored) -> vault.wrapAndStore(name, stored.keyset, newKey) }
+        }
+        if (keptIsDamaged) {
+            vault.setAside(KeysetName.FILE_KEY_KEPT)
+            vault.remove(KeysetName.FILE_KEY_KEPT)
+        }
     }
 
     /**

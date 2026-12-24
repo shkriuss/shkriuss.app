@@ -3,6 +3,8 @@ package app.shkriuss.feature.meals
 import android.graphics.ImageDecoder
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.security.deleteUnneededFileKeys
+import app.shkriuss.core.testing.putDamagedAside
 import java.io.File
 import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
@@ -13,11 +15,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -66,7 +70,7 @@ class PhotoFilesTest {
 
     private val adds by lazy { PhotoAdds(repository, crypto.files, canStart, fileKeys, Dispatchers.IO) }
     private val reader by lazy { PhotoReader(repository, crypto.files, { crypto.status().let { it.needsRepair || it.filesCanBeGivenUp } }, Dispatchers.IO) }
-    private val keyMove by lazy { PhotoKeyMove(repository, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope) }
+    private val keyMove by lazy { PhotoKeyMove(repository, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope, { false }) }
 
     @After
     fun close() {
@@ -369,7 +373,7 @@ class PhotoFilesTest {
                 phone.database.photos().every().all { crypto.files.isSealedByCurrentKey(it.wrappedKey) }
             flushes
         })
-        val move = PhotoKeyMove(flushing, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope)
+        val move = PhotoKeyMove(flushing, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope, { false })
 
         assertFalse(move.run())
         assertTrue("A power loss could still bring the old seals back", crypto.setup.fileKeyMoveIsPending())
@@ -378,6 +382,42 @@ class PhotoFilesTest {
         assertTrue(move.run())
         assertFalse(crypto.setup.fileKeyMoveIsPending())
         assertEquals(listOf(true to true, true to true), whenFlushed)
+    }
+
+    /** The rows of the damaged database hold keys that only the old keyset opens, and nothing can seal them again. */
+    @Test
+    fun theOldKeysStayWhileADamagedDatabaseIsPutAside() {
+        MealsPhone(folder).use { phone ->
+            val file = phone.services.databaseFile
+            val kept = File(phone.keysFolder, "file-key-kept")
+            phone.meal("Soup", jpeg())
+            putDamagedAside(file.context, file.name, atMillis = 1)
+            phone.giveKeys()
+
+            assertTrue(runBlocking { phone.services.keyMove.run() })
+
+            assertFalse("The move is done all the same", phone.keys.crypto.setup.fileKeyMoveIsPending())
+            assertTrue(kept.exists())
+            runBlocking { deleteUnneededFileKeys(file, phone.keys.crypto) }
+            assertTrue("The damaged file is still there", kept.exists())
+
+            // As a stop right after Settings deleted the file leaves it: the next start deletes the keys.
+            assertTrue(runBlocking { file.delete(file.setAside().single()) })
+            phone.services.start()
+            runBlocking { withTimeout(5_000) { while (kept.exists()) delay(10) } }
+        }
+    }
+
+    @Test
+    fun theOldKeysGoWithTheMoveIfNoDatabaseIsPutAside() {
+        MealsPhone(folder).use { phone ->
+            phone.meal("Soup", jpeg())
+            phone.giveKeys()
+
+            assertTrue(runBlocking { phone.services.keyMove.run() })
+
+            assertEquals(listOf("backup", "file-key", "record"), phone.keysFolder.list()?.sorted())
+        }
     }
 
     @Test
@@ -455,7 +495,7 @@ class PhotoFilesTest {
             }
         }
 
-        assertFalse(PhotoKeyMove(repository, crypto, fileKeys, leaving, Dispatchers.IO, canStart, scope).run())
+        assertFalse(PhotoKeyMove(repository, crypto, fileKeys, leaving, Dispatchers.IO, canStart, scope, { false }).run())
 
         assertEquals("Only the first photo", 1, leaving.turns)
         assertEquals(1, phone.database.photos().every().count { !crypto.files.isSealedByCurrentKey(it.wrappedKey) })

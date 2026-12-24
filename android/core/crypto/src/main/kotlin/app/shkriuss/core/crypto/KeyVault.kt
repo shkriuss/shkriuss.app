@@ -249,11 +249,13 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * After any change to a keyset file: every keyset in memory is
      * dropped, so that the next use reads the files again. A keyset kept
      * from before a change that failed half way would seal with the wrong
-     * key. The damaged mark of [name] goes with its old file.
+     * key. The damaged mark of [name] goes with its old file. But
+     * `file-key-kept` is never in memory and seals nothing: it drops
+     * nothing, so that an unlocked app stays unlocked when it goes.
      */
     private fun changed(name: KeysetName) {
         damagedBehindPrompt -= name
-        forgetAll()
+        if (name != KeysetName.FILE_KEY_KEPT) forgetAll()
     }
 
     /**
