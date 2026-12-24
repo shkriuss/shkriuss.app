@@ -21,10 +21,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -332,7 +335,7 @@ class MealFormViewModel(
         // The form, but not its new photos, outlives a stop of Meals. On the main thread: Android reads the saved state there.
         viewModelScope.launch {
             // Until it is known whether the Save was written, [saved] stays as it is, for another stop.
-            if (kept != null && made != null && !wasWritten(made)) restore(kept)
+            if (kept != null && made != null && mayComeBack(made)) restore(kept)
             combine(form, flags) { open, flag -> open to flag }.collect { (open, flag) -> keep(open, flag) }
         }
         // A photo that the photo view shows and that goes, removed in the form or deleted by sync, closes the view.
@@ -1043,6 +1046,15 @@ class MealFormViewModel(
             photosLost = saved.get<Boolean>(LOST) == true,
         )
     }
+
+    /**
+     * True if the form that [saved] kept comes back: its Save, which makes
+     * the record [made], was not written. Another form that opens before
+     * that is known takes its place: then it does not come back, and
+     * [saved] keeps the other form from that moment.
+     */
+    private suspend fun mayComeBack(made: String): Boolean =
+        merge(flow { emit(!wasWritten(made)) }, form.filterNotNull().map { false }).first()
 
     /**
      * True if the Save that was writing when Android stopped Meals, or took

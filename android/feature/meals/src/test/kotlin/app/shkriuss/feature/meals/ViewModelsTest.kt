@@ -128,11 +128,14 @@ class ViewModelsTest {
      * as on a phone: the test runs the main thread's work while it waits.
      */
     private fun <T> StateFlow<T>.awaitOnMain(condition: (T) -> Boolean): T {
-        eventually {
-            shadowOf(Looper.getMainLooper()).idle()
-            condition(value)
-        }
+        eventuallyOnMain { condition(value) }
         return value
+    }
+
+    /** Waits as [eventually] does, and runs the main thread's work meanwhile. */
+    private fun eventuallyOnMain(condition: () -> Boolean) = eventually {
+        shadowOf(Looper.getMainLooper()).idle()
+        condition()
     }
 
     /** Runs the main thread's work, then checks for a second that [condition] stays true, as [stays] does. */
@@ -1173,7 +1176,7 @@ class ViewModelsTest {
         val model = formOnMain(lasting)
         model.openEdit(checkNotNull(findMeal(soup)))
         model.state.awaitOnMain { it.form != null }
-        phone.database.awaitWatched("meal")
+        eventuallyOnMain { phone.database.watches("meal") }
         model.onNameChange("Broth")
         lasting.close()
         model.save()
@@ -1385,6 +1388,34 @@ class ViewModelsTest {
             }
         }
         assertEquals(listOf("Soup"), shownMeals().map { it.name })
+    }
+
+    /** The look can take long, as while the Save still writes or the database cannot be read. */
+    @Test
+    fun aFormThatOpensWhileMealsLooksForTheSaveOfTheOneBeforeIsKeptForAnotherStop() {
+        val gate = Gate()
+        val saved = SavedStateHandle()
+        val model = form(saved, work = gate)
+        model.openNew(null)
+        model.state.await { it.form != null }
+        model.onNameChange("Soup")
+        shadowOf(Looper.getMainLooper()).idle()
+        gate.close()
+        model.save()
+        val kept = keptNow(saved)
+        val back = form(kept)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNull("The Save has not ended", back.state.value.form)
+
+        back.openNew(null)
+        back.state.awaitOnMain { it.form != null }
+        back.onNameChange("Bread")
+
+        eventuallyOnMain { kept.get<String>("meal_form_name") == "Bread" }
+        assertEquals("Bread", form(keptNow(kept)).state.awaitOnMain { it.form != null }.form?.name)
+        gate.open()
+        eventually { shownMeals().size == 1 }
+        staysOnMain { back.state.value.form?.name == "Bread" }
     }
 
     @Test
