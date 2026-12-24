@@ -1633,12 +1633,12 @@ Rules that keep every device ending the same:
     that does not fit is hashed again first, by the data app itself, and
     is sent again if it does fit. A stream that cannot be looked at or
     read now counts as held, and so does one that a restore is moving
-    in. A version without its stream could never go if it waits in
-    **To send**: the deletion may have deleted the stream from the
-    server and from every device. A version that is already on the
-    server gives way too, when an older deletion comes: from an honest
-    server only after its database was put back to an earlier day, from
-    a hostile one at any time
+    in, whatever the app knew of the one it replaces. A version without
+    its stream could never go if it waits in **To send**: the deletion
+    may have deleted the stream from the server and from every device. A
+    version that is already on the server gives way too, when an older
+    deletion comes: from an honest server only after its database was
+    put back to an earlier day, from a hostile one at any time
     ([Attacks considered](#attacks-considered)). The device takes the
     deletion as it came, with its `updatedAt`, so the stored record
     moves back to that time ([ADR 0050](../adr/0050-a-file-that-cannot-be-sent-gives-way-to-its-deletion.md)).
@@ -1750,10 +1750,12 @@ cursor still moves past it.
    version newer than a live one. So after a comparison of everything,
    the phone's own later versions of the record, such as the one that
    **Undo** brings back, are not held back for a stream that it does
-   not have. The app then also wants the stream fetched if it went
-   missing here without a word, or if a restore brought back the record
-   alone. A live version does not win over a deleted one while its
-   stream is not on this phone: it gives way to the deletion
+   not have. At each of these times, and when the app is about to send
+   the record, it also looks whether the stream is still here. If it is
+   not, because it went missing without a word or because a restore
+   brought back the record alone, the app wants it fetched. A live
+   version does not win over a deleted one while its stream is not on
+   this phone: it gives way to the deletion
    ([Conflict rules](#conflict-rules), point 14). A version that
    **Undo** brings back after this phone's deletion won over another
    one still waits for its stream, as no new deletion comes after it:
@@ -1824,7 +1826,9 @@ cursor still moves past it.
    deleted also drops the mark "to delete". While the record is live
    again because a restore brought it back, the app does not list the
    file as "to delete": its chunks may be all that is left of it, and
-   the app wants them fetched.
+   the app wants them fetched. If the user then removes the file again,
+   an app that wipes lists it only once the record is wiped: until then
+   **Undo** can bring it back.
 2. The server deletes the chunks only while that deleted record is
    still its copy. So a deletion that lost against a newer version of
    the file's record deletes no chunks, however late the request
@@ -2288,9 +2292,10 @@ The server:
    the Sync app said that its stream does not fit. A file that is removed
    while the Sync app reads it, and brought back. A stream that cannot be
    looked at, or that a restore moves in, when an older deletion comes. A
-   file that a restore brings back on the device that deleted it, before
-   and after its chunks go. A stream that is missing here, which a
-   comparison fetches.
+   file that a restore brings back on the device that deleted it: before
+   the deletion goes out, before and after its chunks go, and when the
+   user removes it again and takes that back before its bytes came. A
+   stream that is missing here, which a comparison fetches.
 9. A new recovery key: the three key IDs in every combination. S
    never moves to an older key.
 

@@ -1029,16 +1029,28 @@ class SyncClient(
     }
 
     /**
-     * The row of the stream of [file], a record that is not deleted, or
-     * null if there is none. The row may have been made, or marked, while
-     * the file was deleted, before a restore brought it back. So it first
-     * gets the length that the record names ([fitted]), which starts it
-     * again, and then says that the record is live, or no look sees it.
+     * The row of the stream of [file], a record that is not deleted, as a
+     * look at it finds it now ([lookedAt]), or null if there is none.
      */
     private suspend fun SyncStore.rowOfLive(file: SyncRecord): StreamState? {
         val length = file.streamLength ?: return null
-        val row = fitted(stream(file.id) ?: return null, length)
-        return if (row.recordDeleted) row.copy(recordDeleted = false).also { putStream(it) } else row
+        return stream(file.id)?.let { lookedAt(it, length) }
+    }
+
+    /**
+     * [stream], the row of a live record whose stream has [length] bytes,
+     * as this phone finds it now, and stored. A restore may have brought
+     * the file back since the row was written, perhaps without its bytes.
+     * So the row first gets the length that the record names ([fitted]),
+     * which starts it again, and then says that the record is live, and
+     * whether the stream is here. A row that still says "deleted", or
+     * "here, and on the server", is left out of every later look.
+     */
+    private suspend fun SyncStore.lookedAt(stream: StreamState, length: Long): StreamState {
+        val row = fitted(stream, length)
+        val now = row.copy(here = isHere(row), recordDeleted = false)
+        if (now != row) putStream(now)
+        return now
     }
 
     /**
@@ -1062,21 +1074,20 @@ class SyncClient(
      * the bytes do not fit, this phone hashes them again. If they do fit,
      * the row says so from now on, and the stream goes to the server again.
      * Bytes that cannot be looked at or read now are kept, and so are those
-     * that a restore moves in now.
+     * that a restore moves in now: it replaces only a stream of another
+     * length, so what the row says is not about them.
      */
     private suspend fun SyncStore.holdsStream(file: SyncRecord): Boolean {
         val length = file.streamLength ?: return true
         if (!content.mayHaveStream(file.id, length)) return false
-        val stream = stream(file.id)
-        // A stream of another length says nothing about the one that a restore moves into its place now.
-        if (stream?.doesNotFit != true || !content.hasStream(file.id, length)) return true
-        return try {
-            val fits = content.openStream(file.id).use(::sha256) == stream.hash
-            if (fits) putStream(stream.copy(here = true, doesNotFit = false, wrongAt = null))
-            fits
+        val stream = stream(file.id)?.takeIf { it.doesNotFit } ?: return true
+        val mayFit = try {
+            !content.hasStream(file.id, length) || content.openStream(file.id).use(::sha256) == stream.hash
         } catch (_: IOException) {
-            true
+            return true
         }
+        if (mayFit) putStream(stream.copy(doesNotFit = false, wrongAt = null))
+        return mayFit
     }
 
     /**
@@ -1211,17 +1222,18 @@ class SyncClient(
 
     /**
      * What the Sync app is to do with [stream] now, or null for nothing. It
-     * keeps what it finds: the length that a live record names ([fitted]),
-     * whether the stream is here, and whether its record is deleted, which
-     * leaves the stream out of later looks until the record is live again.
-     * The row of a deleted record stays, with the stream's hash, for a
-     * record that is brought back.
+     * keeps what it finds: the length that a live record names and whether
+     * the stream is here ([lookedAt]), and whether its record is deleted,
+     * which leaves the stream out of later looks until the record is live
+     * again. The row of a deleted record stays, with the stream's hash, for
+     * a record that is brought back.
      */
     private suspend fun SyncStore.workFor(stream: StreamState): StreamWork? {
         val record = content.find(stream.fileId)
-        // A deletion waits for the number its record was stored under: a new epoch or server made the app forget it. Not
-        // for a file that a restore has brought back since: the chunks may be all that is left of it.
-        if (stream.toDelete && stream.deletedNumber != null && record?.isDeleted != false) return StreamWork.DELETE
+        // A deletion waits for the number its record was stored under: a new epoch or server made the app forget it. The
+        // chunks stay while a restore has the file live again, and while **Undo** can bring it back once more: they may
+        // be all that is left of it.
+        if (stream.toDelete && stream.deletedNumber != null && isDeletedForGood(record)) return StreamWork.DELETE
         if (record == null) {
             removeStream(stream.fileId)
             // A fetch that stopped part way leaves its bytes in the folder of fetches: nothing wants them now.
@@ -1236,10 +1248,8 @@ class SyncClient(
             partFile(stream.fileId).delete()
             return null
         }
-        val row = fitted(stream, length)
-        val here = !row.doesNotFit && content.hasStream(row.fileId, length)
-        if (here != row.here || row.recordDeleted) putStream(row.copy(here = here, recordDeleted = false))
-        if (here) return if (row.onServer) null else StreamWork.SEND
+        val row = lookedAt(stream, length)
+        if (row.here) return if (row.onServer) null else StreamWork.SEND
         val wrongToday = row.wrongAt != null && clock.nowMillis() - row.wrongAt < DAY_MILLIS
         if (row.hash == null || wrongToday) return null
         // A file that the app does not want now, such as one whose note has not come, or one past the app's room for files,
@@ -1250,6 +1260,12 @@ class SyncClient(
         }
         return StreamWork.FETCH
     }
+
+    /**
+     * True if only a restore can bring [record] back: it is gone, or it is
+     * deleted and, in an app that wipes, wiped, as once **Undo** has ended.
+     */
+    private fun isDeletedForGood(record: SyncRecord?): Boolean = record == null || (record.isDeleted && (record.wiped || !content.wipes))
 
     /**
      * The row of [stream] made to fit [length], the length that its live

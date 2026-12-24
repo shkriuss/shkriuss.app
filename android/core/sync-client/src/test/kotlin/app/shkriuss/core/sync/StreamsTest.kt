@@ -886,6 +886,37 @@ class StreamsTest : SyncTest() {
         assertFalse("and its record went out", phone.status().hasOrdinaryChanges)
     }
 
+    /** The fetch still waits, as for Wi-Fi, when the user removes the file again. The server's copy is still the deletion of before the restore. */
+    @Test
+    fun theChunksOfAFileThatARestoreBringsBackStayWhileUndoCanBringItBackAgain() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        phone.deleteForGood(id)
+        phone.sendAll(comparison = false)
+        phone.restoreWithoutBytes(tablet.removeAndUndo(id))
+
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.run()
+        phone.attachments.restore(id)
+        phone.runUntilQuiet()
+        assertEquals("the phone has the file again", TestDevice.sha256(bytes), phone.storedStreams()[id])
+
+        phone.deleteForGood(id)
+        phone.runUntilQuiet()
+        assertTrue("without Undo its chunks go", server.streams.isEmpty())
+    }
+
+    /** The phone was offline: what it keeps of the stream is of before the deletion, when the file was here. */
+    @Test
+    fun aFileThatARestoreBringsBackBeforeItsDeletionWentIsFetched() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        phone.deleteForGood(id)
+
+        phone.restoreWithoutBytes(tablet.removeAndUndo(id))
+        phone.runUntilQuiet()
+        assertEquals("the phone has the file again", TestDevice.sha256(bytes), phone.storedStreams()[id])
+    }
+
     /** A look at the storage can fail once. The deletion would remove the bytes of a file that is there. */
     @Test
     fun aFileWhoseStreamCannotBeLookedAtNowKeepsItsVersionThatWouldWin() = runBlocking {
@@ -918,6 +949,13 @@ class StreamsTest : SyncTest() {
         tablet.content.movingIn = setOf(id)
         tablet.fetchAll()
         assertFalse("the tablet keeps its version", tablet.isDeleted(id))
+
+        tablet.content.streamFile(id).writeBytes(bytes)
+        tablet.content.movingIn = emptySet()
+        tablet.runUntilQuiet()
+        phone.runUntilQuiet()
+        assertEquals("the file is back on every phone", tablet.records(), phone.records())
+        assertEquals(TestDevice.sha256(bytes), phone.storedStreams()[id])
     }
 
     @Test
