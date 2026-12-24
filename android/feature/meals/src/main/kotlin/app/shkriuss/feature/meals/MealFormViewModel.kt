@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.withContext
 
 /** What a form opened with: the start of a new meal, or the stored meal. A Save compares with it (docs/apps/meals/spec.md, "The meal form", rule 4). */
 data class MealFormValues(
@@ -81,6 +82,10 @@ data class MealForm(
     val saving: Boolean = false,
     /** "Meals was stopped, so the new photos were not kept. Add them again.": Android stopped Meals while the form held new photos. */
     val photosLost: Boolean = false,
+    /** Which opening of a form this is, counted from 1: two forms with the same values are not the same form. */
+    val opening: Int = 0,
+    /** The `id` of a record that Save makes now, the new meal or a new photo, or null: once it is stored, the Save was written. */
+    val makes: String? = null,
 ) {
     /** True for "Edit meal", which also offers **Delete**. */
     val isEdit: Boolean
@@ -152,7 +157,9 @@ data class MealFormScreen(
  *
  * The form, but not its new photos, is kept in [saved]. A form that
  * Android brings back after it stopped Meals says that its new photos
- * were not kept ([MealForm.photosLost]).
+ * were not kept ([MealForm.photosLost]). A form whose Save was writing
+ * then comes back only if that Save was not written: saving it again would
+ * add its meal or its photos twice ([MealForm.makes]).
  *
  * [fileKeysUsable] is true while Meals is on the screen and its gate is
  * open: the states of the photos are read only then, as in Notes.
@@ -186,8 +193,9 @@ class MealFormViewModel(
         val making: Boolean = false,
         /**
          * A form that closed still has work: a photo being made, or the
-         * drop of what it held. No photo is added until it ends, since the
-         * camera's file is one.
+         * drop of what it held. Or the capture file of a camera that gave
+         * no photo still has to go. No photo is added until it ends, since
+         * the camera's file is one.
          */
         val draining: Boolean = false,
         val viewingId: String? = null,
@@ -215,7 +223,7 @@ class MealFormViewModel(
     /** The photo being made now, or null. */
     private var current: Waiting? = null
 
-    /** How many closed forms are still dropping what they held. */
+    /** How many closed forms are still dropping what they held, and cameras that gave no photo their capture file. */
     private var dropping = 0
 
     /** True once the ViewModel is cleared: a refused Save opens no form again. */
@@ -304,14 +312,17 @@ class MealFormViewModel(
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, MealFormScreen())
 
     init {
-        restore()
+        val kept = keptForm()
+        val made = saved.get<String>(MAKES)
+        if (kept != null && made == null) restore(kept)
         // A meal deleted anywhere closes a form open on it. A read that fails closes nothing: [state] shows it until a
-        // read works.
+        // read works. The last read is looked at again when the form changes: a form whose Save was writing when its
+        // meal was deleted closes once the database refused that Save.
         viewModelScope.launch(work) {
             form.map { it?.mealId }.distinctUntilChanged().collectLatest { id ->
                 mealUnread.value = false
                 if (id != null) {
-                    repository.meal(id).collect { read ->
+                    combine(repository.meal(id), form) { read, _ -> read }.collect { read ->
                         mealUnread.value = read.isFailure
                         if (read.isSuccess && read.getOrNull() == null) closeIfOpenOn(id)
                     }
@@ -319,7 +330,11 @@ class MealFormViewModel(
             }
         }
         // The form, but not its new photos, outlives a stop of Meals. On the main thread: Android reads the saved state there.
-        viewModelScope.launch { combine(form, flags) { open, flag -> open to flag }.collect { (open, flag) -> keep(open, flag) } }
+        viewModelScope.launch {
+            // Until it is known whether the Save was written, [saved] stays as it is, for another stop.
+            if (kept != null && made != null && !wasWritten(made)) restore(kept)
+            combine(form, flags) { open, flag -> open to flag }.collect { (open, flag) -> keep(open, flag) }
+        }
         // A photo that the photo view shows and that goes, removed in the form or deleted by sync, closes the view.
         viewModelScope.launch(work) {
             combine(shownPhotos, flags) { photos, flag -> photos to flag.viewingId }.collect { (photos, id) ->
@@ -450,17 +465,19 @@ class MealFormViewModel(
             close(open)
             return
         }
-        val writing = checked.copy(saving = true)
+        val made = if (open.mealId == null) repository.reserveMealId() else open.newPhotos.firstOrNull()?.id
+        val writing = checked.copy(saving = true, makes = made)
         form.value = writing
-        val opening = opened.value
+        // At once, before the write starts: if Android stops Meals after it, the form that comes back can look for it.
+        keep(writing, flags.value)
         lasting.launch(work) {
             try {
                 if (open.mealId == null) {
-                    repository.addMeal(NewMeal(open.kind, name, open.dayTime, note, open.newPhotos))
+                    repository.addMeal(NewMeal(open.kind, name, open.dayTime, note, open.newPhotos, id = made))
                     // Also when its sheet was swiped away while it wrote: the meal is added.
                     form.compareAndSet(writing, null)
                     snackbars.show(MealsMessage.MealAdded)
-                } else if (repository.saveMeal(open.mealId, changes) == Saved.GONE) {
+                } else if (repository.saveMeal(open.mealId, changes, turns = snackbars) == Saved.GONE) {
                     // The meal was deleted in that moment: nothing was written, and its new photos go.
                     repository.dropNewPhotos(open.newPhotos)
                     form.compareAndSet(writing, null)
@@ -470,7 +487,7 @@ class MealFormViewModel(
                 afterClose()
             } catch (_: SQLException) {
                 // Nothing changed. Only the form that was saved stays open, with what was typed and its new photos.
-                stayOpen(writing, opening, checked.copy(saveFailed = true))
+                stayOpen(writing, checked.copy(saveFailed = true))
             }
         }
     }
@@ -478,16 +495,16 @@ class MealFormViewModel(
     /**
      * The save of [writing] wrote nothing: its form stays open as
      * [refused]. If [dismissSheet] closed it while it wrote, it opens
-     * again, unless another form opened since [opening]: then its new
-     * photos go.
+     * again, unless another form opened since: then its new photos go.
      */
-    private suspend fun stayOpen(writing: MealForm, opening: Int, refused: MealForm) {
+    private suspend fun stayOpen(writing: MealForm, refused: MealForm) {
+        val next = writing.opening + 1
         val keptOpen = synchronized(lock) {
             when {
                 // The ViewModel went while the Save wrote: no form opens in it again.
                 cleared -> false.also { form.compareAndSet(writing, null) }
                 form.compareAndSet(writing, refused) -> true
-                opened.value == opening && form.compareAndSet(null, refused) -> true.also { opened.update { it + 1 } }
+                opened.value == writing.opening && form.compareAndSet(null, refused.copy(opening = next)) -> true.also { opened.value = next }
                 else -> false
             }
         }
@@ -528,14 +545,15 @@ class MealFormViewModel(
 
     /**
      * Back, a swipe down or a tap outside: with no change the form closes as
-     * with **Cancel**; with a change it asks "Discard your changes?". While
-     * Save writes, nothing happens: the form closes when the write ends.
-     * Returns true if the form closed.
+     * with **Cancel**; with a change it asks "Discard your changes?". A new
+     * meal whose Save the database refused counts as one, also with nothing
+     * typed: it was to be saved. While Save writes, nothing happens: the
+     * form closes when the write ends. Returns true if the form closed.
      */
     fun requestClose(): Boolean {
         val open = form.value ?: return true
         if (open.saving) return false
-        if (hasChange(open)) {
+        if (hasChange(open) || (open.saveFailed && !open.isEdit)) {
             flags.update { it.copy(askDiscard = true) }
             return false
         }
@@ -553,14 +571,23 @@ class MealFormViewModel(
     fun keepEditing() = flags.update { it.copy(askDiscard = false) }
 
     /**
-     * The sheet of the form is gone from the screen while Save writes: the
-     * form closes at once, and that save goes on. If the database refuses
-     * it, the form opens again with what was typed and says so, unless
-     * another form opened meanwhile.
+     * The sheet of the form is gone from the screen, after Back, a swipe
+     * down or a tap outside. While Save writes, the form closes at once,
+     * and that save goes on: if the database refuses it, the form opens
+     * again with what was typed and says so, unless another form opened
+     * meanwhile. Otherwise it is [requestClose], also if the database
+     * refused the save in this very moment.
      */
     fun dismissSheet() {
-        val open = form.value ?: return
-        if (open.saving) form.compareAndSet(open, null) else close(open)
+        while (true) {
+            val open = form.value ?: return
+            if (!open.saving) {
+                requestClose()
+                return
+            }
+            // The save can end between the look and the close: then the form is looked at again.
+            if (form.compareAndSet(open, null)) return
+        }
     }
 
     /** **Remove** on the photo [id]: a stored one is removed when Save writes; a new one goes at once. Once only. */
@@ -647,8 +674,7 @@ class MealFormViewModel(
     /** The camera could not start: no camera app takes the photo. The capture file goes. */
     fun noCameraApp() {
         camera.end()
-        flags.update { it.copy(cameraOpen = false) }
-        lasting.launch(work) { repository.store.removeCapture() }
+        dropCapture()
         snackbars.tell(MealsMessage.NotAdded(PhotoProblem.NoCameraApp))
     }
 
@@ -661,13 +687,32 @@ class MealFormViewModel(
         // The provider opens the capture file no more, also for a camera app that writes after it returned.
         camera.end()
         val wasOpen = flags.value.cameraOpen
-        flags.update { it.copy(cameraOpen = false) }
         val opening = addingFor
         if (!tookPhoto || !wasOpen || !isOpenFor(opening)) {
-            lasting.launch(work) { repository.store.removeCapture() }
+            dropCapture()
             return
         }
+        flags.update { it.copy(cameraOpen = false) }
         enqueue(listOf(CapturedPhoto(repository.store.capture)), opening)
+    }
+
+    /**
+     * The camera gave no photo that is used: its capture file goes. Until
+     * it is gone no photo is added: the next photo of the camera has the
+     * same file, and a late removal would take that photo away.
+     */
+    private fun dropCapture() {
+        synchronized(lock) {
+            dropping++
+            flags.update { it.copy(cameraOpen = false, draining = true) }
+        }
+        lasting.launch(work) {
+            try {
+                repository.store.removeCapture()
+            } finally {
+                dropEnded()
+            }
+        }
     }
 
     /** A tap on the photo [id]: the photo view shows it. */
@@ -703,6 +748,9 @@ class MealFormViewModel(
      * document" comes before the form has read its photos again, and its
      * view is gone. A photo that is not found then, such as a new photo,
      * which a stop does not keep, saves nothing, and the snackbar says so.
+     * So does a copy pressed while one of an earlier screen is still being
+     * written. After a copy that met damage the form reads the states of
+     * its photos again: **Save a copy** goes.
      */
     fun saveCopyOf(photoId: String, target: CopyTarget) {
         var started = false
@@ -717,7 +765,8 @@ class MealFormViewModel(
             try {
                 val photo = shown ?: mealId?.let { storedPhoto(it, photoId) }
                 val result = if (photo == null) refusedCopy(target) else reader.saveCopy(photo.first, photo.second, target)
-                if (result != CopyResult.BUSY) snackbars.tell(MealsMessage.Copy(result))
+                snackbars.tell(MealsMessage.Copy(if (result == CopyResult.BUSY) refusedCopy(target) else result))
+                if (result == CopyResult.DAMAGED || result == CopyResult.DAMAGED_PART_LEFT) checkPhotosAgain()
             } finally {
                 flags.update { it.copy(copying = false) }
             }
@@ -755,9 +804,9 @@ class MealFormViewModel(
     private fun open(next: MealForm, since: Int) {
         synchronized(lock) {
             if (form.value != null || opened.value != since) return
-            form.value = next
-            flags.value = Flags(draining = running || dropping > 0)
-            opened.update { it + 1 }
+            form.value = next.copy(opening = since + 1)
+            flags.update { Flags(draining = running || dropping > 0, copying = it.copying) }
+            opened.value = since + 1
         }
     }
 
@@ -771,7 +820,8 @@ class MealFormViewModel(
      * Drops the new photos of [open], which closed, and the photos that
      * wait. A photo being made goes on, and is dropped when it is made:
      * until then no photo can be added. The capture file goes, also while
-     * a photo is being made from it (spec, "Taking a photo", point 7).
+     * a photo is being made from it (spec, "Taking a photo", point 7). A
+     * copy being written goes on, and still counts: one copy at a time.
      */
     private fun dropAll(open: MealForm) {
         val cameraOpen = flags.value.cameraOpen
@@ -780,7 +830,7 @@ class MealFormViewModel(
         val (waiting, makingFromCamera) = synchronized(lock) {
             // Under the lock, so the end of the adds or of another drop never comes between the counts and the flags.
             dropping++
-            flags.value = Flags(draining = true)
+            flags.update { Flags(draining = true, copying = it.copying) }
             (queue.toList() to (current?.source?.fromCamera == true)).also { queue.clear() }
         }
         lasting.launch(work) {
@@ -788,13 +838,16 @@ class MealFormViewModel(
                 if (cameraOpen || makingFromCamera || waiting.any { it.source.fromCamera }) repository.store.removeCapture()
                 repository.dropNewPhotos(open.newPhotos)
             } finally {
-                synchronized(lock) {
-                    dropping--
-                    if (!running && dropping == 0) flags.update { it.copy(draining = false) }
-                }
+                dropEnded()
             }
             afterClose()
         }
+    }
+
+    /** One of the [dropping] ended. After the last, and once no photo is being made, photos can be added again. */
+    private fun dropEnded() = synchronized(lock) {
+        dropping--
+        if (!running && dropping == 0) flags.update { it.copy(draining = false) }
     }
 
     /** True while a photo is being made, or the camera or a picker is open. */
@@ -859,7 +912,7 @@ class MealFormViewModel(
     private fun isFor(waiting: Waiting): Boolean = isOpenFor(waiting.opening)
 
     /** True while the form of [opening] is open. */
-    private fun isOpenFor(opening: Int): Boolean = form.value != null && opened.value == opening
+    private fun isOpenFor(opening: Int): Boolean = form.value?.opening == opening
 
     /** Makes the photo of [waiting], if its form is still open and the meal has room, and gives it to the form. */
     private suspend fun addOne(waiting: Waiting) {
@@ -884,7 +937,7 @@ class MealFormViewModel(
     private suspend fun keepOrDrop(photo: NewPhoto, waiting: Waiting) {
         var kept = false
         form.update { open ->
-            kept = open != null && !open.saving && opened.value == waiting.opening
+            kept = open != null && !open.saving && open.opening == waiting.opening
             if (kept) checkNotNull(open).copy(newPhotos = open.newPhotos + photo, photosLost = false) else open
         }
         if (!kept) {
@@ -919,7 +972,8 @@ class MealFormViewModel(
 
     /**
      * Keeps [open] in [saved], with whether it held a new photo, a photo
-     * being made or an open camera, which a stop loses. A closed form keeps
+     * being made or an open camera, which a stop loses, and while Save
+     * writes with the `id` of a record that it makes. A closed form keeps
      * nothing there: what was typed leaves Android's saved state with it.
      */
     private fun keep(open: MealForm?, flag: Flags) {
@@ -943,6 +997,7 @@ class MealFormViewModel(
         saved[LOST] = open.photosLost || open.newPhotos.isNotEmpty() || flag.making || flag.cameraOpen
         // The picker's answer still comes after a stop (docs/architecture/security-screens.md, "Pickers and the share sheet").
         saved[CHOOSING] = flag.choosing
+        saved[MAKES] = open.makes
     }
 
     /**
@@ -962,38 +1017,58 @@ class MealFormViewModel(
         return text.take(if (text[most - 1].isHighSurrogate()) most - 1 else most)
     }
 
-    /**
-     * Opens the form that [saved] kept, if Android brought this ViewModel
-     * back after it stopped Meals. A picker that was open then stays open
-     * until its answer comes, and gives that answer to this form.
-     */
-    private fun restore() {
-        if (saved.get<Boolean>(OPEN) != true) return
-        val kind = saved.get<Int>(KIND)?.let(MealKind::ofCode) ?: return
-        val startKind = saved.get<Int>(START_KIND)?.let(MealKind::ofCode) ?: return
-        val day = saved.get<Long>(DAY)?.let(::dayOf) ?: return
-        val startDay = saved.get<Long>(START_DAY)?.let(::dayOf) ?: return
-        val minute = saved.get<Int>(MINUTE)?.takeIf { it in MealLimits.MINUTES } ?: return
-        val startMinute = saved.get<Int>(START_MINUTE)?.takeIf { it in MealLimits.MINUTES } ?: return
-        open(
-            next = MealForm(
-                mealId = saved.get<String>(MEAL_ID),
-                kind = kind,
-                name = saved.get<String>(NAME).orEmpty(),
-                day = day,
-                minuteOfDay = minute,
-                note = saved.get<String>(NOTE).orEmpty(),
-                start = MealFormValues(
-                    startKind,
-                    saved.get<String>(START_NAME).orEmpty(),
-                    DayTime(startDay, startMinute),
-                    saved.get<String>(START_NOTE).orEmpty(),
-                ),
-                removed = saved.get<ArrayList<String>>(REMOVED).orEmpty().toSet(),
-                photosLost = saved.get<Boolean>(LOST) == true,
+    /** The form that [saved] kept, if Android brought this ViewModel back after it stopped Meals, or null. */
+    private fun keptForm(): MealForm? {
+        if (saved.get<Boolean>(OPEN) != true) return null
+        val kind = saved.get<Int>(KIND)?.let(MealKind::ofCode) ?: return null
+        val startKind = saved.get<Int>(START_KIND)?.let(MealKind::ofCode) ?: return null
+        val day = saved.get<Long>(DAY)?.let(::dayOf) ?: return null
+        val startDay = saved.get<Long>(START_DAY)?.let(::dayOf) ?: return null
+        val minute = saved.get<Int>(MINUTE)?.takeIf { it in MealLimits.MINUTES } ?: return null
+        val startMinute = saved.get<Int>(START_MINUTE)?.takeIf { it in MealLimits.MINUTES } ?: return null
+        return MealForm(
+            mealId = saved.get<String>(MEAL_ID),
+            kind = kind,
+            name = saved.get<String>(NAME).orEmpty(),
+            day = day,
+            minuteOfDay = minute,
+            note = saved.get<String>(NOTE).orEmpty(),
+            start = MealFormValues(
+                startKind,
+                saved.get<String>(START_NAME).orEmpty(),
+                DayTime(startDay, startMinute),
+                saved.get<String>(START_NOTE).orEmpty(),
             ),
-            since = opened.value,
+            removed = saved.get<ArrayList<String>>(REMOVED).orEmpty().toSet(),
+            photosLost = saved.get<Boolean>(LOST) == true,
         )
+    }
+
+    /**
+     * True if the Save that was writing when Android stopped Meals, or took
+     * its screen away, was written: the record [made] is stored. A database
+     * that cannot be read is asked again every [TRY_AGAIN_MILLIS].
+     */
+    private suspend fun wasWritten(made: String): Boolean = withContext(work) {
+        var written: Boolean? = null
+        while (written == null) {
+            written = try {
+                repository.isStored(made)
+            } catch (_: SQLException) {
+                delay(TRY_AGAIN_MILLIS)
+                null
+            }
+        }
+        written
+    }
+
+    /**
+     * Opens [kept], the form that [saved] kept, as the first form of this
+     * ViewModel. A picker that was open when Meals stopped stays open until
+     * its answer comes, and gives that answer to this form.
+     */
+    private fun restore(kept: MealForm) {
+        open(kept, since = 0)
         // The picker was open when Meals stopped: it stays open until its answer comes, and that answer is for the form
         // that came back, also after another stop.
         if (saved.get<Boolean>(CHOOSING) == true) {
@@ -1020,10 +1095,11 @@ class MealFormViewModel(
         const val REMOVED = "meal_form_removed"
         const val LOST = "meal_form_photos_lost"
         const val CHOOSING = "meal_form_choosing"
+        const val MAKES = "meal_form_makes"
 
         /** Every key of an open form, which [keep] removes when the form closes. */
         val FORM_KEYS = listOf(
-            MEAL_ID, KIND, NAME, DAY, MINUTE, NOTE, START_KIND, START_NAME, START_DAY, START_MINUTE, START_NOTE, REMOVED, LOST, CHOOSING,
+            MEAL_ID, KIND, NAME, DAY, MINUTE, NOTE, START_KIND, START_NAME, START_DAY, START_MINUTE, START_NOTE, REMOVED, LOST, CHOOSING, MAKES,
         )
 
         /** The day [epochDay], or null outside the days Meals keeps. */

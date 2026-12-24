@@ -276,6 +276,26 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun aCaptureFileThatCannotBeRemovedStopsTheBackup() {
+        giveKeys()
+        phone.meal("Lunch")
+        // A folder that holds something stands in for a capture file that cannot be deleted.
+        val inTheWay = File(phone.store.capture, "kept")
+        assertTrue(phone.store.capture.mkdirs() && inTheWay.createNewFile())
+        TestDocuments.onOpen = { error("no document is opened") }
+
+        write(document)
+
+        assertEquals(BackupStep.NotWiped, state.step)
+        model.close()
+        assertTrue(inTheWay.delete())
+        TestDocuments.onOpen = {}
+        write(document)
+        assertEquals(BackupStep.Written(meals = 1, photos = 0, leftOut = 0), state.step)
+        assertFalse(phone.store.capture.exists())
+    }
+
+    @Test
     fun aDeletedMealWhoseUndoIsStillOpenStopsTheBackup() {
         giveKeys()
         val lunch = phone.meal("Lunch", note = "An egg")
@@ -300,6 +320,27 @@ class BackupViewModelTest {
 
         assertEquals(BackupStep.PhotosStillMoving, state.step)
         assertTrue(crypto.setup.fileKeyMoveIsPending())
+    }
+
+    @Test
+    fun aPhotoWhoseKeyWasGivenUpStopsTheBackupUntilItIsRemoved() {
+        val lunch = phone.meal("Lunch", jpeg())
+        val photo = phone.photosOf(lunch).single()
+        // The key of the photos is damaged before there is a recovery key: the user gives it up, and adds a photo after that.
+        cutShort(keyFile("file-key"))
+        crypto.appLock.lock()
+        crypto.setup.giveUpDamagedFileKeys()
+        phone.meal("Soup", jpeg())
+        giveKeys()
+
+        write(document)
+
+        assertEquals("the dialog names photos that can no longer be opened", BackupStep.PhotosStillMoving, state.step)
+        assertEquals("and the photo says so", PhotoState.NO_LONGER_OPENS, phone.stateOf(photo))
+        model.close()
+        runBlocking { phone.repository.saveMeal(lunch, MealChanges(removedPhotoIds = setOf(photo.record.id)), phone.services.snackbars) }
+        write(document)
+        assertEquals(BackupStep.Written(meals = 2, photos = 1, leftOut = 0), state.step)
     }
 
     @Test

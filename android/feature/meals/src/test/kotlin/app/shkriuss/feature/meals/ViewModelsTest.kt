@@ -8,16 +8,21 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.PhotoTotals
 import java.io.File
+import java.io.OutputStream
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import org.junit.After
@@ -73,7 +79,7 @@ class ViewModelsTest {
     private val closes = AtomicInteger()
     private val snackbars by lazy { MealsSnackbars(repository, {}, scope, work) }
     private val adds by lazy { PhotoAdds(repository, crypto.files, canStart, Mutex(), Dispatchers.IO) }
-    private val reader by lazy { PhotoReader(repository, crypto.files, { false }, Dispatchers.IO) }
+    private val reader by lazy { PhotoReader(repository, crypto.files, { false }, canStart, Dispatchers.IO) }
 
     @After
     fun close() {
@@ -128,6 +134,34 @@ class ViewModelsTest {
         }
         return value
     }
+
+    /** Runs the main thread's work, then checks for a second that [condition] stays true, as [stays] does. */
+    private fun staysOnMain(condition: () -> Boolean) = stays {
+        shadowOf(Looper.getMainLooper()).idle()
+        condition()
+    }
+
+    /**
+     * A form as on a phone: its own work runs on the main thread, and its
+     * saves, its adds and its drops run in [lasting], a thread of their own
+     * that the test can hold.
+     */
+    private fun formOnMain(lasting: Gate) =
+        MealFormViewModel(
+            repository,
+            adds,
+            reader,
+            snackbars,
+            today,
+            SavedStateHandle(),
+            CoroutineScope(SupervisorJob(scope.coroutineContext.job) + lasting),
+            EmptyCoroutineContext,
+            canStart,
+            camera,
+        )
+
+    /** What Android keeps of [saved] if Meals leaves the screen in this moment, for the form that comes back after a stop. */
+    private fun keptNow(saved: SavedStateHandle) = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })
 
     private fun dayModel(day: LocalDate? = null) = DayViewModel(repository, today, day, work)
 
@@ -623,6 +657,30 @@ class ViewModelsTest {
         model.state.await { it.canAddPhotos }
     }
 
+    /** The camera's file is one: a removal that comes late would take the file of the next photo away. */
+    @Test
+    fun afterAPhotoNotTakenTheNextWaitsUntilTheCaptureFileIsGone() {
+        val lasting = Gate()
+        val model = formOnMain(lasting)
+        model.openNew(null)
+        val withoutAPhoto = listOf<() -> Unit>({ model.cameraReturned(tookPhoto = false) }, { model.noCameraApp() })
+        for (end in withoutAPhoto) {
+            model.state.awaitOnMain { it.canAddPhotos }
+            assertTrue(model.takePhoto())
+            lasting.close()
+
+            end()
+
+            assertFalse("The removal has not run yet", model.takePhoto())
+            assertTrue(repository.store.capture.exists())
+            lasting.open()
+            model.state.awaitOnMain { it.canAddPhotos }
+            assertFalse(repository.store.capture.exists())
+        }
+        assertTrue(model.takePhoto())
+        staysOnMain { repository.store.capture.exists() }
+    }
+
     @Test
     fun thePickerMayGiveAsManyPhotosAsTheMealHasPlacesAndTheRestAreNotAdded() {
         val model = openNew()
@@ -667,6 +725,26 @@ class ViewModelsTest {
         model.state.await { it.form == null }
         assertEquals(emptyList<Photo>(), runBlocking { repository.shownPhotosOf(id) })
         assertFalse(repository.store.has(stored.id))
+    }
+
+    /** The move of the file keys, in a turn between the Save and its wipe, would give the photo a new change number: then nothing wipes it. */
+    @Test
+    fun aSaveThatRemovesAPhotoTakesATurnSoNothingComesBetweenItAndTheWipe() {
+        val stored = phone.newPhoto()
+        val id = phone.meal("Soup", photos = listOf(stored))
+        val row = { checkNotNull(runBlocking { phone.database.photos().find(stored.id) }) }
+        val model = openEdit(id)
+        model.state.await { it.photos.size == 1 }
+        model.removePhoto(stored.id)
+        val turn = CompletableDeferred<Unit>()
+        scope.launch { snackbars.inTurn { turn.await() } }
+
+        model.save()
+
+        stays { row().record.deletedAt == null }
+        turn.complete(Unit)
+        model.state.await { it.form == null }
+        assertTrue(MealRules.isWiped(row()))
     }
 
     @Test
@@ -862,6 +940,39 @@ class ViewModelsTest {
         assertTrue(repository.hasNewPhotos())
     }
 
+    /** The swipe began while Save wrote, and the sheet is gone just after the database refused it: what was typed is not dropped in silence. */
+    @Test
+    fun aSheetThatGoesJustAfterItsSaveWasRefusedAsksFirst() {
+        val model = openNew()
+        model.onNameChange("Soup")
+        phone.database.refuseWritesTo("meal")
+        model.save()
+        model.state.await { it.form?.saveFailed == true }
+
+        model.dismissSheet()
+
+        assertEquals("Soup", model.state.await { it.askDiscard }.form?.name)
+        model.keepEditing()
+        phone.database.acceptWritesTo("meal")
+        model.save()
+        model.state.await { it.form == null }
+        assertEquals("Soup", shownMeals().single().name)
+    }
+
+    @Test
+    fun aNewMealWithNothingTypedWhoseSaveWasRefusedAsksBeforeItGoes() {
+        val model = openNew()
+        phone.database.refuseWritesTo("meal")
+        model.save()
+        model.state.await { it.form?.saveFailed == true }
+
+        assertFalse("The meal was to be saved", model.requestClose())
+
+        assertNotNull(model.state.await { it.askDiscard }.form)
+        model.discard()
+        model.state.await { it.form == null }
+    }
+
     @Test
     fun aSaveRefusedAfterTheViewModelWentOpensNoFormAndItsNewPhotosGo() {
         val gate = Gate()
@@ -938,6 +1049,34 @@ class ViewModelsTest {
         model.cancel()
         model.state.awaitOnMain { it.form == null }
         eventually { !repository.hasNewPhotos() }
+    }
+
+    /** Two new meals of one minute with nothing typed hold the same values: the refused Save of the first is not that of the second. */
+    @Test
+    fun theRefusedSaveOfAFormThatClosedLeavesAloneTheNextFormWithTheSameValues() {
+        val lasting = Gate()
+        val model = formOnMain(lasting)
+        // The database refuses the first new meal alone, by its `id`.
+        val first = TestIdSource.idNumber(1)
+        runBlocking {
+            phone.database.useWriterConnection {
+                it.executeSQL("CREATE TRIGGER refuse_first BEFORE INSERT ON meal WHEN NEW.id = '$first' BEGIN SELECT RAISE(ABORT, 'refused'); END")
+            }
+        }
+        lasting.close()
+        repeat(2) { before ->
+            model.openNew(null)
+            model.state.awaitOnMain { it.form?.saving == false && it.opening == before + 1 }
+            model.save()
+            if (before == 0) model.dismissSheet()
+        }
+
+        lasting.open()
+
+        eventually { shownMeals().size == 1 }
+        assertNull("The second meal is saved, so nothing says that it is not", model.state.awaitOnMain { it.form == null }.form)
+        staysOnMain { model.state.value.form == null }
+        assertTrue(shownMeals().single().id != first)
     }
 
     /**
@@ -1024,6 +1163,28 @@ class ViewModelsTest {
         phone.database.acceptReadsOf("meal")
         runBlocking { repository.deleteMeal(soup) }
         model.state.await { it.form == null }
+    }
+
+    /** The form of a Save that writes stays open when its meal is deleted. Once the database refused that Save, it closes too. */
+    @Test
+    fun aMealDeletedWhileItsSaveWaitsClosesTheFormAlsoIfTheSaveIsRefused() {
+        val soup = phone.meal("Soup")
+        val lasting = Gate()
+        val model = formOnMain(lasting)
+        model.openEdit(checkNotNull(findMeal(soup)))
+        model.state.awaitOnMain { it.form != null }
+        phone.database.awaitWatched("meal")
+        model.onNameChange("Broth")
+        lasting.close()
+        model.save()
+
+        runBlocking { checkNotNull(repository.deleteMeal(soup)) }
+
+        staysOnMain { model.state.value.form != null }
+        // The Save cannot even read its meal.
+        phone.database.refuseReadsOf("meal")
+        lasting.open()
+        model.state.awaitOnMain { it.form == null }
     }
 
     /** Two reads of the same photos could differ: one fails, the other works, and a photo waits for its state with no word of why. */
@@ -1120,6 +1281,110 @@ class ViewModelsTest {
         assertEquals(emptyList<NewPhoto>(), back.newPhotos)
         assertTrue(back.photosLost)
         assertNull(form(SavedStateHandle()).state.value.form)
+    }
+
+    /** Meals leaves the screen while Save writes, the write ends, and Android stops Meals: saving the form that comes back would add the meal twice. */
+    @Test
+    fun aMealWrittenJustBeforeAStopDoesNotComeBackAsANewMeal() {
+        val gate = Gate()
+        val saved = SavedStateHandle()
+        val model = form(saved, work = gate)
+        model.openNew(null)
+        model.state.await { it.form != null }
+        model.onNameChange("Soup")
+        shadowOf(Looper.getMainLooper()).idle()
+        gate.close()
+        model.save()
+        val kept = keptNow(saved)
+        gate.open()
+        eventually { shownMeals().size == 1 }
+
+        val back = form(kept)
+
+        staysOnMain { back.state.value.form == null }
+        assertEquals("Nothing of it is kept for another stop", setOf("meal_form_open"), kept.keys())
+    }
+
+    @Test
+    fun aNewPhotoWrittenJustBeforeAStopIsNotSaidToBeLost() {
+        val soup = phone.meal("Soup")
+        val gate = Gate()
+        val saved = SavedStateHandle()
+        val model = form(saved, work = gate)
+        model.openEdit(checkNotNull(findMeal(soup)))
+        model.state.await { it.form != null }
+        pick(model, TestSource())
+        shadowOf(Looper.getMainLooper()).idle()
+        gate.close()
+        model.save()
+        val kept = keptNow(saved)
+        gate.open()
+        eventually { runBlocking { repository.shownPhotosOf(soup) }.size == 1 }
+
+        val back = form(kept)
+
+        staysOnMain { back.state.value.form == null }
+    }
+
+    @Test
+    fun aMealThatAStopKeptFromBeingWrittenComesBackAsItWasTyped() {
+        val gate = Gate()
+        val saved = SavedStateHandle()
+        val model = form(saved, work = gate)
+        model.openNew(null)
+        model.state.await { it.form != null }
+        model.onNameChange("Soup")
+        shadowOf(Looper.getMainLooper()).idle()
+        gate.close()
+        model.save()
+        val kept = keptNow(saved)
+        // The next run of Meals: it knows nothing of the Save that never ran. Its first read of the database fails.
+        val later = MealsRepository(phone.database, phone.clock, phone.ids, phone.store, checkpoint = { true })
+        phone.database.refuseReadsOf("meal")
+        val back = MealFormViewModel(later, adds, reader, snackbars, today, kept, scope, work, canStart, camera)
+        stays(millis = 200) { back.state.value.form == null }
+        assertEquals("Another stop now would lose nothing", "Soup", kept.get<String>("meal_form_name"))
+        phone.database.acceptReadsOf("meal")
+
+        val form = back.state.awaitOnMain { it.form != null }.form!!
+
+        assertEquals("Soup", form.name)
+        assertFalse(form.saving)
+        back.save()
+        back.state.awaitOnMain { it.form == null }
+        assertEquals("Soup", shownMeals().single().name)
+    }
+
+    /** Android can take the screen alone away while Save writes, and make it again in the same run of Meals. */
+    @Test
+    fun aFormMadeAgainWhileItsSaveStillWritesComesBackOnlyIfTheSaveIsRefused() {
+        for (refused in listOf(false, true)) {
+            val gate = Gate()
+            val saved = SavedStateHandle()
+            val store = ViewModelStore()
+            val model = ViewModelProvider(store, viewModelFactory { initializer { form(saved, work = gate) } })[MealFormViewModel::class.java]
+            model.openNew(null)
+            model.state.await { it.form != null }
+            model.onNameChange(if (refused) "Bread" else "Soup")
+            shadowOf(Looper.getMainLooper()).idle()
+            gate.close()
+            model.save()
+            val kept = keptNow(saved)
+            store.clear()
+
+            val back = form(kept)
+
+            staysOnMain { back.state.value.form == null }
+            if (refused) phone.database.refuseWritesTo("meal")
+            gate.open()
+            if (refused) {
+                assertEquals("Bread", back.state.awaitOnMain { it.form != null }.form?.name)
+            } else {
+                eventually { shownMeals().size == 1 }
+                staysOnMain { back.state.value.form == null }
+            }
+        }
+        assertEquals(listOf("Soup"), shownMeals().map { it.name })
     }
 
     @Test
@@ -1281,6 +1546,88 @@ class ViewModelsTest {
 
         model.saveCopyOf("00000000-0000-4000-8000-00000000abcd", TestTarget(startsEmpty = false))
         assertEquals(MealsMessage.Copy(CopyResult.FAILED), snackbars.current.await { it == MealsMessage.Copy(CopyResult.FAILED) })
+    }
+
+    /** A document whose write waits until the test lets it go on. */
+    private class SlowTarget : CopyTarget {
+        private val opened = CountDownLatch(1)
+        private val goOn = CountDownLatch(1)
+
+        /** Waits until the copy opened the document. */
+        fun awaitOpened() = assertTrue(opened.await(10, TimeUnit.SECONDS))
+
+        /** Lets the copy write. */
+        fun goOn() = goOn.countDown()
+
+        override fun open(): OutputStream {
+            opened.countDown()
+            goOn.await(10, TimeUnit.SECONDS)
+            return TestTarget().open()
+        }
+
+        override fun isEmpty(): Boolean = true
+    }
+
+    /** A saved meal with one photo that opens, made as the form makes it. Returns the meal and the photo's `id`. */
+    private fun savedWithAPhoto(): Pair<Meal, String> {
+        val model = openNew()
+        pick(model, TestSource())
+        model.save()
+        model.state.await { it.form == null }
+        val meal = shownMeals().single()
+        return meal to runBlocking { repository.shownPhotosOf(meal.id) }.single().id
+    }
+
+    @Test
+    fun aCopyStillBeingWrittenCountsAlsoAfterItsMealWasDeletedElsewhereAndInTheNextForm() {
+        val (meal, photo) = savedWithAPhoto()
+        val model = openEdit(meal.id)
+        val slow = SlowTarget()
+        model.saveCopyOf(photo, slow)
+        slow.awaitOpened()
+
+        runBlocking { repository.deleteMeal(meal.id) }
+
+        assertTrue(model.state.await { it.form == null }.copying)
+        model.openNew(null)
+        model.state.await { it.form != null && it.opening == 2 }
+        stays(millis = 200) { model.state.value.copying }
+        slow.goOn()
+        model.state.await { !it.copying }
+        assertEquals(MealsMessage.Copy(CopyResult.SAVED), snackbars.current.value)
+    }
+
+    @Test
+    fun aCopyRefusedBecauseAnotherIsStillBeingWrittenSaysSo() {
+        val (meal, photo) = savedWithAPhoto()
+        val slow = SlowTarget()
+        openEdit(meal.id).saveCopyOf(photo, slow)
+        slow.awaitOpened()
+
+        // Android made the screen again meanwhile: its form knows nothing of the copy.
+        openEdit(meal.id).saveCopyOf(photo, TestTarget())
+
+        assertEquals(
+            "The empty document the picker made stays",
+            MealsMessage.Copy(CopyResult.FAILED_PART_LEFT),
+            snackbars.current.await { it is MealsMessage.Copy },
+        )
+        slow.goOn()
+        snackbars.current.await { it == MealsMessage.Copy(CopyResult.SAVED) }
+    }
+
+    @Test
+    fun aCopyThatMeetsDamageMarksThePhotoInItsForm() {
+        val (meal, photo) = savedWithAPhoto()
+        val model = openEdit(meal.id)
+        model.state.await { it.photos.singleOrNull()?.state == PhotoState.READY }
+        val stream = repository.store.stream(photo)
+        stream.writeBytes(stream.readBytes().also { it[it.size - 20] = (it[it.size - 20] + 1).toByte() })
+
+        model.saveCopyOf(photo, TestTarget())
+
+        snackbars.current.await { it == MealsMessage.Copy(CopyResult.DAMAGED_PART_LEFT) }
+        model.state.await { it.photos.single().state == PhotoState.DAMAGED }
     }
 
     @Test

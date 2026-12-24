@@ -10,6 +10,7 @@ import android.provider.OpenableColumns
 import app.shkriuss.core.crypto.BlobAnswer
 import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.FileCrypto
+import app.shkriuss.core.crypto.FileKey
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
@@ -18,15 +19,16 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
-import java.util.Collections
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -116,12 +118,18 @@ enum class CopyResult {
  * segment by segment as it is read, and is whole only when it has ended
  * without an error. Nothing Meals decrypts is written anywhere but into
  * the document the user chose.
+ *
+ * A key is opened only while [fileKeysUsable] is true: while Meals is on
+ * the screen and its gate is open. A read that comes to its turn later,
+ * as an image after the ones before it, waits until then
+ * (docs/security/crypto-design.md, "Keys in memory", point 5).
  */
 class PhotoReader(
     private val repository: MealsRepository,
     private val files: FileCrypto,
     /** True if a keyset file is damaged: then no photo opens until the recovery key repairs it or the files are given up. */
     private val keysetIsDamaged: () -> Boolean,
+    private val fileKeysUsable: Flow<Boolean>,
     private val work: CoroutineContext,
     /** Opens the stream file of a photo for reading. Tests pass one that fails. */
     private val openStream: (File) -> InputStream = ::FileInputStream,
@@ -131,12 +139,7 @@ class PhotoReader(
     /** One image at a time, so that a form full of photos never holds several large ones in memory at once. */
     private val decoding = Mutex()
 
-    /**
-     * The photos whose stream a read found damaged while Meals runs. A
-     * photo's stream changes only when sync or a restore moves in a new
-     * one ([streamMovedIn]): until then it stays damaged.
-     */
-    private val foundDamaged: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+    private val damaged = DamagedStreams()
 
     private val movedIn = MutableStateFlow(0L)
 
@@ -151,7 +154,7 @@ class PhotoReader(
 
     /** Sync or a restore moved in a new stream of the photo [id]: what a read found in the one before no longer counts. */
     fun streamMovedIn(id: String) {
-        foundDamaged -= id
+        damaged.streamMovedIn(id)
         movedIn.update { it + 1 }
     }
 
@@ -165,11 +168,9 @@ class PhotoReader(
         val store = repository.store
         when {
             !store.has(id) -> PhotoState.NOT_ON_PHONE
-            !store.isWhole(id, size) || id in foundDamaged -> PhotoState.DAMAGED
+            !store.isWhole(id, size) || id in damaged -> PhotoState.DAMAGED
             else -> try {
-                val wrapped = repository.wrappedKeyOf(id) ?: return@withContext PhotoState.NOT_ON_PHONE
-                files.unwrap(id, wrapped)
-                PhotoState.READY
+                if (keyOf(id) == null) PhotoState.NOT_ON_PHONE else PhotoState.READY
             } catch (refused: BlobException) {
                 stateOf(refused.answer)
             }
@@ -182,18 +183,36 @@ class PhotoReader(
      * [BlobException] or [IOException] if it cannot be opened. Close it
      * after use.
      */
-    suspend fun open(id: String): InputStream = withContext(work) {
-        val wrapped = repository.wrappedKeyOf(id) ?: throw FileNotFoundException("The photo is deleted")
-        val key = files.unwrap(id, wrapped)
+    suspend fun open(id: String): InputStream = openPhoto(id)
+
+    private suspend fun openPhoto(id: String): OpenPhoto = withContext(work) {
+        val key = keyOf(id) ?: throw FileNotFoundException("The photo is deleted")
+        // Before the file is opened: a stream that moves in from now on is not the one that is read.
+        val stream = damaged.streamOf(id)
         val input = openStream(repository.store.stream(id))
         val decrypting = try {
             key.decryptingStream(id, input)
         } catch (failed: Exception) {
             input.close()
-            if (failed is BlobException && failed.answer == BlobAnswer.DAMAGED_OR_CHANGED) foundDamaged += id
+            // Its key is open, so what is refused is the stream itself: its first bytes are damaged.
+            if (failed is BlobException) damaged.found(id, stream)
             throw failed
         }
-        Noticing(decrypting) { foundDamaged += id }
+        OpenPhoto(decrypting) { damaged.found(id, stream) }
+    }
+
+    /**
+     * The file key of the photo [id], or null if the photo is deleted. It
+     * waits until Meals may use its file keys, and asks again right before
+     * it opens the key.
+     */
+    private suspend fun keyOf(id: String): FileKey? {
+        while (true) {
+            fileKeysUsable.first { it }
+            val wrapped = repository.wrappedKeyOf(id) ?: return null
+            // Meals can leave the screen during the read. When it is back, the key may be sealed anew: it is read again.
+            if (fileKeysUsable.first()) return files.unwrap(id, wrapped)
+        }
     }
 
     /**
@@ -212,9 +231,11 @@ class PhotoReader(
 
     private suspend fun decodeNow(id: String, size: Int, placeWidth: Int, placeHeight: Int, cover: Boolean): Bitmap? {
         val bytes = try {
-            open(id).use { input -> readExactly(input, size) } ?: run {
-                foundDamaged += id
-                return null
+            openPhoto(id).use { photo ->
+                readExactly(photo, size) ?: run {
+                    photo.foundDamage()
+                    return null
+                }
             }
         } catch (_: IOException) {
             return null
@@ -281,16 +302,16 @@ class PhotoReader(
 
     private suspend fun copy(id: String, size: Long, target: CopyTarget, opened: Opened): Outcome {
         val source = try {
-            open(id)
+            openPhoto(id)
         } catch (refused: BlobException) {
-            return if (refused.answer == BlobAnswer.DAMAGED_OR_CHANGED && !keysetIsDamaged()) Outcome.DAMAGED else Outcome.FAILED
+            return if (id in damaged || stateOf(refused.answer) == PhotoState.DAMAGED) Outcome.DAMAGED else Outcome.FAILED
         } catch (_: IOException) {
             return Outcome.FAILED
         } catch (_: SQLException) {
             return Outcome.FAILED
         }
         try {
-            return writeCopy(source, id, size, target, opened)
+            return writeCopy(source, size, target, opened)
         } finally {
             try {
                 source.close()
@@ -300,8 +321,8 @@ class PhotoReader(
         }
     }
 
-    /** Writes [input], the decrypted stream of the photo [id], into [target], and marks [opened] once the document is open. */
-    private fun writeCopy(input: InputStream, id: String, size: Long, target: CopyTarget, opened: Opened): Outcome {
+    /** Writes [photo], of [size] bytes, into [target], and marks [opened] once the document is open. */
+    private fun writeCopy(photo: OpenPhoto, size: Long, target: CopyTarget, opened: Opened): Outcome {
         val output = try {
             target.open()
         } catch (_: Exception) {
@@ -314,9 +335,9 @@ class PhotoReader(
             val buffer = ByteArray(BUFFER)
             while (true) {
                 val read = try {
-                    input.read(buffer)
-                } catch (damaged: BlobException) {
-                    return if (damaged.answer == BlobAnswer.DAMAGED_OR_CHANGED) Outcome.DAMAGED else Outcome.FAILED
+                    photo.read(buffer)
+                } catch (_: BlobException) {
+                    return Outcome.DAMAGED
                 } catch (_: IOException) {
                     return Outcome.FAILED
                 }
@@ -329,7 +350,7 @@ class PhotoReader(
             if (written == size) {
                 Outcome.SAVED
             } else {
-                foundDamaged += id
+                photo.foundDamage()
                 Outcome.DAMAGED
             }
         } catch (_: IOException) {
@@ -356,8 +377,44 @@ class PhotoReader(
         BlobAnswer.NOT_ONE_OF_OURS, BlobAnswer.MADE_BY_A_NEWER_VERSION, BlobAnswer.WRONG_KIND -> PhotoState.DAMAGED
     }
 
-    /** A decrypted stream that tells [onDamage] when a read meets a damaged segment. */
-    private class Noticing(input: InputStream, private val onDamage: () -> Unit) : FilterInputStream(input) {
+    /**
+     * The photos whose stream a read found damaged while Meals runs. A
+     * photo's stream changes only when sync or a restore moves in a new
+     * one: until then it stays damaged. A read that began before that move
+     * read the stream of before, and says nothing of the new one.
+     */
+    private class DamagedStreams {
+        private val photoIds = HashSet<String>()
+
+        /** How many streams of a photo moved in while Meals runs. A photo that is not here had none. */
+        private val movedIn = HashMap<String, Int>()
+
+        /** Which stream of the photo [id] is on the phone now: a read asks before it opens the file. */
+        @Synchronized
+        fun streamOf(id: String): Int = movedIn[id] ?: 0
+
+        /** A read found [stream] of the photo [id] damaged. */
+        @Synchronized
+        fun found(id: String, stream: Int) {
+            if (streamOf(id) == stream) photoIds += id
+        }
+
+        /** Another stream of the photo [id] moved in. */
+        @Synchronized
+        fun streamMovedIn(id: String) {
+            photoIds -= id
+            movedIn[id] = streamOf(id) + 1
+        }
+
+        @Synchronized
+        operator fun contains(id: String): Boolean = id in photoIds
+    }
+
+    /** The decrypted stream of a photo. It tells [onDamage] when a read meets a damaged segment. */
+    private class OpenPhoto(input: InputStream, private val onDamage: () -> Unit) : FilterInputStream(input) {
+        /** Whoever read this stream found that it does not hold the photo. */
+        fun foundDamage() = onDamage()
+
         override fun read(): Int = noticing { super.read() }
 
         override fun read(buffer: ByteArray, offset: Int, length: Int): Int = noticing { super.read(buffer, offset, length) }
@@ -368,7 +425,7 @@ class PhotoReader(
             try {
                 return read()
             } catch (damaged: BlobException) {
-                if (damaged.answer == BlobAnswer.DAMAGED_OR_CHANGED) onDamage()
+                onDamage()
                 throw damaged
             }
         }

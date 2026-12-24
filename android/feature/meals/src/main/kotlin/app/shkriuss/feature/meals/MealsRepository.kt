@@ -87,6 +87,8 @@ data class NewMeal(
     val note: String,
     /** Its photos, in the order they were made. */
     val photos: List<NewPhoto> = emptyList(),
+    /** Its `id`, if [MealsRepository.reserveMealId] handed one out for it. Null: it gets a new one. */
+    val id: String? = null,
 )
 
 /**
@@ -311,29 +313,51 @@ class MealsRepository(
     }
 
     /**
+     * The `id` of a new meal that [addMeal] writes next, reserved until that
+     * write has ended. Its form keeps it, so that a form that comes back
+     * after a stop can ask [isStored] whether the meal was written.
+     */
+    fun reserveMealId(): String = mealWriter.reserveId()
+
+    /**
+     * True if the meal or the photo [id] is stored, deleted or not. While a
+     * write that may store it still goes on, its `id` is reserved: then
+     * this waits for the end of that write.
+     */
+    internal suspend fun isStored(id: String): Boolean {
+        while (id in mealWriter.reservedIds() || id in photoWriter.reservedIds()) wait(WRITE_LOOK_MILLIS)
+        return meals.find(id) != null || photos.find(id) != null
+    }
+
+    /**
      * Writes the new meal [new] and the records of its photos, in one
      * transaction: the meal first, then its photos with its very time, in
      * the order they were made (spec, "The meal form", rule 4). Returns the
-     * new meal's `id`.
+     * new meal's `id`: [NewMeal.id] if it has one, whose reservation ends
+     * here, also when the database refuses the write.
      */
     suspend fun addMeal(new: NewMeal): String = withContext(NonCancellable) {
-        val id = database.withWriteTransaction {
-            val meal = mealWriter.create { fields, number ->
-                stored(
-                    MealEntity(
-                        fields,
-                        number,
-                        kind = new.kind.code,
-                        name = new.name,
-                        day = MealDays.of(new.dayTime.day),
-                        minuteOfDay = new.dayTime.minuteOfDay,
-                        note = new.note,
-                        photoChanges = if (new.photos.isEmpty()) 0 else 1,
-                    ),
-                )
+        val id = new.id ?: reserveMealId()
+        try {
+            database.withWriteTransaction {
+                val meal = mealWriter.create(id) { fields, number ->
+                    stored(
+                        MealEntity(
+                            fields,
+                            number,
+                            kind = new.kind.code,
+                            name = new.name,
+                            day = MealDays.of(new.dayTime.day),
+                            minuteOfDay = new.dayTime.minuteOfDay,
+                            note = new.note,
+                            photoChanges = if (new.photos.isEmpty()) 0 else 1,
+                        ),
+                    )
+                }
+                writeNewPhotos(meal, new.photos)
             }
-            writeNewPhotos(meal, new.photos)
-            meal.record.id
+        } finally {
+            mealWriter.release(id)
         }
         new.photos.forEach(::forget)
         changed()
@@ -350,8 +374,32 @@ class MealsRepository(
      * the removed photos are wiped and their streams removed; if that
      * fails, the next start does it. Nothing is written if the meal is
      * deleted or nothing changed.
+     *
+     * The Save and that wipe are one turn of [turns], as the sweep is: the
+     * move of the file keys, which gives a photo a new change number, never
+     * comes between them and keeps a removed photo from its wipe.
      */
-    suspend fun saveMeal(id: String, changes: MealChanges): Saved = withContext(NonCancellable) {
+    suspend fun saveMeal(id: String, changes: MealChanges, turns: UndoTurns): Saved = withContext(NonCancellable) {
+        var wiped: List<String>? = null
+        val saved = turns.inTurn {
+            val (answer, removed) = writeSave(id, changes)
+            if (answer == Saved.WRITTEN) {
+                changes.newPhotos.forEach(::forget)
+                changed()
+                if (removed.isNotEmpty()) wiped = wipeRemoved(removed)
+            }
+            answer
+        }
+        wiped?.let { photoIds ->
+            if (photoIds.isNotEmpty()) changed()
+            removeStreamsOfDeleted(photoIds)
+            checkpointOrRetry()
+        }
+        saved
+    }
+
+    /** The transaction of [saveMeal]. Returns what it did, and the photos it marked deleted. */
+    private suspend fun writeSave(id: String, changes: MealChanges): Pair<Saved, List<UndoStep>> {
         var removed: List<UndoStep> = emptyList()
         val saved = database.withWriteTransaction<Saved> {
             val current = meals.find(id)
@@ -378,12 +426,7 @@ class MealsRepository(
             writeNewPhotos(meal, changes.newPhotos)
             Saved.WRITTEN
         }
-        if (saved == Saved.WRITTEN) {
-            changes.newPhotos.forEach(::forget)
-            changed()
-            if (removed.isNotEmpty()) wipeRemoved(removed)
-        }
-        saved
+        return saved to removed
     }
 
     /** Makes the records of [new], with the time of [meal] and their positions in the order they were made. Inside the caller's transaction. */
@@ -397,24 +440,19 @@ class MealsRepository(
 
     /**
      * Wipes the photos that a Save removed, each only while it still has
-     * the change number the Save gave it, in one transaction; then removes
-     * their streams and checkpoints (spec, "Deleting and the wipe", point
-     * 3). What fails is tried again at the next start.
+     * the change number the Save gave it, in one transaction (spec,
+     * "Deleting and the wipe", point 3). Returns the `id`s of those it
+     * wiped, or null if the database refused: the next start wipes them
+     * (spec, "A write fails").
      */
-    private suspend fun wipeRemoved(removed: List<UndoStep>) {
-        val wiped = try {
-            database.withWriteTransaction<List<String>> {
-                removed.mapNotNull { step ->
-                    if (photos.find(step.id)?.changeNumber != step.changeNumber) null else photoWriter.wipe(step.id, MealRules::wiped)?.record?.id
-                }
+    private suspend fun wipeRemoved(removed: List<UndoStep>): List<String>? = try {
+        database.withWriteTransaction<List<String>> {
+            removed.mapNotNull { step ->
+                if (photos.find(step.id)?.changeNumber != step.changeNumber) null else photoWriter.wipe(step.id, MealRules::wiped)?.record?.id
             }
-        } catch (_: SQLException) {
-            // The next start wipes them (spec, "A write fails").
-            return
         }
-        if (wiped.isNotEmpty()) changed()
-        removeStreamsOfDeleted(wiped)
-        checkpointOrRetry()
+    } catch (_: SQLException) {
+        null
     }
 
     /**
@@ -688,7 +726,8 @@ class MealsRepository(
      * again, deleted ones that are not wiped too, without those in
      * [leaveAlone]: the records of an Undo that is still open (spec,
      * "Before the recovery key: the file key move"). Null if [mayGoOn] says
-     * no before a page of keys.
+     * no: it is asked before each page of keys, and right before
+     * [needsNewSeal] looks at each key.
      */
     internal suspend fun photosToSealAgain(
         leaveAlone: Set<String>,
@@ -701,7 +740,11 @@ class MealsRepository(
         do {
             if (!mayGoOn()) return null
             val page = photos.keysAfter(after, MealLimits.PHOTOS_AT_A_TIME)
-            page.forEach { photo -> if (photo.id !in leaveAlone && needsNewSeal(photo.wrappedKey)) found += photo.id }
+            for (photo in page) {
+                if (photo.id in leaveAlone) continue
+                if (!mayGoOn()) return null
+                if (needsNewSeal(photo.wrappedKey)) found += photo.id
+            }
             page.lastOrNull()?.let { after = it.id }
         } while (page.size == MealLimits.PHOTOS_AT_A_TIME)
         return found
@@ -712,14 +755,23 @@ class MealsRepository(
      * its own transaction, with `updatedAt` as it was
      * (`RecordWriter.sealFileKeyAgain`). [needsNewSeal] is asked again
      * inside the transaction, so a key that changed meanwhile is left as it
-     * is.
+     * is. So is [mayGoOn], before any key is looked at: the wait for the
+     * transaction can be long. False if it said no: nothing was written.
      */
-    internal suspend fun sealAgain(id: String, needsNewSeal: (ByteArray) -> Boolean, sealAgain: (String, ByteArray) -> ByteArray) =
-        withContext(NonCancellable) {
+    internal suspend fun sealAgain(
+        id: String,
+        mayGoOn: suspend () -> Boolean,
+        needsNewSeal: (ByteArray) -> Boolean,
+        sealAgain: (String, ByteArray) -> ByteArray,
+    ): Boolean = withContext(NonCancellable) {
+        database.withWriteTransaction<Boolean> {
+            if (!mayGoOn()) return@withWriteTransaction false
             photoWriter.sealFileKeyAgain(id) { row ->
                 if (row.wrappedKey.isEmpty() || !needsNewSeal(row.wrappedKey)) null else row.copy(wrappedKey = sealAgain(id, row.wrappedKey))
             }
+            true
         }
+    }
 
     /** Raises the `photoChanges` of the meal [id], if it is shown, with an `updatedAt` not before [notBefore]. Inside the caller's transaction. */
     private suspend fun raisePhotoChanges(id: String, notBefore: Long = RecordWriter.NO_TIME): MealEntity? =
@@ -728,6 +780,9 @@ class MealsRepository(
     private companion object {
         /** The pauses before each new try of a checkpoint that could not finish. */
         val CHECKPOINT_RETRY_MILLIS = listOf(1_000L, 5_000L, 30_000L)
+
+        /** The pause between two looks for the end of a write ([isStored]). */
+        const val WRITE_LOOK_MILLIS = 50L
     }
 
     /** [row], checked against the limits: the repository never writes a value outside them. */

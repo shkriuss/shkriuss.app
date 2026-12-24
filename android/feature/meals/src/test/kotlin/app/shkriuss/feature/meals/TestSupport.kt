@@ -306,3 +306,6 @@ internal fun stays(millis: Long = 1_000, condition: () -> Boolean) {
 internal object NoUndo : UndoTurns {
     override suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T = action(emptySet())
 }
+
+/** A Save in a test with no snackbar. */
+internal suspend fun MealsRepository.saveMeal(id: String, changes: MealChanges): Saved = saveMeal(id, changes, NoUndo)

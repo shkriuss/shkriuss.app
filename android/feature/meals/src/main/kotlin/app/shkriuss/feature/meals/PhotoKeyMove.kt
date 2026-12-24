@@ -24,9 +24,10 @@ import kotlinx.coroutines.withContext
  *
  * It loads the file keys only while [fileKeysUsable] is true: while
  * Meals is on the screen and its gate is open. Otherwise it does not
- * start, or it stops before the next page of keys or the next photo, and
- * it goes on in [scope] once Meals may use the keys again
- * (docs/security/crypto-design.md, "Keys in memory", point 5).
+ * start, or it stops before the next key, also one that waited for its
+ * turn or for the database, and it goes on in [scope] once Meals may use
+ * the keys again (docs/security/crypto-design.md, "Keys in memory", point
+ * 5).
  *
  * For each photo whose wrapped key is not sealed by the current key,
  * deleted ones that are not wiped too, it seals the key again, one record
@@ -116,7 +117,8 @@ class PhotoKeyMove(
             if (!mayLoadKeys()) return false
             try {
                 // Asked again for each record, in the turn of the Undo: an Undo made meanwhile keeps its change numbers.
-                undoTurns.inTurn { openUndo -> if (id !in openUndo) repository.sealAgain(id, needsNewSeal, files::sealAgain) }
+                val mayGoOn = undoTurns.inTurn { openUndo -> id in openUndo || repository.sealAgain(id, ::mayLoadKeys, needsNewSeal, files::sealAgain) }
+                if (!mayGoOn) return false
             } catch (_: BlobException) {
                 // Damaged, or sealed by a key that is gone: the move stays pending.
                 allSealed = false

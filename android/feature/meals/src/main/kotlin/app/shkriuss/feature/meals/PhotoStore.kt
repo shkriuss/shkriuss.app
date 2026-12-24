@@ -28,6 +28,12 @@ class PhotoStore(
 ) {
     private val changes = AtomicLong()
 
+    /** Held while the capture file is made or removed. */
+    private val captureLock = Any()
+
+    /** True from [newCapture] to [removeCapture]: this run of Meals waits for the camera, or makes a photo from its file. */
+    private var captureInUse = false
+
     /** Counts the streams written, moved in and removed while Meals runs: what was worked out from the folder is out of date once it moves. */
     val changeCount: Long get() = changes.get()
 
@@ -135,21 +141,24 @@ class PhotoStore(
      * (docs/apps/meals/spec.md, "Taking a photo", point 1). Throws
      * [IOException] if it cannot be made, as on a full phone.
      */
-    fun newCapture(): File {
+    fun newCapture(): File = synchronized(captureLock) {
         if (!cameraFolder.isDirectory && !cameraFolder.mkdirs()) throw IOException("No folder for the camera")
         // Opened to write, which cuts an old capture file to zero or makes a new, empty one.
         FileOutputStream(capture).use { it.fd.sync() }
         flushFolder(cameraFolder)
-        return capture
+        captureInUse = true
+        capture
     }
 
     /**
      * Removes the capture file: it is cut to zero first, so that a file
      * that cannot be deleted holds nothing of the photo
      * (docs/apps/meals/spec.md, "A write fails"). False if it is there and
-     * could not be removed: the next start tries again.
+     * could not be removed: the next start and the next backup try again
+     * ([removeLeftCapture]).
      */
-    fun removeCapture(): Boolean {
+    fun removeCapture(): Boolean = synchronized(captureLock) {
+        captureInUse = false
         val file = capture
         if (!file.exists()) return true
         try {
@@ -157,8 +166,16 @@ class PhotoStore(
         } catch (_: IOException) {
             // The delete may still work.
         }
-        return file.delete()
+        file.delete()
     }
+
+    /**
+     * Removes a capture file that nothing needs any more: one of an earlier
+     * run of Meals, or one that [removeCapture] could not remove. It leaves
+     * alone the file that the camera has now. False if it is there and could
+     * not be removed.
+     */
+    fun removeLeftCapture(): Boolean = synchronized(captureLock) { captureInUse || removeCapture() }
 
     /** Makes a rename in [directory] survive a power loss. */
     private fun flushFolder(directory: File) {
