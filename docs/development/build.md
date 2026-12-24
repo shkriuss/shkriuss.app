@@ -1563,7 +1563,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 17 test classes with 314 tests: the schema,
+- `feature/meals` has 17 test classes with 316 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1597,9 +1597,9 @@ second build must write the same mapping file, or the release stops. See
   saved state, an open form that reads its photos again once a stream
   moved in, a form whose Save was written just before a stop, which does
   not come back, a refused Save that asks before its new meal goes and
-  leaves the next form alone, and a refused Save whose form comes back
-  while **Add a meal** opens one, with the form's work on the main
-  thread and the save
+  leaves the next form alone, a photo for a form that came back, and a
+  refused Save whose form comes back while **Add a meal** opens one,
+  with the form's work on the main thread and the save
   on another (`ViewModelsTest`); how far a zoomed photo can be dragged
   (`PanLimitsTest`); what Meals starts of Android's camera, photo picker
   and "create document" screen, and which answers it takes

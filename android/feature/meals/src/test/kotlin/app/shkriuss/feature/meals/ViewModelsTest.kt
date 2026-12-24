@@ -943,6 +943,26 @@ class ViewModelsTest {
         assertTrue(repository.hasNewPhotos())
     }
 
+    @Test
+    fun aPhotoPickedAfterARefusedSaveOpenedItsFormAgainIsAddedToThatForm() {
+        val gate = Gate()
+        val model = form(work = gate)
+        model.openNew(null)
+        model.state.await { it.form != null }
+        phone.database.refuseWritesTo("meal")
+        // The Save waits for the gate: the sheet goes before its write starts.
+        gate.close()
+        model.save()
+        model.dismissSheet()
+        gate.open()
+        model.state.await { it.form?.saveFailed == true && it.opening == 2 }
+
+        pick(model, TestSource())
+
+        assertTrue(model.state.value.photos.single().isNew)
+        assertTrue(repository.hasNewPhotos())
+    }
+
     /** The swipe began while Save wrote, and the sheet is gone just after the database refused it: what was typed is not dropped in silence. */
     @Test
     fun aSheetThatGoesJustAfterItsSaveWasRefusedAsksFirst() {
@@ -1080,6 +1100,39 @@ class ViewModelsTest {
         assertNull("The second meal is saved, so nothing says that it is not", model.state.awaitOnMain { it.form == null }.form)
         staysOnMain { model.state.value.form == null }
         assertTrue(shownMeals().single().id != first)
+    }
+
+    /** An edit without new photos makes no record: only the number of its form tells its Save from that of the same edit made again. */
+    @Test
+    fun theRefusedSaveOfAnEditThatClosedLeavesAloneTheFormOfTheSameEditMadeAgain() {
+        val soup = checkNotNull(findMeal(phone.meal("Soup")))
+        val lasting = Gate()
+        val model = formOnMain(lasting)
+        lasting.close()
+        repeat(2) { before ->
+            model.openEdit(soup)
+            model.state.awaitOnMain { it.form?.saving == false && it.opening == before + 1 }
+            model.onNameChange("Stew")
+            model.save()
+            if (before == 0) model.dismissSheet()
+        }
+        // The clock moves on after each write, so the database can refuse the first alone, by its time.
+        phone.clock.advanceBy(1_000)
+        phone.clock.stepEachRead = 1
+        runBlocking {
+            phone.database.useWriterConnection {
+                it.executeSQL(
+                    "CREATE TRIGGER refuse_first BEFORE UPDATE ON meal WHEN NEW.updatedAt = ${phone.clock.nowMillis} " +
+                        "BEGIN SELECT RAISE(ABORT, 'refused'); END",
+                )
+            }
+        }
+
+        lasting.open()
+
+        eventually { findMeal(soup.id)?.name == "Stew" }
+        assertNull("The second Save was written, so its form goes", model.state.awaitOnMain { it.form == null }.form)
+        staysOnMain { model.state.value.form == null }
     }
 
     /**
