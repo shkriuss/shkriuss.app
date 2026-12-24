@@ -174,8 +174,9 @@ A bottom sheet at every width, "New item" or "Edit item":
    place**, which opens the place dialog and chooses the new place once
    it is saved, and **Cancel**. A place made there stays, also when the
    form is cancelled.
-3. **Exact spot**: one line, optional, with the hint "Such as Box 3, top
-   shelf". Choosing another place keeps it as it is typed.
+3. **Exact spot**: one line, optional. Under it "Such as Box 3, top
+   shelf"; an error takes the place of these words. Choosing another
+   place keeps the spot as it is typed.
 4. **How many**: a number, with the number keyboard. 1 for a new item.
 5. **Photos**, with **Take a photo** and **Choose photos**, as point 4
    of [Meals' form](../meals/spec.md#the-meal-form): a heading, squares
@@ -437,7 +438,7 @@ places changes with the clock, the date, the time zone or midnight.
 | Change | What follows |
 |---|---|
 | Another time zone, summer time | Nothing: record times are in UTC. The dates of a backup, of sync and of a damaged file show in the new zone. |
-| The clock is set back | `updatedAt` still moves forward for each record. A new item with the name of an older one can stand before it. A photo added then can stand before the item's older photos, and so become its first. |
+| The clock is set back | `updatedAt` still moves forward for each record. A new item with the name of an older one can stand before it. A photo added then still comes after the item's older photos: it takes the item's `updatedAt`, which only moves forward. |
 | The clock is set forward | Nothing shows it. Once the clock is right again, the next edit of a record still moves its `updatedAt` past the last one. |
 | An edit made under a clock far behind | A restore keeps the newest edit by `updatedAt`, so it can lose to an older one, as in every app. Sync does not run while the clock is more than 5 minutes off ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules), point 12). |
 | The clock before 1970 or after 9999 | Record times are held to their limits ([data.md](../../architecture/data.md#record-fields)). |
