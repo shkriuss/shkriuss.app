@@ -2,7 +2,6 @@ package app.shkriuss.catalog
 
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
 import org.junit.Test
@@ -21,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
  * The test starts the real activity, so the images show the window theme
  * and the system bar insets too. The screen is set up before the activity
  * starts, and the Compose rule waits until drawing is done. Pages are
- * opened the way a user opens them, by tapping their button.
+ * opened by a tap on their button, as TalkBack makes it ([tapAsTalkBack]).
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -167,7 +166,7 @@ class CatalogScreenScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     private fun captureWholePage(page: CatalogPage, name: String) {
-        compose.onNode(hasText(compose.activity.getString(page.title))).performScrollTo().performClick()
+        compose.onNode(hasText(compose.activity.getString(page.title))).performScrollTo().tapAsTalkBack()
         compose.captureWholeScreen(name, config)
     }
 

@@ -402,7 +402,7 @@ class TasksScreenshotTest(private val config: ScreenshotConfig) {
     /** A new task while 5,000 are kept: the words above the buttons, and the form stays with what was typed. */
     @Test
     fun theFormWhen5000TasksAreKept() {
-        seed { repeat(TaskLimits.MOST_TASKS) { addTask("Task ${it + 1}") } }
+        seedTheMostTasks()
         start()
         compose.tap(R.string.tasks_add)
         // The form opens once its lists are read, which takes a while with 5,000 tasks on a busy machine.

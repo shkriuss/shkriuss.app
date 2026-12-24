@@ -2,7 +2,6 @@ package app.shkriuss.catalog
 
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
 import org.junit.Test
@@ -26,9 +25,9 @@ class FirstNeedScreenshotTest(private val config: ScreenshotConfig) {
 
     @Test
     fun everyForm() {
-        compose.onNode(hasText(text(CatalogPage.RecoveryKeyFirstNeed.title))).performScrollTo().performClick()
+        compose.onNode(hasText(text(CatalogPage.RecoveryKeyFirstNeed.title))).performScrollTo().tapAsTalkBack()
         FirstNeedSample.entries.forEach { sample ->
-            compose.onNode(hasText(text(sample.title))).performScrollTo().performClick()
+            compose.onNode(hasText(text(sample.title))).performScrollTo().tapAsTalkBack()
             compose.captureWholeScreen("FirstNeed${sample.name}", config)
             compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
             compose.waitForIdle()

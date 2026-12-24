@@ -9,7 +9,6 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import app.shkriuss.core.design.R as DesignR
@@ -94,7 +93,7 @@ class OpenComponentsScreenshotTest(private val config: ScreenshotConfig) {
     }
 
     private fun open(page: CatalogPage) {
-        compose.onNode(hasText(text(page.title))).performScrollTo().performClick()
+        compose.onNode(hasText(text(page.title))).performScrollTo().tapAsTalkBack()
     }
 
     /** Taps the button with these words. Under "Try it" it is the last one on the page. */
@@ -108,7 +107,7 @@ class OpenComponentsScreenshotTest(private val config: ScreenshotConfig) {
      * run, and the screenshots would differ.
      */
     private fun SemanticsNodeInteraction.clickWithoutRipple() {
-        performSemanticsAction(SemanticsActions.OnClick)
+        tapAsTalkBack()
         compose.waitForIdle()
     }
 
