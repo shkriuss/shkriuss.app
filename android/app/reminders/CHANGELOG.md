@@ -20,7 +20,8 @@ year. Its specification is
   the same two buttons, and keeps what is left. Before, Reminders
   started empty without a word, and the latest changes were deleted.
 - If nothing is left of that file either, Reminders now says so too,
-  in place of its screens, with the same two buttons. Before,
+  in place of its screens, with the same two buttons. It can tell this
+  only after it has opened the file once with this version. Before,
   Reminders started empty without a word.
 - **Make a backup** over an older backup file now leaves the older
   file as it is when Reminders cannot read your reminders. Before,
@@ -29,9 +30,9 @@ year. Its specification is
   delete it.
 - When Reminders cannot read its database, Upcoming and Past now say
   "Could not open your reminders." They try again every two seconds, and
-  show their lists as soon as Reminders can. What you typed in the form
-  stays, and a tap on a notification opens Upcoming. Before, Reminders
-  closed.
+  show their lists as soon as Reminders can. If the message stays, close
+  Reminders and open it again. What you typed in the form stays, and a
+  tap on a notification opens Upcoming. Before, Reminders closed.
 - A save that fails, as when the phone's storage is full, now keeps the
   form open with what you typed, and says "Could not save the reminder.
   Try again." Before, Reminders could close.

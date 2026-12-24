@@ -137,7 +137,8 @@ class ViewModelsTest {
         val model = today()
         model.loaded()
         model.openAdd()
-        assertEquals(DrinkSheet(drinkId = null, day = THE_DAY, amountText = "", minuteOfDay = 14 * 60 + 5), model.sheetThat())
+        val empty = DrinkSheet(drinkId = null, day = THE_DAY, unit = WaterUnit.MILLILITRES, amountText = "", minuteOfDay = 14 * 60 + 5)
+        assertEquals(empty, model.sheetThat())
 
         val yesterday = dayOf(THE_DAY.minusDays(1))
         assertFalse(yesterday.loaded().isToday)
@@ -228,6 +229,23 @@ class ViewModelsTest {
         val moved = model.state.await { it.drinks.single().minuteOfDay == 620 }
         assertEquals("the amount stays as stored", 250, moved.drinks.single().amountMl)
         assertTrue(runBlocking { database.intake().find(drink.id)!!.changeNumber } > numberBefore)
+    }
+
+    /** On a wide screen, or through sync or a restore, the unit can change while the sheet is open. */
+    @Test
+    fun anOpenSheetKeepsTheUnitItOpenedWith() {
+        runBlocking { repository.changeSettings { it.copy(unit = WaterUnit.US_FLUID_OUNCES) } }
+        val model = today()
+        model.state.await { it.loaded && it.unit == WaterUnit.US_FLUID_OUNCES }
+        model.openAdd()
+        model.onAmountChange("8")
+
+        runBlocking { repository.changeSettings { it.copy(unit = WaterUnit.MILLILITRES) } }
+        val changed = model.state.await { it.unit == WaterUnit.MILLILITRES }
+
+        assertEquals("the field still says fl oz", WaterUnit.US_FLUID_OUNCES, changed.sheet?.unit)
+        model.save()
+        assertEquals("8 fl oz, not 8 ml", 237, model.state.await { it.drinks.isNotEmpty() }.drinks.single().amountMl)
     }
 
     @Test

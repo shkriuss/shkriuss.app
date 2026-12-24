@@ -443,7 +443,9 @@ class NotesSnackbars(
  * Notes is on the screen and its gate is open. Otherwise it does not
  * start, or it stops before the next page of keys or the next file, and
  * it goes on in [scope] once Notes may use the keys again
- * (docs/security/crypto-design.md, "Keys in memory", point 5).
+ * (docs/security/crypto-design.md, "Keys in memory", point 5). It asks
+ * after each wait, for a turn or for the database, and not before it:
+ * Notes may leave the screen while the move waits.
  *
  * For each file whose wrapped key is not sealed by the current key,
  * deleted ones that are not wiped too, it seals the key again, one record
@@ -452,8 +454,10 @@ class NotesSnackbars(
  * turn of the Undo ([undoTurns]). Only when every
  * such key is sealed again, holding [fileKeys] so that no add runs, and
  * the new seals are flushed to storage, does it call
- * `finishFileKeyMove()`. A key that cannot be sealed again keeps the move
- * pending: Notes never ends it by itself.
+ * `finishFileKeyMove()`. A file whose add began before the recovery key
+ * was there can bring a key of the old keyset after the move has looked:
+ * the same run seals it too. A key that cannot be sealed again keeps the
+ * move pending: Notes never ends it by itself.
  *
  * The rows of a damaged database that is put aside cannot be sealed
  * again. While [mayHaveSetAside] says that there may be one, the old
@@ -524,35 +528,56 @@ class FileKeyMove(
         if (!setup.fileKeyMoveIsPending()) return true
         if (!mayLoadKeys()) return false
         if (!crypto.status().hasDerivedKeys) return false
-        val files = crypto.files
-        val needsNewSeal = { wrapped: ByteArray -> !files.isSealedByCurrentKey(wrapped) }
+        val needsNewSeal = { wrapped: ByteArray -> !crypto.files.isSealedByCurrentKey(wrapped) }
+        do {
+            val toSeal = repository.filesToSealAgain(emptySet(), ::mayLoadKeys, needsNewSeal) ?: return false
+            if (!sealEach(toSeal, needsNewSeal)) return false
+            val left = fileKeys.withLock {
+                // No add runs now: each holds the lock from its key to its record. A key wrapped meanwhile is checked here.
+                val notSealed = repository.filesToSealAgain(emptySet(), ::mayLoadKeys, needsNewSeal) ?: return false
+                if (notSealed.isEmpty()) return finish()
+                notSealed
+            }
+            // The files of an open Undo wait for its end, which runs the move again. A file this turn did not know was
+            // added meanwhile, and nothing else would run the move for it: it gets a turn now.
+        } while (!toSeal.containsAll(left))
+        return false
+    }
+
+    /**
+     * Seals the key of each file of [toSeal] again, but for the files of
+     * an Undo that is open. False if Notes may not load the keys any more,
+     * or if a key could not be sealed again.
+     */
+    private suspend fun sealEach(toSeal: List<String>, needsNewSeal: (ByteArray) -> Boolean): Boolean {
         var allSealed = true
-        val toSeal = repository.filesToSealAgain(emptySet(), ::mayLoadKeys, needsNewSeal) ?: return false
         for (id in toSeal) {
             if (!mayLoadKeys()) return false
             try {
                 // Asked again for each record, in the turn of the Undo: an Undo made meanwhile keeps its change numbers.
-                undoTurns.inTurn { openUndo -> if (id !in openUndo) repository.sealAgain(id, needsNewSeal, files::sealAgain) }
+                val goesOn = undoTurns.inTurn { openUndo ->
+                    id in openUndo || repository.sealAgain(id, ::mayLoadKeys, needsNewSeal, crypto.files::sealAgain)
+                }
+                if (!goesOn) return false
             } catch (_: BlobException) {
                 // Damaged, or sealed by a key that is gone: the move stays pending (spec, point 5).
                 allSealed = false
             }
         }
-        if (!allSealed) return false
-        return fileKeys.withLock {
-            // No add runs now: each holds the lock from its key to its record. A key wrapped meanwhile is checked here.
-            val left = repository.filesToSealAgain(emptySet(), ::mayLoadKeys, needsNewSeal)
-            // The new seals reach the storage before the old keys go: a power loss could otherwise bring the old seals back.
-            if (left == null || left.isNotEmpty() || !repository.flushWrites()) {
-                false
-            } else {
-                // Water finishes the move at once, because it stores no files. Notes finishes it only here, once no
-                // record holds a key that the old keyset sealed: after this call Notes can never open such a key again.
-                setup.finishFileKeyMove(keepOld = mayHaveSetAside())
-                finished = true
-                true
-            }
-        }
+        return allSealed
+    }
+
+    /** Ends the move, holding [fileKeys], once no record holds a key that the old keyset sealed. False if it cannot be done now. */
+    private suspend fun finish(): Boolean {
+        // The new seals reach the storage before the old keys go: a power loss could otherwise bring the old seals back.
+        if (!repository.flushWrites()) return false
+        val keepOld = mayHaveSetAside()
+        if (!mayLoadKeys()) return false
+        // Water finishes the move at once, because it stores no files. Notes finishes it only here: after this call Notes
+        // can never open a key that the old keyset sealed.
+        crypto.setup.finishFileKeyMove(keepOld)
+        finished = true
+        return true
     }
 
     /** True if Notes may load the file keys now. If not, the move waits until it may. */

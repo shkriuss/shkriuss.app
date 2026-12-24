@@ -245,7 +245,8 @@ class NoteViewModel(
      * A version of the note that the database gives: if it is newer than
      * every one this screen read, showed or wrote, and nothing typed waits
      * to be saved, the note shows its title and text. The cursor keeps its
-     * place, or goes to the end of a shorter text. While something typed
+     * place, or goes to the end of a shorter text, and never into the
+     * middle of a character ([NoteText.place]). While something typed
      * waits, the version is kept for the end of the save ([afterSave]).
      */
     internal fun follow(note: Note) {
@@ -259,7 +260,7 @@ class NoteViewModel(
             saw(note.changeNumber)
             val now = shown.value
             if (note.title == NoteText.savedTitle(now.title) && note.body == now.body.text) return
-            val cursor = now.body.start.coerceAtMost(note.body.length)
+            val cursor = NoteText.place(note.body, now.body.start)
             shown.update { it.copy(title = note.title, body = TextEdit(note.body, cursor), problem = null) }
         }
     }
@@ -383,7 +384,8 @@ class NoteViewModel(
             if (closing) return
             shown.update {
                 val text = it.body.text
-                it.copy(body = TextEdit(text, start.coerceIn(0, text.length), end.coerceIn(0, text.length)))
+                // The places come from the text that the field drew, which can hold other characters there.
+                it.copy(body = TextEdit(text, NoteText.place(text, start), NoteText.place(text, end)))
             }
         }
     }

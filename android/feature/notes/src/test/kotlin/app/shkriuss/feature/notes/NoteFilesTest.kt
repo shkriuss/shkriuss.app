@@ -12,6 +12,8 @@ import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
@@ -777,6 +779,27 @@ class NoteFilesTest {
     }
 
     @Test
+    fun aReadThatIsStillOnTheDamagedStreamDoesNotMarkTheOneThatReplacedIt() = runBlocking {
+        val id = phone.note()
+        val pick = TestPick("photo.jpg", bytes = ByteArray(1_500_000) { (it % 251).toByte() })
+        add(id, pick)
+        val file = shown(id).single()
+        val stream = phone.store.stream(file.id)
+        val whole = temporary.newFile().also { stream.copyTo(it, overwrite = true) }
+        stream.writeBytes(stream.readBytes().also { it[1_200_000] = (it[1_200_000] + 1).toByte() })
+        val early = reader.open(file)
+        // Sync or a restore renames the whole stream over the damaged one. The read goes on in the old one.
+        check(whole.renameTo(stream))
+        reader.streamMovedIn(file.id)
+
+        val failure = runCatching { early.use { it.readBytes() } }.exceptionOrNull()
+
+        assertTrue("The read met the damage", failure is app.shkriuss.core.crypto.BlobException)
+        assertEquals(FileState.READY, reader.stateOf(file))
+        assertArrayEquals(pick.bytes, read(file))
+    }
+
+    @Test
     fun theMoveOfTheFileKeysFindsMoreKeysThanAreReadAtATimeAndLeavesAnOpenUndoAlone() = runBlocking {
         val id = phone.note()
         repeat(520) { number ->
@@ -1004,6 +1027,86 @@ class NoteFilesTest {
         canStart.value = true
         eventually { !crypto.setup.fileKeyMoveIsPending() }
         assertEquals(2, leaving.turns)
+    }
+
+    /** The keysets of file keys that are read while Notes is away, from now on. */
+    private fun fileKeysReadWhileAway(): List<String> = CopyOnWriteArrayList<String>().also { read ->
+        keys.keysetReadFails = { name ->
+            if (!canStart.value && name.startsWith("file-key")) read += name
+            false
+        }
+    }
+
+    /** Notes leaves the screen with the app lock off: the file keys are dropped. */
+    private fun leave() {
+        canStart.value = false
+        crypto.appLock.lock()
+    }
+
+    @Test
+    fun aMoveLoadsNoFileKeyWhenNotesLeavesWhileItWaitsForItsTurn() = runBlocking {
+        add(phone.note(), TestPick())
+        crypto.getRecoveryKey()
+        val read = fileKeysReadWhileAway()
+        val busy = object : UndoTurns {
+            override suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T {
+                leave()
+                return action(emptySet())
+            }
+        }
+
+        assertFalse(FileKeyMove(repository, crypto, fileKeys, busy, Dispatchers.IO, canStart, scope, { false }).run())
+
+        assertEquals(emptyList<String>(), read)
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+    }
+
+    @Test
+    fun aMoveLoadsNoFileKeyWhenNotesLeavesWhileTheNewSealsAreFlushed() = runBlocking {
+        val id = phone.note()
+        add(id, TestPick())
+        crypto.getRecoveryKey()
+        val read = fileKeysReadWhileAway()
+        val leaves = AtomicBoolean(true)
+        val flushing = NotesRepository(phone.database, phone.clock, phone.ids, phone.store, checkpoint = {
+            if (leaves.getAndSet(false)) leave()
+            true
+        })
+
+        assertFalse(FileKeyMove(flushing, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope, { false }).run())
+
+        assertEquals(emptyList<String>(), read)
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+        canStart.value = true
+        eventually { !crypto.setup.fileKeyMoveIsPending() }
+        assertEquals(FileState.READY, reader.stateOf(shown(id).single()))
+    }
+
+    @Test
+    fun aFileThatWasBeingAddedAsTheRecoveryKeyWasSetUpMovesInTheSameRun() = runBlocking {
+        val id = phone.note()
+        add(id, TestPick("a.jpg"))
+        val opened = CountDownLatch(1)
+        val goesOn = CountDownLatch(1)
+        val slow = TestPick("b.jpg")
+        adds.add(id, listOf(object : PickedFile by slow {
+            override fun open(): InputStream {
+                opened.countDown()
+                check(goesOn.await(10, TimeUnit.SECONDS))
+                return slow.open()
+            }
+        }))
+        assertTrue("Its key is made, sealed by the old keyset", opened.await(10, TimeUnit.SECONDS))
+        crypto.getRecoveryKey()
+        // The add stores its record only once the move has looked which files there are.
+        val releasing = object : UndoTurns {
+            override suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T = action(emptySet()).also { goesOn.countDown() }
+        }
+
+        assertTrue(FileKeyMove(repository, crypto, fileKeys, releasing, Dispatchers.IO, canStart, scope, { false }).run())
+
+        assertFalse(crypto.setup.fileKeyMoveIsPending())
+        assertEquals(listOf(FileState.READY, FileState.READY), shown(id).map { reader.stateOf(it) })
     }
 
     @Test

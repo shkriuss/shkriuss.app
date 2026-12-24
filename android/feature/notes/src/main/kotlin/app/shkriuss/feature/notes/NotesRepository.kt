@@ -430,8 +430,7 @@ class NotesRepository(
         }
         // The deletions wait on this phone until they are wiped: now they can go.
         if (wroteAny) changed()
-        removeStreamsOfDeleted(wiped)
-        checkpointOrRetry()
+        thenCheckpoint { removeStreamsOfDeleted(wiped) }
     }
 
     /**
@@ -564,8 +563,8 @@ class NotesRepository(
             throw refused
         }
         if (wrote) changed()
-        val removed = removeUnneededStreams()
-        checkpointOrRetry() && removed
+        var removed = false
+        thenCheckpoint { removed = removeUnneededStreams() } && removed
     }
 
     /**
@@ -621,8 +620,8 @@ class NotesRepository(
      * the next sweep tries again.
      */
     internal suspend fun tidyAfterSync(): Boolean = withContext(NonCancellable) {
-        val removed = removeUnneededStreams()
-        checkpointOrRetry() && removed
+        var removed = false
+        thenCheckpoint { removed = removeUnneededStreams() } && removed
     }
 
     /**
@@ -679,6 +678,24 @@ class NotesRepository(
     }
 
     /**
+     * Runs [removal], which removes streams after a wipe, then checkpoints
+     * the write-ahead file ([checkpointOrRetry]), also when the removal
+     * fails, for example because the database refuses its read: the wiped
+     * text may still be in that file (spec, "Removing a file, and the
+     * wipe", point 4). Then the failure goes on to the caller. True if the
+     * checkpoint finished now.
+     */
+    private suspend fun thenCheckpoint(removal: suspend () -> Unit): Boolean {
+        try {
+            removal()
+        } catch (failed: Exception) {
+            checkpointOrRetry()
+            throw failed
+        }
+        return checkpointOrRetry()
+    }
+
+    /**
      * Checkpoints the write-ahead file. A checkpoint that cannot finish,
      * because a read stays open past SQLite's busy time, is tried again
      * in [background] after 1, 5 and 30 seconds, so that no caller waits;
@@ -731,8 +748,9 @@ class NotesRepository(
      * The files whose wrapped key [needsNewSeal] says must be sealed again,
      * deleted ones that are not wiped too, without those in [leaveAlone]:
      * the records of an Undo that is still open (spec, "Before the
-     * recovery key: the file key move", point 3). Null if [mayGoOn] says
-     * no before a page of keys.
+     * recovery key: the file key move", point 3). [mayGoOn] is asked once
+     * a page of keys is read, just before [needsNewSeal] loads the file
+     * keys for it: the read can take a while. Null if it says no.
      */
     internal suspend fun filesToSealAgain(
         leaveAlone: Set<String>,
@@ -743,8 +761,8 @@ class NotesRepository(
         // A page of keys is looked at before the next is read, so only a few are in memory. Nothing is written meanwhile.
         var after = ""
         do {
-            if (!mayGoOn()) return null
             val page = attachments.keysAfter(after, NoteLimits.FILES_AT_A_TIME)
+            if (!mayGoOn()) return null
             page.forEach { file -> if (file.id !in leaveAlone && needsNewSeal(file.wrappedKey)) ids += file.id }
             page.lastOrNull()?.let { after = it.id }
         } while (page.size == NoteLimits.FILES_AT_A_TIME)
@@ -755,14 +773,24 @@ class NotesRepository(
      * Writes the file [id] with its key sealed again by [sealAgain], in its
      * own transaction, with `updatedAt` as it was (`RecordWriter.sealFileKeyAgain`).
      * [needsNewSeal] is asked again inside the transaction, so a key that
-     * changed meanwhile is left as it is.
+     * changed meanwhile is left as it is. [mayGoOn] is asked first in the
+     * transaction, once the wait for the database is over and just before
+     * the file keys load. False if it says no: then nothing is written.
      */
-    internal suspend fun sealAgain(id: String, needsNewSeal: (ByteArray) -> Boolean, sealAgain: (String, ByteArray) -> ByteArray) =
-        withContext(NonCancellable) {
+    internal suspend fun sealAgain(
+        id: String,
+        mayGoOn: suspend () -> Boolean,
+        needsNewSeal: (ByteArray) -> Boolean,
+        sealAgain: (String, ByteArray) -> ByteArray,
+    ): Boolean = withContext(NonCancellable) {
+        database.withWriteTransaction<Boolean> {
+            if (!mayGoOn()) return@withWriteTransaction false
             fileWriter.sealFileKeyAgain(id) { row ->
                 if (row.wrappedKey.isEmpty() || !needsNewSeal(row.wrappedKey)) null else row.copy(wrappedKey = sealAgain(id, row.wrappedKey))
             }
+            true
         }
+    }
 
     /** Raises the `fileChanges` of the note [id], if it is shown, with an `updatedAt` not before [notBefore]. Inside the caller's transaction. */
     private suspend fun raiseFileChanges(id: String, notBefore: Long = RecordWriter.NO_TIME): NoteEntity? =

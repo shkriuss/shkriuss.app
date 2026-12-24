@@ -458,6 +458,26 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aCursorThatAVersionFromSyncPutsInAnEmojiGoesInFrontOfIt() {
+        val id = phone.note("Trip", "ab tickets")
+        val note = open(id)
+        note.state.await { !it.loading }
+        note.onBodyChange(TextEdit("ab tickets", 2), "ab tickets")
+        val withEmoji = "a\uD83D\uDE00 tickets"
+
+        fromSync(id, "Trip", withEmoji)
+        note.state.await { it.body.text == withEmoji }
+
+        assertEquals(1, note.state.value.body.start)
+        // A selection that the field made on the text it still showed.
+        note.onBodyChange(TextEdit("ab tickets", 2, 4), "ab tickets")
+        assertEquals(TextEdit(withEmoji, 1, 4), note.state.value.body)
+        note.onBodyChange(TextEdit("ab tickets", 2), "ab tickets")
+        note.bold()
+        assertEquals("the marks go in front of the emoji", "a****\uD83D\uDE00 tickets", note.state.value.body.text)
+    }
+
+    @Test
     fun anOpenNoteKeepsWhatIsTypedOverAVersionFromSyncAndItsSaveWins() {
         val id = phone.note("Trip", "Passport")
         val note = open(id)

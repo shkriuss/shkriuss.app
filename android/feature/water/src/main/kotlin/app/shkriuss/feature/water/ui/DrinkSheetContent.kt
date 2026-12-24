@@ -33,7 +33,6 @@ import app.shkriuss.feature.water.DayScreen
 import app.shkriuss.feature.water.DayViewModel
 import app.shkriuss.feature.water.DrinkSheet
 import app.shkriuss.feature.water.R
-import app.shkriuss.feature.water.WaterUnit
 import java.time.LocalTime
 
 /**
@@ -54,14 +53,15 @@ internal fun DrinkSheetHost(screen: DayScreen, model: DayViewModel, format: Wate
         onDismissRequest = model::cancel,
         title = sheet?.let { stringResource(if (it.isEdit) R.string.water_edit_drink else R.string.water_add_drink) },
     ) {
-        if (sheet != null) SheetFields(sheet, screen.unit, model, format)
+        if (sheet != null) SheetFields(sheet, model, format)
     }
 }
 
 /** The amount, the time, and the buttons of the sheet. */
 @Composable
-private fun SheetFields(sheet: DrinkSheet, unit: WaterUnit, model: DayViewModel, format: WaterFormat) {
+private fun SheetFields(sheet: DrinkSheet, model: DayViewModel, format: WaterFormat) {
     var pickingTime by rememberSaveable { mutableStateOf(false) }
+    val unit = sheet.unit
     val limits = unit.drinkLimits
     ShkTextField(
         value = sheet.amountText,

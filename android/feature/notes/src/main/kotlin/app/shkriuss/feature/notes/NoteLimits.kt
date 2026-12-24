@@ -118,6 +118,18 @@ object NoteText {
         }
     }
 
+    /**
+     * The place [at] in [text], kept inside it, and in front of a character
+     * that it falls into. An emoji takes two places or more: a mark put
+     * between the two halves of one would leave a text that no backup and
+     * no other phone takes.
+     */
+    fun place(text: String, at: Int): Int {
+        val inside = at.coerceIn(0, text.length)
+        val splits = inside in 1 until text.length && text[inside - 1].isHighSurrogate() && text[inside].isLowSurrogate()
+        return if (splits) inside - 1 else inside
+    }
+
     /** The number of code points of [text]: what the limits count as characters. */
     fun length(text: String): Int = text.codePointCount(0, text.length)
 
