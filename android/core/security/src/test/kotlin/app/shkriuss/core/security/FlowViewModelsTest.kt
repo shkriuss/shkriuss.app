@@ -722,18 +722,41 @@ class FlowViewModelsTest {
 
     @Test
     fun otherWordsGetNoOfferToStartOverThatADamagedKeyFileWouldStop() {
-        listOf("file-key", "file-key-old").forEach { damaged ->
-            val (app, folder) = newApp()
-            app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
-            stoppedSetup(app, folder, app.crypto.setup.createRecoveryKey())
-            damage(File(folder, damaged))
-            val model = enter(app)
+        val (app, folder) = newApp()
+        app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
+        stoppedSetup(app, folder, app.crypto.setup.createRecoveryKey())
+        // No words bring this one back.
+        damage(File(folder, "file-key-old"))
+        val model = enter(app)
 
-            enterAll(model, app.crypto.setup.createRecoveryKey().words())
+        enterAll(model, app.crypto.setup.createRecoveryKey().words())
 
-            assertEquals("$damaged: the offer says that the files stay", FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED), model.state.value)
-            assertNull("$damaged: the words left memory", heldKey(model, EnterViewModel::class.java, "entered"))
-        }
+        assertEquals("the offer says that the files stay", FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED), model.state.value)
+        assertNull("the words left memory", heldKey(model, EnterViewModel::class.java, "entered"))
+    }
+
+    @Test
+    fun otherWordsAreCalledTheWrongOnesWhileTheRightOnesStillBringTheFilesBack() {
+        val (app, folder) = newApp()
+        val right = app.crypto.setup.createRecoveryKey()
+        stoppedSetup(app, folder, right)
+        // A file added after the setup stopped: the words of that setup bring its key back.
+        val fileId = "0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff"
+        val wrapped = app.crypto.files.wrap(fileId, app.crypto.files.newFileKey())
+        damage(File(folder, "file-key"))
+        val model = enter(app)
+
+        enterAll(model, app.crypto.setup.createRecoveryKey().words())
+        assertEquals("nobody is told to give the files up", EnterDifferentKey(null), model.state.value)
+        assertNull("the words left memory", heldKey(model, EnterViewModel::class.java, "entered"))
+
+        model.onEnterOther()
+        enterAll(model, right.words())
+        answer(model, PromptOutcome.SUCCEEDED)
+
+        assertEquals(FlowDone(Kept.KEPT), model.state.value)
+        // This throws if the file does not open.
+        app.crypto.files.unwrap(fileId, wrapped)
     }
 
     @Test

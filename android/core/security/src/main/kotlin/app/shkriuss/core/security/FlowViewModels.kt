@@ -192,6 +192,8 @@ class EnterViewModel internal constructor(
                     val status = crypto.status()
                     when {
                         !status.setupIsUnfinished -> show(EnterDifferentKey(status.keyId?.toString()))
+                        // The words of that setup still repair a damaged file: nobody is told to give up what they bring back.
+                        status.needsRepair && status.filesCanBeGivenUp -> show(EnterDifferentKey(null))
                         // Starting over would stop on the damaged file, and its offer says that the files stay.
                         status.filesCanBeGivenUp -> show(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED))
                         else -> {

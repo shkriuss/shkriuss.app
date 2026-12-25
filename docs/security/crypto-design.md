@@ -1566,6 +1566,11 @@ phone is set up by typing the 24 words once, in one data app
      that the words cannot be used here. In a setup that stopped, other
      words offer to start over instead
      ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped)).
+     A damaged `file-key` or `file-key-old` would stop that, so there is
+     no offer then. The screen says that the damaged file must be given
+     up first. But while the words of the stopped setup would still
+     repair a file, it says only that these words belong to another
+     recovery key.
    - Entered words whose key ID is 0 are accepted. Only a new recovery
      key with that ID is made again.
 6. Then as "Creating it" from step 4. The app stores each derived keyset

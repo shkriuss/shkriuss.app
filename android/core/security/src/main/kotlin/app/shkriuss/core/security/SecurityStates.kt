@@ -151,7 +151,11 @@ data class EnterWords(
 /** The words are an older recovery key of this app. Nothing was stored. */
 data object EnterOlderKey : EnterScreen
 
-/** The app has its keys from another recovery key, whose public short name is [keyId]. Nothing was stored. */
+/**
+ * The app has its keys, or those of a setup that stopped, from another
+ * recovery key. [keyId] is its public short name, if the app can tell it.
+ * Nothing was stored.
+ */
 data class EnterDifferentKey(val keyId: String?) : EnterScreen
 
 /** The words do not finish a setup that stopped. They can start it over. */
