@@ -164,7 +164,10 @@ The two buttons:
 
 1. **Done**: the reminder shows next at its next time.
 2. **Snooze 10 min**: it shows again 10 minutes later, with "Snoozed. It
-   was due at 09:00."
+   was due at 09:00." If the reminder's next time comes first, it shows
+   at that time instead, and the snooze ends. For example, you snooze
+   yesterday's "Pills" at 08:55, and today's comes at 09:00: nothing
+   more shows at 09:05.
 3. A swipe, or no answer: it shows next at its next time, as after
    **Done**.
 4. On the lock screen, a button first asks you to unlock the phone.
@@ -337,6 +340,11 @@ Reminders away in the list of recent apps, and open it again.
 
 ## If the file with your reminders is damaged
 
+This section is about the next version of Reminders. In Reminders
+1.0.1, Android deletes a damaged file, and Reminders starts empty
+without a word. Then only a backup has your reminders. So make a backup
+now, before you update ([Back up and restore](#back-up-and-restore)).
+
 Reminders keeps your reminders in one file on the phone. A fault of the phone's
 storage can damage it. Reminders then shows "The file with your reminders is
 damaged" in place of its screens. The file is still on the phone, and
@@ -372,7 +380,9 @@ empty** then leaves nothing to delete in Settings.
 
 Reminders knows that it had the file from a small mark in its own
 storage. If a fault takes that mark away too, Reminders cannot tell this
-from its first start, and starts empty.
+from its first start, and starts empty. Reminders 1.0.1 makes no such
+mark. The next version makes it at its first start, so it does not
+notice a file that was lost before that.
 
 ## TalkBack
 

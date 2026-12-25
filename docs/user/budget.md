@@ -266,9 +266,10 @@ start.
 
 ## Back up and restore
 
-A backup is one file that holds your categories, entries, limits and
-the currency of new entries. You choose where it goes. How backups work
-for every app is in [Back up and restore](backup.md).
+A backup is one file that holds your categories, entries and limits,
+and the currency of new entries if you changed it. You choose where it
+goes. How backups work for every app is in
+[Back up and restore](backup.md).
 
 Make a backup:
 
@@ -311,11 +312,15 @@ Restore on a new phone:
    opens by itself.
 3. Pick the file, and tap **Restore** at the question. Your budget is
    back.
+4. Look at **Currency** in **Settings**. If you never changed it on the
+   old phone, new entries now start in the currency of the new phone's
+   region. The entries and limits you restored keep theirs.
 
 In Budget's backup: every category, with its name and kind, every
 entry, with its kind, amount, currency, category, date and note, every
 limit, with its category, its first month, its amount and currency, and
-the currency of new entries. Deleted ones are in it only as markers,
+the currency of new entries, once you changed it in **Settings** from
+the one Budget started with. Deleted ones are in it only as markers,
 with no content. Not in it: the app lock and its settings, and your
 recovery key.
 
@@ -338,11 +343,12 @@ your own and the Sync app of shkriuss.app. It works as
 4. Do the same on your other phones.
 
 - Your categories, entries and limits sync, and the currency of new
-  entries. Budget locks each one with your recovery key before the Sync
-  app takes it. The server never sees an amount, a currency, a date, a
-  name or a note. It can see how long each name and note is, and when
-  something changes, as [Privacy](privacy.md#sync-and-your-server)
-  says. Every amount takes the same room, so its size tells nothing.
+  entries once you change it. Budget locks each one with your recovery
+  key before the Sync app takes it. The server never sees an amount, a
+  currency, a date, a name or a note. It can see how long each name and
+  note is, and when something changes, as
+  [Privacy](privacy.md#sync-and-your-server) says. Every amount takes
+  the same room, so its size tells nothing.
 - A deleted entry or category goes to your other phones only once its
   **Undo** has ended, already cleared. So the deletion holds no amount,
   name or note. Until then, the line under the switch can say "Has
@@ -351,7 +357,8 @@ your own and the Sync app of shkriuss.app. It works as
   time, the later change counts, for the whole of it. The other one is
   lost.
 - The currency of new entries: the phone with the newest change sets it
-  on every phone.
+  on every phone. Until you change it on one of them, each phone starts
+  new entries in the currency of its own region.
 - If another phone changes an entry while its form is open here,
   **Save** writes only what you changed here. The amount with its
   currency counts as one change, the kind with its category as one,
@@ -395,6 +402,12 @@ your own and the Sync app of shkriuss.app. It works as
 
 ## If the file with your budget is damaged
 
+This section is about the next version of Budget. In Budget 1.0.0,
+Android deletes a damaged file, and Budget starts empty without a word.
+Then only a backup, or your server if you sync, has your budget. So make
+a backup now, before you update
+([Back up and restore](#back-up-and-restore)).
+
 Budget keeps your budget in one file on the phone. A fault of the phone's
 storage can damage it. Budget then shows "The file with your budget is
 damaged" in place of its screens. The file is still on the phone, and
@@ -431,7 +444,9 @@ this phone." **Start empty** then leaves nothing to delete in Settings.
 
 Budget knows that it had the file from a small mark in its own storage.
 If a fault takes that mark away too, Budget cannot tell this from its
-first start, and starts empty.
+first start, and starts empty. Budget 1.0.0 makes no such mark. The next
+version makes it at its first start, so it does not notice a file that
+was lost before that.
 
 ## TalkBack
 

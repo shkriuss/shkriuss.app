@@ -62,8 +62,9 @@ Some reminders have buttons. Water's has **Drank** with your first
 quick amount, such as **Drank 150 ml**, which logs that drink, and
 **Later**, which reminds you again in 15 minutes. Each reminder of
 Reminders has **Done**, which takes it away, and **Snooze 10 min**,
-which shows it again 10 minutes later. A task's reminder in Tasks has
-the same two: its **Done** ticks the task.
+which shows it again 10 minutes later, or at the reminder's next time if
+that comes first. A task's reminder in Tasks has the same two: its
+**Done** ticks the task.
 
 1. On the lock screen, a button first asks you to unlock the phone.
    Without the unlock it does nothing.
@@ -240,7 +241,8 @@ buttons **Done** and **Snooze 10 min**. Its own guide is
    This happens after a restart, after **Force stop**, in another
    profile and in Private Space, as the cases above say.
 3. **Snooze 10 min** shows the reminder again 10 minutes later, with
-   "Snoozed. It was due at 09:00."
+   "Snoozed. It was due at 09:00." If the reminder's next time comes
+   first, it shows at that time instead, and the snooze ends.
 4. **Done**, a swipe, or no answer: the reminder shows next at its next
    time. The next one replaces the old one on the screen.
 5. **A tap** opens Reminders with that reminder, after the app lock.

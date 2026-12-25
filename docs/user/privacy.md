@@ -29,7 +29,9 @@ If the file with an app's data is damaged and you tap **Start empty**,
 the app puts that file aside and keeps it, in its own storage. It holds
 what the app held until then, also what was deleted but not yet cleared.
 It goes when you delete it in the app's Settings, under **Damaged
-file**, or clear the app's storage.
+file**, or clear the app's storage. The versions out now do not do this
+yet: in Water 1.0.2, Reminders 1.0.1, Tasks 1.0.0, Notes 1.0.0 and
+Budget 1.0.0, Android deletes a damaged file, and the app starts empty.
 
 ### Catalog
 
@@ -120,9 +122,14 @@ The titles, the texts and the names of files are what you write or
 pick. A deleted note or file is deleted for good once its **Undo** ends:
 its title, text, name and key are cleared, and its file is removed.
 What stays is a marked row with no content. A backup you made before
-that still holds it: delete such a backup where you put it. Notes stores
-no name of yours, no location and no data from other apps, and it never
-reads what a file holds, such as where a photo was taken.
+that still holds it: delete such a backup where you put it. One
+exception: a file that comes after its note was deleted, and is as new
+as that deletion or newer. If a restore brings it, it stays on the phone
+and shows nowhere. If sync brings it, only its name, type and size stay
+on the phone, and the file itself stays on your server, locked
+([Your data](notes.md#your-data)). Notes stores no name of yours, no
+location and no data from other apps, and it never reads what a file
+holds, such as where a photo was taken.
 
 Your keyboard sees what you type into a title or a text, as in any app.
 Notes asks it not to learn those words. A keyboard can ignore this.
@@ -198,8 +205,12 @@ the original but its pixels: no place, time or camera details. A
 deleted meal is deleted for good once its **Undo** ends: its content is
 cleared and its photos are removed. What stays is a marked row with no
 content. A backup you made before that still holds it: delete such a
-backup where you put it. Meals stores no name of yours, no location
-and no data from other apps.
+backup where you put it. One exception: a photo that comes after its
+meal was deleted, and is as new as that deletion or newer. If a restore
+brings it, it stays on the phone and shows nowhere. If sync brings it,
+only a row without the picture stays on the phone, and the photo itself
+stays on your server, locked ([Your data](meals.md#your-data)). Meals
+stores no name of yours, no location and no data from other apps.
 
 Your keyboard sees what you type into what you ate or a note, as in
 any app. Meals asks it not to learn those words. A keyboard can ignore
@@ -339,7 +350,8 @@ released yet.
    account. The words alone do not add a device.
 6. To delete your data from the server, you close the server from the
    Sync app, and then delete the server and its storage in your
-   Cloudflare account. Nothing on your phones is deleted by this.
+   Cloudflare account. This deletes what every app synced, and ends sync
+   for all of them. Nothing on your phones is deleted by this.
 7. When you join the first device with a setup code, **Copy** puts that
    code on the clipboard, marked so that Android does not show it. Sync
    takes it off again when you come back to Sync. A keyboard that keeps
@@ -358,7 +370,16 @@ released yet.
 1. In Android's Settings, open **Apps**, then the app, then **Storage**.
 2. Tap **Clear storage**. Everything the app stored goes, its keys too.
    Uninstalling the app does the same.
-3. Backup files stay where you put them. Delete them there.
+3. Backup files stay where you put them. Delete them there. The copies
+   that you saved from Notes or Meals with **Save a copy** stay too, and
+   they are not locked. Delete them as well.
+4. If you turned on sync, your items are also on your other phones, and
+   locked on your server. Do steps 1 to 3 on each phone. The server
+   holds what every app syncs, and you can delete only all of it
+   ([Sync and your server](#sync-and-your-server), point 6). So first
+   check that the items of your other apps are on a phone you keep, or
+   in a backup. The steps for one app are in its guide, for example
+   [Notes](notes.md#your-data) or [Meals](meals.md#your-data).
 
 ## Questions
 
