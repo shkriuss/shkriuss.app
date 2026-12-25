@@ -205,6 +205,7 @@ private fun Sample(sample: SecuritySample, onBack: () -> Unit, modifier: Modifie
                 recoveryKey = RecoveryKeyState.SET_UP,
                 keyId = SAMPLE_KEY_ID,
                 kept = null,
+                keepers = listOf(sampleKeeper),
                 needsRepair = true,
                 keys = listOf(KeyRow(HardwareKeyKind.BACKGROUND, SecurityLevel.TEE)),
                 keysUnsure = true,

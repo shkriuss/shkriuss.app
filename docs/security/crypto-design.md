@@ -1459,11 +1459,14 @@ when the phone is lost. The paper copy is the backup.
      the words are proven and it is repaired
      ([A damaged keyset file](#a-damaged-keyset-file)). A damaged
      `file-key-old` does not stop it, and is left as it is.
-   - The app looks at the files before it shows or asks for any words,
-     so that nobody writes or types 24 words for nothing. While Android
-     cannot read `file-key`, `file-key-old` or `backup`, the screens ask
-     to try again. If a damaged `file-key` would stop every recovery key,
-     they say that it must be given up first.
+   - While no setup is finished, the app looks at the files before it
+     shows or asks for any words, so that nobody writes or types 24
+     words for nothing. While Android cannot read `file-key`,
+     `file-key-old` or `backup`, the screens ask to try again. If a
+     damaged `file-key` would stop every recovery key, they say that it
+     must be given up first. An app that has its keys already asks for
+     the words first, for example for a repair. Only after them does it
+     say that the keys could not be stored now.
    - A stored keyset is left as it is when it is the right one. It is
      stored again only when its file is missing, its hardware key is
      gone, or it is damaged and repaired. `file-key` under a Lock key

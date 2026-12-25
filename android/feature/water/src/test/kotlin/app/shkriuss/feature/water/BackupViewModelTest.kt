@@ -178,6 +178,18 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun aSetupThatStoppedAlsoSaysNeedsRepairWhileNobodyCanTellWhetherTheAppLockIsOn() {
+        giveKeys()
+        assertTrue(keyFile("record").delete())
+        // Storage fails each read of the file that says whether the app lock is on.
+        water.keys.keysetReadFails = { name -> name == "file-key" }
+
+        model.refresh()
+
+        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.UNFINISHED, appLock = AppLockLine.NEEDS_REPAIR), state)
+    }
+
+    @Test
     fun onAPhoneWithoutAScreenLockAnAppLockThatCannotBeReadSaysOff() {
         giveKeys()
         cutShort(keyFile("file-key"))

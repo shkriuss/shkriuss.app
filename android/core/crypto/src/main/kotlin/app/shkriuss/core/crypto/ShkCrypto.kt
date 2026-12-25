@@ -74,6 +74,19 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
         )
     }
 
+    /**
+     * [status], for the screens that offer, show or take the 24 words of a
+     * setup. It throws [BlobException] also while Android cannot read one
+     * of the files that a setup needs, so that they ask to try again
+     * before the user writes or types the words for nothing. Every other
+     * screen needs [status]: Settings, for example, still says then where
+     * the recovery key stands and that the app lock needs repair.
+     */
+    fun statusForSetup(): KeyStatus = vault.locked {
+        setup.checkFilesOfSetup()
+        status()
+    }
+
     /** The hardware keys that the keyset files name. One that is gone for good is left out, and that is certain. */
     private fun hardwareKeys(): HardwareKeysNow {
         var areCertain = true

@@ -125,6 +125,22 @@ class SecurityContentTest {
     }
 
     @Test
+    fun whileTheKeptKeyCannotBeReadTheScreenStillNamesTheAppThatKeepsIt() {
+        val opened = mutableListOf<KeeperApp>()
+        var retries = 0
+        val state = SecurityState(loaded = true, recoveryKey = RecoveryKeyState.SET_UP, keyId = "0a0b0c0d", kept = null, keepers = listOf(water, meals))
+        securityScreen(state, SecurityActions(onOpenKeeper = { opened += it }, onRetry = { retries++ }))
+
+        compose.onNodeWithText(text(R.string.sec_kept_unsure)).assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.sec_kept_in, "Water")).assertExists()
+        tap(compose.activity.getString(R.string.sec_open_keeper, "Water"))
+        assertEquals("only the keeper of this app's key", listOf(water), opened)
+        compose.onNodeWithText(compose.activity.getString(R.string.sec_open_keeper, "Meals")).assertDoesNotExist()
+        tap(text(R.string.sec_try_again))
+        assertEquals(1, retries)
+    }
+
+    @Test
     fun anAppLockWhoseStateNobodyCanTellIsNotCalledOff() {
         securityScreen(SecurityState(loaded = true, recoveryKey = RecoveryKeyState.SET_UP, keyId = "0a0b0c0d", appLockUnsure = true), SecurityActions())
 

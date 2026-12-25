@@ -37,7 +37,7 @@ class CreateViewModel internal constructor(
 
     init {
         work {
-            val status = crypto.status()
+            val status = crypto.statusForSetup()
             show(
                 when {
                     status.hasDerivedKeys && !startOver -> FlowFailed(SecurityProblem.ALREADY_SET_UP)
@@ -136,7 +136,7 @@ class EnterViewModel internal constructor(
     init {
         // The words could not be stored, and the user would read that only after typing 24 of them.
         work {
-            val status = crypto.status()
+            val status = crypto.statusForSetup()
             if (status.filesStopEveryKey || (startOver && status.filesCanBeGivenUp)) show(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED))
         }
     }
@@ -342,7 +342,7 @@ class SecurityViewModel internal constructor(
     fun refresh() {
         viewModelScope.launch {
             screen.value = try {
-                withContext(background) { stateOf(crypto.status(), suite.keepers()) }
+                withContext(background) { stateOf(crypto.statusForSetup(), suite.keepers()) }
             } catch (_: BlobException) {
                 SecurityState(loaded = true, failed = true)
             }

@@ -29,7 +29,7 @@
     <string name="sec_show">Show the recovery key</string>
     <string name="sec_not_kept">This phone does not keep the recovery key. Your paper copy is the only copy. To keep it here, enter the words once.</string>
     <string name="sec_keep_here">Enter the words to keep it here</string>
-    <string name="sec_kept_unsure">The app cannot tell now whether this phone keeps the recovery key. Try again in a moment.</string>
+    <string name="sec_kept_unsure">This app cannot tell now whether it keeps the recovery key. Try again in a moment.</string>
     <string name="sec_not_kept_no_lock">This phone cannot keep the recovery key, because it has no screen lock. Your paper copy is the only copy.</string>
     <string name="sec_section_screen_lock">Screen lock</string>
     <string name="sec_screen_lock_on">This phone has a screen lock.</string>

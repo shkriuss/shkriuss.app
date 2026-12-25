@@ -138,26 +138,37 @@ private fun RecoveryKeySection(state: SecurityState, actions: SecurityActions) {
                 }
                 Kept.NOT_KEPT -> {
                     val keepers = state.ownKeepers
-                    if (keepers.isEmpty()) {
-                        Paragraph(stringResource(R.string.sec_not_kept))
-                    } else {
-                        Paragraph(stringResource(R.string.sec_kept_in, keepers.joinToString(", ") { it.label }))
-                    }
+                    if (keepers.isEmpty()) Paragraph(stringResource(R.string.sec_not_kept)) else KeptIn(keepers)
                     Buttons {
-                        keepers.forEach { keeper ->
-                            ShkTonalButton(stringResource(R.string.sec_open_keeper, keeper.label), { actions.onOpenKeeper(keeper) })
-                        }
+                        OpenKeeperButtons(keepers, actions.onOpenKeeper)
                         ShkTonalButton(stringResource(R.string.sec_keep_here), actions.onEnter)
                     }
                 }
                 Kept.NO_SCREEN_LOCK -> Paragraph(stringResource(R.string.sec_not_kept_no_lock))
                 null -> {
+                    val keepers = state.ownKeepers
                     Paragraph(stringResource(R.string.sec_kept_unsure))
-                    Buttons { ShkTonalButton(stringResource(R.string.sec_try_again), actions.onRetry) }
+                    if (keepers.isNotEmpty()) KeptIn(keepers)
+                    Buttons {
+                        OpenKeeperButtons(keepers, actions.onOpenKeeper)
+                        ShkTonalButton(stringResource(R.string.sec_try_again), actions.onRetry)
+                    }
                 }
             }
         }
     }
+}
+
+/** Names [keepers], the other apps that keep this app's recovery key. */
+@Composable
+private fun KeptIn(keepers: List<KeeperApp>) {
+    Paragraph(stringResource(R.string.sec_kept_in, keepers.joinToString(", ") { it.label }))
+}
+
+/** One button for each of [keepers], which opens that app. */
+@Composable
+private fun OpenKeeperButtons(keepers: List<KeeperApp>, onOpen: (KeeperApp) -> Unit) {
+    keepers.forEach { keeper -> ShkTonalButton(stringResource(R.string.sec_open_keeper, keeper.label), { onOpen(keeper) }) }
 }
 
 @Composable

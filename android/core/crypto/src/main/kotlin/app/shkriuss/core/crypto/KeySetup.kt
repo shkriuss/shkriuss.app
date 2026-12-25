@@ -247,16 +247,23 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * finish it, or [startOver] begins again. "No" is Android's certain
      * answer: a `record` or a kept key that Android cannot look at now
      * may be there, and the setup counts as not unfinished. Throws
-     * [BlobException] if a `backup`, `file-key-old` or `file-key` file may
-     * be there but Android cannot read it now. A first setup needs all
-     * three files, and so do both ways on from a stopped one. Each would
-     * fail only after the user wrote or typed 24 words.
+     * [BlobException] if a `backup` or `file-key-old` file may be there
+     * but Android cannot read it now: then nobody can tell.
      */
-    internal fun isUnfinished(): Boolean {
-        if (!vault.isMissing(KeysetName.RECORD) || !vault.isMissing(KeysetName.RECOVERY)) return false
-        // Each one is read, also when the answer is known already. The random `file-key` of a first setup is no sign of a stopped one.
-        vault.blobIfReadable(KeysetName.FILE_KEY)
-        return listOf(KeysetName.BACKUP, KeysetName.FILE_KEY_OLD).count { vault.blobIfReadable(it) != null } > 0
+    internal fun isUnfinished(): Boolean = vault.isMissing(KeysetName.RECORD) &&
+        vault.isMissing(KeysetName.RECOVERY) &&
+        (vault.blobIfReadable(KeysetName.BACKUP) != null || vault.blobIfReadable(KeysetName.FILE_KEY_OLD) != null)
+
+    /**
+     * Throws [BlobException] if no setup can go on now, because Android
+     * cannot read a `file-key`, `file-key-old` or `backup` file that may
+     * be there. A first setup needs all three, and so do both ways on from
+     * one that stopped. Each would fail only after the user wrote or typed
+     * 24 words. A setup that is finished, or that may be, is not checked.
+     */
+    internal fun checkFilesOfSetup() {
+        if (!vault.isMissing(KeysetName.RECORD) || !vault.isMissing(KeysetName.RECOVERY)) return
+        listOf(KeysetName.FILE_KEY, KeysetName.FILE_KEY_OLD, KeysetName.BACKUP).forEach { vault.blobIfReadable(it) }
     }
 
     /**
