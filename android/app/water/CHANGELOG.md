@@ -74,16 +74,20 @@ get reminders during the hours you choose. Its specification is
   it could not read. A read of a key file that fails part way is now
   treated the same way. Before, it closed Water.
 - While Water cannot read for a moment whether this phone keeps the
-  recovery key, the security screen now says so, with **Try again**, and
-  **Show the words** asks to try again too. Before, both said that this
-  phone does not keep it, and sent you to enter the 24 words. The list
-  of keys then no longer says "No keys yet." either.
+  recovery key, it no longer says that the phone does not keep it. The
+  security screen says that it cannot tell, with **Try again**, and
+  **Show the words** asks to try again too. Before, both sent you to
+  enter the 24 words. Turning on the app lock says that the phone could
+  not read the key it keeps. The list of keys then no longer says "No
+  keys yet." either.
 - If your recovery key is set up, but this phone cannot keep it just
-  then, Water now says exactly that and lets you try again. Before, it
-  said that the keys could not be stored, though the words you had
-  written down were valid.
+  then, Water now says exactly that and lets you try again. If the phone
+  may keep it already, Water says that it cannot tell. Before, it said
+  that the keys could not be stored, though the words you had written
+  down were valid.
 - If a damaged key file must be given up before a recovery key can be
-  set up or a stopped setup started over, Water now says so at once.
+  set up or a stopped setup started over, Water now says so at once. So
+  it does while Android cannot read a key file that the setup needs.
   Before, it said so only after you had written down or typed 24 words.
 - If Android cannot read one of Water's key files just as a backup
   starts to be written, Water now says "No backup was made". Before, it

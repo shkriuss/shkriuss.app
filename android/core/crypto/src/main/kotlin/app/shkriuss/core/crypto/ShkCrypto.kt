@@ -68,6 +68,7 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
             setupIsUnfinished = setup.isUnfinished(),
             needsRepair = setup.needsRepair(),
             filesCanBeGivenUp = setup.damagedFileKeysToGiveUp().isNotEmpty(),
+            filesStopEveryKey = setup.damagedFileKeyStopsEveryKey(),
             hardwareKeys = keys.found,
             hardwareKeysAreCertain = keys.areCertain,
         )

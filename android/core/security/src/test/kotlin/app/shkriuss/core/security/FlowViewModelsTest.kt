@@ -525,7 +525,7 @@ class FlowViewModelsTest {
     }
 
     @Test
-    fun theEndOfAFlowNeverSaysThatAKeptKeyIsNotKeptBecauseItCannotBeReadNow() {
+    fun aFlowNeverSaysThatAKeptKeyIsNotKeptBecauseItCannotBeReadNow() {
         val ends = (1..8).map { firstFailure ->
             val (app, _) = newApp()
             val key = app.crypto.setup.createRecoveryKey()
@@ -538,10 +538,39 @@ class FlowViewModelsTest {
 
             enterAll(model, key.words())
 
-            model.state.value.also { assertFalse("read $firstFailure: $it", it is FlowDone && it.kept != Kept.KEPT) }
+            model.state.value
         }
-        assertTrue("some reads failed after the app knew that it keeps the key", FlowDone(Kept.KEPT) in ends)
-        assertTrue("some before", FlowKeeping(note = KeepNote.FAILED) in ends)
+        // Never the step that could not keep the key: its "Not now" ends with "This phone does not keep it."
+        assertEquals("read before and after the app knew that it keeps the key", setOf(FlowDone(kept = null), FlowDone(Kept.KEPT)), ends.toSet())
+    }
+
+    @Test
+    fun anAppThatKeepsTheKeyFromBeforeIsDoneWhenKeepingItAgainCannotBegin() {
+        // What fails once the keys are stored, and what the app can then tell about the copy it keeps.
+        val failures = listOf<Pair<(SoftwareKeysApp) -> Unit, Kept?>>(
+            Pair({ it.keysetReadFails = { name -> name == "record" } }, Kept.KEPT),
+            Pair({ it.keysetReadFails = { name -> name == "recovery" } }, null),
+            Pair({ it.keystoreFails = true }, null),
+        )
+        failures.forEachIndexed { index, (fail, kept) ->
+            val (app, _) = newApp()
+            val key = app.crypto.setup.createRecoveryKey()
+            app.crypto.setup.storeDerivedKeys(key)
+            app.crypto.setup.beginKeepRecoveryKey(key)!!.finish()
+            // The flow asks for the keepers after the keys are stored and before it keeps the key.
+            val suite = object : SuiteApps by SuiteApps.None {
+                override fun keepers(): List<KeeperApp> = emptyList<KeeperApp>().also { fail(app) }
+            }
+            val model = EnterViewModel(app.crypto, startOver = false, inline, suite = suite)
+
+            enterAll(model, key.words())
+
+            assertEquals("failure $index", FlowDone(kept), model.state.value)
+            assertNull("the key left memory", heldKey(model, FlowViewModel::class.java, "keeping"))
+            app.keysetReadFails = null
+            app.keystoreFails = false
+            assertTrue("it was kept all the time", app.crypto.setup.keepsRecoveryKey())
+        }
     }
 
     @Test
@@ -594,10 +623,7 @@ class FlowViewModelsTest {
         app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
         cut(File(folder, "file-key"))
         assertFalse(app.crypto.appLock.isStateCertain())
-
-        val words = enter(app)
-        enterAll(words, app.crypto.setup.createRecoveryKey().words())
-        assertEquals("no stored keyset can prove the words", FlowFailed(SecurityProblem.DAMAGED), words.state.value)
+        assertEquals("no stored keyset can prove any words", FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED), enter(app).state.value)
 
         val model = SecurityViewModel(app.crypto, inline)
         model.refresh()
@@ -645,15 +671,69 @@ class FlowViewModelsTest {
     }
 
     @Test
-    fun aNewKeyThatADamagedKeyFileWouldStopShowsNoWords() {
+    fun aFirstRecoveryKeyThatADamagedKeyFileWouldStopShowsAndAsksForNoWords() {
         val (app, folder) = newApp()
         app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
         damage(File(folder, "file-key"))
 
         assertEquals(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED), create(app).state.value)
+        assertEquals(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED), enter(app).state.value)
 
         SecurityViewModel(app.crypto, inline).onGiveUpFiles()
         assertEquals(CreateIntro, create(app).state.value)
+        assertTrue(enter(app).state.value is EnterWords)
+    }
+
+    @Test
+    fun aFirstRecoveryKeyShowsAndAsksForNoWordsWhileTheKeyOfTheFilesCannotBeRead() {
+        val (app, _) = newApp()
+        app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
+        val security = SecurityViewModel(app.crypto, inline)
+        // Storage fails each read of the file for a moment.
+        app.keysetReadFails = { name -> name == "file-key" }
+
+        security.refresh()
+        assertTrue("the security screen asks to try again", security.state.value.failed)
+        assertEquals(FlowFailed(SecurityProblem.NOT_NOW), create(app).state.value)
+        assertEquals(FlowFailed(SecurityProblem.NOT_NOW), enter(app).state.value)
+
+        app.keysetReadFails = null
+        security.refresh()
+        assertEquals(RecoveryKeyState.NONE, security.state.value.recoveryKey)
+        assertEquals(CreateIntro, create(app).state.value)
+        assertTrue(enter(app).state.value is EnterWords)
+    }
+
+    @Test
+    fun theWordsOfAFinishedSetupAreAskedForAlsoWhenTheOldKeyOfTheFilesIsDamaged() {
+        val (app, folder) = newApp()
+        app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
+        val key = app.crypto.setup.createRecoveryKey()
+        app.crypto.setup.storeDerivedKeys(key)
+        damage(File(folder, "file-key-old"))
+        assertTrue(app.crypto.status().filesCanBeGivenUp)
+        val model = enter(app)
+
+        enterAll(model, key.words())
+        answer(model, PromptOutcome.SUCCEEDED)
+
+        assertEquals("they keep the key all the same", FlowDone(Kept.KEPT), model.state.value)
+    }
+
+    @Test
+    fun otherWordsGetNoOfferToStartOverThatADamagedKeyFileWouldStop() {
+        listOf("file-key", "file-key-old").forEach { damaged ->
+            val (app, folder) = newApp()
+            app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
+            stoppedSetup(app, folder, app.crypto.setup.createRecoveryKey())
+            damage(File(folder, damaged))
+            val model = enter(app)
+
+            enterAll(model, app.crypto.setup.createRecoveryKey().words())
+
+            assertEquals("$damaged: the offer says that the files stay", FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED), model.state.value)
+            assertNull("$damaged: the words left memory", heldKey(model, EnterViewModel::class.java, "entered"))
+        }
     }
 
     @Test

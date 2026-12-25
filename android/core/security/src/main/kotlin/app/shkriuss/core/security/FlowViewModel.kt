@@ -41,7 +41,7 @@ abstract class FlowViewModel<S : Any> internal constructor(
     @Volatile
     private var keeping: RecoveryKey? = null
 
-    /** The other apps that keep the key now being kept, by name. Named on the done screen after **Not now**. */
+    /** The other apps that keep the key now being kept, by name. The done screen names them unless this app surely keeps it. */
     @Volatile
     private var otherKeepers: List<String> = emptyList()
 
@@ -91,10 +91,8 @@ abstract class FlowViewModel<S : Any> internal constructor(
     protected suspend fun keep(key: RecoveryKey, askFirst: Boolean = true) {
         keeping = key
         if (askFirst) {
-            otherKeepers = emptyList()
-            val others = suite.keepers().filter { it.keyId == key.keyId.toString() }
-            if (others.isNotEmpty() && !crypto.setup.keepsRecoveryKey()) {
-                otherKeepers = others.map { it.label }
+            otherKeepers = suite.keepers().filter { it.keyId == key.keyId.toString() }.map { it.label }
+            if (otherKeepers.isNotEmpty() && !crypto.setup.keepsRecoveryKey()) {
                 show(flowScreen(FlowKeepAsk(otherKeepers)))
                 return
             }
@@ -104,9 +102,9 @@ abstract class FlowViewModel<S : Any> internal constructor(
             val step = crypto.setup.beginKeepRecoveryKey(key)
             if (step == null) FlowDone(keptWithNothingToDo(), appLockWentOff) else FlowKeeping(prompt = PromptRequest(++requests, step))
         } catch (_: BlobException) {
-            FlowKeeping(note = KeepNote.FAILED)
+            keepingCannotBegin()
         } catch (_: CannotMakeHardwareKeyException) {
-            FlowKeeping(note = KeepNote.FAILED)
+            keepingCannotBegin()
         }
         if (next is FlowDone) keeping = null
         show(flowScreen(next))
@@ -119,6 +117,19 @@ abstract class FlowViewModel<S : Any> internal constructor(
         crypto.setup.keepsNoRecoveryKey() -> Kept.NOT_KEPT
         // Also a kept copy that cannot be read just now: it is still kept.
         else -> Kept.KEPT
+    }
+
+    /**
+     * What follows when keeping the key cannot begin now. Only an app that
+     * surely keeps none offers another try, which can end with "This phone
+     * does not keep it." Any other app may still have the copy it kept
+     * before, so its flow is done, and says so, or that nobody can tell,
+     * or which other app keeps the key.
+     */
+    private fun keepingCannotBegin(): FlowStep = when {
+        crypto.setup.keepsNoRecoveryKey() -> FlowKeeping(note = KeepNote.FAILED)
+        crypto.setup.keepsRecoveryKey() -> FlowDone(Kept.KEPT, appLockWentOff)
+        else -> FlowDone(kept = null, appLockWentOff, otherKeepers)
     }
 
     /** The user asks for the system prompt again, after closing it. */

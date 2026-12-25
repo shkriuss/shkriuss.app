@@ -109,13 +109,16 @@ data class FlowKeeping(val prompt: PromptRequest? = null, val note: KeepNote? = 
 data class FlowKeepAsk(val keepers: List<String>) : FlowStep
 
 /**
- * The flow is done. [appLockOff] is true when storing the keys turned the
- * app lock off: a repaired key file of the app lock, or the words after
- * the app lock was reset. The screen then says how to turn it on again.
- * [keptIn] names the other apps that keep this recovery key, when the user
- * chose not to keep it here too: then the paper is not the only copy.
+ * The flow is done. [kept] is null when nobody can tell now whether this
+ * phone keeps the recovery key: it may still keep a copy from before that
+ * cannot be read just then. [appLockOff] is true when storing the keys
+ * turned the app lock off: a repaired key file of the app lock, or the
+ * words after the app lock was reset. The screen then says how to turn it
+ * on again. [keptIn] names the other apps that keep this recovery key,
+ * when this app does not keep it too or cannot tell: then the paper is not
+ * the only copy.
  */
-data class FlowDone(val kept: Kept, val appLockOff: Boolean = false, val keptIn: List<String> = emptyList()) : FlowStep
+data class FlowDone(val kept: Kept?, val appLockOff: Boolean = false, val keptIn: List<String> = emptyList()) : FlowStep
 
 /** The flow stopped. Nothing was stored, or what was stored is whole. */
 data class FlowFailed(val problem: SecurityProblem) : FlowStep

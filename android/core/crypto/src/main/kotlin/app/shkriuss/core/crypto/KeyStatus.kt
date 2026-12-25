@@ -47,6 +47,14 @@ class KeyStatus internal constructor(
      * on any device.
      */
     val filesCanBeGivenUp: Boolean,
+    /**
+     * True if no recovery key can be stored before those files are given
+     * up: a new one, entered words and keys from another app all fail. It
+     * is so in an app with no recovery key yet whose key of the files is
+     * damaged, unless a setup that stopped left a keyset that can prove
+     * its words.
+     */
+    val filesStopEveryKey: Boolean,
     /** The hardware keys that wrap this app's keysets, with the level of each. */
     val hardwareKeys: List<HardwareKeyStatus>,
     /**

@@ -7,8 +7,9 @@ development.
 
 - **Recovery key screens** show the security screen of an app that
   cannot tell whether its phone keeps the recovery key, whether its app
-  lock is on, and which keys it has, and the screen that shows the words
-  again while the keys cannot be read.
+  lock is on, and which keys it has, the screen that shows the words
+  again while the keys cannot be read, and the end of a flow that cannot
+  tell whether the phone keeps the key.
 - **Empty, loading and error states** shows an error state with two
   buttons, as an app whose file is damaged has.
 - **Progress bars** shows the progress circle, a turning circle for

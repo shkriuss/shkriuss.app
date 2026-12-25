@@ -183,6 +183,22 @@ class StartOverTest {
     }
 
     @Test
+    fun aFirstSetupSaysThatTheKeyOfTheFilesCannotBeReadBeforeTheUserWritesWords() {
+        val app = TestApp(temporary.newFolder())
+        addFile(app.open(), Files(), fileId(1))
+        val before = app.snapshot()
+
+        app.readFails = { it == KeysetName.FILE_KEY }
+        val crypto = app.open()
+        assertEquals("no screen offers a new recovery key", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.status() })
+        assertEquals("it could not be stored", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.storeDerivedKeys(fresh) })
+        assertEquals("nothing is written", before, app.snapshot())
+
+        app.readFails = null
+        assertFalse("a random key is no sign of a setup that stopped", app.open().status().setupIsUnfinished)
+    }
+
+    @Test
     fun aStoppedSetupWhoseKeptKeyAndroidCannotLookAtIsNotUnfinished() {
         val (app, _) = stoppedSetup()
         val before = app.snapshot()

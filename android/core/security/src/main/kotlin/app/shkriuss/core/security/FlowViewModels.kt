@@ -134,8 +134,11 @@ class EnterViewModel internal constructor(
     private var entered: RecoveryKey? = null
 
     init {
-        // Starting over would stop on the damaged file only after the user typed 24 words.
-        if (startOver) work { if (crypto.status().filesCanBeGivenUp) show(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED)) }
+        // The words could not be stored, and the user would read that only after typing 24 of them.
+        work {
+            val status = crypto.status()
+            if (status.filesStopEveryKey || (startOver && status.filesCanBeGivenUp)) show(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED))
+        }
     }
 
     override fun flowScreen(step: FlowStep): EnterScreen = step
@@ -187,11 +190,14 @@ class EnterViewModel internal constructor(
                 KeySetupResult.KEY_ID_IN_USE -> show(FlowFailed(SecurityProblem.KEY_ID_IN_USE))
                 KeySetupResult.DIFFERENT_RECOVERY_KEY -> {
                     val status = crypto.status()
-                    if (status.setupIsUnfinished) {
-                        entered = key
-                        show(EnterStartOverOffer)
-                    } else {
-                        show(EnterDifferentKey(status.keyId?.toString()))
+                    when {
+                        !status.setupIsUnfinished -> show(EnterDifferentKey(status.keyId?.toString()))
+                        // Starting over would stop on the damaged file, and its offer says that the files stay.
+                        status.filesCanBeGivenUp -> show(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED))
+                        else -> {
+                            entered = key
+                            show(EnterStartOverOffer)
+                        }
                     }
                 }
             }

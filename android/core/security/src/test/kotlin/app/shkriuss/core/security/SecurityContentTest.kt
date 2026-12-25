@@ -208,6 +208,21 @@ class SecurityContentTest {
     }
 
     @Test
+    fun theDoneScreenSaysWhenNobodyCanTellWhetherThePhoneKeepsTheKey() {
+        compose.setContent { ShkTheme { EnterContent(FlowDone(kept = null), false, EnterActions()) } }
+        compose.onNodeWithText(text(R.string.sec_done_unsure)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_done_kept)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.sec_done_not_kept)).assertDoesNotExist()
+    }
+
+    @Test
+    fun anotherAppThatKeepsTheKeyIsNamedAlsoWhenThisOneCannotTell() {
+        compose.setContent { ShkTheme { EnterContent(FlowDone(kept = null, keptIn = listOf("Water")), false, EnterActions()) } }
+        compose.onNodeWithText(compose.activity.getString(R.string.sec_kept_in, "Water")).assertExists()
+        compose.onNodeWithText(text(R.string.sec_done_unsure)).assertDoesNotExist()
+    }
+
+    @Test
     fun afterASetupThatStoppedTheSentenceIsNotShown() {
         securityScreen(RecoveryKeyState.UNFINISHED)
         compose.onNodeWithText(text(R.string.sec_no_key_other_app)).assertDoesNotExist()

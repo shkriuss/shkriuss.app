@@ -87,12 +87,13 @@
     <string name="sec_done_kept">This phone keeps it. Your paper copy is the backup.</string>
     <string name="sec_done_not_kept">This phone does not keep it. Your paper copy is the only copy.</string>
     <string name="sec_done_no_lock">This phone has no screen lock, so it cannot keep the recovery key. Your paper copy is the only copy.</string>
+    <string name="sec_done_unsure">The app cannot tell now whether this phone keeps it. The security screen can say so in a moment. Keep your paper copy.</string>
     <string name="sec_failed_title">That did not work</string>
     <string name="sec_problem_not_now">The keys could not be stored now. Unlock the phone and try again in a moment.</string>
     <string name="sec_problem_damaged">A key file is damaged, and these words could not repair it. Check that they are your words.</string>
     <string name="sec_problem_cannot_make_key">Android could not make a key for this app. Try again later.</string>
     <string name="sec_problem_key_id_in_use">These words cannot be used in this app, because their short name is already taken by another key. This is very rare. Check the words and try again.</string>
-    <string name="sec_problem_file_keys_damaged">A key file for files is damaged. Give those files up on the security screen first. Then start over.</string>
+    <string name="sec_problem_file_keys_damaged">A key file for files is damaged. Give those files up on the security screen first. Then try again.</string>
     <string name="sec_problem_setup_unfinished">Setting up a recovery key stopped half way in this app. Open the security screen to finish it or to start over.</string>
     <string name="sec_problem_already_set_up">This app already has a recovery key.</string>
 

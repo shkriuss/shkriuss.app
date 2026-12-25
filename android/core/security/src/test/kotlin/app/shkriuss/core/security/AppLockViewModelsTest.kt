@@ -373,6 +373,27 @@ class AppLockViewModelsTest {
     }
 
     @Test
+    fun whileTheKeptKeyCannotBeReadTurningOnDoesNotSayThatThePhoneDoesNotKeepIt() {
+        val (app, _) = newApp()
+        val key = withKeys(app)
+        keep(app, key)
+        // Storage fails each read of the kept copy for a moment.
+        app.keysetReadFails = { name -> name == "recovery" }
+        val model = turnOnModel(app)
+        assertEquals(TurnOnIntro(keeper = true), model.state.value)
+
+        model.onContinue()
+        assertEquals("it says that the kept key cannot be read", TurnOnAllWords(WordEntry.empty(), keptUnreadable = true), model.state.value)
+        app.keysetReadFails = null
+        enterAll(model, key.words())
+        assertNotNull("the paper is the proof", (model.state.value as TurnOnLocking).prompt)
+
+        val again = turnOnModel(app)
+        again.onContinue()
+        assertNotNull("four words after the prompt, as always", (again.state.value as TurnOnReading).prompt)
+    }
+
+    @Test
     fun aKeeperAppAsksForFourWordsAfterOnePromptAndNeverShowsThem() {
         val (app, _) = newApp()
         val key = withKeys(app)

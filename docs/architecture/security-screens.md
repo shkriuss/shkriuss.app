@@ -55,7 +55,7 @@ exported, with no permission: it checks the calling app first
 |---|---|
 | `SecurityActivity` | Where the recovery key stands: none, a setup that stopped, or set up with its key ID. With none, it says how to use a key that another app of the suite has: "If another shkriuss app already has your recovery key, tap I have a recovery key and enter the same words." With a keeper on the phone, also **Get the keys from Water**. Whether this phone keeps it, or which app does: "The recovery key is kept in Water", with **Open Water**. While the kept copy cannot be read, it says that it cannot tell, with **Try again**. The app lock: on, off, reset, or that it cannot tell. The screen lock. Each hardware key and where it lives: StrongBox, TEE, secure hardware of an unnamed kind, or software only, and whether one may be missing from the list because it cannot be read. A repair notice, and "Give up these files" when a keyset no words can bring back is damaged. |
 | `CreateRecoveryKeyActivity` | Before the words; the 24 words; four of them to confirm at positions picked at random; storing; keeping the key with the system prompt; done. If only keeping fails, it says that the recovery key is set up, and offers another try. With the start-over extra, the new key starts a stopped setup over. When a damaged key file would stop the new key, it says so before it shows any words. |
-| `EnterRecoveryKeyActivity` | The 24 words, typed one at a time; the check; storing, which also repairs a damaged keyset; keeping, as in the create flow; done. Other words in a stopped setup offer to start over. With the start-over extra, it says before the first word when a damaged key file would stop them. |
+| `EnterRecoveryKeyActivity` | The 24 words, typed one at a time; the check; storing, which also repairs a damaged keyset; keeping, as in the create flow; done. An app that may keep the key already gets no other try when keeping cannot begin: the end says that this phone keeps it, or that the app cannot tell now. Other words in a stopped setup offer to start over. When a damaged key file would stop all words, it says so before the first word. When it would stop only starting over, it says so in place of the offer, and with the start-over extra before the first word. |
 | `ShowRecoveryKeyActivity` | Before the prompt; the words, once per prompt. It says that this phone does not keep the key only when that is certain. While the keys cannot be read, it offers **Try again**. |
 | `AppLockActivity` | The app lock screen ([The app lock](#the-app-lock)). |
 | `TurnOnAppLockActivity` | Turning the app lock on: the warning, the words, the prompt. In an app that does not keep the key, with a keeper of its key on the phone, also **Check the words in Water**. |
@@ -295,7 +295,8 @@ Keepers on the other screens:
    step 6). After **Not now**, the done screen names that keeper
    (`FlowDone.keptIn`) instead of saying the paper is the only copy.
    So does **Not now** after **Keep it here too** and a prompt that was
-   closed or failed.
+   closed or failed, and an end that cannot tell whether this app keeps
+   the key.
 
 ## What protects the words
 
@@ -843,9 +844,11 @@ file says that.
 - `FlowViewModelsTest`: every flow with real cryptography on the
   stand-in for the Keystore, with the prompt answered, closed and gone.
   This includes start over, repair, giving files up and a phone with no
-  screen lock. A prompt asked for before the show screen stopped shows no
-  words, also when the stop runs before its answer arrives. A flow on its
-  failure screen holds no recovery key.
+  screen lock. Each flow names a key file that would stop its words
+  before it shows or asks for them. A kept copy that cannot be read is
+  never called not kept. A prompt asked for before the show screen
+  stopped shows no words, also when the stop runs before its answer
+  arrives. A flow on its failure screen holds no recovery key.
 - `SecurityActivitiesTest`: every screen blocks screenshots and keeps
   autofill and content capture away. Every screen ignores a covered tap,
   every view of it is marked for accessibility tools only, and it hides

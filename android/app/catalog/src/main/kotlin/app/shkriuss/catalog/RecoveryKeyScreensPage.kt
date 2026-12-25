@@ -76,6 +76,7 @@ enum class SecuritySample(@param:StringRes val title: Int) {
     EnterTheWords(R.string.sample_enter_words),
     EnterStartOver(R.string.sample_enter_start_over),
     EnterDoneAppLockOff(R.string.sample_enter_done_app_lock_off),
+    EnterDoneCannotTell(R.string.sample_enter_done_cannot_tell),
     ShowTheWords(R.string.sample_show_words),
     ShowKeysNotNow(R.string.sample_show_not_now),
     SecurityKeepers(R.string.sample_security_keepers),
@@ -222,6 +223,7 @@ private fun Sample(sample: SecuritySample, onBack: () -> Unit, modifier: Modifie
         SecuritySample.EnterStartOver -> EnterContent(EnterStartOverOffer, false, EnterActions(onBack = onBack), modifier)
         SecuritySample.EnterDoneAppLockOff ->
             EnterContent(FlowDone(Kept.KEPT, appLockOff = true), false, EnterActions(onBack = onBack), modifier)
+        SecuritySample.EnterDoneCannotTell -> EnterContent(FlowDone(kept = null), false, EnterActions(onBack = onBack), modifier)
         SecuritySample.ShowTheWords -> ShowContent(ShowWords(sampleWords), false, ShowActions(onBack = onBack), modifier)
         SecuritySample.ShowKeysNotNow -> ShowContent(ShowNotNow, false, ShowActions(onBack = onBack), modifier)
         SecuritySample.SecurityKeepers -> SecurityContent(

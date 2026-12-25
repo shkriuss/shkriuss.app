@@ -248,15 +248,15 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * answer: a `record` or a kept key that Android cannot look at now
      * may be there, and the setup counts as not unfinished. Throws
      * [BlobException] if a `backup`, `file-key-old` or `file-key` file may
-     * be there but Android cannot read it now. Both ways on need all three
-     * files, and would fail only after the user wrote or typed 24 words.
+     * be there but Android cannot read it now. A first setup needs all
+     * three files, and so do both ways on from a stopped one. Each would
+     * fail only after the user wrote or typed 24 words.
      */
     internal fun isUnfinished(): Boolean {
         if (!vault.isMissing(KeysetName.RECORD) || !vault.isMissing(KeysetName.RECOVERY)) return false
-        // Each one is read, also when the first says it already.
-        val leftBehind = listOf(KeysetName.BACKUP, KeysetName.FILE_KEY_OLD).filter { vault.blobIfReadable(it) != null }
-        if (leftBehind.isNotEmpty()) vault.blobIfReadable(KeysetName.FILE_KEY)
-        return leftBehind.isNotEmpty()
+        // Each one is read, also when the answer is known already. The random `file-key` of a first setup is no sign of a stopped one.
+        vault.blobIfReadable(KeysetName.FILE_KEY)
+        return listOf(KeysetName.BACKUP, KeysetName.FILE_KEY_OLD).count { vault.blobIfReadable(it) != null } > 0
     }
 
     /**
@@ -740,5 +740,17 @@ class KeySetup internal constructor(private val vault: KeyVault) {
         if (vault.isMissing(KeysetName.RECORD) && vault.look(KeysetName.FILE_KEY) is Stored.Damaged) {
             add(KeysetName.FILE_KEY)
         }
+    }
+
+    /**
+     * True if no recovery key can be stored before the damaged `file-key`
+     * is given up: the app has no `record`, and no `backup` that could
+     * prove any words ([storeDerivedKeys]). False while the Keystore
+     * cannot say whether that `backup` opens.
+     */
+    internal fun damagedFileKeyStopsEveryKey(): Boolean {
+        if (KeysetName.FILE_KEY !in damagedFileKeysToGiveUp()) return false
+        val backup = vault.look(KeysetName.BACKUP)
+        return backup !is Stored.Open && backup !is Stored.NotUsableNow
     }
 }

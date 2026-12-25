@@ -388,7 +388,8 @@ class TurnOnViewModel internal constructor(
     init {
         work {
             val first = if (crypto.appLock.canTurnOn()) {
-                val keeper = crypto.setup.keepsRecoveryKey()
+                // Also while the kept copy cannot be read: then the prompt's step says so, and asks for all 24 words.
+                val keeper = !crypto.setup.keepsNoRecoveryKey()
                 // Only the apps that keep this app's own recovery key can check its words.
                 val keyId = if (keeper) null else crypto.status().keyId?.toString()
                 val keepers = keyId?.let { id -> suite.keepers().filter { it.keyId == id } }.orEmpty()
