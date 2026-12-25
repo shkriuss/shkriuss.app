@@ -267,14 +267,15 @@ internal fun MealsDatabase.letRoomWatch() = runBlocking {
     useWriterConnection { connection -> connection.executeSQL("ALTER TABLE room_log_away RENAME TO room_table_modification_log") }
 }
 
-/** Waits until Room watches [table] for writes: its triggers are there. What makes a later read fail must not make this start fail. */
-internal fun MealsDatabase.awaitWatched(table: String) = eventually {
-    runBlocking {
-        useWriterConnection { connection ->
-            connection.usePrepared("SELECT COUNT(*) FROM sqlite_temp_master WHERE type = 'trigger' AND tbl_name = '$table'") {
-                it.step()
-                it.getLong(0) > 0
-            }
+/** Waits until Room [watches] [table]. What makes a later read fail must not make this start fail. */
+internal fun MealsDatabase.awaitWatched(table: String) = eventually { watches(table) }
+
+/** True once Room watches [table] for writes: its triggers are there. */
+internal fun MealsDatabase.watches(table: String): Boolean = runBlocking {
+    useWriterConnection { connection ->
+        connection.usePrepared("SELECT COUNT(*) FROM sqlite_temp_master WHERE type = 'trigger' AND tbl_name = '$table'") {
+            it.step()
+            it.getLong(0) > 0
         }
     }
 }
@@ -306,3 +307,6 @@ internal fun stays(millis: Long = 1_000, condition: () -> Boolean) {
 internal object NoUndo : UndoTurns {
     override suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T = action(emptySet())
 }
+
+/** A Save in a test with no snackbar. */
+internal suspend fun MealsRepository.saveMeal(id: String, changes: MealChanges): Saved = saveMeal(id, changes, NoUndo)

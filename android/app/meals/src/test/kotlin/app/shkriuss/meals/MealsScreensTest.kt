@@ -440,7 +440,7 @@ class MealsScreensTest {
 
         seed { newMeal("Lobio", photos = listOf(newPhoto())) }
         compose.waitUntil(5_000) { sync.pokes.get() == 2 }
-        seed { saveMeal(meal, MealChanges(name = "Khachapuri with an egg")) }
+        seed { saveMeal(meal, MealChanges(name = "Khachapuri with an egg"), testApp.test.services.snackbars) }
         compose.waitUntil(5_000) { sync.pokes.get() == 3 }
         val undo = seed { checkNotNull(deleteMeal(meal)) }
         compose.waitUntil(5_000) { sync.pokes.get() == 4 }

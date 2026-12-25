@@ -155,7 +155,10 @@ Tap the tick box of a task when you have done it.
 2. A task that repeats moves to its next date after today, or after its
    due date if you tick it early, and stays not done. A message says
    when, for example "Next: Wed 18 Nov". Dates you missed are skipped.
-3. Tap **Undo** in the message to put the task back as it was.
+3. Tap **Undo** in the message to put the task back, with its due date.
+   Its reminder counts from that moment: a time that has passed does not
+   remind you again, and a snooze is gone. If you still want a reminder,
+   set a later time.
 4. To open a done task again, clear its tick under **Done**.
 
 ## Change or delete a task
@@ -372,6 +375,11 @@ It works as [in Water](water.md#sync).
 
 ## If the file with your tasks is damaged
 
+This section is about the next version of Tasks. In Tasks 1.0.0,
+Android deletes a damaged file, and Tasks starts empty without a word.
+Then only a backup has your tasks. So make a backup now, before you
+update ([Back up and restore](#back-up-and-restore)).
+
 Tasks keeps your tasks in one file on the phone. A fault of the phone's
 storage can damage it. Tasks then shows "The file with your tasks is
 damaged" in place of its screens. The file is still on the phone, and
@@ -406,7 +414,9 @@ leaves nothing to delete in Settings.
 
 Tasks knows that it had the file from a small mark in its own storage.
 If a fault takes that mark away too, Tasks cannot tell this from its
-first start, and starts empty.
+first start, and starts empty. Tasks 1.0.0 makes no such mark. The next
+version makes it at its first start, so it does not notice a file that
+was lost before that.
 
 ## TalkBack
 

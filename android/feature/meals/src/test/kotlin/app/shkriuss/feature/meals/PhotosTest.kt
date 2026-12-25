@@ -127,6 +127,19 @@ class PhotosTest {
     }
 
     @Test
+    fun aCaptureFileThatIsLeftGoesButNotTheOneThatTheCameraHas() {
+        val capture = store.newCapture()
+        assertTrue(store.removeLeftCapture())
+        assertTrue("The camera has it", capture.exists())
+
+        // Another run of Meals knows nothing of that camera: the file is one that was left.
+        assertTrue(PhotoStore(store.folder, checkNotNull(capture.parentFile)).removeLeftCapture())
+        assertFalse(capture.exists())
+        assertTrue(store.removeCapture())
+        assertTrue("Nothing to remove is done", store.removeLeftCapture())
+    }
+
+    @Test
     fun noFolderForTheCameraThrows() {
         val blocked = PhotoStore(File(folder, "photos"), File(folder, "camera").apply { writeBytes(byteArrayOf(1)) })
 

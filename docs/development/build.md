@@ -372,7 +372,10 @@ second build must write the same mapping file, or the release stops. See
   that passed. It runs small sample classes with JUnit, and Gradle runs
   them too: one passes and two are skipped
   ([emulator-tests.md](emulator-tests.md#what-the-runner-writes)). It is
-  owner-only, as the runner is.
+  owner-only, as the runner is. `ScreenshotConfigTest`, also in
+  `core/testing`, checks the names of the four screenshot
+  configurations, and the screen that each one sets up
+  ([Screenshot tests](#screenshot-tests)).
 - `core/crypto` has 27 test classes with 303 tests. They are the items 1
   to 8 and 10 to 13 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
@@ -580,7 +583,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 27 test classes with 306 tests
+- `core/security` has 28 test classes with 320 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -620,6 +623,11 @@ second build must write the same mapping file, or the release stops. See
     library has no merged manifest of an app, so each test names the
     activities it would hold. `AppLockCheckWithoutALockedAppTest` uses
     an app class whose app lock is off.
+  - `CaptureWholeScreenTest` tries the capture of a whole screen of
+    `core/testing` ([Screenshot tests](#screenshot-tests)) on sample
+    screens. It is here because `core/testing` itself has no Compose. It
+    makes no image. It checks the path of each one, and how far each part
+    had scrolled then.
   - `FirstNeedTest.kt` holds three classes for the dialog that shows
     when the recovery key is first needed.
     `FirstNeedFormTest` is plain code. `FirstNeedTest` draws the dialog
@@ -1563,7 +1571,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 17 test classes with 285 tests: the schema,
+- `feature/meals` has 17 test classes with 316 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1576,23 +1584,30 @@ second build must write the same mapping file, or the release stops. See
   by its EXIF data, nothing of the original but its pixels, and an image
   of more than 200 million pixels refused from its header alone
   (`PhotosTest`); the photos with real keys: a photo made, read,
-  refused, at 2 GB, waiting for the gate of the app lock, damaged and
-  saved as a copy, and the move of the file keys to the recovery key
+  refused, at 2 GB, waiting for the gate of the app lock, damaged, also
+  in its first bytes, and saved as a copy, a read that opens no key
+  while Meals is away, and the move of the file keys to the recovery key
   (`PhotoFilesTest`); the repository, with Undo, the wipe, the sweep,
   the photos of a deleted meal with its time, the pokes and the keys to
   seal again (`MealsRepositoryTest`); the one snackbar, the end of its
   Undo, a pressed Undo that takes its snackbar at once, and the messages
   about photos (`MealsSnackbarsTest`); the capture file and the sweep
-  that every start removes and runs (`MealsServicesTest`); and the
+  that every start removes and runs, but not the file that the camera
+  has (`MealsServicesTest`); and the
   ViewModels, also a day, History and Settings that cannot be read and
   show the meals again once a later read works, a very long text that
   goes only in part into the saved state, the 2 GB count of the form, a
   photo still being made for a form that closed, the form when its
-  ViewModel goes, the wait for the camera, a copy saved by the photo's
-  ID after the photo view went, a closed form that leaves nothing in the
+  ViewModel goes, the wait for the camera, the next photo that waits
+  until the file of a camera that gave none is gone, a copy saved by the
+  photo's ID after the photo view went, a copy that goes on after its
+  form closed, a closed form that leaves nothing in the
   saved state, an open form that reads its photos again once a stream
-  moved in, and a refused Save whose form comes back while **Add a
-  meal** opens one, with the form's work on the main thread and the save
+  moved in, a form whose Save was written just before a stop, which does
+  not come back, a refused Save that asks before its new meal goes and
+  leaves the next form alone, a photo for a form that came back, and a
+  refused Save whose form comes back while **Add a meal** opens one,
+  with the form's work on the main thread and the save
   on another (`ViewModelsTest`); how far a zoomed photo can be dragged
   (`PanLimitsTest`); what Meals starts of Android's camera, photo picker
   and "create document" screen, and which answers it takes
@@ -1626,7 +1641,8 @@ second build must write the same mapping file, or the release stops. See
   - `BackupViewModelTest`: the rows of Settings, going on after the
     recovery key with the move of the file keys done first, a backup
     and what stops one before it is written, also a wipe that the
-    database refuses, an Undo still open and photo keys that cannot
+    database refuses, a capture file that cannot be removed, an Undo
+    still open and photo keys that cannot
     move yet, each answer, also photos left out, the question with when
     the backup was made in the phone's time zone and how many meals and
     photos it holds, a restore, and the refusals.
@@ -1792,9 +1808,11 @@ The build refuses it anywhere but in a test
 ([Logging check](#logging-check)), so nothing in it reaches an app. It
 holds the migration test helpers and the fakes of
 [architecture/data.md](../architecture/data.md#migration-tests), the
-runner of the tests on an emulator, and the check that every screen of
+runner of the tests on an emulator, the check that every screen of
 an app is behind the app lock
-([security-screens.md](../architecture/security-screens.md#every-screen-is-behind-the-gate)).
+([security-screens.md](../architecture/security-screens.md#every-screen-is-behind-the-gate)),
+and the four screenshot configurations with the capture of a whole
+screen ([Screenshot tests](#screenshot-tests)).
 
 `FailedReads.kt` makes a database that cannot be read for a moment, for
 the `FailedReadsTest` of an app. `rename` gives a table or a column
@@ -1853,8 +1871,9 @@ Why the helper lives in `core/testing`:
   of their own in the APK rules check ([Test fixtures](#test-fixtures),
   point 5), which is owner-only.
 - `core/testing` names `core/security`, the test fixtures of
-  `core/crypto`, Activity Compose, the Compose test library and
-  Lifecycle's ViewModel as `compileOnly`. An app's unit tests bring all of them at run time. The
+  `core/crypto`, Activity Compose, the Compose test library, Lifecycle's
+  ViewModel and Robolectric as `compileOnly`. A unit test that uses one
+  of the helpers for screens has what that needs at run time already. The
   tests on an emulator, which use `core/testing` too, get none of them
   from it.
 - Activity Compose comes before the Compose test library in its build
@@ -1921,6 +1940,14 @@ Roborazzi takes screenshots on the JVM, through Robolectric.
 3. `verifyRoborazziDebug` fails when a screenshot differs from its reference.
 4. After an intended UI change, `recordRoborazziDebug` writes new reference
    images. Commit them with the change.
+5. The four configurations (`ScreenshotConfig`) and the capture of a whole
+   screen (`captureWholeScreen`), or of a form in its sheet or pane
+   (`captureWholeWindows`), are in `core/testing`. The capture scrolls the
+   screen, names each image, and asks the test to make it, because only
+   the apps have Roborazzi. `CaptureWholeScreen.kt` in the tests of each
+   app holds that call. The Catalog's also names the one part that
+   scrolls. So a page that no longer scrolls fails, and does not pass
+   with its first image alone.
 
 The test starts the real activity, so the images show the window theme and
 the system bars' space too. Starting the activity through the Compose test

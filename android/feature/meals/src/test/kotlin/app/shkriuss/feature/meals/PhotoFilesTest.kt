@@ -6,6 +6,8 @@ import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.security.deleteUnneededFileKeys
 import app.shkriuss.core.testing.putDamagedAside
 import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -16,6 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -26,6 +29,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -69,7 +73,18 @@ class PhotoFilesTest {
     }
 
     private val adds by lazy { PhotoAdds(repository, crypto.files, canStart, fileKeys, Dispatchers.IO) }
-    private val reader by lazy { PhotoReader(repository, crypto.files, { crypto.status().let { it.needsRepair || it.filesCanBeGivenUp } }, Dispatchers.IO) }
+    private val reader by lazy { readerOf { FileInputStream(it) } }
+
+    /** The reader of the photos, whose files [openStream] opens, and which may use its keys while [usable] is true. */
+    private fun readerOf(usable: Flow<Boolean> = canStart, openStream: (File) -> InputStream) = PhotoReader(
+        repository,
+        crypto.files,
+        { crypto.status().let { it.needsRepair || it.filesCanBeGivenUp } },
+        usable,
+        Dispatchers.IO,
+        openStream,
+    )
+
     private val keyMove by lazy { PhotoKeyMove(repository, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope, { false }) }
 
     @After
@@ -278,6 +293,85 @@ class PhotoFilesTest {
 
         assertEquals(PhotoState.DAMAGED, state(photo))
         assertNull("A place of no size shows nothing", reader.decode(photo.id, photo.size, 0))
+    }
+
+    /** Damage in the first bytes of a stream is refused before any part of it is read. */
+    @Test
+    fun aStreamWhoseFirstBytesAreDamagedIsADamagedPhotoForAnImageAndForACopy() = runBlocking {
+        // `SHK`, the version, and the kind.
+        for (at in 0..4) {
+            val (shown, _) = saved()
+            val (copied, _) = saved()
+            for (photo in listOf(shown, copied)) {
+                val stream = phone.store.stream(photo.id)
+                stream.writeBytes(stream.readBytes().also { it[at] = (it[at] + 1).toByte() })
+            }
+
+            assertNull(reader.decode(shown.id, shown.size, 100))
+            assertEquals("Byte $at", PhotoState.DAMAGED, state(shown))
+            assertEquals("Byte $at", CopyResult.DAMAGED, reader.saveCopy(copied.id, copied.size, TestTarget(startsEmpty = false)))
+            assertEquals("Byte $at", PhotoState.DAMAGED, state(copied))
+        }
+    }
+
+    /** Sync or a restore can move a whole stream in while a read still has the damaged one of before open. */
+    @Test
+    fun damageInTheStreamOfBeforeSaysNothingOfTheOneThatMovedIn() = runBlocking {
+        val damages = listOf<(ByteArray) -> ByteArray>(
+            { bytes -> bytes.also { it[it.size - 20] = (it[it.size - 20] + 1).toByte() } },
+            { bytes -> bytes.also { it[0] = (it[0] + 1).toByte() } },
+        )
+        for (damage in damages) {
+            val (photo, _) = saved()
+            val stream = phone.store.stream(photo.id)
+            val whole = File(temporary.newFolder(), "whole").apply { writeBytes(stream.readBytes()) }
+            stream.writeBytes(damage(stream.readBytes()))
+            lateinit var reading: PhotoReader
+            reading = readerOf { file ->
+                FileInputStream(file).also {
+                    phone.store.moveIn(photo.id) { target -> assertTrue(whole.renameTo(target)) }
+                    reading.streamMovedIn(photo.id)
+                }
+            }
+
+            assertNull("It reads the stream of before", reading.decode(photo.id, photo.size, 100))
+
+            assertEquals(PhotoState.READY, reading.stateOf(photo.id, photo.size))
+        }
+    }
+
+    /** Meals drops its file keys when it leaves the screen. A read that comes to its turn after that must not load them again. */
+    @Test
+    fun aReadOpensItsKeyOnlyWhileMealsMayUseItsKeys() = runBlocking {
+        val (photo, _) = saved()
+        val opened = AtomicInteger()
+        val reading = readerOf { file -> FileInputStream(file).also { opened.incrementAndGet() } }
+        canStart.value = false
+
+        val state = scope.async { reading.stateOf(photo.id, photo.size) }
+        val image = scope.async { reading.decode(photo.id, photo.size, 100) }
+        val copy = scope.async { reading.saveCopy(photo.id, photo.size, TestTarget()) }
+
+        stays { !state.isCompleted && opened.get() == 0 }
+        canStart.value = true
+        assertEquals(PhotoState.READY, state.await())
+        assertNotNull(image.await())
+        assertEquals(CopyResult.SAVED, copy.await())
+    }
+
+    @Test
+    fun aReadThatMealsLeavesRightBeforeItsKeyOpensWaitsUntilMealsIsBack() = runBlocking {
+        val (photo, _) = saved()
+        val looks = AtomicInteger()
+        // Meals is on the screen at the first look and has left it by the second, the one right before the key.
+        val usable = flow { if (looks.incrementAndGet() == 1) emit(true) else emitAll(canStart) }
+        canStart.value = false
+
+        val state = scope.async { readerOf(usable) { FileInputStream(it) }.stateOf(photo.id, photo.size) }
+
+        stays { !state.isCompleted }
+        canStart.value = true
+        assertEquals(PhotoState.READY, state.await())
     }
 
     @Test
@@ -502,5 +596,26 @@ class PhotoFilesTest {
         canStart.value = true
         eventually { !crypto.setup.fileKeyMoveIsPending() }
         assertEquals(2, leaving.turns)
+    }
+
+    @Test
+    fun aPhotoThatWaitedForItsTurnIsNotSealedAgainOnceMealsHasLeft() = runBlocking {
+        saved()
+        crypto.getRecoveryKey()
+        // Meals leaves the screen while the move waits for its first turn.
+        val waiting = object : UndoTurns {
+            var turns = 0
+
+            override suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T {
+                if (turns++ == 0) canStart.value = false
+                return action(emptySet())
+            }
+        }
+
+        assertFalse(PhotoKeyMove(repository, crypto, fileKeys, waiting, Dispatchers.IO, canStart, scope, { false }).run())
+
+        assertEquals(1, phone.database.photos().every().count { !crypto.files.isSealedByCurrentKey(it.wrappedKey) })
+        canStart.value = true
+        eventually { !crypto.setup.fileKeyMoveIsPending() }
     }
 }

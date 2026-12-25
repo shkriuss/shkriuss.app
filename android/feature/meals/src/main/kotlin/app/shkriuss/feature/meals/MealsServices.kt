@@ -131,7 +131,7 @@ class MealsServices(
     val adds: PhotoAdds = PhotoAdds(repository, crypto.files, fileKeysUsable, fileKeys, work)
 
     /** The state of each photo, the images and **Save a copy**. */
-    val reader: PhotoReader = PhotoReader(repository, crypto.files, ::aKeysetIsDamaged, work)
+    val reader: PhotoReader = PhotoReader(repository, crypto.files, ::aKeysetIsDamaged, fileKeysUsable, work)
 
     /** The date and the minute of the screens: Today moves at midnight. */
     val today: MealsToday = MealsToday(clock, scope, zone)
@@ -224,7 +224,7 @@ class MealsServices(
     fun start() {
         backups.start(scope)
         scope.launch {
-            repository.store.removeCapture()
+            repository.store.removeLeftCapture()
             sweep()
             deleteUnneededFileKeys(databaseFile, crypto)
             keyMove.run()

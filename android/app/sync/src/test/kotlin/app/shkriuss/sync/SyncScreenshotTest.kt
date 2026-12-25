@@ -22,6 +22,7 @@ import app.shkriuss.core.sync.SendBlock
 import app.shkriuss.core.sync.SyncCounts
 import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.sync.SyncStatus
+import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.feature.sync.CourierAnswer
 import app.shkriuss.feature.sync.DayWait
 import app.shkriuss.feature.sync.R

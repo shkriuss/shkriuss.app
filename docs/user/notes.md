@@ -75,7 +75,9 @@ every 10 seconds while you type, and when the note closes.
   **Delete note** closes the note and says "Note deleted", with
   **Undo**. Its files go with it.
 - If a save fails, a line above the title says "Could not save the
-  note. Notes tries again." If the note then closes, Notes asks "This
+  note. Notes tries again." Notes tries at your next change, and when
+  the note closes. While the line shows, nothing you typed since the
+  last good save is stored. If the note then closes, Notes asks "This
   note is not saved", with **Try again** and **Discard changes**.
   **Back** keeps the note open.
 
@@ -133,7 +135,21 @@ A file that cannot be opened says why in its row:
 | Not on this phone | The file is not here, for example after a restore of a backup that did not hold it, or while sync has not brought it yet | Wait for sync, or restore a backup that holds the file. If a restore said some files could not be moved in, restore it again. **Remove** removes it, on every phone that syncs |
 | Notes cannot open its files now. Open Recovery key in Settings. | The app lock was reset, or a key file is damaged | Open **Recovery key** in Settings |
 | This file can no longer be opened | Its key was given up, or it needs another recovery key | **Remove** it |
-| This file is damaged | Its stored copy is cut or changed | **Remove** it, and add it again from the original |
+| This file is damaged | Its stored copy, or its key, is cut or changed | First try to get it back, with the steps below. Then **Remove** it, and add it again |
+
+Before you remove a damaged file, try to get it back:
+
+1. Restore a backup that holds it, if you have one. That can bring the
+   file back.
+2. If it still says so and sync is on, tap **Save a copy** for it on
+   your other phones. It may be whole there.
+3. Then tap **Remove** here, and add the file again, from that copy or
+   from the original.
+
+Keep this order. **Remove** is a newer change than anything in the
+backup, so a restore after it does not bring the file back
+([What a restore does](backup.md#what-a-restore-does)). With sync on, it
+also deletes the file on your other phones and on your server.
 
 ## Undo, and deleting for good
 
@@ -276,7 +292,9 @@ It works as [in Water](water.md#sync).
   at once, unless you have typed something that is not saved yet: then
   what you typed stays, and it is saved over the other change. If the
   other phone deleted the note, it closes instead, and what you typed
-  that was not saved yet is lost: at most the last 10 seconds.
+  that was not saved yet is lost: at most the last 10 seconds, or, while
+  "Could not save the note. Notes tries again." shows, everything since
+  the last good save.
 - While you type in a note, Notes does not ask Sync to run at once. It
   does when you close the note or leave Notes, and 15 minutes after a
   change was saved if the note is still open then. So a note you leave
@@ -324,14 +342,23 @@ It works as [in Water](water.md#sync).
 - Files added before the recovery key are encrypted with a key that
   exists only on this phone. Once Notes has your recovery key, it moves
   their keys to it by itself. Until that is done, Notes makes no backup
-  and cannot turn on the app lock. If a file is damaged, the move waits:
-  remove the files marked "This file is damaged".
+  and cannot turn on the app lock. If the key of a file is damaged, or
+  was given up before you had a recovery key, the move waits. Then try
+  to get back the files that are damaged ([Files](#files)). After that,
+  remove those that still say "This file is damaged" or "This file can
+  no longer be opened".
 - **App lock** makes Notes ask for your fingerprint, or your phone's
   PIN, pattern or password, before it shows anything
   ([The app lock](app-lock.md)). It needs the recovery key. Notes shows
   no notifications, so its app lock screen has no choice about them.
 
 ## If the file with your notes is damaged
+
+This section is about the next version of Notes. In Notes 1.0.0,
+Android deletes a damaged file. Notes then starts empty without a word,
+and deletes your attached files too. Then only a backup has them. So
+make a backup now, before you update
+([Back up and restore](#back-up-and-restore)).
 
 Notes keeps your notes in one file on the phone. A fault of the phone's
 storage can damage it. Notes then shows "The file with your notes is
@@ -375,7 +402,9 @@ this phone." **Start empty** then leaves nothing to delete in Settings.
 
 Notes knows that it had the file from a small mark in its own storage.
 If a fault takes that mark away too, Notes cannot tell this from its
-first start, and starts empty.
+first start, and starts empty. Notes 1.0.0 makes no such mark. The next
+version makes it at its first start, so it does not notice a file that
+was lost before that.
 
 ## TalkBack
 
@@ -512,9 +541,9 @@ Limits of backups:
     Make it again, with Notes on the screen.
 14. A file that is damaged but has the right length stays damaged after
     a restore of a good copy of it: a restore brings no stored copy for
-    a file whose stored copy has the right length. Remove it, and add it
-    again from the original. Removing it and restoring again does not
-    bring it back, because the removal is the newer edit.
+    a file whose stored copy has the right length. Go on with the next
+    step for a damaged file ([Files](#files)). Removing it and restoring
+    again does not bring it back, because the removal is the newer edit.
 
 Limits of deleting:
 

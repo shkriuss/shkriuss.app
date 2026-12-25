@@ -285,16 +285,26 @@ cannot allow a phone to join a server: both come with its next version.
   words your other apps use, or **Get the keys from** an app that keeps
   them.
 - If the line says "Water has another recovery key than your server, so
-  nothing of Water syncs.", first open Sync and tap **Sync now**. The
-  line can also show when Water could not read its keys at Sync's last
-  run, and the next run clears it. If it stays once Sync says "Synced",
-  with a time after your tap, Water has its own words. Water cannot
-  change its words today. To sync it, clear Water's storage and enter
-  your server's 24 words: the words of an app that syncs. That deletes
-  Water's drinks on this phone: they come back from the server only if
-  another phone synced them. A backup made before then is locked with
-  Water's old words, so it cannot bring those drinks into a Water that
-  syncs.
+  nothing of Water syncs.", check that before you delete anything. The
+  line also shows when Water could not read its keys at Sync's last run.
+  1. Open Sync, tap **Sync now**, and wait until "Syncing" at the top
+     goes. Then look at Water's own row. "Synced" at the top does not
+     mean that Water synced.
+  2. If the row says anything but "Enter the new recovery key in
+     Water.", Water's words can be right. Do what the row says
+     ([Apps](sync.md#apps)), and tap **Sync now** again.
+  3. If it says that, compare the short names of the recovery keys. In
+     Water, open **Settings** and tap **Recovery key**: it says "Its
+     short name is", then eight letters and digits. Look at the same
+     screen of an app that syncs, on this phone or another.
+  4. If the two are the same, Water has the right words. Do not clear
+     its storage.
+  5. If they differ, Water has its own words, and cannot change them
+     today. To sync it, clear Water's storage and enter the 24 words of
+     the app that syncs. That deletes Water's drinks on this phone: they
+     come back from the server only if another phone synced them. A
+     backup made before then is locked with Water's old words, so it
+     cannot bring those drinks into a Water that syncs.
 - The line under the switch says where sync stands, such as "Synced
   today at 14:05.", or what to do, such as "Sync has not joined a
   server. Open Sync to join one."
@@ -324,6 +334,11 @@ Water and come back. If the message stays for more than a few seconds, swipe Wat
 in the list of recent apps, and open it again.
 
 ## If the file with your drinks is damaged
+
+This section is about Water's next version. In Water 1.0.2, Android
+deletes a damaged file, and Water starts empty without a word. Then only
+a backup has your drinks. So make a backup now, before you update
+([Back up and restore](#back-up-and-restore)).
 
 Water keeps your drinks in one file on the phone. A fault of the phone's
 storage can damage it. Water then shows "The file with your drinks is
@@ -359,7 +374,9 @@ leaves nothing to delete in Settings.
 
 Water knows that it had the file from a small mark in its own storage.
 If a fault takes that mark away too, Water cannot tell this from its
-first start, and starts empty.
+first start, and starts empty. Water 1.0.2 makes no such mark. The next
+version makes it at its first start, so it does not notice a file that
+was lost before that.
 
 ## TalkBack
 

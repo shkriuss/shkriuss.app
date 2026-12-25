@@ -150,7 +150,7 @@ tablet, or a phone on its side, the bar is a rail along the side.
   | "Sync is off in Water." | Turn on **Sync with your server** in Water's Settings. |
   | "Water cannot use its keys now. Open Water." | Open Water, and follow what it says. |
   | "Update Water." | Another phone sent data of a newer Water. |
-  | "Enter the new recovery key in Water.", "Water waits for the server to take its new recovery key." or "The server names an older recovery key than Water's." | The recovery key changed ([Known problems](#known-problems)). |
+  | "Enter the new recovery key in Water.", "Water waits for the server to take its new recovery key." or "The server names an older recovery key than Water's." | The recovery key changed ([Known problems](#known-problems)), or Water has other words than your server ([Water](water.md#sync)). |
   | "Fetching changes", "Sending changes", "Comparing everything", "Sending files: 120 MB of 1.2 GB" or "Fetching files: 20 MB of 75 MB" | Sync is serving Water now. |
   | "Files wait for Wi-Fi." | Turn on **Files on mobile data** to move them now ([Settings](#settings)). It also shows when only deleted files wait to be taken off the server, which happens on any network ([Known problems](#known-problems)). |
   | "Comparing everything. It goes on at 04:00." | The server's share of the day for comparing is used. |
@@ -213,10 +213,12 @@ cannot be reached, clear Sync's storage ([Your data](#your-data)).
 
 Network:
 
-- **Files on mobile data**: off at first. While it is off, files, and
-  the changes that add or change a file, move only on Wi-Fi and other
-  networks that are not metered. Other changes always go on any network,
-  such as the text of a note that has a new photo.
+- **Files on mobile data**: off at first. While it is off, what files
+  and photos hold moves only on Wi-Fi and other networks that are not
+  metered. Everything else goes on any network, such as the text of a
+  note, and the name of a file that another phone added. So a note can
+  list a file that is still "Not on this phone". A file you add here
+  shows on your other phones only once the server has all of it.
 
 Server:
 
@@ -319,7 +321,12 @@ phone stands with your server: the server's address, this phone's name
 and its key, and where each app stands. Its key never leaves the phone.
 While you join with a setup code, it also keeps that code, until the
 join ends or you cancel it. A join left for a day is cancelled at the
-next start.
+next start. One case is different: Sync had asked the server to take
+this phone, and saw no answer. Then the next start asks the server
+whether it did. If it did, this phone has joined, and sync starts. If
+you do not want that, leave the server as below. If it did not, go
+**Back** to the first step to cancel the join.
+
 What it keeps, and what it sends to your server, is in the
 [data inventory](../security/data-inventory.md#sync-appshkriusssync).
 
