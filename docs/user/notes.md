@@ -135,12 +135,21 @@ A file that cannot be opened says why in its row:
 | Not on this phone | The file is not here, for example after a restore of a backup that did not hold it, or while sync has not brought it yet | Wait for sync, or restore a backup that holds the file. If a restore said some files could not be moved in, restore it again. **Remove** removes it, on every phone that syncs |
 | Notes cannot open its files now. Open Recovery key in Settings. | The app lock was reset, or a key file is damaged | Open **Recovery key** in Settings |
 | This file can no longer be opened | Its key was given up, or it needs another recovery key | **Remove** it |
-| This file is damaged | Its stored copy, or its key, is cut or changed | First restore a backup that holds it, if you have one: that can bring the file back. If it still says so, **Remove** it, and add it again from the original |
+| This file is damaged | Its stored copy, or its key, is cut or changed | First try to get it back, with the steps below. Then **Remove** it, and add it again |
 
-Restore before you remove. **Remove** is a newer change than anything in
-the backup, so a restore after it does not bring the file back
-([What a restore does](backup.md#what-a-restore-does)). With sync on,
-the removal also reaches your other phones.
+Before you remove a damaged file, try to get it back:
+
+1. Restore a backup that holds it, if you have one. That can bring the
+   file back.
+2. If it still says so and sync is on, tap **Save a copy** for it on
+   your other phones. It may be whole there.
+3. Then tap **Remove** here, and add the file again, from that copy or
+   from the original.
+
+Keep this order. **Remove** is a newer change than anything in the
+backup, so a restore after it does not bring the file back
+([What a restore does](backup.md#what-a-restore-does)). With sync on, it
+also deletes the file on your other phones and on your server.
 
 ## Undo, and deleting for good
 
@@ -333,11 +342,11 @@ It works as [in Water](water.md#sync).
 - Files added before the recovery key are encrypted with a key that
   exists only on this phone. Once Notes has your recovery key, it moves
   their keys to it by itself. Until that is done, Notes makes no backup
-  and cannot turn on the app lock. If the key of a file is damaged or
-  was given up, the move waits. Then restore a backup first, if you have
-  one: it can mend a file whose copy was cut. After that, remove the
-  files that still say "This file is damaged" or "This file can no
-  longer be opened".
+  and cannot turn on the app lock. If the key of a file is damaged, or
+  was given up before you had a recovery key, the move waits. Then try
+  to get back the files that are damaged ([Files](#files)). After that,
+  remove those that still say "This file is damaged" or "This file can
+  no longer be opened".
 - **App lock** makes Notes ask for your fingerprint, or your phone's
   PIN, pattern or password, before it shows anything
   ([The app lock](app-lock.md)). It needs the recovery key. Notes shows
@@ -532,9 +541,9 @@ Limits of backups:
     Make it again, with Notes on the screen.
 14. A file that is damaged but has the right length stays damaged after
     a restore of a good copy of it: a restore brings no stored copy for
-    a file whose stored copy has the right length. Remove it, and add it
-    again from the original. Removing it and restoring again does not
-    bring it back, because the removal is the newer edit.
+    a file whose stored copy has the right length. Go on with the next
+    step for a damaged file ([Files](#files)). Removing it and restoring
+    again does not bring it back, because the removal is the newer edit.
 
 Limits of deleting:
 

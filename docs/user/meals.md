@@ -131,12 +131,20 @@ row then shows no image.
 | Not on this phone | The photo is not here, for example after a restore of a backup that did not hold it, or while sync has not brought it yet | Wait for sync, or restore a backup that holds the photo. If a restore said some photos could not be moved in, restore it again. **Remove** removes it, on every phone that syncs |
 | Meals cannot open its photos now. Open Recovery key in Settings. | The app lock was reset, or a key file is damaged | Open **Recovery key** in Settings |
 | This photo can no longer be opened | Its key was given up, or it needs another recovery key | **Remove** it |
-| This photo is damaged | Its stored copy, or its key, is cut or changed | First restore a backup that holds it, if you have one: that can bring the photo back. If it still says so, **Remove** it, and add it again |
+| This photo is damaged | Its stored copy, or its key, is cut or changed | First try to get it back, with the steps below. Then **Remove** it, and add it again |
 
-Restore before you remove. **Remove** is a newer change than anything in
-the backup, so a restore after it does not bring the photo back
-([What a restore does](backup.md#what-a-restore-does)). With sync on,
-the removal also reaches your other phones.
+Before you remove a damaged photo, try to get it back:
+
+1. Restore a backup that holds it, if you have one. That can bring the
+   photo back.
+2. If it still says so and sync is on, open the photo on your other
+   phones. It may be whole there. Tap **Save a copy** there.
+3. Then tap **Remove** here, and add the photo again.
+
+Keep this order. **Remove** is a newer change than anything in the
+backup, so a restore after it does not bring the photo back
+([What a restore does](backup.md#what-a-restore-does)). With sync on, it
+also deletes the photo on your other phones and on your server.
 
 Such a photo still counts in the 4 photos of its meal and in the 2 GB
 until you remove it.
@@ -327,20 +335,22 @@ own and the Sync app of shkriuss.app. It works as
   exists only on this phone. Once Meals has your recovery key, it moves
   their keys to it by itself, while Meals is open. Until that is done,
   Meals makes no backup and cannot turn on the app lock, and the
-  records of those photos wait to sync. If the key of a photo is damaged
-  or was given up, the move waits. Then restore a backup first, if you
-  have one: it can mend a photo whose copy was cut. After that, remove
-  the photos that still say "This photo is damaged" or "This photo can
-  no longer be opened".
+  records of those photos wait to sync. If the key of a photo is
+  damaged, or was given up before you had a recovery key, the move
+  waits. Then try to get back the photos that are damaged
+  ([Photos](#photos)). After that, remove those that still say "This
+  photo is damaged" or "This photo can no longer be opened".
 - **App lock** makes Meals ask for your fingerprint, or your phone's
   PIN, pattern or password, before it shows anything
   ([The app lock](app-lock.md)). It needs the recovery key. Meals shows
   no notifications, so its app lock screen has no choice about them.
-  While the camera or the photo picker is open, Meals has left the
-  screen, so what you chose in **Lock the app** counts. With **When it
-  leaves the screen**, Meals asks each time you come back, and then adds
-  the photos. With a time, whoever comes back before it has passed is in
-  Meals without the prompt
+  While the camera is open, Meals has left the screen, so what you chose
+  in **Lock the app** counts. With **When it leaves the screen**, Meals
+  asks when you come back, and then adds the photo. With a time, whoever
+  comes back before it has passed is in Meals without the prompt. The
+  photo picker opens over Meals, and Meals does not lock behind it:
+  whoever closes it is in Meals without the prompt. If the phone's
+  screen turns off, Meals locks there too
   ([Pickers and sharing](app-lock.md#pickers-and-sharing)).
 
 ## If the file with your meals is damaged
@@ -526,7 +536,8 @@ Limits of backups:
     background, no backup was made, and Meals shows nothing about it.
     Make it again, with Meals on the screen.
 15. A photo that is damaged but has the right length stays damaged
-    after a restore of a good copy of it. Remove it, and add it again.
+    after a restore of a good copy of it. Go on with the next step for
+    a damaged photo ([Photos](#photos)).
 
 Limits of deleting:
 

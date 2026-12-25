@@ -123,8 +123,10 @@ pick. A deleted note or file is deleted for good once its **Undo** ends:
 its title, text, name and key are cleared, and its file is removed.
 What stays is a marked row with no content. A backup you made before
 that still holds it: delete such a backup where you put it. One
-exception: a file that a restore or sync brings, and that is as new as
-the deletion of its note or newer, stays on the phone and shows nowhere
+exception: a file that comes after its note was deleted, and is as new
+as that deletion or newer. If a restore brings it, it stays on the phone
+and shows nowhere. If sync brings it, only its name, type and size stay
+on the phone, and the file itself stays on your server, locked
 ([Your data](notes.md#your-data)). Notes stores no name of yours, no
 location and no data from other apps, and it never reads what a file
 holds, such as where a photo was taken.
@@ -203,9 +205,11 @@ the original but its pixels: no place, time or camera details. A
 deleted meal is deleted for good once its **Undo** ends: its content is
 cleared and its photos are removed. What stays is a marked row with no
 content. A backup you made before that still holds it: delete such a
-backup where you put it. One exception: a photo that a restore or sync
-brings, and that is as new as the deletion of its meal or newer, stays
-on the phone and shows nowhere ([Your data](meals.md#your-data)). Meals
+backup where you put it. One exception: a photo that comes after its
+meal was deleted, and is as new as that deletion or newer. If a restore
+brings it, it stays on the phone and shows nowhere. If sync brings it,
+only a row without the picture stays on the phone, and the photo itself
+stays on your server, locked ([Your data](meals.md#your-data)). Meals
 stores no name of yours, no location and no data from other apps.
 
 Your keyboard sees what you type into what you ate or a note, as in

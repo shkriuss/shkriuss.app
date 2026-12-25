@@ -135,6 +135,12 @@ With **When it leaves the screen**, nobody who finds your phone in the
 file picker can get back into the app without the prompt. With a time,
 they can until that time has passed.
 
+Android's photo picker, which Meals opens for **Choose photos**, is
+different. It opens over the app, so the app has not left the screen and
+does not lock behind it. Whoever closes the photo picker is in the app
+without the prompt. If the phone's screen turns off, the app locks there
+too.
+
 ## The app lock screen asks first
 
 While the app lock is on, the app lock screen asks for the system prompt
