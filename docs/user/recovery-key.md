@@ -8,8 +8,9 @@ Water, Reminders, Tasks, Notes, Budget and Meals have these screens.
 
 Where they are: open the app's **Settings**. Under **Security**, tap
 **Recovery key**. That opens the app's security screen. The row says
-**Not set up**, **Setup not finished** or **Set up**. Later apps have
-the same row in their settings.
+**Not set up**, **Setup not finished** or **Set up**. In Meals it can
+also say **Could not be read now**: tap it, and that screen has **Try
+again**. Later apps have the same row in their settings.
 
 To see the screens without an app that has them: from version 0.3.0,
 the [Catalog app](apps.md) shows every state of these screens with

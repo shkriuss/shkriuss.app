@@ -149,6 +149,10 @@ also deletes the photo on your other phones and on your server.
 Such a photo still counts in the 4 photos of its meal and in the 2 GB
 until you remove it.
 
+If the photo view says "Could not open this photo.", tap **Try again**.
+The phone could not read the photo just now. That does not mean that it
+is damaged: do not remove it.
+
 ## Undo, and deleting for good
 
 When the **Undo** of a deleted meal ends, Meals deletes it for good: it
@@ -559,14 +563,10 @@ Other:
     request. Use test words.
 21. No accessibility checks run on an emulator for Meals. A TalkBack
     pass on a phone stands in for them.
-22. Two dialogs have no screenshot test, because a test cannot reach
-    them: "No backup was made" when Meals cannot use its keys, and the
-    answer "No keys" of a restore. Their words were not checked at a
-    large font size.
-23. A message that shows while a meal's form is open, such as "Meals
+22. A message that shows while a meal's form is open, such as "Meals
     cannot read this photo.", covers the bottom of the form, with
     **Save** and **Cancel**. Wait a few seconds until it goes.
-24. If "Could not open your meals." stays for more than a few seconds,
+23. If "Could not open your meals." stays for more than a few seconds,
     swipe Meals away in the list of recent apps, and open it again.
 
 Not in this version:
