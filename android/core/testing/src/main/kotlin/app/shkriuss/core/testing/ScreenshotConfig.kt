@@ -1,4 +1,4 @@
-package app.shkriuss.budget
+package app.shkriuss.core.testing
 
 import org.junit.rules.ExternalResource
 import org.junit.rules.TestRule
@@ -7,9 +7,11 @@ import org.robolectric.RuntimeEnvironment
 /**
  * One of the four standard screenshot configurations: phone light at font
  * scale 1.0, phone dark at 2.0, tablet light at 2.0 and tablet dark at 1.0
- * (CLAUDE.md, UI and accessibility).
+ * (CLAUDE.md, UI and accessibility). The screenshot test of every app runs
+ * once for each of them ([all]).
  *
- * A copy of Catalog's, Water's and Reminders'. Moving them to `core/testing` is left for later.
+ * [rule] needs Robolectric, which this module names only to compile. Unit
+ * tests have it already.
  */
 data class ScreenshotConfig(
     val device: Device,

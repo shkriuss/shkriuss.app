@@ -22,4 +22,8 @@ dependencies {
     // module (docs/security/permissions.md).
     implementation(project(":core:security"))
     implementation(libs.activity.compose)
+
+    // The four screenshot configurations and the capture of a whole page
+    // (docs/development/build.md, "Screenshot tests").
+    testImplementation(project(":core:testing"))
 }

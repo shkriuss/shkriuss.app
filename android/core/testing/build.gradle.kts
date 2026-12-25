@@ -37,4 +37,8 @@ dependencies {
         // metadata, which dependency verification does not know.
         compileOnly(libs.espresso.core)
     }
+    // The four screenshot configurations set up Robolectric's screen
+    // (ScreenshotConfig). Compile only, for the same reason: every module's
+    // unit tests have it already.
+    compileOnly(libs.robolectric)
 }

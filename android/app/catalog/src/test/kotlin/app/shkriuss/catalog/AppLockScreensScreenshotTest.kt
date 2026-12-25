@@ -3,6 +3,7 @@ package app.shkriuss.catalog
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performScrollTo
+import app.shkriuss.core.testing.ScreenshotConfig
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
