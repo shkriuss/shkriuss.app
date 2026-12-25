@@ -115,9 +115,10 @@ sealed interface BackupStep {
 
     /**
      * The backup is written, but it was not checked: the file could not be
-     * read again, or what was read is not the backup just written, such as
-     * an older copy that a storage app handed back. [leftOut] photos are
-     * not on this phone or are damaged, and are not in it.
+     * read again, the keys could not be used, as once the phone is locked,
+     * or what was read is not the backup just written, such as an older
+     * copy that a storage app handed back. [leftOut] photos are not on this
+     * phone or are damaged, and are not in it.
      */
     data class WrittenNotChecked(val leftOut: Long) : BackupStep
 
@@ -325,7 +326,9 @@ class MealsBackups(
             } else {
                 BackupStep.WrittenNotChecked(export.filesLeftOut)
             }
-            is CheckResult.Refused -> BackupStep.WrittenNotUsable
+            // Without its keys the app learned nothing about the file: the phone may have locked since it was written.
+            is CheckResult.Refused ->
+                if (checked.answer == BackupAnswer.NoKeysNow) BackupStep.WrittenNotChecked(export.filesLeftOut) else BackupStep.WrittenNotUsable
         }
     } catch (_: UnreadableBackupException) {
         // Meals' own checks refuse what it wrote: it cannot be restored.

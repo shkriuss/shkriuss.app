@@ -42,6 +42,36 @@ month against the limits you plan. Its specification is
   tries it again. Before, an **Undo** that ended just after that wipe
   failed could miss it, and the deleted records waited, not yet wiped,
   for a later **Undo** or the next start.
+- If Budget cannot save that you turned sync on or off, for example
+  because the phone's storage is full, the switch now always goes back
+  to what is stored. Before, it could stay where you had put it, also
+  while Budget went on syncing.
+- While Budget cannot tell whether its app lock is on, because a key
+  file is damaged or cannot be read, the security screen now says so.
+  Before, it said "The app lock is off.", while Budget locked as if it
+  were on.
+- While Budget cannot read for a moment whether this phone keeps the
+  recovery key, it no longer says that the phone does not keep it. The
+  security screen says that it cannot tell, with **Try again**, and
+  **Show the words** asks to try again too. Before, both sent you to
+  enter the 24 words. Turning on the app lock says that the phone could
+  not read the key it keeps. The list of keys then no longer says "No
+  keys yet." either.
+- If your recovery key is set up, but this phone cannot keep it just
+  then, Budget now says exactly that and lets you try again. If the
+  phone may keep it already, Budget says that it cannot tell. Before, it
+  said that the keys could not be stored, though the words you had
+  written down were valid.
+- If a damaged key file must be given up before a recovery key can be
+  set up or a stopped setup started over, Budget now says so at once. So
+  it does while Android cannot read a key file that the setup needs.
+  Before, it said so only after you had written down or typed 24 words.
+- If Android cannot read one of Budget's key files just as a backup
+  starts to be written, Budget now says "No backup was made". Before, it
+  closed.
+- If the phone is locked before Budget has checked the backup it just
+  wrote, Budget now says "Backup written, not checked". Before, it said
+  "This backup cannot be used", also when the backup was good.
 
 ## 1.0.0 (2026-12-18)
 

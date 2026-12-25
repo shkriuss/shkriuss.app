@@ -96,9 +96,9 @@ class SyncRun(
 
     /**
      * One run. [asked] is true for **Sync now** and **Try again**: it
-     * skips the 4-hour wait and tries sending on a full server. The run
-     * asks [stopped] before each request and each courier call, and ends
-     * there when Android stopped its job.
+     * skips the 4-hour wait, tries sending on a full server and serves
+     * every app. The run asks [stopped] before each request and each
+     * courier call, and ends there when Android stopped its job.
      */
     suspend fun run(asked: Boolean, stopped: () -> Boolean = { false }): RunEnd = oneAtATime.withLock {
         withContext(Dispatchers.IO) {
@@ -238,7 +238,8 @@ class SyncRun(
             // so a new one reaches every app, as a new epoch does.
             val keyMoved = start.keyId != heads.keyId
             if (epochMoved || keyMoved) takeEpoch(heads.epoch, heads.keyId)
-            var toServe = apps.filter { firstOfDay || epochMoved || keyMoved || needs(it.name.value, heads) }
+            // The user may ask because an app has a change that Sync knows nothing of: its poke was lost.
+            var toServe = apps.filter { asked || firstOfDay || epochMoved || keyMoved || needs(it.name.value, heads) }
             repeat(PASSES) {
                 toServe.forEach {
                     checkStop()

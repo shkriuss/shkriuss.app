@@ -22,6 +22,8 @@ class KeyStatus internal constructor(
     val keepsRecoveryKey: Boolean,
     /** The state of the app lock. */
     val appLock: AppLockState,
+    /** False if nobody can tell the state of the app lock ([AppLock.isStateCertain]): [appLock] then says off, though it may be on. */
+    val appLockIsCertain: Boolean,
     /** True if the phone has a screen lock. Without one, the recovery key is not kept and there is no app lock. */
     val hasScreenLock: Boolean,
     /** True while file keys are still sealed by a key that exists only on this phone. */
@@ -45,6 +47,20 @@ class KeyStatus internal constructor(
      * on any device.
      */
     val filesCanBeGivenUp: Boolean,
+    /**
+     * True if no recovery key can be stored before those files are given
+     * up: a new one, entered words and keys from another app all fail. It
+     * is so in an app with no recovery key yet whose key of the files is
+     * damaged, unless a setup that stopped left a keyset that can prove
+     * its words.
+     */
+    val filesStopEveryKey: Boolean,
     /** The hardware keys that wrap this app's keysets, with the level of each. */
     val hardwareKeys: List<HardwareKeyStatus>,
+    /**
+     * False if [hardwareKeys] may lack a key: a keyset file or the Keystore
+     * cannot be read now, or a file is too damaged to name its key. An
+     * empty list then does not mean that the app has no keys.
+     */
+    val hardwareKeysAreCertain: Boolean,
 )

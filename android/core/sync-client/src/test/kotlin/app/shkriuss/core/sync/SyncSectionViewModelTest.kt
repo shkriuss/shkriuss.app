@@ -172,13 +172,12 @@ class SyncSectionViewModelTest {
     @Test
     fun aFirstReadThatFailsLetsTheSectionsBesideItShowAndALaterOneShowsSync() {
         val (model, _) = model()
-        // The state of sync cannot be read at all, as in a damaged database.
-        runBlocking { database.useWriterConnection { it.executeSQL("ALTER TABLE sync_state RENAME TO sync_state_away") } }
+        stateOfSyncIsAway()
         model.refresh()
         val failed = model.state.await { it.loaded }
         assertTrue("read, so Backup and Security show", failed.unreadable)
 
-        runBlocking { database.useWriterConnection { it.executeSQL("ALTER TABLE sync_state_away RENAME TO sync_state") } }
+        stateOfSyncIsBack()
         model.refresh()
         val read = model.state.await { it.loaded && !it.unreadable }
         assertFalse(read.isOn)
@@ -227,6 +226,48 @@ class SyncSectionViewModelTest {
         assertFalse(runBlocking { client.isOn() })
         assertNull(read.line)
         assertEquals("nothing was turned on, so nothing was poked", 0, app.pokes.get())
+    }
+
+    @Test
+    fun aRefusedTapIsTakenBackAlsoWhenTheReadAfterItFails() {
+        val (model, client) = model()
+        runBlocking { client.setOn(true) }
+        model.refresh()
+        model.state.await { it.loaded && it.isOn }
+        stateOfSyncIsAway()
+
+        model.turnOff()
+
+        assertTrue("sync goes on, so the switch says so", waitUntil { model.state.value.isOn })
+        stateOfSyncIsBack()
+        assertTrue(runBlocking { client.isOn() })
+    }
+
+    @Test
+    fun aTapThatWasTakenIsWhatALaterRefusedOneGoesBackTo() {
+        val (model, client) = model()
+        model.refresh()
+        assertFalse(model.state.await { it.loaded }.isOn)
+        // The database takes the first tap and fails from then on: no read says that sync is on now.
+        app.beforePoke = { stateOfSyncIsAway() }
+        model.keysAreThere()
+        assertTrue(waitUntil { app.pokes.get() == 1 })
+        app.beforePoke = {}
+
+        model.turnOff()
+
+        assertTrue("the first tap was stored, the second was not", waitUntil { model.state.value.isOn })
+        stateOfSyncIsBack()
+        assertTrue(runBlocking { client.isOn() })
+    }
+
+    /** The state of sync can be neither read nor written, as in a database that fails. */
+    private fun stateOfSyncIsAway() = runBlocking {
+        database.useWriterConnection { it.executeSQL("ALTER TABLE sync_state RENAME TO sync_state_away") }
+    }
+
+    private fun stateOfSyncIsBack() = runBlocking {
+        database.useWriterConnection { it.executeSQL("ALTER TABLE sync_state_away RENAME TO sync_state") }
     }
 
     @Test

@@ -166,6 +166,57 @@ class StartOverTest {
     }
 
     @Test
+    fun aStoppedSetupSaysThatAKeyFileCannotBeReadBeforeTheUserWritesWords() {
+        val (app, _) = stoppedSetup()
+        val before = app.snapshot()
+
+        // Starting over, and finishing with the lost words, need every one of them.
+        for (name in listOf(KeysetName.BACKUP, KeysetName.FILE_KEY_OLD, KeysetName.FILE_KEY)) {
+            app.readFails = { it == name }
+            val crypto = app.open()
+            assertEquals("${name.text}: Start over is not offered", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.statusForSetup() })
+            assertEquals(name.text, BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.startOver(fresh) })
+        }
+        assertEquals("nothing is written", before, app.snapshot())
+        app.readFails = null
+        assertTrue(app.open().statusForSetup().setupIsUnfinished)
+    }
+
+    @Test
+    fun aFirstSetupSaysThatTheKeyOfTheFilesCannotBeReadBeforeTheUserWritesWords() {
+        val app = TestApp(temporary.newFolder())
+        addFile(app.open(), Files(), fileId(1))
+        val before = app.snapshot()
+
+        app.readFails = { it == KeysetName.FILE_KEY }
+        val crypto = app.open()
+        assertEquals("no screen offers a new recovery key", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.statusForSetup() })
+        assertEquals("it could not be stored", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.storeDerivedKeys(fresh) })
+        assertEquals("nothing is written", before, app.snapshot())
+
+        app.readFails = null
+        assertFalse("a random key is no sign of a setup that stopped", app.open().statusForSetup().setupIsUnfinished)
+    }
+
+    @Test
+    fun whileTheKeyOfTheFilesCannotBeReadEveryOtherScreenStillLearnsWhereTheSetupStands() {
+        val first = TestApp(temporary.newFolder())
+        addFile(first.open(), Files(), fileId(1))
+        val (stopped, _) = stoppedSetup()
+        val finished = TestApp(temporary.newFolder())
+        assertEquals(KeySetupResult.STORED, finished.open().setup.storeDerivedKeys(lost))
+
+        listOf(Triple(first, false, false), Triple(stopped, true, false), Triple(finished, false, true)).forEach { (app, isUnfinished, hasKeys) ->
+            app.readFails = { it == KeysetName.FILE_KEY }
+            val status = app.open().status()
+            assertEquals(isUnfinished, status.setupIsUnfinished)
+            assertEquals(hasKeys, status.hasDerivedKeys)
+            assertFalse("nobody can tell whether the app lock is on", status.appLockIsCertain)
+        }
+        assertEquals("a finished setup is not checked", lost.keyId, finished.open().statusForSetup().keyId)
+    }
+
+    @Test
     fun aStoppedSetupWhoseKeptKeyAndroidCannotLookAtIsNotUnfinished() {
         val (app, _) = stoppedSetup()
         val before = app.snapshot()

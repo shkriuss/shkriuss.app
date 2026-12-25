@@ -109,13 +109,16 @@ data class FlowKeeping(val prompt: PromptRequest? = null, val note: KeepNote? = 
 data class FlowKeepAsk(val keepers: List<String>) : FlowStep
 
 /**
- * The flow is done. [appLockOff] is true when storing the keys turned the
- * app lock off: a repaired key file of the app lock, or the words after
- * the app lock was reset. The screen then says how to turn it on again.
- * [keptIn] names the other apps that keep this recovery key, when the user
- * chose not to keep it here too: then the paper is not the only copy.
+ * The flow is done. [kept] is null when nobody can tell now whether this
+ * phone keeps the recovery key: it may still keep a copy from before that
+ * cannot be read just then. [appLockOff] is true when storing the keys
+ * turned the app lock off: a repaired key file of the app lock, or the
+ * words after the app lock was reset. The screen then says how to turn it
+ * on again. [keptIn] names the other apps that keep this recovery key,
+ * when this app does not keep it too or cannot tell: then the paper is not
+ * the only copy.
  */
-data class FlowDone(val kept: Kept, val appLockOff: Boolean = false, val keptIn: List<String> = emptyList()) : FlowStep
+data class FlowDone(val kept: Kept?, val appLockOff: Boolean = false, val keptIn: List<String> = emptyList()) : FlowStep
 
 /** The flow stopped. Nothing was stored, or what was stored is whole. */
 data class FlowFailed(val problem: SecurityProblem) : FlowStep
@@ -148,7 +151,11 @@ data class EnterWords(
 /** The words are an older recovery key of this app. Nothing was stored. */
 data object EnterOlderKey : EnterScreen
 
-/** The app has its keys from another recovery key, whose public short name is [keyId]. Nothing was stored. */
+/**
+ * The app has its keys, or those of a setup that stopped, from another
+ * recovery key. [keyId] is its public short name, if the app can tell it.
+ * Nothing was stored.
+ */
 data class EnterDifferentKey(val keyId: String?) : EnterScreen
 
 /** The words do not finish a setup that stopped. They can start it over. */
@@ -168,6 +175,9 @@ data object ShowNotKept : ShowScreen
 
 /** The kept recovery key is damaged. The words repair it. */
 data object ShowDamaged : ShowScreen
+
+/** The keys cannot be read now, so nobody can tell whether the recovery key is kept. The user tries again. */
+data object ShowNotNow : ShowScreen
 
 /** Where the recovery key of this app stands. */
 enum class RecoveryKeyState {
@@ -190,13 +200,18 @@ data class SecurityState(
     val recoveryKey: RecoveryKeyState = RecoveryKeyState.NONE,
     /** The public short name of the recovery key, eight hex digits. */
     val keyId: String? = null,
-    val kept: Kept = Kept.NOT_KEPT,
+    /** Whether this app keeps the recovery key. Null while the kept copy cannot be read: then nobody can tell. */
+    val kept: Kept? = Kept.NOT_KEPT,
     val hasScreenLock: Boolean = true,
     val keys: List<KeyRow> = emptyList(),
+    /** True if [keys] may lack a key that the app cannot read now. An empty list then does not mean that there is none. */
+    val keysUnsure: Boolean = false,
     val needsRepair: Boolean = false,
     val filesCanBeGivenUp: Boolean = false,
     /** Whether the app lock is on, off, or was reset because the screen lock was removed. */
     val appLock: AppLockState = AppLockState.OFF,
+    /** True if nobody can tell whether the app lock is on, because its key file is damaged or cannot be read. */
+    val appLockUnsure: Boolean = false,
     /** True if the keys could not be read now. */
     val failed: Boolean = false,
     /** The other apps of the suite on this phone that keep a recovery key (ADR 0041). */

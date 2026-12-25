@@ -416,6 +416,56 @@ class RepairTest {
     }
 
     @Test
+    fun theStatusSaysWhenNoWordsHelpBeforeTheDamagedKeysOfTheFilesAreGivenUp() {
+        /** An app with a file from before its recovery key, whose setup stopped before the change [stop], or finished with null. */
+        fun appWhoseSetupStoppedBefore(stop: Int?): TestApp {
+            val app = TestApp(temporary.newFolder())
+            app.open().files.wrap(randomFileId, app.open().files.newFileKey())
+            val crypto = app.open()
+            app.store.stopBeforeChange = stop
+            try {
+                assertEquals(KeySetupResult.STORED, crypto.setup.storeDerivedKeys(recoveryKey))
+                assertNull(stop)
+            } catch (_: Stopped) {
+                // file-key-old is change 1, file-key 2, backup 3 and record 4.
+            }
+            return app
+        }
+        val help = "the words help"
+        val stopped = "no words help"
+        val cases = listOf(
+            Triple(1, "file-key", stopped),
+            Triple(3, "file-key", stopped),
+            Triple(4, "file-key", help),
+            Triple(4, "file-key-old", help),
+            Triple(null, "file-key", help),
+            Triple(null, "file-key-old", help),
+        )
+        cases.forEach { (stop, damaged, expected) ->
+            val case = "stopped before $stop, $damaged damaged"
+            val app = appWhoseSetupStoppedBefore(stop)
+            damage(File(app.folder, damaged))
+
+            assertEquals(case, expected, if (app.open().status().filesStopEveryKey) stopped else help)
+            val answer = TestKeys.answerOf { app.open().setup.storeDerivedKeys(recoveryKey) }
+            assertEquals("$case: as the words then show", expected, if (answer == BlobAnswer.DAMAGED_OR_CHANGED) stopped else help)
+
+            if (expected == stopped) {
+                app.open().setup.giveUpDamagedFileKeys()
+                assertFalse(case, app.open().status().filesStopEveryKey)
+                assertEquals("$case, given up", KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+            }
+        }
+
+        // A locked phone: nobody can tell whether backup proves the words, so they are still asked for.
+        val locked = appWhoseSetupStoppedBefore(4)
+        File(locked.folder, "file-key").writeBytes(ByteArray(3))
+        locked.hardware.phoneLocked = true
+        assertTrue(locked.open().status().filesCanBeGivenUp)
+        assertFalse(locked.open().status().filesStopEveryKey)
+    }
+
+    @Test
     fun aSetAsideCopyThatCannotBeReadStopsTheGiveUpAndKeepsTheFile() {
         val app = TestApp(temporary.newFolder())
         app.open().files.wrap(randomFileId, app.open().files.newFileKey())

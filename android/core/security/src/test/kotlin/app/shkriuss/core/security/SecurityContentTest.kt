@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import app.shkriuss.core.crypto.AppLockState
+import app.shkriuss.core.crypto.HardwareKeyKind
+import app.shkriuss.core.crypto.SecurityLevel
 import app.shkriuss.core.design.ShkTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -110,6 +112,68 @@ class SecurityContentTest {
     }
 
     @Test
+    fun whileTheKeptKeyCannotBeReadTheScreenDoesNotSayThatThePaperIsTheOnlyCopy() {
+        var retries = 0
+        val state = SecurityState(loaded = true, recoveryKey = RecoveryKeyState.SET_UP, keyId = "0a0b0c0d", kept = null)
+        securityScreen(state, SecurityActions(onRetry = { retries++ }))
+
+        compose.onNodeWithText(text(R.string.sec_kept_unsure)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_not_kept)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.sec_keep_here)).assertDoesNotExist()
+        tap(text(R.string.sec_try_again))
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun whileTheKeptKeyCannotBeReadTheScreenStillNamesTheAppThatKeepsIt() {
+        val opened = mutableListOf<KeeperApp>()
+        var retries = 0
+        val state = SecurityState(loaded = true, recoveryKey = RecoveryKeyState.SET_UP, keyId = "0a0b0c0d", kept = null, keepers = listOf(water, meals))
+        securityScreen(state, SecurityActions(onOpenKeeper = { opened += it }, onRetry = { retries++ }))
+
+        compose.onNodeWithText(text(R.string.sec_kept_unsure)).assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.sec_kept_in, "Water")).assertExists()
+        tap(compose.activity.getString(R.string.sec_open_keeper, "Water"))
+        assertEquals("only the keeper of this app's key", listOf(water), opened)
+        compose.onNodeWithText(compose.activity.getString(R.string.sec_open_keeper, "Meals")).assertDoesNotExist()
+        tap(text(R.string.sec_try_again))
+        assertEquals(1, retries)
+    }
+
+    @Test
+    fun anAppLockWhoseStateNobodyCanTellIsNotCalledOff() {
+        securityScreen(SecurityState(loaded = true, recoveryKey = RecoveryKeyState.SET_UP, keyId = "0a0b0c0d", appLockUnsure = true), SecurityActions())
+
+        compose.onNodeWithText(text(R.string.sec_security_lock_unsure)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_security_lock_off)).assertDoesNotExist()
+    }
+
+    @Test
+    fun whileTheKeysCannotBeReadTheListDoesNotSayThatThereAreNone() {
+        securityScreen(SecurityState(loaded = true, recoveryKey = RecoveryKeyState.SET_UP, keyId = "0a0b0c0d", keysUnsure = true), SecurityActions())
+
+        compose.onNodeWithText(text(R.string.sec_keys_unsure)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_no_keys)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aListThatMayLackAKeySaysSoUnderTheKeysItHas() {
+        val keys = listOf(KeyRow(HardwareKeyKind.BACKGROUND, SecurityLevel.TEE))
+        securityScreen(SecurityState(loaded = true, recoveryKey = RecoveryKeyState.SET_UP, keyId = "0a0b0c0d", keys = keys, keysUnsure = true), SecurityActions())
+
+        compose.onNodeWithText(text(R.string.sec_level_tee)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_keys_unsure)).assertExists()
+    }
+
+    @Test
+    fun anAppWithNoKeysSaysSo() {
+        securityScreen(SecurityState(loaded = true), SecurityActions())
+
+        compose.onNodeWithText(text(R.string.sec_no_keys)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_keys_unsure)).assertDoesNotExist()
+    }
+
+    @Test
     fun aResetAppLockAndADamagedFileOfferTheKeysOfAKeeperOfTheSameKey() {
         val asked = mutableListOf<KeeperApp>()
         val state = SecurityState(
@@ -157,6 +221,21 @@ class SecurityContentTest {
     fun withNoOtherKeeperTheDoneScreenSaysThePaperIsTheOnlyCopy() {
         compose.setContent { ShkTheme { EnterContent(FlowDone(Kept.NOT_KEPT), false, EnterActions()) } }
         compose.onNodeWithText(text(R.string.sec_done_not_kept)).assertExists()
+    }
+
+    @Test
+    fun theDoneScreenSaysWhenNobodyCanTellWhetherThePhoneKeepsTheKey() {
+        compose.setContent { ShkTheme { EnterContent(FlowDone(kept = null), false, EnterActions()) } }
+        compose.onNodeWithText(text(R.string.sec_done_unsure)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_done_kept)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.sec_done_not_kept)).assertDoesNotExist()
+    }
+
+    @Test
+    fun anotherAppThatKeepsTheKeyIsNamedAlsoWhenThisOneCannotTell() {
+        compose.setContent { ShkTheme { EnterContent(FlowDone(kept = null, keptIn = listOf("Water")), false, EnterActions()) } }
+        compose.onNodeWithText(compose.activity.getString(R.string.sec_kept_in, "Water")).assertExists()
+        compose.onNodeWithText(text(R.string.sec_done_unsure)).assertDoesNotExist()
     }
 
     @Test

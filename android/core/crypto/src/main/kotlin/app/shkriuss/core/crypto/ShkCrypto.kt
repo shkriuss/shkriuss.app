@@ -54,27 +54,64 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
     fun status(): KeyStatus = vault.locked {
         // One read decides. A second read that failed would make the app look as if it had no keys.
         val hasDerivedKeys = vault.blobIfReadable(KeysetName.RECORD) != null
-        val named = KeysetName.entries.mapNotNull { vault.namedKeyOrNull(it) }.distinct()
+        val lock = appLock.read()
+        val keys = hardwareKeys()
         KeyStatus(
             hasDerivedKeys = hasDerivedKeys,
             keyId = (vault.look(KeysetName.RECORD) as? Stored.Open)?.let { KeysetCodec.primaryId(it.keyset) },
             // A kept copy that a prompt of this run found damaged cannot be shown or handed over: it is not kept.
             keepsRecoveryKey = vault.look(KeysetName.RECOVERY) is Stored.NeedsPrompt && !vault.isDamagedBehindPrompt(KeysetName.RECOVERY),
-            appLock = appLock.state(),
+            appLock = lock.state,
+            appLockIsCertain = lock.isCertain,
             hasScreenLock = vault.hardware.hasScreenLock(),
             fileKeyMoveIsPending = !vault.isMissing(KeysetName.FILE_KEY_OLD),
             setupIsUnfinished = setup.isUnfinished(),
             needsRepair = setup.needsRepair(),
             filesCanBeGivenUp = setup.damagedFileKeysToGiveUp().isNotEmpty(),
-            hardwareKeys = named.sortedWith(compareBy({ it.kind }, { it.number })).mapNotNull { key ->
-                try {
-                    HardwareKeyStatus(key.kind, vault.hardware.securityLevel(key))
-                } catch (_: HardwareKeyFailure) {
-                    null
-                }
-            },
+            filesStopEveryKey = setup.damagedFileKeyStopsEveryKey(),
+            hardwareKeys = keys.found,
+            hardwareKeysAreCertain = keys.areCertain,
         )
     }
+
+    /**
+     * [status], for the screens that offer, show or take the 24 words of a
+     * setup. It throws [BlobException] also while Android cannot read one
+     * of the files that a setup needs, so that they ask to try again
+     * before the user writes or types the words for nothing. Every other
+     * screen needs [status]: Settings, for example, still says then where
+     * the recovery key stands and that the app lock needs repair.
+     */
+    fun statusForSetup(): KeyStatus = vault.locked {
+        setup.checkFilesOfSetup()
+        status()
+    }
+
+    /** The hardware keys that the keyset files name. One that is gone for good is left out, and that is certain. */
+    private fun hardwareKeys(): HardwareKeysNow {
+        var areCertain = true
+        val named = KeysetName.entries.mapNotNull { name ->
+            try {
+                vault.blobIfReadable(name)?.let { WrappedKeyset.keyOf(it, name) }
+            } catch (_: BlobException) {
+                areCertain = false
+                null
+            }
+        }
+        val found = named.distinct().sortedWith(compareBy({ it.kind }, { it.number })).mapNotNull { key ->
+            try {
+                HardwareKeyStatus(key.kind, vault.hardware.securityLevel(key))
+            } catch (_: HardwareKeyGone) {
+                null
+            } catch (_: HardwareKeyFailure) {
+                areCertain = false
+                null
+            }
+        }
+        return HardwareKeysNow(found, areCertain)
+    }
+
+    private class HardwareKeysNow(val found: List<HardwareKeyStatus>, val areCertain: Boolean)
 
     companion object {
         /** The folder of the keyset files, inside the app's no-backup files folder. */

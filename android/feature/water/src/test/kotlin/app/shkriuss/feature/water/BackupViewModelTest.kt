@@ -178,6 +178,18 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun aSetupThatStoppedAlsoSaysNeedsRepairWhileNobodyCanTellWhetherTheAppLockIsOn() {
+        giveKeys()
+        assertTrue(keyFile("record").delete())
+        // Storage fails each read of the file that says whether the app lock is on.
+        water.keys.keysetReadFails = { name -> name == "file-key" }
+
+        model.refresh()
+
+        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.UNFINISHED, appLock = AppLockLine.NEEDS_REPAIR), state)
+    }
+
+    @Test
     fun onAPhoneWithoutAScreenLockAnAppLockThatCannotBeReadSaysOff() {
         giveKeys()
         cutShort(keyFile("file-key"))
@@ -306,6 +318,22 @@ class BackupViewModelTest {
         write(document)
 
         assertEquals(BackupStep.WrittenNotChecked, state.step)
+    }
+
+    @Test
+    fun aBackupWhosePhoneLocksBeforeTheCheckIsWrittenButNotChecked() {
+        giveKeys()
+        twoDrinksAndMore()
+        TestDocuments.onOpen = { mode -> if (mode == "r") water.keys.phoneLocked = true }
+
+        write(document)
+
+        assertEquals("nothing is known against the file", BackupStep.WrittenNotChecked, state.step)
+        model.close()
+        TestDocuments.onOpen = {}
+        water.keys.phoneLocked = false
+        look(document)
+        assertTrue("it is a whole backup", state.step is BackupStep.Question)
     }
 
     @Test

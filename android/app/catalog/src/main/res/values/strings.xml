@@ -580,6 +580,7 @@
     <string name="sample_security_set_up">Security screen, set up and kept, app lock on, keys in StrongBox</string>
     <string name="sample_security_no_screen_lock">Security screen, no screen lock, keys in software</string>
     <string name="sample_security_problems">Security screen, setup stopped and damaged key files, preview build</string>
+    <string name="sample_security_cannot_tell">Security screen, the kept key and the app lock cannot be read</string>
     <string name="sample_create_intro">Create: before the words</string>
     <string name="sample_create_words">Create: the 24 words</string>
     <string name="sample_create_confirm">Create: four words to confirm</string>
@@ -588,6 +589,7 @@
     <string name="sample_enter_words">Enter: the words, with suggestions</string>
     <string name="sample_enter_start_over">Enter: words that could start over</string>
     <string name="sample_show_words">Show: the words again</string>
+    <string name="sample_show_not_now">Show: the keys cannot be read now</string>
     <string name="sample_security_keepers">Security screen, no recovery key, two other apps keep one</string>
     <string name="sample_security_kept_elsewhere">Security screen, set up from another app that keeps the key</string>
     <string name="sample_enter_keep_here_too">Enter: another app keeps this key already</string>
@@ -613,6 +615,7 @@
     <string name="sample_sign_device_damaged">Handover: Sync asks, and a key file is damaged</string>
     <string name="sample_sign_device_failed">Handover: Sync asks, and the keys cannot be read now</string>
     <string name="sample_enter_done_app_lock_off">Enter: done, and the app lock turned off</string>
+    <string name="sample_enter_done_cannot_tell">Enter: done, the kept key cannot be read now</string>
     <string name="app_lock_intro">The screens of the app lock that every app shares, from core/security. Each state shows with sample data. Catalog has no app lock: nothing here locks, unlocks or shows the system prompt. Back returns to this list.</string>
     <string name="sample_lock_locked">Lock screen</string>
     <string name="sample_lock_failed">Lock screen, the prompt failed</string>

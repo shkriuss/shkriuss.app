@@ -109,11 +109,11 @@ data object TurnOnWorking : TurnOnScreen
 
 /**
  * The plain warning before the app lock is turned on. [keeper] is true if
- * this app keeps the recovery key: it then asks for four words, else for
- * all 24. In an app that does not keep it, [keepers] are the apps that
- * keep this app's recovery key, which can check four words instead
- * (ADR 0041, point 19). [keeperFailed] names the one whose check did not
- * work last time.
+ * this app keeps the recovery key, also while its copy cannot be read: it
+ * then asks for four words, else for all 24. In an app that surely keeps
+ * none, [keepers] are the apps that keep this app's recovery key, which
+ * can check four words instead (ADR 0041, point 19). [keeperFailed] names
+ * the one whose check did not work last time.
  */
 data class TurnOnIntro(
     val keeper: Boolean,
