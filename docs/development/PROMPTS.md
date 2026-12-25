@@ -83,7 +83,9 @@ For every phase:
    wait for the rest of the phase before.
 3. Every pull request gets a review before it is merged.
 4. No app is released with an open serious finding of an audit. An audit
-   holds up releases, not the building of the next app.
+   holds up releases, not the building of the next app. If a code move or
+   another change reaches an app after its audit began, the audit checks
+   that change too before the release.
 5. A new app is released publicly as soon as its audit is clean.
 
 ### Phase 1: foundation
@@ -481,14 +483,16 @@ step of each free lane. Do a step only if point 6 allows.
    android/app/<app>/CHANGELOG.md. If they do not show whether an audit
    was done, ask me.
 2. Find out which lanes are in use: one for each open pull request, and
-   in the project chat one for each thread at work. At most three run at
-   once. If none is free, change nothing and tell me what each one waits
-   for.
+   in the project chat one for each thread at work. A thread and its pull
+   request are one lane. A review is none. At most three run at once. If
+   none is free, change nothing and tell me what each one waits for.
 3. The next step of a lane is its first one that is not done. For an
    app, go by "Every app" in PROMPTS.md: the specification, each part of
    the build that applies to the app, in its order, the audit, then the
    pull request that prepares the release. A lane with no step left
-   takes the first line of a later phase that no lane has.
+   takes the first line of a later phase that no lane has. When the
+   steps before the audit at the end of a phase are done, name that audit
+   first, before any other step.
 4. Leave out a step that still waits for something, and tell me for
    what. Never give two lanes the same module: a step also waits while
    an open pull request, or a step you give another lane, changes a
