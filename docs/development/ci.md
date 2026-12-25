@@ -431,7 +431,8 @@ runner and four on a slow one
 4. A test that says "ends at image 1, so nothing compares", with any
    number, names images that are left over. The screen no longer scrolls
    as far as it did. That is a fault, unless the screen is meant to be
-   shorter. Then Claude deletes those images.
+   shorter. Then Claude deletes those images and records the screenshots
+   again.
 5. An emulator failure names the Android version in the check's name.
    Open the step **Run the instrumented tests**. Each test has a line
    that starts with `OK`, `FAIL` or `SKIP`. A failed test has its stack

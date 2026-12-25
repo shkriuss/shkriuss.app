@@ -117,7 +117,8 @@ private fun ComposeTestRule.captureDownToTheEnd(
     val leftOver = (part + 1..MAX_PARTS).map(image).filter { it.exists() }
     check(leftOver.isEmpty()) {
         "$what ends at image $part, so nothing compares ${leftOver.joinToString()}. " +
-            "Does the screen still scroll to its end? If it is meant to be shorter, delete every image that is left over"
+            "Does the screen still scroll to its end? " +
+            "If it is meant to be shorter, delete every image that is left over, then record again"
     }
 }
 

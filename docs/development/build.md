@@ -1945,7 +1945,9 @@ Roborazzi takes screenshots on the JVM, through Robolectric.
    with its first image alone.
 4. After an intended UI change, `recordRoborazziDebug` writes new reference
    images. Commit them with the change. If a screen is shorter now, its
-   test fails and names the images that are left over. Delete those.
+   test fails and names the images that are left over. Delete those, then
+   record again. Roborazzi keeps a copy of every image in the build folder.
+   Without the second recording, a later run puts the deleted ones back.
 5. The four configurations (`ScreenshotConfig`) and the capture of a whole
    screen (`captureWholeScreen`), or of a form in its sheet or pane
    (`captureWholeWindows`), are in `core/testing`. The capture scrolls the
