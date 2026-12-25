@@ -91,7 +91,7 @@ For every phase:
 | Lane | Steps, in this order | What they wait for |
 |---|---|---|
 | Releases | The updates of Water, Reminders, Tasks, Notes, Budget and Sync, then the first release of Meals. For each app the audit ([R2](#r2-independent-review)), then the release ([R6](#r6-prepare-a-release)). | Nothing |
-| Shared code | [The 17 code moves that come first](#the-code-moves), one pull request each | Nothing |
+| Shared code | [The 17 code moves that come first](#the-code-moves), one pull request each | A move that changes an app waits while a pull request of the release lane changes that app. |
 | Specifications | Calendar, Drive, Photos and Grammar ([the prompt](#1-specification)). Grammar also gets its security design. | Each needs your approval. |
 
 The updates go first in the merge queue. In the five data apps among
