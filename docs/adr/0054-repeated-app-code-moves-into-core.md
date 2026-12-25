@@ -1,6 +1,6 @@
 # 0054 Repeated app code moves into core
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-25
 - Source: on 2026-12-24 the owner asked for a record of "what else moves
   into android/core, into which module, and what stays in each app on
@@ -10,7 +10,8 @@
   [Shelf](../apps/shelf/spec.md#changes-to-shared-modules) and
   [Trades](../apps/trades/spec.md#changes-to-shared-modules), and this
   record takes them as given. The rest is Claude's proposal. The owner
-  has not accepted it yet.
+  accepted it in the session that wrote it, with what it changes for
+  Licences.
 
 ## Context
 
