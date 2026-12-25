@@ -100,9 +100,7 @@ internal fun MealFormSheet(
     val form = shown.form
     ShkBottomSheet(
         visible = visible,
-        onDismissRequest = {
-            if (model.state.value.form?.saving == true) model.dismissSheet() else model.requestClose()
-        },
+        onDismissRequest = model::dismissSheet,
         title = form?.let { stringResource(if (it.isEdit) R.string.meals_edit_meal else R.string.meals_new_meal) },
         snackbarHostState = snackbar,
     ) {

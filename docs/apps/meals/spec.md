@@ -159,7 +159,8 @@ Rules:
 5. **Cancel** writes nothing and deletes the new photos' streams at
    once. Back, a swipe down or a tap outside does the same when nothing
    changed. With a change they ask "Discard your changes?", with
-   **Discard** and **Keep editing**.
+   **Discard** and **Keep editing**. They ask it too for a new meal
+   whose Save failed, also with nothing typed.
 6. **Delete** closes the form, with the snackbar "Meal deleted" and
    **Undo**. The new photos' streams go at once.
 7. If the meal is deleted elsewhere, as by a restore or sync, the form
@@ -207,15 +208,16 @@ the shown photos.
 5. When the camera returns with a photo, Meals makes the stored photo
    from the capture file, then cuts the file to zero and deletes it.
    With no photo, or an empty file, the capture file goes, and nothing
-   is added.
+   is added. Until it is gone, no photo can be added.
 6. The camera locks Meals as a picker does
    ([security-screens.md](../../architecture/security-screens.md#pickers-and-the-share-sheet)).
    Its answer waits for the system prompt, and the capture file waits
    on the phone until the gate opens.
-7. The capture file also goes when the form closes, and at every start
-   of Meals. A turn of the phone, also in the camera, is not a start. A
-   stop while the camera is open loses that photo: the next start
-   removes the file, and the provider of the new run refuses the camera.
+7. The capture file also goes when the form closes, and one that is
+   left goes at every start of Meals and before a backup. A turn of the
+   phone, also in the camera, is not a start. A stop while the camera is
+   open loses that photo: the next start removes the file, and the
+   provider of the new run refuses the camera.
 
 ### Choosing photos
 
@@ -311,8 +313,8 @@ As [Notes' move](../notes/spec.md#before-the-recovery-key-the-file-key-move),
 for the table `photo`. It waits while a form holds a new photo, whose
 key is wrapped before its record exists, and goes on when the form
 closes. The words for a refused backup: "Meals cannot move some photos
-to your recovery key yet. Remove the photos marked damaged, or open
-Recovery key in Settings."
+to your recovery key yet. Remove the photos that are damaged or can no
+longer be opened, or open Recovery key in Settings."
 
 ## Data
 
@@ -431,7 +433,7 @@ that no record names, and the next start removes it.
 | Action | Writes, in order | If Meals stops in between |
 |---|---|---|
 | Add a photo | The capture file (camera only); the part; the rename | Not added. The next start removes what is left. A form that Android brings back has its fields, of a name or note over 10,000 characters only the start, no new photo, and says: "Meals was stopped, so the new photos were not kept. Add them again." |
-| Save | One transaction; then the wipe of removed photos, their streams, the checkpoint | After the transaction it is saved. The next start does the rest. |
+| Save | One transaction; then the wipe of removed photos, their streams, the checkpoint | After the transaction it is saved. Android does not bring back a form whose Save made a meal or a photo. The next start does the rest. |
 | Delete, **Undo** | One transaction | Done. After a delete, **Undo** is gone, and the next start wipes. |
 | The wipe | One transaction; the streams; the checkpoint | The next start removes the streams and checkpoints. |
 | The file key move | One transaction per photo | The next start goes on. |

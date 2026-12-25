@@ -1563,7 +1563,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 17 test classes with 285 tests: the schema,
+- `feature/meals` has 17 test classes with 316 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1576,23 +1576,30 @@ second build must write the same mapping file, or the release stops. See
   by its EXIF data, nothing of the original but its pixels, and an image
   of more than 200 million pixels refused from its header alone
   (`PhotosTest`); the photos with real keys: a photo made, read,
-  refused, at 2 GB, waiting for the gate of the app lock, damaged and
-  saved as a copy, and the move of the file keys to the recovery key
+  refused, at 2 GB, waiting for the gate of the app lock, damaged, also
+  in its first bytes, and saved as a copy, a read that opens no key
+  while Meals is away, and the move of the file keys to the recovery key
   (`PhotoFilesTest`); the repository, with Undo, the wipe, the sweep,
   the photos of a deleted meal with its time, the pokes and the keys to
   seal again (`MealsRepositoryTest`); the one snackbar, the end of its
   Undo, a pressed Undo that takes its snackbar at once, and the messages
   about photos (`MealsSnackbarsTest`); the capture file and the sweep
-  that every start removes and runs (`MealsServicesTest`); and the
+  that every start removes and runs, but not the file that the camera
+  has (`MealsServicesTest`); and the
   ViewModels, also a day, History and Settings that cannot be read and
   show the meals again once a later read works, a very long text that
   goes only in part into the saved state, the 2 GB count of the form, a
   photo still being made for a form that closed, the form when its
-  ViewModel goes, the wait for the camera, a copy saved by the photo's
-  ID after the photo view went, a closed form that leaves nothing in the
+  ViewModel goes, the wait for the camera, the next photo that waits
+  until the file of a camera that gave none is gone, a copy saved by the
+  photo's ID after the photo view went, a copy that goes on after its
+  form closed, a closed form that leaves nothing in the
   saved state, an open form that reads its photos again once a stream
-  moved in, and a refused Save whose form comes back while **Add a
-  meal** opens one, with the form's work on the main thread and the save
+  moved in, a form whose Save was written just before a stop, which does
+  not come back, a refused Save that asks before its new meal goes and
+  leaves the next form alone, a photo for a form that came back, and a
+  refused Save whose form comes back while **Add a meal** opens one,
+  with the form's work on the main thread and the save
   on another (`ViewModelsTest`); how far a zoomed photo can be dragged
   (`PanLimitsTest`); what Meals starts of Android's camera, photo picker
   and "create document" screen, and which answers it takes
@@ -1626,7 +1633,8 @@ second build must write the same mapping file, or the release stops. See
   - `BackupViewModelTest`: the rows of Settings, going on after the
     recovery key with the move of the file keys done first, a backup
     and what stops one before it is written, also a wipe that the
-    database refuses, an Undo still open and photo keys that cannot
+    database refuses, a capture file that cannot be removed, an Undo
+    still open and photo keys that cannot
     move yet, each answer, also photos left out, the question with when
     the backup was made in the phone's time zone and how many meals and
     photos it holds, a restore, and the refusals.

@@ -138,7 +138,7 @@
     <string name="meals_backup_not_wiped_text">Meals could not finish deleting some meals first. Try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first.</string>
     <string name="meals_backup_no_keys_title">No backup was made</string>
     <string name="meals_backup_no_keys_text">Meals cannot use its keys now. Open Recovery key in Settings, then try again. An unfinished file is never taken for a backup, and you can delete it. If you saved over an older backup, check that file with Restore a backup first.</string>
-    <string name="meals_backup_photos_moving_text">Meals cannot move some photos to your recovery key yet. Remove the photos marked damaged, or open Recovery key in Settings.</string>
+    <string name="meals_backup_photos_moving_text">Meals cannot move some photos to your recovery key yet. Remove the photos that are damaged or can no longer be opened, or open Recovery key in Settings.</string>
     <!-- When a backup was made, in the phone's long date format and its clock: "19 December 2026, 14:05". -->
     <string name="meals_made_at">%1$s, %2$s</string>
     <!-- The question before a restore: when the backup was made, and how many meals and photos it holds. -->

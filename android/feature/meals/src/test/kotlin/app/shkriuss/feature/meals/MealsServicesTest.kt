@@ -70,6 +70,18 @@ class MealsServicesTest {
         eventually { !capture.exists() }
     }
 
+    /** A start does its work beside the first screen: the camera can be open before it comes to the capture file. */
+    @Test
+    fun aStartLeavesTheCaptureFileThatTheCameraHasNow() {
+        val capture = services.repository.store.newCapture()
+
+        services.start()
+
+        // The sweep comes after the capture file, and holds the turn until it ends.
+        runBlocking { services.snackbars.inTurn {} }
+        assertTrue(capture.exists())
+    }
+
     @Test
     fun aStartLeavesTheRecordsOfAnOpenUndo() {
         val repository = services.repository

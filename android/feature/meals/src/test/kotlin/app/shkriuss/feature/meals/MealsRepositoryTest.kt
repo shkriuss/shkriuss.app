@@ -177,6 +177,22 @@ class MealsRepositoryTest {
         assertEquals(listOf(kept.id, added.id), repository.photosOf(id).first().getOrThrow().map { it.id })
     }
 
+    /** In a turn between the two, the move of the file keys would give the photo a new change number, and nothing would wipe it before the next start. */
+    @Test
+    fun aSaveAndTheWipeOfThePhotosItRemovesAreOneTurn() = runBlocking {
+        val photo = phone.newPhoto()
+        val id = phone.meal(photos = listOf(photo))
+        val afterEachTurn = mutableListOf<Boolean>()
+        val turns = object : UndoTurns {
+            override suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T =
+                action(emptySet()).also { afterEachTurn += MealRules.isWiped(checkNotNull(storedPhoto(photo.id))) }
+        }
+
+        assertEquals(Saved.WRITTEN, repository.saveMeal(id, MealChanges(removedPhotoIds = setOf(photo.id)), turns))
+
+        assertEquals(listOf(true), afterEachTurn)
+    }
+
     @Test
     fun aSaveRemovesOnlyThePhotosOfItsOwnMeal() = runBlocking {
         val other = phone.newPhoto()
@@ -605,6 +621,23 @@ class MealsRepositoryTest {
         assertNull("It stops when it may not go on", repository.photosToSealAgain(emptySet(), { false }) { true })
     }
 
+    /** Meals drops its file keys when it leaves the screen: a look at the next key would load them again. */
+    @Test
+    fun theLookForKeysToSealAgainStopsBeforeTheNextKeyOnceItMayNotGoOn() = runBlocking {
+        phone.meal(photos = listOf(phone.newPhoto(), phone.newPhoto()))
+        var onScreen = true
+        var looked = 0
+
+        val found = repository.photosToSealAgain(emptySet(), { onScreen }) {
+            looked++
+            onScreen = false
+            true
+        }
+
+        assertNull(found)
+        assertEquals("Only the first key", 1, looked)
+    }
+
     @Test
     fun aKeySealedAgainKeepsTheTimeOfItsPhoto() = runBlocking {
         val photo = phone.newPhoto()
@@ -613,13 +646,24 @@ class MealsRepositoryTest {
         phone.clock.advanceBy(60_000)
         val sealed = Phone.WRAPPED_KEY.copyOf().also { it[10] = 99 }
 
-        repository.sealAgain(photo.id, { true }) { _, _ -> sealed }
+        assertTrue(repository.sealAgain(photo.id, { true }, { true }) { _, _ -> sealed })
 
         val after = checkNotNull(storedPhoto(photo.id))
         assertArrayEquals(sealed, after.wrappedKey)
         assertEquals(before.record.updatedAt, after.record.updatedAt)
-        repository.sealAgain(photo.id, { false }) { _, _ -> error("A key that needs no new seal is left as it is") }
+        assertTrue(repository.sealAgain(photo.id, { true }, { false }) { _, _ -> error("A key that needs no new seal is left as it is") })
         assertEquals(after, storedPhoto(photo.id))
+    }
+
+    @Test
+    fun noKeyIsLookedAtOnceTheMoveMayNotGoOn() = runBlocking {
+        val photo = phone.newPhoto()
+        phone.meal(photos = listOf(photo))
+        val before = storedPhoto(photo.id)
+
+        assertFalse(repository.sealAgain(photo.id, { false }, { error("No key is looked at") }) { _, _ -> error("No key is opened") })
+
+        assertEquals(before, storedPhoto(photo.id))
     }
 
     @Test
