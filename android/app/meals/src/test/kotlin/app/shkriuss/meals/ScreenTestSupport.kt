@@ -41,6 +41,7 @@ import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.rename
 import app.shkriuss.feature.meals.BackupStep
 import app.shkriuss.feature.meals.DayTime
 import app.shkriuss.feature.meals.MealKind
@@ -161,6 +162,26 @@ fun refuseReadsOf(table: String) = runBlocking {
         it.executeSQL("ALTER TABLE $table RENAME COLUMN deletedAt TO gone")
         it.executeSQL("UPDATE $table SET id = id")
     }
+}
+
+/**
+ * While a form with photos is open, the read of their keys fails from now
+ * on, and that of the list of the photos does not run again: Room is not
+ * told that the table went. The form reads the states of its photos
+ * again, as after a stream that sync moved in.
+ */
+fun refuseThePhotosKeys() {
+    testApp.test.database.rename("photo RENAME TO photo_away")
+    testApp.test.services.reader.streamMovedIn("another photo")
+}
+
+/** Ends [refuseThePhotosKeys]. */
+fun acceptThePhotosKeys() = testApp.test.database.rename("photo_away RENAME TO photo")
+
+/** Android cannot read the key file [name] of the test's app from now on: a folder stands in its place. */
+fun keyFileCannotBeRead(name: String) {
+    val file = File(ApplicationProvider.getApplicationContext<Application>().filesDir, "shk-keys/$name")
+    check(file.delete() && file.mkdir()) { "The key file of the test was not there" }
 }
 
 /** Waits up to five seconds, for the database, until something matches [matcher]. */

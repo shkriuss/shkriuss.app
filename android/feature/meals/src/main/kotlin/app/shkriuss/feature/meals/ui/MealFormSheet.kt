@@ -68,6 +68,7 @@ import app.shkriuss.feature.meals.MealLimits
 import app.shkriuss.feature.meals.PhotoState
 import app.shkriuss.feature.meals.R
 import app.shkriuss.feature.meals.TextProblem
+import java.time.LocalDate
 import java.time.LocalTime
 
 /**
@@ -125,6 +126,8 @@ private fun FormFields(form: MealForm, screen: MealFormScreen, models: MealsMode
     val model = models.form
     val format = rememberMealsFormat()
     var open by rememberSaveable { mutableStateOf<FormPart?>(null) }
+    // The date picker ends at today when it opens (spec, "The clock or the time zone changes").
+    var lastDay by rememberSaveable { mutableStateOf<LocalDate?>(null) }
 
     if (screen.failed) {
         ErrorLine(stringResource(R.string.meals_could_not_open))
@@ -150,7 +153,14 @@ private fun FormFields(form: MealForm, screen: MealFormScreen, models: MealsMode
     )
 
     Spacer(Modifier.height(ShkSpacing.Small))
-    FieldItem(name = stringResource(R.string.meals_date), value = format.formDate(form.day), onClick = { open = FormPart.DATE })
+    FieldItem(
+        name = stringResource(R.string.meals_date),
+        value = format.formDate(form.day),
+        onClick = {
+            lastDay = model.lastDay()
+            open = FormPart.DATE
+        },
+    )
     FieldItem(name = stringResource(R.string.meals_time), value = format.time(form.minuteOfDay), onClick = { open = FormPart.TIME })
     if (form.timeLater) ErrorLine(stringResource(R.string.meals_time_later))
 
@@ -195,8 +205,7 @@ private fun FormFields(form: MealForm, screen: MealFormScreen, models: MealsMode
             onDismissRequest = close,
             selectedDate = form.day,
             earliestDate = MealDays.FIRST,
-            // The picker ends at today when it opens (spec, "The clock or the time zone changes").
-            latestDate = screen.today,
+            latestDate = lastDay,
         )
         FormPart.TIME -> ShkTimePicker(
             title = stringResource(R.string.meals_time),

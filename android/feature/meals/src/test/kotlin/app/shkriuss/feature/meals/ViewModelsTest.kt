@@ -486,6 +486,35 @@ class ViewModelsTest {
         assertEquals("Later still", findMeal(later)?.name)
     }
 
+    /** Both meals were logged before the clock was set back. */
+    @Test
+    fun theWordsOfATimeThatHasNotComeGoOnceTheMealHasItsOwnDateAndTimeAgain() {
+        val tonight = openEdit(phone.meal("Soup", minute = 20 * 60))
+        tonight.onTimeChange(21 * 60)
+        tonight.save()
+        tonight.state.await { it.form?.timeLater == true }
+        tonight.onTimeChange(20 * 60)
+        tonight.state.await { it.form?.timeLater == false }
+
+        val tomorrow = openEdit(phone.meal("Tea", day = DEC_16.plusDays(1)))
+        tomorrow.onDayChange(DEC_16.plusDays(2))
+        tomorrow.save()
+        tomorrow.state.await { it.form?.timeLater == true }
+        tomorrow.onDayChange(DEC_16.plusDays(1))
+        tomorrow.state.await { it.form?.timeLater == false }
+    }
+
+    /** The clock of the screens reads the phone's only once a minute. */
+    @Test
+    fun theLastDayOfTheDatePickerIsTodayByTheClockOfThatMoment() {
+        val model = openNew()
+        assertEquals(DEC_16, model.lastDay())
+
+        phone.clock.setTo(LocalDateTime.of(2026, 12, 17, 0, 0))
+
+        assertEquals(DEC_16.plusDays(1), model.lastDay())
+    }
+
     @Test
     fun anEditWithNoChangeClosesAndWritesNothing() {
         val id = phone.meal("Soup")
@@ -576,6 +605,21 @@ class ViewModelsTest {
 
         assertEquals(MealsMessage.MealsFull, snackbars.current.await { it != null })
         assertNull(model.state.value.form)
+    }
+
+    /** Save does not count the meals again: a form that opened now could add one past the 50,000. */
+    @Test
+    fun whileTheMealsCannotBeCountedNoFormOpensAndTheSnackbarSaysSo() {
+        val model = form()
+        phone.database.refuseReadsOfShown("meal")
+
+        model.openNew(null)
+
+        assertEquals(MealsMessage.CouldNotChange, snackbars.current.await { it != null })
+        assertNull(model.state.value.form)
+        phone.database.acceptReadsOfShown("meal")
+        model.openNew(null)
+        model.state.await { it.form != null }
     }
 
     @Test

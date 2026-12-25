@@ -1563,7 +1563,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 17 test classes with 316 tests: the schema,
+- `feature/meals` has 17 test classes with 324 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1577,7 +1577,8 @@ second build must write the same mapping file, or the release stops. See
   of more than 200 million pixels refused from its header alone
   (`PhotosTest`); the photos with real keys: a photo made, read,
   refused, at 2 GB, waiting for the gate of the app lock, damaged, also
-  in its first bytes, and saved as a copy, a read that opens no key
+  in its first bytes, and saved as a copy, a read that failed for a
+  moment, which is not taken for damage, a read that opens no key
   while Meals is away, and the move of the file keys to the recovery key
   (`PhotoFilesTest`); the repository, with Undo, the wipe, the sweep,
   the photos of a deleted meal with its time, the pokes and the keys to
@@ -1700,14 +1701,16 @@ second build must write the same mapping file, or the release stops. See
     the free places, a photo removed, a form that comes back after a
     stop and says that its new photos were not kept, the photo view and
     **Save a copy**, a photo whose damage only its read finds, which
-    then says so in the form and loses **Save a copy**, a photo whose
-    stream moves in while its form, its row or its day of History is on
-    the screen, Settings, and the switch of sync, the pokes after Meals'
-    writes and **Open Sync**.
+    then says so in the form and loses **Save a copy**, a photo that
+    cannot be read for a moment and shows after **Try again**, a photo
+    whose stream moves in while its form, its row or its day of History
+    is on the screen, Settings, also while the key file cannot be read,
+    and the switch of sync, the pokes after Meals' writes and **Open
+    Sync**.
   - `MealsScreenshotTest`: every screen, sheet, dialog and menu in the
     four standard configurations, also an open day with no meals, when
     the database cannot be read or refuses a save, with a photo not on
-    this phone or being made, and with the snackbars on the screen and
+    this phone, being made or not read, and with the snackbars on the screen and
     on the sheet, with each dialog of backup and restore, Settings with
     each state of the recovery key and the app lock and with sync on,
     with photos that wait for Wi-Fi and without the Sync app, the

@@ -131,8 +131,6 @@ data class MealFormScreen(
     val askDiscard: Boolean = false,
     /** True if the database could not be read: "Could not open your meals." The form keeps what was typed. */
     val failed: Boolean = false,
-    /** Today, the last day the date picker offers. */
-    val today: LocalDate = MealDays.FIRST,
     /** Counts the forms opened. The screen starts each form afresh by it. */
     val opening: Int = 0,
 ) {
@@ -294,9 +292,8 @@ class MealFormViewModel(
     val state: StateFlow<MealFormScreen> = combine(
         combine(form, shownPhotos, states, mealUnread) { open, photos, read, unread -> Reads(open, photos, read, unread) },
         flags,
-        today.reading,
         opened,
-    ) { (open, photos, read, unread), flag, clock, opening ->
+    ) { (open, photos, read, unread), flag, opening ->
         val shown = photos.orEmpty().map { it.copy(state = read?.get(it.id)) }
         val used = shown.size + if (flag.making) 1 else 0
         MealFormScreen(
@@ -309,7 +306,6 @@ class MealFormViewModel(
             copying = flag.copying,
             askDiscard = flag.askDiscard,
             failed = photos == null || read == null || unread,
-            today = clock.today,
             opening = opening,
         )
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, MealFormScreen())
@@ -349,20 +345,21 @@ class MealFormViewModel(
     /**
      * **Add a meal** on [day], or on today with null: the form opens at
      * the start the spec gives, with the kind of that time. At 50,000
-     * shown meals no form opens, and the snackbar says so. The clock is
-     * read at the press.
+     * shown meals no form opens, and the snackbar says so. Nor does one
+     * while the meals cannot be counted: Save does not count them again.
+     * The clock is read at the press.
      */
     fun openNew(day: LocalDate?) {
         if (form.value != null) return
         val opening = opened.value
         viewModelScope.launch(work) {
-            val full = try {
-                repository.shownMealCount() >= MealLimits.MOST_MEALS
+            val count = try {
+                repository.shownMealCount()
             } catch (_: SQLException) {
-                // The form opens: its Save says so if the database stays closed.
-                false
+                snackbars.show(MealsMessage.CouldNotChange)
+                return@launch
             }
-            if (full) {
+            if (count >= MealLimits.MOST_MEALS) {
                 snackbars.show(MealsMessage.MealsFull)
                 return@launch
             }
@@ -408,30 +405,33 @@ class MealFormViewModel(
         open.copy(note = note, noteProblem = open.noteProblem?.let { MealText.noteProblem(note) })
     }
 
-    /** The user picked [day] in `ShkDatePicker`, from 1 Jan 1970 to today. */
+    /** The last day the date picker offers: today, by the clock at the press on **Date**. */
+    fun lastDay(): LocalDate = today.check().today
+
+    /** The user picked [day] in `ShkDatePicker`, from 1 Jan 1970 to [lastDay]. */
     fun onDayChange(day: LocalDate) = change { open ->
         val held = day.coerceIn(MealDays.FIRST, MealDays.LAST)
-        open.copy(day = held, timeLater = open.timeLater && isLater(DayTime(held, open.minuteOfDay)))
+        open.copy(day = held, timeLater = open.timeLater && isRefused(open, DayTime(held, open.minuteOfDay)))
     }
 
     /** The user picked [minuteOfDay] in `ShkTimePicker`. */
     fun onTimeChange(minuteOfDay: Int) = change { open ->
         val held = minuteOfDay.coerceIn(MealLimits.MINUTES)
-        open.copy(minuteOfDay = held, timeLater = open.timeLater && isLater(DayTime(open.day, held)))
+        open.copy(minuteOfDay = held, timeLater = open.timeLater && isRefused(open, DayTime(open.day, held)))
+    }
+
+    /** True if the time picker refuses [minuteOfDay] on the form's day, with "That time has not come yet." */
+    fun refusesTime(minuteOfDay: Int): Boolean {
+        val open = form.value ?: return false
+        return isRefused(open, DayTime(open.day, minuteOfDay))
     }
 
     /**
-     * True if the time picker refuses [minuteOfDay] on the form's day, with
-     * "That time has not come yet.": the date or the time changed, and it is
-     * later than the current minute (spec, "The meal form", rule 2).
+     * True if [open] cannot take [dayTime]: it is not the date and time the
+     * form opened with, and it is later than the current minute (spec, "The
+     * meal form", rule 2).
      */
-    fun refusesTime(minuteOfDay: Int): Boolean {
-        val open = form.value ?: return false
-        val picked = DayTime(open.day, minuteOfDay)
-        return picked != open.start.dayTime && isLater(picked)
-    }
-
-    private fun isLater(dayTime: DayTime): Boolean = today.check().isLater(dayTime)
+    private fun isRefused(open: MealForm, dayTime: DayTime): Boolean = dayTime != open.start.dayTime && today.check().isLater(dayTime)
 
     /**
      * **Save**. A wrong field shows its words and nothing is written. Save
@@ -447,7 +447,7 @@ class MealFormViewModel(
         val checked = open.copy(
             nameProblem = MealText.nameProblem(open.name),
             noteProblem = MealText.noteProblem(open.note),
-            timeLater = open.dayTime != open.start.dayTime && isLater(open.dayTime),
+            timeLater = isRefused(open, open.dayTime),
             saveFailed = false,
         )
         if (checked.nameProblem != null || checked.noteProblem != null || checked.timeLater) {

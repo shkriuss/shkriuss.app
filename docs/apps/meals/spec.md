@@ -42,7 +42,7 @@ phone, with no account and no network, and encrypts every photo.
 | Part | What differs in Meals |
 |---|---|
 | [Navigation](../water/spec.md#navigation) | The activity is `MealsActivity`. Three destinations: **Today** (the start), **History** and **Settings**. Back from an open day goes to History. |
-| [Settings screen](../water/spec.md#settings-screen) | The section [Photos](#settings), then Backup, Sync, Security and About, as in Notes. |
+| [Settings screen](../water/spec.md#settings-screen) | The section [Photos](#settings), then Backup, Sync, Security and About, as in Notes. While Meals cannot read how the recovery key stands, its row keeps what it showed, or says "Could not be read now" if it showed nothing yet. |
 | [Backup and restore screens](../water/spec.md#backup-and-restore-screens) | "Water" becomes "Meals": "It holds 420 meals and 310 photos." The file: `meals-2026-12-19.shkbackup`. A progress bar, as in [Notes](../notes/spec.md#writing). |
 | [Licences](../water/spec.md#licences), [Every screen](../water/spec.md#every-screen) | Nothing. Meals keeps its own list and texts, as Tasks does. |
 | [The database](../water/spec.md#the-database) | `meals.db`, version 1, the tables [`meal`](#table-meal), [`photo`](#table-photo), `change_counter` and the seven `sync_` tables of `core/sync-client` from the start ([ADR 0044](../../adr/0044-sync-tables-in-each-data-app.md)). No repair of record times: no version of Meals stamped a time outside the limits. |
@@ -449,9 +449,10 @@ that no record names, and the next start removes it.
 | Adding a photo | The part or the stream is deleted at once: "Could not add the photo. The phone may be full." |
 | Delete, **Undo** | Nothing changes: "Could not change your meals. Try again." A failed **Undo** keeps its **Undo**, as in Notes. |
 | The wipe, removing a stream or the capture file, the checkpoint | Tried again at the next start. Before a backup, the backup stops. A capture file that cannot be deleted was cut to zero first. |
-| Reading a stream | The photo's [state](#photos-that-cannot-be-opened). |
+| Reading a stream | A photo that is damaged or not here says its [state](#photos-that-cannot-be-opened). A read that only failed, as while the storage has a fault, says nothing of the photo: the photo view says "Could not open this photo.", with **Try again**, and a row or a square shows no image. |
 | Writing a copy | As in [Notes](../notes/spec.md#a-write-fails): the document is never deleted. |
 | Reading the database for a screen | `ShkErrorState`: "Could not open your meals." |
+| Counting the meals for **Add a meal** | No form opens: "Could not change your meals. Try again." |
 | A backup or a restore | As in Notes. A restore rolls back. A photo not moved in: "Some photos could not be moved in. Restore the same backup again to bring them." |
 
 ### A press twice or late

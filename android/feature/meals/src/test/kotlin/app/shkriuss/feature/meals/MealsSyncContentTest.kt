@@ -603,6 +603,31 @@ class MealsSyncContentTest {
         eventually { runBlocking { phone.content.find(id) }?.wiped == true }
     }
 
+    /**
+     * Two phones can delete the same meal at the very same time, as when
+     * both clocks are behind its last write. Then the deletion that is
+     * wiped wins, also over one whose Undo is still open.
+     */
+    @Test
+    fun aWipedDeletionThatComesWinsOverOneOfTheSameTimeWhoseUndoIsOpen() = runBlocking<Unit> {
+        val phone = syncingPhone()
+        val tablet = syncingPhone()
+        val id = tablet.meals.meal("Khachapuri")
+        phone.takeOne(checkNotNull(tablet.meal(id)))
+        listOf(phone, tablet).forEach { it.meals.clock.advanceBy(-60_000) }
+        val snackbars = phone.meals.services.snackbars
+        checkNotNull(snackbars.offer(snackbars.leaveCount(), deleting = id) { phone.repository.deleteMeal(id)?.let(MealsMessage::MealDeleted) })
+        tablet.repository.wipe(checkNotNull(tablet.repository.deleteMeal(id)))
+        assertEquals("the same time", checkNotNull(tablet.meal(id)).record, checkNotNull(phone.meal(id)).record)
+
+        phone.take(tablet.batch())
+
+        assertEquals(tablet.records(), phone.records())
+        snackbars.undo()
+        eventually { snackbars.current.value !is MealsMessage.MealDeleted }
+        assertEquals("Undo brings nothing back", tablet.records(), phone.records())
+    }
+
     @Test
     fun whileTheDeletionOfAMealIsWrittenOnlyItsOwnPhotoWaitsAndAPhotoOfAnotherWipedMealGoesAtOnce() = runBlocking<Unit> {
         val phone = syncingPhone()
@@ -724,6 +749,33 @@ class MealsSyncContentTest {
         phone.repository.wipe(deleted)
         assertTrue("once its Undo ended and its stream went, it fits", room.wantsStream(c.record.id))
         assertTrue("the content of the app counts the same way", phone.content.wantsStream(c.record.id))
+    }
+
+    /** Sync fetches a photo again whose stream here has its length but not its bytes: the new stream takes the place of that one. */
+    @Test
+    fun aPhotoThatIsFetchedAgainTakesNoMoreRoom() = runBlocking<Unit> {
+        val tablet = syncingPhone()
+        val bytes = jpeg()
+        val id = tablet.meals.meal("Khachapuri", bytes, bytes, bytes)
+        val (a, b, c) = tablet.meals.photosOf(id)
+        tablet.sendStreams(a.record.id, b.record.id, c.record.id)
+        val phone = syncingPhone()
+        phone.take(tablet.batch())
+        listOf(a, b).forEach { assertEquals(StreamFinish.STORED, phone.fetchStream(it.record.id, tablet)) }
+        val fetchFolder = phone.meals.services.fetchFolder
+        // Two photos are here, and there is room for no byte more.
+        val room = MealsSyncContent(
+            phone.meals.database, phone.repository, phone.meals.clock, TestIdSource(), { false }, {},
+            mostStreamBytes = a.size + b.size, fetchFolder = fetchFolder,
+        )
+
+        assertTrue(room.wantsStream(a.record.id))
+        assertFalse("a third is past the room", room.wantsStream(c.record.id))
+
+        fetchFolder.mkdirs()
+        fetchFolder.resolve(a.record.id).writeBytes(ByteArray(100))
+        assertTrue("also while its fetch goes on", room.wantsStream(a.record.id))
+        assertFalse(room.wantsStream(c.record.id))
     }
 
     @Test

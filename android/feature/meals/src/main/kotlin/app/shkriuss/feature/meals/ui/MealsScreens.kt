@@ -94,6 +94,7 @@ fun MealsScreens(models: MealsModels, versionName: String) {
             photo = photo,
             index = index,
             count = form.photos.size,
+            failed = form.failed,
             models = models,
             actions = actions,
             canCopy = !form.copying,

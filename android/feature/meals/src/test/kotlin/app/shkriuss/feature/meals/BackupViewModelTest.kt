@@ -136,6 +136,29 @@ class BackupViewModelTest {
         model.state.await { it.recoveryKey == RecoveryKeyLine.UNFINISHED }
     }
 
+    /** Storage can fail a read of the key file `record` for a moment. The row "Recovery key" opens the screen that says what is wrong. */
+    @Test
+    fun aRecoveryKeyThatCannotBeReadHidesNothingAndKeepsWhatItsRowShowed() {
+        val key = giveKeys()
+        val recordCannotBeRead = { file: String -> file == "record" }
+        phone.keys.keysetReadFails = recordCannotBeRead
+        model.refresh()
+        model.state.await { it.loaded }
+        assertEquals("Nobody can tell how it stands", BackupScreen(loaded = true, recoveryKey = null, appLock = AppLockLine.OFF), state)
+
+        phone.keys.keysetReadFails = null
+        crypto.appLock.beginTurnOn(checkNotNull(crypto.setup.checkAllWords(key))).finish()
+        model.refresh()
+        model.state.await { it.appLock == AppLockLine.ON }
+        assertEquals(RecoveryKeyLine.SET_UP, state.recoveryKey)
+
+        crypto.appLock.turnOff()
+        phone.keys.keysetReadFails = recordCannotBeRead
+        model.refresh()
+        model.state.await { it.appLock == AppLockLine.OFF }
+        assertEquals("Its row keeps what it showed", RecoveryKeyLine.SET_UP, state.recoveryKey)
+    }
+
     @Test
     fun whileNobodyCanTellWhetherTheAppLockIsOnItSaysNeedsRepair() {
         val key = giveKeys()

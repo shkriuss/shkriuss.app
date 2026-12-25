@@ -86,7 +86,7 @@ class MealsSyncContent(
     }
 
     override suspend fun find(id: String): SyncRecord? =
-        database.meals().find(id)?.let(::syncRecordOf) ?: database.photos().find(id)?.let(::syncRecordOf)
+        database.meals().find(id)?.let(::storedRecordOf) ?: database.photos().find(id)?.let(::syncRecordOf)
 
     /**
      * A record that came, read as a restore reads it: the same types, the
@@ -115,7 +115,7 @@ class MealsSyncContent(
     ): SyncTaken {
         if (record.entry.type == MealEntity.TABLE) {
             val came = MealsBackupCodec.decodeMeal(record.entry)
-            val result = meals.takeFromSync(came, { yields(syncRecordOf(it)) }) { stored, other -> tie(syncRecordOf(stored), syncRecordOf(other)) }
+            val result = meals.takeFromSync(came, { yields(storedRecordOf(it)) }) { stored, other -> tie(storedRecordOf(stored), syncRecordOf(other)) }
             if (result.answer == SyncTake.TAKEN && came.record.isDeleted) {
                 // Its content is gone from this phone too: the write-ahead file still holds it until the checkpoint.
                 tidy = true
@@ -180,8 +180,8 @@ class MealsSyncContent(
         val photo = database.photos().find(fileId) ?: return false
         if (database.meals().find(photo.mealId)?.record?.isDeleted != false) return false
         val fetching = fetchesNow()
-        // A fetch of this very photo is counted already: it is not counted twice.
-        val own = if (fileId in fetching && !store.isWhole(fileId, photo.size)) photo.size else 0L
+        // Once held, as while its fetch goes on, or damaged but as long as it should be, it is counted already: not twice.
+        val own = if (isHeld(fileId, photo.size, fetching)) photo.size else 0L
         return bytesHeld(fetching) + repository.newPhotoBytes() - own + photo.size <= mostStreamBytes
     }
 
@@ -199,12 +199,13 @@ class MealsSyncContent(
     private suspend fun bytesHeld(fetching: Set<String>): Long {
         val state = Triple(database.photos().lastChangeNumber(), store.changeCount, fetching)
         counted?.takeIf { it.state == state }?.let { return it.bytes }
-        val bytes = database.photos().keptSizes().sumOf {
-            if (store.isWhole(it.id, it.size) || it.id in fetching) it.size else 0L
-        }
+        val bytes = database.photos().keptSizes().sumOf { if (isHeld(it.id, it.size, fetching)) it.size else 0L }
         counted = StreamsHeld(state, bytes)
         return bytes
     }
+
+    /** True if the photo [id] of [size] bytes takes room on the phone: a stream of its length is here, or it is being fetched. */
+    private fun isHeld(id: String, size: Long, fetching: Set<String>): Boolean = id in fetching || store.isWhole(id, size)
 
     /** [bytes] of kept photos whose stream is here or being fetched, worked out in [state]: the change number, the store's changes and the fetches. */
     private class StreamsHeld(val state: Triple<Long, Long, Set<String>>, val bytes: Long)
@@ -235,10 +236,13 @@ class MealsSyncContent(
     /** Seals the file keys again under the new recovery key: the move of the file keys. */
     override suspend fun sealFileKeysAgain() = sealAgain()
 
-    /** A deleted meal whose Undo may still bring it back is not wiped yet, though it may look so: it waits. */
-    private fun syncRecordOf(row: MealEntity): SyncRecord = SyncRecord(
+    /** The stored meal [row]. Deleted, and with an Undo that may still bring it back, it is not wiped yet, though it may look so: it waits. */
+    private fun storedRecordOf(row: MealEntity): SyncRecord = syncRecordOf(row, mayBeWiped = !undoMayBringBack(row.record.id))
+
+    /** A meal as its content says. The Undo of this phone says nothing of a version that came: that one may be wiped. */
+    private fun syncRecordOf(row: MealEntity, mayBeWiped: Boolean = true): SyncRecord = SyncRecord(
         MealsBackupCodec.encode(row),
-        wiped = row.record.isDeleted && MealRules.isWiped(row) && !undoMayBringBack(row.record.id),
+        wiped = mayBeWiped && row.record.isDeleted && MealRules.isWiped(row),
         changeNumber = row.changeNumber,
     )
 

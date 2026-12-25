@@ -5,10 +5,13 @@ import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.security.deleteUnneededFileKeys
 import app.shkriuss.core.testing.putDamagedAside
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.SequenceInputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -84,6 +87,11 @@ class PhotoFilesTest {
         Dispatchers.IO,
         openStream,
     )
+
+    /** The rest of a file whose storage fails in the middle of a read. */
+    private class FailingInput : InputStream() {
+        override fun read(): Int = throw IOException("The read stopped part way")
+    }
 
     private val keyMove by lazy { PhotoKeyMove(repository, crypto, fileKeys, undoTurns, Dispatchers.IO, canStart, scope, { false }) }
 
@@ -293,6 +301,52 @@ class PhotoFilesTest {
 
         assertEquals(PhotoState.DAMAGED, state(photo))
         assertNull("A place of no size shows nothing", reader.decode(photo.id, photo.size, 0))
+    }
+
+    /** The words for a damaged photo ask the user to remove it, so a failure that passes must never be taken for damage. */
+    @Test
+    fun aReadThatFailsForAMomentSaysNothingOfThePhotoAndTheNextShowsIt() = runBlocking {
+        val (photo, _) = saved()
+        val failures = listOf<(File) -> InputStream>(
+            { throw IOException("The file cannot be opened now") },
+            { file -> SequenceInputStream(ByteArrayInputStream(file.readBytes().copyOf(1_000)), FailingInput()) },
+            { throw OutOfMemoryError("The memory is short now") },
+        )
+        for (failure in failures) {
+            var fails = true
+            val reading = readerOf { file -> if (fails) failure(file) else FileInputStream(file) }
+
+            assertEquals(PhotoImage.NotNow, reading.imageOf(photo.id, photo.size, 100))
+            assertEquals(PhotoState.READY, reading.stateOf(photo.id, photo.size))
+
+            fails = false
+            assertTrue(reading.imageOf(photo.id, photo.size, 100) is PhotoImage.Shown)
+        }
+
+        phone.database.refuseReadsOf("photo")
+        assertEquals(PhotoImage.NotNow, reader.imageOf(photo.id, photo.size, 100))
+        phone.database.acceptReadsOf("photo")
+        assertTrue(reader.imageOf(photo.id, photo.size, 100) is PhotoImage.Shown)
+    }
+
+    @Test
+    fun aPhotoThatCannotBeOpenedSaysWhyWhenItIsToBeShown() = runBlocking {
+        val (missing, _) = saved()
+        val (damaged, _) = saved()
+        val (damagedKey, _) = saved()
+        val (whole, _) = saved()
+        phone.store.stream(missing.id).delete()
+        val stream = phone.store.stream(damaged.id)
+        stream.writeBytes(stream.readBytes().also { it[it.size - 20] = (it[it.size - 20] + 1).toByte() })
+        damageKeyOf(damagedKey.id)
+
+        suspend fun shown(photo: NewPhoto) = reader.imageOf(photo.id, photo.size, 100)
+        assertEquals(PhotoImage.CannotOpen(PhotoState.NOT_ON_PHONE), shown(missing))
+        assertEquals(PhotoImage.CannotOpen(PhotoState.DAMAGED), shown(damaged))
+        assertEquals(PhotoImage.CannotOpen(PhotoState.DAMAGED), shown(damagedKey))
+        keys.keystoreFails = true
+        crypto.appLock.lock()
+        assertEquals(PhotoImage.CannotOpen(PhotoState.KEYS_NOT_USABLE), shown(whole))
     }
 
     /** Damage in the first bytes of a stream is refused before any part of it is read. */

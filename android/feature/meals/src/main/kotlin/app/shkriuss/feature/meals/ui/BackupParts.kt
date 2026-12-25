@@ -44,9 +44,10 @@ import app.shkriuss.feature.meals.isWorking
  * The sections "Backup" and "Security" of Settings
  * (docs/apps/water/spec.md, "Settings screen", as
  * docs/apps/meals/spec.md, "As in Water, Tasks and Notes", says), with
- * [between] them, the section "Sync". Nothing of them shows until the
- * keys were read once, so no row says "Not set up" for a moment in an app
- * that has its recovery key.
+ * [between] them, the section "Sync". Nothing of them shows until Meals
+ * looked at its keys once, so no row says "Not set up" for a moment in an
+ * app that has its recovery key. While the recovery key cannot be read,
+ * its row says that, and everything else shows.
  *
  * - **Make a backup**, **Restore a backup** and **App lock** need the
  *   recovery key. Each starts [firstNeed] with what it is for: with the
@@ -69,7 +70,7 @@ internal fun ColumnScope.BackupAndSecuritySections(
     val note = when (screen.recoveryKey) {
         RecoveryKeyLine.NOT_SET_UP -> R.string.meals_backup_note_no_key
         RecoveryKeyLine.UNFINISHED -> R.string.meals_backup_note_unfinished
-        RecoveryKeyLine.SET_UP -> null
+        RecoveryKeyLine.SET_UP, null -> null
     }
     if (note != null) {
         ShkText(text = stringResource(note), color = ShkTheme.colors.textSecondary, modifier = Modifier.padding(bottom = ShkSpacing.Small))
@@ -87,6 +88,7 @@ internal fun ColumnScope.BackupAndSecuritySections(
                 RecoveryKeyLine.NOT_SET_UP -> R.string.meals_recovery_key_not_set_up
                 RecoveryKeyLine.UNFINISHED -> R.string.meals_recovery_key_unfinished
                 RecoveryKeyLine.SET_UP -> R.string.meals_recovery_key_set_up
+                null -> R.string.meals_recovery_key_not_read
             },
         ),
         onClick = { context.startActivity(SecurityScreens.securityIntent(context)) },
