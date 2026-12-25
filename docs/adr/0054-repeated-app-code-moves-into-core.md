@@ -57,7 +57,8 @@ When this record was written:
    class of `core`.
 4. Where a wrong choice can lose or expose data, there is no default. The
    app says in its own code whether it stores files, and whether it
-   wipes.
+   wipes. `DatabaseFile` of `core/data` has such a default today: an app
+   that names no folder counts as one without files. That default goes.
 5. A text that is the same in every app moves with its code and gets the
    app's name. A text that differs stays in the app, which gives it.
 6. Nothing changes that is stored or seen: no byte, key, file name,
@@ -83,7 +84,9 @@ When this record was written:
 Below, `<App>` stands for an app's name, such as `Water`. A file without
 a folder is in the app's `feature` module. The names of new classes are
 proposals. What each one takes, and what it leaves to the app, is the
-decision.
+decision. The lists name what can lose or expose data. If two apps turn
+out to differ in something smaller, the app gives that too, and the pull
+request names it.
 
 ### Backup and restore, with their screens
 
@@ -96,17 +99,20 @@ Meals. About 50 texts are the same in all six. The first checks in
 **New interface**, in `core/backup`:
 
 1. `AppBackup` says what only the app knows: which records the dialogs
-   count, its files, what it wipes before a backup, and what follows a
-   restore. None of the four has a default.
+   count, its files, and what it wipes before a backup. None of the three
+   has a default.
 2. Its files are `None` or `Stored`.
    - `None`: a pending move of the file keys ends at once, and a backup
      that holds a file is refused. The dialogs show a circle.
    - `Stored`: only the app's own move of the file keys ends it. The
-     dialogs show the percentage, keep the screen on, and say which files
-     were left out or did not come in.
+     dialogs show the percentage, keep the screen on, and say how many
+     files were left out of a backup, or that some did not come in.
 3. `BackupRunner` writes a backup and checks it, looks at one that was
    picked, restores it, and turns each failure into an answer for the
-   dialogs. It holds the name of the staging folder, `shk-restore`.
+   dialogs. It holds the name of the staging folder, `shk-restore`. The
+   three refusals of a `BackupContent` become one class each for all
+   apps: a backup that it cannot read, a deleted record that is not
+   wiped, and files that did not come in.
 4. `BackupViewModel`, the Backup section of Settings and the dialogs
    exist once. `BackupWords` gives them the app's name and the texts about
    the app's own things. The dialog for the recovery key can also lead on
@@ -116,17 +122,26 @@ Meals. About 50 texts are the same in all six. The first checks in
    each record once, the form of each ID, and no file for an app without
    files.
 
-**The app still writes** its `BackupContent`: which records go in, their
-bytes, data version, limits, order and parents, and the transaction of a
-restore. It also writes its `AppBackup` and its `BackupWords`.
+**The app still writes** its `AppBackup`, its `BackupWords`, and its
+`BackupContent`:
+
+1. Which records go in, their bytes, data version, limits, order and
+   parents, and the transaction of a restore.
+2. In an app that wipes: it refuses a deleted record that is not wiped,
+   in the same read that gives the records. Then no backup is made.
+3. What follows a restore, inside the restore. Notes and Meals sweep
+   before they say that files are missing. Reminders and Tasks write
+   their marks in one turn with the transaction.
 
 **Risk: high.**
 
 - An app with files that says `None` deletes the key that its files need,
   and they are lost. So there is no default, and each app keeps its tests
   of the move of the file keys.
-- If an app that wipes leaves the wipe out, a backup holds deleted
-  content. Each of these apps keeps its test for it.
+- An app that wipes needs the wipe before a backup and point 2 above.
+  Without the wipe, it makes no backup while a deleted record is not
+  wiped. Without both, a backup holds deleted content. Each of these apps
+  keeps its tests for both.
 - Budget makes a backup also when the write-ahead file could not be cut
   to zero. Notes and Meals do not. That stays: the app's own wipe says
   whether the backup may go on.
@@ -140,17 +155,17 @@ and in Sync, with the same code seven times.
 which takes the app's list and its name, and holds the words of the
 screen. The Catalog shows it with sample parts.
 
-**The app still writes** its list, its notices, its licence texts, and
-the test that checks their bytes.
+**The app still writes** its list, its notices, its licence texts and
+their checksums.
 
-**Risk: low.** But this changes one word of an earlier decision. The
-owner decided that Reminders copies "its own list, screen and texts"
-([Reminders](../apps/reminders/spec.md#decided-by-the-owner), point 12),
-and that no shared module holds the list
+**Risk: low.** But this changes an earlier decision of the owner, for
+[Reminders](../apps/reminders/spec.md#decided-by-the-owner), point 12:
+"Licences is copied into Reminders: its own list, screen and texts in
+`feature/reminders`, as Water has them. No shared module for it." The
+owner also decided that no shared module holds the list
 ([third-party.md](../development/third-party.md#what-ships-in-reminders)).
-This record keeps that for the list and the texts. Only the screen moves,
-and the pull request that moves it changes that line of the
-specification.
+This record keeps both for the list and the texts. The screen moves into
+a shared module, and the pull request that moves it changes point 12.
 
 ### Undo, snackbars and wiping
 
@@ -164,13 +179,23 @@ their **Undo** is simpler. All six show a snackbar with the same code.
 
 **New interface:**
 
-1. `UndoSnackbars`, for an app that wipes. It takes two functions from
-   the app: the wipe of what an **Undo** held, and what follows when an
-   **Undo** ended. It decides when deleted content goes, so it is in
-   `core/data`, beside the write that wipes. It holds no Compose.
-2. `UndoTurns`, in `core/data`, for the sweep, the backup and the move of
-   the file keys. It runs their work while no **Undo** starts or ends,
-   and says which records to leave alone.
+1. `UndoTurns`, in `core/data`, for the sweep, the backup and the move of
+   the file keys. It runs their work while no **Undo** is made and no
+   pressed one is written, and says which records to leave alone. An
+   **Undo** can still be pressed or end meanwhile.
+2. `UndoSnackbars`, for an app that wipes. It decides when deleted content
+   goes, so it is in `core/data` too, beside the write that wipes. It
+   holds no Compose.
+   - A press takes its snackbar at once. Only its write waits for a turn.
+   - A message that comes by itself waits until the **Undo** is over
+     ([Notes](../apps/notes/spec.md#decided-by-the-owner), point 14).
+   - It answers sync whether an **Undo** may still bring a record back,
+     also while the delete is being written.
+   - The app gives it four things: the write of a pressed **Undo**; the
+     wipe, which says inside its transaction that the **Undo** is over;
+     what follows an **Undo** that ended; and whether a wipe that failed
+     is tried again at the next end of an **Undo**, as Budget does and
+     Trades will, or only at the next start.
 3. `SecureDelete` and the cut of the write-ahead file with its retries,
    in `core/data`
    ([0042](0042-wiping-the-content-of-deleted-records.md), point 6).
@@ -179,12 +204,16 @@ their **Undo** is simpler. All six show a snackbar with the same code.
 
 **The app still writes** its messages, the records that an **Undo**
 brings back, and the writes of delete, undo, wipe and sweep. It decides
-when it wipes (0042, point 7). Notes keeps its look at an empty note, and
-Budget its second try of a wipe that failed.
+when it wipes (0042, point 7).
 
 **Risk: high** for the apps that wipe. A fault could wipe a record whose
 **Undo** was pressed, or leave deleted content on the phone. The shared
 class gets the tests of all three apps before the first app uses it.
+
+Open: whether one class can also hold Notes and stay easy to read. Notes
+looks at an empty note again when an **Undo** or an add ends. If it
+cannot, Notes keeps its own class and shares only `UndoTurns`, and its
+pull request falls away.
 
 ### The start of an app
 
@@ -207,7 +236,8 @@ screens, on purpose. They look alike, but each line names a thing of the
 app, and together they say what the app is made of and in which order it
 starts. Shared code would hide that. `<App>Services.kt` gets shorter,
 because backup and sync build their own parts. The words for a damaged
-file stay too.
+file stay too. What an app with files must do at each start is
+[below](#corephotos-and-later-drive-and-photos).
 
 **Risk: low.** Each app keeps its test that every screen, sheet and
 dialog, and this question, goes when the app locks.
@@ -223,21 +253,24 @@ files, and the same count of bytes against their limits.
 **New interface**, in `core/sync-client`:
 
 1. The questions about files leave `SyncContent` and become `SyncFiles`,
-   which the app must name. `NoSyncFiles` is the one answer of an app
-   that stores none.
+   which the app must name. None has a default. `NoSyncFiles` is the one
+   answer of an app that stores none.
 2. `SyncParts` builds the client, the answers for the Sync app, and the
    Sync section. It holds the name of the fetch folder, `shk-sync-fetch`.
 3. `StreamRoom` counts what the app holds and what is on its way, against
-   the app's limit.
+   the app's limit. Meals also gives it the new photos of an open form.
 
 **The app still writes** its records, their bytes, the data version, the
 wiped form, the limit, which file a record still needs, and what follows
-a page. Each database still lists the seven tables of sync
+a page. In an app that wipes, a record that an **Undo** may still bring
+back does not count as wiped, and nothing that belongs to it is deleted.
+Each database still lists the seven tables of sync
 ([0044](0044-sync-tables-in-each-data-app.md), point 1).
 
-**Risk: medium.** The formats are in `core/sync-client` already and are
-not touched. A wrong answer about files could leave a file on one phone
-only, so Notes and Meals keep their tests of sync.
+**Risk: high** for Notes and Meals. The formats are in `core/sync-client`
+already and are not touched. But a wrong answer about files or an open
+**Undo** could leave a file on one phone only, or delete it on all. So
+both keep their tests of sync.
 
 ### Small parts
 
@@ -282,8 +315,9 @@ that are not photos fit too.
 **Today.** Notes has `NoteFileStore.kt`, `NoteFiles.kt` and the move of
 the file keys in `NotesSnackbars.kt`. Meals has `PhotoStore.kt`,
 `PhotoReading.kt` and `PhotoKeyMove.kt`. Both hold the same folder of
-encrypted files, the same move of the file keys, the same states of a
-file and the same **Save a copy**. `NoteImages.kt` and
+encrypted files, the same states of a file and the same **Save a copy**.
+The move of the file keys is the same but for one question: Meals also
+waits while an open form holds a new photo. `NoteImages.kt` and
 `ui/ImageContent.kt` of Notes also repeat how Meals decodes a photo and
 shows it with its zoom.
 
@@ -302,8 +336,25 @@ shows it with its zoom.
    declares the camera provider itself, as Meals does.
 
 **The app still writes** its table and every write to it, its limits, its
-words, the name of its folder, and the authority of its camera provider.
-Notes also keeps how it adds files.
+words, and the authority of its camera provider. Notes also keeps how it
+adds files. And each app with files must do this, with no default:
+
+1. Name the folder of its files for `DatabaseFile`. Else **Start empty**
+   leaves the files beside an empty database, and the next start deletes
+   them ([data.md](../architecture/data.md#a-damaged-file)). The file part
+   refuses a folder that is not named there.
+2. Say whether there is a new file with no record yet. The move of the
+   file keys ends only when there is none. Else that file could never be
+   opened.
+3. Say when the file keys may be loaded: only while the app is on the
+   screen and not locked
+   ([crypto-design.md](../security/crypto-design.md#keys-in-memory),
+   point 5).
+4. At each start: sweep, also what was fetched of deleted files; look
+   whether the old file keys that were kept for a damaged database can
+   go; and go on with the move. At the end of the move, the file part
+   itself asks `DatabaseFile` whether such a database may be put aside
+   ([0053](0053-the-old-file-keys-stay-with-a-damaged-database.md)).
 
 **Risk: high** for Notes and Meals. A file whose key or stream is lost
 cannot be opened again. So Notes goes over after Meals, in a pull request
@@ -357,13 +408,14 @@ well. The tests of each feature hold copies of `BackupTestSupport.kt` and
 2. The waits, the taps, the answers of the file picker, a Sync app that a
    test controls, and a backup that another app or version wrote.
 3. Checks that get the app's classes, as the check of the app lock does:
-   the launcher finds the app's screen and nothing else does, and a
-   damaged file leads to the question.
+   the launcher finds the app's screen and nothing else does, a damaged
+   file leads to the question, and in Licences each text is the one of
+   its source and no notice names another app.
 
 **The app still writes** its sample data and screenshots, its list of
 screens, sheets and dialogs for the check of the app lock, its
-permissions and exported parts, the tests of its own records, limits and
-migrations, and its test of Licences.
+permissions and exported parts, the checksums of its licence texts, and
+the tests of its own records, limits and migrations.
 
 **Risk: low** for what ships, because `core/testing` is in no app. But a
 check that gets weaker gets weaker for every app. So the strictest copy
@@ -380,10 +432,14 @@ checks the same.
 3. **The repository.** It says which writes belong together.
 4. **The app class, activity, services, models and screens**
    ([The start of an app](#the-start-of-an-app)).
-5. **When an alarm is due**: `WaterReminders.kt`, `RemindersAlarms.kt`
-   and `TasksAlarms.kt`. The alarms themselves are in `core/notify`
-   already. Open: Repairs is the third app with an alarm for a single
-   record. Its build shows whether a common part is left.
+5. **When an alarm is due, and what the phone remembers of it**:
+   `WaterReminders.kt`, `RemindersAlarms.kt` and `TasksAlarms.kt`; the
+   repeats in `Schedule.kt` and `Repeats.kt`; the marks and snoozes in
+   `ReminderBook.kt` and `TaskBook.kt`; and `AlarmsSetup.kt` of the tests.
+   The alarms themselves are in `core/notify` already. Open: Repairs is
+   the third app with an alarm for a single record, and needs the marks
+   and snoozes as Tasks keeps them. Its build shows what moves to
+   `core/notify`.
 6. **The list, the notices and the texts of Licences.**
 7. **Every text that names the app's own things.**
 8. **Forms, lists, small dialogs, and how a day or an amount is shown.**
@@ -409,8 +465,8 @@ checks the same.
 ## Consequences
 
 - A fault in shared code is fixed once. It also reaches every app at
-  once. So each pull request that changes `core` gets the final review,
-  as `CLAUDE.md` says.
+  once. So each pull request of the list gets the final review, also one
+  that changes no `core`, such as those that move Meals and Notes over.
 - A new app copies none of these parts. It writes only what each section
   lists.
 - An app can no longer change its backup dialogs alone. A wish of one app
@@ -438,10 +494,10 @@ checks the same.
 | 1 | The four configurations and the capture of a whole screen, for all apps, Sync and the Catalog | `core/testing` |
 | 2 | Waits, taps, the file picker, the Sync app of the tests, a backup of another writer | `core/testing` |
 | 3 | The checks of the launcher and of a damaged file | `core/testing` |
-| 4 | The form of an ID and the clock of a screen; the length of an encrypted file and which key sealed a file key | `core/data`, `core/crypto` |
-| 5 | `secure_delete` and the cut of the write-ahead file, for Notes, Budget and Meals | `core/data` |
+| 4 | The form of an ID, the clock of a screen, and no default for the folders of `DatabaseFile`; the length of an encrypted file and which key sealed a file key | `core/data`, `core/crypto` |
+| 5 | `secure_delete`, the cut of the write-ahead file and `UndoTurns`, for Notes, Budget and Meals | `core/data` |
 | 6 | The row of a setting, the line for an error, showing a snackbar with **Undo** | `core/design` |
-| 7 | The Licences screen, for all apps and Sync | `core/design` |
+| 7 | The Licences screen and the check of its texts, for all apps and Sync | `core/design`, `core/testing` |
 | 8 | The one gate, and the Security section of Settings | `core/security` |
 | 9 | The first checks of a backup | `core/backup` |
 | 10 | `AppBackup` and `BackupRunner`. Water uses them. | `core/backup` |
@@ -453,16 +509,17 @@ checks the same.
 | 16 | Meals uses the shared backup. | none |
 | 17 | `SyncFiles` and `NoSyncFiles` | `core/sync-client` |
 | 18 | `SyncParts` and `StreamRoom` | `core/sync-client` |
-| 19 | `UndoTurns` and `UndoSnackbars`. Budget uses them. | `core/data` |
-| 20 | Meals uses them. | none |
-| 21 | Notes uses them. | none |
+| 19 | `UndoSnackbars`. Budget uses it. | `core/data` |
+| 20 | Meals uses it. | none |
+| 21 | Notes uses it. | none |
 | 22 | The state of the question for notifications, for Water, Reminders and Tasks | `core/notify` |
 | 23 | The copies of tests go that a test in `core` now replaces. | none |
 
-1. None changes what an app does. No committed screenshot and no schema
+1. None changes what an app does. No screenshot of an app and no schema
    file changes, and the apps' tests change only for the names of what
-   moved. A pull request that moves texts lists each one for each app, as
-   it was and as it is.
+   moved. Numbers 6 and 7 add samples to the Catalog, so its screenshots
+   change. A pull request that moves texts lists each one for each app,
+   as it was and as it is.
 2. Where copies differ, the difference stays, as something that the app
    gives. If it is a fault, it is fixed first, in a pull request of its
    own. The press on **Undo** in Notes is one.
@@ -474,6 +531,8 @@ checks the same.
 5. Repairs, Shelf and Trades are best built after number 22. An app that
    is built earlier copies what has not moved yet.
 6. `core/money` and `core/photos` move as the specifications say, with
-   the first app that needs them. `core/photos` needs numbers 4 and 19
-   first, for the length of an encrypted file and for `UndoTurns`. After
-   it, Notes goes over to its file part, in one more pull request.
+   the first app that needs them. `core/photos` needs numbers 4 and 5
+   first, for the length of an encrypted file and for `UndoTurns`. So
+   Repairs and Shelf, which do not copy the code for photos, start after
+   number 5 at the earliest. After `core/photos`, Notes goes over to its
+   file part, in one more pull request.
