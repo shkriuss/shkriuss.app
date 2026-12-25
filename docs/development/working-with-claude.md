@@ -104,7 +104,9 @@ the release ("How an app is built" in
 are the safety net.
 
 1. The owner starts a session and pastes a prompt from
-   [PROMPTS.md](PROMPTS.md). That file explains the session steps.
+   [PROMPTS.md](PROMPTS.md), or sends the prompt by its name in the chat
+   of the project on claude.ai. That file explains both, and says what
+   is built when.
 2. Claude works on a branch named `claude/<short-topic>`. It never pushes to
    `main`, never force-pushes and never creates tags.
 3. Claude opens a pull request. The description answers the three
