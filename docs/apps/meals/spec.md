@@ -175,7 +175,8 @@ Rules:
 2. Fit, pinch to zoom from 1× to 5×, drag, double tap for 1× or 2.5×,
    as [Notes' image view](../notes/spec.md#the-image-view).
 3. While it is decoded: `ShkLoadingState`. When it cannot be shown: the
-   words of [Photos that cannot be opened](#photos-that-cannot-be-opened).
+   words of [Photos that cannot be opened](#photos-that-cannot-be-opened),
+   or, when only the read failed, those of [A write fails](#a-write-fails).
    Decoded photos are dropped when the form closes and when Meals locks.
 
 ### Settings

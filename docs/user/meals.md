@@ -355,7 +355,7 @@ own and the Sync app of shkriuss.app. It works as
   photo picker opens over Meals, and Meals does not lock behind it:
   whoever closes it is in Meals without the prompt. If the phone's
   screen turns off, Meals locks there too
-  ([Pickers and sharing](app-lock.md#pickers-and-sharing)).
+  ([Pickers](app-lock.md#pickers)).
 
 ## If the file with your meals is damaged
 
