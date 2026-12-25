@@ -428,7 +428,12 @@ runner and four on a slow one
    the new image alone.
 3. If the change was intended, Claude records the screenshots again with
    `./gradlew recordRoborazziDebug` and commits them.
-4. An emulator failure names the Android version in the check's name.
+4. A test that says "ends at image 1, so nothing compares", with any
+   number, names images that are left over. The screen no longer scrolls
+   as far as it did. That is a fault, unless the screen is meant to be
+   shorter. Then Claude deletes those images and records the screenshots
+   again.
+5. An emulator failure names the Android version in the check's name.
    Open the step **Run the instrumented tests**. Each test has a line
    that starts with `OK`, `FAIL` or `SKIP`. A failed test has its stack
    trace above its `FAIL` line. With no `FAIL` line, every test was
@@ -438,12 +443,12 @@ runner and four on a slow one
    shows the crash.
    More is in the run's **Summary**, under
    **emulator-logs-android-&lt;version&gt;**.
-5. A step that stops with "Dependency verification failed" names the
+6. A step that stops with "Dependency verification failed" names the
    file, but not the reason. Go to the run's **Summary** and download
    **dependency-verification-report**. For an emulator job the name ends
    in `-android-<version>`. How to read it is in
    [build.md](build.md#when-verification-fails).
-6. Ask Claude with prompt R1 in [PROMPTS.md](PROMPTS.md). Never weaken a
+7. Ask Claude with prompt R1 in [PROMPTS.md](PROMPTS.md). Never weaken a
    check to make it pass (hard rule 9).
 
 ## PR preview

@@ -583,7 +583,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 28 test classes with 320 tests
+- `core/security` has 28 test classes with 324 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -626,8 +626,9 @@ second build must write the same mapping file, or the release stops. See
   - `CaptureWholeScreenTest` tries the capture of a whole screen of
     `core/testing` ([Screenshot tests](#screenshot-tests)) on sample
     screens. It is here because `core/testing` itself has no Compose. It
-    makes no image. It checks the path of each one, and how far each part
-    had scrolled then.
+    makes no image. It checks the path of each one, how far each part had
+    scrolled then, and that the capture fails when a committed image is
+    left over.
   - `FirstNeedTest.kt` holds three classes for the dialog that shows
     when the recovery key is first needed.
     `FirstNeedFormTest` is plain code. `FirstNeedTest` draws the dialog
@@ -1944,17 +1945,23 @@ Roborazzi takes screenshots on the JVM, through Robolectric.
    module. Open them in the pull request's **Files changed** tab, or
    download the new and changed ones as one zip
    ([test-a-pull-request.md](test-a-pull-request.md#look-at-the-screenshots)).
-3. `verifyRoborazziDebug` fails when a screenshot differs from its reference.
+3. `verifyRoborazziDebug` fails when a screenshot differs from its
+   reference. It compares only the images that the tests capture. So the
+   capture of a screen also fails when the screen ends before its last
+   committed image. A screen that no longer scrolls would otherwise pass
+   with its first image alone.
 4. After an intended UI change, `recordRoborazziDebug` writes new reference
-   images. Commit them with the change.
+   images. Commit them with the change. If a screen is shorter now, its
+   test fails and names the images that are left over. Delete those, then
+   record again. Roborazzi keeps a copy of every image in the build folder.
+   Without the second recording, a later run puts the deleted ones back.
 5. The four configurations (`ScreenshotConfig`) and the capture of a whole
    screen (`captureWholeScreen`), or of a form in its sheet or pane
    (`captureWholeWindows`), are in `core/testing`. The capture scrolls the
    screen, names each image, and asks the test to make it, because only
    the apps have Roborazzi. `CaptureWholeScreen.kt` in the tests of each
    app holds that call. The Catalog's also names the one part that
-   scrolls. So a page that no longer scrolls fails, and does not pass
-   with its first image alone.
+   scrolls. So a page with no such part, or with two, fails.
 
 The test starts the real activity, so the images show the window theme and
 the system bars' space too. Starting the activity through the Compose test

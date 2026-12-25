@@ -30,6 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -42,7 +43,8 @@ import org.robolectric.Shadows.shadowOf
  *
  * The capture asks the test for each image. This test makes none: for each
  * it keeps the path, and how far the list and the form were scrolled then.
- * Both are 448 dp high, so with the overlap of 48 dp a step is 400 dp.
+ * Both are 448 dp high, so with the overlap of 48 dp a step is 400 dp. The
+ * committed images are empty files in a folder of the test.
  */
 @RunWith(RobolectricTestRunner::class)
 class CaptureWholeScreenTest {
@@ -60,6 +62,9 @@ class CaptureWholeScreenTest {
     @get:Rule
     val rules: RuleChain = RuleChain.outerRule(config.rule()).around(plainActivity).around(compose)
 
+    @get:Rule
+    val committed = TemporaryFolder()
+
     private val list = ScrollState(0)
     private val form = ScrollState(0)
 
@@ -72,10 +77,16 @@ class CaptureWholeScreenTest {
         scrolled += with(compose.density) { list.value.toDp() to form.value.toDp() }
     }
 
-    private fun captureScreen(scroller: SemanticsMatcher? = null) = compose.captureWholeScreen("Sample", config, scroller, ::take)
+    private fun captureScreen(scroller: SemanticsMatcher? = null) = compose.captureWholeScreen("Sample", config, scroller, capture = ::take)
 
     private fun captureWindows(scroller: SemanticsMatcher = hasTestTag("form")) =
-        compose.captureWholeWindows("Sample", config, scroller, ::take)
+        compose.captureWholeWindows("Sample", config, scroller, capture = ::take)
+
+    /** Commits the first image of the sample screen, and its [parts] after that. */
+    private fun commit(vararg parts: Int) {
+        committed.newFile("$SAMPLE.png")
+        parts.forEach { committed.newFile("${SAMPLE}_part$it.png") }
+    }
 
     /** A part 448 dp high that scrolls down, with [content] of that height. */
     @Composable
@@ -174,7 +185,7 @@ class CaptureWholeScreenTest {
     @Test
     fun aScreenOfMoreThanTwelveWindowsFails() {
         compose.setContent { Part("list", list, content = 4880.dp) }
-        assertFails("Sample is more than 12 windows long in phone_light_font1.0") { captureScreen() }
+        assertFails("Sample in phone_light_font1.0 is more than 12 windows long") { captureScreen() }
     }
 
     // Every window.
@@ -217,5 +228,52 @@ class CaptureWholeScreenTest {
         compose.setContent { ListAndForm() }
         assertThrows(AssertionError::class.java) { captureWindows(hasTestTag("menu")) }
         assertThrows(AssertionError::class.java) { captureWindows(hasScrollAction()) }
+    }
+
+    // The committed images.
+
+    @Test
+    fun aScreenThatNoLongerScrollsFailsWhileItsOtherImagesAreThere() {
+        commit(2, 3)
+        compose.setContent { Box(Modifier.height(1240.dp)) }
+        val left = "${committed.root}/${SAMPLE}_part2.png, ${committed.root}/${SAMPLE}_part3.png"
+        assertFails("Sample in phone_light_font1.0 ends at image 1, so nothing compares $left.") {
+            compose.captureWholeScreen("Sample", config, folder = committed.root, capture = ::take)
+        }
+    }
+
+    /** Also when the image right after the end is gone, and only a later one is left. */
+    @Test
+    fun aScreenThatEndsBeforeItsLastImageFails() {
+        commit(2, 3, 12)
+        compose.setContent { Part("list", list, content = 1240.dp) }
+        assertFails("ends at image 3, so nothing compares ${committed.root}/${SAMPLE}_part12.png.") {
+            compose.captureWholeScreen("Sample", config, folder = committed.root, capture = ::take)
+        }
+    }
+
+    @Test
+    fun aFormThatEndsBeforeItsLastImageFails() {
+        commit(2, 3)
+        compose.setContent { Part("form", form, content = 840.dp) }
+        assertFails("ends at image 2, so nothing compares ${committed.root}/${SAMPLE}_part3.png.") {
+            compose.captureWholeWindows("Sample", config, hasTestTag("form"), committed.root, ::take)
+        }
+    }
+
+    /** Another screen, or the same one in another configuration, may have more images. */
+    @Test
+    fun aScreenWithAllItsImagesPassesBesideOnesThatHaveMore() {
+        commit(2)
+        committed.newFile("Sample_phone_dark_font2.0_part3.png")
+        committed.newFile("SampleOpen_phone_light_font1.0_part3.png")
+        compose.setContent { Part("form", form, content = 840.dp) }
+        compose.captureWholeScreen("Sample", config, folder = committed.root, capture = ::take)
+        assertEquals(listOf("${committed.root}/$SAMPLE.png", "${committed.root}/${SAMPLE}_part2.png"), paths)
+    }
+
+    private companion object {
+        /** The name of the first image, without its ending. */
+        const val SAMPLE = "Sample_phone_light_font1.0"
     }
 }
