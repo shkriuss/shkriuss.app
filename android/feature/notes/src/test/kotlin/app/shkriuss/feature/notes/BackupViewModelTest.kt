@@ -150,6 +150,20 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun whileTheKeyOfTheFilesCannotBeReadItSaysNeedsRepairAlsoBeforeTheRecoveryKey() {
+        // The key of this file was made at random. The app lock, once it is on, is a part of the same key file.
+        phone.add(phone.note("Trip"), picked("ticket.jpg", 2_400))
+        // Storage fails each read of it for a moment.
+        phone.keys.keysetReadFails = { name -> name == "file-key" }
+
+        // The first read since Notes started: with no answer, Settings would show no Backup, no Sync and no Security.
+        model.refresh()
+        model.state.await { it.loaded }
+
+        assertEquals(BackupScreen(loaded = true, recoveryKey = RecoveryKeyLine.NOT_SET_UP, appLock = AppLockLine.NEEDS_REPAIR), state)
+    }
+
+    @Test
     fun onAPhoneWithoutAScreenLockAnAppLockThatCannotBeReadSaysOff() {
         giveKeys()
         cutShort(keyFile("file-key"))
@@ -321,6 +335,22 @@ class BackupViewModelTest {
         write(document)
 
         assertEquals(BackupStep.WrittenNotChecked(leftOut = 1), state.step)
+    }
+
+    @Test
+    fun aBackupWhosePhoneLocksBeforeTheCheckIsWrittenButNotChecked() {
+        giveKeys()
+        phone.add(phone.note("Trip"), picked("ticket.jpg", 2_400))
+        TestDocuments.onOpen = { mode -> if (mode == "r") phone.keys.phoneLocked = true }
+
+        write(document)
+
+        assertEquals("nothing is known against the file", BackupStep.WrittenNotChecked(leftOut = 0), state.step)
+        model.close()
+        TestDocuments.onOpen = {}
+        phone.keys.phoneLocked = false
+        look(document)
+        assertTrue("it is a whole backup", state.step is BackupStep.Question)
     }
 
     @Test

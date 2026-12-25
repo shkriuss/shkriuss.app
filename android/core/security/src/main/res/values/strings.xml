@@ -29,6 +29,7 @@
     <string name="sec_show">Show the recovery key</string>
     <string name="sec_not_kept">This phone does not keep the recovery key. Your paper copy is the only copy. To keep it here, enter the words once.</string>
     <string name="sec_keep_here">Enter the words to keep it here</string>
+    <string name="sec_kept_unsure">This app cannot tell now whether it keeps the recovery key. Try again in a moment.</string>
     <string name="sec_not_kept_no_lock">This phone cannot keep the recovery key, because it has no screen lock. Your paper copy is the only copy.</string>
     <string name="sec_section_screen_lock">Screen lock</string>
     <string name="sec_screen_lock_on">This phone has a screen lock.</string>
@@ -36,6 +37,7 @@
     <string name="sec_section_keys">Keys on this phone</string>
     <string name="sec_keys_intro">The keys that protect this app\'s data on this phone, and where each one lives. No key can be copied out of the phone.</string>
     <string name="sec_no_keys">No keys yet. They are made when you set up a recovery key or add a file.</string>
+    <string name="sec_keys_unsure">The app cannot read all of its keys now.</string>
     <string name="sec_software_notice">Some keys are not protected by hardware. This phone has no secure hardware for keys, or Android does not use it. Emulators are such phones.</string>
     <string name="sec_key_background">Key for records and sync</string>
     <string name="sec_key_unlocked">Key for backups and files</string>
@@ -79,18 +81,19 @@
     <string name="sec_keep_button">Keep it on this phone</string>
     <string name="sec_keep_skip">Not now</string>
     <string name="sec_keep_cancelled">The recovery key is not kept on this phone yet. Everything else works.</string>
-    <string name="sec_keep_failed">The system prompt did not succeed. Try again, or keep only the paper copy.</string>
+    <string name="sec_keep_failed">The recovery key is set up, but this phone could not keep it. Try again, or keep only the paper copy.</string>
     <string name="sec_prompt_keep">Keep the recovery key on this phone</string>
     <string name="sec_done_title">The recovery key is set up</string>
     <string name="sec_done_kept">This phone keeps it. Your paper copy is the backup.</string>
     <string name="sec_done_not_kept">This phone does not keep it. Your paper copy is the only copy.</string>
     <string name="sec_done_no_lock">This phone has no screen lock, so it cannot keep the recovery key. Your paper copy is the only copy.</string>
+    <string name="sec_done_unsure">The app cannot tell now whether this phone keeps it. The security screen can say so in a moment. Keep your paper copy.</string>
     <string name="sec_failed_title">That did not work</string>
     <string name="sec_problem_not_now">The keys could not be stored now. Unlock the phone and try again in a moment.</string>
     <string name="sec_problem_damaged">A key file is damaged, and these words could not repair it. Check that they are your words.</string>
     <string name="sec_problem_cannot_make_key">Android could not make a key for this app. Try again later.</string>
     <string name="sec_problem_key_id_in_use">These words cannot be used in this app, because their short name is already taken by another key. This is very rare. Check the words and try again.</string>
-    <string name="sec_problem_file_keys_damaged">A key file for files is damaged. Give those files up on the security screen first. Then start over.</string>
+    <string name="sec_problem_file_keys_damaged">A key file for files is damaged. Give those files up on the security screen first. Then try again.</string>
     <string name="sec_problem_setup_unfinished">Setting up a recovery key stopped half way in this app. Open the security screen to finish it or to start over.</string>
     <string name="sec_problem_already_set_up">This app already has a recovery key.</string>
 
@@ -127,6 +130,7 @@
     <string name="sec_section_app_lock">App lock</string>
     <string name="sec_security_lock_on">The app lock is on.</string>
     <string name="sec_security_lock_off">The app lock is off.</string>
+    <string name="sec_security_lock_unsure">The app cannot tell now whether its app lock is on. One of its key files is damaged or cannot be read.</string>
     <string name="sec_security_lock_reset">The app lock was reset, because the phone\'s screen lock was removed. Enter your 24 words to open this app\'s files again.</string>
 
     <!-- The lock screen. -->

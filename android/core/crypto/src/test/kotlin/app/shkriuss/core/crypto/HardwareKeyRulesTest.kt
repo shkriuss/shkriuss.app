@@ -380,5 +380,36 @@ class HardwareKeyRulesTest {
         assertFalse(status.keepsRecoveryKey)
         assertEquals(AppLockState.OFF, status.appLock)
         assertFalse(status.fileKeyMoveIsPending)
+        assertTrue(status.hardwareKeysAreCertain)
+    }
+
+    @Test
+    fun theListOfHardwareKeysSaysWhenItMayLackOne() {
+        val app = appWithKeys()
+        val crypto = app.open()
+
+        app.hardware.keystoreFails = true
+        assertEquals(emptyList<HardwareKeyStatus>(), crypto.status().hardwareKeys)
+        assertFalse("the Keystore cannot say now", crypto.status().hardwareKeysAreCertain)
+        app.hardware.keystoreFails = false
+
+        app.readFails = { it == KeysetName.BACKUP }
+        assertFalse("a file that cannot be read now may name any key", crypto.status().hardwareKeysAreCertain)
+        app.readFails = null
+        assertTrue(crypto.status().hardwareKeysAreCertain)
+
+        File(app.folder, KeysetName.BACKUP.text).writeBytes(ByteArray(3))
+        assertFalse("a file too damaged to name its key", app.open().status().hardwareKeysAreCertain)
+    }
+
+    @Test
+    fun aHardwareKeyThatIsGoneForGoodIsLeftOutOfTheListForCertain() {
+        val app = appWithKeys()
+        app.hardware.lose(unlocked(1))
+
+        val status = app.open().status()
+
+        assertEquals(listOf(HardwareKeyKind.BACKGROUND), status.hardwareKeys.map { it.kind })
+        assertTrue("another look would say the same", status.hardwareKeysAreCertain)
     }
 }

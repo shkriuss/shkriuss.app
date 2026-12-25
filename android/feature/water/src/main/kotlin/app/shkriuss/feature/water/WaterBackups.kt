@@ -99,8 +99,9 @@ sealed interface BackupStep {
 
     /**
      * The backup is written, but it was not checked: the file could not be
-     * read again, or what was read is not the backup just written, such as
-     * an older copy that a storage app handed back.
+     * read again, the keys could not be used, as once the phone is locked,
+     * or what was read is not the backup just written, such as an older
+     * copy that a storage app handed back.
      */
     data object WrittenNotChecked : BackupStep
 
@@ -265,7 +266,9 @@ class WaterBackups(
         when (val checked = backups.check(written)) {
             is CheckResult.Good ->
                 if (export.isThe(checked.backup)) BackupStep.Written(drinksOf(checked.backup)) else BackupStep.WrittenNotChecked
-            is CheckResult.Refused -> BackupStep.WrittenNotUsable
+            // Without its keys the app learned nothing about the file: the phone may have locked since it was written.
+            is CheckResult.Refused ->
+                if (checked.answer == BackupAnswer.NoKeysNow) BackupStep.WrittenNotChecked else BackupStep.WrittenNotUsable
         }
     } catch (_: UnreadableBackupException) {
         // Water's own checks refuse what it wrote: it cannot be restored.

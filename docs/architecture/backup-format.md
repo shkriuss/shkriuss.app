@@ -439,7 +439,8 @@ When a screen calls the check (the owner's decision):
    must be the backup it wrote: the same time it was made, to the
    millisecond, and the same counts. If a storage app hands back
    another file, for example an older copy, the backup counts as
-   written, but not checked.
+   written, but not checked. So does one whose check could not use the
+   keys, for example because the phone was locked meanwhile.
 2. **Before every restore.** The app checks the file, shows what it
    holds, and asks. Only then does it restore. The restore reads the
    file again, and takes it only if it is still the backup the question

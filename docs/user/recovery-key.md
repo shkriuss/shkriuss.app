@@ -221,6 +221,12 @@ It shows:
 It also says whether the app lock is on, and its button **App lock**
 opens the app lock screen ([The app lock](app-lock.md)).
 
+If the app cannot read one of its keys, the screen says in that place
+that it cannot tell, for example whether it keeps the recovery key or
+whether the app lock is on. Try again in a moment. If it goes on, a key
+file may be damaged
+([If a key file is damaged](#if-a-key-file-is-damaged)).
+
 Screenshots and screen recordings are blocked on every one of these
 screens, and the app shows blank in the list of recent apps.
 

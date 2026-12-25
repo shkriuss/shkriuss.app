@@ -57,6 +57,7 @@ import app.shkriuss.core.security.SecurityScreenSamples
 import app.shkriuss.core.security.SecurityState
 import app.shkriuss.core.security.ShowActions
 import app.shkriuss.core.security.ShowContent
+import app.shkriuss.core.security.ShowNotNow
 import app.shkriuss.core.security.ShowWords
 import app.shkriuss.core.security.secureWindow
 
@@ -66,6 +67,7 @@ enum class SecuritySample(@param:StringRes val title: Int) {
     SecuritySetUp(R.string.sample_security_set_up),
     SecurityNoScreenLock(R.string.sample_security_no_screen_lock),
     SecurityProblems(R.string.sample_security_problems),
+    SecurityCannotTell(R.string.sample_security_cannot_tell),
     CreateIntroduction(R.string.sample_create_intro),
     CreateTheWords(R.string.sample_create_words),
     CreateConfirmFour(R.string.sample_create_confirm),
@@ -74,7 +76,9 @@ enum class SecuritySample(@param:StringRes val title: Int) {
     EnterTheWords(R.string.sample_enter_words),
     EnterStartOver(R.string.sample_enter_start_over),
     EnterDoneAppLockOff(R.string.sample_enter_done_app_lock_off),
+    EnterDoneCannotTell(R.string.sample_enter_done_cannot_tell),
     ShowTheWords(R.string.sample_show_words),
+    ShowKeysNotNow(R.string.sample_show_not_now),
     SecurityKeepers(R.string.sample_security_keepers),
     SecurityKeptElsewhere(R.string.sample_security_kept_elsewhere),
     EnterKeepHereToo(R.string.sample_enter_keep_here_too),
@@ -195,6 +199,22 @@ private fun Sample(sample: SecuritySample, onBack: () -> Unit, modifier: Modifie
             security,
             modifier,
         )
+        SecuritySample.SecurityCannotTell -> SecurityContent(
+            SecurityState(
+                loaded = true,
+                recoveryKey = RecoveryKeyState.SET_UP,
+                keyId = SAMPLE_KEY_ID,
+                kept = null,
+                keepers = listOf(sampleKeeper),
+                needsRepair = true,
+                keys = listOf(KeyRow(HardwareKeyKind.BACKGROUND, SecurityLevel.TEE)),
+                keysUnsure = true,
+                appLockUnsure = true,
+            ),
+            false,
+            security,
+            modifier,
+        )
         SecuritySample.CreateIntroduction -> CreateContent(CreateIntro, false, create, modifier)
         SecuritySample.CreateTheWords -> CreateContent(CreateWords(sampleWords), false, create, modifier)
         SecuritySample.CreateConfirmFour -> ConfirmSample(onBack, modifier)
@@ -204,7 +224,9 @@ private fun Sample(sample: SecuritySample, onBack: () -> Unit, modifier: Modifie
         SecuritySample.EnterStartOver -> EnterContent(EnterStartOverOffer, false, EnterActions(onBack = onBack), modifier)
         SecuritySample.EnterDoneAppLockOff ->
             EnterContent(FlowDone(Kept.KEPT, appLockOff = true), false, EnterActions(onBack = onBack), modifier)
+        SecuritySample.EnterDoneCannotTell -> EnterContent(FlowDone(kept = null), false, EnterActions(onBack = onBack), modifier)
         SecuritySample.ShowTheWords -> ShowContent(ShowWords(sampleWords), false, ShowActions(onBack = onBack), modifier)
+        SecuritySample.ShowKeysNotNow -> ShowContent(ShowNotNow, false, ShowActions(onBack = onBack), modifier)
         SecuritySample.SecurityKeepers -> SecurityContent(
             SecurityState(loaded = true, keepers = listOf(sampleKeeper, KeeperApp("app.shkriuss.meals", SAMPLE_OTHER_KEEPER, "5e6f7a8b"))),
             false,

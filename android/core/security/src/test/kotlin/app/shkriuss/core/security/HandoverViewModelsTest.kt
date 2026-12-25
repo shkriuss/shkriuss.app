@@ -357,6 +357,29 @@ class HandoverViewModelsTest {
     }
 
     @Test
+    fun anEndThatCannotTellWhetherThisAppKeepsTheKeyNamesTheOtherKeeper() {
+        val (_, key) = keeper()
+        val notes = KeeperApp("app.shkriuss.notes", "Notes", key.keyId.toString())
+        // Android can read the copy this app keeps from before only a few times more once the words are entered.
+        val ends = (0..3).map { good ->
+            val app = app(reminders)
+            app.crypto.setup.storeDerivedKeys(key)
+            app.crypto.setup.beginKeepRecoveryKey(key)!!.finish()
+            val model = EnterViewModel(app.crypto, startOver = false, background = inline, suite = FakeSuiteApps(listOf(notes)))
+            key.words().forEach { model.onTyped(it); model.onWord(it) }
+            var reads = 0
+            app.keysetReadFails = { name -> name == "recovery" && ++reads > good }
+            model.onCheck()
+            // The question shows only when the first read fails already.
+            if (good == 0) model.onKeepHereToo()
+            model.state.value
+        }
+        val inNotes = FlowDone(kept = null, keptIn = listOf("Notes"))
+        assertEquals("Notes keeps it on this phone, and that is certain", setOf(inNotes, FlowDone(Kept.KEPT)), ends.toSet())
+        assertEquals("also when this app knew at first that it keeps the key", listOf(inNotes, inNotes), ends.take(2))
+    }
+
+    @Test
     fun notNowKeepsItOnlyInTheOtherAppAndNoKeeperMeansNoQuestion() {
         val (_, key) = keeper()
         val notes = KeeperApp("app.shkriuss.notes", "Notes", key.keyId.toString())

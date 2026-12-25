@@ -383,6 +383,22 @@ class BackupViewModelTest {
     }
 
     @Test
+    fun aBackupWhosePhoneLocksBeforeTheCheckIsWrittenButNotChecked() {
+        giveKeys()
+        twoEntriesAndADeletedOne()
+        TestDocuments.onOpen = { mode -> if (mode == "r") keys.phoneLocked = true }
+
+        write(document)
+
+        assertEquals("nothing is known against the file", BackupStep.WrittenNotChecked, state.step)
+        model.close()
+        TestDocuments.onOpen = {}
+        keys.phoneLocked = false
+        look(document)
+        assertTrue("it is a whole backup", state.step is BackupStep.Question)
+    }
+
+    @Test
     fun aFileThatDoesNotPassItsCheckIsNamedAtOnce() {
         giveKeys()
         twoEntriesAndADeletedOne()

@@ -37,8 +37,15 @@ class CreateViewModel internal constructor(
 
     init {
         work {
-            val status = crypto.status()
-            show(if (status.hasDerivedKeys && !startOver) FlowFailed(SecurityProblem.ALREADY_SET_UP) else CreateIntro)
+            val status = crypto.statusForSetup()
+            show(
+                when {
+                    status.hasDerivedKeys && !startOver -> FlowFailed(SecurityProblem.ALREADY_SET_UP)
+                    // The new key could not be stored, and the user would read that only after writing down 24 words.
+                    status.filesCanBeGivenUp -> FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED)
+                    else -> CreateIntro
+                },
+            )
         }
     }
 
@@ -126,6 +133,14 @@ class EnterViewModel internal constructor(
     @Volatile
     private var entered: RecoveryKey? = null
 
+    init {
+        // The words could not be stored, and the user would read that only after typing 24 of them.
+        work {
+            val status = crypto.statusForSetup()
+            if (status.filesStopEveryKey || (startOver && status.filesCanBeGivenUp)) show(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED))
+        }
+    }
+
     override fun flowScreen(step: FlowStep): EnterScreen = step
 
     /** The user typed [text] for the current word. */
@@ -175,11 +190,16 @@ class EnterViewModel internal constructor(
                 KeySetupResult.KEY_ID_IN_USE -> show(FlowFailed(SecurityProblem.KEY_ID_IN_USE))
                 KeySetupResult.DIFFERENT_RECOVERY_KEY -> {
                     val status = crypto.status()
-                    if (status.setupIsUnfinished) {
-                        entered = key
-                        show(EnterStartOverOffer)
-                    } else {
-                        show(EnterDifferentKey(status.keyId?.toString()))
+                    when {
+                        !status.setupIsUnfinished -> show(EnterDifferentKey(status.keyId?.toString()))
+                        // The words of that setup still repair a damaged file: nobody is told to give up what they bring back.
+                        status.needsRepair && status.filesCanBeGivenUp -> show(EnterDifferentKey(null))
+                        // Starting over would stop on the damaged file, and its offer says that the files stay.
+                        status.filesCanBeGivenUp -> show(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED))
+                        else -> {
+                            entered = key
+                            show(EnterStartOverOffer)
+                        }
                     }
                 }
             }
@@ -285,10 +305,17 @@ class ShowViewModel internal constructor(
 
     private fun work(work: suspend () -> Unit) {
         viewModelScope.launch {
-            try {
-                withContext(background) { work() }
-            } catch (failed: BlobException) {
-                screen.value = if (failed.answer == BlobAnswer.DAMAGED_OR_CHANGED) ShowDamaged else ShowNotKept
+            withContext(background) {
+                try {
+                    work()
+                } catch (failed: BlobException) {
+                    // "Not kept" only when that is certain. Storage or a Keystore that cannot say now asks to try again.
+                    screen.value = when {
+                        failed.answer == BlobAnswer.DAMAGED_OR_CHANGED -> ShowDamaged
+                        crypto.setup.keepsNoRecoveryKey() -> ShowNotKept
+                        else -> ShowNotNow
+                    }
+                }
             }
         }
     }
@@ -317,7 +344,7 @@ class SecurityViewModel internal constructor(
     fun refresh() {
         viewModelScope.launch {
             screen.value = try {
-                withContext(background) { stateOf(crypto.status(), suite.keepers()) }
+                withContext(background) { stateOf(crypto.statusForSetup(), suite.keepers()) }
             } catch (_: BlobException) {
                 SecurityState(loaded = true, failed = true)
             }
@@ -352,13 +379,17 @@ class SecurityViewModel internal constructor(
         kept = when {
             status.keepsRecoveryKey -> Kept.KEPT
             !status.hasScreenLock -> Kept.NO_SCREEN_LOCK
-            else -> Kept.NOT_KEPT
+            crypto.setup.keepsNoRecoveryKey() -> Kept.NOT_KEPT
+            else -> null
         },
         hasScreenLock = status.hasScreenLock,
         keys = status.hardwareKeys.map { KeyRow(it.kind, it.level) },
+        keysUnsure = !status.hardwareKeysAreCertain,
         needsRepair = status.needsRepair,
         filesCanBeGivenUp = status.filesCanBeGivenUp,
         appLock = status.appLock,
+        // Without a screen lock the app lock cannot be on, whatever its file holds.
+        appLockUnsure = !status.appLockIsCertain && status.hasScreenLock,
         keepers = keepers,
     )
 }

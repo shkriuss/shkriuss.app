@@ -31,11 +31,12 @@ class BackupCrypto internal constructor(private val vault: KeyVault) {
 
     /**
      * Returns the stream that encrypts a backup into [output]. Close it to
-     * finish the backup. Throws [IllegalStateException] unless
-     * [mayMakeBackup].
+     * finish the backup. Throws [BlobException] unless [mayMakeBackup]: a
+     * key file that could be read when the caller asked may not be readable
+     * now.
      */
     fun encryptingStream(backupHeader: ByteArray, output: OutputStream): OutputStream {
-        check(mayMakeBackup()) { "A backup cannot be made yet" }
+        if (!mayMakeBackup()) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         val associatedData = AssociatedData.forBackup(backupHeader)
         return Streams.encrypting(BlobKind.BACKUP_STREAM, vault.backupKeyset(), associatedData, output)
     }
