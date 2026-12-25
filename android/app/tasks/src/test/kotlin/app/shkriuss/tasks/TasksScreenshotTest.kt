@@ -30,6 +30,7 @@ import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
+import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.findDamaged
 import app.shkriuss.core.testing.loseAllButChanges
