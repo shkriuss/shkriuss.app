@@ -356,6 +356,11 @@ adds files. And each app with files must do this, with no default:
    go; and go on with the move. At the end of the move, the file part
    itself asks `DatabaseFile` whether such a database may be put aside
    ([0053](0053-the-old-file-keys-stay-with-a-damaged-database.md)).
+5. In a restore, name the files that still come in, inside its
+   transaction. Sync asks for them
+   ([sync-protocol.md](../architecture/sync-protocol.md#conflict-rules),
+   point 14). Else an older deletion that comes by sync at that moment
+   deletes a file that was just restored.
 
 **Risk: high** for Notes and Meals. A file whose key or stream is lost
 cannot be opened again. So Notes goes over after Meals, in a pull request
