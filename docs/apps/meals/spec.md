@@ -209,7 +209,7 @@ the shown photos.
    from the capture file, then cuts the file to zero and deletes it.
    With no photo, or an empty file, the capture file goes, and nothing
    is added. Until it is gone, no photo can be added.
-6. The camera locks Meals as a picker does
+6. The camera locks Meals as the file picker does
    ([security-screens.md](../../architecture/security-screens.md#pickers-and-the-share-sheet)).
    Its answer waits for the system prompt, and the capture file waits
    on the phone until the gate opens.
@@ -236,9 +236,14 @@ the shown photos.
    were not added." or "Meals keeps 2 GB of photos. Delete some to add
    more." The 2 GB counts every shown photo, less those removed in the
    form, and its new photos.
-3. With the app lock on, the picked photos wait in the view model until
-   the gate opens. If Android stopped Meals meanwhile, the read can
-   fail: "Could not read the photo. Pick it again."
+3. The photo picker is a window over Meals, so Meals has not left the
+   screen and does not lock behind it
+   ([security-screens.md](../../architecture/security-screens.md#pickers-and-the-share-sheet),
+   point 1). If the user went to another app from it, or the phone's
+   screen turned off, Meals can be locked when the photos come. They
+   then wait in the view model until the gate opens. If Android stopped
+   Meals meanwhile, the read can fail: "Could not read the photo. Pick
+   it again."
 
 ### Making the stored photo
 
