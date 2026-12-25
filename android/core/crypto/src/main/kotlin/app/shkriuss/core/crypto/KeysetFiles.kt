@@ -61,11 +61,15 @@ internal interface KeysetStore {
  *
  * [readFile] reads the bytes of one file. Tests give one that fails, as
  * storage can when a file cannot be opened or a read stops part way.
+ * [flush] writes a folder's names to storage, so that a rename in it
+ * survives a power loss. Tests give one that fails, as a full or a failing
+ * storage can.
  */
 internal class KeysetFiles(
     private val folder: File,
     private val setAsideFolder: File = File(folder.path + SET_ASIDE_SUFFIX),
     private val readFile: (File) -> ByteArray = File::readBytes,
+    private val flush: (File) -> Unit = ::flushNames,
 ) : KeysetStore {
     override fun read(name: KeysetName): ByteArray? {
         val file = File(folder, name.text)
@@ -111,7 +115,9 @@ internal class KeysetFiles(
 
     /**
      * Writes the copy as a new file, flushes it, renames it to the next
-     * free number without replacing anything, and flushes the folder.
+     * free number without replacing anything, and flushes the folder. A
+     * copy that is there already is not made again, but the folder is
+     * flushed: the call that made it may have failed just before that.
      */
     override fun setAside(name: KeysetName) {
         // Rule 2: damaged bytes are kept. A file that cannot be read now stops the caller before it writes over it.
@@ -129,15 +135,16 @@ internal class KeysetFiles(
         val numbered = setAsideFolder.listFiles().orEmpty()
             .filter { it.isFile && it.name.startsWith("${name.text}-") }
             .mapNotNull { file -> file.name.removePrefix("${name.text}-").toIntOrNull()?.let { it to file } }
-        if (numbered.any { (_, file) -> readFile(file).contentEquals(blob) }) return
-        val number = (numbered.maxOfOrNull { it.first } ?: 0) + 1
-        val temporary = File(setAsideFolder, "${name.text}-$number$TEMPORARY")
-        FileOutputStream(temporary).use { output ->
-            output.write(blob)
-            output.fd.sync()
+        if (numbered.none { (_, file) -> readFile(file).contentEquals(blob) }) {
+            val number = (numbered.maxOfOrNull { it.first } ?: 0) + 1
+            val temporary = File(setAsideFolder, "${name.text}-$number$TEMPORARY")
+            FileOutputStream(temporary).use { output ->
+                output.write(blob)
+                output.fd.sync()
+            }
+            // No REPLACE_EXISTING: the move fails rather than write over a set-aside file.
+            Files.move(temporary.toPath(), File(setAsideFolder, "${name.text}-$number").toPath())
         }
-        // No REPLACE_EXISTING: the move fails rather than write over a set-aside file.
-        Files.move(temporary.toPath(), File(setAsideFolder, "${name.text}-$number").toPath())
         flush(setAsideFolder)
     }
 
@@ -161,14 +168,14 @@ internal class KeysetFiles(
     /** Makes the rename itself survive a power loss. */
     private fun flushFolder() = flush(folder)
 
-    private fun flush(directory: File) {
-        FileChannel.open(directory.toPath(), StandardOpenOption.READ).use { it.force(true) }
-    }
-
     companion object {
         private const val TEMPORARY = ".tmp"
 
         /** The set-aside folder is the keyset folder's name with this added: `shk-keys-set-aside`. */
         const val SET_ASIDE_SUFFIX = "-set-aside"
+
+        private fun flushNames(directory: File) {
+            FileChannel.open(directory.toPath(), StandardOpenOption.READ).use { it.force(true) }
+        }
     }
 }

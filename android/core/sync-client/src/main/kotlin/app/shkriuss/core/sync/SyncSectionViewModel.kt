@@ -47,8 +47,9 @@ data class SyncSection(
  * Each change of the switch is written in the app's own scope, once the one
  * before it has ended, and the section is read again after it, so the last
  * tap is the value stored and shown. Leaving the screen does not stop a
- * write. A read that a tap overtakes changes nothing: the switch keeps the
- * tapped value until the tap's own read.
+ * write. A tap that the database refuses is taken back: the switch shows
+ * what is stored. A read that a tap overtakes changes nothing: the switch
+ * keeps the tapped value until the tap's own read.
  *
  * A read has two steps: what is on this phone, at once, and then the line,
  * which waits for the Sync app's answer.
@@ -68,6 +69,9 @@ class SyncSectionViewModel(
     /** How many times the switch was changed. A read that started before the latest change shows nothing of it. Changed on the main thread only. */
     @Volatile
     private var changes = 0
+
+    /** Whether sync is on, as the database last said or took it. Null before its first answer. Only the steps of [inOrder] use it, one by one. */
+    private var stored: Boolean? = null
 
     /** Reads again whether sync is on, the line and whether the Sync app passes. */
     fun refresh() = inOrder { read() }
@@ -89,13 +93,22 @@ class SyncSectionViewModel(
 
     private fun setOn(on: Boolean) {
         changes++
-        screen.update { it.copy(isOn = on, line = if (on) it.line else null) }
+        val change = changes
+        show(on)
         val written = sync.setOnInOrder(on)
         inOrder {
-            written.join()
+            if (written.await()) {
+                stored = on
+            } else if (changes == change) {
+                // The read after this may fail as well. The switch must not go on showing a tap that was refused.
+                stored?.let { show(it) }
+            }
             read()
         }
     }
+
+    /** The switch shows [on]. Its line goes when it is off. */
+    private fun show(on: Boolean) = screen.update { it.copy(isOn = on, line = if (on) it.line else null) }
 
     private suspend fun read() {
         val startedAt = changes
@@ -106,6 +119,7 @@ class SyncSectionViewModel(
             if (changes == startedAt) screen.update { shown -> if (shown.loaded) shown else shown.copy(loaded = true, unreadable = true) }
             return
         }
+        stored = here.isOn
         if (changes != startedAt) return
         screen.update { shown ->
             // The line stays until the Sync app answers, unless sync is off now.

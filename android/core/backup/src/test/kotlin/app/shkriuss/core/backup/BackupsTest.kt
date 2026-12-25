@@ -198,6 +198,19 @@ class BackupsTest {
     }
 
     @Test
+    fun aBackupWhoseKeysCannotBeReadOnceItsDocumentIsOpenEndsWithThatAnswer() = runBlocking {
+        app.add(record(1))
+        val picked = document("unread.shkbackup")
+        // The header is written, and then storage fails the read that says once more whether a backup may be made.
+        TestDocuments.onWrite = { keys.keysetReadFails = { it == "record" } }
+
+        assertEquals(ExportResult.NoKeysNow, backups.export(picked))
+
+        keys.keysetReadFails = null
+        assertTrue("It is never taken for a backup", backups.check(picked) is CheckResult.Refused)
+    }
+
+    @Test
     fun aBackupThatCannotBeMadeOpensNoDocument() = runBlocking {
         val noKeys = SoftwareKeysApp(temporary.newFolder(), WATER)
         val refusing = Backups(context.contentResolver, noKeys.crypto.backups, WATER, app, stagingFolder, clock, Dispatchers.IO)

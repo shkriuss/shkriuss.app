@@ -1459,6 +1459,14 @@ when the phone is lost. The paper copy is the backup.
      the words are proven and it is repaired
      ([A damaged keyset file](#a-damaged-keyset-file)). A damaged
      `file-key-old` does not stop it, and is left as it is.
+   - While no setup is finished, the app looks at the files before it
+     shows or asks for any words, so that nobody writes or types 24
+     words for nothing. While Android cannot read `file-key`,
+     `file-key-old` or `backup`, the screens ask to try again. If a
+     damaged `file-key` would stop every recovery key, they say that it
+     must be given up first. An app that has its keys already asks for
+     the words first, for example for a repair. Only after them does it
+     say that the keys could not be stored now.
    - A stored keyset is left as it is when it is the right one. It is
      stored again only when its file is missing, its hardware key is
      gone, or it is damaged and repaired. `file-key` under a Lock key
@@ -1558,6 +1566,11 @@ phone is set up by typing the 24 words once, in one data app
      that the words cannot be used here. In a setup that stopped, other
      words offer to start over instead
      ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped)).
+     A damaged `file-key` or `file-key-old` would stop that, so there is
+     no offer then. The screen says that the damaged file must be given
+     up first. But while the words of the stopped setup would still
+     repair a file, it says only that these words belong to another
+     recovery key.
    - Entered words whose key ID is 0 are accepted. Only a new recovery
      key with that ID is made again.
 6. Then as "Creating it" from step 4. The app stores each derived keyset
@@ -1793,7 +1806,8 @@ cannot give them can start over:
 1. Start over is offered only while the setup is unfinished: there is no
    `record`, no kept recovery key, and a `backup` or a `file-key-old`
    file. The user asks for it, and makes a new recovery key or enters
-   other words.
+   other words. While Android cannot read one of these two files or
+   `file-key`, it is not offered: the security screen asks to try again.
 2. The stored `file-key` is kept. It joins `file-key-old`, which then
    holds every key it held before and every key of `file-key`. The
    primary of `file-key-old` stays its primary. `file-key-old` is

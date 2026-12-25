@@ -255,6 +255,18 @@ class KeySetup internal constructor(private val vault: KeyVault) {
         (vault.blobIfReadable(KeysetName.BACKUP) != null || vault.blobIfReadable(KeysetName.FILE_KEY_OLD) != null)
 
     /**
+     * Throws [BlobException] if no setup can go on now, because Android
+     * cannot read a `file-key`, `file-key-old` or `backup` file that may
+     * be there. A first setup needs all three, and so do both ways on from
+     * one that stopped. Each would fail only after the user wrote or typed
+     * 24 words. A setup that is finished, or that may be, is not checked.
+     */
+    internal fun checkFilesOfSetup() {
+        if (!vault.isMissing(KeysetName.RECORD) || !vault.isMissing(KeysetName.RECOVERY)) return
+        listOf(KeysetName.FILE_KEY, KeysetName.FILE_KEY_OLD, KeysetName.BACKUP).forEach { vault.blobIfReadable(it) }
+    }
+
+    /**
      * True if a keyset that the recovery words can bring back is damaged,
      * and another stored keyset could prove the words. The user then
      * enters the words to repair it.
@@ -735,5 +747,17 @@ class KeySetup internal constructor(private val vault: KeyVault) {
         if (vault.isMissing(KeysetName.RECORD) && vault.look(KeysetName.FILE_KEY) is Stored.Damaged) {
             add(KeysetName.FILE_KEY)
         }
+    }
+
+    /**
+     * True if no recovery key can be stored before the damaged `file-key`
+     * is given up: the app has no `record`, and no `backup` that could
+     * prove any words ([storeDerivedKeys]). False while the Keystore
+     * cannot say whether that `backup` opens.
+     */
+    internal fun damagedFileKeyStopsEveryKey(): Boolean {
+        if (KeysetName.FILE_KEY !in damagedFileKeysToGiveUp()) return false
+        val backup = vault.look(KeysetName.BACKUP)
+        return backup !is Stored.Open && backup !is Stored.NotUsableNow
     }
 }

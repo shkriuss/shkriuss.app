@@ -10,6 +10,10 @@ specification is [docs/apps/sync/spec.md](../../../docs/apps/sync/spec.md).
 
 - If Android cannot read Sync's key file for a moment, Sync now leaves
   the file as it is and tries again later. Before, Sync could close.
+- **Sync now**, **Try again** and **Compare everything** now go through
+  every app that syncs. Before, a run you asked for could pass over an
+  app whose change Sync had not heard of, for example a restored backup,
+  until the first run of the next day.
 
 ## 1.0.0 (2026-12-11)
 

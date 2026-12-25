@@ -1,6 +1,7 @@
 package app.shkriuss.core.crypto
 
 import java.io.File
+import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -102,6 +103,23 @@ class KeysetFilesTest {
         assertArrayEquals(byteArrayOf(2), File(setAside, "file-key-2").readBytes())
         assertArrayEquals("the file itself stays", byteArrayOf(2), files.read(KeysetName.FILE_KEY))
         assertEquals("start-up cleaning still sees only keyset files", setOf(KeysetName.FILE_KEY, KeysetName.FILE_KEY_OLD), files.tidy())
+    }
+
+    @Test
+    fun aSetAsideCopyIsSafeOnlyOnceItsNameIsOnStorage() {
+        val folder = temporary.newFolder("shk-keys")
+        var storageFails = true
+        val files = KeysetFiles(folder, flush = { if (storageFails) throw IOException("The folder could not be flushed") })
+        File(folder, "record").writeBytes(byteArrayOf(1, 2, 3))
+
+        // The copy is there after the first call. A power loss could still take it back, so no call may call it safe.
+        repeat(2) { call ->
+            assertEquals("call $call", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { files.setAside(KeysetName.RECORD) })
+        }
+        storageFails = false
+        files.setAside(KeysetName.RECORD)
+
+        assertEquals("one copy", listOf("record-1"), File(temporary.root, "shk-keys-set-aside").list()!!.toList())
     }
 
     @Test

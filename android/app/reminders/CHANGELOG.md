@@ -45,8 +45,9 @@ year. Its specification is
   are kept.
 - While Reminders cannot read whether the app lock is on, and the phone
   has a screen lock, the row **App lock** in Settings now says "Needs
-  repair", as the app lock screen does. Before, it said "Off", while
-  Reminders locked as if the app lock were on.
+  repair", as the app lock screen does, and the security screen says
+  that Reminders cannot tell. Before, both said that the app lock is
+  off, while Reminders locked as if it were on.
 - When the phone's storage is full, a reminder no longer closes Reminders
   in the background. The notice that a reminder could not be shown
   still comes, and the next reminder is still set. A reminder may then
@@ -73,6 +74,28 @@ year. Its specification is
   backups no longer opened, and turning on the app lock could delete the
   key of the file it could not read. A read of a key file that fails
   part way is now treated the same way. Before, it closed Reminders.
+- While Reminders cannot read for a moment whether this phone keeps the
+  recovery key, it no longer says that the phone does not keep it. The
+  security screen says that it cannot tell, with **Try again**, and
+  **Show the words** asks to try again too. Before, both sent you to
+  enter the 24 words. Turning on the app lock says that the phone could
+  not read the key it keeps. The list of keys then no longer says "No
+  keys yet." either.
+- If your recovery key is set up, but this phone cannot keep it just
+  then, Reminders now says exactly that and lets you try again. If the
+  phone may keep it already, Reminders says that it cannot tell. Before,
+  it said that the keys could not be stored, though the words you had
+  written down were valid.
+- If a damaged key file must be given up before a recovery key can be
+  set up or a stopped setup started over, Reminders now says so at once.
+  So it does while Android cannot read a key file that the setup needs.
+  Before, it said so only after you had written down or typed 24 words.
+- If Android cannot read one of Reminders' key files just as a backup
+  starts to be written, Reminders now says "No backup was made". Before,
+  it closed.
+- If the phone is locked before Reminders has checked the backup it just
+  wrote, Reminders now says "Backup written, not checked". Before, it
+  said "This backup cannot be used", also when the backup was good.
 - A backup or a synced change with a reminder whose ID is not of the
   form Reminders makes is now refused, as any record Reminders cannot
   read. Before, such a reminder was taken.

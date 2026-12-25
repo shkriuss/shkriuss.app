@@ -78,10 +78,11 @@ fun SecurityContent(state: SecurityState, previewBuild: Boolean, actions: Securi
                 ShkSectionHeader(stringResource(R.string.sec_section_app_lock))
                 Paragraph(
                     stringResource(
-                        when (state.appLock) {
-                            AppLockState.ON -> R.string.sec_security_lock_on
-                            AppLockState.OFF -> R.string.sec_security_lock_off
-                            AppLockState.RESET -> R.string.sec_security_lock_reset
+                        when {
+                            state.appLockUnsure -> R.string.sec_security_lock_unsure
+                            state.appLock == AppLockState.ON -> R.string.sec_security_lock_on
+                            state.appLock == AppLockState.RESET -> R.string.sec_security_lock_reset
+                            else -> R.string.sec_security_lock_off
                         },
                     ),
                 )
@@ -137,22 +138,37 @@ private fun RecoveryKeySection(state: SecurityState, actions: SecurityActions) {
                 }
                 Kept.NOT_KEPT -> {
                     val keepers = state.ownKeepers
-                    if (keepers.isEmpty()) {
-                        Paragraph(stringResource(R.string.sec_not_kept))
-                    } else {
-                        Paragraph(stringResource(R.string.sec_kept_in, keepers.joinToString(", ") { it.label }))
-                    }
+                    if (keepers.isEmpty()) Paragraph(stringResource(R.string.sec_not_kept)) else KeptIn(keepers)
                     Buttons {
-                        keepers.forEach { keeper ->
-                            ShkTonalButton(stringResource(R.string.sec_open_keeper, keeper.label), { actions.onOpenKeeper(keeper) })
-                        }
+                        OpenKeeperButtons(keepers, actions.onOpenKeeper)
                         ShkTonalButton(stringResource(R.string.sec_keep_here), actions.onEnter)
                     }
                 }
                 Kept.NO_SCREEN_LOCK -> Paragraph(stringResource(R.string.sec_not_kept_no_lock))
+                null -> {
+                    val keepers = state.ownKeepers
+                    Paragraph(stringResource(R.string.sec_kept_unsure))
+                    if (keepers.isNotEmpty()) KeptIn(keepers)
+                    Buttons {
+                        OpenKeeperButtons(keepers, actions.onOpenKeeper)
+                        ShkTonalButton(stringResource(R.string.sec_try_again), actions.onRetry)
+                    }
+                }
             }
         }
     }
+}
+
+/** Names [keepers], the other apps that keep this app's recovery key. */
+@Composable
+private fun KeptIn(keepers: List<KeeperApp>) {
+    Paragraph(stringResource(R.string.sec_kept_in, keepers.joinToString(", ") { it.label }))
+}
+
+/** One button for each of [keepers], which opens that app. */
+@Composable
+private fun OpenKeeperButtons(keepers: List<KeeperApp>, onOpen: (KeeperApp) -> Unit) {
+    keepers.forEach { keeper -> ShkTonalButton(stringResource(R.string.sec_open_keeper, keeper.label), { onOpen(keeper) }) }
 }
 
 @Composable
@@ -221,14 +237,17 @@ private fun StartOverDialog(actions: SecurityActions, onDismiss: () -> Unit) {
 private fun KeysSection(state: SecurityState) {
     ShkSectionHeader(stringResource(R.string.sec_section_keys))
     Paragraph(stringResource(R.string.sec_keys_intro))
-    if (state.keys.isEmpty()) {
-        Paragraph(stringResource(R.string.sec_no_keys))
-    } else {
+    if (state.keys.isNotEmpty()) {
         ShkCard {
             state.keys.forEach { key ->
                 ShkListItem(headline = stringResource(nameOf(key.kind)), supportingText = stringResource(levelOf(key.level)))
             }
         }
+    }
+    if (state.keysUnsure) {
+        Paragraph(stringResource(R.string.sec_keys_unsure))
+    } else if (state.keys.isEmpty()) {
+        Paragraph(stringResource(R.string.sec_no_keys))
     }
     if (state.softwareOnly) Paragraph(stringResource(R.string.sec_software_notice))
 }
