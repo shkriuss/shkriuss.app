@@ -542,3 +542,6 @@ checks the same.
    Repairs and Shelf, which do not copy the code for photos, start after
    number 5 at the earliest. After `core/photos`, Notes goes over to its
    file part, in one more pull request.
+7. Numbers 13, 16, 20, 21 and 23 wait until the new apps are built
+   ([PROMPTS.md](../development/PROMPTS.md#the-code-moves)). They only
+   tidy up finished apps, and no other number needs them.
