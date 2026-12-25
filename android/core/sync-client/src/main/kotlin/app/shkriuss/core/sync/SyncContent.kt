@@ -7,7 +7,11 @@ import app.shkriuss.core.crypto.RecordSealer
 import app.shkriuss.core.data.SyncTaken
 import app.shkriuss.core.data.isDeleted
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.NoSuchFileException
+import java.nio.file.attribute.BasicFileAttributes
 
 /**
  * What one data app gives to sync and takes from it. Each data app
@@ -75,6 +79,16 @@ interface SyncContent {
     /** True if the stored stream of the file [fileId] is on this phone, with [length] bytes. */
     fun hasStream(fileId: String, length: Long): Boolean
 
+    /**
+     * False only if it is certain that the stored stream of the file
+     * [fileId] is not on this phone with [length] bytes, and that no
+     * restore is moving it in now. A look at the storage that fails makes
+     * nothing certain ([mayBeStored]). Sync asks this, not [hasStream],
+     * before a file gives way to an older deletion, which removes its
+     * bytes (conflict rules, point 14).
+     */
+    fun mayHaveStream(fileId: String, length: Long): Boolean
+
     /** Opens the stored stream of the file [fileId], which [hasStream] found. The caller closes it. */
     fun openStream(fileId: String): InputStream
 
@@ -133,6 +147,15 @@ interface SyncContent {
      * file's record is held back until its wrapped key names that key.
      */
     suspend fun sealFileKeysAgain()
+}
+
+/** False only if it is certain that [stream] is not a file of [length] bytes, for [SyncContent.mayHaveStream]: a read of the storage can fail once. */
+fun mayBeStored(stream: File, length: Long): Boolean = try {
+    Files.readAttributes(stream.toPath(), BasicFileAttributes::class.java).let { it.isRegularFile && it.size() == length }
+} catch (_: NoSuchFileException) {
+    false
+} catch (_: IOException) {
+    true
 }
 
 /** One change that [SyncContent.changesSince] lists: a record's ID and its change number. */

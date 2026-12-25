@@ -105,8 +105,13 @@ class DatabaseFile(
     val remains: Remains? =
         if (wanted() == null) remainsOf(file, context.noBackupFilesDir) ?: Remains.NOTHING.takeIf { holdsNothing() && had.exists() } else null
 
-    /** Also while a move did not end: no new database may start beside what is left of the old one. */
-    private val damaged = MutableStateFlow(remains != null || wanted() != null || (mark.exists() && file.exists()))
+    /**
+     * Also while a move did not end: no new database may start beside what
+     * is left of the old one. Whether one did is not known while the folder
+     * that holds it cannot be listed.
+     */
+    private val damaged =
+        MutableStateFlow(remains != null || wanted() != null || (mark.exists() && file.exists()) || (holdsNothing() && listed(folder) == null))
 
     /** True once SQLite found the file damaged, or if only its [remains] are there, until the app started again after [tryAgain] or [startEmpty]. */
     val isDamaged: StateFlow<Boolean> = damaged.asStateFlow()
@@ -143,9 +148,7 @@ class DatabaseFile(
      * (docs/security/crypto-design.md, "The keys of a damaged database"). A
      * list that fails, as a read of the storage can, makes nothing certain.
      */
-    suspend fun mayHaveSetAside(): Boolean = withContext(work) {
-        folder.listFiles()?.any { it.name != MARK } ?: !Files.notExists(folder.toPath())
-    }
+    suspend fun mayHaveSetAside(): Boolean = withContext(work) { listed(folder)?.any { it.name != MARK } ?: true }
 
     /** Deletes [aside] for good. True if nothing of it is left. */
     suspend fun delete(aside: SetAsideFile): Boolean = withContext(work) { File(folder, aside.atMillis.toString()).deleteRecursively() }
@@ -190,10 +193,21 @@ class DatabaseFile(
     /** What is left of the records of [database], whose [folders] are in [parent], or null if it is there or nothing is left. */
     private fun remainsOf(database: File, parent: File): Remains? = when {
         database.length() > 0 -> null
-        folders.any { File(parent, it).walk().any(File::isFile) } -> Remains.FILES
+        folders.any { mayHoldFiles(File(parent, it)) } -> Remains.FILES
         File("${database.path}$WRITE_AHEAD").length() > 0 -> Remains.CHANGES
         else -> null
     }
+
+    /**
+     * False only if it is certain that no file is in [folder], at any depth.
+     * An app that started empty beside files it could not see for a moment
+     * would delete them later, as files that no record needs.
+     */
+    private fun mayHoldFiles(folder: File): Boolean = listed(folder)?.any { !it.isDirectory || mayHoldFiles(it) } ?: true
+
+    /** What is in [folder]: nothing if it is certain that it is not there, and null if that is not known now, as when a read of the storage fails. */
+    private fun listed(folder: File): List<File>? =
+        folder.listFiles()?.toList() ?: if (Files.notExists(folder.toPath())) emptyList() else null
 
     /** Also true if there is no file: its length is then 0. */
     private fun holdsNothing(): Boolean = file.length() == 0L
@@ -226,12 +240,15 @@ class DatabaseFile(
     private fun finishStartEmpty() {
         val wanted = wanted() ?: return
         val parts = SQLITE_FILES.map { File("${file.path}$it") } + folders.map { File(context.noBackupFilesDir, it) }
-        for (part in parts.filter(File::exists)) {
+        // One that cannot be looked at now may be there: its move then fails, and the next start tries again.
+        for (part in parts.filterNot { Files.notExists(it.toPath()) }) {
             val to = File(wanted, part.name)
             if (to.exists() || !part.renameTo(to)) return
         }
         if (!forget()) return
-        wanted.renameTo(File(folder, wanted.name.removeSuffix(WANTED)))
+        // A clock that was set back can give the time of an earlier file, whose folder is never replaced: the next free one then.
+        val free = generateSequence(wanted.name.removeSuffix(WANTED).toLong()) { it + 1 }.first { !File(folder, "$it").exists() }
+        wanted.renameTo(File(folder, "$free"))
     }
 
     /** Deletes what says that the app had a database, and that it was damaged. True if both are gone. */

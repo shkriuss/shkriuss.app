@@ -127,6 +127,9 @@ class ListsContent(
     /** True while a file key is sealed by a key that exists only on this phone. */
     var fileKeysOnlyHere = false
 
+    /** The files whose streams a restore moves in now. */
+    var movingIn = emptySet<String>()
+
     /** How many times sync called [afterImport]. */
     var afterImports = 0
 
@@ -198,6 +201,8 @@ class ListsContent(
     override fun fileKeysOnlyOnThisPhone(): Boolean = fileKeysOnlyHere
 
     override fun hasStream(fileId: String, length: Long): Boolean = streamFile(fileId).let { it.isFile && it.length() == length }
+
+    override fun mayHaveStream(fileId: String, length: Long): Boolean = fileId in movingIn || mayBeStored(streamFile(fileId), length)
 
     override fun openStream(fileId: String): InputStream = FileInputStream(streamFile(fileId))
 

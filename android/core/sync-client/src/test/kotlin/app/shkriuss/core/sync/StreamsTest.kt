@@ -4,7 +4,9 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import app.shkriuss.core.crypto.KeyId
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -44,6 +46,37 @@ class StreamsTest : SyncTest() {
                 add(ListedStream(work, RecordIds.toText(reader.bytes(16)), reader.bytes(32), reader.i64(), reader.i64(), reader.i64()))
             }
         }
+    }
+
+    /** Deletes the file, and what the phone holds of it, as Notes does once Undo has ended. */
+    private suspend fun TestDevice.deleteForGood(id: String) {
+        clock.advanceBy(10)
+        deleteFile(id)
+        wipeFile(id)
+        content.streamFile(id).delete()
+    }
+
+    /** Removes the file and taps **Undo**. Returns the later version of its record that this makes. */
+    private suspend fun TestDevice.removeAndUndo(id: String): AttachmentEntity {
+        clock.advanceBy(10)
+        deleteFile(id)
+        attachments.restore(id)
+        return checkNotNull(database.attachments().find(id))
+    }
+
+    /** A restore of a backup that holds [version] of a file's record, and not the file's bytes. */
+    private suspend fun TestDevice.restoreWithoutBytes(version: AttachmentEntity) = attachments.takeFromBackup(version.copy(changeNumber = 0))
+
+    private suspend fun TestDevice.isDeleted(id: String): Boolean = database.attachments().find(id)?.record?.deletedAt != null
+
+    /** While [block] runs, every look at the stored stream of [id] fails, and never says that it is not there, as when a read of the storage fails. */
+    private suspend fun TestDevice.whileItsStorageFails(id: String, block: suspend () -> Unit) {
+        val stream = content.streamFile(id)
+        val away = File(temporary.newFolder(), id)
+        assertTrue(stream.renameTo(away))
+        Files.createSymbolicLink(stream.toPath(), stream.toPath())
+        block()
+        assertTrue(stream.delete() && away.renameTo(stream))
     }
 
     @Test
@@ -243,6 +276,32 @@ class StreamsTest : SyncTest() {
         assertTrue("no bytes went", server.streams.isEmpty())
         assertTrue("and no record whose file is missing", server.ids(LISTS.value).isEmpty())
         assertEquals("the app wants it fetched", StreamWork.FETCH, listed(phone).single().work)
+    }
+
+    /** The Sync app gets no bytes of a removed file, and says that they do not fit. That proves nothing about them. */
+    @Test
+    fun aFileRemovedWhileTheSyncAppReadsItIsSentOnceUndoBringsItBack() = runBlocking {
+        val phone = device("phone")
+        val early = phone.addFile("photo.jpg", bytes).record.id
+        val late = phone.addFile("map.pdf", bytes).record.id
+        phone.sendAll(comparison = false)
+        assertEquals(setOf(early, late), listed(phone).map { it.fileId }.toSet())
+        suspend fun saysItDoesNotFit(id: String) = phone.client.streamSent(phone.call(), id, Hex.parse(TestDevice.sha256(bytes))!!, fits = false)
+
+        // Undo comes before the Sync app says so, or after.
+        listOf(early, late).forEach { id ->
+            phone.deleteFile(id)
+            assertNull(phone.client.readStream(phone.call(), id))
+        }
+        clock.advanceBy(10)
+        phone.attachments.restore(early)
+        saysItDoesNotFit(early)
+        saysItDoesNotFit(late)
+        phone.attachments.restore(late)
+
+        phone.runUntilQuiet()
+        assertEquals("both files are on the server", setOf(early, late), server.streams.keys.map { (id, _) -> id }.toSet())
+        assertEquals("and their records", setOf(early, late), server.ids(LISTS.value))
     }
 
     @Test
@@ -542,6 +601,70 @@ class StreamsTest : SyncTest() {
         assertEquals("the chunks are on the server again", TestDevice.sha256(bytes), server.streams.values.singleOrNull()?.let(TestDevice::sha256))
     }
 
+    /** The look at the streams before the first page stops at the first one with work, so it does not see that another one is gone. */
+    @Test
+    fun aComparisonFetchesAFileThatIsGoneHereAlsoAfterOneThatIsNot() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        val other = phone.addFile("map.pdf", bytes.copyOf(3_000)).record.id
+        phone.runUntilQuiet()
+        tablet.runUntilQuiet()
+
+        assertTrue(tablet.content.streamFile(maxOf(id, other)).delete())
+        tablet.client.compare(tablet.call())
+        tablet.runUntilQuiet()
+
+        assertEquals(phone.storedStreams(), tablet.storedStreams())
+    }
+
+    /** Both phones restore the same backup. Only the first gets the file's bytes back, so the second finds "the same" record without them. */
+    @Test
+    fun aComparisonFetchesAFileWhoseRecordARestoreBroughtBack() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.runUntilQuiet()
+        phone.deleteForGood(id)
+        phone.runUntilQuiet()
+        tablet.runUntilQuiet()
+        assertTrue(tablet.isDeleted(id))
+
+        clock.advanceBy(10)
+        val version = AttachmentEntity(TestDevice.fields(id, clock.nowMillis), 0, "photo.jpg", bytes.size.toLong(), phone.currentKeyId.value, "key")
+        phone.content.streamFile(id).writeBytes(bytes)
+        phone.restoreWithoutBytes(version)
+        phone.runUntilQuiet()
+        tablet.restoreWithoutBytes(version)
+        tablet.client.compare(tablet.call())
+        tablet.runUntilQuiet()
+
+        assertEquals(phone.records(), tablet.records())
+        assertEquals(phone.storedStreams(), tablet.storedStreams())
+    }
+
+    /** The tablet first hears of the file from its deletion, wiped: so it does not know how long its stream is. */
+    @Test
+    fun aNewerVersionOfAFileThatWasKnownOnlyDeletedIsNotHeldBack() = runBlocking {
+        val phone = device("phone")
+        val tablet = device("tablet")
+        tablet.content.wantsStreams = { false }
+        val file = phone.addFile("photo.jpg", bytes)
+        val id = file.record.id
+        phone.deleteForGood(id)
+        phone.runUntilQuiet()
+        tablet.runUntilQuiet()
+
+        // The phone restores a later version with its bytes, and the tablet an even later one without them.
+        clock.advanceBy(10)
+        phone.content.streamFile(id).writeBytes(bytes)
+        phone.restoreWithoutBytes(file.copy(record = file.record.copy(updatedAt = clock.nowMillis)))
+        phone.runUntilQuiet()
+        clock.advanceBy(10)
+        tablet.restoreWithoutBytes(file.copy(record = file.record.copy(updatedAt = clock.nowMillis), name = "beach.jpg"))
+        tablet.run()
+
+        assertFalse("the tablet's version went out", tablet.status().hasOrdinaryChanges)
+        phone.runUntilQuiet()
+        assertEquals(phone.records(), tablet.records())
+    }
+
     @Test
     fun aFileThatAJoiningPhoneDoesNotFetchStillSendsItsRestoredRecord() = runBlocking {
         val phone = device("phone")
@@ -716,6 +839,126 @@ class StreamsTest : SyncTest() {
     }
 
     @Test
+    fun aVersionThatARestoreBringsBackOnThePhoneThatDeletedTheFileWaitsForItsStreamToo() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.content.wantsStreams = { false }
+        tablet.runUntilQuiet()
+        phone.deleteForGood(id)
+        phone.runUntilQuiet()
+        assertTrue("the chunks are deleted", server.streams.isEmpty())
+
+        phone.restoreWithoutBytes(tablet.removeAndUndo(id))
+        phone.run()
+
+        assertTrue("the version waits", phone.status().hasOrdinaryChanges)
+        assertEquals("the server keeps the deletion", TestServer.Mark.DELETED, server.copyOf(LISTS.value, id)?.mark)
+    }
+
+    /** The server deleted the chunks, and the run ended before the phone heard of it. */
+    @Test
+    fun aVersionThatARestoreBringsBackWaitsForItsStreamAlsoIfNobodySaidThatTheChunksWent() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        phone.deleteForGood(id)
+        phone.sendAll(comparison = false)
+        assertEquals(0, server.deleteStream(LISTS.value, id, listed(phone).single().deletedNumber))
+
+        phone.restoreWithoutBytes(tablet.removeAndUndo(id))
+        phone.run()
+
+        assertTrue("the version waits", phone.status().hasOrdinaryChanges)
+        assertEquals("the server keeps the deletion", TestServer.Mark.DELETED, server.copyOf(LISTS.value, id)?.mark)
+    }
+
+    /** The restore ends between a run's batches and its files. The chunks may be all that is left of the file. */
+    @Test
+    fun theChunksOfAFileThatARestoreBringsBackAreFetchedAndNotDeleted() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        phone.deleteForGood(id)
+        phone.sendAll(comparison = false)
+        assertEquals("the chunks are to delete", StreamWork.DELETE, listed(phone).single().work)
+
+        phone.restoreWithoutBytes(tablet.removeAndUndo(id))
+        phone.moveStreams()
+        assertEquals("the phone has the file again", TestDevice.sha256(bytes), phone.storedStreams()[id])
+
+        phone.runUntilQuiet()
+        assertTrue("its chunks stay", server.has(id, TestDevice.sha256(bytes)))
+        assertFalse("and its record went out", phone.status().hasOrdinaryChanges)
+    }
+
+    /** The fetch still waits, as for Wi-Fi, when the user removes the file again. The server's copy is still the deletion of before the restore. */
+    @Test
+    fun theChunksOfAFileThatARestoreBringsBackStayWhileUndoCanBringItBackAgain() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        phone.deleteForGood(id)
+        phone.sendAll(comparison = false)
+        phone.restoreWithoutBytes(tablet.removeAndUndo(id))
+
+        clock.advanceBy(10)
+        phone.deleteFile(id)
+        phone.run()
+        phone.attachments.restore(id)
+        phone.runUntilQuiet()
+        assertEquals("the phone has the file again", TestDevice.sha256(bytes), phone.storedStreams()[id])
+
+        phone.deleteForGood(id)
+        phone.runUntilQuiet()
+        assertTrue("without Undo its chunks go", server.streams.isEmpty())
+    }
+
+    /** The phone was offline: what it keeps of the stream is of before the deletion, when the file was here. */
+    @Test
+    fun aFileThatARestoreBringsBackBeforeItsDeletionWentIsFetched() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        phone.deleteForGood(id)
+
+        phone.restoreWithoutBytes(tablet.removeAndUndo(id))
+        phone.runUntilQuiet()
+        assertEquals("the phone has the file again", TestDevice.sha256(bytes), phone.storedStreams()[id])
+    }
+
+    /** A look at the storage can fail once. The deletion would remove the bytes of a file that is there. */
+    @Test
+    fun aFileWhoseStreamCannotBeLookedAtNowKeepsItsVersionThatWouldWin() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.moveStreams()
+        phone.deleteForGood(id)
+        phone.runUntilQuiet()
+
+        tablet.removeAndUndo(id)
+        tablet.whileItsStorageFails(id) { tablet.fetchAll() }
+        assertFalse("the tablet keeps its version", tablet.isDeleted(id))
+
+        tablet.runUntilQuiet()
+        phone.runUntilQuiet()
+        assertEquals("the file is back on every phone", tablet.records(), phone.records())
+        assertEquals(TestDevice.sha256(bytes), phone.storedStreams()[id])
+    }
+
+    /** A restore puts a whole stream in the place of a cut one, which counted as damaged. The deletion comes just before. */
+    @Test
+    fun aFileWhoseStreamARestoreMovesInNowKeepsItsVersionThatWouldWin() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.moveStreams()
+        phone.deleteForGood(id)
+        phone.runUntilQuiet()
+        tablet.content.streamFile(id).writeBytes(bytes.copyOf(100))
+        tablet.database.useWriterConnection { it.executeSQL("UPDATE sync_stream SET onServer = 0, here = 0, doesNotFit = 1") }
+
+        tablet.removeAndUndo(id)
+        tablet.content.movingIn = setOf(id)
+        tablet.fetchAll()
+        assertFalse("the tablet keeps its version", tablet.isDeleted(id))
+
+        tablet.content.streamFile(id).writeBytes(bytes)
+        tablet.content.movingIn = emptySet()
+        tablet.runUntilQuiet()
+        phone.runUntilQuiet()
+        assertEquals("the file is back on every phone", tablet.records(), phone.records())
+        assertEquals(TestDevice.sha256(bytes), phone.storedStreams()[id])
+    }
+
+    @Test
     fun aFileWhoseStreamHereDoesNotFitTakesTheDeletionOverItsVersionThatWouldWin() = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
         tablet.moveStreams()
@@ -759,6 +1002,23 @@ class StreamsTest : SyncTest() {
         tablet.run()
         assertNull("the tablet keeps its version", tablet.database.attachments().find(id)?.record?.deletedAt)
         assertEquals("and its bytes", TestDevice.sha256(bytes), tablet.storedStreams()[id])
+    }
+
+    /** An app of an older version believed the Sync app without a look at the bytes, and stored that they do not fit. */
+    @Test
+    fun goodBytesThatWonOverADeletionGoToTheServerAgainAlsoIfTheyCountedAsDamaged() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.moveStreams()
+        phone.deleteForGood(id)
+        phone.runUntilQuiet()
+        tablet.database.useWriterConnection { it.executeSQL("UPDATE sync_stream SET onServer = 0, here = 0, doesNotFit = 1") }
+
+        tablet.removeAndUndo(id)
+        tablet.run()
+        assertFalse("nothing waits", tablet.status().hasOrdinaryChanges)
+        phone.runUntilQuiet()
+        assertEquals("the file is back on every phone", tablet.records(), phone.records())
+        assertEquals(TestDevice.sha256(bytes), phone.storedStreams()[id])
     }
 
     @Test

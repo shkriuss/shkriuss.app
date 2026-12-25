@@ -78,6 +78,21 @@ again with search. Its specification is
   lost, also one whose newest version comes from another phone during
   the comparison. Before, that file could stay off the server, and
   phones that did not have it yet showed "Not on this phone".
+- **Compare everything** now fetches every file that is missing on this
+  phone while the server has it, also one that a restored backup names
+  but does not hold. Before, it could pass such a file over, and the
+  file kept saying "Not on this phone".
+- When you bring back a file here that another phone deleted before,
+  this phone keeps the file also while its storage cannot be read for a
+  moment, or while a restore is still moving the file in. Before, Notes
+  could take it for one that is not on this phone, and delete it.
+- A file that you bring back with **Undo** after **Remove**, while Sync
+  reads it, now goes to the server. Before, it never did, and Sync kept
+  showing "Has changes to send."
+- If a restored backup names a file that you deleted on this phone, but
+  does not hold it, Notes now fetches the file from the server while it
+  is still there. Before, Notes had it deleted there, and your other
+  phones could show it as "Not on this phone" for good.
 - A file that you deleted just before your server's database was put
   back to an earlier day is still deleted from the server. Before, its
   encrypted bytes could stay there.
