@@ -1563,7 +1563,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 17 test classes with 324 tests: the schema,
+- `feature/meals` has 17 test classes with 327 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1581,7 +1581,8 @@ second build must write the same mapping file, or the release stops. See
   moment, which is not taken for damage, a read that opens no key
   while Meals is away, and the move of the file keys to the recovery key
   (`PhotoFilesTest`); the repository, with Undo, the wipe, the sweep,
-  the photos of a deleted meal with its time, the pokes and the keys to
+  the checkpoint after a wipe also when the read before it fails, the
+  photos of a deleted meal with its time, the pokes and the keys to
   seal again (`MealsRepositoryTest`); the one snackbar, the end of its
   Undo, a pressed Undo that takes its snackbar at once, and the messages
   about photos (`MealsSnackbarsTest`); the capture file and the sweep

@@ -553,8 +553,8 @@ class MealsRepository(
      * ([turns]) and leave alone the records of the Undo that is open. If
      * it wrote, the Sync app is poked. Returns false if a stream or the
      * checkpoint could not be done now. If the database refuses the
-     * writes, it still checkpoints, then throws: the streams wait for the
-     * next start.
+     * writes, or the read of the photos to keep, it still checkpoints,
+     * then throws: the streams wait for the next start.
      */
     suspend fun sweep(turns: UndoTurns): Boolean = withContext(NonCancellable) {
         val wrote = try {
@@ -573,8 +573,7 @@ class MealsRepository(
             throw refused
         }
         if (wrote) changed()
-        val removed = removeUnneededStreams()
-        checkpointOrRetry() && removed
+        removeUnneededStreamsAndCheckpoint()
     }
 
     /**
@@ -604,12 +603,10 @@ class MealsRepository(
      * write-ahead file is checkpointed, as after every wipe (spec,
      * "Deleting and the wipe", points 3 and 4). It pokes nothing. Returns
      * false if a stream or the checkpoint could not be done now: the next
-     * sweep tries again.
+     * sweep tries again. If the database refuses the read of the photos to
+     * keep, it still checkpoints, then throws.
      */
-    internal suspend fun tidyAfterSync(): Boolean = withContext(NonCancellable) {
-        val removed = removeUnneededStreams()
-        checkpointOrRetry() && removed
-    }
+    internal suspend fun tidyAfterSync(): Boolean = withContext(NonCancellable) { removeUnneededStreamsAndCheckpoint() }
 
     /**
      * Moves a stream that sync fetched and checked in as the stream of the
@@ -672,6 +669,23 @@ class MealsRepository(
                 // The write before is done: the sweep of the next start removes the streams that are left (spec, "A write fails").
             }
         }
+    }
+
+    /**
+     * What follows a wipe: the streams that no unwiped photo names go, then
+     * the write-ahead file is checkpointed. It holds what was wiped until
+     * then, so it is checkpointed also if the database refuses the read of
+     * the photos to keep. Then this throws. False if a stream or the
+     * checkpoint could not be done now.
+     */
+    private suspend fun removeUnneededStreamsAndCheckpoint(): Boolean {
+        val removed = try {
+            removeUnneededStreams()
+        } catch (refused: SQLException) {
+            checkpointOrRetry()
+            throw refused
+        }
+        return checkpointOrRetry() && removed
     }
 
     /**
