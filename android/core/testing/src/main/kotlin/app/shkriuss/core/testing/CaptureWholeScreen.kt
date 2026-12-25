@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
+import java.io.File
 
 /**
  * Captures the whole of a scrolling screen, one window at a time, so a
@@ -30,16 +31,22 @@ import androidx.compose.ui.unit.dp
  * down by one window less an overlap and captures
  * `<name>_<config>_part2.png`, and so on to the end. The overlap shows the
  * lines cut at the edge of one image whole in the next.
+ *
+ * [folder] holds the committed images. If it has more of them than the
+ * capture reached, the capture fails. Nothing would compare those any more,
+ * so a screen that no longer scrolls would pass with its first image alone.
  */
 fun ComposeTestRule.captureWholeScreen(
     name: String,
     config: ScreenshotConfig,
     scroller: SemanticsMatcher? = null,
+    folder: File = SCREENSHOTS,
     capture: (path: String) -> Unit,
 ) {
-    capture(path(name, config, part = 1))
+    val image = { part: Int -> folder.resolve(imageName(name, config, part)) }
+    capture(image(1).path)
     val targets = if (scroller == null) partsThatScrollDown() else listOf(onNode(scroller))
-    captureDownToTheEnd(targets, name, config, capture)
+    captureDownToTheEnd(targets, "$name in ${config.name}", image, capture)
 }
 
 /**
@@ -51,24 +58,26 @@ fun ComposeTestRule.captureWholeScreen(
  * navigation rail, the list and the form beside it.
  *
  * [scroller] must be there once and be one of those parts, or the capture
- * fails. The images are named as those of [captureWholeScreen], and
- * [capture] makes them in the same way.
+ * fails. The images are named as those of [captureWholeScreen], [capture]
+ * makes them in the same way, and [folder] may have none that is left over.
  */
 fun ComposeTestRule.captureWholeWindows(
     name: String,
     config: ScreenshotConfig,
     scroller: SemanticsMatcher,
+    folder: File = SCREENSHOTS,
     capture: (path: String) -> Unit,
 ) {
     waitForIdle()
-    capture(path(name, config, part = 1))
+    val image = { part: Int -> folder.resolve(imageName(name, config, part)) }
+    capture(image(1).path)
     val chosen = onNode(scroller).fetchSemanticsNode()
     val targets = partsThatScrollDown().filter { windowOf(it.fetchSemanticsNode()) == windowOf(chosen) }
     check(targets.any { it.fetchSemanticsNode().id == chosen.id }) {
         "The scroller of $name is not a part that scrolls down on its own: " +
             "it has no VerticalScrollAxisRange, or it sits in another part that scrolls down"
     }
-    captureDownToTheEnd(targets, name, config, capture)
+    captureDownToTheEnd(targets, "$name in ${config.name}", image, capture)
 }
 
 /** The parts that scroll down and sit in no other part that scrolls down, in every window. */
@@ -83,12 +92,12 @@ private fun windowOf(node: SemanticsNode): Int = generateSequence(node) { it.par
 
 /**
  * Scrolls each of [targets] down one window at a time to its end, in turn,
- * and captures after each step.
+ * and captures after each step. [what] names the screen when it fails.
  */
 private fun ComposeTestRule.captureDownToTheEnd(
     targets: List<SemanticsNodeInteraction>,
-    name: String,
-    config: ScreenshotConfig,
+    what: String,
+    image: (part: Int) -> File,
     capture: (path: String) -> Unit,
 ) {
     var part = 1
@@ -101,16 +110,24 @@ private fun ComposeTestRule.captureDownToTheEnd(
             target.performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> scrollBy(0f, step) }
             waitForIdle()
             part++
-            check(part <= MAX_PARTS) { "$name is more than $MAX_PARTS windows long in ${config.name}" }
-            capture(path(name, config, part))
+            check(part <= MAX_PARTS) { "$what is more than $MAX_PARTS windows long" }
+            capture(image(part).path)
         }
+    }
+    val leftOver = (part + 1..MAX_PARTS).map(image).filter { it.exists() }
+    check(leftOver.isEmpty()) {
+        "$what ends at image $part, so nothing compares ${leftOver.joinToString()}. " +
+            "Does the screen still scroll to its end? If it is meant to be shorter, delete every image that is left over"
     }
 }
 
-private fun path(name: String, config: ScreenshotConfig, part: Int): String {
+private fun imageName(name: String, config: ScreenshotConfig, part: Int): String {
     val suffix = if (part == 1) "" else "_part$part"
-    return "src/test/screenshots/${name}_${config.name}$suffix.png"
+    return "${name}_${config.name}$suffix.png"
 }
+
+/** Where the images of an app are committed, from the folder of its module, in which Gradle runs its tests. */
+private val SCREENSHOTS = File("src/test/screenshots")
 
 /** How much of the last window shows again at the top of the next. */
 private val OVERLAP = 48.dp
