@@ -716,12 +716,23 @@ guide says so.
 
 ### Pickers and the share sheet
 
-1. A system picker or the share sheet is another app's screen, so the
-   app has left the screen. There is no exemption for the app's own
-   pickers. With "When it leaves the screen", whoever holds the phone in
-   the picker does not get back in without the prompt. With a chosen
-   time, they get back in without it until that time has passed, as on
-   every way back (`AppLockWatcher.cameBack`).
+1. A system picker is another app's screen, so the app has left the
+   screen. There is no exemption for the app's own pickers. With "When
+   it leaves the screen", whoever holds the phone in the picker does not
+   get back in without the prompt. With a chosen time, they get back in
+   without it until that time has passed, as on every way back
+   (`AppLockWatcher.cameBack`).
+   - The exception is Android's photo picker
+     (`MediaStore.ACTION_PICK_IMAGES`), which Meals opens. Its window is
+     translucent, so Android only pauses the app's screen under it. The
+     app has not left the screen and does not lock: whoever closes the
+     photo picker is in the app without the prompt, as if they had found
+     the app open. The owner accepted this case. When the user goes from
+     the picker to another app, or the phone's screen turns off, the
+     app's screen stops, and the app locks as in
+     [When the app locks](#when-the-app-locks).
+   - The window of the share sheet is translucent as well. No app opens
+     it.
 2. On the way back, if the app must lock, the lock screen comes first.
 3. The picker's result reaches the screen's ViewModel as usual. While
    locked, the gate keeps the screen's saved state, with the keys of its

@@ -71,7 +71,7 @@ import org.robolectric.annotation.GraphicsMode
  * Screenshots of every screen, sheet, dialog and menu of Meals
  * (docs/apps/meals/spec.md, "Screens"), also as they show when the
  * database cannot be read or refuses a write, a photo is not on this
- * phone or is being made, the snackbars, the sections Backup, Sync and
+ * phone, is being made or cannot be read, the snackbars, the sections Backup, Sync and
  * Security of Settings with every dialog of a backup and a restore, and
  * Licences, in the four standard configurations: phone light at font
  * scale 1.0, phone dark at 2.0, tablet light at 2.0 and tablet dark at
@@ -403,6 +403,29 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
         captureWindows("PhotoViewNotOnPhone")
     }
 
+    /** The storage fails the read of the photo: the words say nothing of the photo itself, and Try again reads it again. */
+    @Test
+    fun thePhotoViewWhenThePhotoCannotBeRead() {
+        seed { newMeal("Khachapuri", photos = listOf(newPhoto())) }
+        start(ready = "Khachapuri")
+        openTheForm("Khachapuri")
+        testApp.test.photosCannotBeRead = true
+        compose.tap(readsAs(words(R.string.meals_photo_of, "1", "1")))
+        compose.waitForText(words(R.string.meals_photo_not_opened))
+        compose.waitForTheWork()
+        captureWindows("PhotoViewNotOpened")
+    }
+
+    /** The database fails while a photo is open in the photo view: "Could not open your meals." */
+    @Test
+    fun thePhotoViewWhenTheDatabaseCannotBeRead() {
+        openThePhotoView(1)
+        compose.waitForTheWork()
+        refuseThePhotosKeys()
+        compose.waitForText(words(R.string.meals_could_not_open))
+        captureWindows("PhotoViewCouldNotOpen")
+    }
+
     /** "Saving a copy" while the place chosen takes the copy. */
     @Test
     fun theProgressDialogOfSaveACopy() {
@@ -473,6 +496,15 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
     fun settingsAfterASetupThatStopped() {
         startInSettings()
         compose.captureWholeScreen("SettingsSetupNotFinished", config, SETTINGS)
+    }
+
+    /** While Android cannot read the key file that says whether Meals has its keys, the row says so, and every section shows. */
+    @Test
+    fun settingsWhenTheRecoveryKeyCannotBeRead() {
+        keyFileCannotBeRead("record")
+        startInSettings()
+        compose.waitFor(hasContentDescription("Recovery key, Could not be read now"))
+        compose.captureWholeScreen("SettingsKeyNotRead", config, SETTINGS)
     }
 
     /**
@@ -617,6 +649,15 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
         pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT)
         compose.waitForText(words(R.string.meals_backup_photos_moving_text))
         captureWindows("BackupPhotosMoving")
+    }
+
+    /** Meals cannot use its keys once the place for the backup is picked. */
+    @Test
+    fun theDialogWhenABackupHasNoKeys() {
+        startInSettings()
+        pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT) { keyFileCannotBeRead("backup") }
+        compose.waitForText(words(R.string.meals_backup_no_keys_text))
+        captureWindows("BackupNoKeys")
     }
 
     @Test
@@ -771,6 +812,16 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
         pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup)
         compose.waitForText(words(R.string.meals_refused_other_key_title))
         captureWindows("RestoreOtherKey")
+    }
+
+    /** Meals cannot use its keys once the backup is picked. */
+    @Test
+    fun theAnswerWhenMealsCannotUseItsKeys() {
+        startInSettings()
+        val backup = writeABackupOf(OtherContent(dataVersion = 1))
+        pick(R.string.meals_restore_backup, Intent.ACTION_OPEN_DOCUMENT, backup) { keyFileCannotBeRead("backup") }
+        compose.waitForText(words(R.string.meals_refused_no_keys_title))
+        captureWindows("RestoreNoKeys")
     }
 
     @Test
@@ -1012,11 +1063,16 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
         openSettings()
     }
 
-    /** Taps the row [row] of Settings and picks [document] in the file picker that Meals opens with [action]. */
-    private fun pick(row: Int, action: String, document: Uri = TestDocuments.uri(BACKUP_NAME)) {
+    /**
+     * Taps the row [row] of Settings and picks [document] in the file
+     * picker that Meals opens with [action]. [meanwhile] runs while the
+     * picker shows.
+     */
+    private fun pick(row: Int, action: String, document: Uri = TestDocuments.uri(BACKUP_NAME), meanwhile: () -> Unit = {}) {
         compose.tap(row)
         val shown = checkNotNull(scenario)
         compose.waitForOpened(shown) { it.action == action }
+        meanwhile()
         compose.theOpenedScreenCloses(shown, picked(document))
     }
 

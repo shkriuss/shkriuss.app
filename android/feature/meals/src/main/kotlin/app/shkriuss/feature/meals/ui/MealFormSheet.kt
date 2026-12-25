@@ -150,7 +150,14 @@ private fun FormFields(form: MealForm, screen: MealFormScreen, models: MealsMode
     )
 
     Spacer(Modifier.height(ShkSpacing.Small))
-    FieldItem(name = stringResource(R.string.meals_date), value = format.formDate(form.day), onClick = { open = FormPart.DATE })
+    FieldItem(
+        name = stringResource(R.string.meals_date),
+        value = format.formDate(form.day),
+        onClick = {
+            model.onDatePress()
+            open = FormPart.DATE
+        },
+    )
     FieldItem(name = stringResource(R.string.meals_time), value = format.time(form.minuteOfDay), onClick = { open = FormPart.TIME })
     if (form.timeLater) ErrorLine(stringResource(R.string.meals_time_later))
 

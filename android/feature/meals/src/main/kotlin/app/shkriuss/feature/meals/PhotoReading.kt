@@ -11,6 +11,7 @@ import app.shkriuss.core.crypto.BlobAnswer
 import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.FileCrypto
 import app.shkriuss.core.crypto.FileKey
+import app.shkriuss.core.sync.mayBeStored
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
@@ -88,6 +89,22 @@ enum class PhotoState {
     DAMAGED,
 }
 
+/**
+ * What became of a photo that was to be shown ([PhotoReader.imageOf]). A
+ * read that failed for a moment is never taken for damage: the words for
+ * a damaged photo ask the user to remove it.
+ */
+sealed interface PhotoImage {
+    /** The photo, decoded in memory. */
+    data class Shown(val bitmap: Bitmap) : PhotoImage
+
+    /** It cannot be opened, and [state] says why. */
+    data class CannotOpen(val state: PhotoState) : PhotoImage
+
+    /** It could not be read or decoded just now, for example because the storage failed or the memory was short. Another try may show it. */
+    data object NotNow : PhotoImage
+}
+
 /** What **Save a copy** did (docs/apps/meals/spec.md, "Saving a copy", as in Notes). */
 enum class CopyResult {
     /** "Copy saved". */
@@ -160,15 +177,20 @@ class PhotoReader(
 
     /**
      * The state of the photo [id] of [size] bytes, from its stream on the
-     * phone and from what `FileCrypto` answers for its key. A read of the
-     * database that fails throws its `SQLException`. Once a read, an image
-     * or a copy, met damage, the photo is damaged from then on.
+     * phone and from what `FileCrypto` answers for its key. A look at the
+     * storage that fails says nothing against the photo: the read of it
+     * fails too, and says so. A read of the database that fails throws its
+     * `SQLException`. Once a read, an image or a copy, met damage, the
+     * photo is damaged from then on.
      */
     suspend fun stateOf(id: String, size: Long): PhotoState = withContext(work) {
         val store = repository.store
+        // Before the look at its length: a stream that moves in between the two is whole, not damaged.
+        val isHere = store.has(id)
+        val mayBeWhole = mayBeStored(store.stream(id), StreamLength.of(size))
         when {
-            !store.has(id) -> PhotoState.NOT_ON_PHONE
-            !store.isWhole(id, size) || id in damaged -> PhotoState.DAMAGED
+            !mayBeWhole && !isHere -> PhotoState.NOT_ON_PHONE
+            !mayBeWhole || id in damaged -> PhotoState.DAMAGED
             else -> try {
                 if (keyOf(id) == null) PhotoState.NOT_ON_PHONE else PhotoState.READY
             } catch (refused: BlobException) {
@@ -220,34 +242,34 @@ class PhotoReader(
      * fit a place of [width] by [height] pixels when it is larger, as the
      * photo view shows it; with [cover], scaled down to cover that place
      * and cut to its middle, as a row or a square of the form shows it.
-     * Null when it cannot be shown. One image is decoded at a time. The
-     * screens hold it only while they show it (spec, "The photo view",
-     * point 3).
+     * One image is decoded at a time. The screens hold it only while they
+     * show it (spec, "The photo view", point 3).
      */
-    suspend fun decode(id: String, size: Long, width: Int, height: Int = width, cover: Boolean = false): Bitmap? = withContext(work) {
-        if (width <= 0 || height <= 0 || size !in 1..MealLimits.MOST_PHOTO_BYTES) return@withContext null
-        decoding.withLock { decodeNow(id, size.toInt(), width, height, cover) }
+    suspend fun imageOf(id: String, size: Long, width: Int, height: Int = width, cover: Boolean = false): PhotoImage = withContext(work) {
+        when {
+            size !in 1..MealLimits.MOST_PHOTO_BYTES -> PhotoImage.CannotOpen(PhotoState.DAMAGED)
+            width <= 0 || height <= 0 -> PhotoImage.NotNow
+            else -> decoding.withLock { decodeNow(id, size.toInt(), width, height, cover) }
+        }
     }
 
-    private suspend fun decodeNow(id: String, size: Int, placeWidth: Int, placeHeight: Int, cover: Boolean): Bitmap? {
+    /** The image of [imageOf], or null when there is none, for a row and a square of the form: they show no words for it. */
+    suspend fun decode(id: String, size: Long, width: Int, height: Int = width, cover: Boolean = false): Bitmap? =
+        (imageOf(id, size, width, height, cover) as? PhotoImage.Shown)?.bitmap
+
+    private suspend fun decodeNow(id: String, size: Int, placeWidth: Int, placeHeight: Int, cover: Boolean): PhotoImage {
         val bytes = try {
-            openPhoto(id).use { photo ->
-                readExactly(photo, size) ?: run {
-                    photo.foundDamage()
-                    return null
-                }
-            }
+            openPhoto(id).use { photo -> readExactly(photo, size) ?: null.also { photo.foundDamage() } }
         } catch (_: IOException) {
-            return null
-        } catch (_: BlobException) {
-            return null
+            // Also a BlobException, which is one.
+            null
         } catch (_: SQLException) {
-            return null
+            return PhotoImage.NotNow
         } catch (_: OutOfMemoryError) {
-            return null
-        }
+            return PhotoImage.NotNow
+        } ?: return notRead(id, size)
         return try {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->
+            val bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(bytes))) { decoder, info, _ ->
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 val width = info.size.width
                 val height = info.size.height
@@ -259,14 +281,24 @@ class PhotoReader(
                 if (scale < 1f) decoder.setTargetSize(shownWidth, shownHeight)
                 if (cover) decoder.crop = middleOf(shownWidth, shownHeight, placeWidth, placeHeight)
             }
+            PhotoImage.Shown(bitmap)
         } catch (_: IOException) {
-            null
+            // The bytes are all there and as they were stored: what the decoder refuses is the photo itself.
+            PhotoImage.CannotOpen(PhotoState.DAMAGED)
         } catch (_: RuntimeException) {
             // ImageDecoder refuses some broken images with an unchecked exception of its own.
-            null
+            PhotoImage.CannotOpen(PhotoState.DAMAGED)
         } catch (_: OutOfMemoryError) {
-            null
+            PhotoImage.NotNow
         }
+    }
+
+    /** A read of the photo [id] did not give it: its state says why, or, if it can be opened, that the read only failed for a moment. */
+    private suspend fun notRead(id: String, size: Int): PhotoImage = try {
+        val state = stateOf(id, size.toLong())
+        if (state == PhotoState.READY) PhotoImage.NotNow else PhotoImage.CannotOpen(state)
+    } catch (_: SQLException) {
+        PhotoImage.NotNow
     }
 
     /**

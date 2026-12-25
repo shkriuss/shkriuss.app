@@ -120,11 +120,10 @@ chose has passed. Android does not always tell a waiting app that the
 screen turned off. Choose **When it leaves the screen** if the app must
 lock every time.
 
-## Pickers and sharing
+## Pickers
 
-When the app opens Android's file picker, or the share sheet, you are
-in another app for a moment. The app has left the screen, and the time
-starts.
+When the app opens Android's file picker, you are in another app for a
+moment. The app has left the screen, and the time starts.
 
 1. If the app must lock, the lock screen shows first when you come
    back.

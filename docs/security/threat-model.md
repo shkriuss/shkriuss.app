@@ -1159,6 +1159,12 @@ What it does not protect:
     those from before the recovery key are kept without the system
     prompt, until the user deletes the damaged file in Settings
     ([crypto-design.md](crypto-design.md#the-keys-of-a-damaged-database)).
+11. **Meals behind Android's photo picker.** That picker is a window over
+    the app, so the app has not left the screen and does not lock.
+    Whoever closes the picker is in Meals without the prompt, as if they
+    had found Meals open. The owner accepted this case
+    ([security-screens.md](../architecture/security-screens.md#pickers-and-the-share-sheet),
+    point 1).
 
 Also:
 

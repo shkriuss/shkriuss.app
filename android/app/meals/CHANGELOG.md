@@ -48,8 +48,9 @@ Not released yet.
   and how many meals and photos it holds. A backup holds the meals and
   their photos, and deleted ones only in their wiped form. Before a
   backup, Meals wipes what is still deleted, and makes no backup if it
-  cannot. A photo that is not on the phone or is damaged is left out of
-  the file, and the result says how many.
+  cannot. A photo that is not on the phone, or whose stored copy has
+  the wrong length, is left out of the file, and the result says how
+  many.
 - **Recovery key** and **App lock**, as in the other apps. A backup, a
   restore, the app lock or turning on sync asks you to set up the
   recovery key first, if it is not set up yet. A backup first moves the keys of the photos

@@ -19,6 +19,8 @@ import app.shkriuss.core.sync.SyncClient
 import app.shkriuss.core.sync.SyncKeys
 import app.shkriuss.feature.meals.data.MealsDatabase
 import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
 import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +47,8 @@ import kotlinx.coroutines.sync.Mutex
  * the app lock is open; with [onScreen] it makes [fileKeysUsable]. [work]
  * runs the reads and writes and the calls of the Sync app off the main
  * thread, and [zone] is the phone's time zone for the screens. [syncApp]
- * is the Sync app on this phone. Tests pass their own.
+ * is the Sync app on this phone. [openStream] opens the stream file of a
+ * photo to show it. Tests pass their own.
  */
 class MealsServices(
     context: Context,
@@ -62,6 +65,7 @@ class MealsServices(
     val work: CoroutineContext = Dispatchers.IO,
     zone: () -> ZoneId = ZoneId::systemDefault,
     syncApp: SyncApp = AndroidSyncApp(context),
+    openStream: (File) -> InputStream = ::FileInputStream,
 ) {
     /**
      * The scope of the work that outlives a screen, such as the adds of
@@ -131,7 +135,7 @@ class MealsServices(
     val adds: PhotoAdds = PhotoAdds(repository, crypto.files, fileKeysUsable, fileKeys, work)
 
     /** The state of each photo, the images and **Save a copy**. */
-    val reader: PhotoReader = PhotoReader(repository, crypto.files, ::aKeysetIsDamaged, fileKeysUsable, work)
+    val reader: PhotoReader = PhotoReader(repository, crypto.files, ::aKeysetIsDamaged, fileKeysUsable, work, openStream)
 
     /** The date and the minute of the screens: Today moves at midnight. */
     val today: MealsToday = MealsToday(clock, scope, zone)

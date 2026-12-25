@@ -21,7 +21,9 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performSemanticsAction
@@ -30,6 +32,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.security.SecurityActivity
 import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
@@ -42,6 +45,7 @@ import app.shkriuss.feature.meals.R
 import app.shkriuss.feature.meals.ui.MealsFormat
 import java.io.FileNotFoundException
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -217,6 +221,46 @@ class MealsScreensTest {
         compose.onNode(readsAs("${words(R.string.meals_time)}, 13:05")).assertExists()
     }
 
+    /** Today can move while the form is open: the date picker takes the day of the press, not the one Meals read up to a minute before. */
+    @Test
+    fun theDatePickerOffersTheDayItIsWhenItOpens() {
+        start()
+        compose.tap(R.string.meals_add_meal)
+        compose.waitForText(words(R.string.meals_new_meal))
+        theNextDayComes()
+
+        compose.tap(rowMatcher("${words(R.string.meals_date)}, "))
+
+        pickTheNextDay()
+    }
+
+    /** The user leaves Meals with the date picker open, and comes back on the next day. */
+    @Test
+    fun aDatePickerThatIsOpenWhenTheDayChangesOffersTheNewDay() {
+        start()
+        openTheDatePicker()
+        scenario.moveToState(Lifecycle.State.CREATED)
+        theNextDayComes()
+
+        scenario.moveToState(Lifecycle.State.RESUMED)
+
+        pickTheNextDay()
+    }
+
+    /** Android stops Meals while its date picker is open, and brings it back on the next day with its saved state alone. */
+    @Test
+    fun aDatePickerThatComesBackAfterAStopOffersTheNewDay() {
+        val state = Bundle()
+        Robolectric.buildActivity(MealsActivity::class.java).setup().use { first ->
+            openTheDatePicker()
+            compose.waitForTheWork()
+            first.saveInstanceState(state)
+        }
+        theNextDayComes()
+
+        Robolectric.buildActivity(MealsActivity::class.java).setup(state).use { pickTheNextDay() }
+    }
+
     // History and a day.
 
     @Test
@@ -354,6 +398,42 @@ class MealsScreensTest {
     }
 
     @Test
+    fun aPhotoThatCannotBeReadForAMomentIsNotCalledDamagedAndTryAgainShowsIt() {
+        seed { newMeal("Khachapuri", photos = listOf(newPhoto())) }
+        start(ready = "Khachapuri")
+        compose.tap(rowMatcher("Khachapuri, "))
+        val name = words(R.string.meals_photo_of, "1", "1")
+        compose.waitFor(readsAs(name))
+        testApp.test.photosCannotBeRead = true
+        compose.tap(readsAs(name))
+        compose.waitForText(words(R.string.meals_photo_not_opened))
+        compose.waitForTheWork()
+        compose.onNode(hasText(words(R.string.meals_damaged))).assertDoesNotExist()
+
+        testApp.test.photosCannotBeRead = false
+        compose.tap(R.string.meals_try_again)
+
+        compose.waitFor(hasContentDescription(name) and hasZoomActions)
+    }
+
+    @Test
+    fun thePhotoViewSaysThatTheDatabaseCannotBeReadUntilItCan() {
+        seed { newMeal("Khachapuri", photos = listOf(newPhoto())) }
+        start(ready = "Khachapuri")
+        compose.tap(rowMatcher("Khachapuri, "))
+        val name = words(R.string.meals_photo_of, "1", "1")
+        compose.tap(readsAs(name))
+        compose.waitFor(hasContentDescription(name) and hasZoomActions)
+
+        refuseThePhotosKeys()
+        compose.waitForText(words(R.string.meals_could_not_open))
+        compose.onNode(hasText(name) and isHeading()).assertExists()
+
+        acceptThePhotosKeys()
+        compose.waitFor(hasContentDescription(name) and hasZoomActions)
+    }
+
+    @Test
     fun aPhotoWhoseStreamMovesInWhileItsFormIsOpenShowsAtOnce() {
         val photo = newPhoto()
         seed { newMeal("Khachapuri", photos = listOf(photo)) }
@@ -425,6 +505,21 @@ class MealsScreensTest {
 
     // Sync.
 
+    /** The screen of the recovery key says what is wrong with the keys, so its row must be there when they cannot be read. */
+    @Test
+    fun theRowOfTheRecoveryKeyOpensItsScreenAlsoWhileTheKeyFileCannotBeRead() {
+        keyFileCannotBeRead("record")
+        start()
+        compose.tap(destination(words(R.string.meals_settings)))
+        compose.waitForSettings()
+
+        compose.tap(readsAs("Recovery key, Could not be read now"))
+
+        scenario.onActivity { activity ->
+            assertEquals(SecurityActivity::class.java.name, shadowOf(activity).nextStartedActivity?.component?.className)
+        }
+    }
+
     @Test
     fun theSwitchTurnsSyncOnAndThenEachWriteOfMealsPokesTheSyncApp() {
         val sync = testApp.test.syncApp
@@ -481,6 +576,28 @@ class MealsScreensTest {
         compose.tap(destination(words(R.string.meals_settings)))
         compose.waitForSettings()
     }
+
+    /** Opens the date picker of a new meal. It does not take the next day yet. */
+    private fun openTheDatePicker() {
+        compose.tap(R.string.meals_add_meal)
+        compose.tap(rowMatcher("${words(R.string.meals_date)}, "))
+        compose.waitFor(nextDay and isNotEnabled())
+    }
+
+    /** The clock passes midnight: it is Thursday 17 December 2026. */
+    private fun theNextDayComes() {
+        testApp.test.clock.nowMillis = THE_TIME.plusDays(1).toInstant(ZoneOffset.UTC).toEpochMilli()
+    }
+
+    /** Picks the next day in the open date picker, and waits until the form shows it. */
+    private fun pickTheNextDay() {
+        compose.tap(nextDay and isEnabled())
+        compose.tap(DesignR.string.shk_ok)
+        compose.waitFor(readsAs("${words(R.string.meals_date)}, Thu, Dec 17, 2026"))
+    }
+
+    /** The day after [THE_TIME] in the date picker. */
+    private val nextDay = hasText("Thursday, December 17, 2026", substring = true)
 
     /** Swipes the form's sheet down, as its drag handle's "Dismiss" does for TalkBack. */
     private fun swipeTheSheetDown() {

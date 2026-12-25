@@ -606,6 +606,25 @@ class MealsRepositoryTest {
         assertEquals("Gone", stored(gone)?.name)
     }
 
+    /** The write-ahead file holds what was wiped until it is checkpointed. */
+    @Test
+    fun aWipeIsCheckpointedAlsoIfTheReadBeforeItsStreamsGoFails() = runBlocking {
+        var checkpoints = 0
+        val failing = MealsRepository(phone.database, phone.clock, phone.ids, phone.store, checkpoint = { checkpoints++; true }, changed = {
+            // The poke comes after the wipe: then the read of the photos to keep fails.
+            phone.database.refuseReadsOf("photo")
+        })
+        val gone = phone.meal("Gone")
+        mealWriter.markDeleted(gone)
+
+        assertThrows(SQLException::class.java) { runBlocking { failing.sweep(NoUndo) } }
+
+        assertEquals("It was wiped", "", stored(gone)?.name)
+        assertEquals("At every start, before a backup and after a restore", 1, checkpoints)
+        assertThrows(SQLException::class.java) { runBlocking { failing.tidyAfterSync() } }
+        assertEquals("After a page of sync", 2, checkpoints)
+    }
+
     @Test
     fun theKeysToSealAgainLeaveOutTheOpenUndoAndWipedPhotos() = runBlocking {
         val shown = phone.newPhoto()

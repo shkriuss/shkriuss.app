@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -33,8 +34,10 @@ import app.shkriuss.core.design.ShkLoadingState
 import app.shkriuss.core.design.ShkMenuItem
 import app.shkriuss.core.design.ShkScreen
 import app.shkriuss.core.design.ShkSnackbarHostState
+import app.shkriuss.core.design.ShkStateAction
 import app.shkriuss.core.design.ShkTopBar
 import app.shkriuss.feature.meals.FormPhoto
+import app.shkriuss.feature.meals.PhotoImage
 import app.shkriuss.feature.meals.PhotoState
 import app.shkriuss.feature.meals.R
 import kotlinx.coroutines.flow.first
@@ -44,10 +47,12 @@ import kotlinx.coroutines.flow.first
  * the window, over the form. Its top bar has Back, "Photo 2 of 3", and a
  * menu with **Save a copy** for a photo that can be opened. Back returns
  * to the form. While the photo is decoded it shows `ShkLoadingState`;
- * when it cannot be shown, the words of its state, or "This photo is
- * damaged" when its stream fails while it is read. A read that met damage
+ * when it cannot be opened, the words of its state. A read that met damage
  * marks the photo damaged, so the form reads the states of its photos
- * again: its square says so, and **Save a copy** goes.
+ * again: its square says so, and **Save a copy** goes. A read that only
+ * failed for a moment says nothing of the photo: "Could not open this
+ * photo.", with **Try again**. While the state itself cannot be read, as
+ * [failed] says, the view shows "Could not open your meals."
  *
  * The photo fits the window. Pinch to zoom from 1× to 5×, drag to move it
  * while zoomed, double tap to switch between 1× and 2.5×, as Notes' image
@@ -60,6 +65,8 @@ internal fun PhotoView(
     photo: FormPhoto,
     index: Int,
     count: Int,
+    /** True while the database cannot be read for the form. */
+    failed: Boolean,
     models: MealsModels,
     actions: PhotoActions,
     canCopy: Boolean,
@@ -84,34 +91,31 @@ internal fun PhotoView(
         BoxWithConstraints(Modifier.weight(1f).clipToBounds()) {
             val width = with(LocalDensity.current) { maxWidth.roundToPx() }
             val height = with(LocalDensity.current) { maxHeight.roundToPx() }
-            val decoded by produceState<Decoded>(Decoded.Loading, photo.id, ready, width, height) {
-                value = Decoded.Loading
+            var tries by remember { mutableIntStateOf(0) }
+            // Null until the photo is decoded, or could not be.
+            val decoded by produceState<PhotoImage?>(null, photo.id, ready, width, height, tries) {
+                value = null
                 if (!ready) return@produceState
                 models.fileKeysUsable.first { it }
-                val bitmap = models.reader.decode(photo.id, photo.size, width, height)
+                val image = models.reader.imageOf(photo.id, photo.size, width, height)
                 // A read that met damage marks the photo damaged: the form and this view say so, and Save a copy goes.
-                if (bitmap == null) models.form.checkPhotosAgain()
-                value = bitmap?.let { Decoded.Shown(it.asImageBitmap()) } ?: Decoded.Failed
+                if (image !is PhotoImage.Shown) models.form.checkPhotosAgain()
+                value = image
             }
-            val words = photoStateText(photo.state)
             val image = decoded
+            val words = photoStateText(if (ready) (image as? PhotoImage.CannotOpen)?.state else photo.state)
             when {
                 words != null -> ShkErrorState(title = words)
-                image is Decoded.Shown -> ZoomableImage(image.bitmap, name)
-                image == Decoded.Failed -> ShkErrorState(title = stringResource(R.string.meals_damaged))
+                !ready && failed -> ShkErrorState(title = stringResource(R.string.meals_could_not_open))
+                image is PhotoImage.Shown -> ZoomableImage(remember(image) { image.bitmap.asImageBitmap() }, name)
+                image == PhotoImage.NotNow -> ShkErrorState(
+                    title = stringResource(R.string.meals_photo_not_opened),
+                    action = ShkStateAction(stringResource(R.string.meals_try_again)) { tries++ },
+                )
                 else -> ShkLoadingState(text = stringResource(R.string.meals_opening_photo))
             }
         }
     }
-}
-
-/** How far the decoding of the photo has got. */
-private sealed interface Decoded {
-    data object Loading : Decoded
-
-    data object Failed : Decoded
-
-    data class Shown(val bitmap: ImageBitmap) : Decoded
 }
 
 /**

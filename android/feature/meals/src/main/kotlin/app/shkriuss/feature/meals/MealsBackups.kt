@@ -58,8 +58,11 @@ enum class AppLockLine {
     NEEDS_REPAIR,
 }
 
-/** What Settings shows about the keys: the recovery key, and the app lock. */
-data class KeysNow(val recoveryKey: RecoveryKeyLine, val appLock: AppLockLine)
+/**
+ * What Settings shows about the keys: the recovery key, or null while the
+ * file that says it cannot be read, and the app lock.
+ */
+data class KeysNow(val recoveryKey: RecoveryKeyLine?, val appLock: AppLockLine)
 
 /** Why Meals does not take a file, as docs/user/backup.md names it ("If the app does not take a file"). */
 sealed interface BackupRefusal {
@@ -215,42 +218,42 @@ class MealsBackups(
     }
 
     /**
-     * What Settings shows about the keys now, or null if they cannot be
-     * read now. Before it answers, the move of the file keys goes on, if
-     * one is pending. Meals calls it each time its screen starts, which is
-     * also the way back from a screen of `core/security`, and before it
-     * goes on after the recovery key was first needed.
+     * What Settings shows about the keys now. Before it answers, the move
+     * of the file keys goes on, if one is pending. Meals calls it each time
+     * its screen starts, which is also the way back from a screen of
+     * `core/security`, and before it goes on after the recovery key was
+     * first needed.
      */
-    suspend fun keys(): KeysNow? = withContext(work) {
+    suspend fun keys(): KeysNow = withContext(work) {
         keysLock.withLock {
             keyMove.run()
-            try {
-                val status = crypto.status()
-                val line = when {
-                    status.setupIsUnfinished -> RecoveryKeyLine.UNFINISHED
-                    status.hasDerivedKeys -> RecoveryKeyLine.SET_UP
-                    else -> RecoveryKeyLine.NOT_SET_UP
-                }
-                KeysNow(line, appLockLine(status.hasScreenLock))
-            } catch (_: BlobException) {
-                // The keys cannot be read now. Settings keeps what it showed, and the next start of the screen asks again.
-                null
-            }
+            KeysNow(recoveryKeyLine(), appLockLine())
         }
+    }
+
+    /** The row "Recovery key", or null while Android cannot read the key file that says whether Meals has its keys. */
+    private fun recoveryKeyLine(): RecoveryKeyLine? = try {
+        val status = crypto.status()
+        when {
+            status.setupIsUnfinished -> RecoveryKeyLine.UNFINISHED
+            status.hasDerivedKeys -> RecoveryKeyLine.SET_UP
+            else -> RecoveryKeyLine.NOT_SET_UP
+        }
+    } catch (_: BlobException) {
+        null
     }
 
     /**
      * The row "App lock", from one read of the app lock. While the first
      * bytes of its key file cannot be read, the app lock may be on only if
-     * the phone has a screen lock ([hasScreenLock]): then the gate of
-     * `core/security` counts it as on, and its screen says that it needs
-     * repair.
+     * the phone has a screen lock: then the gate of `core/security` counts
+     * it as on, and its screen says that it needs repair.
      */
-    private fun appLockLine(hasScreenLock: Boolean): AppLockLine {
+    private fun appLockLine(): AppLockLine {
         val read = crypto.appLock.read()
         return when {
             read.state == AppLockState.ON -> AppLockLine.ON
-            !read.isCertain && hasScreenLock -> AppLockLine.NEEDS_REPAIR
+            !read.isCertain && crypto.hasScreenLock() -> AppLockLine.NEEDS_REPAIR
             else -> AppLockLine.OFF
         }
     }

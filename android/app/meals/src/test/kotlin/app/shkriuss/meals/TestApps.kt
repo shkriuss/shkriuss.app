@@ -21,6 +21,8 @@ import app.shkriuss.feature.meals.MealsServices
 import app.shkriuss.feature.meals.data.MealsDatabase
 import app.shkriuss.feature.meals.data.SecureDelete
 import java.io.File
+import java.io.FileInputStream
+import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicInteger
@@ -59,6 +61,9 @@ class TestMeals(
 ) {
     private val host = app as SecurityHost
 
+    /** True while the storage fails each photo that is read to show it. */
+    @Volatile var photosCannotBeRead: Boolean = false
+
     /** What the app class hands to the screens. */
     val services: MealsServices = MealsServices(
         app,
@@ -71,6 +76,7 @@ class TestMeals(
         work = work,
         zone = { ZoneOffset.UTC },
         syncApp = syncApp,
+        openStream = { file -> if (photosCannotBeRead) throw IOException("The storage of the test fails") else FileInputStream(file) },
     )
 }
 

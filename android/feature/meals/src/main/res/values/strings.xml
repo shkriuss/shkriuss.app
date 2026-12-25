@@ -83,6 +83,9 @@
     <string name="meals_photo_of">Photo %1$s of %2$s</string>
     <string name="meals_save_copy">Save a copy</string>
     <string name="meals_opening_photo">Opening the photo</string>
+    <!-- The photo could not be read just now, which says nothing of the photo itself. With the button "Try again". -->
+    <string name="meals_photo_not_opened">Could not open this photo.</string>
+    <string name="meals_try_again">Try again</string>
     <string name="meals_saving_copy">Saving a copy</string>
 
     <!-- Settings. The section Photos: "310 photos, 160 MB of 2 GB", or "No photos". -->
@@ -108,6 +111,8 @@
     <string name="meals_recovery_key_not_set_up">Not set up</string>
     <string name="meals_recovery_key_unfinished">Setup not finished</string>
     <string name="meals_recovery_key_set_up">Set up</string>
+    <!-- Android could not read the key file just now. A tap on the row opens the screen that says what to do. -->
+    <string name="meals_recovery_key_not_read">Could not be read now</string>
     <string name="meals_app_lock">App lock</string>
     <string name="meals_app_lock_off">Off</string>
     <string name="meals_app_lock_on">On</string>

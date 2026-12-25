@@ -31,10 +31,14 @@ sealed interface BackupOpen {
  * Water, Tasks and Notes", says).
  */
 data class BackupScreen(
-    /** False until the keys were read for the first time. The two sections show nothing until then. */
+    /** False until Meals has looked at its keys for the first time. The two sections show nothing until then. */
     val loaded: Boolean = false,
-    /** Where the recovery key stands: the row "Recovery key", and the note at the top of "Backup". */
-    val recoveryKey: RecoveryKeyLine = RecoveryKeyLine.NOT_SET_UP,
+    /**
+     * Where the recovery key stands: the row "Recovery key", and the note
+     * at the top of "Backup". Null while that could not be read yet: the
+     * row says so, and still opens the screen that says what is wrong.
+     */
+    val recoveryKey: RecoveryKeyLine? = null,
     /** What the row "App lock" says: "Off", "On" or "Needs repair". */
     val appLock: AppLockLine = AppLockLine.OFF,
     /** The dialog of a backup or a restore that shows now, or null. */
@@ -85,8 +89,9 @@ class BackupViewModel(
     }
 
     private suspend fun readKeys() {
-        val keys = backups.keys() ?: return
-        screen.update { it.copy(loaded = true, recoveryKey = keys.recoveryKey, appLock = keys.appLock) }
+        val keys = backups.keys()
+        // A recovery key that cannot be read now keeps what its row showed. The next start of the screen asks again.
+        screen.update { it.copy(loaded = true, recoveryKey = keys.recoveryKey ?: it.recoveryKey, appLock = keys.appLock) }
     }
 
     /**

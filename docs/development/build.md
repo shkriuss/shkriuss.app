@@ -1571,7 +1571,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 17 test classes with 316 tests: the schema,
+- `feature/meals` has 17 test classes with 329 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1585,10 +1585,13 @@ second build must write the same mapping file, or the release stops. See
   of more than 200 million pixels refused from its header alone
   (`PhotosTest`); the photos with real keys: a photo made, read,
   refused, at 2 GB, waiting for the gate of the app lock, damaged, also
-  in its first bytes, and saved as a copy, a read that opens no key
-  while Meals is away, and the move of the file keys to the recovery key
+  in its first bytes, and saved as a copy, a read or a look that failed
+  for a moment, which is not taken for damage or for a photo that is not
+  on the phone, a read that opens no key while Meals is away, and the
+  move of the file keys to the recovery key
   (`PhotoFilesTest`); the repository, with Undo, the wipe, the sweep,
-  the photos of a deleted meal with its time, the pokes and the keys to
+  the checkpoint after a wipe also when the read before it fails, the
+  photos of a deleted meal with its time, the pokes and the keys to
   seal again (`MealsRepositoryTest`); the one snackbar, the end of its
   Undo, a pressed Undo that takes its snackbar at once, and the messages
   about photos (`MealsSnackbarsTest`); the capture file and the sweep
@@ -1703,19 +1706,23 @@ second build must write the same mapping file, or the release stops. See
     read as one item with the action "Edit", Delete with **Undo**, an
     Undo that ends at a change of place and wipes the meal, the question
     before a changed form closes and none for an unchanged one, a time
-    that has not come yet, History with a day open in place and Back,
+    that has not come yet, the date picker that takes the new day, also
+    while it is open and after a stop, History with a day open in place
+    and Back,
     **Take a photo** through the camera provider, **Choose photos** for
     the free places, a photo removed, a form that comes back after a
     stop and says that its new photos were not kept, the photo view and
     **Save a copy**, a photo whose damage only its read finds, which
-    then says so in the form and loses **Save a copy**, a photo whose
-    stream moves in while its form, its row or its day of History is on
-    the screen, Settings, and the switch of sync, the pokes after Meals'
-    writes and **Open Sync**.
+    then says so in the form and loses **Save a copy**, a photo that
+    cannot be read for a moment and shows after **Try again**, a photo
+    whose stream moves in while its form, its row or its day of History
+    is on the screen, Settings, also while the key file cannot be read,
+    and the switch of sync, the pokes after Meals' writes and **Open
+    Sync**.
   - `MealsScreenshotTest`: every screen, sheet, dialog and menu in the
     four standard configurations, also an open day with no meals, when
     the database cannot be read or refuses a save, with a photo not on
-    this phone or being made, and with the snackbars on the screen and
+    this phone, being made or not read, and with the snackbars on the screen and
     on the sheet, with each dialog of backup and restore, Settings with
     each state of the recovery key and the app lock and with sync on,
     with photos that wait for Wi-Fi and without the Sync app, the
