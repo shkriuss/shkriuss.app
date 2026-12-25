@@ -23,8 +23,9 @@ again with search. Its specification is
   Notes says so, with the same two buttons, and keeps what is left.
   Before, Notes started empty without a word and deleted it.
 - If nothing is left of any of these files, Notes now says so too, in
-  place of its screens, with the same two buttons. Before, Notes
-  started empty without a word.
+  place of its screens, with the same two buttons. It can tell this
+  only after it has opened the file with your notes once with this
+  version. Before, Notes started empty without a word.
 - **Make a backup** over an older backup file now leaves the older
   file as it is when Notes cannot read your notes. Before, Notes
   emptied it first, and you were left with no backup. When a backup
@@ -36,8 +37,9 @@ again with search. Its specification is
 - After "Could not open your notes.", the list, an open note and the
   section Files of Settings try again every two seconds, and show what
   they hold as soon as Notes can read its database. What you typed in
-  the open note stays. Before, the message stayed until Android stopped
-  Notes, also when only one read had failed.
+  the open note stays. If the message stays, close Notes and open it
+  again. Before, it stayed until Android stopped Notes, also when only
+  one read had failed.
 - A file that Notes found damaged is ready again once a restore brings
   back its whole file. Before, it still said "This file is damaged",
   without **Save a copy**, until Android stopped Notes.
@@ -133,6 +135,8 @@ again with search. Its specification is
 - That move no longer misses a moment when Notes could not use the keys
   while it stayed on the screen. Before, it could wait until Notes came
   to the front again or an **Undo** ended.
+- That move now also takes a file with it that was still being added
+  when you set up the recovery key. Before, it waited in the same way.
 - If Android cannot read one of Notes' key files for a moment, Notes now
   waits until it can. The security screen says that the keys could not
   be read now. It no longer offers **I do not have those words**, which
@@ -293,6 +297,13 @@ again with search. Its specification is
   cuts that file to zero, as at every start. Before, the content of a
   note or file cleared just before Notes stopped could stay in that
   file until a start where Notes could write.
+- It does the same when it cannot read its database just after it
+  cleared a note or a file. Before, the cleared content could stay in
+  that file until Notes cleared the next one, or started again.
+- **Undo** now counts from the moment you tap it. Before, a tap was
+  lost if Notes was still busy with something else, such as deleting
+  another note, and you left Notes or the next message showed: the note
+  or the file stayed deleted.
 
 ## 1.0.0 (2026-11-26)
 

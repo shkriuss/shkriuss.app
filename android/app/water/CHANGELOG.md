@@ -19,8 +19,9 @@ get reminders during the hours you choose. Its specification is
   same two buttons, and keeps what is left. Before, Water started
   empty without a word, and the latest changes were deleted.
 - If nothing is left of that file either, Water now says so too, in
-  place of its screens, with the same two buttons. Before, Water
-  started empty without a word.
+  place of its screens, with the same two buttons. It can tell this
+  only after it has opened the file once with this version. Before,
+  Water started empty without a word.
 - **Make a backup** over an older backup file now leaves the older
   file as it is when Water cannot read your drinks. Before, Water
   emptied it first, and you were left with no backup. When a backup
@@ -28,9 +29,10 @@ get reminders during the hours you choose. Its specification is
   it.
 - When Water cannot read its database, Today, History, an open day and
   Settings now say "Could not open your drinks." They try again every
-  two seconds, and show what they hold as soon as Water can. In
-  Settings, Backup, Security and About stay in reach meanwhile. Sync can
-  be missing there until you come back to Water. Before, Water closed.
+  two seconds, and show what they hold as soon as Water can. If the
+  message stays, close Water and open it again. In Settings, Backup,
+  Security and About stay in reach meanwhile. Sync can be missing there
+  until you come back to Water. Before, Water closed.
 - When Water cannot save, for example because the phone's storage is
   full, it now says so, and nothing changes. After **Save** in **Add a
   drink** or **Edit drink**, the sheet comes back with what you typed

@@ -192,16 +192,20 @@ class WaterReminders(
      * change of the clock or the time zone (spec, "What a reminder shows",
      * point 6). One that is not the reminder showing goes: Water stopped
      * between taking it and removing it, or between storing a newer one
-     * and showing it. One of another day goes too. After a change of the
-     * time, one of today is shown again, quietly, with the numbers of now
-     * and the amount its Drank button had, so that it ends at the new
-     * midnight. Android counts the end from the moment of the post, so a
-     * clock moved within the day needs a new post too. One in the hidden
-     * form stays as it is: it shows no numbers. So does one whose Drank
-     * amount cannot be read back, as one shown before an update of
-     * Water: its button keeps what its label says. The notice of a
-     * failed reminder, the only one with no end, stays until the next
-     * reminder replaces it (spec, "How Water uses core/notify", point 5).
+     * and showing it. One of another day goes too. So does one that shows
+     * while reminders are off, as after **Start empty**: Water has its
+     * first settings then, and the reminder is still the one of the file
+     * put aside. While the settings cannot be read, as before that choice,
+     * it stays. After a change of the time, one of today is shown again,
+     * quietly, with the numbers of now and the amount its Drank button
+     * had, so that it ends at the new midnight. Android counts the end
+     * from the moment of the post, so a clock moved within the day needs a
+     * new post too. One in the hidden form stays as it is: it shows no
+     * numbers. So does one whose Drank amount cannot be read back, as one
+     * shown before an update of Water: its button keeps what its label
+     * says. The notice of a failed reminder, the only one with no end,
+     * stays until the next reminder replaces it (spec, "How Water uses
+     * core/notify", point 5).
      */
     override fun review(onScreen: List<OnScreen>, notifications: Notifications, timeChanged: Boolean) {
         val shown = onScreen.firstOrNull { it.key == KEY && it.endsAtMillis != null } ?: return
@@ -212,7 +216,7 @@ class WaterReminders(
                 val drankMl = shown.buttonValues[DRANK]?.toInt()
                 when {
                     !current -> notifications.cancel(KEY)
-                    time.dayAt(shown.atMillis) != today -> {
+                    time.dayAt(shown.atMillis) != today || !repository.settingsNow().remindersOn -> {
                         book.update { it.copy(showing = null) }
                         notifications.cancel(KEY)
                     }

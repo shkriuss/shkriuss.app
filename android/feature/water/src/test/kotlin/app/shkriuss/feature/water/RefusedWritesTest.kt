@@ -99,6 +99,25 @@ class RefusedWritesTest {
     }
 
     @Test
+    fun aRefusedDrinkIsSavedInTheUnitItWasTypedInAlsoWhenTheUnitChangedMeanwhile() {
+        runBlocking { repository.changeSettings { it.copy(unit = WaterUnit.US_FLUID_OUNCES) } }
+        val today = today()
+        today.state.await { it.unit == WaterUnit.US_FLUID_OUNCES }
+        today.openAdd()
+        today.onAmountChange("8")
+        database.refuseWritesTo(IntakeEntity.TABLE)
+        today.save()
+        today.state.await { it.sheet?.saveFailed == true }
+
+        runBlocking { repository.changeSettings { it.copy(unit = WaterUnit.MILLILITRES) } }
+        today.state.await { it.unit == WaterUnit.MILLILITRES }
+        database.acceptWritesTo(IntakeEntity.TABLE)
+        today.save()
+
+        assertEquals(listOf(237), today.state.await { it.sheet == null && it.drinks.isNotEmpty() }.drinks.map { it.amountMl })
+    }
+
+    @Test
     fun anEditThatIsRefusedKeepsTheDrinkAndOpensTheSheetAgainUntilASaveWorks() {
         val drink = drink(250)
         val today = today()

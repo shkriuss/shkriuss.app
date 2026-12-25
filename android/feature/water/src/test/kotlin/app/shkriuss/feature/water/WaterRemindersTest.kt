@@ -7,6 +7,7 @@ import app.shkriuss.core.notify.ButtonPress
 import app.shkriuss.core.notify.ChannelImportance
 import app.shkriuss.core.notify.NotifyState
 import app.shkriuss.core.notify.OnScreen
+import app.shkriuss.core.testing.TestIdSource
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -81,6 +82,11 @@ class WaterRemindersTest {
     }
 
     private fun drinksToday(): List<Drink> = runBlocking { repository.drinksOf(THE_DAY).first().getOrThrow() }
+
+    /** Turns reminders off in the database, with no word to [reminders]. */
+    private fun turnRemindersOffPastWater() = runBlocking {
+        WaterRepository(water.database, clock, TestIdSource()).changeSettings { it.copy(remindersOn = false) }
+    }
 
     // The alarm Water names.
 
@@ -431,6 +437,35 @@ class WaterRemindersTest {
         water.startTheApp()
 
         assertNull(water.reminder())
+    }
+
+    /** As after **Start empty**: the drinks and the settings are new, and the reminder and what Water keeps of it are not. */
+    @Test
+    fun atAStartAReminderGoesWhenRemindersAreOffByThen() {
+        remindersOn()
+        alarmComes(at(9, 0))
+        checkNotNull(water.reminder())
+        turnRemindersOffPastWater()
+
+        water.startTheApp()
+
+        assertNull(water.reminder())
+        press(WaterReminders.DRANK, at(9, 0), pressedAt = at(9, 5), value = 150)
+        assertEquals("a press that was on its way logs nothing", emptyList<Drink>(), drinksToday())
+    }
+
+    /** As before the choice of **Start empty** or **Try again**: the file may be fine again, and then its reminder still counts. */
+    @Test
+    fun atAStartTheReminderStaysWhileTheSettingsCannotBeRead() {
+        remindersOn()
+        alarmComes(at(9, 0))
+        val nine = checkNotNull(water.reminder())
+        water.database.close()
+
+        water.startTheApp()
+
+        assertEquals(nine, water.reminder())
+        assertEquals(water.millisOf(at(9, 0)), reminders.entries.value.showing)
     }
 
     @Test

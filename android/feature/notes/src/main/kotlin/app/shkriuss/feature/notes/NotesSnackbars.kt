@@ -62,14 +62,16 @@ val NotesMessage.offeredUndo: Undo?
     }
 
 /**
- * The turns that the making and the press of an **Undo** take, so that a
- * write that gives a record a new change number, such as the move of the
- * file keys, never comes between them for a record of that Undo.
+ * The turns that the making of an **Undo** and the write of its press
+ * take, so that a write that gives a record a new change number, such as
+ * the move of the file keys, never comes between them for a record of that
+ * Undo.
  */
 interface UndoTurns {
     /**
      * Runs [action] in a turn of its own, with the `id`s of the records of
-     * the Undo that is open now. No Undo is made or pressed while it runs.
+     * the Undo that is open now. While it runs, no Undo is made, and no
+     * press of one is written.
      */
     suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T
 }
@@ -92,11 +94,11 @@ interface UndoTurns {
  * and shows when that Undo is over ([tell]). So a file that fails never
  * ends an Undo.
  *
- * The write that makes an Undo and its snackbar take one turn ([offer]),
- * and so does a press of Undo and its write. The move of the file keys
- * seals each record in a turn of its own and leaves alone the records of
- * the open Undo ([inTurn]), so it never gives such a record a
- * new change number, which would stop the Undo
+ * The write that makes an Undo and its snackbar take one turn ([offer]).
+ * A press of Undo takes its snackbar at once, and its write takes a turn.
+ * The move of the file keys seals each record in a turn of its own and
+ * leaves alone the records of the open Undo ([inTurn]), so it never gives
+ * such a record a new change number, which would stop the Undo
  * (spec, "Before the recovery key: the file key move", point 3). An Undo
  * that ended counts as open until its wipe is done, because the wipe
  * leaves alone a record whose change number moved.
@@ -124,10 +126,10 @@ class NotesSnackbars(
     private var waiting: NotesMessage? = null
 
     /**
-     * True while the write of a pressed Undo runs, under [swapLock]: its
-     * snackbar is gone then, and its Undo is not over.
+     * How many pressed Undos are not written yet, under [swapLock]: their
+     * snackbars are gone then, and they are not over.
      */
-    private var undoing = false
+    private var undoing = 0
 
     /** The Undos that ended and whose wipe is not done yet. */
     private val ending = mutableListOf<Undo>()
@@ -225,7 +227,7 @@ class NotesSnackbars(
     fun tell(message: NotesMessage) {
         synchronized(swapLock) {
             val before = shown.value
-            if (before?.offeredUndo != null || undoing) {
+            if (before?.offeredUndo != null || undoing > 0) {
                 waiting = message
             } else {
                 waiting = null
@@ -263,8 +265,11 @@ class NotesSnackbars(
      * **Undo** in the snackbar [pressed], by default the one that shows
      * now. It counts once: a second press finds no snackbar. It counts for
      * nothing if another snackbar took the place of [pressed] before the
-     * press arrived. The records come back, then those of the action that
-     * changed meanwhile and are still deleted are wiped.
+     * press arrived. The press takes its snackbar at once; its write then
+     * waits for its turn, and counts also if Notes leaves the screen or
+     * another snackbar shows meanwhile. The records come back, then those
+     * of the action that changed meanwhile and are still deleted are
+     * wiped.
      *
      * If the database refuses the write, nothing came back and nothing is
      * wiped: the Undo stays open in a snackbar that says so and keeps
@@ -274,22 +279,25 @@ class NotesSnackbars(
      * would show after the leave: the Undo ends at once instead, as at
      * every leave, and the snackbar says only that nothing changed.
      *
-     * While the write runs, a message about an add waits ([tell]). It
-     * shows once the write is over, unless a snackbar shows then.
+     * Until the write is over, a message about an add waits ([tell]). It
+     * shows then, unless a snackbar shows.
      */
     fun undo(pressed: NotesMessage? = null) {
         val message = pressed ?: shown.value ?: return
         val undo = message.offeredUndo ?: return
+        // The press takes its snackbar at once, before its write waits for a turn, so no leave and no other snackbar can
+        // end its Undo first. Its records count as ending before they stop counting as open, so the sweep and the move of
+        // the file keys never find them as neither.
+        startEnding(undo)
+        // The snackbar goes and the leaves are read as one step, so a leave is before the press or after it.
+        val leavesBefore = synchronized(leaveLock) { if (press(message)) leaves else null }
+        if (leavesBefore == null) {
+            // Another snackbar took its place before the press arrived: that ended the Undo, and the press counts for nothing.
+            stopEnding(undo)
+            return
+        }
         scope.launch(work) {
             val ended = turns.withLock {
-                startEnding(undo)
-                // Another snackbar may have taken its place meanwhile: then that ended the Undo, and the press counts for nothing.
-                // The snackbar goes and the leaves are read as one step, so a leave is before the press or after it.
-                val leavesBefore = synchronized(leaveLock) { if (press(message)) leaves else null }
-                if (leavesBefore == null) {
-                    stopEnding(undo)
-                    return@withLock false
-                }
                 try {
                     repository.undo(undo)
                     true
@@ -319,20 +327,20 @@ class NotesSnackbars(
      * then until [pressWritten], no message about an add shows.
      */
     private fun press(message: NotesMessage): Boolean = synchronized(swapLock) {
-        swap(message, null).also { undoing = it }
+        swap(message, null).also { if (it) undoing++ }
     }
 
     /** The write of the pressed Undo is over, refused or not: a message that waited shows, unless a snackbar shows now. */
     private fun pressWritten() {
-        synchronized(swapLock) { undoing = false }
+        synchronized(swapLock) { undoing-- }
         showWaiting()
     }
 
-    /** Shows the message that waited ([tell]), once no snackbar shows and no pressed Undo is being written. */
+    /** Shows the message that waited ([tell]), once no snackbar shows and every pressed Undo is written. */
     private fun showWaiting() {
         synchronized(swapLock) {
             val message = waiting ?: return
-            if (shown.value == null && !undoing) {
+            if (shown.value == null && undoing == 0) {
                 waiting = null
                 swap(null, message)
             }
@@ -443,7 +451,9 @@ class NotesSnackbars(
  * Notes is on the screen and its gate is open. Otherwise it does not
  * start, or it stops before the next page of keys or the next file, and
  * it goes on in [scope] once Notes may use the keys again
- * (docs/security/crypto-design.md, "Keys in memory", point 5).
+ * (docs/security/crypto-design.md, "Keys in memory", point 5). It asks
+ * after each wait, for a turn or for the database, and not before it:
+ * Notes may leave the screen while the move waits.
  *
  * For each file whose wrapped key is not sealed by the current key,
  * deleted ones that are not wiped too, it seals the key again, one record
@@ -452,8 +462,10 @@ class NotesSnackbars(
  * turn of the Undo ([undoTurns]). Only when every
  * such key is sealed again, holding [fileKeys] so that no add runs, and
  * the new seals are flushed to storage, does it call
- * `finishFileKeyMove()`. A key that cannot be sealed again keeps the move
- * pending: Notes never ends it by itself.
+ * `finishFileKeyMove()`. A file whose add began before the recovery key
+ * was there can bring a key of the old keyset after the move has looked:
+ * the same run seals it too. A key that cannot be sealed again keeps the
+ * move pending: Notes never ends it by itself.
  *
  * The rows of a damaged database that is put aside cannot be sealed
  * again. While [mayHaveSetAside] says that there may be one, the old
@@ -524,35 +536,56 @@ class FileKeyMove(
         if (!setup.fileKeyMoveIsPending()) return true
         if (!mayLoadKeys()) return false
         if (!crypto.status().hasDerivedKeys) return false
-        val files = crypto.files
-        val needsNewSeal = { wrapped: ByteArray -> !files.isSealedByCurrentKey(wrapped) }
+        val needsNewSeal = { wrapped: ByteArray -> !crypto.files.isSealedByCurrentKey(wrapped) }
+        do {
+            val toSeal = repository.filesToSealAgain(emptySet(), ::mayLoadKeys, needsNewSeal) ?: return false
+            if (!sealEach(toSeal, needsNewSeal)) return false
+            val left = fileKeys.withLock {
+                // No add runs now: each holds the lock from its key to its record. A key wrapped meanwhile is checked here.
+                val notSealed = repository.filesToSealAgain(emptySet(), ::mayLoadKeys, needsNewSeal) ?: return false
+                if (notSealed.isEmpty()) return finish()
+                notSealed
+            }
+            // The files of an open Undo wait for its end, which runs the move again. A file this turn did not know was
+            // added meanwhile, and nothing else would run the move for it: it gets a turn now.
+        } while (!toSeal.containsAll(left))
+        return false
+    }
+
+    /**
+     * Seals the key of each file of [toSeal] again, but for the files of
+     * an Undo that is open. False if Notes may not load the keys any more,
+     * or if a key could not be sealed again.
+     */
+    private suspend fun sealEach(toSeal: List<String>, needsNewSeal: (ByteArray) -> Boolean): Boolean {
         var allSealed = true
-        val toSeal = repository.filesToSealAgain(emptySet(), ::mayLoadKeys, needsNewSeal) ?: return false
         for (id in toSeal) {
             if (!mayLoadKeys()) return false
             try {
                 // Asked again for each record, in the turn of the Undo: an Undo made meanwhile keeps its change numbers.
-                undoTurns.inTurn { openUndo -> if (id !in openUndo) repository.sealAgain(id, needsNewSeal, files::sealAgain) }
+                val goesOn = undoTurns.inTurn { openUndo ->
+                    id in openUndo || repository.sealAgain(id, ::mayLoadKeys, needsNewSeal, crypto.files::sealAgain)
+                }
+                if (!goesOn) return false
             } catch (_: BlobException) {
                 // Damaged, or sealed by a key that is gone: the move stays pending (spec, point 5).
                 allSealed = false
             }
         }
-        if (!allSealed) return false
-        return fileKeys.withLock {
-            // No add runs now: each holds the lock from its key to its record. A key wrapped meanwhile is checked here.
-            val left = repository.filesToSealAgain(emptySet(), ::mayLoadKeys, needsNewSeal)
-            // The new seals reach the storage before the old keys go: a power loss could otherwise bring the old seals back.
-            if (left == null || left.isNotEmpty() || !repository.flushWrites()) {
-                false
-            } else {
-                // Water finishes the move at once, because it stores no files. Notes finishes it only here, once no
-                // record holds a key that the old keyset sealed: after this call Notes can never open such a key again.
-                setup.finishFileKeyMove(keepOld = mayHaveSetAside())
-                finished = true
-                true
-            }
-        }
+        return allSealed
+    }
+
+    /** Ends the move, holding [fileKeys], once no record holds a key that the old keyset sealed. False if it cannot be done now. */
+    private suspend fun finish(): Boolean {
+        // The new seals reach the storage before the old keys go: a power loss could otherwise bring the old seals back.
+        if (!repository.flushWrites()) return false
+        val keepOld = mayHaveSetAside()
+        if (!mayLoadKeys()) return false
+        // Water finishes the move at once, because it stores no files. Notes finishes it only here: after this call Notes
+        // can never open a key that the old keyset sealed.
+        crypto.setup.finishFileKeyMove(keepOld)
+        finished = true
+        return true
     }
 
     /** True if Notes may load the file keys now. If not, the move waits until it may. */

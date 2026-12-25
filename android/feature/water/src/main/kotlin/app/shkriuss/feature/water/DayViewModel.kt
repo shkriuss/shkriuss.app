@@ -73,7 +73,14 @@ data class DrinkSheet(
     val drinkId: String?,
     /** The day of the drink. It cannot be changed. */
     val day: LocalDate,
-    /** The amount field, in the unit shown. Empty at the start of "Add a drink". */
+    /**
+     * The unit of the amount field: the one that was shown when the sheet
+     * opened. A restore or sync can change the unit of the settings while
+     * the sheet is open, or before a refused Save opens it again: "8" that
+     * was typed as fluid ounces must not be saved as 8 ml.
+     */
+    val unit: WaterUnit,
+    /** The amount field, in [unit]. Empty at the start of "Add a drink". */
     val amountText: String,
     /** The time row, in minutes after midnight. */
     val minuteOfDay: Int,
@@ -189,7 +196,7 @@ class DayViewModel(
         val settings = readSettings.getOrNull()
         val goals = readGoals.getOrNull()
         if (settings == null || goals == null || ofDay.read?.isFailure == true) {
-            // An open sheet goes on in the unit it opened with, and an Undo still counts.
+            // An open sheet stays, and an Undo still counts.
             return@combine notLoaded(shown, screen.value).copy(failed = true, sheet = openSheet, snackbar = shownSnackbar)
         }
         val drinks = ofDay.read?.getOrNull()
@@ -261,16 +268,17 @@ class DayViewModel(
     fun openAdd() {
         val shown = day.value
         val minute = if (shown == time.today()) time.minuteNow() else NOON
-        sheet.value = DrinkSheet(drinkId = null, day = shown, amountText = "", minuteOfDay = minute)
+        sheet.value = DrinkSheet(drinkId = null, day = shown, unit = state.value.unit, amountText = "", minuteOfDay = minute)
     }
 
     /** A tap on a drink's row: the sheet, filled in with the drink. */
     fun openEdit(drink: Drink) {
-        val text = AmountInput.textOf(drink.amountMl, state.value.unit)
+        val unit = state.value.unit
         sheet.value = DrinkSheet(
             drinkId = drink.id,
             day = drink.day,
-            amountText = text,
+            unit = unit,
+            amountText = AmountInput.textOf(drink.amountMl, unit),
             minuteOfDay = drink.minuteOfDay,
             storedAmountMl = drink.amountMl,
         )
@@ -387,8 +395,7 @@ class DayViewModel(
     /** The amount the sheet holds in millilitres, or null if it is refused. An edit that kept the text keeps the stored amount. */
     private fun amountOf(open: DrinkSheet): Int? {
         if (open.storedAmountMl != null && open.amountText == open.openedText) return open.storedAmountMl
-        val unit = state.value.unit
-        return AmountInput.millilitres(open.amountText, unit, unit.drinkLimits)
+        return AmountInput.millilitres(open.amountText, open.unit, open.unit.drinkLimits)
     }
 
     private fun isInTheFuture(on: LocalDate, minuteOfDay: Int): Boolean = on == time.today() && minuteOfDay > time.minuteNow()

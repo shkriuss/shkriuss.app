@@ -458,6 +458,26 @@ class ViewModelsTest {
     }
 
     @Test
+    fun aCursorThatAVersionFromSyncPutsInAnEmojiGoesInFrontOfIt() {
+        val id = phone.note("Trip", "ab tickets")
+        val note = open(id)
+        note.state.await { !it.loading }
+        note.onBodyChange(TextEdit("ab tickets", 2), "ab tickets")
+        val withEmoji = "a\uD83D\uDE00 tickets"
+
+        fromSync(id, "Trip", withEmoji)
+        note.state.await { it.body.text == withEmoji }
+
+        assertEquals(1, note.state.value.body.start)
+        // A selection that the field made on the text it still showed.
+        note.onBodyChange(TextEdit("ab tickets", 2, 4), "ab tickets")
+        assertEquals(TextEdit(withEmoji, 1, 4), note.state.value.body)
+        note.onBodyChange(TextEdit("ab tickets", 2), "ab tickets")
+        note.bold()
+        assertEquals("the marks go in front of the emoji", "a****\uD83D\uDE00 tickets", note.state.value.body.text)
+    }
+
+    @Test
     fun anOpenNoteKeepsWhatIsTypedOverAVersionFromSyncAndItsSaveWins() {
         val id = phone.note("Trip", "Passport")
         val note = open(id)
@@ -1184,6 +1204,98 @@ class ViewModelsTest {
         eventually { stored(trip)?.let(NoteRules::isWiped) == true }
         assertNotNull("The later deletion is not undone", stored(shopping)?.record?.deletedAt)
         assertEquals(later, snackbars.current.value)
+    }
+
+    @Test
+    fun aPressedUndoCountsAlsoWhenNotesLeavesBeforeItsWriteHasItsTurn() {
+        val id = phone.note("Trip", "Secret")
+        val message = NotesMessage.NoteDeleted(checkNotNull(runBlocking { repository.deleteNote(id) }))
+        snackbars.show(message)
+
+        runBlocking {
+            val release = CompletableDeferred<Unit>()
+            // Another action, such as the sweep at start or the move of the file keys, holds the turn.
+            val held = launch { snackbars.inTurn { release.await() } }
+            yield()
+            snackbars.undo(message)
+            assertNull("The snackbar goes at the press", snackbars.current.value)
+            // Notes leaves the screen while the press waits for its turn.
+            snackbars.endUndo()
+            release.complete(Unit)
+            held.join()
+        }
+
+        eventually { keyMoves.size == 1 }
+        assertNull("The note is back", stored(id)?.record?.deletedAt)
+        assertEquals("Secret", stored(id)?.body)
+    }
+
+    @Test
+    fun aPressedUndoCountsAlsoWhenAnotherSnackbarShowsBeforeItsWriteHasItsTurn() {
+        val trip = phone.note("Trip", "Secret")
+        val shopping = phone.note("Shopping", "Bread")
+        val first = NotesMessage.NoteDeleted(checkNotNull(runBlocking { repository.deleteNote(trip) }))
+        snackbars.show(first)
+
+        val second = runBlocking {
+            val release = CompletableDeferred<Unit>()
+            // The delete of the other note holds the turn while it writes, and then shows its own snackbar.
+            val pressed = snackbars.leaveCount()
+            val delete = async { snackbars.offer(pressed) { release.await().let { repository.deleteNote(shopping)?.let(NotesMessage::NoteDeleted) } } }
+            yield()
+            snackbars.undo(first)
+            release.complete(Unit)
+            checkNotNull(delete.await())
+        }
+
+        eventually { keyMoves.size == 1 }
+        assertNull("The note is back", stored(trip)?.record?.deletedAt)
+        assertEquals("Secret", stored(trip)?.body)
+        assertEquals("The other delete keeps its own Undo", second, snackbars.current.value)
+        assertEquals("Bread", stored(shopping)?.body)
+    }
+
+    @Test
+    fun aSweepWhileAPressedUndoWaitsForItsTurnLeavesItsRecords() {
+        val id = phone.note("Trip", "Secret")
+        val message = NotesMessage.NoteDeleted(checkNotNull(runBlocking { repository.deleteNote(id) }))
+        snackbars.show(message)
+
+        runBlocking {
+            val release = CompletableDeferred<Unit>()
+            val held = launch { snackbars.inTurn { release.await() } }
+            yield()
+            // The sweep waits for the turn before the press does, so it runs after the snackbar went and before the write.
+            val sweep = launch { repository.sweep(snackbars) }
+            yield()
+            snackbars.undo(message)
+            release.complete(Unit)
+            held.join()
+            sweep.join()
+        }
+
+        eventually { keyMoves.size == 1 }
+        assertNull("The note is back", stored(id)?.record?.deletedAt)
+        assertEquals("Secret", stored(id)?.body)
+    }
+
+    @Test
+    fun aMessageAboutAnAddWaitsUntilEveryPressedUndoIsWritten() {
+        val held = Held()
+        val notes = listOf(phone.note("Trip", "Secret"), phone.note("Shopping", "Bread"))
+        val heldSnackbars = NotesSnackbars(repository, {}, scope, held.dispatcher)
+        // Each press waits for its turn when the next one comes.
+        notes.forEach { id ->
+            heldSnackbars.show(NotesMessage.NoteDeleted(checkNotNull(runBlocking { repository.deleteNote(id) })))
+            heldSnackbars.undo()
+        }
+        val notAdded = NotesMessage.NotAdded(AddProblem.NoteDeleted)
+        heldSnackbars.tell(notAdded)
+
+        held.runUntil { heldSnackbars.current.value != null }
+
+        assertEquals(notAdded, heldSnackbars.current.value)
+        assertEquals("Both notes are back by then", listOf(null, null), notes.map { stored(it)?.record?.deletedAt })
     }
 
     @Test

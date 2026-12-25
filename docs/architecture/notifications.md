@@ -412,14 +412,15 @@ more: the sync still runs.
   has no reminder, and one whose **Done** carries another reminder
   number than the task has now
   ([spec.md](../apps/tasks/spec.md#the-notification), point 5).
-- Water removes its reminder when it is from an earlier day, or when it
-  is not the reminder Water stored as showing. The notice of a failed
-  reminder, which has no end, stays until the next reminder replaces
-  it. After every change of the time, Water shows one of today again
-  with today's numbers, the amount its **Drank** button had, and the new
-  midnight as its end, unless it shows the hidden form, which has no
-  numbers, or its **Drank** amount cannot be read back. It is `quiet`:
-  posted again with `setOnlyAlertOnce`, so no new sound or vibration.
+- Water removes its reminder when it is from an earlier day, when it is
+  not the reminder Water stored as showing, or when reminders are off,
+  as after **Start empty**. The notice of a failed reminder, which has
+  no end, stays until the next reminder replaces it. After every change
+  of the time, Water shows one of today again with today's numbers, the
+  amount its **Drank** button had, and the new midnight as its end,
+  unless it shows the hidden form, which has no numbers, or its
+  **Drank** amount cannot be read back. It is `quiet`: posted again with
+  `setOnlyAlertOnce`, so no new sound or vibration.
 
 ## Channels
 

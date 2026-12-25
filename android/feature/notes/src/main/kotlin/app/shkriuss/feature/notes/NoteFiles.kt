@@ -16,7 +16,6 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.util.Collections
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -174,9 +173,13 @@ class FileReader(
     /**
      * The files whose stream a read found damaged while Notes runs. A
      * stream changes only when sync or a restore moves in a new one
-     * ([streamMovedIn]): until then it stays damaged.
+     * ([streamMovedIn]): until then it stays damaged. Used only while
+     * holding its own lock, as [replaced].
      */
-    private val foundDamaged: MutableSet<String> = Collections.synchronizedSet(mutableSetOf())
+    private val foundDamaged = mutableSetOf<String>()
+
+    /** How many new streams moved in for each file while Notes runs. Used only while holding the lock of [foundDamaged]. */
+    private val replaced = mutableMapOf<String, Int>()
 
     private val movedIn = MutableStateFlow(0L)
 
@@ -189,8 +192,26 @@ class FileReader(
 
     /** Sync or a restore moved in a new stream of the file [fileId]: what a read found in the one before no longer counts. */
     fun streamMovedIn(fileId: String) {
-        foundDamaged -= fileId
+        synchronized(foundDamaged) {
+            replaced[fileId] = replacedSoFar(fileId) + 1
+            foundDamaged -= fileId
+        }
         movedIn.update { it + 1 }
+    }
+
+    /** How many new streams of the file [fileId] moved in so far. A read asks before it opens the stream. */
+    private fun replacedSoFar(fileId: String): Int = synchronized(foundDamaged) { replaced[fileId] ?: 0 }
+
+    /**
+     * Keeps that a read found the stream of the file [fileId] damaged. It
+     * counts only if no new stream moved in since the read asked for
+     * [replacedBefore]: a read that is still open on the old stream says
+     * nothing of the new one.
+     */
+    private fun markDamaged(fileId: String, replacedBefore: Int) {
+        synchronized(foundDamaged) {
+            if (replacedSoFar(fileId) == replacedBefore) foundDamaged += fileId
+        }
     }
 
     /**
@@ -205,7 +226,7 @@ class FileReader(
         val store = repository.store
         when {
             !store.has(file.id) -> FileState.NOT_ON_PHONE
-            !store.isWhole(file.id, file.size) || file.id in foundDamaged -> FileState.DAMAGED
+            !store.isWhole(file.id, file.size) || synchronized(foundDamaged) { file.id in foundDamaged } -> FileState.DAMAGED
             else -> try {
                 val wrapped = repository.wrappedKeyOf(file.id) ?: return@withContext FileState.NOT_ON_PHONE
                 files.unwrap(file.id, wrapped)
@@ -222,22 +243,25 @@ class FileReader(
      * when the stream has ended without one. Throws [BlobException] or
      * [IOException] if it cannot be opened. Close it after use.
      */
-    suspend fun open(file: NoteFile): InputStream = withContext(work) {
+    suspend fun open(file: NoteFile): InputStream = openNoticing(file)
+
+    private suspend fun openNoticing(file: NoteFile): Noticing = withContext(work) {
         val wrapped = repository.wrappedKeyOf(file.id) ?: throw FileNotFoundException("The file is deleted")
         val key = files.unwrap(file.id, wrapped)
+        val replacedBefore = replacedSoFar(file.id)
         val input = openStream(repository.store.stream(file.id))
         val decrypting = try {
             key.decryptingStream(file.id, input)
         } catch (failed: Exception) {
             input.close()
-            if (failed is BlobException && failed.answer == BlobAnswer.DAMAGED_OR_CHANGED) foundDamaged += file.id
+            if (failed is BlobException && failed.answer == BlobAnswer.DAMAGED_OR_CHANGED) markDamaged(file.id, replacedBefore)
             throw failed
         }
-        Noticing(decrypting) { foundDamaged += file.id }
+        Noticing(decrypting) { markDamaged(file.id, replacedBefore) }
     }
 
     /** A decrypted stream that tells [onDamage] when a read meets a damaged segment. */
-    private class Noticing(input: InputStream, private val onDamage: () -> Unit) : FilterInputStream(input) {
+    private class Noticing(input: InputStream, val onDamage: () -> Unit) : FilterInputStream(input) {
         override fun read(): Int = noticing { super.read() }
 
         override fun read(buffer: ByteArray, offset: Int, length: Int): Int = noticing { super.read(buffer, offset, length) }
@@ -288,7 +312,7 @@ class FileReader(
 
     private suspend fun copy(file: NoteFile, target: CopyTarget, opened: Opened, progress: (Long) -> Unit): Outcome {
         val source = try {
-            open(file)
+            openNoticing(file)
         } catch (refused: BlobException) {
             return if (refused.answer == BlobAnswer.DAMAGED_OR_CHANGED && !keysetIsDamaged()) Outcome.DAMAGED else Outcome.FAILED
         } catch (_: IOException) {
@@ -308,7 +332,7 @@ class FileReader(
     }
 
     /** Writes [input], the decrypted stream of [file], into [target], and marks [opened] once the document is open. */
-    private fun writeCopy(input: InputStream, file: NoteFile, target: CopyTarget, opened: Opened, progress: (Long) -> Unit): Outcome {
+    private fun writeCopy(input: Noticing, file: NoteFile, target: CopyTarget, opened: Opened, progress: (Long) -> Unit): Outcome {
         val output = try {
             target.open()
         } catch (_: Exception) {
@@ -337,7 +361,7 @@ class FileReader(
             if (written == file.size) {
                 Outcome.SAVED
             } else {
-                foundDamaged += file.id
+                input.onDamage()
                 Outcome.DAMAGED
             }
         } catch (_: IOException) {

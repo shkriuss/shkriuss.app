@@ -604,6 +604,45 @@ class NotesRepositoryTest {
         assertEquals("Secret", stored(gone)?.body)
     }
 
+    /**
+     * Runs [cleanUp], which wipes a removed file. Then the read that looks
+     * which streams may go fails, as when the database cannot be read for
+     * a moment. The wiped text may still be in the write-ahead file, so it
+     * must be checkpointed all the same.
+     */
+    private fun assertItCheckpointsThoughTheReadAfterTheWipeFails(cleanUp: suspend (NotesRepository, Undo) -> Unit) = runBlocking {
+        val undo = checkNotNull(repository.removeFile(file(phone.note("Trip"))))
+        var checkpoints = 0
+        val wiping = NotesRepository(
+            phone.database,
+            phone.clock,
+            phone.ids,
+            phone.store,
+            checkpoint = { checkpoints++; true },
+            // Called once the wipe is stored.
+            changed = { phone.database.refuseReadsOf(AttachmentEntity.TABLE) },
+        )
+
+        assertThrows(SQLException::class.java) { runBlocking { cleanUp(wiping, undo) } }
+
+        assertEquals(1, checkpoints)
+    }
+
+    @Test
+    fun theEndOfAnUndoStillCheckpointsWhenTheReadAfterTheWipeFails() =
+        assertItCheckpointsThoughTheReadAfterTheWipeFails { wiping, undo -> wiping.wipe(undo) }
+
+    @Test
+    fun aSweepStillCheckpointsWhenTheReadAfterTheWipeFails() =
+        assertItCheckpointsThoughTheReadAfterTheWipeFails { wiping, _ -> wiping.sweep(NoUndo) }
+
+    @Test
+    fun aPageOfSyncThatWipedStillCheckpointsWhenTheReadAfterItFails() =
+        assertItCheckpointsThoughTheReadAfterTheWipeFails { wiping, _ ->
+            phone.database.refuseReadsOf(AttachmentEntity.TABLE)
+            wiping.tidyAfterSync()
+        }
+
     @Test
     fun newNoteCountsTheNewNotesThatAreNotMadeYet() = runBlocking {
         val writer = RecordWriter(phone.database, phone.database.notes(), phone.clock, phone.ids)
