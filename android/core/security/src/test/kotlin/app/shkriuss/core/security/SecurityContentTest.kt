@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import app.shkriuss.core.crypto.AppLockState
+import app.shkriuss.core.crypto.HardwareKeyKind
+import app.shkriuss.core.crypto.SecurityLevel
 import app.shkriuss.core.design.ShkTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -128,6 +130,31 @@ class SecurityContentTest {
 
         compose.onNodeWithText(text(R.string.sec_security_lock_unsure)).assertExists()
         compose.onNodeWithText(text(R.string.sec_security_lock_off)).assertDoesNotExist()
+    }
+
+    @Test
+    fun whileTheKeysCannotBeReadTheListDoesNotSayThatThereAreNone() {
+        securityScreen(SecurityState(loaded = true, recoveryKey = RecoveryKeyState.SET_UP, keyId = "0a0b0c0d", keysUnsure = true), SecurityActions())
+
+        compose.onNodeWithText(text(R.string.sec_keys_unsure)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_no_keys)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aListThatMayLackAKeySaysSoUnderTheKeysItHas() {
+        val keys = listOf(KeyRow(HardwareKeyKind.BACKGROUND, SecurityLevel.TEE))
+        securityScreen(SecurityState(loaded = true, recoveryKey = RecoveryKeyState.SET_UP, keyId = "0a0b0c0d", keys = keys, keysUnsure = true), SecurityActions())
+
+        compose.onNodeWithText(text(R.string.sec_level_tee)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_keys_unsure)).assertExists()
+    }
+
+    @Test
+    fun anAppWithNoKeysSaysSo() {
+        securityScreen(SecurityState(loaded = true), SecurityActions())
+
+        compose.onNodeWithText(text(R.string.sec_no_keys)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_keys_unsure)).assertDoesNotExist()
     }
 
     @Test

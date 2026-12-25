@@ -49,4 +49,10 @@ class KeyStatus internal constructor(
     val filesCanBeGivenUp: Boolean,
     /** The hardware keys that wrap this app's keysets, with the level of each. */
     val hardwareKeys: List<HardwareKeyStatus>,
+    /**
+     * False if [hardwareKeys] may lack a key: a keyset file or the Keystore
+     * cannot be read now, or a file is too damaged to name its key. An
+     * empty list then does not mean that the app has no keys.
+     */
+    val hardwareKeysAreCertain: Boolean,
 )

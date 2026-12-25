@@ -226,14 +226,17 @@ private fun StartOverDialog(actions: SecurityActions, onDismiss: () -> Unit) {
 private fun KeysSection(state: SecurityState) {
     ShkSectionHeader(stringResource(R.string.sec_section_keys))
     Paragraph(stringResource(R.string.sec_keys_intro))
-    if (state.keys.isEmpty()) {
-        Paragraph(stringResource(R.string.sec_no_keys))
-    } else {
+    if (state.keys.isNotEmpty()) {
         ShkCard {
             state.keys.forEach { key ->
                 ShkListItem(headline = stringResource(nameOf(key.kind)), supportingText = stringResource(levelOf(key.level)))
             }
         }
+    }
+    if (state.keysUnsure) {
+        Paragraph(stringResource(R.string.sec_keys_unsure))
+    } else if (state.keys.isEmpty()) {
+        Paragraph(stringResource(R.string.sec_no_keys))
     }
     if (state.softwareOnly) Paragraph(stringResource(R.string.sec_software_notice))
 }

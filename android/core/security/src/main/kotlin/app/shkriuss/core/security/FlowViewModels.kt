@@ -38,7 +38,14 @@ class CreateViewModel internal constructor(
     init {
         work {
             val status = crypto.status()
-            show(if (status.hasDerivedKeys && !startOver) FlowFailed(SecurityProblem.ALREADY_SET_UP) else CreateIntro)
+            show(
+                when {
+                    status.hasDerivedKeys && !startOver -> FlowFailed(SecurityProblem.ALREADY_SET_UP)
+                    // The new key could not be stored, and the user would read that only after writing down 24 words.
+                    status.filesCanBeGivenUp -> FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED)
+                    else -> CreateIntro
+                },
+            )
         }
     }
 
@@ -125,6 +132,11 @@ class EnterViewModel internal constructor(
     /** The entered recovery key, while the screen offers to start over with it. */
     @Volatile
     private var entered: RecoveryKey? = null
+
+    init {
+        // Starting over would stop on the damaged file only after the user typed 24 words.
+        if (startOver) work { if (crypto.status().filesCanBeGivenUp) show(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED)) }
+    }
 
     override fun flowScreen(step: FlowStep): EnterScreen = step
 
@@ -364,6 +376,7 @@ class SecurityViewModel internal constructor(
         },
         hasScreenLock = status.hasScreenLock,
         keys = status.hardwareKeys.map { KeyRow(it.kind, it.level) },
+        keysUnsure = !status.hardwareKeysAreCertain,
         needsRepair = status.needsRepair,
         filesCanBeGivenUp = status.filesCanBeGivenUp,
         appLock = status.appLock,

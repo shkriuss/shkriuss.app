@@ -206,6 +206,7 @@ private fun Sample(sample: SecuritySample, onBack: () -> Unit, modifier: Modifie
                 kept = null,
                 needsRepair = true,
                 keys = listOf(KeyRow(HardwareKeyKind.BACKGROUND, SecurityLevel.TEE)),
+                keysUnsure = true,
                 appLockUnsure = true,
             ),
             false,

@@ -99,19 +99,26 @@ abstract class FlowViewModel<S : Any> internal constructor(
                 return
             }
         }
-        val step = crypto.setup.beginKeepRecoveryKey(key)
-        if (step == null) {
-            keeping = null
-            val status = crypto.status()
-            val kept = when {
-                status.keepsRecoveryKey -> Kept.KEPT
-                !status.hasScreenLock -> Kept.NO_SCREEN_LOCK
-                else -> Kept.NOT_KEPT
-            }
-            show(flowScreen(FlowDone(kept, appLockWentOff)))
-            return
+        // The app has its keys from these words by now. A failure here is one of keeping them, and the screen says only that.
+        val next = try {
+            val step = crypto.setup.beginKeepRecoveryKey(key)
+            if (step == null) FlowDone(keptWithNothingToDo(), appLockWentOff) else FlowKeeping(prompt = PromptRequest(++requests, step))
+        } catch (_: BlobException) {
+            FlowKeeping(note = KeepNote.FAILED)
+        } catch (_: CannotMakeHardwareKeyException) {
+            FlowKeeping(note = KeepNote.FAILED)
         }
-        show(flowScreen(FlowKeeping(prompt = PromptRequest(++requests, step))))
+        if (next is FlowDone) keeping = null
+        show(flowScreen(next))
+    }
+
+    /** Why there was nothing to do: the phone has no screen lock, or this app keeps the key already. */
+    private fun keptWithNothingToDo(): Kept = when {
+        !crypto.hasScreenLock() -> Kept.NO_SCREEN_LOCK
+        // The screen lock was set up a moment too late.
+        crypto.setup.keepsNoRecoveryKey() -> Kept.NOT_KEPT
+        // Also a kept copy that cannot be read just now: it is still kept.
+        else -> Kept.KEPT
     }
 
     /** The user asks for the system prompt again, after closing it. */

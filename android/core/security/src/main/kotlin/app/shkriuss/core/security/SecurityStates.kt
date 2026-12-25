@@ -197,6 +197,8 @@ data class SecurityState(
     val kept: Kept? = Kept.NOT_KEPT,
     val hasScreenLock: Boolean = true,
     val keys: List<KeyRow> = emptyList(),
+    /** True if [keys] may lack a key that the app cannot read now. An empty list then does not mean that there is none. */
+    val keysUnsure: Boolean = false,
     val needsRepair: Boolean = false,
     val filesCanBeGivenUp: Boolean = false,
     /** Whether the app lock is on, off, or was reset because the screen lock was removed. */

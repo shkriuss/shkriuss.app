@@ -37,6 +37,7 @@
     <string name="sec_section_keys">Keys on this phone</string>
     <string name="sec_keys_intro">The keys that protect this app\'s data on this phone, and where each one lives. No key can be copied out of the phone.</string>
     <string name="sec_no_keys">No keys yet. They are made when you set up a recovery key or add a file.</string>
+    <string name="sec_keys_unsure">The app cannot read all of its keys now.</string>
     <string name="sec_software_notice">Some keys are not protected by hardware. This phone has no secure hardware for keys, or Android does not use it. Emulators are such phones.</string>
     <string name="sec_key_background">Key for records and sync</string>
     <string name="sec_key_unlocked">Key for backups and files</string>
@@ -80,7 +81,7 @@
     <string name="sec_keep_button">Keep it on this phone</string>
     <string name="sec_keep_skip">Not now</string>
     <string name="sec_keep_cancelled">The recovery key is not kept on this phone yet. Everything else works.</string>
-    <string name="sec_keep_failed">The system prompt did not succeed. Try again, or keep only the paper copy.</string>
+    <string name="sec_keep_failed">The recovery key is set up, but this phone could not keep it. Try again, or keep only the paper copy.</string>
     <string name="sec_prompt_keep">Keep the recovery key on this phone</string>
     <string name="sec_done_title">The recovery key is set up</string>
     <string name="sec_done_kept">This phone keeps it. Your paper copy is the backup.</string>

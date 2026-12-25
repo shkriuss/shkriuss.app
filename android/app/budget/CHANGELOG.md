@@ -53,7 +53,15 @@ month against the limits you plan. Its specification is
 - While Budget cannot read for a moment whether this phone keeps the
   recovery key, the security screen now says so, with **Try again**, and
   **Show the words** asks to try again too. Before, both said that this
-  phone does not keep it, and sent you to enter the 24 words.
+  phone does not keep it, and sent you to enter the 24 words. The list
+  of keys then no longer says "No keys yet." either.
+- If your recovery key is set up, but this phone cannot keep it just
+  then, Budget now says exactly that and lets you try again. Before, it
+  said that the keys could not be stored, though the words you had
+  written down were valid.
+- If a damaged key file must be given up before a recovery key can be
+  set up or a stopped setup started over, Budget now says so at once.
+  Before, it said so only after you had written down or typed 24 words.
 - If Android cannot read one of Budget's key files just as a backup
   starts to be written, Budget now says "No backup was made". Before, it
   closed.

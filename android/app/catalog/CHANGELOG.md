@@ -5,6 +5,10 @@ development.
 
 ## Unreleased
 
+- **Recovery key screens** show the security screen of an app that
+  cannot tell whether its phone keeps the recovery key, whether its app
+  lock is on, and which keys it has, and the screen that shows the words
+  again while the keys cannot be read.
 - **Empty, loading and error states** shows an error state with two
   buttons, as an app whose file is damaged has.
 - **Progress bars** shows the progress circle, a turning circle for

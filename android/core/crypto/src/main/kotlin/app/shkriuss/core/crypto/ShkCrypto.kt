@@ -54,8 +54,8 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
     fun status(): KeyStatus = vault.locked {
         // One read decides. A second read that failed would make the app look as if it had no keys.
         val hasDerivedKeys = vault.blobIfReadable(KeysetName.RECORD) != null
-        val named = KeysetName.entries.mapNotNull { vault.namedKeyOrNull(it) }.distinct()
         val lock = appLock.read()
+        val keys = hardwareKeys()
         KeyStatus(
             hasDerivedKeys = hasDerivedKeys,
             keyId = (vault.look(KeysetName.RECORD) as? Stored.Open)?.let { KeysetCodec.primaryId(it.keyset) },
@@ -68,15 +68,36 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
             setupIsUnfinished = setup.isUnfinished(),
             needsRepair = setup.needsRepair(),
             filesCanBeGivenUp = setup.damagedFileKeysToGiveUp().isNotEmpty(),
-            hardwareKeys = named.sortedWith(compareBy({ it.kind }, { it.number })).mapNotNull { key ->
-                try {
-                    HardwareKeyStatus(key.kind, vault.hardware.securityLevel(key))
-                } catch (_: HardwareKeyFailure) {
-                    null
-                }
-            },
+            hardwareKeys = keys.found,
+            hardwareKeysAreCertain = keys.areCertain,
         )
     }
+
+    /** The hardware keys that the keyset files name. One that is gone for good is left out, and that is certain. */
+    private fun hardwareKeys(): HardwareKeysNow {
+        var areCertain = true
+        val named = KeysetName.entries.mapNotNull { name ->
+            try {
+                vault.blobIfReadable(name)?.let { WrappedKeyset.keyOf(it, name) }
+            } catch (_: BlobException) {
+                areCertain = false
+                null
+            }
+        }
+        val found = named.distinct().sortedWith(compareBy({ it.kind }, { it.number })).mapNotNull { key ->
+            try {
+                HardwareKeyStatus(key.kind, vault.hardware.securityLevel(key))
+            } catch (_: HardwareKeyGone) {
+                null
+            } catch (_: HardwareKeyFailure) {
+                areCertain = false
+                null
+            }
+        }
+        return HardwareKeysNow(found, areCertain)
+    }
+
+    private class HardwareKeysNow(val found: List<HardwareKeyStatus>, val areCertain: Boolean)
 
     companion object {
         /** The folder of the keyset files, inside the app's no-backup files folder. */
