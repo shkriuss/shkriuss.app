@@ -14,6 +14,7 @@ import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.forgetDatabase
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.file.Files
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -322,6 +323,46 @@ class DatabaseFileTest {
         assertFalse(file().isDamaged.value)
     }
 
+    /** The app would start empty beside a folder that the move left behind, and later delete its files. */
+    @Test
+    fun startEmptyLeavesNoFolderBehindThatCannotBeReadNow() {
+        clock.nowMillis = PRESSED
+        RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+        runBlocking { found().startEmpty() }
+        cannotBeRead(streams)
+
+        assertFalse(file().isDamaged.value)
+
+        assertFalse("left behind", Files.isSymbolicLink(streams.toPath()))
+        assertTrue("moved aside", Files.isSymbolicLink(File(aside, "$PRESSED/$STREAMS").toPath()))
+    }
+
+    /** The phone's clock was set back: the folder of the earlier file is in the way of the last step. */
+    @Test
+    fun startEmptyAtTheTimeOfAnEarlierFileKeepsBothAndTheAppStarts() {
+        clock.nowMillis = PRESSED
+        repeat(2) {
+            opened(file()).let(::addTo)
+            closeAll()
+            RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+            runBlocking { found().startEmpty() }
+            assertFalse(file().isDamaged.value)
+        }
+
+        assertEquals(listOf(PRESSED + 1, PRESSED), runBlocking { file().setAside() }.map { it.atMillis })
+    }
+
+    /** It may have stopped before its last step, with the old database in the folder and no mark of it left. */
+    @Test
+    fun noNewDatabaseStartsWhileItIsNotKnownWhetherAStartEmptyEnded() {
+        forgetDatabase(context, NAME)
+        cannotBeRead(aside)
+        assertTrue(file().isDamaged.value)
+
+        assertTrue(aside.delete())
+        assertFalse("now it is certain", file().isDamaged.value)
+    }
+
     /** A file that is fine again is not put aside by a **Start empty** that did not begin. */
     @Test
     fun tryAgainCallsOffAStartEmptyThatDidNotBegin() {
@@ -592,6 +633,19 @@ class DatabaseFileTest {
         assertEquals(0, notesOf(opened(file)))
     }
 
+    /** Taken for an empty one, it would make the app start empty, and delete the files later, as files that no record needs. */
+    @Test
+    fun aFolderOfItsRecordsThatCannotBeReadNowMayHoldFiles() {
+        forgetDatabase(context, NAME)
+        cannotBeRead(streams)
+        val file = file()
+        assertEquals(Remains.FILES, file.remains)
+        assertTrue(file.isDamaged.value)
+
+        assertTrue(streams.delete())
+        assertNull("now it is certain", file().remains)
+    }
+
     /**
      * Found damaged, and gone since, with no file of its records left and no
      * note that there was a database, as when the storage had no room for
@@ -672,6 +726,7 @@ class DatabaseFileTest {
         val file = file()
 
         assertTrue(mayHaveSetAside(file))
+        assertFalse("the database is there, and opens", file.isDamaged.value)
 
         assertTrue(aside.delete())
         assertFalse("now it is certain", mayHaveSetAside(file))
@@ -685,6 +740,12 @@ class DatabaseFileTest {
     private fun aStream() {
         streams.mkdirs()
         File(streams, "a file").writeBytes(ByteArray(1000))
+    }
+
+    /** In the place of [folder], a link to itself: a look at it fails, and never says that it is not there, as when a read of the storage fails. */
+    private fun cannotBeRead(folder: File) {
+        checkNotNull(folder.parentFile).mkdirs()
+        Files.createSymbolicLink(folder.toPath(), folder.toPath())
     }
 
     /** The damaged file, after a read that found the damage. */

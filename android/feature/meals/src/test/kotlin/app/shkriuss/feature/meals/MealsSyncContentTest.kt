@@ -16,6 +16,7 @@ import app.shkriuss.core.sync.StreamFinish
 import app.shkriuss.core.sync.SyncClient
 import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.sync.SyncKeys
+import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.PhotoEntity
@@ -25,6 +26,7 @@ import java.io.File
 import java.io.InputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
+import java.nio.file.Files
 import java.security.MessageDigest
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
@@ -281,6 +283,72 @@ class MealsSyncContentTest {
         val ofThePhoto = { records: List<String> -> records.filter { photo.record.id in it } }
         assertEquals("the removal wins on the tablet", ofThePhoto(phone.records()), ofThePhoto(tablet.records()))
         assertTrue(MealRules.isWiped(checkNotNull(tablet.photo(photo.record.id))))
+    }
+
+    /**
+     * Removes [photo] of the meal [id] on [phone], and later the whole meal
+     * on [tablet], which has not heard of that and where Undo brings it
+     * back: so the tablet's version of the photo is the later. Returns the
+     * removal that the phone sends.
+     */
+    private suspend fun removedOnThePhoneAndKeptOnTheTablet(phone: SyncPhone, tablet: SyncPhone, id: String, photo: PhotoEntity): ByteArray {
+        phone.sendStreams(photo.record.id)
+        tablet.take(phone.batch())
+        assertEquals(StreamFinish.STORED, tablet.fetchStream(photo.record.id, phone))
+        phone.meals.clock.advanceBy(60_000)
+        assertEquals(Saved.WRITTEN, phone.repository.saveMeal(id, MealChanges(removedPhotoIds = setOf(photo.record.id))))
+        tablet.meals.clock.advanceBy(120_000)
+        assertTrue(tablet.repository.undo(checkNotNull(tablet.repository.deleteMeal(id))))
+        return phone.batch()
+    }
+
+    /** A look at the storage can fail once. The removal would remove the bytes of a photo that is there. */
+    @Test
+    fun aPhotoWhoseStreamCannotBeLookedAtNowDoesNotGiveWayToAnOlderRemoval() = runBlocking<Unit> {
+        val phone = syncingPhone()
+        val tablet = syncingPhone()
+        val (id, photo) = mealWithPhoto(phone)
+        val removal = removedOnThePhoneAndKeptOnTheTablet(phone, tablet, id, photo)
+
+        // Every look into the folder fails, and none says that the stream is not there.
+        val folder = tablet.meals.store.folder
+        val away = File(temporary.newFolder(), folder.name)
+        assertTrue(folder.renameTo(away))
+        Files.createSymbolicLink(folder.toPath(), folder.toPath())
+        tablet.take(removal)
+        assertTrue(folder.delete() && away.renameTo(folder))
+
+        assertEquals("the tablet keeps the photo", listOf(photo.record.id), tablet.meals.photosOf(id).map { it.record.id })
+        assertEquals(PhotoState.READY, tablet.meals.stateOf(photo))
+    }
+
+    /** A restore writes the records first, and then moves the streams in. */
+    @Test
+    fun aPhotoWhoseStreamARestoreMovesInNowDoesNotGiveWayToAnOlderRemoval() = runBlocking<Unit> {
+        pickerDocumentsIn(temporary.newFolder())
+        val backup = TestDocuments.uri("meals.shkbackup")
+        val phone = syncingPhone()
+        val tablet = syncingPhone()
+        val (id, photo) = mealWithPhoto(phone)
+        val removal = removedOnThePhoneAndKeptOnTheTablet(phone, tablet, id, photo)
+        assertEquals(BackupStep.Written(meals = 1, photos = 1, leftOut = 0), tablet.meals.services.backups.write(backup) {})
+
+        // A new phone restores the tablet's backup. The removal comes once the records are written, before the streams move.
+        val restored = syncingPhone()
+        val backups = restored.meals.services.backups
+        val question = backups.look(backup) {} as BackupStep.Question
+        restored.repository.streams.lock()
+        val restore = async(Dispatchers.Default) { backups.restore(backup, question) {} }
+        eventually { restored.meals.photos().isNotEmpty() }
+        val sync = async(Dispatchers.Default) { restored.take(removal) }
+        eventually { sync.isCompleted || restored.meals.photosOf(id).isEmpty() }
+        restored.repository.streams.unlock()
+        assertEquals(BackupStep.Restored, restore.await())
+        sync.await()
+
+        assertEquals("the new phone keeps the photo", listOf(photo.record.id), restored.meals.photosOf(id).map { it.record.id })
+        assertEquals(PhotoState.READY, restored.meals.stateOf(photo))
+        assertEquals("the restore has ended", emptySet<String>(), restored.meals.store.movingIn)
     }
 
     @Test

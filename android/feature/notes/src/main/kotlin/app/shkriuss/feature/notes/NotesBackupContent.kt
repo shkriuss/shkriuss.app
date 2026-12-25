@@ -124,8 +124,13 @@ class NotesBackupContent(
 
     override suspend fun restore(from: CheckedBackup) {
         val checks = NotesBackupChecks(from.dataVersion)
-        val moveIn = database.withWriteTransaction { takeRecords(from, checks) }
-        val notMovedIn = moveStreamsIn(from, moveIn)
+        val notMovedIn = try {
+            // The streams that will move in are named inside the transaction: whoever sees the records sees that too.
+            val moveIn = database.withWriteTransaction { takeRecords(from, checks).also { store.movingIn = it.keys } }
+            moveStreamsIn(from, moveIn)
+        } finally {
+            store.movingIn = emptySet()
+        }
         afterRestore()
         // A file that the sweep deleted with its note needs no stream, and a second restore would bring none.
         if (notMovedIn.any { needsItsStream(it) }) throw FilesNotMovedInException()

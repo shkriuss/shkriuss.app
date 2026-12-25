@@ -508,7 +508,7 @@ its folder `shk-damaged/`:
 | `shk-had-<database name>`, for example `shk-had-water.db` | An empty file that notes that the app had a database. The end of each transaction makes it, and each start with a database, unless it is there. |
 | `damaged` | The mark: an empty file, while the database file counts as damaged. A start without a database file deletes it. |
 | `<time>.wanted/` | **Start empty** was tapped at this time, in milliseconds since 1970. The next start moves the files into it. |
-| `<time>/` | The files that were put aside: the database file, its `-wal`, `-shm` and `-journal` files, and the folders that the app named. |
+| `<time>/` | The files that were put aside: the database file, its `-wal`, `-shm` and `-journal` files, and the folders that the app named. If an older folder has that time, as after the clock was set back, the next free number is the name. |
 
 - The move is a few renames on one file system. If the app stops in the
   middle of it, the next start goes on. When all is moved, both marks
@@ -524,7 +524,11 @@ its folder `shk-damaged/`:
   if that folder still holds a file, or the `-wal` file holds something,
   or `shk-had-<database name>` is there, the app had a database. So the
   file then counts as damaged from the start of the app, and nothing
-  opens it. `damaged` is not written: each start looks again.
+  opens it. `damaged` is not written: each start looks again. A folder
+  that cannot be listed now may hold a file, so it counts as one that
+  does. While `shk-damaged/` cannot be listed, it is not known whether a
+  **Start empty** has ended, so a file that is empty or gone then counts
+  as damaged too.
 - `remains` says what is left then, and the question has its own words
   for each. `FILES`: a file in the folder, and perhaps the `-wal` file
   too. `CHANGES`: only the `-wal` file. It holds the latest changes, and

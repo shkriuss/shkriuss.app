@@ -28,6 +28,14 @@ class NoteFileStore(
     /** Counts the streams written, moved in and removed while Notes runs: what was worked out from the folder is out of date once it moves. */
     val changeCount: Long get() = changes.get()
 
+    /**
+     * The `id` of each file whose stream a restore moves in now: its
+     * record is there, and its stream comes next. While it does not, sync
+     * must not take the file for one that is not on this phone.
+     */
+    @Volatile
+    var movingIn: Set<String> = emptySet()
+
     /** The stream of the file [id]. It may not exist. */
     fun stream(id: String): File = File(folder, id)
 

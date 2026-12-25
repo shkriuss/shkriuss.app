@@ -87,6 +87,8 @@ class WaterSyncContent(
     /** Water stores no streams. */
     override fun hasStream(fileId: String, length: Long): Boolean = false
 
+    override fun mayHaveStream(fileId: String, length: Long): Boolean = false
+
     /** Never called: [hasStream] finds none. */
     override fun openStream(fileId: String): InputStream = throw IllegalStateException("Water stores no streams")
 
