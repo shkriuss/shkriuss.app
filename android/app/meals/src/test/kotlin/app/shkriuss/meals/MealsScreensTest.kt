@@ -23,6 +23,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performSemanticsAction
@@ -226,13 +227,38 @@ class MealsScreensTest {
         start()
         compose.tap(R.string.meals_add_meal)
         compose.waitForText(words(R.string.meals_new_meal))
-        testApp.test.clock.nowMillis = THE_TIME.plusDays(1).toInstant(ZoneOffset.UTC).toEpochMilli()
+        theNextDayComes()
 
         compose.tap(rowMatcher("${words(R.string.meals_date)}, "))
-        compose.tap(hasText("Thursday, December 17, 2026", substring = true) and isEnabled())
-        compose.tap(DesignR.string.shk_ok)
 
-        compose.waitFor(readsAs("${words(R.string.meals_date)}, Thu, Dec 17, 2026"))
+        pickTheNextDay()
+    }
+
+    /** The user leaves Meals with the date picker open, and comes back on the next day. */
+    @Test
+    fun aDatePickerThatIsOpenWhenTheDayChangesOffersTheNewDay() {
+        start()
+        openTheDatePicker()
+        scenario.moveToState(Lifecycle.State.CREATED)
+        theNextDayComes()
+
+        scenario.moveToState(Lifecycle.State.RESUMED)
+
+        pickTheNextDay()
+    }
+
+    /** Android stops Meals while its date picker is open, and brings it back on the next day with its saved state alone. */
+    @Test
+    fun aDatePickerThatComesBackAfterAStopOffersTheNewDay() {
+        val state = Bundle()
+        Robolectric.buildActivity(MealsActivity::class.java).setup().use { first ->
+            openTheDatePicker()
+            compose.waitForTheWork()
+            first.saveInstanceState(state)
+        }
+        theNextDayComes()
+
+        Robolectric.buildActivity(MealsActivity::class.java).setup(state).use { pickTheNextDay() }
     }
 
     // History and a day.
@@ -550,6 +576,28 @@ class MealsScreensTest {
         compose.tap(destination(words(R.string.meals_settings)))
         compose.waitForSettings()
     }
+
+    /** Opens the date picker of a new meal. It does not take the next day yet. */
+    private fun openTheDatePicker() {
+        compose.tap(R.string.meals_add_meal)
+        compose.tap(rowMatcher("${words(R.string.meals_date)}, "))
+        compose.waitFor(nextDay and isNotEnabled())
+    }
+
+    /** The clock passes midnight: it is Thursday 17 December 2026. */
+    private fun theNextDayComes() {
+        testApp.test.clock.nowMillis = THE_TIME.plusDays(1).toInstant(ZoneOffset.UTC).toEpochMilli()
+    }
+
+    /** Picks the next day in the open date picker, and waits until the form shows it. */
+    private fun pickTheNextDay() {
+        compose.tap(nextDay and isEnabled())
+        compose.tap(DesignR.string.shk_ok)
+        compose.waitFor(readsAs("${words(R.string.meals_date)}, Thu, Dec 17, 2026"))
+    }
+
+    /** The day after [THE_TIME] in the date picker. */
+    private val nextDay = hasText("Thursday, December 17, 2026", substring = true)
 
     /** Swipes the form's sheet down, as its drag handle's "Dismiss" does for TalkBack. */
     private fun swipeTheSheetDown() {

@@ -329,6 +329,23 @@ class PhotoFilesTest {
         assertTrue(reader.imageOf(photo.id, photo.size, 100) is PhotoImage.Shown)
     }
 
+    /** "Not on this phone" sends the user to a backup, and offers Remove. A look at the storage that fails is no reason for it. */
+    @Test
+    fun aStorageThatFailsEachLookDoesNotSayThatAPhotoIsNotOnThisPhone() = runBlocking {
+        val (photo, _) = saved()
+        val streams = phone.store.folder
+        val aside = File(folder, "aside")
+        assertTrue(streams.renameTo(aside))
+        // A file where the folder was: each look into it and each read of it fails.
+        assertTrue(streams.createNewFile())
+
+        assertEquals(PhotoState.READY, state(photo))
+        assertEquals(PhotoImage.NotNow, reader.imageOf(photo.id, photo.size, 100))
+
+        assertTrue(streams.delete() && aside.renameTo(streams))
+        assertTrue(reader.imageOf(photo.id, photo.size, 100) is PhotoImage.Shown)
+    }
+
     @Test
     fun aPhotoThatCannotBeOpenedSaysWhyWhenItIsToBeShown() = runBlocking {
         val (missing, _) = saved()

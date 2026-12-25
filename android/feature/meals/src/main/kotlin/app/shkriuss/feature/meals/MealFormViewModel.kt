@@ -131,6 +131,8 @@ data class MealFormScreen(
     val askDiscard: Boolean = false,
     /** True if the database could not be read: "Could not open your meals." The form keeps what was typed. */
     val failed: Boolean = false,
+    /** Today, the last day the date picker offers, also when the day changes while it is open. */
+    val today: LocalDate = MealDays.FIRST,
     /** Counts the forms opened. The screen starts each form afresh by it. */
     val opening: Int = 0,
 ) {
@@ -292,8 +294,9 @@ class MealFormViewModel(
     val state: StateFlow<MealFormScreen> = combine(
         combine(form, shownPhotos, states, mealUnread) { open, photos, read, unread -> Reads(open, photos, read, unread) },
         flags,
+        today.reading,
         opened,
-    ) { (open, photos, read, unread), flag, opening ->
+    ) { (open, photos, read, unread), flag, clock, opening ->
         val shown = photos.orEmpty().map { it.copy(state = read?.get(it.id)) }
         val used = shown.size + if (flag.making) 1 else 0
         MealFormScreen(
@@ -306,6 +309,7 @@ class MealFormViewModel(
             copying = flag.copying,
             askDiscard = flag.askDiscard,
             failed = photos == null || read == null || unread,
+            today = clock.today,
             opening = opening,
         )
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, MealFormScreen())
@@ -405,10 +409,12 @@ class MealFormViewModel(
         open.copy(note = note, noteProblem = open.noteProblem?.let { MealText.noteProblem(note) })
     }
 
-    /** The last day the date picker offers: today, by the clock at the press on **Date**. */
-    fun lastDay(): LocalDate = today.check().today
+    /** The user pressed **Date**: the clock is read again, so the date picker does not end at a day read up to a minute before. */
+    fun onDatePress() {
+        today.check()
+    }
 
-    /** The user picked [day] in `ShkDatePicker`, from 1 Jan 1970 to [lastDay]. */
+    /** The user picked [day] in `ShkDatePicker`, from 1 Jan 1970 to today. */
     fun onDayChange(day: LocalDate) = change { open ->
         val held = day.coerceIn(MealDays.FIRST, MealDays.LAST)
         open.copy(day = held, timeLater = open.timeLater && isRefused(open, DayTime(held, open.minuteOfDay)))

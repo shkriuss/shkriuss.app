@@ -506,13 +506,14 @@ class ViewModelsTest {
 
     /** The clock of the screens reads the phone's only once a minute. */
     @Test
-    fun theLastDayOfTheDatePickerIsTodayByTheClockOfThatMoment() {
+    fun aPressOnDateReadsTheClockSoTheDatePickerEndsAtTheDayItIs() {
         val model = openNew()
-        assertEquals(DEC_16, model.lastDay())
-
+        assertEquals(DEC_16, model.state.value.today)
         phone.clock.setTo(LocalDateTime.of(2026, 12, 17, 0, 0))
 
-        assertEquals(DEC_16.plusDays(1), model.lastDay())
+        model.onDatePress()
+
+        model.state.await { it.today == DEC_16.plusDays(1) }
     }
 
     @Test

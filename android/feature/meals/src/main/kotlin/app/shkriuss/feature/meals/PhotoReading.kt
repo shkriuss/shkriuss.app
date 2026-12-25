@@ -11,6 +11,7 @@ import app.shkriuss.core.crypto.BlobAnswer
 import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.FileCrypto
 import app.shkriuss.core.crypto.FileKey
+import app.shkriuss.core.sync.mayBeStored
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
@@ -176,15 +177,20 @@ class PhotoReader(
 
     /**
      * The state of the photo [id] of [size] bytes, from its stream on the
-     * phone and from what `FileCrypto` answers for its key. A read of the
-     * database that fails throws its `SQLException`. Once a read, an image
-     * or a copy, met damage, the photo is damaged from then on.
+     * phone and from what `FileCrypto` answers for its key. A look at the
+     * storage that fails says nothing against the photo: the read of it
+     * fails too, and says so. A read of the database that fails throws its
+     * `SQLException`. Once a read, an image or a copy, met damage, the
+     * photo is damaged from then on.
      */
     suspend fun stateOf(id: String, size: Long): PhotoState = withContext(work) {
         val store = repository.store
+        // Before the look at its length: a stream that moves in between the two is whole, not damaged.
+        val isHere = store.has(id)
+        val mayBeWhole = mayBeStored(store.stream(id), StreamLength.of(size))
         when {
-            !store.has(id) -> PhotoState.NOT_ON_PHONE
-            !store.isWhole(id, size) || id in damaged -> PhotoState.DAMAGED
+            !mayBeWhole && !isHere -> PhotoState.NOT_ON_PHONE
+            !mayBeWhole || id in damaged -> PhotoState.DAMAGED
             else -> try {
                 if (keyOf(id) == null) PhotoState.NOT_ON_PHONE else PhotoState.READY
             } catch (refused: BlobException) {
