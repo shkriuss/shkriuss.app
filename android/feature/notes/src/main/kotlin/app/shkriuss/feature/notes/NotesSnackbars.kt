@@ -62,14 +62,16 @@ val NotesMessage.offeredUndo: Undo?
     }
 
 /**
- * The turns that the making and the press of an **Undo** take, so that a
- * write that gives a record a new change number, such as the move of the
- * file keys, never comes between them for a record of that Undo.
+ * The turns that the making of an **Undo** and the write of its press
+ * take, so that a write that gives a record a new change number, such as
+ * the move of the file keys, never comes between them for a record of that
+ * Undo.
  */
 interface UndoTurns {
     /**
      * Runs [action] in a turn of its own, with the `id`s of the records of
-     * the Undo that is open now. No Undo is made or pressed while it runs.
+     * the Undo that is open now. While it runs, no Undo is made, and no
+     * press of one is written.
      */
     suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T
 }
@@ -92,11 +94,11 @@ interface UndoTurns {
  * and shows when that Undo is over ([tell]). So a file that fails never
  * ends an Undo.
  *
- * The write that makes an Undo and its snackbar take one turn ([offer]),
- * and so does a press of Undo and its write. The move of the file keys
- * seals each record in a turn of its own and leaves alone the records of
- * the open Undo ([inTurn]), so it never gives such a record a
- * new change number, which would stop the Undo
+ * The write that makes an Undo and its snackbar take one turn ([offer]).
+ * A press of Undo takes its snackbar at once, and its write takes a turn.
+ * The move of the file keys seals each record in a turn of its own and
+ * leaves alone the records of the open Undo ([inTurn]), so it never gives
+ * such a record a new change number, which would stop the Undo
  * (spec, "Before the recovery key: the file key move", point 3). An Undo
  * that ended counts as open until its wipe is done, because the wipe
  * leaves alone a record whose change number moved.
@@ -124,10 +126,10 @@ class NotesSnackbars(
     private var waiting: NotesMessage? = null
 
     /**
-     * True while the write of a pressed Undo runs, under [swapLock]: its
-     * snackbar is gone then, and its Undo is not over.
+     * How many pressed Undos are not written yet, under [swapLock]: their
+     * snackbars are gone then, and they are not over.
      */
-    private var undoing = false
+    private var undoing = 0
 
     /** The Undos that ended and whose wipe is not done yet. */
     private val ending = mutableListOf<Undo>()
@@ -225,7 +227,7 @@ class NotesSnackbars(
     fun tell(message: NotesMessage) {
         synchronized(swapLock) {
             val before = shown.value
-            if (before?.offeredUndo != null || undoing) {
+            if (before?.offeredUndo != null || undoing > 0) {
                 waiting = message
             } else {
                 waiting = null
@@ -263,8 +265,11 @@ class NotesSnackbars(
      * **Undo** in the snackbar [pressed], by default the one that shows
      * now. It counts once: a second press finds no snackbar. It counts for
      * nothing if another snackbar took the place of [pressed] before the
-     * press arrived. The records come back, then those of the action that
-     * changed meanwhile and are still deleted are wiped.
+     * press arrived. The press takes its snackbar at once; its write then
+     * waits for its turn, and counts also if Notes leaves the screen or
+     * another snackbar shows meanwhile. The records come back, then those
+     * of the action that changed meanwhile and are still deleted are
+     * wiped.
      *
      * If the database refuses the write, nothing came back and nothing is
      * wiped: the Undo stays open in a snackbar that says so and keeps
@@ -274,22 +279,25 @@ class NotesSnackbars(
      * would show after the leave: the Undo ends at once instead, as at
      * every leave, and the snackbar says only that nothing changed.
      *
-     * While the write runs, a message about an add waits ([tell]). It
-     * shows once the write is over, unless a snackbar shows then.
+     * Until the write is over, a message about an add waits ([tell]). It
+     * shows then, unless a snackbar shows.
      */
     fun undo(pressed: NotesMessage? = null) {
         val message = pressed ?: shown.value ?: return
         val undo = message.offeredUndo ?: return
+        // The press takes its snackbar at once, before its write waits for a turn, so no leave and no other snackbar can
+        // end its Undo first. Its records count as ending before they stop counting as open, so the sweep and the move of
+        // the file keys never find them as neither.
+        startEnding(undo)
+        // The snackbar goes and the leaves are read as one step, so a leave is before the press or after it.
+        val leavesBefore = synchronized(leaveLock) { if (press(message)) leaves else null }
+        if (leavesBefore == null) {
+            // Another snackbar took its place before the press arrived: that ended the Undo, and the press counts for nothing.
+            stopEnding(undo)
+            return
+        }
         scope.launch(work) {
             val ended = turns.withLock {
-                startEnding(undo)
-                // Another snackbar may have taken its place meanwhile: then that ended the Undo, and the press counts for nothing.
-                // The snackbar goes and the leaves are read as one step, so a leave is before the press or after it.
-                val leavesBefore = synchronized(leaveLock) { if (press(message)) leaves else null }
-                if (leavesBefore == null) {
-                    stopEnding(undo)
-                    return@withLock false
-                }
                 try {
                     repository.undo(undo)
                     true
@@ -319,20 +327,20 @@ class NotesSnackbars(
      * then until [pressWritten], no message about an add shows.
      */
     private fun press(message: NotesMessage): Boolean = synchronized(swapLock) {
-        swap(message, null).also { undoing = it }
+        swap(message, null).also { if (it) undoing++ }
     }
 
     /** The write of the pressed Undo is over, refused or not: a message that waited shows, unless a snackbar shows now. */
     private fun pressWritten() {
-        synchronized(swapLock) { undoing = false }
+        synchronized(swapLock) { undoing-- }
         showWaiting()
     }
 
-    /** Shows the message that waited ([tell]), once no snackbar shows and no pressed Undo is being written. */
+    /** Shows the message that waited ([tell]), once no snackbar shows and every pressed Undo is written. */
     private fun showWaiting() {
         synchronized(swapLock) {
             val message = waiting ?: return
-            if (shown.value == null && !undoing) {
+            if (shown.value == null && undoing == 0) {
                 waiting = null
                 swap(null, message)
             }

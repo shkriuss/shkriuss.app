@@ -300,6 +300,10 @@ again with search. Its specification is
 - It does the same when it cannot read its database just after it
   cleared a note or a file. Before, the cleared content could stay in
   that file until Notes cleared the next one, or started again.
+- **Undo** now counts from the moment you tap it. Before, a tap was
+  lost if Notes was still busy with something else, such as deleting
+  another note, and you left Notes or the next message showed: the note
+  or the file stayed deleted.
 
 ## 1.0.0 (2026-11-26)
 
