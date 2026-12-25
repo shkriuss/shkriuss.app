@@ -22,6 +22,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
+import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.feature.notes.FileState
 import app.shkriuss.feature.notes.NoteRules
