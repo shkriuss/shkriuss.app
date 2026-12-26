@@ -589,6 +589,8 @@ Other:
     under the amount field, such as "GEL has 2 decimal places."
 18. If you change the phone's language or number format while a form
     holds an amount, Budget may not take that amount. Type it again.
+19. If you paste a text in which another app cut an emoji in half, the
+    character beside the half can change when Budget saves the text.
 
 Not in version 1.0.0:
 

@@ -9,7 +9,8 @@ import kotlin.coroutines.CoroutineContext
  * every task to [target], as Room's own dispatcher would. A test closes
  * it to hold every read and write until it opens it again, so that a
  * screen draws before its first read ends: on a phone, a read takes long
- * enough for that.
+ * enough for that. The work of the services can go through a gate too, so
+ * that a test knows every job of a start before the first one ends.
  */
 class DatabaseGate(private val target: CoroutineDispatcher = Dispatchers.IO) : CoroutineDispatcher() {
     private val lock = Any()

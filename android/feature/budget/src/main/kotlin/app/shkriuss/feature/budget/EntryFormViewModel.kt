@@ -57,6 +57,8 @@ data class EntryForm(
     val note: String,
     /** After a Save with a wrong amount: the words under the field, in [currency]. */
     val amountProblem: AmountProblem? = null,
+    /** Counts the Saves refused for a wrong amount. At each one the screen scrolls to the amount, which may be out of sight. */
+    val amountRefusals: Int = 0,
     /** After a Save with a note that is too long: "A note has at most 100 characters." */
     val noteProblem: TextProblem? = null,
     /** After a Save of a new entry while 100,000 are kept: "Budget keeps 100,000 entries. Delete some to add more." */
@@ -233,8 +235,10 @@ class EntryFormViewModel(
         val open = form.value ?: return
         if (open.saving) return
         val read = AmountText.read(open.amount, open.currency, marks())
+        val amountProblem = (read as? TypedAmount.Refused)?.problem
         val checked = open.copy(
-            amountProblem = (read as? TypedAmount.Refused)?.problem,
+            amountProblem = amountProblem,
+            amountRefusals = if (amountProblem != null) open.amountRefusals + 1 else open.amountRefusals,
             noteProblem = TextRules.NOTE.problemOf(open.note),
             limitError = false,
             saveFailed = false,

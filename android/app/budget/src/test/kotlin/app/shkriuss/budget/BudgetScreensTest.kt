@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
@@ -204,6 +206,22 @@ class BudgetScreensTest {
         compose.waitFor(hasError("GEL has 2 decimal places."))
         compose.field(words(R.string.budget_amount)).performTextReplacement("0")
         compose.waitFor(hasError(words(R.string.budget_amount_zero)))
+        assertTrue(storedEntries().isEmpty())
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysASaveWithAWrongAmountScrollsToIt() {
+        start()
+        compose.tap(R.string.budget_add_entry)
+        repeat(2) {
+            compose.onNode(hasText(words(R.string.budget_save)) and hasClickAction()).performScrollTo()
+            compose.field(words(R.string.budget_amount)).assertIsNotDisplayed()
+            compose.tap(R.string.budget_save)
+
+            compose.waitFor(hasError(words(R.string.budget_amount_empty)))
+            compose.field(words(R.string.budget_amount)).assertIsDisplayed()
+        }
         assertTrue(storedEntries().isEmpty())
     }
 
@@ -716,10 +734,22 @@ class BudgetScreensTest {
         compose.field(words(R.string.budget_amount)).performTextInput("5")
         compose.tap(R.string.budget_save)
 
-        compose.waitForText(words(R.string.budget_entry_not_saved))
-        val line = compose.onNode(hasText(words(R.string.budget_entry_not_saved))).fetchSemanticsNode().boundsInRoot
+        val line = errorLine(words(R.string.budget_entry_not_saved)).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val save = compose.onNode(hasText(words(R.string.budget_save)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
         assertTrue("The line is above the buttons", line.bottom <= save.top)
+        compose.onNode(hasText("5") and IS_EDITABLE).assertExists()
+        assertTrue(storedEntries().isEmpty())
+    }
+
+    @Test
+    fun aNewEntryWhile100000AreKeptIsRefusedAndTalkBackHearsWhy() {
+        start()
+        keep100000Entries()
+        compose.tap(R.string.budget_add_entry)
+        compose.field(words(R.string.budget_amount)).performTextInput("5")
+        compose.tap(R.string.budget_save)
+
+        errorLine("Budget keeps 100,000 entries. Delete some to add more.").assertIsDisplayed()
         compose.onNode(hasText("5") and IS_EDITABLE).assertExists()
         assertTrue(storedEntries().isEmpty())
     }
@@ -893,6 +923,12 @@ class BudgetScreensTest {
         return null
     }
 
+    /** The line [text] above the form's buttons, which refuses the Save. It waits for it, and checks that TalkBack announces it by itself. */
+    private fun errorLine(text: String): SemanticsNodeInteraction {
+        compose.waitForText(text)
+        return compose.onNode(hasText(text)).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+    }
+
     /** Nothing shows [text]. */
     private fun assertNoText(text: String) {
         compose.waitForIdle()
@@ -915,6 +951,9 @@ class BudgetScreensTest {
 
 /** A phone, close to the Pixel 9 Pro, as in the screenshots. */
 private const val PHONE = "w411dp-h914dp-normal-long-notround-port-420dpi"
+
+/** A phone held sideways: medium width and little height. */
+private const val SIDEWAYS_PHONE = "w800dp-h360dp-normal-long-notround-land-420dpi"
 
 /** An expanded window, from 840dp: the Pixel Tablet. */
 private const val TABLET = "w1280dp-h800dp-xlarge-long-notround-land-xhdpi"

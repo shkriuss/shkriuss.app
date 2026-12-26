@@ -10,6 +10,7 @@ import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.testing.OtherContent
+import app.shkriuss.core.testing.StartedModels
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.otherRecord
@@ -71,6 +72,7 @@ class BackupViewModelTest {
     private val state get() = model.state.value
     private val document = TestDocuments.uri("budget-2026-12-16.shkbackup")
     private val phones = mutableListOf<AnotherPhone>()
+    private val models = StartedModels()
 
     @Before
     fun aFilePickerWithAFolder() = pickerDocumentsIn(temporary.newFolder())
@@ -78,6 +80,7 @@ class BackupViewModelTest {
     @After
     fun closeTheDatabases() {
         TestDocuments.onOpen = {}
+        models.end()
         phones.forEach { it.close() }
         services.scope.cancel()
         database.close()
@@ -429,6 +432,32 @@ class BackupViewModelTest {
         write(document)
 
         assertEquals("Budget's own checks refuse the backup it just wrote", BackupStep.WrittenNotUsable, state.step)
+    }
+
+    /** The entry is dated on the nearest day Budget keeps, and its times are within what a record can hold. */
+    @Test
+    fun anEntrySavedWithAClockFarOffHasTheNearestDayAndItsBackupCanBeRestored() {
+        giveKeys()
+        val form = models.started(EntryFormViewModel(repository, services.snackbars, services.now, Dispatchers.Unconfined, { ENGLISH_MARKS }))
+        val nearest = listOf(1960 to Days.FIRST, 2101 to Days.LAST, 12_000 to Days.LAST)
+        nearest.forEachIndexed { index, (year, day) ->
+            clock.setTo(THE_TIME.withYear(year))
+            form.openNew(NewEntryStart(Kind.SPENDING, NO_CATEGORY, null, "GEL"))
+            form.onAmountChange("5")
+            form.onNoteChange("$year")
+            form.save()
+            form.state.await { it.form == null }
+            val saved = runBlocking { database.entries().every() }.single { it.note == "$year" }
+            assertEquals("the day of an entry saved in $year", Days.of(day), saved.day)
+
+            write(document)
+            assertEquals("a backup made in $year", BackupStep.Written(entries = index + 1L), state.step)
+            model.close()
+            look(document)
+            restore()
+            assertEquals("its restore", BackupStep.Restored, state.step)
+            model.close()
+        }
     }
 
     // Restoring a backup.
