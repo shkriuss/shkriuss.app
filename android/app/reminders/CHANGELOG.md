@@ -7,6 +7,10 @@ year. Its specification is
 
 ## Unreleased
 
+## 1.1.0 (2026-12-26)
+
+Released as `reminders-v1.1.0`.
+
 - If the file with your reminders is damaged, Reminders no longer
   deletes it. It says so in place of its screens, with two buttons.
   **Try again** checks the file once more. **Start empty** puts it
@@ -41,9 +45,10 @@ year. Its specification is
   change your reminders. Try again." Before, Reminders could close.
 - If you swipe the reminder form away, or close it with Back, while it
   saves, and the save fails, the form now opens again with what you
-  typed and says why. Before, what you typed was lost without a word.
-  This is so when the phone's storage is full, and when 500 reminders
-  are kept.
+  typed and says why. This is so when the phone's storage is full, and
+  when 500 reminders are kept. Before, what you typed was lost: with a
+  full storage, Reminders could close, and with 500 reminders, it did
+  not say a word.
 - While Reminders cannot read whether the app lock is on, and the phone
   has a screen lock, the row **App lock** in Settings now says "Needs
   repair", as the app lock screen does, and the security screen says

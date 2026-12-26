@@ -10,8 +10,8 @@ android {
     defaultConfig {
         applicationId = "app.shkriuss.reminders"
         // Follows from versionName by the rule in ADR 0021. CI checks it.
-        versionCode = 10001900
-        versionName = "1.0.1"
+        versionCode = 10100900
+        versionName = "1.1.0"
     }
 }
 

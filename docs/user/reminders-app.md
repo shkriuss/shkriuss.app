@@ -279,14 +279,14 @@ reminder, such as a snooze, and your recovery key.
 ## Sync
 
 Sync keeps Reminders the same on your phones, through a sync server of
-your own and the Sync app of shkriuss.app. Reminders 1.0.1 cannot sync,
-and cannot allow a phone to join a server: both come with its next
-version. It works as [in Water](water.md#sync).
+your own and the Sync app of shkriuss.app. Reminders 1.0.1 and older
+cannot sync, and cannot allow a phone to join a server: update Reminders
+first. It works as [in Water](water.md#sync).
 
-1. Set up your recovery key in Reminders, or in another app of the suite
-   on this phone ([Your recovery key](recovery-key.md)). If a phone of
-   yours syncs already, enter its 24 words. Sync can join only once an
-   app on the phone has the key.
+1. Set up your recovery key in Reminders
+   ([Your recovery key](recovery-key.md)). If a phone of yours syncs
+   already, enter its 24 words. Sync can join once Reminders has the
+   key.
 2. Install the Sync app, open it and join your server
    ([Sync](sync.md#before-you-start)).
 3. In Reminders, open **Settings** and turn on **Sync with your
@@ -340,10 +340,10 @@ Reminders away in the list of recent apps, and open it again.
 
 ## If the file with your reminders is damaged
 
-This section is about the next version of Reminders. In Reminders
-1.0.1, Android deletes a damaged file, and Reminders starts empty
-without a word. Then only a backup has your reminders. So make a backup
-now, before you update ([Back up and restore](#back-up-and-restore)).
+In Reminders 1.0.1 and older, Android deletes a damaged file, and
+Reminders starts empty without a word. Then only a backup has your
+reminders. If you still have such a version, make a backup now, then
+update Reminders ([Back up and restore](#back-up-and-restore)).
 
 Reminders keeps your reminders in one file on the phone. A fault of the phone's
 storage can damage it. Reminders then shows "The file with your reminders is
@@ -380,9 +380,9 @@ empty** then leaves nothing to delete in Settings.
 
 Reminders knows that it had the file from a small mark in its own
 storage. If a fault takes that mark away too, Reminders cannot tell this
-from its first start, and starts empty. Reminders 1.0.1 makes no such
-mark. The next version makes it at its first start, so it does not
-notice a file that was lost before that.
+from its first start, and starts empty. Reminders 1.0.1 and older make
+no such mark. Reminders 1.1.0 makes it at its first start, so it does
+not notice a file that was lost before that.
 
 ## TalkBack
 
@@ -455,7 +455,7 @@ this phone".
 
 ## Known problems
 
-Version 1.0.1 has these known problems and limits.
+Version 1.1.0 has these known problems and limits.
 
 Not known yet:
 
@@ -531,15 +531,21 @@ Limits of backups:
 
 Other:
 
-18. When the phone's storage is completely full, **Save** can close
-    Reminders. **Done** and **Snooze 10 min** then do nothing, and the
-    notification stays, so you can press them again. A change in the
-    app lock's settings can be lost when Reminders stops. Free some room
-    on the phone.
+18. When the phone's storage is completely full, a save, a delete or an
+    **Undo** can fail. Reminders says so, and what was saved before
+    stays. A restore says "Not enough room on the phone" and changes
+    nothing. **Done** and **Snooze 10 min** then do nothing, and the
+    notification stays, so you can press them again. A reminder that
+    showed can show a second time when Reminders starts again. A change
+    in the app lock's settings can be lost when Reminders stops. Free
+    some room on the phone.
 19. Never type your real recovery words into a preview build of a pull
     request. Use test words.
+20. If you swipe the form away while it saves, and open another form
+    before that save fails, Reminders does not say that the first save
+    failed.
 
-Not in version 1.0.1:
+Not in version 1.1.0:
 
 - Lists, due dates and checklists: they belong to Tasks. A note, a
   place, a colour or a picture: a reminder has only a title.
@@ -547,5 +553,5 @@ Not in version 1.0.1:
   last Friday", pausing, other snooze lengths, and a time zone for each
   reminder.
 - Alarms that ring until you stop them.
-- Widgets, tiles, shortcuts, a watch app, search, and sync.
+- Widgets, tiles, shortcuts, a watch app and search.
 - Other languages than English.

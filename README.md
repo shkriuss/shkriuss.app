@@ -6,7 +6,7 @@ Every app has an ID of the form `app.shkriuss.<name>`.
 **Status: early development.** Seven apps are released:
 
 - Water 1.1.0 logs the water you drink and reminds you.
-- Reminders 1.0.1 shows one-time and repeating reminders with a title at
+- Reminders 1.1.0 shows one-time and repeating reminders with a title at
   their time.
 - Tasks 1.0.0 keeps the things you have to do in lists, with a due date,
   a repeat and a reminder if you want them.
@@ -14,8 +14,8 @@ Every app has an ID of the form `app.shkriuss.<name>`.
   attach, encrypts every file, and finds them again with search.
 - Sync 1.0.0 keeps the apps the same on your phones and tablets,
   through a server in your own Cloudflare account. It is the only app
-  with network access. Water, above, and Budget, below, can sync. The
-  versions of Reminders, Tasks and Notes above cannot sync yet: their
+  with network access. Water and Reminders, above, and Budget, below,
+  can sync. The versions of Tasks and Notes above cannot sync yet: their
   next versions can.
 - Budget 1.0.0 keeps what you spend and what you receive, each in a
   category and in its own currency, and shows each month against the
