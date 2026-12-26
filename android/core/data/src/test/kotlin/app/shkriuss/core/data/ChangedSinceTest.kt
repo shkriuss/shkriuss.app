@@ -94,7 +94,7 @@ class ChangedSinceTest {
         // connections at the same time, as in an app.
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         context.deleteDatabase(PAGING_FILE)
-        val fileDatabase = systemSqliteDatabaseBuilder<SampleDatabase>(DatabaseFile(context, PAGING_FILE)).build()
+        val fileDatabase = systemSqliteDatabaseBuilder<SampleDatabase>(DatabaseFile(context, PAGING_FILE, folders = emptyList())).build()
         val fileWriter = RecordWriter(fileDatabase, fileDatabase.notes(), clock, TestIdSource())
         try {
             runBlocking {

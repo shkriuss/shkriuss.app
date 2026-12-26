@@ -114,7 +114,7 @@ class DamagedFileGateTest {
         compose.onNodeWithText("Try again").performClick()
         waitForTheStart()
 
-        assertFalse(DatabaseFile(context, NAME).isDamaged.value)
+        assertFalse(DatabaseFile(context, NAME, folders = emptyList()).isDamaged.value)
     }
 
     /** A lost file has its own words in the question, in "Start empty?" and in Settings. */
@@ -134,7 +134,7 @@ class DamagedFileGateTest {
     @Test
     fun aLostFileOfWhichOnlyTheChangesAreLeftHasItsOwnWords() {
         loseAllButChanges(context, NAME)
-        val lost = DatabaseFile(context, NAME)
+        val lost = DatabaseFile(context, NAME, folders = emptyList())
         show { DamagedFileGate(lost, WORDS_WITH_LOST) { ShkText(CONTENT) } }
 
         compose.onNodeWithText(LOST_TITLE).assertExists()
@@ -147,7 +147,7 @@ class DamagedFileGateTest {
     @Test
     fun aLostFileOfWhichNothingIsLeftHasItsOwnWordsAndLeavesNothingInSettings() {
         loseEverything(context, NAME)
-        val lost = DatabaseFile(context, NAME)
+        val lost = DatabaseFile(context, NAME, folders = emptyList())
         show { DamagedFileGate(lost, WORDS_WITH_LOST) { ShkText(CONTENT) } }
 
         compose.onNodeWithText(LOST_TITLE).assertExists()
@@ -156,7 +156,7 @@ class DamagedFileGateTest {
         compose.onNode(hasText("Start empty") and hasAnyAncestor(isDialog())).performClick()
         waitForTheStart()
 
-        val next = DatabaseFile(context, NAME)
+        val next = DatabaseFile(context, NAME, folders = emptyList())
         assertFalse(next.isDamaged.value)
         assertTrue(runBlocking { next.setAside() }.isEmpty())
     }
@@ -199,7 +199,7 @@ class DamagedFileGateTest {
 
         compose.onNodeWithText("Start empty?").assertDoesNotExist()
         assertEquals(0, starts)
-        assertTrue(DatabaseFile(context, NAME).isDamaged.value)
+        assertTrue(DatabaseFile(context, NAME, folders = emptyList()).isDamaged.value)
     }
 
     @Test
@@ -213,7 +213,7 @@ class DamagedFileGateTest {
         waitForTheStart()
 
         assertTrue("Nothing moves before the next start", damaged.contentEquals(path.readBytes()))
-        val next = DatabaseFile(context, NAME)
+        val next = DatabaseFile(context, NAME, folders = emptyList())
         assertFalse(next.isDamaged.value)
         assertFalse(path.exists())
         assertEquals(damaged.size.toLong(), runBlocking { next.setAside() }.single().bytes)

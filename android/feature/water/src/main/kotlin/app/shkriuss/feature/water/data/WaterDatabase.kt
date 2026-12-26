@@ -59,8 +59,8 @@ abstract class WaterDatabase : RoomDatabase() {
         /** The file name, in the app's database folder. */
         const val FILE_NAME: String = "water.db"
 
-        /** The file `water.db`. No damage deletes it (docs/architecture/data.md, "A damaged file"). */
-        fun file(context: Context): DatabaseFile = DatabaseFile(context, FILE_NAME)
+        /** The file `water.db`. Water stores no files beside it. No damage deletes it (docs/architecture/data.md, "A damaged file"). */
+        fun file(context: Context): DatabaseFile = DatabaseFile(context, FILE_NAME, folders = emptyList())
 
         /** Opens [file], `water.db`, with every migration. Room stops if a step is missing; nothing is ever deleted. */
         fun open(file: DatabaseFile): WaterDatabase =

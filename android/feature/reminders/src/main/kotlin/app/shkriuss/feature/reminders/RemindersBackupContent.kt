@@ -10,6 +10,7 @@ import app.shkriuss.core.backup.CheckedBackup
 import app.shkriuss.core.data.BackupTake
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.timesAreWithinLimits
 import app.shkriuss.feature.reminders.data.ReminderEntity
@@ -174,7 +175,7 @@ object RemindersBackupCodec {
      */
     fun decode(record: BackupRecord): ReminderEntity {
         if (record.type != ReminderEntity.TABLE) throw UnreadableBackupException("a record of the type ${record.type}")
-        if (!isId(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
+        if (!RecordIds.allows(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
         val content = ByteBuffer.wrap(record.content)
         if (record.content.size < FIXED_LENGTH) throw lengthProblem(record.content.size)
         val repeat = content.get().toInt() and BYTE_MASK
@@ -213,13 +214,6 @@ object RemindersBackupCodec {
         null
     }
 
-    /**
-     * True if [id] is 36 characters, lower case, a version 4 UUID, as the
-     * `id` of every record is (docs/architecture/data.md, "Record
-     * fields"). `takeFromBackup` does not check it.
-     */
-    private fun isId(id: String): Boolean = UUID_V4.matches(id)
-
     private fun lengthProblem(size: Int) = UnreadableBackupException("a reminder record of $size bytes, not 12 and its title")
 
     private fun within(ok: Boolean, column: String) {
@@ -231,7 +225,4 @@ object RemindersBackupCodec {
 
     /** `takeFromBackup` ignores the change number that comes with a record. */
     private const val NO_CHANGE_NUMBER = 0L
-
-    /** A version 4 UUID in its 36-character lower-case form, as `IdSource.RandomUuid` makes them. */
-    private val UUID_V4 = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 }

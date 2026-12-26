@@ -1,5 +1,6 @@
 package app.shkriuss.feature.meals
 
+import app.shkriuss.core.crypto.StreamLength
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException

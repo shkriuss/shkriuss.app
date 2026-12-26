@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import app.shkriuss.core.crypto.StreamLength
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException

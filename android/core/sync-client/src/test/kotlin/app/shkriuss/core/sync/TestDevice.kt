@@ -369,6 +369,6 @@ private fun databaseOf(name: String?): ListsDatabase {
     return if (name == null) {
         inMemoryTestDatabaseBuilder<ListsDatabase>(context).build()
     } else {
-        systemSqliteDatabaseBuilder<ListsDatabase>(DatabaseFile(context, name)).build()
+        systemSqliteDatabaseBuilder<ListsDatabase>(DatabaseFile(context, name, folders = emptyList())).build()
     }
 }

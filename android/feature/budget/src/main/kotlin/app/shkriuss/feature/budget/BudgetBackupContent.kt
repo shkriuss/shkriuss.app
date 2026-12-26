@@ -11,6 +11,7 @@ import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.Record
+import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.timesAreWithinLimits
 import app.shkriuss.feature.budget.data.BudgetDatabase
@@ -297,7 +298,7 @@ object BudgetBackupCodec {
      */
     fun decode(record: BackupRecord): Record<*> {
         // takeFromBackup does not check the form of an ID, and an entry or a limit names its category by it.
-        if (!BudgetRules.isId(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
+        if (!RecordIds.allows(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
         val row = when (record.type) {
             CategoryEntity.TABLE -> decodeCategory(record).also { within(BudgetRules.mayBeTaken(it), record.type, "kind or name") }
             EntryEntity.TABLE -> decodeEntry(record).also {

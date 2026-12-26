@@ -7,6 +7,7 @@ import app.shkriuss.core.backup.BackupSummary
 import app.shkriuss.core.backup.CheckedBackup
 import app.shkriuss.core.backup.CheckedFile
 import app.shkriuss.core.backup.ExportResult
+import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter

@@ -348,12 +348,13 @@ second build must write the same mapping file, or the release stops. See
     the screenshot tests, 411 by 914 dp, with `@Config(qualifiers)`. On
     Robolectric's own smaller screen its long samples at font scale 2.0
     would not fit, and their text would be squeezed.
-- `core/data` has `RecordWriterTest`, `ChangedSinceTest`,
-  `ReadFailuresTest`, `DatabaseFileTest` and `SampleMigrationTest`, and
-  `core/testing` has
+- `core/data` has `RecordWriterTest`, `RecordIdsTest`, `ChangedSinceTest`,
+  `ReadFailuresTest`, `ScreenClockTest`, `DatabaseFileTest` and
+  `SampleMigrationTest`, and `core/testing` has
   `RecordConventionsTest`, `TestSourcesTest` and `SchemaHistoryTest`.
-  They check how records are written, the "changed since" query, reads
-  that fail and are tried again, a damaged database file, the example
+  They check how records are written, the form of an ID, the "changed
+  since" query, reads that fail and are tried again, the clock of the
+  screens, a damaged database file, the example
   migration and the migration test helpers, on the apps' own driver of
   the system SQLite under Robolectric. `DatabaseFileTest` damages the
   bytes of a real file in four ways, and compares all of them after it
@@ -377,14 +378,17 @@ second build must write the same mapping file, or the release stops. See
   `core/testing`, checks the names of the four screenshot
   configurations, and the screen that each one sets up
   ([Screenshot tests](#screenshot-tests)).
-- `core/crypto` has 27 test classes with 303 tests. They are the items 1
+- `core/crypto` has 29 test classes with 310 tests. They are the items 1
   to 8 and 10 to 13 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
   the rules for hardware keys, and the example file of the backup format
   (`BackupExampleFileTest`, see `core/backup` below). `StartOverTest` and
   `RepairTest` check starting over after a setup that stopped, a damaged
   keyset file, and giving file keys up. `WordsProofTest` checks the
-  recovery words before the app lock is turned on. `SyncKeysTest` checks
+  recovery words before the app lock is turned on. `StreamLengthTest`
+  compares the length that an app expects of an encrypted file with the
+  streams that Tink writes, and `WrappedFileKeyTest` reads which key
+  sealed a file key. `SyncKeysTest` checks
   the Sync app's device key and its numbers, signed requests, the name
   key, sealed names and setup codes. `SignDeviceTest` checks a join
   signed by a keeper and with the 24 words, and the request and the
@@ -869,7 +873,7 @@ second build must write the same mapping file, or the release stops. See
   - `RemindersScreenshotTest`: the screenshots of every screen, sheet
     and dialog. The date picker shows June 2100, because Material's
     picker marks the real today in the month it shows.
-- `feature/tasks` has 17 test classes with 379 tests: the dates of each
+- `feature/tasks` has 17 test classes with 380 tests: the dates of each
   repeat with the examples of the spec, the limits of every column and
   the rules that join two, the reminder number and moment, also in the
   two hours of summer time, the one alarm of a task, the order of each
@@ -1442,7 +1446,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 15 test classes with 260 tests: the schema,
+- `feature/budget` has 15 test classes with 261 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of

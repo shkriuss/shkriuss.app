@@ -11,6 +11,7 @@ import app.shkriuss.core.crypto.BlobAnswer
 import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.FileCrypto
 import app.shkriuss.core.crypto.FileKey
+import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.sync.mayBeStored
 import java.io.File
 import java.io.FileInputStream

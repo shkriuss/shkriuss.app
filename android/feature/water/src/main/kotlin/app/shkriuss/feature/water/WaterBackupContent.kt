@@ -11,6 +11,7 @@ import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.timesAreWithinLimits
 import app.shkriuss.feature.water.data.GoalEntity
@@ -182,16 +183,9 @@ object WaterBackupCodec {
             else -> throw UnreadableBackupException("a record of the type ${record.type}")
         }
         within(record.fields.timesAreWithinLimits, record.type, "createdAt, updatedAt or deletedAt")
-        if (!isId(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
+        if (!RecordIds.allows(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
         return row
     }
-
-    /**
-     * True if [id] is 36 characters, lower case, a version 4 UUID, as the
-     * `id` of every record is (docs/architecture/data.md, "Record
-     * fields"). `takeFromBackup` does not check it.
-     */
-    private fun isId(id: String): Boolean = UUID_V4.matches(id)
 
     private fun contentOf(record: BackupRecord, length: Int): ByteBuffer {
         if (record.content.size != length) {
@@ -244,7 +238,4 @@ object WaterBackupCodec {
 
     /** `takeFromBackup` ignores the change number that comes with a record. */
     private const val NO_CHANGE_NUMBER = 0L
-
-    /** A version 4 UUID in its 36-character lower-case form, as `IdSource.RandomUuid` makes them. */
-    private val UUID_V4 = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 }

@@ -1,6 +1,7 @@
 package app.shkriuss.feature.reminders
 
 import app.shkriuss.core.data.Clock
+import app.shkriuss.core.data.millisToNextMinute
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -54,13 +55,5 @@ class RemindersTime(
     fun reading(): ClockReading = ClockReading(clock.nowMillis(), zone())
 
     /** How long until the next whole minute, in milliseconds, at least one second. */
-    fun millisToNextMinute(): Long {
-        val now = clock.nowMillis()
-        return (MILLIS_PER_MINUTE - Math.floorMod(now, MILLIS_PER_MINUTE)).coerceAtLeast(MIN_WAIT_MILLIS)
-    }
-
-    private companion object {
-        const val MILLIS_PER_MINUTE = 60_000L
-        const val MIN_WAIT_MILLIS = 1_000L
-    }
+    fun millisToNextMinute(): Long = clock.millisToNextMinute()
 }

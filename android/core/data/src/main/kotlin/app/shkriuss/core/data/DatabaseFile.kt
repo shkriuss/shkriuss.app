@@ -58,15 +58,16 @@ enum class Remains {
  * An app class makes one, before its database. [folders] are the folders
  * of files that the records name, in the no-backup files folder. They go
  * aside with the database: with an empty one, the app would delete those
- * files as files that no record needs. A database file that is empty or
- * gone counts as damaged too, if the app had one ([remains]).
+ * files as files that no record needs. So there is no default: an app
+ * that stores no files says so with an empty list. A database file that is
+ * empty or gone counts as damaged too, if the app had one ([remains]).
  */
 class DatabaseFile(
     /** The app. */
     val context: Context,
     /** The file name, in the app's database folder. */
     val name: String,
-    private val folders: List<String> = emptyList(),
+    private val folders: List<String>,
     private val clock: Clock = Clock.System,
     private val work: CoroutineContext = Dispatchers.IO,
 ) {

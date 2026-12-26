@@ -11,6 +11,7 @@ import app.shkriuss.core.data.BackupTake
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.Record
+import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.timesAreWithinLimits
 import app.shkriuss.feature.tasks.data.TaskEntity
@@ -322,7 +323,7 @@ object TasksBackupCodec {
      * could never take a task.
      */
     private fun checkId(record: BackupRecord) {
-        if (!TaskRules.isId(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
+        if (!RecordIds.allows(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
     }
 
     private fun lengthProblem(type: String, size: Int): UnreadableBackupException {
