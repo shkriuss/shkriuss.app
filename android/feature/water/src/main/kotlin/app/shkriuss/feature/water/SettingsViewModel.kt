@@ -84,19 +84,21 @@ class SettingsViewModel(
     private var lastWrite: Job? = null
 
     /**
-     * The daily goal dialog: [text] in the unit shown. False if it is not a
-     * whole number from 500 to 10,000 ml (17 to 338 fl oz): then the field
-     * says "Enter a goal from 500 to 10,000 ml." in the unit in use, and
-     * nothing is written. The new goal counts from today. Past days keep
-     * theirs.
+     * The daily goal dialog: [text] in [unit]. False if it is not a whole
+     * number from 500 to 10,000 ml (17 to 338 fl oz): then the field says
+     * "Enter a goal from 500 to 10,000 ml." in that unit, and nothing is
+     * written. The new goal counts from today. Past days keep theirs.
+     *
+     * [unit] is the one the dialog opened with. Sync can change the unit
+     * of the settings while the dialog is open, and a number typed as
+     * fluid ounces must not be read as millilitres.
      *
      * [openedMl] is the goal the dialog opened with. A field that still
      * shows it was not changed, and nothing is written ([amountOf]), also
      * if today's goal is another one by now, because the date changed
      * while the dialog was open.
      */
-    fun setGoal(text: String, openedMl: Int): Boolean {
-        val unit = settings.unit
+    fun setGoal(text: String, openedMl: Int, unit: WaterUnit): Boolean {
         val amount = amountOf(text, openedMl, unit, unit.goalLimits) ?: return false
         if (amount != openedMl) {
             // The day of the press: the write can wait for one before it, and midnight can pass meanwhile.
@@ -110,16 +112,15 @@ class SettingsViewModel(
     fun setUnit(unit: WaterUnit) = change { SettingsRules.withUnit(it, unit) }
 
     /**
-     * The quick amounts dialog: three [texts] in the unit shown, first to
-     * third. Returns the places (0 to 2) of the fields that are not a whole
-     * number from 1 to 3,000 ml (1 to 101 fl oz). Only if it is empty are
-     * the amounts written. [openedMl] are the three amounts the dialog
-     * opened with. A field that still shows its amount keeps it
-     * ([amountOf]).
+     * The quick amounts dialog: three [texts] in [unit], the one the dialog
+     * opened with as in [setGoal], first to third. Returns the places (0 to
+     * 2) of the fields that are not a whole number from 1 to 3,000 ml (1 to
+     * 101 fl oz). Only if it is empty are the amounts written. [openedMl]
+     * are the three amounts the dialog opened with. A field that still
+     * shows its amount keeps it ([amountOf]).
      */
-    fun setQuickAmounts(texts: List<String>, openedMl: List<Int>): List<Int> {
+    fun setQuickAmounts(texts: List<String>, openedMl: List<Int>, unit: WaterUnit): List<Int> {
         require(texts.size == 3 && openedMl.size == 3) { "Three quick amounts" }
-        val unit = settings.unit
         val amounts = texts.mapIndexed { place, text -> amountOf(text, openedMl[place], unit, unit.drinkLimits) }
         val wrong = amounts.indices.filter { amounts[it] == null }
         if (wrong.isEmpty()) {

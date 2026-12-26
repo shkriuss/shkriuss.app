@@ -516,6 +516,10 @@ Other:
 18. Two dialogs have no screenshot test, because a test cannot reach
     them: "No backup was made" and the answer "No keys" of a restore.
     Their words were not checked at a large font size.
+19. A drink logged while the phone's clock showed a date long past, such
+    as 1970, fills **History** with every day since then, thousands of
+    empty ones. Nothing is lost. To delete the drink, scroll to the end
+    of History, tap the last day, then the drink, and tap **Delete**.
 
 Not in version 1.0.2:
 
