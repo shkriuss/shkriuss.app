@@ -3,6 +3,7 @@ package app.shkriuss.core.sync
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import app.shkriuss.core.crypto.KeyId
+import app.shkriuss.core.testing.FakeSyncApp
 import app.shkriuss.core.testing.TestClock
 import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope

@@ -15,9 +15,18 @@ import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.AppLockCheck
+import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.pickerDocuments
 import app.shkriuss.core.testing.putDamagedAside
+import app.shkriuss.core.testing.rowMatcher
+import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.theOpenedScreenCloses
+import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForOpened
+import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.words
 import app.shkriuss.feature.notes.R
 import app.shkriuss.feature.notes.data.NotesDatabase
 import java.util.concurrent.CountDownLatch

@@ -35,6 +35,13 @@ import androidx.test.core.app.ActivityScenario
 import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
+import app.shkriuss.core.testing.hasError
+import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.tapAsTalkBack
+import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForGone
+import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.words
 import app.shkriuss.feature.reminders.R
 import app.shkriuss.feature.reminders.ReminderLimits
 import app.shkriuss.feature.reminders.Repeat

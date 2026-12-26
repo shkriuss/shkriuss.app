@@ -436,7 +436,7 @@ second build must write the same mapping file, or the release stops. See
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
-- `core/backup` has 12 test classes with 93 tests. They are the items of
+- `core/backup` has 13 test classes with 96 tests. They are the items of
   "What the tests must cover" in
   [backup-format.md](../architecture/backup-format.md#what-the-tests-must-cover).
   - They use real keys: `SoftwareKeysApp` from the
@@ -476,6 +476,10 @@ second build must write the same mapping file, or the release stops. See
     app, and the two intents of the system file picker. It also checks
     that a check and a restore tell how much of the document they have
     read, out of its length.
+  - `OtherBackupsTest` tries the backups of another writer of
+    `core/testing` ([Shared test helpers](#shared-test-helpers)): each is
+    a real backup that holds what the test named, and the keys of other
+    recovery words are refused as other keys.
   - `ExportTest` also checks the progress of writing: the bytes of the
     files out of the total the app gave, and no total without one.
   - `AppChecksTest` checks that a check gives the app's own checks the
@@ -583,7 +587,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 28 test classes with 324 tests
+- `core/security` has 31 test classes with 341 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -628,7 +632,12 @@ second build must write the same mapping file, or the release stops. See
     screens. It is here because `core/testing` itself has no Compose. It
     makes no image. It checks the path of each one, how far each part had
     scrolled then, and that the capture fails when a committed image is
-    left over.
+    left over. `WaitsAndTapsTest` and `FilePickerTest` are here for the
+    same reason. They try the waits, the taps and the file picker of
+    `core/testing` ([Shared test helpers](#shared-test-helpers)), also
+    with what must fail.
+  - `NewAppForTestsTest` checks that the app class with no recovery key
+    has keys only once the test gives them.
   - `FirstNeedTest.kt` holds three classes for the dialog that shows
     when the recovery key is first needed.
     `FirstNeedFormTest` is plain code. `FirstNeedTest` draws the dialog
@@ -1819,8 +1828,19 @@ holds the migration test helpers and the fakes of
 runner of the tests on an emulator, the check that every screen of
 an app is behind the app lock
 ([security-screens.md](../architecture/security-screens.md#every-screen-is-behind-the-gate)),
-and the four screenshot configurations with the capture of a whole
-screen ([Screenshot tests](#screenshot-tests)).
+the four screenshot configurations with the capture of a whole
+screen ([Screenshot tests](#screenshot-tests)), and what the tests of
+every app's screens, backup and sync repeat.
+
+`WaitsAndTaps.kt` waits for something to show or to go, and taps. `tap`
+taps the one thing that shows a text or has it as its label for
+TalkBack, once it shows. It leaves out what can be typed in. In the tests
+of Water and Sync only a shown text counts: each has a `tap` of its own
+on top of the shared one. `FilePicker.kt` sets up the documents of the
+system file picker, reads which screen an app opened for a result, and
+gives the answer. `FakeSyncApp` is a Sync app that a test controls. It
+counts its pokes. `OtherBackups.kt` writes a backup as another phone,
+another app, other recovery words or a newer version would.
 
 `FailedReads.kt` makes a database that cannot be read for a moment, for
 the `FailedReadsTest` of an app. `rename` gives a table or a column
@@ -1879,9 +1899,10 @@ Why the helper lives in `core/testing`:
   of their own in the APK rules check ([Test fixtures](#test-fixtures),
   point 5), which is owner-only.
 - `core/testing` names `core/security`, the test fixtures of
-  `core/crypto`, Activity Compose, the Compose test library, Lifecycle's
-  ViewModel and Robolectric as `compileOnly`. A unit test that uses one
-  of the helpers for screens has what that needs at run time already. The
+  `core/crypto`, `core/backup`, `core/sync-client`, Activity Compose, the
+  Compose test library, Lifecycle's ViewModel and Robolectric as
+  `compileOnly`. A unit test that uses one of these helpers has what
+  that needs at run time already. The
   tests on an emulator, which use `core/testing` too, get none of them
   from it.
 - Activity Compose comes before the Compose test library in its build
@@ -1901,8 +1922,9 @@ their copies.
 `TestDocuments` stands for the documents of the system file picker in
 unit tests. It is a content provider that keeps each
 document as a file in a folder of the test. A test sets it up with
-Robolectric, gets a `content:` URI for a name, and can make the next
-open fail, to try a storage app that refuses. The tests of
+`pickerDocuments` or `pickerDocumentsIn`, gets a `content:` URI for a
+name, and can make the next open fail, to try a storage app that
+refuses. The tests of
 `feature/water`, `app/water`, `feature/reminders`, `app/reminders`,
 `feature/tasks`, `app/tasks`, `feature/notes`, `app/notes`,
 `feature/budget`, `app/budget`, `feature/meals` and `app/meals` write

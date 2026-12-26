@@ -38,7 +38,13 @@ dependencies {
         compileOnly(libs.espresso.core)
     }
     // The four screenshot configurations set up Robolectric's screen
-    // (ScreenshotConfig). Compile only, for the same reason: every module's
-    // unit tests have it already.
+    // (ScreenshotConfig), and the file picker of the tests reads what a
+    // screen opened (FilePicker). Compile only, for the same reason: every
+    // module's unit tests have it already.
     compileOnly(libs.robolectric)
+    // A backup of another writer (OtherBackups) and a Sync app that a test
+    // controls (FakeSyncApp). Compile only, for the same reason: a module
+    // that tests its backup or its sync has these already.
+    compileOnly(project(":core:backup"))
+    compileOnly(project(":core:sync-client"))
 }

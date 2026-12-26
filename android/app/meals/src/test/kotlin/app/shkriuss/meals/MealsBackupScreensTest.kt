@@ -26,6 +26,15 @@ import app.shkriuss.core.security.SecurityActivity
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.giveTheAppARecoveryKey
+import app.shkriuss.core.testing.openedForResult
+import app.shkriuss.core.testing.pickerDocuments
+import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.theOpenedScreenCloses
+import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForOpened
+import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.words
 import app.shkriuss.feature.meals.MealKind
 import app.shkriuss.feature.meals.R
 import app.shkriuss.feature.meals.data.MealEntity
@@ -104,7 +113,7 @@ class MealsBackupScreensTest {
     private fun pick(row: Int, action: String, chosen: Uri = document) {
         compose.tap(row)
         compose.waitForOpened(scenario) { it.action == action }
-        compose.theOpenedScreenCloses(scenario, picked(chosen))
+        compose.theOpenedScreenCloses(scenario, chosen)
     }
 
     /** True if a view of Meals' window keeps the screen on now. */
@@ -225,7 +234,7 @@ class MealsBackupScreensTest {
         assertEquals("application/octet-stream", picker.type)
         assertTrue(picker.hasCategory(Intent.CATEGORY_OPENABLE))
 
-        compose.theOpenedScreenCloses(scenario, picked(document))
+        compose.theOpenedScreenCloses(scenario, document)
 
         compose.waitForText(words(R.string.meals_backup_written_title))
         compose.onNode(hasText("The backup is written and checked. It holds 2 meals and 3 photos.")).assertExists()
@@ -309,7 +318,7 @@ class MealsBackupScreensTest {
         compose.tap(R.string.meals_restore_backup)
         val picker = compose.waitForOpened(scenario) { it.action == Intent.ACTION_OPEN_DOCUMENT }
         assertEquals("every file is offered: storage apps name the type differently", "*/*", picker.type)
-        compose.theOpenedScreenCloses(scenario, picked(document))
+        compose.theOpenedScreenCloses(scenario, document)
 
         compose.waitForText(words(R.string.meals_restore_question_title))
         compose.onNode(

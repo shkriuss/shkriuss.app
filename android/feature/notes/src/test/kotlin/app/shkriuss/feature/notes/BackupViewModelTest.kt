@@ -8,6 +8,8 @@ import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.pickerDocumentsIn
+import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.notes.data.NoteEntity
 import java.io.File
 import java.io.FileNotFoundException
@@ -450,7 +452,7 @@ class BackupViewModelTest {
     fun aBackupWithSomethingNotesCannotReadChangesNothing() {
         giveKeys()
         val kept = phone.note("Kept")
-        writeBackup(phone.keys, HandMadeContent(listOf(BackupRecord("note", fieldsOf(kept, later = 99), ByteArray(3)))), phone.clock, document)
+        writeBackup(phone.keys.crypto, NotesServices.APP_NAME, handMade(listOf(BackupRecord("note", fieldsOf(kept, later = 99), ByteArray(3)))), phone.clock, document)
 
         look(document)
 

@@ -23,6 +23,9 @@ import app.shkriuss.core.sync.SyncCounts
 import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.sync.SyncStatus
 import app.shkriuss.core.testing.ScreenshotConfig
+import app.shkriuss.core.testing.hasError
+import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.words
 import app.shkriuss.feature.sync.CourierAnswer
 import app.shkriuss.feature.sync.DayWait
 import app.shkriuss.feature.sync.R

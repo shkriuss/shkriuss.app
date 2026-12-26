@@ -31,15 +31,31 @@ import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.sync.SyncStop
+import app.shkriuss.core.testing.OtherContent
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.giveTheAppARecoveryKey
+import app.shkriuss.core.testing.hasError
+import app.shkriuss.core.testing.keysOfOtherWords
 import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.loseDatabase
 import app.shkriuss.core.testing.loseEverything
+import app.shkriuss.core.testing.otherRecord
+import app.shkriuss.core.testing.pickedAnswer
+import app.shkriuss.core.testing.pickerDocuments
 import app.shkriuss.core.testing.putChangesAside
 import app.shkriuss.core.testing.putDamagedAside
 import app.shkriuss.core.testing.putLostAside
+import app.shkriuss.core.testing.readsAs
+import app.shkriuss.core.testing.rowMatcher
+import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.theOpenedScreenCloses
+import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForGone
+import app.shkriuss.core.testing.waitForOpened
+import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.words
 import app.shkriuss.feature.meals.BackupViewModel
 import app.shkriuss.feature.meals.MealKind
 import app.shkriuss.feature.meals.MealsServices
@@ -436,7 +452,7 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
         compose.waitForOpened(shown) { it.action == Intent.ACTION_CREATE_DOCUMENT }
         // The storage does not answer, so "Saving a copy" stays on screen.
         TestDocuments.onOpen = { held.await() }
-        compose.theOpenedScreenCloses(shown, Intent().setData(document("copy.jpg")))
+        compose.theOpenedScreenCloses(shown, document("copy.jpg"))
         compose.waitForText(words(R.string.meals_saving_copy))
         captureWindows("SavingCopy")
     }
@@ -1073,7 +1089,7 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
         val shown = checkNotNull(scenario)
         compose.waitForOpened(shown) { it.action == action }
         meanwhile()
-        compose.theOpenedScreenCloses(shown, picked(document))
+        compose.theOpenedScreenCloses(shown, document)
     }
 
     /** Khachapuri with two photos and soup with one, as the user would have them. */

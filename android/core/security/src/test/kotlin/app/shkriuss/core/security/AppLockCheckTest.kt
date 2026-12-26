@@ -26,6 +26,8 @@ import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.core.testing.AppLockCheck
 import app.shkriuss.core.testing.AppLockOnForTests
 import app.shkriuss.core.testing.LockedAppForTests
+import app.shkriuss.core.testing.NewAppForTests
+import app.shkriuss.core.testing.giveTheAppARecoveryKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -206,6 +208,22 @@ class AppLockCheckLockedNowTest {
         }
     }
 }
+
+/** The app class of a test with no recovery key gets its keys when the test says so (`giveTheAppARecoveryKey` of core/testing). */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = NewSampleApp::class)
+class NewAppForTestsTest {
+    @Test
+    fun theAppHasKeysOnlyOnceTheTestGivesThem() {
+        val crypto = (RuntimeEnvironment.getApplication() as SecurityHost).crypto
+        assertFalse(crypto.status().hasDerivedKeys)
+        giveTheAppARecoveryKey()
+        assertTrue(crypto.status().hasDerivedKeys)
+    }
+}
+
+/** The app class of [NewAppForTestsTest]: it has no recovery key yet. */
+class NewSampleApp : NewAppForTests(AppName.of("water"))
 
 /** The app class of [AppLockCheckLockedNowTest]: its app lock is on, and the app is open at the start. */
 class OpenSampleApp : AppLockOnForTests(AppName.of("water"))

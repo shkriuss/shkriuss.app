@@ -7,9 +7,8 @@ import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyHost
 import app.shkriuss.core.security.SecurityHost
-import app.shkriuss.core.sync.SyncApp
-import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.testing.AppLockOnForTests
+import app.shkriuss.core.testing.FakeSyncApp
 import app.shkriuss.core.testing.LockedAppForTests
 import app.shkriuss.core.testing.NewAppForTests
 import app.shkriuss.core.testing.StoppedSetupAppForTests
@@ -24,7 +23,6 @@ import app.shkriuss.feature.reminders.data.RemindersDatabase
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.Executor
-import java.util.concurrent.atomic.AtomicInteger
 
 /** The name of the app in keys, as `RemindersApp` has it. */
 private val REMINDERS: AppName = RemindersServices.APP_NAME
@@ -91,26 +89,6 @@ class TestReminders(
         services.start()
         notify.start()
     }
-}
-
-/** A Sync app that a test controls: whether it passes the check, what it answers to `state`, and the pokes it got. */
-class FakeSyncApp(
-    @Volatile var passes: Boolean = false,
-    @Volatile var answer: SyncAppAnswer = SyncAppAnswer.NotInstalled,
-) : SyncApp {
-    /** How many pokes it got. */
-    val pokes = AtomicInteger()
-
-    override fun passes(): Boolean = passes
-
-    override fun state(): SyncAppAnswer = answer
-
-    override fun poke(): Boolean {
-        pokes.incrementAndGet()
-        return passes
-    }
-
-    override fun openIntent(): Intent? = if (passes) Intent("open.sync") else null
 }
 
 /** The app class of every test of the screens. It is a `NotifyHost`, as `RemindersApp` is, so the receivers of core/notify find it. */

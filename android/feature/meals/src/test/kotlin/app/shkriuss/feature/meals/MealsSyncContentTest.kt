@@ -16,8 +16,10 @@ import app.shkriuss.core.sync.StreamFinish
 import app.shkriuss.core.sync.SyncClient
 import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.sync.SyncKeys
+import app.shkriuss.core.testing.FakeSyncApp
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.core.testing.pickerDocumentsIn
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.PhotoEntity
 import app.shkriuss.feature.meals.data.PhotoTotals
@@ -74,7 +76,7 @@ class MealsSyncContentTest {
     }
 
     /** One phone with Meals and sync, its keys from the test's one recovery key. */
-    private inner class SyncPhone(val pokes: NoSyncApp = NoSyncApp()) {
+    private inner class SyncPhone(val pokes: FakeSyncApp = FakeSyncApp()) {
         val meals = MealsPhone(temporary.newFolder(), syncApp = pokes).also { phones += it }
         val client get() = meals.services.syncClient
         val content get() = meals.services.syncContent
@@ -509,7 +511,7 @@ class MealsSyncContentTest {
     @Test
     fun everyPhotoRecordWaitsWhileTheMoveOfTheFileKeysIsPendingAndTheEndOfTheMovePokes() = runBlocking<Unit> {
         // Photos made before the recovery key are sealed by the random key of this phone.
-        val pokes = NoSyncApp()
+        val pokes = FakeSyncApp()
         val meals = MealsPhone(temporary.newFolder(), syncApp = pokes).also { phones += it }
         val id = meals.meal("Khachapuri", jpeg())
         val photo = meals.photosOf(id).single()
@@ -543,7 +545,7 @@ class MealsSyncContentTest {
 
     @Test
     fun aMoveOfTheFileKeysThatSyncAsksForPokesNothing() = runBlocking<Unit> {
-        val pokes = NoSyncApp()
+        val pokes = FakeSyncApp()
         val meals = MealsPhone(temporary.newFolder(), syncApp = pokes).also { phones += it }
         meals.meal("Khachapuri", jpeg())
         meals.giveKeys(recoveryKey)
