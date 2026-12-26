@@ -645,10 +645,12 @@ three answers:
 5. A file's stream is moved in, whichever record won, when the file is
    not deleted after the transaction and the app has no whole stream for
    it. Whole means as long as the size in the stored record says, and so
-   must the stream be that moves in. This is right also when the stored
-   record is newer: a file's ID has one key and one content for good,
-   and only its record is written again, as when **Undo** brings the
-   file back.
+   must the stream be that moves in.
+   - This needs that an app never changes a file's content: new content
+     is a new file with a new ID. Then a file's ID has one key and one
+     content for good. Only its record is written again, as when **Undo**
+     brings the file back, so the backup's stream also fits a stored
+     record that is newer.
 
 What this rule cannot do, said plainly:
 
