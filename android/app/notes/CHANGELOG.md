@@ -7,6 +7,10 @@ again with search. Its specification is
 
 ## Unreleased
 
+## 1.1.0 (2026-12-26)
+
+Released as `notes-v1.1.0`.
+
 - If the file with your notes is damaged, Notes no longer deletes it.
   It says so in place of its screens, with two buttons. **Try again**
   checks the file once more. **Start empty** puts it aside with your
