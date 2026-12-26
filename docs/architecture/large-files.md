@@ -13,7 +13,7 @@ thumbnails are kept.
   [reading from the middle](#reading-from-the-middle) and
   [the thumbnail's ID](#the-bytes-of-a-thumbnail), to that page.
 - What one app shows, its limits and its words are in its specification,
-  such as [Drive's](../apps/drive/spec.md).
+  [Drive's](../apps/drive/spec.md) or [Photos'](../apps/photos/spec.md).
 
 ## At a glance
 
@@ -25,7 +25,7 @@ thumbnails are kept.
 | Memory | A few megabytes, whatever the size of the file |
 | Reading | From the start, or from any place in the middle |
 | Thumbnails | Small encrypted pictures beside the streams, each with its own key. Made on each phone, never in a backup. |
-| Plain bytes on the phone's storage | Never. A file is decrypted in memory only, but for **Save a copy**. |
+| Plain bytes on the phone's storage | Never, but for a photo that the camera app writes for Photos, until it is added. A file is decrypted in memory only, but for the copies that the user saves. |
 | PDF | Drawn in a process of its own, with no keys, no files and no permissions |
 | Contents | Never change. New contents are a new file. |
 | Long work | While the app is on the screen, which stays on. No service, no new permission. |
@@ -52,7 +52,9 @@ thumbnails are kept.
    shown, and each has a limit in the app's specification.
 4. Plain bytes are never written to the phone's storage, also not to a
    cache or a temporary file. **Save a copy** writes them only to the
-   place the user picked.
+   place the user picked. The one exception is a photo that the camera app
+   writes for Photos: it lies in one private file until it is added
+   ([Photos](../apps/photos/spec.md#taking-a-photo)).
 5. The database is the truth. A stream is written before its record, and
    removed after its record is wiped.
 6. Nothing is shown before the segment it came from was checked.
@@ -139,6 +141,7 @@ bytes from the middle of a stream.
 | Picture | The whole file in memory, then `ImageDecoder`, at the size it shows at | In the app |
 | Video and sound | `MediaPlayer` on a `MediaDataSource` that reads [from the middle](#reading-from-the-middle) | In Android's own media processes, outside the app |
 | Text | The whole file in memory, as UTF-8 | In the app |
+| The time, the place and the camera of a photo | A picture: the whole file in memory, then `ExifInterface`. A video: `MediaMetadataRetriever`, [from the middle](#reading-from-the-middle). | In the app, and for a video in Android's own media processes |
 | PDF | [The PDF process](#the-pdf-process) | In that process |
 
 1. Android's media processes ask the app for the bytes they need. They
@@ -184,8 +187,9 @@ drawn in the app's own process.
 ## Thumbnails
 
 1. A thumbnail is a small picture of a picture or of the first image of
-   a video: at most 320 pixels on its long side, WebP, quality 80. It
-   holds no details such as place or time.
+   a video, WebP, quality 80. The app's specification says its size: in
+   Drive at most 320 pixels on its long side, in Photos the middle square,
+   at most 360 by 360. It holds no details such as place or time.
 2. It lies in a folder of its own, beside the folder of the streams, with
    the file ID as its name. It is not a record, and no table names it.
 3. The app makes it right after the file is added, or later when a row
@@ -273,6 +277,9 @@ many minutes.
      and its part goes at the next start. The app then says that some may
      be missing: it keeps on the phone, from before the first file until
      the user was told the end, how many files it was asked to add;
+   - of many copies that were being saved, those written so far stay, and
+     the last may be cut short. The app says so at the next start, in the
+     same way;
    - a backup was not made. The unfinished file has no End and is never
      taken for a backup;
    - a restore changed nothing, or all records are there and the next
@@ -339,6 +346,9 @@ many minutes.
 | An app poses as the picker and names one of the app's own files | Refused: only addresses of another app's provider are taken |
 | A provider ends a file early | The file is not added, if the provider gave the size. If it gave none, nobody can tell. |
 | A provider never ends | It stops at the app's limit for one file |
+| Someone reads the phone's storage while a photo from the camera is not added yet | They get that one photo. With the app lock on, it lasts at least until the user unlocks Photos, and as long as the photo cannot be added ([Photos](../apps/photos/spec.md#taking-a-photo), point 7). |
+| The folder picked for many copies holds other files | The app could read them while it has access. It only makes new files, and the access ends with the screen that saves ([Photos](../apps/photos/spec.md#saving-many), point 2). |
+| The storage app of that folder answers with the address of one of the app's own files | Refused: the app writes only to an address of the folder's own provider, and only into a new, empty file ([Photos](../apps/photos/spec.md#saving-many), point 4) |
 
 ## What sync needs first
 
@@ -370,6 +380,10 @@ the stream when sync first needs them
    win everywhere. To decide: which time such an erase gets, and how the
    files in a folder that was brought back are kept, since **Restore**
    writes only the folder.
+8. **Photos added on two phones.** The same photo added on both is there
+   twice, since an exact copy is looked for only when a photo is added.
+   And one phone that erases a photo or an album while another puts that
+   photo into it leaves an entry that shows nowhere.
 
 ## Where the code goes
 
@@ -383,9 +397,10 @@ the stream when sync first needs them
 | The PDF process | `feature/drive`. Photos does not need it. |
 
 What Photos takes over as it is: the streams, reading from the middle,
-the thumbnails, the player, the rules for room and long work. Its
-specification says what is its own, such as the time and the place in a
-photo.
+the thumbnails, the player, the rules for room and long work.
+[Its specification](../apps/photos/spec.md) says what is its own: the time
+and the place in a photo, the photo from the camera, exact copies, and
+many copies into one folder.
 
 ## What the tests must cover
 
@@ -423,6 +438,25 @@ photo.
    backup was restored, and a flush that fails says so.
 10. That no plain bytes are left in any folder of the app after a file was
    shown.
+11. The photo from the camera: a stop of the app before, while and after
+   the camera writes, and between each two writes that follow; a full
+   storage; a cancel with an empty file, and one with a photo in it; and an
+   answer that a photo was taken, with an empty file, which the user is
+   told. No photo is lost or there twice, and the plain file is gone once
+   the photo is added, and not before the database was flushed. A photo
+   that was discarded never comes back, also after a stop between each two
+   writes, and when the capture file cannot be removed.
+12. Many copies into one folder: a folder that refuses a file, with no name
+   in the log of the app; two photos with one name; a storage app that
+   names the same file twice, one that is not empty, a `file:` address, a
+   file of the app itself or a file of another provider, into none of which
+   a byte is written; a damaged photo, which leaves no file; a stop; and a
+   stop of the app behind the folder picker, which is told. On the
+   emulator: after the end the app has no access to the folder any more.
+13. An exact copy: not added again; a photo of the same size with one
+   other byte, added; and a photo that goes into the trash after the
+   bytes were compared, and before the record is written: the new one is
+   added, with a whole stream.
 
 ## Assumptions
 
@@ -432,7 +466,8 @@ Choices this page made without a decision by the owner on that point.
    isolated process: Android decodes some kinds, such as HEIC, through its
    media processes, which an isolated process may not reach.
 2. The thumbnail's ID is the file ID with another version digit.
-3. Thumbnails are WebP, 320 pixels, quality 80.
+3. Thumbnails are WebP, quality 80, of 320 pixels in Drive and a square
+   of 360 in Photos.
 4. 500 MB stay free.
 5. The file part stays in `core/photos`. No module is added.
 
