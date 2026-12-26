@@ -393,7 +393,7 @@ Limits:
     setup code in the Cloudflare dashboard before you join again.
 11. Water 1.0.2, Reminders 1.0.1, Tasks 1.0.0, Notes 1.0.0 and older
     versions cannot sync, and cannot allow a phone to join a server:
-    update them. For each of them on the phone, step 5 of
+    update them. For each of these four on the phone, step 5 of
     [Join a server](#join-a-server) says, for example, "Notes did not
     answer. Update Notes, or open it once, then try again." **Try
     again**, opening the app, and setting up its recovery key again do

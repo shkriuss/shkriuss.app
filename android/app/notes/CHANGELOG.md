@@ -48,8 +48,9 @@ Released as `notes-v1.1.0`.
   section Files of Settings try again every two seconds, and show what
   they hold as soon as Notes can read its database. What you typed in
   the open note stays. If the message stays, close Notes and open it
-  again. Before, it stayed until Android stopped Notes, also when only
-  one read had failed.
+  again. Before, it stayed in the list and in Settings until Android
+  stopped Notes, and in an open note until you closed that note, also
+  when only one read had failed.
 - A file that says "Not on this phone" now comes back when you restore a
   backup that holds it, also if you removed it, or deleted its note,
   after that backup and tapped **Undo**. Before, Notes said "Backup
