@@ -4,7 +4,7 @@ What others made and the apps contain: where it comes from, its licence
 and its notice.
 
 - Status: complete for Water, Reminders, Tasks, Notes, Budget, Meals
-  and Sync: everything that ships in the release APK of Water `1.0.2`,
+  and Sync: everything that ships in the release APK of Water `1.1.0`,
   of Reminders `1.0.1`, of Tasks `1.0.0`, of Notes `1.0.0`, of Budget
   `1.0.0` and of Sync `1.0.0`, and in Meals' release APK, and the
   screen that shows it in each app.
@@ -24,7 +24,7 @@ and its notice.
 
 ## What ships in Water
 
-Seven parts, in the release APK of Water `1.0.2`
+Seven parts, in the release APK of Water `1.1.0`
 ([How the list is made](#how-the-list-is-made)).
 
 | Part in the app's list | Version | Licence | What it is in Water |
@@ -305,7 +305,7 @@ The only cryptography library of the suite
   as "Copyright 2017 Google Inc." and "Copyright 2022 Google LLC".
 - **In the jar:** no licence text and no notice. One R8 rule file,
   `META-INF/proguard/protobuf.pro`.
-- **In Water's APK:** 375 class names under `com.google.crypto.tink`,
+- **In Water's APK:** 390 class names under `com.google.crypto.tink`,
   with the 64 of Protocol Buffers below.
 
 ### Protocol Buffers, inside Tink
@@ -444,9 +444,9 @@ page names the version that was checked
    `android/feature/meals` and in `android/feature/sync`, and the files
    in their `res/raw`, together. Each `LicencesTest` then needs the new count.
 
-### What the APK of Water 1.0.2 holds
+### What the APK of Water 1.1.0 holds
 
-What steps 1 and 2 give for version `1.0.2`, to compare with:
+What steps 1 and 2 give for version `1.1.0`, to compare with:
 
 - The class path has the 110 modules.
 - The APK has one dex file. It holds classes of the seven parts, with
