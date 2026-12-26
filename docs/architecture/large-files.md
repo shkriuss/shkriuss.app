@@ -269,8 +269,10 @@ many minutes.
 3. When the user leaves the app, the work goes on as long as Android lets
    it. Android can pause an app that is not on the screen, or stop it. A
    paused one goes on when the user comes back. After a stop:
-   - a file that was being added is not added, and its part goes at the
-     next start;
+   - a file that was being added is not added, nor are those that waited,
+     and its part goes at the next start. The app then says that some may
+     be missing: it keeps on the phone, from before the first file until
+     the user was told the end, how many files it was asked to add;
    - a backup was not made. The unfinished file has no End and is never
      taken for a backup;
    - a restore changed nothing, or all records are there and the next
@@ -300,6 +302,19 @@ many minutes.
    one content for good (rule 2), and only its name, its place and the
    trash change. Without it, a file that is missing here and was renamed
    after the backup could never come back.
+5. **A stream that the app found damaged while it read it is not whole**
+   either, until the app's next start. The app remembers its file ID in
+   memory only. A restore replaces such a stream, and a backup leaves it
+   out and counts it, as one that is missing. So a new backup does not
+   pass damaged bytes on as good ones. A failed read is not damage.
+6. **"Restored" comes after a flush.** The staged streams are flushed
+   already ([Staging](backup-format.md#staging)). When they have moved in,
+   the app flushes their folder, and the database with a checkpoint. Only
+   then does it sweep and say that the backup was restored, since the user
+   may delete the backup next. Without the flush, a power loss could take
+   the records, and the next start would remove the streams. If the
+   checkpoint still fails after it was tried again, the app says that the
+   backup must stay for now.
 
 ## Erasing
 
@@ -347,6 +362,14 @@ the stream when sync first needs them
    folder while another adds a file to it.
 6. The limits against a server that hands out old files, as Notes has with
    its 1 GB.
+7. **Erasing by age.** It is not the user's own action, so it may not write
+   with the time of now
+   ([Conflict rules](sync-protocol.md#conflict-rules), point 10). With
+   that time, a phone that is offline would erase a file that another
+   phone took out of the trash the day before, and its later write would
+   win everywhere. To decide: which time such an erase gets, and how the
+   files in a folder that was brought back are kept, since **Restore**
+   writes only the folder.
 
 ## Where the code goes
 
@@ -382,7 +405,8 @@ photo.
 6. Adding: a provider that ends early, one that gives no size, one that
    gives more, one that never ends, a full storage, **Stop**, and a stop
    of the app between each two writes. The database is flushed before the
-   app says that files were added, and a flush that fails says so.
+   app says that files were added, and a flush that fails says so. After
+   a stop, the next start says that files may be missing.
 7. Thumbnails: the bytes above against a fixed example, one in the place
    of another, a damaged one, one of a file that is gone, and all of them
    gone after the move of the file keys.
@@ -393,7 +417,10 @@ photo.
 9. A restore of a file whose stream is missing or cut here, with a record
    that is the same, older and newer than the backup's, and renamed,
    moved or trashed since: the stream moves in. For a file that was erased
-   it does not, and a whole stream here stays.
+   it does not, and a whole stream here stays. A stream of the right
+   length that was found damaged is replaced, and a backup leaves it out
+   and counts it. The database is flushed before the app says that the
+   backup was restored, and a flush that fails says so.
 10. That no plain bytes are left in any folder of the app after a file was
    shown.
 

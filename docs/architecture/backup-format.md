@@ -646,11 +646,11 @@ three answers:
    moved in when the answer is "same" and the app has no stream for that
    file. It is never moved in when the stored record is newer: that
    record holds another file key, which cannot open the backup's stream.
-   - The exception is an app in which a file's ID has one key and one
-     content for good, while its record can change, as when a file is
-     renamed. It moves a stream in whichever record won, if the file is
+   - The exception is Drive and Photos. There a file's ID has one key and
+     one content for good, while its record can change, as when a file is
+     renamed. They move a stream in whichever record won, if the file is
      not deleted and has no whole stream here
-     ([large-files.md](large-files.md#backup), point 4).
+     ([large-files.md](large-files.md#backup), points 4 and 5).
 
 What this rule cannot do, said plainly:
 

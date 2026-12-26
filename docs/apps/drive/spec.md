@@ -267,7 +267,17 @@ and:
    comes to the first level. Then it gives a taken name a number.
 8. The next file starts only while Drive is on the screen and not locked.
    The files that wait are in memory only. If Android stops Drive, they are
-   not added, and nothing says so at the next start.
+   not added.
+   - So that the user hears of it, Drive keeps on this phone how many files
+     it was asked to add (`adding`), and flushes that before the first
+     file. Another pick adds its number. It goes back to 0 when the line of
+     adding goes: by itself when all were added, or with **Close**.
+   - If it is not 0 at a start, the line says "Drive stopped while it added
+     300 files. Some may be missing. Look for them here before you delete
+     the originals.", with **Close**. It does not say how many are here:
+     after a power loss that number could be wrong.
+   - If the number cannot be kept, no file is added: "Could not be saved.
+     The phone may be full."
 9. **Stop** ends the file that is being added and drops those that wait.
    The files added before stay: "Stopped. 3 of 12 files were added."
 10. The words for a file that was not added:
@@ -415,7 +425,7 @@ never in it, and a deleted one always is.
 |---|---|
 | The streams, named by the file's `id`, and `<id>.part` while one is written | The folder `files/` in Drive's no-backup files folder |
 | The thumbnails, named the same way | The folder `thumbnails/` beside it |
-| The order of the lists (`order`, 0 for the name, 1 for the newest first), when Drive last looked at the trash (`trashSeen`) and from when it may erase by age (`trashFrom`), in milliseconds since 1970 UTC, 0 to 253,402,300,799,999, and whether the dialog about originals was shown (`originals`, 0 or 1) | One preferences file, `app.shkriuss.drive`, in Drive's private storage. No name of a file. A value that cannot be read or is outside its limits counts as missing: the order is by name, the trash waits 24 hours, and the dialog shows once more. |
+| The order of the lists (`order`, 0 for the name, 1 for the newest first), when Drive last looked at the trash (`trashSeen`) and from when it may erase by age (`trashFrom`), in milliseconds since 1970 UTC, 0 to 253,402,300,799,999, whether the dialog about originals was shown (`originals`, 0 or 1), and how many files Drive was asked to add and has not told the end of (`adding`, 0 to 1,000,000) | One preferences file, `app.shkriuss.drive`, in Drive's private storage. No name of a file. A value that cannot be read or is outside its limits counts as missing: the order is by name, the trash waits 24 hours, the dialog shows once more, and no line speaks of files that were being added. |
 
 The files of `core/security`, `core/crypto` and `core/backup` are as in
 Water.
@@ -463,16 +473,16 @@ thumbnail that no record needs, and the next start removes it.
 
 | Action | Writes, in order | If Drive stops in between |
 |---|---|---|
-| Add a file | The part; the rename; the record; the thumbnail; after the last file, the flush of the database | Before the record, the next start removes the part or the stream, and the file is not added. After a power loss before the flush, the same can happen to a file whose record was written: Drive had not said yet that it was added. The files that waited are not added. |
+| Add files | `adding`; for each file the part, the rename, the record and the thumbnail; after the last file the flush of the database; `adding` again when the line goes | Before the record, the next start removes the part or the stream, and the file is not added. After a power loss before the flush, the same can happen to a file whose record was written: Drive had not said yet that it was added. The files that waited are not added. The next start says that some may be missing ([Adding files](#adding-files), point 8). |
 | New folder, rename, move, move to trash, **Undo**, **Restore** | One transaction | Nothing is half done. |
 | Erase | One transaction; the streams and thumbnails; the cut of the write-ahead file | After the transaction they are erased. The next start does the rest. |
 | A look at the trash | The phone-only file; then the erase | The next look erases. |
 | The file key move | One transaction for each file; the thumbnails go; the end of the move | The next start goes on. |
 | Save a copy | The document only | A copy cut short stays where you chose. Drive cannot tell. Save it again. |
-| A restore | One transaction; the streams move in; the sweep; `trashFrom` | A file whose stream has not moved shows "Not on this phone". Restoring the same backup again brings it, also after the file was renamed, moved or trashed. The next look at the trash after a stop can come without the 24 hours, if `trashFrom` was not written. |
+| A restore | `trashFrom`; one transaction; the streams move in; the flush of the database; the sweep; `trashFrom` again | A file whose stream has not moved shows "Not on this phone". Restoring the same backup again brings it, also after the file was renamed, moved or trashed. After a power loss before the flush, the records can be gone, and the next start removes the streams: Drive had not said yet that the backup was restored. |
 
-To close that last gap, a restore writes `trashFrom` once before its
-transaction and once after it.
+A restore writes `trashFrom` before its transaction too, so that the trash
+waits its 24 hours also after a stop.
 
 ### A write fails
 
@@ -485,12 +495,13 @@ transaction and once after it.
 | Erasing by age | Tried again at the next look. |
 | Removing a stream or a thumbnail, or the cut of the write-ahead file | Tried again at the next start. Before a backup, a failed cut stops the backup. |
 | A thumbnail | None is kept. The icon shows. |
-| The phone-only file | A new order holds until Drive stops. The trash erases nothing by age at that look. |
+| The phone-only file | No file is added. A new order holds until Drive stops. The trash erases nothing by age at that look. |
 | Reading a stream | The file's [state](#files-that-cannot-be-opened). |
 | Writing a copy | As in [Notes](../notes/spec.md#a-write-fails). |
 | Reading the database for a screen | `ShkErrorState`: "Could not open your files." |
 | A backup or a restore | As in [Water](../water/spec.md#backup-and-restore-screens). A restore rolls back. |
 | Moving a restored file in | As in [Notes](../notes/spec.md#a-write-fails): the records stay, and the restore says that some files could not be moved in. |
+| The flush after a restore | Tried again. Then the restore says that the backup must stay for now ([After a restore](#after-a-restore), point 2). |
 | The PDF process ends or gives no answer within 30 seconds | "Drive cannot show this file." |
 
 A full phone can refuse also the write that erases. The 500 MB that Drive
@@ -592,9 +603,9 @@ Wiped, a folder and a file:
    of the files that are not deleted, also those in the trash. No file is
    added or erased while a backup is written, so this is the one snapshot
    that the format asks for.
-2. A file whose stream is not on the phone, or is not as long as its size
-   says, is left out and counted, as in
-   [Notes](../notes/spec.md#writing), point 3. Its record goes in.
+2. A file whose stream is not on the phone, is not as long as its size
+   says, or was found damaged since Drive started, is left out and counted,
+   as in [Notes](../notes/spec.md#writing), point 3. Its record goes in.
 3. The dialogs show a progress bar and the percent, and the screen stays
    on. They have a button, **Stop**:
 
@@ -641,8 +652,11 @@ refuse: [Where an item shows](#where-an-item-shows) has a place for it.
    Drive has changed."
 2. A stream moves in for every file that is not deleted now and has no
    whole stream here, whichever of the two records is the newer one
-   ([Backup](../../architecture/large-files.md#backup), point 4). Then
-   Drive sweeps.
+   ([Backup](../../architecture/large-files.md#backup), points 4 and 5).
+   Then Drive flushes the database, sweeps, and only then says "Backup
+   restored". If the flush fails, it says so with one more sentence: "The
+   phone could not confirm that everything is saved. Keep the backup for
+   now."
 3. The trash waits 24 hours before it erases by age.
 4. What was moved, renamed or trashed after the backup stays so, since the
    newest edit wins. What was erased here stays erased, but for an item
@@ -663,8 +677,9 @@ Drive and Photos together, as a step of its own.
 1. Settings has no section Sync. Drive has no courier provider, and its
    database no `sync_` tables. The version that syncs adds them, as
    [Notes](../notes/spec.md#as-in-water-and-tasks) did.
-2. No stored file has to change for it, and no record. What must be decided
-   first is in
+2. No stored file has to change for it, and no layout of a record. What
+   must be decided first, such as how the trash erases by age on several
+   phones, is in
    [What sync needs first](../../architecture/large-files.md#what-sync-needs-first).
 3. The Sync app does not list Drive.
 
@@ -822,8 +837,12 @@ Choices this page made without a decision by the owner on that point.
 4. **A damaged database.** The files put aside with it take their room
    until you delete them in Settings. On a phone that is more than half
    full, there may be no room to restore a backup before that.
-5. **A damaged stream of the right length** stays damaged after a restore
-   that holds a good copy, as in [Notes](../notes/spec.md#open), point 7.
+5. **Damage that nobody has seen since Drive started.** A stream of the
+   right length counts as whole until Drive reads the damaged place. Until
+   then a restore does not replace it, and a new backup takes the damage
+   over without a word. To heal a damaged file: open it, so that Drive says
+   that it is damaged, and then restore a backup that holds a good copy.
+   The user guide says so, and advises to keep an older backup too.
 6. **Backups made before an erase** still hold the erased files. The user
    guide says so.
 7. **One ID in two record types**, as Tasks' open item 6.
