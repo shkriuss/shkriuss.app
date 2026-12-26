@@ -29,6 +29,8 @@ Folders:
   specification.
 - [calendar/](calendar/README.md): Calendar, events with reminders beside
   Georgian holidays, with its specification.
+- [drive/](drive/README.md): Drive, encrypted files in folders, with its
+  specification.
 
 What else belongs here:
 

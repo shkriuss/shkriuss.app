@@ -1954,9 +1954,10 @@ Water:
 3. Done: when the app checks a backup. After every backup,
    by itself, and before every restore (owner's decision;
    [backup-format.md](../architecture/backup-format.md#open-questions),
-   question 2). What keeps a long backup running while the screen is off
-   stays open for the first app that stores large files (question 3).
-   Water stores no files.
+   question 2). No service keeps a long backup running once the app
+   has left the screen, also not for large files
+   ([large-files.md](../architecture/large-files.md#long-work)). Water
+   stores no files.
 4. Done: the data inventory, what data each app stores, and
    where ([data-inventory.md](data-inventory.md)).
 5. Reminders on a GrapheneOS phone: after a restart, in a second

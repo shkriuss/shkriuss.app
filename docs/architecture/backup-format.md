@@ -646,6 +646,11 @@ three answers:
    moved in when the answer is "same" and the app has no stream for that
    file. It is never moved in when the stored record is newer: that
    record holds another file key, which cannot open the backup's stream.
+   - The exception is Drive and Photos. There a file's ID has one key and
+     one content for good, while its record can change, as when a file is
+     renamed. They move a stream in whichever record won, if the file is
+     not deleted and has no whole stream here
+     ([large-files.md](large-files.md#backup), points 4 and 5).
 
 What this rule cannot do, said plainly:
 
@@ -1023,8 +1028,9 @@ What is left, with the work that decides it.
    its [specification](../apps/notes/spec.md#writing): a progress bar
    and the percent from `BackupProgress`, the screen kept on while a
    backup, its check or a restore runs, and no service and no
-   permission for one. A backup that Android stops is not made. Drive
-   and Photos decide again for larger files.
+   permission for one. A backup that Android stops is not made. For
+   files of several gigabytes the answer is the same, with a button to
+   stop ([large-files.md](large-files.md#long-work)).
 4. **One snapshot of records and files.** How an app with files makes
    sure that a file in a backup is the content its record describes,
    when a file can change while a backup runs. Answered for Notes in its
