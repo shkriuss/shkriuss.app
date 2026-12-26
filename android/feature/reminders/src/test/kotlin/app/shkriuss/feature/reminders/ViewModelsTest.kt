@@ -248,7 +248,8 @@ class ViewModelsTest {
         database.refuseWritesTo(ReminderEntity.TABLE)
         model.undo()
 
-        assertTrue(model.state.await { it.snackbar is PastSnackbar.CouldNotChange }.rows.isEmpty())
+        // The list is read again on Room's thread, so it can be empty only after the snackbar shows.
+        model.state.await { it.snackbar is PastSnackbar.CouldNotChange && it.rows.isEmpty() }
         assertEquals(emptyList<Reminder>(), live())
     }
 
@@ -496,6 +497,76 @@ class ViewModelsTest {
         assertEquals(MONDAY, model.openForm().date)
         model.onDateChange(LocalDate.of(2101, 1, 1))
         assertEquals(LocalDate.of(2100, 12, 31), model.openForm { it.date.year == 2100 }.date)
+    }
+
+    @Test
+    fun withAClockPast2100TheDatePickerOffersOnlyToday() {
+        val today = LocalDate.of(2101, 1, 5)
+        clockTo(today.atTime(9, 30))
+        val model = form()
+        model.openNew()
+        model.onDateChange(today.plusDays(1))
+        assertEquals(today, model.openForm().date)
+        model.onDateChange(LocalDate.of(2100, 12, 31))
+        assertEquals(today, model.openForm().date)
+    }
+
+    @Test
+    fun withAClockBefore1970AReminderIsSavedOnTheFirstDayRemindersKeeps() {
+        clockTo(LocalDateTime.of(1969, 12, 31, 9, 30))
+        assertEquals(LocalDate.EPOCH, upcoming().state.value.today)
+        val model = form()
+        model.openNew()
+        assertEquals(LocalDate.EPOCH, model.openForm().date)
+        model.onTitleChange("Call the bank")
+        model.save()
+        model.state.await { it.form == null }
+
+        for ((title, repeat) in listOf("Pills" to Repeat.DAILY, "Gym" to Repeat.WEEKLY)) {
+            model.openNew()
+            model.onTitleChange(title)
+            model.onRepeatChange(repeat)
+            model.save()
+            model.state.await { it.form == null }
+        }
+
+        assertEquals(setOf("Call the bank", "Pills", "Gym"), live().map { it.title }.toSet())
+        assertEquals(setOf(LocalDate.EPOCH), live().map { it.schedule.date }.toSet())
+    }
+
+    @Test
+    fun withAClockPastTheYear9999ASaveKeepsTheLastDayRemindersKeeps() {
+        clockTo(LocalDateTime.of(10_000, 1, 5, 9, 30))
+        val lastDay = LocalDate.of(9999, 12, 31)
+        assertEquals(lastDay, upcoming().state.value.today)
+        val model = form()
+        model.openNew()
+        model.onTitleChange("Pills")
+        model.save()
+        // Once, on the last day: its time has passed, and the form says so.
+        assertEquals(lastDay, model.openForm { it.timeError }.date)
+
+        model.onRepeatChange(Repeat.DAILY)
+        model.save()
+        model.state.await { it.form == null }
+        assertEquals(Schedule(Repeat.DAILY, lastDay, 10 * 60), live().single().schedule)
+    }
+
+    @Test
+    fun eachSaveRefusedForTheTitleAsksTheScreenToShowIt() {
+        val model = form()
+        model.openNew()
+        model.save()
+        assertEquals(1, model.openForm { it.titleError != null }.titleRefusals)
+        model.save()
+        assertEquals("also with the same words", 2, model.openForm { it.titleRefusals == 2 }.titleRefusals)
+
+        // Every week with no day: another field is wrong, not the title.
+        model.onTitleChange("Gym")
+        model.onRepeatChange(Repeat.WEEKLY)
+        model.onDayChange(DayOfWeek.MONDAY, chosen = false)
+        model.save()
+        assertEquals(2, model.openForm { it.daysError }.titleRefusals)
     }
 
     @Test

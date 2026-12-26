@@ -460,11 +460,15 @@ Version 1.0.1 has these known problems and limits.
 Not known yet:
 
 1. How TalkBack reads "Snooze 10 min" on the button of a notification.
-2. Whether reminders are lost when many were missed at once. Android
-   limits how many notifications one app shows.
 
 Limits of reminders:
 
+2. Android shows at most 50 notifications of one app at a time. With
+   about that many reminders on the screen, the next one does not show,
+   and Reminders cannot tell. It counts it as shown: a one-time reminder
+   goes to **Past**, and one that repeats waits for its next time. So
+   swipe away the reminders you have seen, and look at **Past** after
+   the phone was off for long.
 3. No reminder comes after a restart until you unlock the phone once.
    Reminders cannot run before that. Then a missed reminder shows late.
 4. No reminder comes while Reminders' profile or Private Space is

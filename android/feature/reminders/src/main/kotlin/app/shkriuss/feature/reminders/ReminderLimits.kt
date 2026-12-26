@@ -19,9 +19,19 @@ object ReminderLimits {
     /** The last minute of a day, 23:59. */
     const val LAST_MINUTE: Int = 1_439
 
-    /** The last date the form's date picker offers. The first is today. */
-    val LAST_PICKER_DATE: LocalDate = LocalDate.of(2100, 12, 31)
+    private val LAST_PICKER_DATE: LocalDate = LocalDate.of(2100, 12, 31)
+
+    /** The last date the form's date picker offers on [today], its first: 31 Dec 2100, or [today] with a clock past it. */
+    fun lastPickerDate(today: LocalDate): LocalDate = maxOf(LAST_PICKER_DATE, today)
 }
+
+/**
+ * This date, or the nearer end of [ReminderLimits.DAYS] if it lies outside
+ * them. A clock before 1970 gives 1970-01-01, and one past the year 9999
+ * gives 9999-12-31: the table and every backup refuse any other day.
+ */
+fun LocalDate.heldToReminderDays(): LocalDate =
+    LocalDate.ofEpochDay(toEpochDay().coerceIn(ReminderLimits.DAYS.first.toLong(), ReminderLimits.DAYS.last.toLong()))
 
 /** Why a title is refused: the words under the field. */
 enum class TitleProblem {

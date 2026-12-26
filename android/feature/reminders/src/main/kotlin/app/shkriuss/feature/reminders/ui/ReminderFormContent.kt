@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -136,21 +138,25 @@ private fun formTitle(form: ReminderForm): String =
  * The fields of the form, from top to bottom (spec, "The reminder form"):
  * the title, the repeat, the date or the days, the time, the line "Next",
  * and the buttons. A wrong field shows its words under it, and TalkBack
- * announces them. A new reminder starts with the keyboard on the title.
- * The keyboard is asked not to learn the title.
+ * announces them. A Save refused for the title scrolls to it. A new
+ * reminder starts with the keyboard on the title. The keyboard is asked
+ * not to learn the title.
  */
 @Composable
 private fun FormFields(form: ReminderForm, next: LocalDateTime?, model: ReminderFormViewModel, format: RemindersFormat, today: LocalDate) {
     var picker by rememberSaveable { mutableStateOf<FormPicker?>(null) }
     val titleField = remember { FocusRequester() }
     if (!form.isEdit) LaunchedEffect(Unit) { titleField.requestFocus() }
+    // On a phone held sideways the title is out of sight at Save, and its words would be too.
+    val titlePlace = remember { BringIntoViewRequester() }
+    LaunchedEffect(form.titleRefusals) { if (form.titleError != null) titlePlace.bringIntoView() }
     ShkTextField(
         value = form.title,
         onValueChange = model::onTitleChange,
         label = stringResource(R.string.reminders_title),
         errorText = form.titleError?.let { titleProblemText(it, format) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-        modifier = Modifier.focusRequester(titleField),
+        modifier = Modifier.focusRequester(titleField).bringIntoViewRequester(titlePlace),
         // The title is the user's own text: the keyboard is asked not to learn it (the owner's decision 13).
         keyboardLearns = false,
     )
@@ -206,17 +212,20 @@ private fun FormFields(form: ReminderForm, next: LocalDateTime?, model: Reminder
 
     val close = { picker = null }
     when (picker) {
-        FormPicker.DATE -> ShkDatePicker(
-            title = stringResource(R.string.reminders_date),
-            onDateChosen = model::onDateChange,
-            onDismissRequest = close,
-            // A date before today, of a past reminder or of a repeat that started
-            // earlier, cannot be chosen again. The picker then opens on this month
-            // with no date chosen, and the form keeps its date until one is.
-            selectedDate = form.date.takeIf { it in today..ReminderLimits.LAST_PICKER_DATE },
-            earliestDate = today,
-            latestDate = ReminderLimits.LAST_PICKER_DATE,
-        )
+        FormPicker.DATE -> {
+            val lastDate = ReminderLimits.lastPickerDate(today)
+            ShkDatePicker(
+                title = stringResource(R.string.reminders_date),
+                onDateChosen = model::onDateChange,
+                onDismissRequest = close,
+                // A date before today, of a past reminder or of a repeat that started
+                // earlier, cannot be chosen again. The picker then opens on this month
+                // with no date chosen, and the form keeps its date until one is.
+                selectedDate = form.date.takeIf { it in today..lastDate },
+                earliestDate = today,
+                latestDate = lastDate,
+            )
+        }
         FormPicker.TIME -> {
             val passed = stringResource(R.string.reminders_time_passed)
             ShkTimePicker(

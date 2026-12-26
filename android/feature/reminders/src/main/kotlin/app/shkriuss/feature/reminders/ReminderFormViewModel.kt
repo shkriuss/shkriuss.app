@@ -55,6 +55,8 @@ data class ReminderForm(
      * be hidden. Nothing was written. It stays until the next Save.
      */
     val saveFailed: Boolean = false,
+    /** Counts the Saves refused for a wrong title. At each one the screen scrolls to the title, which may be out of sight. */
+    val titleRefusals: Int = 0,
     /** True while Save writes. Another Save does nothing then, and the form takes no change. */
     val saving: Boolean = false,
     /** The reminder as stored when the form opened, for Edit. A Save with no change writes nothing. */
@@ -112,7 +114,8 @@ sealed interface FormSnackbar {
 object FormRules {
     /**
      * A new reminder: Once, today, at the next full hour. At 23:10 that
-     * is tomorrow at 00:00.
+     * is tomorrow at 00:00. The date is one a reminder can have
+     * ([heldToReminderDays]).
      */
     fun newForm(now: ClockReading): ReminderForm {
         val start = now.local.truncatedTo(ChronoUnit.HOURS).plusHours(1)
@@ -120,7 +123,7 @@ object FormRules {
             reminderId = null,
             title = "",
             repeat = Repeat.ONCE,
-            date = start.toLocalDate(),
+            date = start.toLocalDate().heldToReminderDays(),
             weekdays = Weekdays.NONE,
             minuteOfDay = start.hour * MINUTES_PER_HOUR,
         )
@@ -283,7 +286,8 @@ class ReminderFormViewModel(
 
     /** The user picked a date in `ShkDatePicker`, from today to 31 Dec 2100. */
     fun onDateChange(date: LocalDate) = change { open ->
-        open.copy(date = date.coerceIn(time.reading().today, ReminderLimits.LAST_PICKER_DATE), timeError = false)
+        val today = time.reading().today
+        open.copy(date = date.coerceIn(today, ReminderLimits.lastPickerDate(today)), timeError = false)
     }
 
     /** The user chose [day] of the week, or not. */
@@ -330,8 +334,10 @@ class ReminderFormViewModel(
             onSaved()
             return
         }
+        val titleError = TitleRules.problemOf(open.title)
         val checked = open.copy(
-            titleError = TitleRules.problemOf(open.title),
+            titleError = titleError,
+            titleRefusals = if (titleError != null) open.titleRefusals + 1 else open.titleRefusals,
             daysError = open.repeat == Repeat.WEEKLY && open.weekdays == Weekdays.NONE,
             // A change of the title alone keeps a past time.
             timeError = newTime && open.repeat == Repeat.ONCE && FormRules.hasPassed(open.date, open.minuteOfDay, now),
