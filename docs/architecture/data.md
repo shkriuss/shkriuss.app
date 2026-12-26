@@ -41,7 +41,7 @@ kept).
    app's one `DatabaseFile` ([A damaged file](#a-damaged-file)):
 
    ```kotlin
-   val file = DatabaseFile(context, "water.db")
+   val file = DatabaseFile(context, "water.db", folders = emptyList())
    val database = systemSqliteDatabaseBuilder<WaterDatabase>(file)
        .addMigrations(*WaterMigrations.All.toTypedArray())
        .build()
@@ -78,6 +78,11 @@ Every table that stores records has these columns (ADR 0027).
 
 The first four are `RecordFields`. They travel with the record. The change
 number is a column of its own, so it stays on the device.
+
+`RecordIds` checks the form of an `id`. No write does, so an app checks
+the ID of each record from a backup or from sync, and each ID by which
+one record names another. What else a column may hold in place of an ID,
+such as `""` for Inbox in Tasks, is the app's own rule.
 
 The three times have limits. `createdAt`, `updatedAt` and `deletedAt` are
 from 0 to 253,402,300,799,999, the last millisecond of the year 9999
@@ -473,6 +478,23 @@ private fun <T> reads(read: suspend () -> T): Flow<Result<T>> =
 5. Only an `SQLException` counts as a failure of a read. Any other
    exception is a fault of the app, and closes it.
 
+## The clock of the screens
+
+Each app has one `ScreenClock`, which every ViewModel observes, so that no
+two screens disagree about which day is today.
+
+1. While a screen watches, it reads the phone's clock at each whole
+   minute (`millisToNextMinute`). Water reads it at least once a minute
+   and at midnight.
+2. The app calls `check` each time a screen comes to the front, which
+   reads the clock at once.
+3. Android tells no screen that the clock or the time zone was changed. So
+   such a change shows within a minute.
+4. With no screen it waits for nothing. The app also runs without one,
+   when a reminder is due.
+5. The app gives what a reading holds and how long the wait is. Its days,
+   limits and formats stay in the app.
+
 ## A damaged file
 
 SQLite finds a file damaged when bytes of it are not what they must be,
@@ -518,7 +540,8 @@ its folder `shk-damaged/`:
   included. No file is ever overwritten.
 - An app whose records name files gives `DatabaseFile` their folder, as
   Notes and Meals do. Beside an empty database, the sweep at the start of
-  the app would delete them as files that no record needs.
+  the app would delete them as files that no record needs. There is no
+  default: an app that stores no files says so with an empty list.
 - For SQLite, a file of 0 bytes is a new database, and so is a file that
   is gone. SQLite even deletes a `-wal` file that is left beside it. But
   if that folder still holds a file, or the `-wal` file holds something,
@@ -750,6 +773,8 @@ a wrong migration and a missing step fail.
 |---|---|---|
 | `RecordWriterTest` | `core/data` | Stamping on create, update, delete and restore; deletes only mark; `updatedAt` moves forward when the clock is set back, stops at the last time a record can hold and never moves back; a clock before 1970 or past the year 9999 stamps the nearest time a record can hold, and a backup takes those records; every write gets a new change number, across the tables of a database; a number is not used again after a purge; a failed write transaction rolls back, its numbers with it. For `takeFromBackup`: each of its three answers, the record fields kept, a change number only for a write, a deletion as an edit like any other, the same records taken twice, several calls that roll back together, and a time that no record can hold refused. For `wipe` and `sealFileKeyAgain`: the four record fields kept, `updatedAt` too, a new change number, the record fields the caller changes ignored, a deleted record sealed again, nothing written when there is nothing to do, and a wipe that does not change which edit wins in a restore. For a reserved ID: it comes from the writer's `IdSource`, a create stores the record under it, only an ID this writer reserved and that is not stored is taken, and a create that rolls back keeps the ID reserved. For `createCopy`: a new ID and change number, the content and `createdAt` kept, `updatedAt` now and never before `createdAt`, the record it copies left as it is, nothing written for a missing or deleted record, and a copy that rolls back with its transaction. For `repair`: a time before 1970 held to 0 and one past the year 9999 moved to the time of the repair, or to a later time of the record within the limits, `createdAt` and `deletedAt` never after `updatedAt`, a given time, a later edit and delete that still move forward, a deleted record too, the content the function changes, a new change number, and a backup on another phone that takes the repaired records; nothing written for a record within the limits or a missing one, and the record fields and the change number the function changes ignored. |
 | `ChangedSinceTest` | `core/data` | Paging reads every change once, in order, deleted records included; a clock set back hides no change; a write that commits while a reader is paging is read after it; the query plan uses the index. |
+| `RecordIdsTest` | `core/data` | Every ID that an app makes has the form of a record's ID, and no other text has it: upper case, another version or variant of a UUID, a character more or less, a digit of another script. |
+| `ScreenClockTest` | `core/data` | The clock of the screens reads after each wait while a screen watches, and at once when a screen asks; a second screen starts no second wait; with no screen it waits for nothing; and how long it is to the next whole minute, also before 1970. |
 | `DatabaseFileTest` | `core/data` | A real file, damaged in different ways: it stays byte for byte, but for the counter in its header that SQLite raises when an app opens it; the app is told, and every later use fails without touching it; **Try again** on a file that is fine and on one that is not; the move at the next start, with its folders and after a stop half way; what is put aside, and its deletion; a file that is empty or gone, by what is left of it, and first starts, which must not look like that. |
 | `SampleMigrationTest` | `core/data` | The example migration with its change numbers and counter, Room opening the migrated file and counting on, every version migrating to the newest, the record conventions, and that a wrong migration and a missing step fail, the missing step with Room's own message. |
 | `RecordConventionsTest` | `core/testing` | The conventions check passes a good database and names each problem; the change number check finds shared and too high numbers. |

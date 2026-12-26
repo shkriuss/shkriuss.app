@@ -1,6 +1,8 @@
 package app.shkriuss.feature.tasks
 
 import app.shkriuss.core.data.Clock
+import app.shkriuss.core.data.ScreenClock
+import app.shkriuss.core.data.millisToNextMinute
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -8,13 +10,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 
 /**
  * What the phone's clock showed at one moment: the moment, and the time
@@ -60,15 +56,7 @@ class TasksTime(
     fun reading(): ClockReading = ClockReading(clock.nowMillis(), zone())
 
     /** How long until the next whole minute, in milliseconds, at least one second. */
-    fun millisToNextMinute(): Long {
-        val now = clock.nowMillis()
-        return (MILLIS_PER_MINUTE - Math.floorMod(now, MILLIS_PER_MINUTE)).coerceAtLeast(MIN_WAIT_MILLIS)
-    }
-
-    private companion object {
-        const val MILLIS_PER_MINUTE = 60_000L
-        const val MIN_WAIT_MILLIS = 1_000L
-    }
+    fun millisToNextMinute(): Long = clock.millisToNextMinute()
 }
 
 /**
@@ -89,28 +77,17 @@ class TasksTime(
  * milliseconds. Tests pass their own.
  */
 class TasksNow(
-    private val time: TasksTime,
+    time: TasksTime,
     scope: CoroutineScope,
-    private val wait: suspend (millis: Long) -> Unit = { delay(it) },
+    wait: suspend (millis: Long) -> Unit = { delay(it) },
 ) {
-    private val current = MutableStateFlow(time.reading())
+    private val clock = ScreenClock(scope, time::reading, time::millisToNextMinute, wait)
 
     /** What the clock showed when it was read last. */
-    val reading: StateFlow<ClockReading> = current.asStateFlow()
-
-    init {
-        scope.launch {
-            current.subscriptionCount.map { it > 0 }.distinctUntilChanged().collectLatest { observed ->
-                while (observed) {
-                    check()
-                    wait(time.millisToNextMinute())
-                }
-            }
-        }
-    }
+    val reading: StateFlow<ClockReading> = clock.reading
 
     /** Reads the clock now. The screen calls it each time it comes to the front. */
     fun check() {
-        current.value = time.reading()
+        clock.check()
     }
 }

@@ -1,18 +1,14 @@
 package app.shkriuss.feature.notes
 
 import app.shkriuss.core.data.Clock
+import app.shkriuss.core.data.ScreenClock
+import app.shkriuss.core.data.millisToNextMinute
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 
 /**
  * What the phone's clock showed at one moment, for the screens: the
@@ -44,40 +40,18 @@ data class NotesClock(
  * which tests pass.
  */
 class NotesNow(
-    private val clock: Clock,
+    clock: Clock,
     scope: CoroutineScope,
-    private val zone: () -> ZoneId = ZoneId::systemDefault,
-    private val wait: suspend (millis: Long) -> Unit = { delay(it) },
+    zone: () -> ZoneId = ZoneId::systemDefault,
+    wait: suspend (millis: Long) -> Unit = { delay(it) },
 ) {
-    private val current = MutableStateFlow(read())
+    private val screens = ScreenClock(scope, { NotesClock(clock.nowMillis(), zone()) }, clock::millisToNextMinute, wait)
 
     /** What the clock showed when it was read last. */
-    val reading: StateFlow<NotesClock> = current.asStateFlow()
-
-    init {
-        scope.launch {
-            current.subscriptionCount.map { it > 0 }.distinctUntilChanged().collectLatest { observed ->
-                while (observed) {
-                    check()
-                    wait(millisToNextMinute())
-                }
-            }
-        }
-    }
+    val reading: StateFlow<NotesClock> = screens.reading
 
     /** Reads the clock now. The screens call it each time they come to the front. */
     fun check() {
-        current.value = read()
-    }
-
-    private fun read(): NotesClock = NotesClock(clock.nowMillis(), zone())
-
-    /** How long until the next whole minute, at least one second. */
-    private fun millisToNextMinute(): Long =
-        (MILLIS_PER_MINUTE - Math.floorMod(clock.nowMillis(), MILLIS_PER_MINUTE)).coerceAtLeast(MIN_WAIT_MILLIS)
-
-    private companion object {
-        const val MILLIS_PER_MINUTE = 60_000L
-        const val MIN_WAIT_MILLIS = 1_000L
+        screens.check()
     }
 }

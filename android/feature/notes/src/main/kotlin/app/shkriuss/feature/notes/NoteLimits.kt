@@ -1,5 +1,6 @@
 package app.shkriuss.feature.notes
 
+import app.shkriuss.core.data.RecordIds
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
 
@@ -200,7 +201,7 @@ object NoteRules {
      * here.
      */
     fun isStored(row: AttachmentEntity): Boolean {
-        if (!isId(row.noteId)) return false
+        if (!RecordIds.allows(row.noteId)) return false
         val withinLimits = FileText.isName(row.name) &&
             FileText.isType(row.mimeType) &&
             row.size in 0..NoteLimits.MOST_FILE_BYTES &&
@@ -220,9 +221,6 @@ object NoteRules {
         key.size in NoteLimits.WRAPPED_KEY_LENGTH &&
             NoteLimits.WRAPPED_KEY_START.indices.all { key[it] == NoteLimits.WRAPPED_KEY_START[it] }
 
-    /** True if [id] is 36 characters, lower case, a version 4 UUID, as `IdSource.RandomUuid` makes them. */
-    fun isId(id: String): Boolean = UUID_V4.matches(id)
-
     /** The note [row] in its wiped form: empty, not pinned, and no file changes counted. */
     fun wiped(row: NoteEntity): NoteEntity = row.copy(title = "", body = "", pinned = false, fileChanges = 0)
 
@@ -237,6 +235,4 @@ object NoteRules {
 
     /** The next value of `fileChanges`: one more, and 0 after 2,147,483,647, so that each change still writes the note. */
     fun nextFileChanges(current: Int): Int = if (current == Int.MAX_VALUE) 0 else current + 1
-
-    private val UUID_V4 = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 }

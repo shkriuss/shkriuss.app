@@ -7,6 +7,7 @@ import androidx.room3.useWriterConnection
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.Backups
 import app.shkriuss.core.crypto.RecoveryKey
+import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordFields

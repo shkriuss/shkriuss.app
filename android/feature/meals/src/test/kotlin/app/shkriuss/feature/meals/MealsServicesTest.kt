@@ -1,5 +1,6 @@
 package app.shkriuss.feature.meals
 
+import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.meals.data.MealsDatabase
 import java.io.File

@@ -9,10 +9,12 @@ import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
 import app.shkriuss.core.backup.CheckedBackup
 import app.shkriuss.core.backup.CheckedFile
+import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.Record
+import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.data.timesAreWithinLimits
@@ -245,7 +247,7 @@ internal class NotesBackupChecks(dataVersion: Int) : BackupChecker {
     /** Checks [record] and returns the note or the file it holds, as [NotesBackupCodec] decodes it. */
     fun take(record: BackupRecord): Record<*> {
         // takeFromBackup does not check the form of an ID. A file's ID names its stream on the phone.
-        if (!NoteRules.isId(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
+        if (!RecordIds.allows(record.fields.id)) throw UnreadableBackupException("a record ID that is not a version 4 UUID")
         return when (record.type) {
             NoteEntity.TABLE -> {
                 if (!noteIds.add(record.fields.id)) throw UnreadableBackupException("a note ID is there twice")

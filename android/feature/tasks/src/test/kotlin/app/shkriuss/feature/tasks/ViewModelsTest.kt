@@ -111,6 +111,24 @@ class ViewModelsTest {
         RecordWriter(database, database.tasks(), TestClock(), TestIdSource()).takeFromSync(came) { _, _ -> 0 }
     }
 
+    @Test
+    fun theClockOfTheScreensReadsAgainAtTheNextWholeMinuteWhileItIsObserved() = runBlocking {
+        val waits = Channel<Long>(Channel.UNLIMITED)
+        val screens = TasksNow(time, sourceScope) { millis ->
+            waits.send(millis)
+            waitEnds.receive()
+        }
+        sourceScope.launch { screens.reading.collect {} }
+        // Read at 09:30:15: the next read at 09:31:00.
+        assertEquals(45_000L, withTimeout(5_000) { waits.receive() })
+
+        clock.setTo(monday(9, 31))
+        waitEnds.send(Unit)
+
+        assertEquals(60_000L, withTimeout(5_000) { waits.receive() })
+        assertEquals(readingAt(monday(9, 31)), screens.reading.value)
+    }
+
     // Today.
 
     @Test

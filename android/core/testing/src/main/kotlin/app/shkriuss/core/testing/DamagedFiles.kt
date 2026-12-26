@@ -43,11 +43,11 @@ fun findDamaged(file: DatabaseFile) {
  * the app's database. Settings then shows the section "Damaged file".
  */
 fun putDamagedAside(context: Context, name: String, atMillis: Long, size: Int = SOME_PAGES) {
-    val file = DatabaseFile(context, name, clock = TestClock(atMillis))
+    val file = DatabaseFile(context, name, folders = emptyList(), clock = TestClock(atMillis))
     writeDamaged(file, size)
     check(runBlocking { file.startEmpty() }) { "Start empty was not written down" }
     // The next start of the app.
-    DatabaseFile(context, name)
+    DatabaseFile(context, name, folders = emptyList())
     check(File(context.noBackupFilesDir, "shk-damaged/$atMillis/$name").length() == size.toLong()) { "The file was not put aside" }
 }
 
@@ -90,11 +90,11 @@ fun loseAllButChanges(context: Context, name: String, size: Int = SOME_PAGES): F
 /** As [putDamagedAside], for a database file that is lost: its write-ahead file of [size] bytes goes aside. */
 fun putChangesAside(context: Context, name: String, atMillis: Long, size: Int = SOME_PAGES) {
     loseAllButChanges(context, name, size)
-    val file = DatabaseFile(context, name, clock = TestClock(atMillis))
+    val file = DatabaseFile(context, name, folders = emptyList(), clock = TestClock(atMillis))
     check(file.remains == Remains.CHANGES) { "The file does not count as lost" }
     check(runBlocking { file.startEmpty() }) { "Start empty was not written down" }
     // The next start of the app.
-    DatabaseFile(context, name)
+    DatabaseFile(context, name, folders = emptyList())
     check(File(context.noBackupFilesDir, "shk-damaged/$atMillis/$name-wal").length() == size.toLong()) { "The write-ahead file was not put aside" }
 }
 
@@ -105,9 +105,9 @@ fun putChangesAside(context: Context, name: String, atMillis: Long, size: Int = 
  * [DatabaseFile].
  */
 fun loseEverything(context: Context, name: String) {
-    writeDamaged(DatabaseFile(context, name))
+    writeDamaged(DatabaseFile(context, name, folders = emptyList()))
     // A start with a file, which notes that there is one.
-    DatabaseFile(context, name)
+    DatabaseFile(context, name, folders = emptyList())
     check(context.deleteDatabase(name)) { "The database file is still there" }
 }
 

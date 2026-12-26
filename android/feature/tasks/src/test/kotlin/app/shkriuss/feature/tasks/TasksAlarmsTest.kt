@@ -2,7 +2,9 @@ package app.shkriuss.feature.tasks
 
 import android.content.ComponentName
 import android.content.Intent
+import androidx.room3.withWriteTransaction
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.notify.Alarm
 import app.shkriuss.core.notify.AlarmId
@@ -10,7 +12,6 @@ import app.shkriuss.core.notify.ButtonPress
 import app.shkriuss.core.notify.ChannelImportance
 import app.shkriuss.core.notify.R as NotifyR
 import app.shkriuss.core.notify.ShkNotification
-import androidx.room3.withWriteTransaction
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.tasks.data.TaskEntity
@@ -868,7 +869,7 @@ class TasksAlarmsTest {
 
         val copy = copyAtAStart()
 
-        assertTrue("the copy has a version 4 ID", TaskRules.isId(copy.id))
+        assertTrue("the copy has a version 4 ID", RecordIds.allows(copy.id))
         assertEquals("the one alarm is the reminder that the old task still had to show", listOf(setup.millisOf(monday(9))), setup.waiting())
         setup.device.fireTheAlarm()
         assertEquals("Missed: 09:00", shownOf(copy).text)

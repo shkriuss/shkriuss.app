@@ -9,8 +9,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -71,6 +75,26 @@ class BudgetTimeTest {
         val after = BudgetClock(millisOf(LocalDateTime.of(2150, 1, 1, 0, 0)), ZoneOffset.UTC)
         assertEquals(Days.LAST, after.today)
         assertEquals(1_571, after.thisMonth)
+    }
+
+    @Test
+    fun theClockOfTheScreensReadsAgainAtTheNextWholeMinuteWhileItIsObserved() = runBlocking {
+        val clock = clockAt(LocalDateTime.of(2026, 12, 31, 23, 59, 15))
+        val waits = Channel<Long>(Channel.UNLIMITED)
+        val waitEnds = Channel<Unit>(Channel.UNLIMITED)
+        val now = BudgetNow(clock, scope, { ZoneOffset.UTC }) { millis ->
+            waits.send(millis)
+            waitEnds.receive()
+        }
+        scope.launch { now.reading.collect {} }
+        assertEquals(45_000L, withTimeout(5_000) { waits.receive() })
+        assertEquals(DECEMBER, now.reading.value.thisMonth)
+
+        clock.setTo(LocalDateTime.of(2027, 1, 1, 0, 0))
+        waitEnds.send(Unit)
+
+        assertEquals(60_000L, withTimeout(5_000) { waits.receive() })
+        assertEquals(DECEMBER + 1, now.reading.value.thisMonth)
     }
 
     @Test

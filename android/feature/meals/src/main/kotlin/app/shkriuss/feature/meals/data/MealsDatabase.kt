@@ -66,7 +66,7 @@ abstract class MealsDatabase : RoomDatabase() {
         const val FILE_NAME: String = "meals.db"
 
         /** The file `meals.db`, and the folder with the photos. No damage deletes them (docs/architecture/data.md, "A damaged file"). */
-        fun file(context: Context): DatabaseFile = DatabaseFile(context, FILE_NAME, listOf(MealsServices.PHOTOS_FOLDER))
+        fun file(context: Context): DatabaseFile = DatabaseFile(context, FILE_NAME, folders = listOf(MealsServices.PHOTOS_FOLDER))
 
         /** Opens [file], `meals.db`, with every migration and `secure_delete` on. Room stops if a step is missing; nothing is ever deleted. */
         fun open(file: DatabaseFile): MealsDatabase =

@@ -54,7 +54,7 @@ class SampleMigrationTest {
         migrations.createDatabase(1).use(::insertVersion1Rows)
         val context = InstrumentationRegistry.getInstrumentation().targetContext
 
-        val database = systemSqliteDatabaseBuilder<SampleDatabase>(DatabaseFile(context, migrations.databaseName))
+        val database = systemSqliteDatabaseBuilder<SampleDatabase>(DatabaseFile(context, migrations.databaseName, folders = emptyList()))
             .addMigrations(*SampleMigrations.All.toTypedArray())
             .build()
         val writer = RecordWriter(database, database.notes(), TestClock(), TestIdSource())

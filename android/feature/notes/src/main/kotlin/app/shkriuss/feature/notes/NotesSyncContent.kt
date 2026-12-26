@@ -1,9 +1,11 @@
 package app.shkriuss.feature.notes
 
 import app.shkriuss.core.backup.BackupRecord
-import app.shkriuss.core.crypto.KeyId
+import app.shkriuss.core.crypto.StreamLength
+import app.shkriuss.core.crypto.WrappedFileKey
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.SyncTake
 import app.shkriuss.core.data.SyncTaken
@@ -18,7 +20,6 @@ import app.shkriuss.feature.notes.data.NotesDatabase
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
-import java.nio.ByteBuffer
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -95,7 +96,7 @@ class NotesSyncContent(
      * valid.
      */
     override fun read(dataVersion: Int, entry: BackupRecord): SyncRecord? {
-        if (dataVersion != NotesBackupContent.DATA_VERSION || !NoteRules.isId(entry.fields.id)) return null
+        if (dataVersion != NotesBackupContent.DATA_VERSION || !RecordIds.allows(entry.fields.id)) return null
         return try {
             when (entry.type) {
                 NoteEntity.TABLE -> syncRecordOf(NotesBackupCodec.decodeNote(entry))
@@ -150,11 +151,11 @@ class NotesSyncContent(
     }
 
     override fun hasStream(fileId: String, length: Long): Boolean =
-        NoteRules.isId(fileId) && store.stream(fileId).let { it.isFile && it.length() == length }
+        RecordIds.allows(fileId) && store.stream(fileId).let { it.isFile && it.length() == length }
 
     // The restore is asked first: when it no longer names the stream, the move has ended, and the look sees what it left.
     override fun mayHaveStream(fileId: String, length: Long): Boolean =
-        NoteRules.isId(fileId) && (fileId in store.movingIn || mayBeStored(store.stream(fileId), length))
+        RecordIds.allows(fileId) && (fileId in store.movingIn || mayBeStored(store.stream(fileId), length))
 
     override fun openStream(fileId: String): InputStream = FileInputStream(store.stream(fileId))
 
@@ -247,18 +248,9 @@ class NotesSyncContent(
             NotesBackupCodec.encode(row),
             isFile = true,
             streamLength = if (wiped) null else StreamLength.of(row.size),
-            wrappedKeyId = keyIdOf(row.wrappedKey),
+            wrappedKeyId = WrappedFileKey.keyIdOf(row.wrappedKey),
             wiped = wiped,
             changeNumber = row.changeNumber,
         )
-    }
-
-    private companion object {
-        /** Where the key ID is in a wrapped file key: after its five header bytes and Tink's byte `01`. */
-        const val KEY_ID_OFFSET = 6
-
-        /** The key ID that the wrapped key [key] names in its bytes 6 to 9, or null for a wiped one. */
-        fun keyIdOf(key: ByteArray): KeyId? =
-            if (key.size < KEY_ID_OFFSET + Int.SIZE_BYTES) null else KeyId(ByteBuffer.wrap(key, KEY_ID_OFFSET, Int.SIZE_BYTES).int)
     }
 }

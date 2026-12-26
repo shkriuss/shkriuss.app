@@ -1,6 +1,7 @@
 package app.shkriuss.feature.tasks
 
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.feature.tasks.data.TaskEntity
@@ -99,15 +100,8 @@ object TaskRules {
             whenIsStored(row) &&
             (row.doneAt == null || RecordTimes.allows(row.doneAt))
 
-    /** True if [listId] is [INBOX], or 36 characters, lower case, a version 4 UUID. */
-    fun isListId(listId: String): Boolean = listId == INBOX || isId(listId)
-
-    /**
-     * True if [id] is 36 characters, lower case, a version 4 UUID, as the
-     * `id` of every record is (docs/architecture/data.md, "Record
-     * fields"). A list's ID is the `listId` of its tasks, which must be one.
-     */
-    fun isId(id: String): Boolean = UUID_V4.matches(id)
+    /** True if [listId] is [INBOX] or can be the ID of a list ([RecordIds]). */
+    fun isListId(listId: String): Boolean = listId == INBOX || RecordIds.allows(listId)
 
     /**
      * True if a backup and sync leave the record of [fields] out: a
@@ -119,7 +113,7 @@ object TaskRules {
      * deleted stays in, so a backup that holds it fails its check rather
      * than leave it out.
      */
-    fun isLeftOut(fields: RecordFields): Boolean = fields.isDeleted && !isId(fields.id)
+    fun isLeftOut(fields: RecordFields): Boolean = fields.isDeleted && !RecordIds.allows(fields.id)
 
     /** The due day, the repeat, its days, the day it counts from and the reminder time, and the rules that join them. */
     private fun whenIsStored(row: TaskEntity): Boolean {
@@ -142,7 +136,4 @@ object TaskRules {
         if (repeat == Repeat.WEEKLY) weekdays in 1..Weekdays.ALL else weekdays == Weekdays.NONE
 
     private fun day(epochDay: Int): LocalDate = LocalDate.ofEpochDay(epochDay.toLong())
-
-    /** A version 4 UUID in its 36-character lower-case form, as `IdSource.RandomUuid` makes them. */
-    private val UUID_V4 = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 }

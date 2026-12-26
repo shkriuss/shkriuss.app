@@ -7,8 +7,8 @@ object TasksSql {
 
     /**
      * A GLOB pattern that an ID matches when it is 36 characters, lower
-     * case, a version 4 UUID, as `TaskRules.isId` checks it. GLOB tells
-     * upper from lower case.
+     * case, a version 4 UUID, as `RecordIds` of `core/data` checks it.
+     * GLOB tells upper from lower case.
      */
     const val VERSION_4_ID: String =
         HEX4 + HEX4 + "-" + HEX4 + "-4" + HEX + HEX + HEX + "-[89ab]" + HEX + HEX + HEX + "-" + HEX4 + HEX4 + HEX4

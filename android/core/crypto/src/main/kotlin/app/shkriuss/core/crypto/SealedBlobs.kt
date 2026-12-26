@@ -12,7 +12,8 @@ import java.security.GeneralSecurityException
 internal object SealedBlobs {
     private const val TINK_PREFIX: Byte = 1
     private const val KEY_ID_OFFSET = Header.SIZE + 1
-    private const val SMALLEST = Header.SIZE + 1 + 4 + 24 + 16
+    private const val KEY_ID_END = KEY_ID_OFFSET + 4
+    private const val SMALLEST = KEY_ID_END + 24 + 16
 
     /** Seals [plaintext] with the keyset's primary key. Tink makes the nonce. */
     fun seal(kind: BlobKind, keyset: KeysetHandle, associatedData: ByteArray, plaintext: ByteArray): ByteArray =
@@ -29,6 +30,9 @@ internal object SealedBlobs {
         }
         return KeyId.fromBytes(blob, KEY_ID_OFFSET)
     }
+
+    /** The key ID in its place in [blob], or null if [blob] ends before it. Unlike [keyIdOf], this checks nothing else. */
+    fun keyIdNamedIn(blob: ByteArray): KeyId? = if (blob.size < KEY_ID_END) null else KeyId.fromBytes(blob, KEY_ID_OFFSET)
 
     /**
      * Opens [blob]. Throws [BlobException]: "needs another recovery key"

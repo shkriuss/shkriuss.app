@@ -55,8 +55,8 @@ abstract class TasksDatabase : RoomDatabase() {
         /** The file name, in the app's database folder. */
         const val FILE_NAME: String = "tasks.db"
 
-        /** The file `tasks.db`. No damage deletes it (docs/architecture/data.md, "A damaged file"). */
-        fun file(context: Context): DatabaseFile = DatabaseFile(context, FILE_NAME)
+        /** The file `tasks.db`. Tasks stores no files beside it. No damage deletes it (docs/architecture/data.md, "A damaged file"). */
+        fun file(context: Context): DatabaseFile = DatabaseFile(context, FILE_NAME, folders = emptyList())
 
         /** Opens [file], `tasks.db`, with every migration. Room stops if a step is missing; nothing is ever deleted. */
         fun open(file: DatabaseFile): TasksDatabase =

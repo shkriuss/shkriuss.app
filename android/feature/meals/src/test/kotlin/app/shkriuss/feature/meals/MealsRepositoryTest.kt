@@ -1,6 +1,7 @@
 package app.shkriuss.feature.meals
 
 import android.database.SQLException
+import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter

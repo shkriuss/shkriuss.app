@@ -9,6 +9,7 @@ import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.security.RecoveryKeyNeed
@@ -869,7 +870,7 @@ class BackupViewModelTest {
             setup.services.start()
 
             waitForTheCopy()
-            assertTrue("the next start copies it under a version 4 ID", TaskRules.isId(liveTaskIds().single()))
+            assertTrue("the next start copies it under a version 4 ID", RecordIds.allows(liveTaskIds().single()))
             assertEquals("no start failed", emptyList<Throwable>(), uncaught.toList())
         } finally {
             Thread.setDefaultUncaughtExceptionHandler(before)
