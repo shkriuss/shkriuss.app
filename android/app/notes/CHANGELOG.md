@@ -82,8 +82,9 @@ again with search. Its specification is
   the keys of your files again after Notes left the screen.
 - That move now also takes a file with it that was still being added
   when you set up the recovery key. Before, the move stopped there. It
-  went on only when you came back to Notes, when an **Undo** ended or when
-  Notes started again, and Notes made no backup until then.
+  went on only when you came back to Notes, when you made a backup, when
+  an **Undo** ended or when Notes started again. A backup you started
+  while the file was still being added was not made.
 - If Android cannot read one of Notes' key files for a moment, Notes now
   waits until it can. The security screen says that the keys could not
   be read now. It no longer offers **I do not have those words**, which
