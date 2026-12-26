@@ -34,7 +34,7 @@ class LicensedPart(
  *
  * When a library is added, changed or removed, or one of those starts to
  * ship, change this list, the page and the texts in `res/raw` together.
- * Water, Reminders, Tasks and Notes each have a list of their own, with the same
+ * Every other app of the suite has a list of its own, with the same
  * parts today (the owner's decision: each app keeps its own list).
  */
 object Licences {

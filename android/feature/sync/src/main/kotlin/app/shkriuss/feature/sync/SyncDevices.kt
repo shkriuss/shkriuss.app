@@ -7,6 +7,7 @@ import app.shkriuss.core.crypto.DeviceNames
 import app.shkriuss.core.crypto.SyncKeys
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.sync.SyncId
+import java.io.IOException
 import java.text.Collator
 
 /**
@@ -384,8 +385,13 @@ class SyncDevices(
             }
             DeviceAnswer.Problem
         } catch (_: DeviceKeyGoneException) {
-            problems.stop(Stop.KEYS_GONE, session)
-            DeviceAnswer.Problem
+            try {
+                problems.stop(Stop.KEYS_GONE, session)
+                DeviceAnswer.Problem
+            } catch (_: CouldNotSaveException) {
+                // The stop is written at the next request or start.
+                DeviceAnswer.NotSaved
+            }
         } catch (_: BlobException) {
             DeviceAnswer.NotSaved
         } catch (_: CouldNotSaveException) {
@@ -436,12 +442,15 @@ internal fun forgetServer(store: SyncStateStore, keys: SyncKeys, scheduler: Sche
     return true
 }
 
-/** Deletes the device key under [alias] and the name key. One that cannot go now goes at the next start. */
+/**
+ * Deletes the device key under [alias] and the name key. One that cannot go
+ * now, because the Keystore or the storage fails, goes at the next start.
+ */
 internal fun deleteKeys(keys: SyncKeys, alias: Int?) {
     try {
         alias?.let(keys::deleteDeviceKey)
         keys.deleteNameKey()
-    } catch (_: BlobException) {
+    } catch (_: IOException) {
         // At the next start, a state that names no key deletes what is left.
     }
 }

@@ -519,8 +519,8 @@ class SyncJoin(
             try {
                 val needsNoNameKey = state.stage == Stage.NOT_JOINED || state.stage == Stage.JOINING || state.stop?.endsTheJoin == true
                 if (needsNoNameKey && keys.nameKeyState() != NameKeyState.MISSING) keys.deleteNameKey()
-            } catch (_: BlobException) {
-                // The next start tries again.
+            } catch (_: IOException) {
+                // The Keystore or the storage fails now. The next start tries again.
             }
         }
     }

@@ -11,9 +11,11 @@ import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestClock
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -430,6 +432,97 @@ class SyncServicesTest {
     }
 
     @Test
+    fun tryAgainWhileTheKeystoreCannotBeUsedKeepsTheProblem() {
+        store.update { joinedState(keys, server, clock).copy(stage = Stage.STOPPED, stop = Stop.UPDATE_SERVER) }
+        keys.sync.keystoreFails = true
+        assertNull("nothing closes Sync", uncaughtIn { services.tryAgain() })
+        assertEquals(Stop.UPDATE_SERVER, store.now().stop)
+
+        keys.sync.keystoreFails = false
+        assertNull(uncaughtIn { services.tryAgain() })
+        assertEquals("Try again once more goes on", Stage.JOINED, store.now().stage)
+    }
+
+    @Test
+    fun aNameKeyThatCannotBeDeletedNowEndsNoLeaveNoStopAndNoStart() {
+        val sync = keys.sync.crypto.sync
+        store.update { joinedState(keys, server, clock) }
+        keys.sync.keysetChangeFails = true
+        assertTrue(forgetServer(store, sync, scheduler))
+        assertEquals(Stage.NOT_JOINED, store.now().stage)
+
+        keys.sync.keysetChangeFails = false
+        store.update { joinedState(keys, server, clock) }
+        keys.sync.keysetChangeFails = true
+        assertTrue(ProblemWriter(store, sync, scheduler, clock).stop(Stop.CLOSED))
+        assertEquals(Stop.CLOSED, store.now().stop)
+
+        keys.sync.keysetChangeFails = false
+        joinedState(keys, server, clock)
+        keys.sync.keysetChangeFails = true
+        val cancels = scheduler.cancels
+        services.startChecks()
+        assertTrue("the checks after the keys go on", scheduler.cancels > cancels)
+    }
+
+    /** On a phone the connection fails first, as the next test acts out. Should the server answer all the same, its answer is stored. */
+    @Test
+    fun anAnswerThatAClockBefore1970OrPast9999IsOffIsStored() {
+        listOf(-1L, -DAYS_1000, SyncState.LATEST_TIME, SyncState.LATEST_TIME + 1, Long.MAX_VALUE, Long.MIN_VALUE).forEach { wrong ->
+            val right = clock.nowMillis
+            store.update { joinedState(keys, server, clock) }
+            server.requests.clear()
+            clock.nowMillis = wrong
+            // The server is right: its `info` is hours off the phone's clock, and it refuses the time of `heads`.
+            server.clockOffset = right - wrong
+            server.answerNext("/v1/heads", HttpResult.Answer(200, Bytes().u8(5).i64(right).done()))
+            assertEquals("$wrong", RunEnd.ENDED, runBlocking { services.run.run(asked = true) })
+            assertEquals("$wrong", SyncProblem.CLOCK, problemOf(store.now(), services.clock.nowMillis()))
+            assertEquals(right - services.clock.nowMillis(), store.now().clockOff)
+            assertTrue(server.paths().contains("/v1/heads"))
+            clock.nowMillis = right
+            server.clockOffset = 0
+        }
+    }
+
+    @Test
+    fun aClockBefore1970OrPast9999StoresOnlyTimesSyncCanKeep() {
+        listOf(-1L, SyncState.LATEST_TIME + 1).forEach { wrong ->
+            val right = clock.nowMillis
+            store.update { joinedState(keys, server, clock) }
+            clock.nowMillis = wrong
+            server.requests.clear()
+            // Android takes no certificate for valid at such a time. Three such runs store the end of the 4-hour wait, and a used-up day its end.
+            repeat(SyncState.MOST_FAILED_RUNS) {
+                server.answerNext("/v1/info", HttpResult.Untrusted)
+                assertEquals(RunEnd.ENDED, runBlocking { services.run.run(asked = false) })
+            }
+            assertEquals("$wrong", List(SyncState.MOST_FAILED_RUNS) { "/v1/info" }, server.paths())
+            assertEquals("$wrong", SyncProblem.CANNOT_REACH, problemOf(store.now(), services.clock.nowMillis()))
+            assertEquals("$wrong", services.clock.nowMillis() + SyncRun.RETRY_WAIT_MILLIS, store.now().retryAt)
+            store.update { it.withDayWait(DayWait.EVERYTHING, services.clock.nowMillis()) }
+            assertEquals("$wrong", SyncRun.nextUtcMidnight(services.clock.nowMillis()), store.now().dayWaitUntil)
+            clock.nowMillis = right
+        }
+        assertEquals("Apps waits for the next minute", 0, SyncClock.LAST_MILLIS % MINUTE)
+        assertEquals("a right clock is not changed", clock.nowMillis, services.clock.nowMillis())
+    }
+
+    /** What [action], and the work it starts on the scope of [services], throws with nobody to catch it. On a phone it closes Sync. */
+    private fun uncaughtIn(action: () -> Unit): Throwable? {
+        val seen = AtomicReference<Throwable?>()
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, thrown -> seen.set(thrown) }
+        try {
+            action()
+            runBlocking { services.scope.coroutineContext[Job]!!.children.forEach { it.join() } }
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+        return seen.get()
+    }
+
+    @Test
     fun aStopThatComesWithAPokeCancelsTheJobThePokeAskedFor() {
         store.update { joinedState(keys, server, clock) }
         // A run finds this phone removed just as Water pokes: the stop writes, then cancels the jobs.
@@ -470,5 +563,7 @@ class SyncServicesTest {
 
     private companion object {
         const val SLOW_MILLIS = 300L
+        const val DAYS_1000 = 1_000 * SyncRun.DAY_MILLIS
+        const val MINUTE = 60_000L
     }
 }

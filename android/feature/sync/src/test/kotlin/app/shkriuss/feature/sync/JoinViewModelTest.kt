@@ -895,6 +895,32 @@ class JoinViewModelTest {
     }
 
     @Test
+    fun eachLineOfAStepIsCountedAlsoOneThatSaysTheSameAgain() {
+        val model = model()
+        model.toAllowWithSetupCode()
+        // Signed for another server: step 7 does not take it, and step 6 opens anew with the line.
+        fun signedForAnotherServer() {
+            val request = model.sign("app.shkriuss.water")!!
+            val other = DeviceJoinRequest.of(ByteArray(16) { 9 }, request.address, request.devicePublicKey)!!
+            model.signAnswer("app.shkriuss.water", SignDeviceAnswer.Signed(sync.keys.sign(other, sync.clock.nowMillis)))
+            sync.idle()
+        }
+
+        fun refused() {
+            model.sign("app.shkriuss.water")
+            model.signAnswer("app.shkriuss.water", SignDeviceAnswer.Refused)
+            sync.idle()
+        }
+        listOf(::signedForAnotherServer, ::signedForAnotherServer, ::refused, ::refused).forEach { answer ->
+            val before = model.screen.linesShown
+            answer()
+            assertEquals(JoinStep.ALLOW, model.screen.step)
+            assertEquals(JoinLine.SignRefused("Water"), model.screen.line)
+            assertEquals(before + 1, model.screen.linesShown)
+        }
+    }
+
+    @Test
     fun aKeepersAnswerSyncCannotReadGetsTheLineOfARefusal() {
         val model = model()
         model.toAllowWithSetupCode()
