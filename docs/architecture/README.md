@@ -23,6 +23,10 @@ Pages:
   several gigabytes and their thumbnails: adding, reading from the
   middle, showing without writing them out, room on the phone, and what
   sync needs before it can carry them. Not built.
+- [Grammar's engine](grammar-engine.md): the security design of the only
+  native code in the suite: the sealed process it runs in, what the app
+  believes of its answers, the packages it is made of, how it is built and
+  checked, and the attacks that were considered. Not built.
 - [Notifications and alarms](notifications.md): how `core/notify` sets
   exact alarms, keeps them right after a reboot, an update and a change
   of the time or the time zone, shows notifications, and what a screen
