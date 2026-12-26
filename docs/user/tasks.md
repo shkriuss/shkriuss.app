@@ -294,13 +294,12 @@ as a snooze, and your recovery key.
 
 Sync keeps Tasks the same on your phones, through a sync server of your
 own and the Sync app of shkriuss.app. Tasks 1.0.0 cannot sync, and
-cannot allow a phone to join a server: both come with its next version.
-It works as [in Water](water.md#sync).
+cannot allow a phone to join a server: update Tasks first. It works as
+[in Water](water.md#sync).
 
-1. Set up your recovery key in Tasks, or in another app of the suite
-   on this phone ([Your recovery key](recovery-key.md)). If a phone of
-   yours syncs already, enter its 24 words. Sync can join only once an
-   app on the phone has the key.
+1. Set up your recovery key in Tasks
+   ([Your recovery key](recovery-key.md)). If a phone of yours syncs
+   already, enter its 24 words. Sync can join once Tasks has the key.
 2. Install the Sync app, open it and join your server
    ([Sync](sync.md#before-you-start)).
 3. In Tasks, open **Settings** and turn on **Sync with your server**. If
@@ -375,10 +374,10 @@ It works as [in Water](water.md#sync).
 
 ## If the file with your tasks is damaged
 
-This section is about the next version of Tasks. In Tasks 1.0.0,
-Android deletes a damaged file, and Tasks starts empty without a word.
-Then only a backup has your tasks. So make a backup now, before you
-update ([Back up and restore](#back-up-and-restore)).
+In Tasks 1.0.0, Android deletes a damaged file, and Tasks starts empty
+without a word. Then only a backup has your tasks. If you still have
+that version, make a backup now, then update Tasks
+([Back up and restore](#back-up-and-restore)).
 
 Tasks keeps your tasks in one file on the phone. A fault of the phone's
 storage can damage it. Tasks then shows "The file with your tasks is
@@ -414,9 +413,9 @@ leaves nothing to delete in Settings.
 
 Tasks knows that it had the file from a small mark in its own storage.
 If a fault takes that mark away too, Tasks cannot tell this from its
-first start, and starts empty. Tasks 1.0.0 makes no such mark. The next
-version makes it at its first start, so it does not notice a file that
-was lost before that.
+first start, and starts empty. Tasks 1.0.0 makes no such mark. Tasks
+1.1.0 makes it at its first start, so it does not notice a file that was
+lost before that.
 
 ## TalkBack
 
@@ -491,7 +490,7 @@ or in a backup, and that no file in Notes and no photo in Meals says
 
 ## Known problems
 
-Version 1.0.0 has these known problems and limits.
+Version 1.1.0 has these known problems and limits.
 
 Not known yet:
 
@@ -586,11 +585,14 @@ Limits of backups:
 
 Other:
 
-21. When the phone's storage is completely full, a save can fail, and a
-    save, a tick or a delete can close Tasks. What was saved before
-    stays. **Snooze 10 min** then does nothing, and the notification
-    stays, so you can press it again. A change in the app lock's
-    settings can be lost when Tasks stops. Free some room on the phone.
+21. When the phone's storage is completely full, a save, a tick, a
+    delete or an **Undo** can fail. Tasks says so, and what was saved
+    before stays. A restore says "Not enough room on the phone" and
+    changes nothing. **Done** and **Snooze 10 min** then do nothing, and
+    the notification stays, so you can press them again. A reminder that
+    showed can show a second time when Tasks starts again. A change in
+    the app lock's settings can be lost when Tasks stops. Free some room
+    on the phone.
 22. Never type your real recovery words into a preview build of a pull
     request. Use test words.
 23. No accessibility checks run on an emulator for Tasks. A TalkBack
@@ -602,7 +604,7 @@ Other:
     before that save fails, Tasks does not say that the first save
     failed.
 
-Not in version 1.0.0:
+Not in version 1.1.0:
 
 - Subtasks, checklists, a note on a task, priorities, tags, an order you
   choose by hand, colours or icons for lists, archived lists, search and
