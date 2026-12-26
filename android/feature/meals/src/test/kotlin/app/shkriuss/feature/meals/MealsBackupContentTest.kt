@@ -518,7 +518,7 @@ class MealsBackupContentTest {
     }
 
     @Test
-    fun aStreamMovesInOnlyForAPhotoThatIsShownAndWhoseRecordWasTakenOrTheSame() {
+    fun aStreamMovesInOnlyForAPhotoThatIsNotDeletedAndHasNoWholeStream() {
         val (first, second) = twoPhones()
         val lunch = first.meal("Lunch", jpeg(), jpeg(320, 240), jpeg(200, 100))
         val (gone, cut, removed) = first.photosOf(lunch)
@@ -538,6 +538,81 @@ class MealsBackupContentTest {
         val wiped = photos.getValue(removed.record.id)
         assertTrue("the newer removal stays", wiped.record.isDeleted && MealRules.isWiped(wiped))
         assertFalse("its stream does not come back", second.store.has(removed.record.id))
+    }
+
+    /**
+     * **Undo** makes a photo's record newer than the one in the backup,
+     * but the photo keeps its key and its bytes: the stream of the backup
+     * is still its stream.
+     */
+    @Test
+    fun aMissingPhotoOfAMealThatWasDeletedAndBroughtBackComesBackFromABackup() {
+        val phone = phone()
+        phone.giveKeys()
+        val lunch = phone.meal("Lunch", jpeg(), jpeg(320, 240), jpeg(200, 100))
+        val (gone, cut, kept) = phone.photosOf(lunch)
+        val bytes = listOf(gone, cut).associate { it.record.id to phone.read(it) }
+        backUp(phone)
+        // One stream is gone and one is cut. The third is whole, with other bytes than the backup's, to show that it stays.
+        phone.store.stream(gone.record.id).delete()
+        RandomAccessFile(phone.store.stream(cut.record.id), "rw").use { it.setLength(10) }
+        val whole = ByteArray(StreamLength.of(kept.size).toInt()) { 7 }
+        phone.store.stream(kept.record.id).writeBytes(whole)
+        later()
+        runBlocking { assertTrue(phone.repository.undo(checkNotNull(phone.repository.deleteMeal(lunch)))) }
+        val before = phone.meals() to phone.photos()
+        assertTrue("Undo made every record newer", phone.photos().all { it.record.updatedAt > kept.record.updatedAt })
+        assertEquals(PhotoState.NOT_ON_PHONE, phone.stateOf(gone))
+
+        assertEquals(BackupStep.Restored, restore(phone))
+
+        assertEquals("the newer records stay as they are", before, phone.meals() to phone.photos())
+        val photos = phone.photos().associateBy { it.record.id }
+        assertArrayEquals("the missing stream moves in", bytes.getValue(gone.record.id), phone.read(photos.getValue(gone.record.id)))
+        assertArrayEquals("a stream of another length is replaced", bytes.getValue(cut.record.id), phone.read(photos.getValue(cut.record.id)))
+        assertArrayEquals("a whole stream is not", whole, phone.store.stream(kept.record.id).readBytes())
+    }
+
+    @Test
+    fun aMissingPhotoThatWasBroughtBackAndCannotMoveInIsNamedInTheEnding() {
+        val phone = phone()
+        phone.giveKeys()
+        val lunch = phone.meal("Lunch", jpeg())
+        val photo = phone.photosOf(lunch).single()
+        val bytes = phone.read(photo)
+        backUp(phone)
+        later()
+        runBlocking { assertTrue(phone.repository.undo(checkNotNull(phone.repository.deleteMeal(lunch)))) }
+        // A folder that is not empty stands where the stream goes, so its rename fails.
+        val inTheWay = phone.store.stream(photo.record.id).apply {
+            delete()
+            mkdirs()
+        }
+        File(inTheWay, "other").writeBytes(ByteArray(1))
+
+        assertEquals(BackupStep.RestoredPhotosLeft, restore(phone))
+
+        inTheWay.deleteRecursively()
+        assertEquals("restoring the same backup again brings it", BackupStep.Restored, restore(phone))
+        assertArrayEquals(bytes, phone.read(phone.photosOf(lunch).single()))
+    }
+
+    /** A photo's `id` has one content for good, so no Meals writes such a backup. If one comes, its stream is not the photo's. */
+    @Test
+    fun aStreamThatIsNotAsLongAsTheStoredRecordSaysDoesNotMoveIn() {
+        val phone = phone()
+        phone.giveKeys()
+        val newer = BackupRecord("photo", RecordFields(PHOTO, NOW, NOW + 2, null), photoContent(size = 700))
+        writeBackup(phone.keys.crypto, MealsServices.APP_NAME, handMade(listOf(mealRecord(LUNCH), newer)), clock, document)
+        assertEquals(BackupStep.Restored, restore(phone))
+        val stream = ByteArray(StreamLength.of(2_400).toInt())
+        val older = handMade(listOf(mealRecord(LUNCH), photoRecord(PHOTO, LUNCH, size = 2_400)), listOf(PHOTO to stream))
+        writeBackup(phone.keys.crypto, MealsServices.APP_NAME, older, clock, document)
+
+        assertEquals(BackupStep.Restored, restore(phone))
+
+        assertEquals("the newer record stays", 700L, phone.photos().single().size)
+        assertFalse(phone.store.has(PHOTO))
     }
 
     @Test

@@ -10,7 +10,6 @@ import app.shkriuss.core.backup.BackupSink
 import app.shkriuss.core.backup.CheckedBackup
 import app.shkriuss.core.backup.CheckedFile
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
-import app.shkriuss.core.data.BackupTake
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.Record
@@ -52,9 +51,12 @@ import kotlinx.coroutines.sync.withLock
  * Reading ([restore]) takes the records in one write transaction through
  * `RecordWriter.takeFromBackup`, and stops with [UnreadableBackupException]
  * at the first thing this version cannot read. Then the transaction rolls
- * back and nothing changes. After it, the streams move in, each told to
- * [streamMovedIn], so that damage a read found in the stream before no
- * longer counts, and [afterRestore] runs the sweep of every start: deleted records are wiped,
+ * back and nothing changes. After it, the streams move in for the photos
+ * that have no whole one here, also when the stored record was newer and
+ * stayed: **Undo** makes a photo's record newer, and its key and its bytes
+ * never change. Each is told to [streamMovedIn], so that damage a read
+ * found in the stream before no longer counts, and [afterRestore] runs the
+ * sweep of every start: deleted records are wiped,
  * the photos of deleted and wiped meals go with their meal's time, and
  * streams that no record needs go (spec, "Backup contents", point 3). If
  * the stream of a photo did not move in, the sweep still runs, and then
@@ -149,27 +151,29 @@ class MealsBackupContent(
     /**
      * Takes every record of [from] and checks every File entry through
      * [checks], inside the restore's transaction. Returns the size of each
-     * photo whose stream may move in: its record was taken or the same, and
-     * it is not deleted after the transaction.
+     * photo whose stream may move in, whichever record won: it is not
+     * deleted after the transaction, and the stream is as long as the
+     * stored record says.
      */
     private suspend fun takeRecords(from: CheckedBackup, checks: MealsBackupChecks): Map<String, Long> {
-        val photoTakes = HashMap<String, BackupTake>()
         from.forEachRecord { record ->
             when (val row = checks.take(record)) {
                 is MealEntity -> meals.takeFromBackup(row)
-                is PhotoEntity -> photoTakes[record.fields.id] = photos.takeFromBackup(row)
+                is PhotoEntity -> photos.takeFromBackup(row)
                 else -> error("take gives only the two record types")
             }
         }
-        val staged = ArrayList<String>()
+        val staged = HashMap<String, Long>()
         from.forEachFile { file ->
             checks.file(file.id, file.length)
-            staged += file.id
+            staged[file.id] = file.length
         }
         checks.end()
-        return staged.mapNotNull { id ->
+        return staged.mapNotNull { (id, length) ->
+            // A photo's `id` has one key and one content for good, so the backup's stream is the photo's, also when the stored
+            // record is newer: Undo writes the record again, never the photo.
             val stored = database.photos().find(id)
-            val mayMove = photoTakes.getValue(id) != BackupTake.STORED_IS_NEWER && stored != null && !stored.record.isDeleted
+            val mayMove = stored != null && !stored.record.isDeleted && length == StreamLength.of(stored.size)
             if (mayMove) id to stored.size else null
         }.toMap()
     }

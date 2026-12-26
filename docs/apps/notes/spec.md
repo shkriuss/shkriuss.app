@@ -696,11 +696,14 @@ for each segment.
 ### After a restore
 
 1. Each staged stream moves in, by a rename, when its file is not deleted
-   after the transaction, has no stream on the phone, and its record was
-   taken or the same
+   after the transaction and has no stream on the phone
    ([backup-format.md](../../architecture/backup-format.md#the-restore-rule),
    point 5). A stream on the phone that is not 45 + `size` + 16 for each
-   segment long counts as no stream: the staged one replaces it.
+   segment long counts as no stream: the staged one replaces it. It also
+   moves in when the stored record is newer than the backup's, as after
+   **Remove** and **Undo**: the file's key and bytes never change. A
+   staged stream that is not as long as the stored record says stays
+   out.
 2. Then Notes sweeps, as at every start
    ([Removing a file, and the wipe](#removing-a-file-and-the-wipe),
    point 3). A stop before that is mended at the next start.
@@ -770,7 +773,8 @@ is off at first. Notes is the first app that syncs files.
    ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
    point 14). The owner decided it (point 26). A version that **Undo**
    brings back after that deletion came still waits, until the file is
-   removed again or until **Compare everything**
+   removed again, until a restore brings its stream, or until
+   **Compare everything**
    ([Sending a file](../../architecture/sync-protocol.md#sending-a-file),
    point 7).
 4. Two versions of one record follow the protocol's

@@ -40,6 +40,10 @@ again with search. Its specification is
   the open note stays. If the message stays, close Notes and open it
   again. Before, it stayed until Android stopped Notes, also when only
   one read had failed.
+- A file that says "Not on this phone" now comes back when you restore a
+  backup that holds it, also if you removed it, or deleted its note,
+  after that backup and tapped **Undo**. Before, Notes said "Backup
+  restored", but the file did not come back.
 - A file that Notes found damaged is ready again once a restore brings
   back its whole file. Before, it still said "This file is damaged",
   without **Save a copy**, until Android stopped Notes.

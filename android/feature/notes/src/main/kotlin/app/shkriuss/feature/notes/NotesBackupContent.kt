@@ -10,7 +10,6 @@ import app.shkriuss.core.backup.BackupSink
 import app.shkriuss.core.backup.CheckedBackup
 import app.shkriuss.core.backup.CheckedFile
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
-import app.shkriuss.core.data.BackupTake
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.Record
@@ -54,9 +53,12 @@ import kotlinx.coroutines.sync.withLock
  * Reading ([restore]) takes the records in one write transaction through
  * `RecordWriter.takeFromBackup`, and stops with [UnreadableBackupException]
  * at the first thing this version cannot read. Then the transaction rolls
- * back and nothing changes. After it, the streams move in, each told to
- * [streamMovedIn], so that damage a read found in the stream before no
- * longer counts, and [afterRestore] runs the sweep of every start: deleted records are wiped,
+ * back and nothing changes. After it, the streams move in for the files
+ * that have no whole one here, also when the stored record was newer and
+ * stayed: **Undo** makes a file's record newer, and its key and its bytes
+ * never change. Each is told to [streamMovedIn], so that damage a read
+ * found in the stream before no longer counts, and [afterRestore] runs the
+ * sweep of every start: deleted records are wiped,
  * the files of deleted and wiped notes go with their note's time, and
  * streams that no record needs go (spec, "After a restore"). If the
  * stream of a file did not move in, the sweep still runs, and then
@@ -151,27 +153,29 @@ class NotesBackupContent(
     /**
      * Takes every record of [from] and checks every File entry through
      * [checks], inside the restore's transaction. Returns the size of each
-     * file whose stream may move in: its record was taken or the same, and
-     * it is not deleted after the transaction.
+     * file whose stream may move in, whichever record won: it is not
+     * deleted after the transaction, and the stream is as long as the
+     * stored record says.
      */
     private suspend fun takeRecords(from: CheckedBackup, checks: NotesBackupChecks): Map<String, Long> {
-        val fileTakes = HashMap<String, BackupTake>()
         from.forEachRecord { record ->
             when (val row = checks.take(record)) {
                 is NoteEntity -> notes.takeFromBackup(row)
-                is AttachmentEntity -> fileTakes[record.fields.id] = files.takeFromBackup(row)
+                is AttachmentEntity -> files.takeFromBackup(row)
                 else -> error("take gives only the two record types")
             }
         }
-        val staged = ArrayList<String>()
+        val staged = HashMap<String, Long>()
         from.forEachFile { file ->
             checks.file(file.id, file.length)
-            staged += file.id
+            staged[file.id] = file.length
         }
         checks.end()
-        return staged.mapNotNull { id ->
+        return staged.mapNotNull { (id, length) ->
+            // A file's `id` has one key and one content for good, so the backup's stream is the file's, also when the stored
+            // record is newer: Undo writes the record again, never the file.
             val stored = database.attachments().find(id)
-            val mayMove = fileTakes.getValue(id) != BackupTake.STORED_IS_NEWER && stored != null && !stored.record.isDeleted
+            val mayMove = stored != null && !stored.record.isDeleted && length == StreamLength.of(stored.size)
             if (mayMove) id to stored.size else null
         }.toMap()
     }

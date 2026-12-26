@@ -493,7 +493,7 @@ class NotesBackupContentTest {
     }
 
     @Test
-    fun aStreamMovesInOnlyForAFileThatIsShownAndWhoseRecordWasTakenOrTheSame() {
+    fun aStreamMovesInOnlyForAFileThatIsNotDeletedAndHasNoWholeStream() {
         val (first, second) = twoPhones()
         val trip = first.note("Trip")
         val (ticket, map, photo) = first.add(trip, picked("ticket.jpg", 2_400), picked("map.pdf", 5_000), picked("photo.jpg", 700))
@@ -513,6 +513,100 @@ class NotesBackupContentTest {
         val removed = files.getValue(photo.record.id)
         assertTrue("the newer removal stays", removed.record.isDeleted && NoteRules.isWiped(removed))
         assertFalse("its stream does not come back", second.store.has(photo.record.id))
+    }
+
+    /**
+     * **Undo** makes a file's record newer than the one in the backup, but
+     * the file keeps its key and its bytes: the stream of the backup is
+     * still its stream.
+     */
+    @Test
+    fun aMissingFileThatWasRemovedAndBroughtBackComesBackFromABackup() {
+        val phone = phone().also { it.giveKeys() }
+        val trip = phone.note("Trip")
+        val (ticket, map, photo) = phone.add(trip, picked("ticket.jpg", 2_400), picked("map.pdf", 5_000), picked("photo.jpg", 700))
+        val bytes = listOf(ticket, map, photo).associate { it.record.id to phone.read(it) }
+        backUp(phone)
+        // One stream is gone and one is cut. The third is whole, with other bytes than the backup's, to show that it stays.
+        phone.store.stream(ticket.record.id).delete()
+        RandomAccessFile(phone.store.stream(map.record.id), "rw").use { it.setLength(10) }
+        val whole = ByteArray(StreamLength.of(700).toInt()) { 7 }
+        phone.store.stream(photo.record.id).writeBytes(whole)
+        later()
+        runBlocking {
+            listOf(ticket, map, photo).forEach { file ->
+                assertTrue(phone.repository.undo(checkNotNull(phone.repository.removeFile(file.record.id))))
+            }
+        }
+        val before = phone.notes() to phone.files()
+        assertTrue("Undo made every record newer", phone.files().all { it.record.updatedAt > photo.record.updatedAt })
+        assertEquals(FileState.NOT_ON_PHONE, phone.stateOf(phone.filesOf(trip).single { it.record.id == ticket.record.id }))
+
+        assertEquals(BackupStep.Restored, restore(phone))
+
+        assertEquals("the newer records stay as they are", before, phone.notes() to phone.files())
+        val files = phone.files().associateBy { it.record.id }
+        assertArrayEquals("the missing stream moves in", bytes.getValue(ticket.record.id), phone.read(files.getValue(ticket.record.id)))
+        assertArrayEquals("a stream of another length is replaced", bytes.getValue(map.record.id), phone.read(files.getValue(map.record.id)))
+        assertArrayEquals("a whole stream is not", whole, phone.store.stream(photo.record.id).readBytes())
+    }
+
+    @Test
+    fun aMissingFileOfANoteThatWasDeletedAndBroughtBackComesBackFromABackup() {
+        val phone = phone().also { it.giveKeys() }
+        val trip = phone.note("Trip")
+        val ticket = phone.add(trip, picked("ticket.jpg", 2_400)).single()
+        val bytes = phone.read(ticket)
+        backUp(phone)
+        phone.store.stream(ticket.record.id).delete()
+        later()
+        runBlocking { assertTrue(phone.repository.undo(checkNotNull(phone.repository.deleteNote(trip)))) }
+
+        assertEquals(BackupStep.Restored, restore(phone))
+
+        val restored = phone.filesOf(trip).single()
+        assertEquals(FileState.READY, phone.stateOf(restored))
+        assertArrayEquals(bytes, phone.read(restored))
+    }
+
+    @Test
+    fun aMissingFileThatWasBroughtBackAndCannotMoveInIsNamedInTheEnding() {
+        val phone = phone().also { it.giveKeys() }
+        val trip = phone.note("Trip")
+        val ticket = phone.add(trip, picked("ticket.jpg", 2_400)).single()
+        val bytes = phone.read(ticket)
+        backUp(phone)
+        later()
+        runBlocking { assertTrue(phone.repository.undo(checkNotNull(phone.repository.removeFile(ticket.record.id)))) }
+        // A folder that is not empty stands where the stream goes, so its rename fails.
+        val inTheWay = phone.store.stream(ticket.record.id).apply {
+            delete()
+            mkdirs()
+        }
+        File(inTheWay, "other").writeBytes(ByteArray(1))
+
+        assertEquals(BackupStep.RestoredFilesLeft, restore(phone))
+
+        inTheWay.deleteRecursively()
+        assertEquals("restoring the same backup again brings it", BackupStep.Restored, restore(phone))
+        assertArrayEquals(bytes, phone.read(phone.filesOf(trip).single()))
+    }
+
+    /** A file's `id` has one content for good, so no Notes writes such a backup. If one comes, its stream is not the file's. */
+    @Test
+    fun aStreamThatIsNotAsLongAsTheStoredRecordSaysDoesNotMoveIn() {
+        val phone = phone().also { it.giveKeys() }
+        val newer = BackupRecord("attachment", RecordFields(TICKET, THE_TIME, THE_TIME + 2, null), fileContent(size = 700))
+        writeBackup(phone.keys.crypto, NotesServices.APP_NAME, handMade(listOf(noteRecord(TRIP), newer)), clock, document)
+        assertEquals(BackupStep.Restored, restore(phone))
+        val stream = ByteArray(StreamLength.of(2_400).toInt())
+        val older = handMade(listOf(noteRecord(TRIP), fileRecord(TICKET, TRIP, size = 2_400)), listOf(TICKET to stream))
+        writeBackup(phone.keys.crypto, NotesServices.APP_NAME, older, clock, document)
+
+        assertEquals(BackupStep.Restored, restore(phone))
+
+        assertEquals("the newer record stays", 700L, phone.files().single().size)
+        assertFalse(phone.store.has(TICKET))
     }
 
     @Test

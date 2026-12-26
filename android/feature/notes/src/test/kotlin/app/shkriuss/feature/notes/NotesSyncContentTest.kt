@@ -340,6 +340,38 @@ class NotesSyncContentTest {
         assertEquals("the restore has ended", emptySet<String>(), restored.notes.store.movingIn)
     }
 
+    /** A version that Undo brought back without its stream waits for it. A restore can bring that stream, and then it goes. */
+    @Test
+    fun aFileThatUndoBroughtBackWithoutItsStreamGoesToTheOtherPhonesOnceARestoreBringsTheStream() = runBlocking<Unit> {
+        pickerDocumentsIn(temporary.newFolder())
+        val backup = TestDocuments.uri("notes.shkbackup")
+        val phone = syncingPhone()
+        val tablet = syncingPhone()
+        val (id, file) = sentNoteWithFile(phone)
+        assertEquals(BackupStep.Written(notes = 1, files = 1, leftOut = 0), phone.notes.services.backups.write(backup) {})
+        phone.sendStreams(file.record.id)
+        tablet.take(phone.batch())
+        assertEquals("the tablet does not have the file", FileState.NOT_ON_PHONE, tablet.notes.stateOf(file))
+        // The phone removes the file for good. That deletion comes while the tablet has removed it too, and then Undo brings it back.
+        phone.notes.clock.advanceBy(60_000)
+        phone.repository.wipe(checkNotNull(phone.repository.removeFile(file.record.id)))
+        tablet.notes.clock.advanceBy(120_000)
+        val removal = checkNotNull(tablet.repository.removeFile(file.record.id))
+        tablet.take(phone.batch())
+        assertTrue(tablet.repository.undo(removal))
+        assertFalse("the tablet has no bytes to send", file.record.id in idsIn(tablet.batch()))
+
+        val backups = tablet.notes.services.backups
+        assertEquals(BackupStep.Restored, backups.restore(backup, backups.look(backup) {} as BackupStep.Question) {})
+        assertEquals(FileState.READY, tablet.notes.stateOf(file))
+        tablet.sendStreams(file.record.id)
+        phone.take(tablet.batch())
+
+        assertEquals("the file is back on the phone too", listOf(file.record.id), phone.notes.filesOf(id).map { it.record.id })
+        assertEquals(StreamFinish.STORED, phone.fetchStream(file.record.id, tablet))
+        assertEquals(FileState.READY, phone.notes.stateOf(file))
+    }
+
     @Test
     fun aFileAddedElsewhereToANoteDeletedHereGoesWithTheNotesTimeOnBothPhones() = runBlocking<Unit> {
         val phone = syncingPhone()

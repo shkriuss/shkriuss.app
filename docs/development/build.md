@@ -1049,7 +1049,8 @@ second build must write the same mapping file, or the release stops. See
     whole backup that comes back on another phone byte for byte, the
     files that are left out, the wipe before a backup and a backup that
     stops when the folder of the streams cannot be listed, which streams
-    move in after a restore, a file that a read found damaged and that is
+    move in after a restore, also for a file that **Undo** brought back
+    after the backup, a file that a read found damaged and that is
     ready again once a restore brings its whole stream, also when the
     flush after the rename fails, a stream that
     cannot move in, also of a
@@ -1081,7 +1082,8 @@ second build must write the same mapping file, or the release stops. See
     the Undo of its note was open goes when the Undo ends, also for an
     empty note, whose deletion waits for the end of its Undo, that a file
     that is not on the phone and that Undo brought back gives way to its
-    deletion from another phone, that a file
+    deletion from another phone, and goes to the other phones once a
+    restore brings its stream, that a file
     whose note has not come is left out of a backup, where a fetched
     stream may move in, and what a restore would refuse.
 - `app/notes` has six test classes:
@@ -1645,7 +1647,8 @@ second build must write the same mapping file, or the release stops. See
     the phone, damaged or whose meal is not on the phone, which is left
     out, the new photos of an open form, which are not in it, a deleted
     record not yet wiped, which stops a backup, every limit and rule
-    that a restore refuses, the newest edit that wins, a photo that
+    that a restore refuses, the newest edit that wins, a missing photo
+    of a meal that **Undo** brought back after the backup, a photo that
     cannot move in, a photo that a read found damaged and that is ready
     again once a restore brings its whole stream, also when the flush
     after the rename fails, the sweep after a restore, the progress, and
