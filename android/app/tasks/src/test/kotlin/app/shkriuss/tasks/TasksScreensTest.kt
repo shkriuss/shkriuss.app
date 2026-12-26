@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
@@ -28,6 +30,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
@@ -57,6 +60,7 @@ import app.shkriuss.feature.tasks.data.TaskEntity
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
@@ -235,6 +239,35 @@ class TasksScreensTest {
     }
 
     @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysASaveWithAWrongTitleScrollsToIt() {
+        start()
+        compose.tap(R.string.tasks_add)
+        repeat(2) {
+            compose.onNode(hasText(words(R.string.tasks_save)) and hasClickAction()).performScrollTo()
+            compose.field(words(R.string.tasks_title)).assertIsNotDisplayed()
+            compose.tap(R.string.tasks_save)
+
+            compose.waitFor(hasError(words(R.string.tasks_title_empty)))
+            compose.field(words(R.string.tasks_title)).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun aTimeThatPassedWhileTheFormWasOpenIsNamedAtSaveAndTalkBackHearsIt() {
+        start()
+        compose.tap(R.string.tasks_add)
+        compose.field(words(R.string.tasks_title)).performTextInput("Call the bank")
+        compose.tap(R.string.tasks_remind_me)
+        field(R.string.tasks_time, "10:00").assertExists()
+        testApp.test.clock.nowMillis = TODAY.atTime(10, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+        compose.tap(R.string.tasks_save)
+
+        errorLine(words(R.string.tasks_time_passed)).assertIsDisplayed()
+        assertTrue(storedTasks().isEmpty())
+    }
+
+    @Test
     fun everyWeekChoosesTheDayOfTheDateShowsTheDatesAndNeedsADay() {
         start()
         compose.tap(R.string.tasks_add)
@@ -251,7 +284,7 @@ class TasksScreensTest {
         monday.tapAsTalkBack()
         compose.tap(R.string.tasks_save)
 
-        compose.waitForText(words(R.string.tasks_choose_a_day))
+        errorLine(words(R.string.tasks_choose_a_day)).assertIsDisplayed()
         assertTrue(storedTasks().isEmpty())
     }
 
@@ -319,6 +352,19 @@ class TasksScreensTest {
     }
 
     @Test
+    fun withAClockPast2100TheDatePickerOpensAndOffersToday() {
+        testApp.test.clock.nowMillis = LocalDate.of(2101, 1, 5).atTime(9, 30).toInstant(ZoneOffset.UTC).toEpochMilli()
+        start()
+        compose.tap(R.string.tasks_add)
+        compose.tap(hasContentDescription("${words(R.string.tasks_due_date)}, Wed, Jan 5, 2101"))
+        compose.waitForText("January 2101", substring = true)
+        compose.tap(DesignR.string.shk_ok)
+
+        compose.waitForGone(hasText("January 2101", substring = true))
+        field(R.string.tasks_due_date, "Wed, Jan 5, 2101").assertExists()
+    }
+
+    @Test
     fun theListDialogChoosesAListAtATap() {
         seed {
             addAList("Work")
@@ -350,8 +396,7 @@ class TasksScreensTest {
         refuseWritesOfTasks()
         compose.tap(R.string.tasks_save)
 
-        compose.waitForText(words(R.string.tasks_task_not_saved))
-        compose.onNode(hasText(words(R.string.tasks_task_not_saved))).assertIsDisplayed()
+        errorLine(words(R.string.tasks_task_not_saved)).assertIsDisplayed()
         compose.onNode(hasText(words(R.string.tasks_new_task))).assertIsDisplayed()
         compose.field(words(R.string.tasks_title)).assert(hasText("Call the bank"))
         assertTrue(storedTasks().isEmpty())
@@ -365,7 +410,7 @@ class TasksScreensTest {
         compose.field(words(R.string.tasks_title)).performTextInput("One more")
         compose.tap(R.string.tasks_save)
 
-        compose.waitForText("Tasks keeps 5,000 tasks. Delete some to add more.")
+        errorLine("Tasks keeps 5,000 tasks. Delete some to add more.").assertIsDisplayed()
         compose.onNode(hasText(words(R.string.tasks_new_task))).assertIsDisplayed()
         compose.field(words(R.string.tasks_title)).assert(hasText("One more"))
         assertEquals(TaskLimits.MOST_TASKS, storedTasks().size)
@@ -849,6 +894,12 @@ class TasksScreensTest {
 
     private fun openMenu() = compose.tap(hasContentDescription(words(DesignR.string.shk_more_options)))
 
+    /** The line [text] that refuses a field or the Save. It waits for it, and checks that TalkBack announces it by itself. */
+    private fun errorLine(text: String): SemanticsNodeInteraction {
+        compose.waitForText(text)
+        return compose.onNode(hasText(text)).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+    }
+
     private fun assertNoText(text: String) {
         compose.waitForIdle()
         assertTrue("$text shows", compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty())
@@ -883,6 +934,9 @@ private val TODAY: LocalDate = THE_TIME.toLocalDate()
 
 /** A phone, close to the Pixel 9 Pro, as in the screenshots. */
 private const val PHONE = "w411dp-h914dp-normal-long-notround-port-420dpi"
+
+/** A phone held sideways: medium width and little height. */
+private const val SIDEWAYS_PHONE = "w800dp-h360dp-normal-long-notround-land-420dpi"
 
 /** An expanded window, from 840dp: the Pixel Tablet. */
 private const val TABLET = "w1280dp-h800dp-xlarge-long-notround-land-xhdpi"

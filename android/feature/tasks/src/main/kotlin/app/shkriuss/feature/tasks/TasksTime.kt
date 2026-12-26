@@ -27,9 +27,12 @@ data class ClockReading(
     val local: LocalDateTime
         get() = local(millis)
 
-    /** Today: the phone's date now (docs/apps/tasks/spec.md, "Words used on this page"). */
+    /**
+     * Today: the phone's date now (docs/apps/tasks/spec.md, "Words used on
+     * this page"), held to the days a task can have ([heldToTaskDays]).
+     */
     val today: LocalDate
-        get() = local.toLocalDate()
+        get() = local.toLocalDate().heldToTaskDays()
 
     /** The current minute: the local date and time without its seconds. */
     val currentMinute: LocalDateTime

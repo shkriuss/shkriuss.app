@@ -826,9 +826,12 @@ Choices this page made without a decision by the owner on that point.
 3. **"Local only" for a watch**, as
    [Water's open item 9](../water/spec.md#open).
 4. **How TalkBack reads "Snooze 10 min"** on the button.
-5. **Many missed reminders at once.** Android caps how many
-   notifications one app shows, as
-   [Reminders' open item 5](../reminders/spec.md#open) says.
+5. **Many missed reminders at once.** Android shows at most 50
+   notifications of one app at a time. It drops the next one and does
+   not tell the app, as
+   [Reminders' open item 5](../reminders/spec.md#open) says. Tasks
+   counts it as shown and moves its mark, so it does not show later. The
+   task stays on Today, under Today or Overdue, until it is ticked.
 6. **A list and a task with one ID.** Kept as a known limit by the
    owner: a backup or record made with the user's own keys could bring
    one in, and one of the two would not sync

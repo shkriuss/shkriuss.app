@@ -496,13 +496,17 @@ Version 1.0.0 has these known problems and limits.
 Not known yet:
 
 1. How TalkBack reads "Snooze 10 min" on the button of a notification.
-2. Whether reminders are lost when many were missed at once. Android
-   limits how many notifications one app shows.
-3. Whether TalkBack goes back to the item that opened a sheet or a
+2. Whether TalkBack goes back to the item that opened a sheet or a
    dialog, when it closes. Tasks does nothing of its own for it.
 
 Limits of reminders:
 
+3. Android shows at most 50 notifications of one app at a time. With
+   about that many reminders on the screen, the next one does not show,
+   and Tasks cannot tell. It counts it as shown, so it does not come
+   later. The task stays under **Today** until you tick it. So swipe away
+   the reminders you have seen, and look at **Today** after the phone was
+   off for long.
 4. No reminder comes after a restart until you unlock the phone once.
    Tasks cannot run before that. Then a missed reminder shows late.
 5. No reminder comes while Tasks' profile or Private Space is stopped,
@@ -594,6 +598,9 @@ Other:
 24. Two dialogs have no screenshot test, because a test cannot reach
     them: "No backup was made" and the answer "No keys" of a restore.
     Their words were not checked at a large font size.
+25. If you swipe the form away while it saves, and open another form
+    before that save fails, Tasks does not say that the first save
+    failed.
 
 Not in version 1.0.0:
 

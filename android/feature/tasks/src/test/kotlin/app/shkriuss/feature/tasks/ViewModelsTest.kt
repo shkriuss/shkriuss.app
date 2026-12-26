@@ -985,7 +985,8 @@ class ViewModelsTest {
         database.acceptWritesTo(TaskEntity.TABLE)
         model.save()
         assertEquals("Call the bank", tasksBecome { it.isNotEmpty() }.single().title)
-        assertTrue(model.state.await { it.form == null }.snackbar is TasksSnackbar.TaskAdded)
+        // The form closes a moment before the snackbar shows.
+        assertTrue(model.state.await { it.form == null && it.snackbar != null }.snackbar is TasksSnackbar.TaskAdded)
     }
 
     /** A save the database refuses after its sheet was swiped away: the form opens again with what was typed, and says so. */
@@ -1232,6 +1233,84 @@ class ViewModelsTest {
         assertEquals(MONDAY, model.openForm { it.date != null }.date)
         model.onDateChange(LocalDate.of(2200, 1, 1))
         model.openForm { it.date == LocalDate.of(2100, 12, 31) }
+    }
+
+    @Test
+    fun withAClockPast2100TheDatePickerOffersOnlyToday() {
+        val today = LocalDate.of(2101, 1, 5)
+        clockTo(today.atTime(9, 30))
+        val model = form()
+        model.openNewIn(INBOX)
+        model.onDateChange(today.plusDays(1))
+        assertEquals(today, model.openForm { it.date != null }.date)
+        model.onDateChange(LocalDate.of(2100, 12, 31))
+        assertEquals(today, model.openForm().date)
+    }
+
+    @Test
+    fun withAClockBefore1970ATaskIsSavedOnTheFirstDayTasksKeeps() {
+        clockTo(LocalDateTime.of(1969, 12, 31, 9, 30))
+        assertEquals(LocalDate.EPOCH, today().state.value.today)
+        val model = form()
+        for (repeat in Repeat.entries) {
+            model.openNewDueToday()
+            assertEquals(LocalDate.EPOCH, model.openForm().date)
+            model.onTitleChange(repeat.name)
+            model.onRepeatChange(repeat)
+            model.save()
+            model.state.await { it.form == null }
+        }
+        // A date picked in a list is held in the same way.
+        model.openNewIn(INBOX)
+        model.onTitleChange("Picked")
+        model.onDateChange(LocalDate.of(1969, 12, 31))
+        model.save()
+        model.state.await { it.form == null }
+
+        val stored = tasksBecome { it.size == Repeat.entries.size + 1 }
+        assertEquals((Repeat.entries.map { it.name } + "Picked").toSet(), stored.map { it.title }.toSet())
+        assertEquals(setOf(LocalDate.EPOCH), stored.map { it.due?.day }.toSet())
+    }
+
+    @Test
+    fun withAClockPastTheYear9999ASaveKeepsTheLastDayTasksKeeps() {
+        clockTo(LocalDateTime.of(10_000, 1, 5, 9, 30))
+        assertEquals(TaskLimits.LAST_DAY, today().state.value.today)
+        val model = form()
+        model.openNewDueToday()
+        model.onTitleChange("Pills")
+        model.onRepeatChange(Repeat.DAILY)
+        model.onRemindChange(true)
+        model.save()
+        // Every time of the last day has passed, and the form says so.
+        assertEquals(TaskLimits.LAST_DAY, model.openForm { it.timeError }.date)
+
+        model.onRemindChange(false)
+        model.save()
+        model.state.await { it.form == null }
+        val pills = tasksBecome { it.isNotEmpty() }.single()
+        assertEquals(Due(TaskLimits.LAST_DAY, TaskRepeat(Repeat.DAILY, TaskLimits.LAST_DAY)), pills.due)
+
+        // There is no next date, so a tick marks it done.
+        runBlocking { repository.tick(pills.id, TaskLimits.LAST_DAY, Repeat.DAILY) }
+        assertFalse(find(pills.id)!!.isOpen)
+    }
+
+    @Test
+    fun eachSaveRefusedForTheTitleAsksTheScreenToShowIt() {
+        val model = form()
+        model.openNewDueToday()
+        model.save()
+        assertEquals(1, model.openForm { it.titleError != null }.titleRefusals)
+        model.save()
+        assertEquals("also with the same words", 2, model.openForm { it.titleRefusals == 2 }.titleRefusals)
+
+        // Every week with no day: another field is wrong, not the title.
+        model.onTitleChange("Gym")
+        model.onRepeatChange(Repeat.WEEKLY)
+        model.onDayChange(DayOfWeek.MONDAY, chosen = false)
+        model.save()
+        assertEquals(2, model.openForm { it.daysError }.titleRefusals)
     }
 
     /**
