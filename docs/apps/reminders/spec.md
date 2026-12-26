@@ -776,9 +776,13 @@ Choices this page made without a decision by the owner on that point.
 4. **Titles of deleted reminders** stay in the database and backups as
    deletion markers until a purge exists
    ([data.md](../../architecture/data.md#rules-for-daos), rule 4).
-5. **Many missed reminders at once.** Android caps how many
-   notifications one app shows. Whether some are lost after a long time
-   off is not checked.
+5. **Many missed reminders at once.** Kept as a known limit by the
+   owner. Android shows at most 50 notifications of one app at a time.
+   It drops the next one and does not tell the app. Reminders counts it
+   as shown and moves its mark: a one-time reminder is in Past, and one
+   that repeats waits for its next time. To make room, `core/notify`
+   would have to remove the oldest ones on the screen, for Reminders and
+   Tasks.
 6. **A reminder stored with an ID that is not a version 4 UUID.** Kept
    as a known limit by the owner, as
    [Water's open item 11](../water/spec.md#open). Reminders 1.0.1 and

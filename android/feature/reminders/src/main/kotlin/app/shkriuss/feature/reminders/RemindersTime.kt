@@ -22,9 +22,9 @@ data class ClockReading(
     val local: LocalDateTime
         get() = local(millis)
 
-    /** Today, on the phone's clock. */
+    /** Today, on the phone's clock, held to the days a reminder can have ([heldToReminderDays]). */
     val today: LocalDate
-        get() = local.toLocalDate()
+        get() = local.toLocalDate().heldToReminderDays()
 
     /** The current minute: the local date and time without its seconds. */
     val currentMinute: LocalDateTime
