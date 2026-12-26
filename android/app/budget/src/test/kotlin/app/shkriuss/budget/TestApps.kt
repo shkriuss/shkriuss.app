@@ -3,6 +3,7 @@ package app.shkriuss.budget
 import android.app.Application
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.data.DatabaseFile
+import app.shkriuss.core.data.SecureDelete
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.AppLockOnForTests
 import app.shkriuss.core.testing.FakeSyncApp
@@ -16,7 +17,6 @@ import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
 import app.shkriuss.feature.budget.BudgetHost
 import app.shkriuss.feature.budget.BudgetServices
 import app.shkriuss.feature.budget.data.BudgetDatabase
-import app.shkriuss.feature.budget.data.SecureDelete
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 

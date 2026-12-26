@@ -2,12 +2,12 @@ package app.shkriuss.feature.meals
 
 import androidx.room3.useWriterConnection
 import androidx.test.platform.app.InstrumentationRegistry
+import app.shkriuss.core.data.checkpoint
 import app.shkriuss.core.sync.SyncTables
 import app.shkriuss.core.testing.MigrationTestRule
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.meals.data.MealsDatabase
 import app.shkriuss.feature.meals.data.MealsMigrations
-import app.shkriuss.feature.meals.data.checkpoint
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After

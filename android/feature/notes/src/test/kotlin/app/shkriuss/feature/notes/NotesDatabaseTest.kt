@@ -7,6 +7,7 @@ import androidx.sqlite.execSQL
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.data.ChangeCounter
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.checkpoint
 import app.shkriuss.core.sync.SyncTables
 import app.shkriuss.core.testing.MigrationTestRule
 import app.shkriuss.core.testing.TestClock
@@ -14,7 +15,6 @@ import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.changeNumberProblems
 import app.shkriuss.feature.notes.data.NotesDatabase
 import app.shkriuss.feature.notes.data.NotesMigrations
-import app.shkriuss.feature.notes.data.checkpoint
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After

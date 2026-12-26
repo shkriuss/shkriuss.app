@@ -14,6 +14,7 @@ import app.shkriuss.core.backup.BackupContent
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.data.SecureDelete
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.TestDocuments
@@ -38,7 +39,6 @@ import app.shkriuss.feature.budget.NO_CATEGORY
 import app.shkriuss.feature.budget.NewEntry
 import app.shkriuss.feature.budget.R
 import app.shkriuss.feature.budget.data.BudgetDatabase
-import app.shkriuss.feature.budget.data.SecureDelete
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

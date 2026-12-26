@@ -3,6 +3,7 @@ package app.shkriuss.meals
 import android.app.Application
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.data.DatabaseFile
+import app.shkriuss.core.data.SecureDelete
 import app.shkriuss.core.security.AppGate
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.AppLockOnForTests
@@ -17,7 +18,6 @@ import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
 import app.shkriuss.feature.meals.MealsHost
 import app.shkriuss.feature.meals.MealsServices
 import app.shkriuss.feature.meals.data.MealsDatabase
-import app.shkriuss.feature.meals.data.SecureDelete
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException

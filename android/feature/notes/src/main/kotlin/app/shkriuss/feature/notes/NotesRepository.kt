@@ -6,6 +6,9 @@ import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.data.UndoTurns
+import app.shkriuss.core.data.WriteAheadFile
+import app.shkriuss.core.data.checkpoint
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.data.readEach
 import app.shkriuss.core.data.startedAgain
@@ -16,7 +19,6 @@ import app.shkriuss.feature.notes.data.FileTotals
 import app.shkriuss.feature.notes.data.NoteEntity
 import app.shkriuss.feature.notes.data.NoteMark
 import app.shkriuss.feature.notes.data.NotesDatabase
-import app.shkriuss.feature.notes.data.checkpoint
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -28,7 +30,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -118,9 +119,9 @@ class NotesRepository(
     /** The streams of the files. */
     val store: NoteFileStore,
     /** Where a checkpoint that could not finish is tried again, so that no caller waits for it. None: it waits for the next wipe or start. */
-    private val background: CoroutineScope? = null,
-    private val checkpoint: suspend () -> Boolean = { database.checkpoint() },
-    private val wait: suspend (Long) -> Unit = { delay(it) },
+    background: CoroutineScope? = null,
+    checkpoint: suspend () -> Boolean = { database.checkpoint() },
+    wait: suspend (Long) -> Unit = { delay(it) },
     /** Called after each write of Notes' own but a save, outside its transaction. */
     private val changed: () -> Unit = {},
     /** Called with a file's `id` once sync moved in its stream: what showed the file looks at it again. */
@@ -130,6 +131,9 @@ class NotesRepository(
     private val attachments = database.attachments()
     private val noteWriter = RecordWriter(database, notes, clock, ids)
     private val fileWriter = RecordWriter(database, attachments, clock, ids)
+
+    /** Cuts the write-ahead file after each wipe and at every start: it holds what was wiped until then. */
+    private val writeAhead = WriteAheadFile(background, checkpoint, wait)
 
     /**
      * Held while streams are removed, and by a backup while it writes, so
@@ -458,7 +462,7 @@ class NotesRepository(
         }
         if (deleted) {
             changed()
-            checkpointOrRetry()
+            writeAhead.checkpointOrRetry()
         }
         deleted
     }
@@ -559,7 +563,7 @@ class NotesRepository(
             }
         } catch (refused: SQLException) {
             // An earlier wipe may still be in the write-ahead file (spec, "Removing a file, and the wipe", point 4).
-            checkpointOrRetry()
+            writeAhead.checkpointOrRetry()
             throw refused
         }
         if (wrote) changed()
@@ -679,38 +683,20 @@ class NotesRepository(
 
     /**
      * Runs [removal], which removes streams after a wipe, then checkpoints
-     * the write-ahead file ([checkpointOrRetry]), also when the removal
-     * fails, for example because the database refuses its read: the wiped
-     * text may still be in that file (spec, "Removing a file, and the
-     * wipe", point 4). Then the failure goes on to the caller. True if the
-     * checkpoint finished now.
+     * the write-ahead file ([WriteAheadFile.checkpointOrRetry]), also when
+     * the removal fails, for example because the database refuses its read:
+     * the wiped text may still be in that file (spec, "Removing a file, and
+     * the wipe", point 4). Then the failure goes on to the caller. True if
+     * the checkpoint finished now.
      */
     private suspend fun thenCheckpoint(removal: suspend () -> Unit): Boolean {
         try {
             removal()
         } catch (failed: Exception) {
-            checkpointOrRetry()
+            writeAhead.checkpointOrRetry()
             throw failed
         }
-        return checkpointOrRetry()
-    }
-
-    /**
-     * Checkpoints the write-ahead file. A checkpoint that cannot finish,
-     * because a read stays open past SQLite's busy time, is tried again
-     * in [background] after 1, 5 and 30 seconds, so that no caller waits;
-     * then at the next wipe or start (spec, "Removing a file, and the
-     * wipe", point 4). True if it finished now.
-     */
-    private suspend fun checkpointOrRetry(): Boolean {
-        if (tryCheckpoint()) return true
-        background?.launch {
-            for (pause in CHECKPOINT_RETRY_MILLIS) {
-                wait(pause)
-                if (tryCheckpoint()) break
-            }
-        }
-        return false
+        return writeAhead.checkpointOrRetry()
     }
 
     /**
@@ -719,14 +705,7 @@ class NotesRepository(
      * [FileKeyMove] asks for this before it deletes the old keys. False if it
      * could not be done now.
      */
-    internal suspend fun flushWrites(): Boolean = tryCheckpoint()
-
-    /** Checkpoints the write-ahead file ([checkpoint]). False if it could not finish or failed: the next wipe or start tries again. */
-    private suspend fun tryCheckpoint(): Boolean = try {
-        checkpoint()
-    } catch (_: SQLException) {
-        false
-    }
+    internal suspend fun flushWrites(): Boolean = writeAhead.tryCheckpoint()
 
     /**
      * Removes every stream that no unwiped file names, and every part of
@@ -795,11 +774,6 @@ class NotesRepository(
     /** Raises the `fileChanges` of the note [id], if it is shown, with an `updatedAt` not before [notBefore]. Inside the caller's transaction. */
     private suspend fun raiseFileChanges(id: String, notBefore: Long = RecordWriter.NO_TIME): NoteEntity? =
         noteWriter.update(id, notBefore) { it.copy(fileChanges = NoteRules.nextFileChanges(it.fileChanges)) }
-
-    private companion object {
-        /** The pauses before each new try of a checkpoint that could not finish. */
-        val CHECKPOINT_RETRY_MILLIS = listOf(1_000L, 5_000L, 30_000L)
-    }
 
     /** [row], checked against the limits: the repository never writes a value outside them. */
     private fun stored(row: NoteEntity): NoteEntity = row.also { check(NoteRules.isStored(it)) { "A note outside its limits" } }

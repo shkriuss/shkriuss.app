@@ -1,6 +1,7 @@
 package app.shkriuss.feature.budget
 
 import android.database.SQLException
+import app.shkriuss.core.data.UndoTurns
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -81,7 +82,7 @@ class BudgetSnackbars(
     private val repository: BudgetRepository,
     private val scope: CoroutineScope,
     private val work: CoroutineContext,
-) {
+) : UndoTurns {
     private val shown = MutableStateFlow<BudgetMessage?>(null)
     private val showings = MutableStateFlow<Showing?>(null)
     private val turns = Mutex()
@@ -165,8 +166,7 @@ class BudgetSnackbars(
         }
     }
 
-    /** Runs [action] in a turn of its own, with the `id`s of the records of the Undo that is open now. No Undo is made or its write run meanwhile. */
-    suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T = turns.withLock { action(openUndoIds) }
+    override suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T = turns.withLock { action(openUndoIds) }
 
     /** Shows [message] in place of the snackbar that shows now, whose Undo then ends. */
     fun show(message: BudgetMessage) {

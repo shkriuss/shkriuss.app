@@ -14,6 +14,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
+import app.shkriuss.core.data.SecureDelete
+import app.shkriuss.core.data.UndoTurns
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
@@ -22,7 +24,6 @@ import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteDao
 import app.shkriuss.feature.notes.data.NoteEntity
 import app.shkriuss.feature.notes.data.NotesDatabase
-import app.shkriuss.feature.notes.data.SecureDelete
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File

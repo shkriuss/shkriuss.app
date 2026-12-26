@@ -9,6 +9,7 @@ import app.shkriuss.feature.budget.data.MonthLimitEntity
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -405,8 +406,8 @@ class BudgetRepositoryTest {
             wait = { waits += it },
         )
         assertFalse(slow.sweep())
-        // The retries run in this scope, after a pause each.
-        while (tries < 3) yield()
+        // The retries run in this scope, after a pause each. With a time limit: with no retry the test fails, and does not hang.
+        withTimeout(5_000) { while (tries < 3) yield() }
         assertEquals(listOf(1_000L, 5_000L), waits)
     }
 

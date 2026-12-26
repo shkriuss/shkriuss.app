@@ -10,6 +10,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -37,18 +38,21 @@ class NotesNowTest {
     @After
     fun close() = scope.cancel()
 
+    /** The next pause that began. With a time limit: a clock that stops reading fails the test, and does not hang it. */
+    private suspend fun nextPause(): Long = withTimeout(5_000) { pauses.receive() }
+
     @Test
     fun whileObservedItReadsTheClockAtEachWholeMinute() = runBlocking {
         val observer = scope.launch { now.reading.collect {} }
         // 09:30 sharp: the next read is a minute away.
-        assertEquals(60_000L, pauses.receive())
+        assertEquals(60_000L, nextPause())
 
         clock.advanceBy(14 * 60 * 60 * 1_000L + 29 * 60 * 1_000L + 30_000L)
         zone = ZoneId.of("Asia/Tbilisi")
         endPause.send(Unit)
 
         // 23:59:30: half a minute to the next.
-        assertEquals(30_000L, pauses.receive())
+        assertEquals(30_000L, nextPause())
         assertEquals(clock.nowMillis, now.reading.value.millis)
         assertEquals(ZoneId.of("Asia/Tbilisi"), now.reading.value.zone)
         observer.cancel()

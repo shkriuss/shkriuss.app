@@ -4,11 +4,9 @@ import android.content.Context
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.migration.Migration
-import androidx.room3.useWriterConnection
-import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.execSQL
 import app.shkriuss.core.data.ChangeCounter
 import app.shkriuss.core.data.DatabaseFile
+import app.shkriuss.core.data.SecureDelete
 import app.shkriuss.core.data.systemSqliteDatabaseBuilder
 import app.shkriuss.core.sync.SyncBatchRow
 import app.shkriuss.core.sync.SyncDamagedRow
@@ -29,8 +27,8 @@ import app.shkriuss.core.sync.SyncTakenRow
  *
  * Budget wipes the content of deleted records (ADR 0042), so the database
  * is opened with SQLite's `secure_delete` on ([SecureDelete]). After a
- * wipe, and at every start, [checkpoint] moves the write-ahead file into
- * `budget.db` and cuts it to zero.
+ * wipe, and at every start, `BudgetRepository` moves the write-ahead file
+ * into `budget.db` and cuts it to zero.
  *
  * A schema change bumps [Database.version], adds a step to
  * [BudgetMigrations], a migration test, and the exported schema file
@@ -80,34 +78,6 @@ abstract class BudgetDatabase : RoomDatabase() {
                 .addMigrations(*BudgetMigrations.All.toTypedArray())
                 .addCallback(SecureDelete)
                 .build()
-    }
-}
-
-/**
- * Turns SQLite's `secure_delete` on when the database opens, as in Notes.
- * On the system SQLite every write runs on the one connection that the
- * pragma reaches, so every page a write frees or changes is written over.
- * `BudgetDatabaseTest` checks it on that connection.
- */
-object SecureDelete : RoomDatabase.Callback() {
-    override suspend fun onOpen(connection: SQLiteConnection) {
-        connection.execSQL("PRAGMA secure_delete = ON")
-    }
-}
-
-/**
- * Moves every frame of the write-ahead file into `budget.db` and cuts the
- * file to zero (docs/apps/budget/spec.md, "Deleting and the wipe", point
- * 5). It waits for open reads as long as SQLite's busy time allows.
- * Returns false if a read stayed open, so the checkpoint could not
- * finish: the app tries again at the next wipe or start. Cutting the file
- * does not write over its old frames, which stay in the phone's storage
- * under Android's file-based encryption.
- */
-suspend fun BudgetDatabase.checkpoint(): Boolean = useWriterConnection { connection ->
-    connection.usePrepared("PRAGMA wal_checkpoint(TRUNCATE)") { statement ->
-        // One row: busy (1 if it could not finish), the frames in the file, the frames moved.
-        !statement.step() || statement.getLong(0) == 0L
     }
 }
 
