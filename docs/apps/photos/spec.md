@@ -287,9 +287,11 @@ how many were here already.
    they know is here. The size, the time and the name already hint at it
    ([The place and the other details](#the-place-and-the-other-details),
    point 3).
-2. An exact copy is not added: its part is deleted. If an album was open,
-   the photo that is there comes into it. One transaction looks again that
-   this photo is still shown. If it is not, the new one is added.
+2. An exact copy is not added. One transaction looks again that the photo
+   that is there is still shown and, if an album was open, puts it into
+   that album. **Only after that is the part of the copy deleted.** If the
+   photo is not shown any more, the part is still there, and the new photo
+   is added as any other.
 3. A photo in the trash does not count, nor one whose stream is missing or
    damaged. So picking a lost photo again brings it back, as a new photo.
 4. **In doubt, it is added.** If Photos cannot compare, as when it locked
@@ -641,6 +643,7 @@ look at the trash, the file key move, a single copy and a restore. And:
 |---|---|---|
 | New album, rename, delete an album, add to an album, remove from it, **Undo**, change the time | One transaction | Nothing is half done. |
 | Take a photo | `camera` 1; the capture file; then the part, the rename, the record, the thumbnail and the flush of the database; `camera` 2; the end of the capture file; `camera` 0 | The next start goes on with the capture file. If its record was written already, it finds the exact copy and adds nothing. After a power loss, a photo that the camera app had not flushed can be gone. |
+| Add an exact copy | The part; the transaction that looks again; the end of the part | The next start removes the part. The photo that was there is still there. |
 | Discard the photo of the camera | `camera` 2; the end of the capture file; `camera` 0 | Before the first, the photo still waits. After it, the next start removes the capture file and adds nothing. |
 | Save copies | `saving`; for each photo the document; `saving` again when the end was shown | The next start says that some may be missing ([Saving many](#saving-many), point 9). |
 

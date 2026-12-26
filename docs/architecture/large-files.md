@@ -453,6 +453,10 @@ many copies into one folder.
    a byte is written; a damaged photo, which leaves no file; a stop; and a
    stop of the app behind the folder picker, which is told. On the
    emulator: after the end the app has no access to the folder any more.
+13. An exact copy: not added again; a photo of the same size with one
+   other byte, added; and a photo that goes into the trash after the
+   bytes were compared, and before the record is written: the new one is
+   added, with a whole stream.
 
 ## Assumptions
 
