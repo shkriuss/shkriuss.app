@@ -7,6 +7,10 @@ get reminders during the hours you choose. Its specification is
 
 ## Unreleased
 
+## 1.1.0 (2026-12-26)
+
+Released as `water-v1.1.0`.
+
 - If the file with your drinks is damaged, Water no longer deletes it.
   It says so in place of its screens, with two buttons. **Try again**
   checks the file once more. **Start empty** puts it aside and starts

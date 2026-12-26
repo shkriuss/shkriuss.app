@@ -3,13 +3,12 @@
 What Water does, screen by screen, what it stores, how it reminds, and
 what goes into its backup. The app is built from this page.
 
-- Status: built. Water 1.0.2 is released. The data and the logic, the
+- Status: built. Water 1.1.0 is released. The data and the logic, the
   view models and the backup content are in `android/feature/water`, the
   screens in its package `ui`, and the app module is `android/app/water`.
   What Water needed in shared modules is under
   [Changes to shared modules](#changes-to-shared-modules). The user guide
-  is [water.md](../../user/water.md). [Sync](#sync) is built, and comes
-  with the next release of Water.
+  is [water.md](../../user/water.md).
 - The owner's decisions on this page are under
   [Decided by the owner](#decided-by-the-owner). Everything else this
   page chose is listed under [Assumptions](#assumptions), which the owner

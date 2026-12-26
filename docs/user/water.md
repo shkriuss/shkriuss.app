@@ -253,13 +253,12 @@ settings, the times of past reminders, and your recovery key.
 ## Sync
 
 Sync keeps Water the same on your phones, through a sync server of your
-own and the Sync app of shkriuss.app. Water 1.0.2 cannot sync, and
-cannot allow a phone to join a server: both come with its next version.
+own and the Sync app of shkriuss.app. Water 1.0.2 and older cannot sync,
+and cannot allow a phone to join a server: update Water first.
 
-1. Set up your recovery key in Water, or in another app of the suite
-   on this phone ([Your recovery key](recovery-key.md)). If a phone of
-   yours syncs already, enter its 24 words. Sync can join only once an
-   app on the phone has the key.
+1. Set up your recovery key in Water
+   ([Your recovery key](recovery-key.md)). If a phone of yours syncs
+   already, enter its 24 words. Sync can join once Water has the key.
 2. Install the Sync app, open it and join your server
    ([Sync](sync.md#before-you-start)).
 3. In Water, open **Settings** and turn on **Sync with your server**.
@@ -335,9 +334,9 @@ in the list of recent apps, and open it again.
 
 ## If the file with your drinks is damaged
 
-This section is about Water's next version. In Water 1.0.2, Android
-deletes a damaged file, and Water starts empty without a word. Then only
-a backup has your drinks. So make a backup now, before you update
+In Water 1.0.2 and older, Android deletes a damaged file, and Water
+starts empty without a word. Then only a backup has your drinks. If you
+still have such a version, make a backup now, then update Water
 ([Back up and restore](#back-up-and-restore)).
 
 Water keeps your drinks in one file on the phone. A fault of the phone's
@@ -374,9 +373,9 @@ leaves nothing to delete in Settings.
 
 Water knows that it had the file from a small mark in its own storage.
 If a fault takes that mark away too, Water cannot tell this from its
-first start, and starts empty. Water 1.0.2 makes no such mark. The next
-version makes it at its first start, so it does not notice a file that
-was lost before that.
+first start, and starts empty. Water 1.0.2 and older make no such mark.
+Water 1.1.0 makes it at its first start, so it does not notice a file
+that was lost before that.
 
 ## TalkBack
 
@@ -441,7 +440,7 @@ this phone".
 
 ## Known problems
 
-Version 1.0.2 has these known problems and limits.
+Version 1.1.0 has these known problems and limits.
 
 Not checked on a phone yet:
 
@@ -521,11 +520,11 @@ Other:
     empty ones. Nothing is lost. To delete the drink, scroll to the end
     of History, tap the last day, then the drink, and tap **Delete**.
 
-Not in version 1.0.2:
+Not in version 1.1.0:
 
 - Kinds of drinks, such as coffee or tea, charts and statistics.
 - UK fluid ounces, litres or cups.
 - Reminder hours that cross midnight, or different hours on different
   days.
-- Widgets, a watch app, and sync.
+- Widgets and a watch app.
 - Other languages than English.
