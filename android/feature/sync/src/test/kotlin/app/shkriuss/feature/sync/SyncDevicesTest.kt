@@ -2,6 +2,7 @@ package app.shkriuss.feature.sync
 
 import app.shkriuss.core.crypto.DeviceId
 import app.shkriuss.core.crypto.NameKeyState
+import app.shkriuss.core.data.Clock
 import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.testing.TestClock
 import kotlin.concurrent.thread
@@ -25,7 +26,8 @@ class SyncDevicesTest {
     private val clock = TestClock()
     private val keys by lazy { TestKeys(temporary.newFolder()) }
     private val server by lazy { FakeServer(clock) }
-    private val store = SyncStateStore(MemoryPreferences())
+    private val preferences = MemoryPreferences()
+    private val store = SyncStateStore(preferences)
     private val scheduler = FakeScheduler()
     private val devices by lazy {
         val sync = keys.sync.crypto.sync
@@ -571,6 +573,25 @@ class SyncDevicesTest {
         assertEquals(DeviceAnswer.Problem, devices.list(UNREADABLE))
         assertEquals(Stop.REMOVED, store.now().stop)
         assertEquals("a device action counts no failed run", 0, store.now().failedRuns)
+    }
+
+    @Test
+    fun aDeviceKeyThatGoesDuringAnActionWhileSyncCannotSaveSaysNotSaved() {
+        val state = joined()
+        val sync = keys.sync.crypto.sync
+        // The request is signed at the clock's time: just then the key is gone and the storage is full.
+        val going = Clock {
+            sync.deleteDeviceKey(state.deviceAlias!!)
+            preferences.failWrites = true
+            clock.nowMillis
+        }
+        val cut = SyncDevices(store, SyncServer(server, sync, going), sync, scheduler, ProblemWriter(store, sync, scheduler, clock), clock)
+        assertEquals(DeviceAnswer.NotSaved, cut.list(UNREADABLE))
+        assertEquals("nothing was sent", emptyList<String>(), server.paths())
+
+        preferences.failWrites = false
+        assertEquals(DeviceAnswer.Problem, devices.list(UNREADABLE))
+        assertEquals("the next action writes the stop", Stop.KEYS_GONE, store.now().stop)
     }
 
     @Test

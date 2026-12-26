@@ -178,9 +178,11 @@ class Session(val address: String, val serverId: SyncId, val key: DeviceKey) {
 class SyncServer(
     private val transport: Transport,
     private val keys: SyncKeys,
-    private val clock: Clock,
+    phoneClock: Clock,
     private val beforeRetry: () -> Unit = {},
 ) {
+    private val clock: Clock = SyncClock(phoneClock)
+
     /** The same calls, with [check] before a `04` is sent again: a run ends there when Android stopped its job. */
     fun checkingBeforeRetry(check: () -> Unit): SyncServer = SyncServer(transport, keys, clock, check)
 

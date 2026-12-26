@@ -78,6 +78,8 @@ data class JoinScreen(
     /** The field of step 4. Never stored: Android's saved state does not hold it either. */
     val code: String = "",
     val line: JoinLine? = null,
+    /** Counts the lines the steps showed, so that a step scrolls to each, also to one that says the same as the line before. */
+    val linesShown: Int = 0,
     /** A call of this step goes: its button does nothing until it ends. */
     val busy: Boolean = false,
     /**
@@ -112,6 +114,9 @@ data class JoinScreen(
      */
     val backOffered: Boolean get() = step != JoinStep.START && (step != JoinStep.JOINING || canGoBack) &&
         (!busy || step == JoinStep.ADDRESS)
+
+    /** This screen with [line], which says what went wrong, counted in [linesShown]. */
+    internal fun saying(line: JoinLine): JoinScreen = copy(line = line, linesShown = linesShown + 1)
 
     /** Without the codes: a log or a crash report never holds them. */
     override fun toString(): String = "JoinScreen($step, busy=$busy, line=$line)"
@@ -344,7 +349,7 @@ class JoinViewModel(
     }
 
     private fun showLine(line: JoinLine, canTryAgain: Boolean = false) {
-        screen.update { it.copy(line = line, canTryAgain = canTryAgain, busy = false) }
+        screen.update { it.saying(line).copy(canTryAgain = canTryAgain, busy = false) }
     }
 
     // Step 1.
@@ -564,7 +569,7 @@ class JoinViewModel(
             SignDeviceAnswer.Update -> showLine(JoinLine.SignUpdate(label))
             // After a request that named an older key: the line of `0A` for any other key, at step 7.
             SignDeviceAnswer.OtherKey -> olderKey?.let { key ->
-                moveTo(JoinStep.JOINING) { it.copy(line = JoinLine.OtherAccount(key.toString())) }
+                moveTo(JoinStep.JOINING) { it.saying(JoinLine.OtherAccount(key.toString())) }
             } ?: showLine(JoinLine.SignRefused(label))
             SignDeviceAnswer.Refused, SignDeviceAnswer.Unreadable -> showLine(JoinLine.SignRefused(label))
         }
@@ -664,10 +669,10 @@ class JoinViewModel(
                 restart()
             }
             EnrolStep.WrongCode -> if (kind == CodeKind.SETUP_CODE) {
-                moveTo(JoinStep.SETUP_CODE) { it.copy(setupCode = store.now().setupCode, line = JoinLine.WrongSetupCode) }
+                moveTo(JoinStep.SETUP_CODE) { it.saying(JoinLine.WrongSetupCode).copy(setupCode = store.now().setupCode) }
             } else {
                 deviceCode = null
-                moveTo(JoinStep.DEVICE_CODE) { it.copy(code = "", line = JoinLine.WrongCode) }
+                moveTo(JoinStep.DEVICE_CODE) { it.saying(JoinLine.WrongCode).copy(code = "") }
             }
             is EnrolStep.OtherAccount -> {
                 val keyId = answer.keyId
@@ -679,7 +684,7 @@ class JoinViewModel(
                     moveTo(JoinStep.ALLOW)
                     prepareAllow()
                 } else {
-                    screen.update { it.copy(line = JoinLine.OtherAccount(keyId.toString()), canGoBack = true) }
+                    screen.update { it.saying(JoinLine.OtherAccount(keyId.toString())).copy(canGoBack = true) }
                 }
             }
             EnrolStep.KeyRemoved, EnrolStep.TooOld -> {
@@ -690,7 +695,7 @@ class JoinViewModel(
             EnrolStep.Closed -> {
                 // The join is cancelled: nothing of it goes on to the next address.
                 forgetTheJoin()
-                moveTo(JoinStep.ADDRESS) { it.copy(line = JoinLine.OfAddress(AddressStep.Closed), setupCode = null, apps = null, hasAccount = null) }
+                moveTo(JoinStep.ADDRESS) { it.saying(JoinLine.OfAddress(AddressStep.Closed)).copy(setupCode = null, apps = null, hasAccount = null) }
             }
             // "Try again later.": no button.
             EnrolStep.Refused -> showJoiningLine(JoinLine.ServerRefused, canTryAgain = false)
@@ -704,7 +709,7 @@ class JoinViewModel(
             }
             EnrolStep.NotForThisJoin -> {
                 request = null
-                moveTo(JoinStep.ALLOW) { it.copy(line = JoinLine.SignRefused(signedBy?.let(::labelOf).orEmpty())) }
+                moveTo(JoinStep.ALLOW) { it.saying(JoinLine.SignRefused(signedBy?.let(::labelOf).orEmpty())) }
                 prepareAllow(keepLine = true)
             }
             EnrolStep.Changed -> reopen()
@@ -715,7 +720,7 @@ class JoinViewModel(
 
     /** A line at step 7, with **Try again** unless [canTryAgain] is false. Back is offered too: nothing is on its way. */
     private fun showJoiningLine(line: JoinLine, canTryAgain: Boolean = true) {
-        screen.update { it.copy(line = line, canTryAgain = canTryAgain, busy = false, canGoBack = true) }
+        screen.update { it.saying(line).copy(canTryAgain = canTryAgain, busy = false, canGoBack = true) }
     }
 
     // Step 8.

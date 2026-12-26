@@ -63,14 +63,16 @@ class SyncServices(
     private val scheduler: Scheduler,
     /** Whether the network is metered now, for "Files wait for Wi-Fi." on Apps. */
     val network: NetworkState,
-    /** The phone's clock, for the times the screens show. */
-    val clock: Clock,
+    phoneClock: Clock,
     model: String,
     /** The threads of the work that outlives a screen. A test holds them back. */
     work: CoroutineContext = Dispatchers.IO,
 ) {
     /** The scope of the work that outlives a screen: runs and the checks at start. */
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + work)
+
+    /** The phone's clock, held to the times Sync can store, for all of Sync and the times the screens show. */
+    val clock: Clock = SyncClock(phoneClock)
 
     private val problems = ProblemWriter(store, keys, scheduler, clock)
 
@@ -177,6 +179,8 @@ class SyncServices(
             scope.launch {
                 try {
                     checkVersion(state)
+                } catch (_: BlobException) {
+                    // The Keystore cannot be used now. The problem stays, and with it Try again.
                 } catch (_: CouldNotSaveException) {
                     // Try again once more.
                 }
@@ -456,7 +460,7 @@ class SyncServices(
                 couriers = AndroidCouriers(application),
                 scheduler = JobSchedulerScheduler(application),
                 network = NetworkState { connectivity?.isActiveNetworkMetered ?: true },
-                clock = Clock.System,
+                phoneClock = Clock.System,
                 model = Build.MODEL.orEmpty(),
             )
         }

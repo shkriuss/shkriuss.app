@@ -11,6 +11,8 @@ import app.shkriuss.core.crypto.RecoveryKeyDeriver
 import app.shkriuss.core.crypto.ShkCrypto
 import java.io.File
 import java.io.IOException
+import java.nio.channels.FileChannel
+import java.nio.file.StandardOpenOption
 
 /**
  * One app with real cryptography, for the unit tests of other modules.
@@ -36,12 +38,26 @@ class SoftwareKeysApp(folder: File, appName: AppName) {
      */
     var keysetReadFails: ((String) -> Boolean)? = null
 
+    /**
+     * True for a storage that fails each change of a keyset file, a
+     * deletion too, as a full or a failing one can: the change throws an
+     * [IOException].
+     */
+    var keysetChangeFails: Boolean = false
+
     private val vault = KeyVault(
         appName,
-        KeysetFiles(folder, readFile = { file ->
-            if (keysetReadFails?.invoke(file.name) == true) throw IOException("The read stopped part way")
-            file.readBytes()
-        }),
+        KeysetFiles(
+            folder,
+            readFile = { file ->
+                if (keysetReadFails?.invoke(file.name) == true) throw IOException("The read stopped part way")
+                file.readBytes()
+            },
+            flush = { directory ->
+                if (keysetChangeFails) throw IOException("The storage failed")
+                FileChannel.open(directory.toPath(), StandardOpenOption.READ).use { it.force(true) }
+            },
+        ),
         hardware,
     )
 

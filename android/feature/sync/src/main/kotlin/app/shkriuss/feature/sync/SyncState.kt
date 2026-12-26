@@ -3,6 +3,7 @@ package app.shkriuss.feature.sync
 import app.shkriuss.core.crypto.DeviceNames
 import app.shkriuss.core.crypto.KeyId
 import app.shkriuss.core.crypto.SyncAddress
+import app.shkriuss.core.data.Clock
 import app.shkriuss.core.sync.SyncId
 
 /** Where this phone stands with its server: `stage` of docs/apps/sync/spec.md, "Data". */
@@ -240,6 +241,26 @@ data class SyncState(
 
 /** True for a time a stored value may hold. */
 internal fun isTime(value: Long): Boolean = SyncState.isTime(value)
+
+/**
+ * The clock of [phone], held to the times that [SyncState] can store and a
+ * request can carry. A phone whose clock is before 1970 or past the year
+ * 9999 then meets the server's answer that its clock is off, and says so,
+ * where a time outside the limits would close Sync.
+ */
+internal class SyncClock(private val phone: Clock) : Clock {
+    override fun nowMillis(): Long = phone.nowMillis().coerceIn(0, LAST_MILLIS)
+
+    companion object {
+        /**
+         * 9999-12-30T00:00:00Z. The longest wait counted from it ends at the
+         * next 00:00 UTC, which a stored time may still hold. It is a whole
+         * minute: Apps waits for the next one, and would not wait at the
+         * last millisecond of a minute.
+         */
+        const val LAST_MILLIS: Long = SyncState.LATEST_TIME + 1 - 2 * SyncRun.DAY_MILLIS
+    }
+}
 
 /**
  * This state after a request to the server passed (docs/apps/sync/

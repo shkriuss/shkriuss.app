@@ -14,6 +14,15 @@ specification is [docs/apps/sync/spec.md](../../../docs/apps/sync/spec.md).
   every app that syncs. Before, a run you asked for could pass over an
   app whose change Sync had not heard of, for example a restored backup,
   until the first run of the next day.
+- With a phone clock before 1970 or past the year 9999, Sync now says
+  that the clock is off. Before, Sync could close.
+- Sync no longer closes when Android's key storage or the phone's
+  storage fails for a moment: after **Try again** under "Update your
+  server.", while Devices asks the server, or after you leave the
+  server. It keeps going, and tries again later.
+- While you join, Sync now scrolls to the line that says why an app did
+  not allow it. Before, the line could be below the visible part of the
+  screen, for example on a phone held sideways.
 
 ## 1.0.0 (2026-12-11)
 

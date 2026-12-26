@@ -740,7 +740,7 @@ the Android Keystore holds.
 | Key files, `shk-keys/` | Sync's no-backup folder | The name key, as Sync's `record` keyset, wrapped by its Background key ([crypto-design.md](crypto-design.md#the-name-key)). It opens only the names of devices. | No |
 | Set-aside key files, `shk-keys-set-aside/` | Sync's no-backup folder | A copy of a keyset file that could not be read, kept before the file is written again. Still wrapped. | No |
 | Hardware keys | The Android Keystore, in StrongBox where the phone has it | The device key `shk.device.<number>`, which signs each request and cannot be read out, and the Background key that wraps the name key ([crypto-design.md](crypto-design.md#the-device-key)). | No |
-| JobScheduler's two jobs | Android's own storage of jobs | When Sync runs: a periodic job and one soon. No ID, name or address. | No |
+| JobScheduler's two jobs | Android's own storage of jobs | When Sync runs: a periodic job and one soon, with their conditions and whether you asked for the run. No ID, name or address. | No |
 
 - Batches, pages and file chunks pass through Sync's memory and pipes
   only. Sync writes none of them to its storage.

@@ -5,6 +5,7 @@ import app.shkriuss.core.crypto.SyncKeys
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
+import java.io.IOException
 
 /**
  * What stops sync on this phone, in the order of docs/apps/sync/spec.md,
@@ -144,8 +145,8 @@ class ProblemWriter(private val store: SyncStateStore, private val keys: SyncKey
         if (store.now().let { it.stage != Stage.STOPPED || it.stop?.endsTheJoin != true }) return
         try {
             keys.deleteNameKey()
-        } catch (_: BlobException) {
-            // The next start deletes a name key that a stopped phone no longer needs.
+        } catch (_: IOException) {
+            // The Keystore or the storage fails now. The next start deletes a name key that a stopped phone no longer needs.
         }
     }
 

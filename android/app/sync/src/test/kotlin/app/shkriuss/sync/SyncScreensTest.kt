@@ -7,6 +7,8 @@ import android.content.ClipboardManager
 import android.os.Looper
 import android.view.View
 import android.view.WindowManager
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -16,10 +18,12 @@ import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import app.shkriuss.core.crypto.AppName
+import app.shkriuss.core.crypto.DeviceJoinRequest
 import app.shkriuss.core.security.CourierApp
 import app.shkriuss.core.security.SignDeviceAnswer
 import app.shkriuss.core.security.KeyApp
@@ -342,6 +346,39 @@ class SyncScreensTest {
         compose.tap(R.string.sync_continue)
         compose.tap(R.string.sync_continue_in, "Water")
         compose.waitFor(hasText(words(R.string.sync_check_setup_code)) and polite)
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysStep6ScrollsToEachRefusalOfAnApp() {
+        test.parts.apps = SigningApps(
+            listOf("Water", "Reminders", "Budget", "Notes", "Tasks").map { KeyApp("app.shkriuss.${it.lowercase()}", it, "b19d376f", keeps = true) },
+            emptyList(),
+        )
+        start()
+        toStep3()
+        compose.tap(R.string.sync_setup_code_row)
+        compose.tap(R.string.sync_continue)
+        val firstButton = hasText(words(R.string.sync_continue_in, "Water"))
+
+        fun refused(line: String, answer: (DeviceJoinRequest) -> SignDeviceAnswer) {
+            test.parts.answer = answer
+            // Twice: the second line says the same as the first.
+            repeat(2) {
+                compose.waitFor(firstButton)
+                compose.onNode(firstButton).performScrollTo()
+                if (it == 1) compose.onNode(hasText(line)).assertIsNotDisplayed()
+                compose.tap(R.string.sync_continue_in, "Water")
+                compose.waitFor(hasText(line) and polite)
+                compose.onNode(hasText(line)).assertIsDisplayed()
+            }
+        }
+        refused(words(R.string.sync_not_keeper, "Water")) { SignDeviceAnswer.NotKeeper }
+        refused(words(R.string.sync_update_both, "Water")) { SignDeviceAnswer.Update }
+        // Signed for another server: step 7 does not take it, and step 6 opens anew with the line, then with the buttons above it.
+        refused(words(R.string.sync_sign_refused, "Water")) { request ->
+            SignDeviceAnswer.Signed(test.sign(DeviceJoinRequest.of(ByteArray(16) { 9 }, request.address, request.devicePublicKey)!!))
+        }
     }
 
     @Test
@@ -961,3 +998,6 @@ class SyncScreensTest {
         assertEquals(listOf("app.shkriuss.water"), test.parts.opened)
     }
 }
+
+/** A phone held sideways, 360dp high. */
+private const val SIDEWAYS_PHONE = "w800dp-h360dp-normal-long-notround-land-420dpi"
