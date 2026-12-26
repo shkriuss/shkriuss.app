@@ -132,6 +132,7 @@ class WaitsAndTapsTest {
         compose.tap("More options")
         compose.tap(R.string.sec_done)
         compose.tap("More", substring = true)
+        assertThrows(ComposeTimeoutException::class.java) { compose.tap("Ad") }
         assertEquals(listOf("text", "label", "string", "label"), tapped)
     }
 
@@ -178,7 +179,7 @@ class WaitsAndTapsTest {
                 Item("other", label = "Seafood, 3.00 GEL")
             }
         }
-        compose.row("Food, ")
+        compose.row("Food, ").assertExists()
         compose.tap(rowMatcher("Food, "))
         assertEquals(listOf("row"), tapped)
         compose.onAllNodes(rowMatcher("12.00")).assertCountEquals(0)
