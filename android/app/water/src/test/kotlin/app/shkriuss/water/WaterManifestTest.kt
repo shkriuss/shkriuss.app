@@ -1,5 +1,6 @@
 package app.shkriuss.water
 
+import app.shkriuss.core.testing.LauncherCheck
 import app.shkriuss.core.testing.MergedManifest
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
@@ -89,16 +90,7 @@ class WaterManifestTest(private val variant: String) {
         val screens = elements("activity")
         assertEquals((SECURITY_SCREENS + WaterActivity::class.java.name).toSet(), screens.map { it.android("name") }.toSet())
         assertEquals("each screen once", SECURITY_SCREENS.size + 1, screens.size)
-        val own = screens.single { it.android("name") == WaterActivity::class.java.name }
-        // The launcher's intent filter and no other, so no intent but the launcher's finds Water's screen.
-        // Another app can still start it by its name: it is exported.
-        val filters = own.getElementsByTagName("intent-filter").let { nodes -> List(nodes.length) { nodes.item(it) as Element } }
-        assertEquals(
-            listOf(listOf("<action> android.intent.action.MAIN", "<category> android.intent.category.LAUNCHER")),
-            filters.map { filter ->
-                filter.childNodes.let { nodes -> List(nodes.length) { nodes.item(it) } }.filterIsInstance<Element>().map { "<${it.tagName}> ${it.android("name")}" }
-            },
-        )
+        LauncherCheck.check(WaterActivity::class.java, MergedManifest.byVariant().getValue(variant))
     }
 
     @Test
