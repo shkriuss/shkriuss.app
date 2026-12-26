@@ -63,6 +63,10 @@ no account and no network, and keeps nothing of the text.
 - **Finding.** One place in the text that the engine marks, with a kind, a
   message and up to five suggestions.
 - **Own word.** A word that you told Grammar to accept.
+- **The whole word** around a finding: the letters, digits, marks of letters
+  and apostrophes that stand together there, without apostrophes at the
+  ends, with each typographic apostrophe as a straight one, and in
+  Unicode's composed form.
 - **Characters** are Unicode code points.
 
 ## Screens
@@ -92,7 +96,8 @@ no account and no network, and keeps nothing of the text.
 7. **Copy** puts the whole text on the clipboard. Android shows that it
    did. With no text it is off.
 8. **Clear** empties the text at once. A snackbar says "Text cleared", with
-   **Undo**. With no text it is off.
+   **Undo**, which goes with the next change of the text. With no text
+   **Clear** is off.
 9. When more than half of the letters are not Latin letters, a line under
    the text says "Grammar checks only English."
 
@@ -125,8 +130,9 @@ A finding:
 5. **Ignore.** The finding goes, and with it every other one with the same
    words and the same message, until this text is cleared or closed.
    Nothing of it is stored. A snackbar says "Ignored", with **Undo**.
-6. **Add to own words**, for a finding of the kind Spelling whose words are
-   [one word that Grammar can keep](#own-words). A snackbar says "Added to
+6. **Add to own words**, for a finding of the kind Spelling that lies inside
+   [one word that Grammar can keep](#own-words). It adds the whole word,
+   without 's at its end, also where the engine marks only a part. A snackbar says "Added to
    your words", with **Undo**. The findings for this word go, as
    [How a text is checked](#how-a-text-is-checked), point 7, says.
 
@@ -256,7 +262,7 @@ English one: American.
    database, a file, a cache, or the state that Android saves for a screen.
    Android keeps such a state outside the app, so no field of Grammar for a
    text uses it.
-2. **It is gone** when you tap **Clear** and the **Undo** has ended, when
+2. **It is gone** when you tap **Clear** and the **Undo** has gone, when
    you close Grammar in the list of recent apps, when Android ends Grammar
    while you are in another app, and when the phone restarts. Turning the
    phone keeps it. Leaving Check with Back or for another app keeps it
@@ -319,10 +325,9 @@ English one: American.
    - Findings of the kind Style while **Style suggestions** is off.
    - Those that touch a run of point 4.
    - Those inside one of your own words. The whole word around the finding
-     counts: letters, digits, marks of letters and apostrophes that stand
-     together, without apostrophes at the ends, in the composed form, and
-     with or without 's. The engine's kind Capitalization is the
-     exception, so a small letter at the start of a sentence stays marked.
+     counts, with or without 's at its end. The engine's kind
+     Capitalization is the exception, so a small letter at the start of a
+     sentence stays marked.
    - Those you ignored.
    - Of two that overlap, one. The one that the engine calls more important
      stays; if both are equal, the one that starts first; then the shorter
@@ -425,6 +430,7 @@ elsewhere but the lines of a file with words, which follow the rule of
 | A suggestion twice | One change. The finding is gone after the first. |
 | A suggestion after the text changed | It acts only if the words it marks are still there and unchanged. Else nothing happens. |
 | **Undo** of a suggestion after another change | The snackbar is gone. A press that comes in that moment does nothing. |
+| **Undo** of **Clear** after a new text was typed or pasted | The snackbar is gone. A press that comes in that moment does nothing, so the new text stays. |
 | **Add to own words** twice, or for a word that is there | One word. No error. |
 | **Save** in a dialog twice | One change. |
 | **Undo** of a removed word after the same word was added again | The word is there already, so nothing is brought back. |
@@ -516,8 +522,10 @@ The tests of `feature/grammar` use a stand-in for the engine.
    share with a file, and one whose extras cannot be read.
 7. The rule for a word, a file with every kind of bad line, one at each
    limit, and one that is not UTF-8. An own word in a text in every case of
-   letters, with 's, in quotation marks, with a digit first, and with its
-   accent as a sign of its own.
+   letters, with 's, in quotation marks, with a typographic apostrophe,
+   with a digit first, and with its accent as a sign of its own. After **Add
+   to own words** for each of these, the word is not marked any more, also
+   without its 's.
 8. A stop between each two writes, each write that fails, and each press
    that comes twice.
 9. The merged manifest: no permission, the two exported screens, the sealed

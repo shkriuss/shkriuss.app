@@ -114,7 +114,8 @@ flowchart LR
    ([build.md](../development/build.md#apk-rules-check), rule 9).
 6. **One for each screen with a text.** Check has its own, and so has each
    text from another app. The app starts them with
-   `Context.bindIsolatedService` and a random name for each. So a text that
+   `Context.bindIsolatedService` and a random name for each, of letters and
+   digits. So a text that
    another app prepared never meets the text on Check.
 7. **When it starts:** with the first text to check. Harper then reads its
    word list and its rules, which takes about half a second on a computer.
@@ -124,7 +125,8 @@ flowchart LR
    Nothing here depends on code inside the process. The app disconnects:
    - when the screen closes,
    - 5 seconds after the screen has gone from view,
-   - on Check, once **Clear** can no longer be undone,
+   - on Check, once **Clear** can no longer be undone: its **Undo** has
+     ended, or there is a new text, which then gets a new process,
    - at once after every failure,
    - and when Grammar itself ends.
 
@@ -212,7 +214,10 @@ The app then checks, before anything shows:
      crash data goes to Google. Whether the parts with memory go along was
      not found out. GrapheneOS has none of these by default.
 4. **No answer within 20 seconds.** The app gives up on this check.
-5. **Too little memory.** Android ends the process.
+5. **Too little memory.** Android ends the process. If Android refuses
+   memory instead, or if the thread of the engine has used up its stack,
+   Rust ends the process with `abort` and never asks our handler. Then
+   point 3 holds.
 
 In each case the app disconnects, so that Android ends the process if it
 still runs. The app's own process goes on, with the text as it was. What
@@ -326,32 +331,42 @@ build in two different folders gave the same file only with these.
 
 | Job | When | What it may do |
 |---|---|---|
-| **Engine** | Every pull request and every push to `main` that changes the engine, its settings or its tools, and every release of Grammar | Read the repository. No secret. |
+| **Engine** | Every pull request and every push to `main` that changes the engine, its settings or its tools, or for which no library is left (point 5), and every release of Grammar | Read the repository. No secret, no cache. |
 | **Engine again** | Every release of Grammar | The same, on a second machine |
 | **Engine tests** | With **Engine**, for a pull request and a push to `main` | The same. It runs the Rust tests and the lint, and compares `packages.txt` and the rows of the licences with `Cargo.lock`. |
 
 1. Of the packages, 32 run a program of their own while they are built, and
    22 more run inside the compiler. That is code by strangers on the build
-   machine. So each of these jobs has a machine for itself. The only thing
-   that leaves **Engine** and **Engine again** is the library. Nothing
-   leaves **Engine tests** but its result.
-2. In a release, **Build** puts the library of **Engine** into the APK, and
+   machine. So each of these jobs has a machine for itself.
+2. **What could leave such a job besides the library**, and what stops it:
+   - The cache that the jobs of the other apps read. A job started by a push
+     to `main` may write it, unless it says otherwise. These three jobs set
+     `cache-mode: none`, and GitHub then refuses them any cache.
+   - The rights of the job itself. The packages are compiled, and the tests
+     run, as a user without administrator rights who cannot reach the
+     programs and the token of GitHub's runner.
+   - A file under another name, added to the same run. Every job that takes
+     a file from an earlier one compares its SHA-256 with the value that
+     the job which made the file has reported. The release does so already.
+     "Sign the previews" has to do it too before Grammar is built there.
+3. In a release, **Build** puts the library of **Engine** into the APK, and
    **Rebuild and compare** that of **Engine again**. That job compares the
    two APKs byte for byte already
    ([release.md](../development/release.md)), so a difference in the engine
    stops the release. Both take the library only if its SHA-256 is the one
    that its job reported.
-3. The jobs that sign and publish never see the packages, the tools or the
+4. The jobs that sign and publish never see the packages, the tools or the
    source of the engine.
-4. The checks of every pull request build an APK of every app, and so need
-   the library too. If a pull request changes nothing of the engine, they
-   take the one that a run on `main` made from the same source, tools and
-   settings, by its SHA-256. GitHub keeps such a file for 90 days at most.
-   If there is none any more, **Engine** runs. A release never takes an
-   older one: it uses no cache.
-5. `./gradlew check` needs no engine. Only an APK of Grammar does. Without
+5. The checks of every pull request and of every push to `main` build an APK
+   of every app, and so need the library too. If nothing of the engine
+   changed, they take the one that a run on `main` made from the same
+   source, tools and settings, by its SHA-256. GitHub keeps such a file for
+   90 days at most. If there is none any more, **Engine** runs, for a pull
+   request and for a push to `main` alike. The one from `main` then serves
+   the next 90 days. A release never takes an older one.
+6. `./gradlew check` needs no engine. Only an APK of Grammar does. Without
    the library that build stops, and says how to get it.
-6. **What two equal builds do not show:** that the source is good. They show
+7. **What two equal builds do not show:** that the source is good. They show
    that neither machine changed the result alone.
 
 ## The checks of the APK
@@ -404,7 +419,7 @@ The library of `androidx.graphics:graphics-path` stays out of Grammar too.
 | A harmful package reads the texts | The sealed process has no network, no files and no way to other apps | It could write parts of a text to the phone's log, which other normal apps cannot read |
 | A harmful package gives false suggestions | Each is shown before it is taken, held to its limits, with no hidden characters | A wrong word that the user accepts |
 | A harmful package attacks the app through its answer | A short, simple form, read in Kotlin, every value checked | A fault in that small reader |
-| A harmful package takes over the build machine | A machine of its own, no secret, read-only access, only the library leaves | A harmful library, which runs sealed |
+| A harmful package takes over the build machine | A machine of its own, no secret, read-only access, no cache, no administrator rights, and a SHA-256 for every file that another job takes ([The jobs](#the-jobs), point 2) | A harmful library, which runs sealed |
 | A package is exchanged at crates.io | The SHA-256 in `Cargo.lock` | A version that was harmful when it was pinned |
 | The library is exchanged between the jobs | Its SHA-256, two builds compared, the rule of the APK | None known without control of GitHub |
 | Another app talks to the sealed process | The service is not exported | None known |
@@ -468,7 +483,8 @@ for. The session that builds it asks for each with a sentence to copy:
 
 1. `.github/engine-tools/`, new: the pinned tools.
 2. The workflows for pull requests, previews and releases: the three jobs.
-   The emulator jobs also get Grammar's tests.
+   The emulator jobs also get Grammar's tests, and "Sign the previews" gets
+   the comparison of the SHA-256.
 3. `.github/CODEOWNERS`: `Cargo.toml`, `Cargo.lock`, Cargo's settings,
    `packages.txt` and the list of allowed functions become owner-only, as
    the checksums of the other libraries are.

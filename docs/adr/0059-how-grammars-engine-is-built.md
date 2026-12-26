@@ -42,10 +42,10 @@
 5. **The tools are Rust, a stable version, and Google's NDK**, fetched from
    their makers and pinned by SHA-256 in the owner-only folder
    `.github/engine-tools/`. Not the ones on GitHub's machines.
-6. **The engine is built in a job of its own**, with no secret, with rights
-   to read only, and with no network once everything is fetched. Only the
-   library leaves the job, with its SHA-256. The Rust tests run in another
-   job of the same kind.
+6. **The engine is built in a job of its own**, with no secret, no cache and
+   rights to read only, as a user without administrator rights, and with no
+   network once everything is fetched. Other jobs take only the library, by
+   its SHA-256. The Rust tests run in another job of the same kind.
 7. **A release builds the engine twice**, on two machines without a cache.
    The first library goes into the first build of the app and the second
    into the second. The comparison of the two that every release has then
