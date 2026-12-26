@@ -350,7 +350,7 @@ class RefusedWritesTest {
         val settings = settings()
         database.refuseWritesTo(GoalEntity.TABLE)
 
-        assertTrue("The dialog closes", settings.setGoal("2500", settings.state.value.goalMl))
+        assertTrue("The dialog closes", settings.setGoal("2500", settings.state.value.goalMl, WaterUnit.MILLILITRES))
 
         assertEquals(GoalRules.DEFAULT_GOAL_ML, settings.state.await { it.notSaved != null }.goalMl)
     }

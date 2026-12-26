@@ -383,7 +383,7 @@ class ViewModelsTest {
         model.save()
         model.state.await { it.drinks.size == 2 }
         val goal = settings()
-        assertTrue(goal.setGoal("1800", goal.state.await { it.loaded }.goalMl))
+        assertTrue(goal.setGoal("1800", goal.state.await { it.loaded }.goalMl, WaterUnit.MILLILITRES))
 
         val days = runBlocking {
             listOf(1L, 2L).map { checkNotNull(database.intake().find(TestIdSource.idNumber(it))).day }
@@ -409,7 +409,7 @@ class ViewModelsTest {
         assertEquals(Drink(TestIdSource.idNumber(1), last, 5 * 60, 150), drink)
         assertEquals(WATER_DAYS.last, runBlocking { checkNotNull(database.intake().find(drink.id)).day })
         val goal = settings()
-        assertTrue(goal.setGoal("1800", goal.state.await { it.loaded }.goalMl))
+        assertTrue(goal.setGoal("1800", goal.state.await { it.loaded }.goalMl, WaterUnit.MILLILITRES))
         assertEquals(1_800, runBlocking { repository.goals().first { it.getOrThrow().goalOf(WATER_DAYS.last) == 1_800 }.getOrThrow().goalOf(WATER_DAYS.last) })
     }
 
@@ -581,7 +581,7 @@ class ViewModelsTest {
         theWaitEnds()
 
         assertEquals("the goal of the day that is today now", 1_500, model.state.await { it.goalMl != 3_000 }.goalMl)
-        assertTrue(model.setGoal("1800", model.state.value.goalMl))
+        assertTrue(model.setGoal("1800", model.state.value.goalMl, WaterUnit.MILLILITRES))
         val goals = runBlocking { repository.goals().first { it.getOrThrow().goalOf(THE_DAY.minusDays(1).asWaterDay()) == 1_800 }.getOrThrow() }
         assertEquals("the day before keeps its goal", 1_500, goals.goalOf(THE_DAY.minusDays(2).asWaterDay()))
     }
@@ -605,7 +605,7 @@ class ViewModelsTest {
         model.state.await { it.goalMl == 1_500 }
         val before = runBlocking { database.goals().all() }
 
-        assertTrue("Save, with nothing changed", model.setGoal(text, opened))
+        assertTrue("Save, with nothing changed", model.setGoal(text, opened, WaterUnit.US_FLUID_OUNCES))
 
         assertEquals("nothing is written", before, runBlocking { database.goals().all() })
         assertEquals(1_500, model.state.value.goalMl)
@@ -615,16 +615,16 @@ class ViewModelsTest {
     fun theGoalIsTypedInTheUnitShownAndRefusedOutsideItsLimits() {
         val model = settings()
         model.state.await { it.loaded }
-        assertFalse(model.setGoal("499", model.state.value.goalMl))
-        assertFalse(model.setGoal("10001", model.state.value.goalMl))
-        assertFalse(model.setGoal("two", model.state.value.goalMl))
-        assertTrue(model.setGoal("2500", model.state.value.goalMl))
+        assertFalse(model.setGoal("499", model.state.value.goalMl, WaterUnit.MILLILITRES))
+        assertFalse(model.setGoal("10001", model.state.value.goalMl, WaterUnit.MILLILITRES))
+        assertFalse(model.setGoal("two", model.state.value.goalMl, WaterUnit.MILLILITRES))
+        assertTrue(model.setGoal("2500", model.state.value.goalMl, WaterUnit.MILLILITRES))
         assertEquals(2_500, model.state.await { it.goalMl == 2_500 }.goalMl)
 
         model.setUnit(WaterUnit.US_FLUID_OUNCES)
         model.state.await { it.settings.unit == WaterUnit.US_FLUID_OUNCES }
-        assertFalse(model.setGoal("16", model.state.value.goalMl))
-        assertTrue(model.setGoal("68", model.state.value.goalMl))
+        assertFalse(model.setGoal("16", model.state.value.goalMl, WaterUnit.US_FLUID_OUNCES))
+        assertTrue(model.setGoal("68", model.state.value.goalMl, WaterUnit.US_FLUID_OUNCES))
         assertEquals(2_011, model.state.await { it.goalMl == 2_011 }.goalMl)
     }
 
@@ -644,19 +644,19 @@ class ViewModelsTest {
         val goalsBefore = runBlocking { database.goals().all() }
         val settingsBefore = runBlocking { database.settings().all() }
 
-        assertTrue(model.setGoal(goalText, shown.goalMl))
-        assertEquals(emptyList<Int>(), model.setQuickAmounts(cupTexts, shown.settings.quickAmountsMl))
+        assertTrue(model.setGoal(goalText, shown.goalMl, WaterUnit.US_FLUID_OUNCES))
+        assertEquals(emptyList<Int>(), model.setQuickAmounts(cupTexts, shown.settings.quickAmountsMl, WaterUnit.US_FLUID_OUNCES))
 
         assertEquals("the goal is not written again", goalsBefore, runBlocking { database.goals().all() })
         assertEquals("nor the settings", settingsBefore, runBlocking { database.settings().all() })
         assertEquals(2_000, model.state.value.goalMl)
 
         // One quick amount is changed. The two others keep their millilitres.
-        assertEquals(emptyList<Int>(), model.setQuickAmounts(listOf("5", "10", "17"), shown.settings.quickAmountsMl))
+        assertEquals(emptyList<Int>(), model.setQuickAmounts(listOf("5", "10", "17"), shown.settings.quickAmountsMl, WaterUnit.US_FLUID_OUNCES))
         assertEquals(listOf(150, 296, 500), model.state.await { it.settings.cup2Ml != 250 }.settings.quickAmountsMl)
 
         // A goal that is typed anew is taken as typed.
-        assertTrue(model.setGoal("70", model.state.value.goalMl))
+        assertTrue(model.setGoal("70", model.state.value.goalMl, WaterUnit.US_FLUID_OUNCES))
         assertEquals(2_070, model.state.await { it.goalMl != 2_000 }.goalMl)
     }
 
@@ -695,8 +695,8 @@ class ViewModelsTest {
             val shown = model.state.await { it.loaded }
             // Both goals are saved before the phone gets to the first one.
             work.hold()
-            assertTrue(model.setGoal("2500", shown.goalMl))
-            assertTrue(model.setGoal("3000", shown.goalMl))
+            assertTrue(model.setGoal("2500", shown.goalMl, WaterUnit.MILLILITRES))
+            assertTrue(model.setGoal("3000", shown.goalMl, WaterUnit.MILLILITRES))
 
             work.letGo()
             work.awaitIdle()
@@ -721,7 +721,7 @@ class ViewModelsTest {
             // A change of "Every" is not written yet when the goal is saved, a moment before midnight.
             work.hold()
             model.setInterval(30)
-            assertTrue(model.setGoal("2500", shown.goalMl))
+            assertTrue(model.setGoal("2500", shown.goalMl, WaterUnit.MILLILITRES))
             clock.setTo(THE_DAY.plusDays(1).atTime(0, 1))
             theWaitEnds()
             date.date.await { it == THE_DAY.plusDays(1) }
@@ -750,9 +750,26 @@ class ViewModelsTest {
     fun quickAmountsAreWrittenOnlyWhenAllThreeAreInsideTheLimits() {
         val model = settings()
         model.state.await { it.loaded }
-        assertEquals(listOf(1, 2), model.setQuickAmounts(listOf("200", "0", "3001"), model.state.value.settings.quickAmountsMl))
-        assertEquals(emptyList<Int>(), model.setQuickAmounts(listOf("200", "330", "750"), model.state.value.settings.quickAmountsMl))
+        assertEquals(listOf(1, 2), model.setQuickAmounts(listOf("200", "0", "3001"), model.state.value.settings.quickAmountsMl, WaterUnit.MILLILITRES))
+        assertEquals(emptyList<Int>(), model.setQuickAmounts(listOf("200", "330", "750"), model.state.value.settings.quickAmountsMl, WaterUnit.MILLILITRES))
         assertEquals(listOf(200, 330, 750), model.state.await { it.settings.cup1Ml == 200 }.settings.quickAmountsMl)
+    }
+
+    @Test
+    fun quickAmountsSavedUnchangedLeaveWhatSyncBroughtWhileTheDialogWasOpen() {
+        val model = settings()
+        model.state.await { it.loaded }
+        model.setUnit(WaterUnit.US_FLUID_OUNCES)
+        val opened = model.state.await { it.settings.unit == WaterUnit.US_FLUID_OUNCES }.settings.quickAmountsMl
+        val texts = opened.map { AmountInput.textOf(it, WaterUnit.US_FLUID_OUNCES) }
+
+        // While the dialog is open, sync brings the other phone's change of the unit.
+        runBlocking { repository.changeSettings { SettingsRules.withUnit(it, WaterUnit.MILLILITRES) } }
+        model.state.await { it.settings.quickAmountsMl == listOf(150, 250, 500) }
+        val before = runBlocking { database.settings().all() }
+
+        assertEquals(emptyList<Int>(), model.setQuickAmounts(texts, opened, WaterUnit.US_FLUID_OUNCES))
+        assertEquals("nothing is written", before, runBlocking { database.settings().all() })
     }
 
     @Test

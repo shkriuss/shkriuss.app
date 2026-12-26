@@ -211,7 +211,7 @@ class FailedReadsTest {
         readsFail(SettingsEntity.TABLE)
 
         assertEquals(before.copy(failed = true), settings.state.await { it.failed })
-        assertTrue(settings.setGoal("68", before.goalMl))
+        assertTrue(settings.setGoal("68", before.goalMl, WaterUnit.US_FLUID_OUNCES))
 
         database.acceptReadsOfShown(SettingsEntity.TABLE)
 

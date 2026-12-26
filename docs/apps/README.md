@@ -22,6 +22,13 @@ Folders:
   categories and currencies, with its specification.
 - [meals/](meals/README.md): Meals, a log of what you eat, with
   encrypted photos, with its specification.
+- [repairs/](repairs/README.md): Repairs, a log of repairs and services
+  with a reminder for the next one, with its specification.
+- [shelf/](shelf/README.md): Shelf, with its specification.
+- [trades/](trades/README.md): Trades, a journal of your trades, with its
+  specification.
+- [calendar/](calendar/README.md): Calendar, events with reminders beside
+  Georgian holidays, with its specification.
 
 What else belongs here:
 
