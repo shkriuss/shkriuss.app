@@ -65,6 +65,8 @@ data class TaskForm(
      * decision). Nothing was written. It stays until the next Save.
      */
     val saveFailed: Boolean = false,
+    /** Counts the Saves refused for a wrong title. At each one the screen scrolls to the title, which may be out of sight. */
+    val titleRefusals: Int = 0,
     /** True while Save writes. Another Save does nothing then, and the form takes no change. */
     val saving: Boolean = false,
     /** The task as stored when the form opened, for Edit. A Save with no change writes nothing. */
@@ -312,8 +314,8 @@ class TaskFormViewModel(
      * stays until it is changed.
      */
     fun onDateChange(date: LocalDate) = change { open ->
-        // From today to 31 Dec 2100, as the picker offers; today wins should the clock be past 2100.
-        open.copy(date = maxOf(minOf(date, TaskLimits.LAST_PICKER_DATE), time.reading().today), timeError = false, dueDateGone = null)
+        val today = time.reading().today
+        open.copy(date = date.coerceIn(today, TaskLimits.lastPickerDate(today)), timeError = false, dueDateGone = null)
     }
 
     /**
@@ -386,8 +388,10 @@ class TaskFormViewModel(
         }
         val due = FormRules.dueOf(open)
         val weeklyWithNoDay = open.date != null && open.repeat == Repeat.WEEKLY && open.weekdays == Weekdays.NONE
+        val titleError = TextRules.TITLE.problemOf(open.title)
         val checked = open.copy(
-            titleError = TextRules.TITLE.problemOf(open.title),
+            titleError = titleError,
+            titleRefusals = if (titleError != null) open.titleRefusals + 1 else open.titleRefusals,
             // Also a repeat with no date up to 9999-12-31: only a due date near it, from a restore, can have none.
             daysError = weeklyWithNoDay || (open.date != null && due == null),
             // Checked only when the due date, the repeat, the days, the time or Remind me changed (rule 3).

@@ -34,36 +34,42 @@ specification is
   until Android stopped Tasks, also when only one read had failed.
 - **Back** closes a list that says "Could not open your tasks.", and
   another list opens. Before, the list stayed on the screen.
-- After a read of the database failed once, the form of a task still
-  closes when the task is deleted, for example by sync. Before, it no
-  longer did.
 - If you swipe the task form away, or close it with Back, while it
   saves, and the save fails, the form now opens again with what you
-  typed and says why. Before, what you typed was lost without a word.
-  This is so when the phone's storage is full, when 5,000 tasks are
-  kept, and when another phone changed the task's due date meanwhile.
+  typed and says why. This is so when the phone's storage is full, when
+  5,000 tasks are kept, and when another phone changed the task's due
+  date meanwhile. Before, with a full storage or 5,000 tasks, what you
+  typed was lost without a word.
 - While Tasks cannot read whether the app lock is on, and the phone has
   a screen lock, the row **App lock** in Settings now says "Needs
   repair", as the app lock screen does, and the security screen says
   that Tasks cannot tell. Before, both said that the app lock is off,
-  while Tasks locked as if it were on.
+  and Tasks opened as if it were.
 - When the phone's storage is full, a reminder no longer closes Tasks
   in the background. The notice that a reminder could not be shown
   still comes, and the next reminder is still set. A reminder may then
-  show a second time when Tasks starts again. Before, the next reminder
-  came only once Tasks was started again.
-- With the phone's clock set before 1970 or past the year 9999, what
-  you save now gets the nearest time that Tasks can keep. Before, it got
-  the clock's time, which no backup and no other phone takes: every
-  backup after it said "This backup cannot be used", and your other
-  phones did not take the change.
-- At each start, Tasks now repairs the lists and tasks saved with the
-  phone's clock set before 1970 or past the year 9999, also by Tasks
-  1.0.0. A time before 1970 becomes 1 January 1970, and a time past
-  the year 9999 becomes the time of the repair, so you can still change
-  or delete it later. Sync then sends it to your other phones. Nothing else in it
-  changes. Before, every backup after it said "This backup cannot be
-  used", and your other phones did not take it.
+  show a second time when Tasks starts again. Before, the notice could
+  be missing.
+- With the phone's clock set before 1970 or past the year 9999, today
+  is now the nearest day that Tasks can keep: 1 January 1970 or 31
+  December 9999. Before, saving a new task on **Today** closed Tasks. A
+  new list or task also gets the nearest time that Tasks can keep.
+  Before, one that Tasks did save got the clock's time. Each backup
+  after it said "Backup written", but could not be restored: Tasks said
+  that it cannot read it.
+- At each start, Tasks now repairs the lists and tasks that version
+  1.0.0 saved with the phone's clock set before 1970 or past the year
+  9999. A time before 1970 becomes 1 January 1970, and a time past the
+  year 9999 becomes the time of the repair, so you can still change or
+  delete it later. Nothing else in it changes. Then new backups can be
+  restored, and sync sends it to your other phones. A backup with such a
+  time, made before the repair, still cannot be restored: make a new
+  one.
+- With the phone's clock past 31 December 2100, the date picker of a
+  task now offers today. Before, no date could be chosen.
+- **Save** with a wrong title now scrolls to the title and the words
+  under it. Before, on a phone held sideways, both could be out of
+  sight, and nothing seemed to happen.
 - If Android cannot read one of Tasks' key files for a moment, Tasks now
   waits until it can. The security screen says that the keys could not
   be read now. It no longer offers **I do not have those words**, which
@@ -128,18 +134,6 @@ specification is
   written over: the snooze ended and the notification went.
 - If Tasks cannot save an **Undo**, the next reminder of a repeating
   task now still comes. Before, it could show nothing.
-- A snooze set after an **Undo**, while sync brings a change of the same
-  task from another phone, now stays. Before, the end of that sync could
-  end it.
-- **Delete list** now deletes only the tasks its question counted. A
-  task that sync brings into the list while Tasks asks stays, and shows
-  in Inbox. Before, it was deleted with the list.
-- **Delete done tasks** now leaves a done task that sync moved to
-  another list while Tasks asked. Before, it was deleted too.
-- A tap on a task's notification while the app lock is on now opens the
-  task as it is after you unlock. Before, if sync moved or changed the
-  task while the lock screen showed, its old list and an old form
-  opened.
 - When the app lock starts hiding the text of notifications and Android
   refuses to post one of them again, Tasks now goes on with the others,
   and removes the one it could not hide. Before, the others could keep
@@ -183,23 +177,6 @@ specification is
   time, and a task brought back by **Undo**, a restore or sync then
   still reminds at 03:30. Before, the form said "That time has passed.",
   and the reminder did not come.
-- A new reminder time, saved on a task whose due date another phone
-  removed while the form was open, no longer brings that due date back.
-  The form stays open and says "This task has no due date now. Add one
-  to set a reminder."
-- A new reminder time, saved on a task whose due date another phone
-  moved to an earlier day while the form was open, counts on that day.
-  If it has passed there, the form now says "That time has passed." and
-  shows the new due date. Before, it saved the time, and the reminder
-  never came.
-- **Save** in the task form now writes only the parts of the due date
-  that you changed. A new due date keeps a repeat that another phone set
-  while the form was open, counted from your date, and a repeat that
-  another phone removed no longer comes back. Before, the form wrote
-  back the repeat it showed when it opened. A new repeat, saved on a
-  task whose due date another phone removed, no longer brings that due
-  date back: the form says "This task has no due date now. Add one to
-  repeat it."
 - **Undo** in a snackbar now always undoes the action of that snackbar.
   Before, a tick in the same moment could put its own snackbar in place,
   and **Undo** then undid that tick instead. A snackbar that goes away no
@@ -234,7 +211,9 @@ specification is
   **Open Sync** opens the Sync app. A tick syncs, so a task done on one
   phone is done on the others; **Snooze 10 min** counts only on the
   phone where you tap it. A task from another phone counts from the
-  moment this phone gets it. Tasks still has no network permission: the
+  moment this phone gets it. **Save** writes only what you changed, so a
+  due date or a repeat that another phone removed while the form was
+  open does not come back. Tasks still has no network permission: the
   Sync app carries what syncs.
 - If the storage app that holds a backup file fails in a way it should
   not while Tasks opens the file, Tasks now says "The backup could not be

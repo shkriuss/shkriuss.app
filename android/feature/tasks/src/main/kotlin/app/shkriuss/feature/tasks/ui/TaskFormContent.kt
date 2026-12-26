@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -97,22 +99,25 @@ internal fun TaskFormSheet(model: TaskFormViewModel, today: LocalDate, format: T
  * The fields of the form, from top to bottom: the title, the list, the
  * due date, and with a due date the repeat, its days and dates, and the
  * reminder; for a done task when it was done; and the buttons. A wrong
- * field shows its words under it, and TalkBack announces them. A new task
- * starts with the keyboard on the title. The keyboard is asked not to
- * learn the title.
+ * field shows its words under it, and TalkBack announces them. A Save
+ * refused for the title scrolls to it. A new task starts with the keyboard
+ * on the title. The keyboard is asked not to learn the title.
  */
 @Composable
 private fun FormFields(form: TaskForm, screen: FormScreen, model: TaskFormViewModel, format: TasksFormat, today: LocalDate) {
     var open by rememberSaveable { mutableStateOf<FormPart?>(null) }
     val titleField = remember { FocusRequester() }
     if (!form.isEdit) LaunchedEffect(Unit) { titleField.requestFocus() }
+    // On a phone held sideways the title is out of sight at Save, and its words would be too.
+    val titlePlace = remember { BringIntoViewRequester() }
+    LaunchedEffect(form.titleRefusals) { if (form.titleError != null) titlePlace.bringIntoView() }
     ShkTextField(
         value = form.title,
         onValueChange = model::onTitleChange,
         label = stringResource(R.string.tasks_title),
         errorText = form.titleError?.let { titleProblemText(it, format) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-        modifier = Modifier.focusRequester(titleField),
+        modifier = Modifier.focusRequester(titleField).bringIntoViewRequester(titlePlace),
         // The title is the user's own text: the keyboard is asked not to learn it (spec, "The task form", point 1).
         keyboardLearns = false,
     )
@@ -180,17 +185,20 @@ private fun FormFields(form: TaskForm, screen: FormScreen, model: TaskFormViewMo
     val close = { open = null }
     when (open) {
         FormPart.LIST -> ListDialog(screen, model, onClose = close)
-        FormPart.DATE -> ShkDatePicker(
-            title = stringResource(R.string.tasks_due_date),
-            onDateChosen = model::onDateChange,
-            onDismissRequest = close,
-            // A due date before today cannot be chosen again. The picker then opens
-            // on this month with no date chosen, and the form keeps its date until
-            // one is ("An earlier due date stays until it is changed").
-            selectedDate = form.date?.takeIf { it in today..TaskLimits.LAST_PICKER_DATE },
-            earliestDate = today,
-            latestDate = TaskLimits.LAST_PICKER_DATE,
-        )
+        FormPart.DATE -> {
+            val lastDate = TaskLimits.lastPickerDate(today)
+            ShkDatePicker(
+                title = stringResource(R.string.tasks_due_date),
+                onDateChosen = model::onDateChange,
+                onDismissRequest = close,
+                // A due date before today cannot be chosen again. The picker then opens
+                // on this month with no date chosen, and the form keeps its date until
+                // one is ("An earlier due date stays until it is changed").
+                selectedDate = form.date?.takeIf { it in today..lastDate },
+                earliestDate = today,
+                latestDate = lastDate,
+            )
+        }
         FormPart.TIME -> form.remindTime?.let { time ->
             val passed = stringResource(R.string.tasks_time_passed)
             ShkTimePicker(
