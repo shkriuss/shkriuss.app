@@ -53,7 +53,7 @@ account and no network.
 
 | Part | What differs in Photos |
 |---|---|
-| [Navigation](../water/spec.md#navigation) | The activity is `PhotosActivity`. Four destinations: **Photos** (the start), **Albums**, **Trash** and **Settings**. Back goes from an open photo to where it was opened, from an album to **Albums**, from another destination to **Photos**, and from there it leaves the app. |
+| [Navigation](../water/spec.md#navigation) | The activity is `PhotosActivity`. [Saving many copies](#saving-many) has one of its own, `SaveCopiesActivity`, behind the same app lock. Four destinations: **Photos** (the start), **Albums**, **Trash** and **Settings**. Back goes from an open photo to where it was opened, from an album to **Albums**, from another destination to **Photos**, and from there it leaves the app. |
 | [Settings screen](../water/spec.md#settings-screen) | The section [Photos](#settings), then Backup, Security and About. No section Sync. |
 | [Backup and restore screens](../water/spec.md#backup-and-restore-screens) | "Water" becomes "Photos": "It holds 1,241 photos and videos, and 12 albums.", with those in the trash. The file: `photos-2026-12-26.shkbackup`. The progress bar, **Stop** and its words are [Drive's](../drive/spec.md#writing). |
 | [Licences](../water/spec.md#licences), [Every screen](../water/spec.md#every-screen) | Nothing. Photos keeps its own list and texts. |
@@ -189,7 +189,8 @@ the time in the photo**.
    The field asks the keyboard not to learn. Save with no change writes
    nothing.
 5. **Delete album** asks "Delete the album “Trips”?", "Its 214 photos stay
-   in Photos. You cannot undo this.", with **Delete** and **Cancel**.
+   in Photos. You cannot undo this, and restoring a backup here does not
+   bring the album back.", with **Delete** and **Cancel**.
 6. **Add to album** opens a bottom sheet, "Add 3 to an album", with **New
    album** first and then the albums. A tap adds them and closes it. The
    snackbar: "3 added to Trips", or "2 added to Trips, 1 was there
@@ -282,8 +283,10 @@ how many were here already.
 
 1. A picked file is an exact copy when a shown photo has the same size and
    every byte is the same. Photos compares by reading both. It stores no
-   hash: in the database that would let others test whether you have a
-   photo they know.
+   hash, which would prove to someone who reads the database that a photo
+   they know is here. The size, the time and the name already hint at it
+   ([The place and the other details](#the-place-and-the-other-details),
+   point 3).
 2. An exact copy is not added: its part is deleted. If an album was open,
    the photo that is there comes into it. One transaction looks again that
    this photo is still shown. If it is not, the new one is added.
@@ -320,24 +323,31 @@ does not lose it when it stops:
    when the record is written and the database is flushed does it note that
    the capture file can go (`camera` 2), cut it to zero and delete it. Then
    the note goes (`camera` 0), and the snackbar says "1 added".
-4. **When it returns without one**, with an empty file or with **Cancel**,
-   the capture file and the note go, and nothing is added.
+4. **The file decides, not the camera's answer.** Android also says
+   "cancelled" when the camera app crashes. So a capture file that holds
+   something is added, whatever the answer: better one photo too many than
+   one lost. An empty one goes, with the note. If the camera said that it
+   took a photo, a snackbar says "The camera gave no photo. Take it
+   again." After **Cancel**, nothing is said.
 5. **When Android stopped Photos meanwhile**, Photos does the same when it
    next shows and is not locked. If the camera's answer is lost and the
-   capture file holds something, it is added: better one photo too many
-   than one lost. With `camera` 2, only the capture file goes. **Start
-   empty** after a damaged database does not touch the capture file.
+   capture file is empty, a line says "Photos stopped while the camera was
+   open. If you took a photo, it is not here.", with **Close**. With
+   `camera` 2, only the capture file goes. **Start empty** after a damaged
+   database does not touch the capture file.
 6. **When it cannot be added**, as with a full phone, the capture file is
    the only copy, so it stays. A line above the timeline says "The photo
    you took is not added yet. The phone may be full.", or "... Open
    Recovery key in Settings.", with **Try again** and **Discard**.
    **Discard** asks "Discard this photo?", "It is the only copy.", with
    **Discard** and **Cancel**. Until then no other photo can be taken, and
-   no backup or restore starts.
+   no backup or restore starts: "First add or discard the photo you took.
+   It waits above your photos."
 7. **Until it is added, the photo is not encrypted by Photos.** It lies in
    Photos' private folder, under Android's encryption only. With the app
-   lock on, that lasts until you unlock Photos. This is the one exception
-   to the rule that no plain bytes are on the storage
+   lock on, that lasts at least until you unlock Photos, and as long as the
+   photo cannot be added (point 6). This is the one exception to the rule
+   that no plain bytes are on the storage
    ([Large files](../../architecture/large-files.md#rules), rule 4).
 8. Whether the photo holds a time or a place is up to the camera app.
    Photos adds none and asks for no location.
@@ -378,6 +388,8 @@ does not lose it when it stops:
    locked, nobody reads it from the phone's storage. The time, the file
    name, the type, the size in bytes and the album names can be read there
    ([Keys and the app lock](../../architecture/large-files.md#keys-and-the-app-lock)).
+   Someone who has a photo already can tell from these, almost for sure,
+   that it is here too.
 4. A copy that is saved **as it is** holds all of it. One that is saved
    **without place and details** holds none ([Going out](#going-out)).
 
@@ -408,7 +420,7 @@ and **Cancel**. Nothing is chosen before, and nothing is remembered.
    storage app gives the file the day it was saved.
 3. **A video can only be saved as it is.** For one video, the second row is
    off and says "Not for videos." Among several, the videos are left out,
-   and the end says so ([Saving many](#saving-many), point 6).
+   and the end says so ([Saving many](#saving-many), point 8).
 4. A picture that Android cannot decode, or past the limits of
    [One photo](#one-photo), can only be saved as it is.
 
@@ -418,42 +430,62 @@ As [Drive's Save a copy](../drive/spec.md#saving-a-copy).
 
 ### Saving many
 
-1. **Save copies** opens Android's "open a folder" screen
-   (`ACTION_OPEN_DOCUMENT_TREE`). Photos takes only the address of another
-   app's provider, as for every picker. Android refuses some folders, such
-   as Downloads itself. A folder inside it works.
+1. **Save copies** opens `SaveCopiesActivity`, and this at once Android's
+   "open a folder" screen (`ACTION_OPEN_DOCUMENT_TREE`). Photos takes only
+   the address of another app's provider, as for every picker. Android
+   refuses some folders, such as Downloads itself. A folder inside it
+   works. Leaving the picker closes the activity.
 2. Android gives Photos access to all that is in the folder. **Photos only
-   makes new files there.** It never lists, reads, changes or deletes one.
-   It keeps no lasting permission, and gives the access back at the end.
-   If Photos stops before, Android ends it, at the latest when the phone
+   makes new files there.** It never lists the folder, and never reads,
+   changes or deletes what was there. It keeps no lasting permission.
+   **The access ends with `SaveCopiesActivity`**, which closes when the
+   saving has ended. That is why it is an activity of its own: Android ties
+   the access to the activity that asked, and an app cannot give it back in
+   another way. If Photos stops before, the activity closes when Photos
+   shows again, and Android ends the access at the latest when the phone
    restarts.
-3. The copies are written one at a time, the oldest photo first. If a name
-   is taken, the storage app gives another, such as "IMG_0042 (1).jpg".
-4. Before a copy is started, its stream is opened and its length and its
-   last part are checked, so that a photo that cannot be opened leaves no
-   empty file. A copy counts as saved when it was written to its end,
-   flushed where the storage app allows it, and closed without an error.
-5. A dialog, "Saving copies", with "3 of 120", a progress bar and
-   **Stop**. The screen stays on. As with adding, the next copy starts only
-   while Photos is on the screen and not locked. A copy that was started is
-   finished also when it is not.
-6. The end is a snackbar, "120 copies saved", if all were. Else it is a
-   dialog with **OK**, with each photo that was not saved and why:
+3. The copies are written one at a time, the oldest photo first. **No name
+   is asked for twice** in one saving: the second `IMG_0042.jpg` is
+   `IMG_0042 (2).jpg`, as in
+   [Drive](../drive/spec.md#names-that-are-taken). If the folder has a file
+   of that name already, the storage app gives the new one another name.
+4. **Photos writes only into a new, empty file.** If the storage app names
+   one that Photos wrote before in this saving, or one that it says is not
+   empty, Photos writes nothing into it, and saving stops.
+5. **Nothing is made for a photo that cannot be opened.** Before a file is
+   made, the stream is opened, and its length and its last part are
+   checked. A new JPEG without details is whole in memory first. A copy
+   counts as saved when it was written to its end, flushed where the
+   storage app allows it, and closed without an error.
+6. **A refused file leaves no name in the phone's log** (hard rule 10).
+   Android's own call for a new file, `DocumentsContract.createDocument`,
+   writes the storage app's error there, with the photo's name and the
+   folder. So Photos keeps that error away from the call: it gives the call
+   a `ContentResolver` around a small provider of its own, which passes the
+   call on and keeps a failure to itself.
+7. `SaveCopiesActivity` shows "Saving copies", with "3 of 120", a progress
+   bar and **Stop**. The screen stays on. As with adding, the next copy
+   starts only while Photos is on the screen and not locked. A copy that
+   was started is finished also when it is not.
+8. If all were saved, the activity closes, and a snackbar says "120 copies
+   saved". Else it shows a dialog with **OK**, with each photo that was not
+   saved and why, and closes after it:
 
    | What happened | Title, and why |
    |---|---|
    | Some could not be saved | "118 of 120 copies saved". Each name with its [state](#photos-that-cannot-be-opened), "Photos can save this video only as it is." or "Photos can save this photo only as it is." |
    | A photo turned out to be damaged while it was written | As above: "This photo is damaged. Part of it may be in the folder. Delete it there." Photos goes on with the next one. |
-   | The folder refused a file or the write failed | "Saving stopped". "41 of 120 copies are saved. The folder may be full. Part of IMG_0042.jpg may be there. Delete it there." Photos does not try the rest. |
+   | The folder refused a file or the write failed | "Saving stopped". "41 of 120 copies are saved. The folder may be full. Part of IMG_0042.jpg may be there. Delete it there." Photos does not try the rest. The last two sentences only show if a file was made. |
+   | The storage app named a file that is not new or not empty (point 4) | "Saving stopped". "41 of 120 copies are saved. This folder does not give new files. Choose another folder." |
    | **Stop** | "Saving stopped", with the same words but for the folder |
 
-7. If Photos stops meanwhile, the copies written so far stay, and the last
+9. If Photos stops meanwhile, the copies written so far stay, and the last
    may be cut short. So Photos keeps on this phone how many copies it was
    asked for (`saving`), from before the first until the end was shown. If
    it is not 0 at a start, a line says "Photos stopped while it saved 120
    copies. Some may be missing, and one may be cut short. Save them again
    before you erase anything here.", with **Close**.
-8. A time that you set, or that came from the file, is not in the copy
+10. A time that you set, or that came from the file, is not in the copy
    ([Open](#open), point 3).
 
 ## Photos that cannot be opened
@@ -597,7 +629,7 @@ look at the trash, the file key move, a single copy and a restore. And:
 |---|---|---|
 | New album, rename, delete an album, add to an album, remove from it, **Undo**, change the time | One transaction | Nothing is half done. |
 | Take a photo | `camera` 1; the capture file; then the part, the rename, the record, the thumbnail and the flush of the database; `camera` 2; the end of the capture file; `camera` 0 | The next start goes on with the capture file. If its record was written already, it finds the exact copy and adds nothing. After a power loss, a photo that the camera app had not flushed can be gone. |
-| Save copies | `saving`; for each photo the document; `saving` again when the end was shown | The next start says that some may be missing ([Saving many](#saving-many), point 7). |
+| Save copies | `saving`; for each photo the document; `saving` again when the end was shown | The next start says that some may be missing ([Saving many](#saving-many), point 9). |
 
 ### A write fails
 
@@ -611,7 +643,7 @@ photos. Try again." and "Could not open your photos." And:
 | The note before the camera or before copies | No camera opens, and no copy is made: "Could not be saved. The phone may be full." |
 | Adding the photo of the camera | The capture file stays ([Taking a photo](#taking-a-photo), point 6). |
 | Removing the capture file after its photo was added | Tried again at the next start, and before the next photo or backup. |
-| Writing one of many copies | Saving stops ([Saving many](#saving-many), point 6). |
+| Making or writing one of many copies | Saving stops ([Saving many](#saving-many), point 8). |
 | Reading the details | The time comes from the next place in [the order](#the-time-of-a-photo). In **Details**, the line is left out. |
 
 ### A press twice or late
@@ -627,7 +659,8 @@ As in [Drive](../drive/spec.md#a-press-twice-or-late), and:
 | **Undo** of **Remove from album** after the photo was added again | Nothing more is added. |
 | **OK** for a time after the photo went into the trash | The time is saved. |
 | **OK** for a time after the photo was erased | Nothing. The view is closed. |
-| **Make a backup** or **Restore a backup** while photos are added, copies are saved, or a photo from the camera is not added yet | "Photos is busy. Try again when it is done." |
+| **Make a backup** or **Restore a backup** while photos are added or copies are saved | "Photos is busy. Try again when it is done." |
+| The same while a photo from the camera is not added yet | "First add or discard the photo you took. It waits above your photos." |
 
 ### The clock or the time zone changes
 
@@ -763,10 +796,10 @@ Photos.
    ([ADR 0041](../../adr/0041-the-handover-between-apps.md)).
    `PhotosActivity` has no intent filter but the launcher's, and takes no
    photo from another app.
-5. Not exported: the camera provider, with `grantUriPermissions`, and two
-   receivers registered at runtime, as in Drive: the screen-off receiver of
-   the app lock, and one that hears that headphones were pulled out, only
-   while a video plays.
+5. Not exported: `SaveCopiesActivity`; the camera provider, with
+   `grantUriPermissions`; and two receivers registered at runtime, as in
+   Drive: the screen-off receiver of the app lock, and one that hears that
+   headphones were pulled out, only while a video plays.
 6. The app lock screen leaves out "Show the text in notifications", as in
    Notes.
 
@@ -876,8 +909,8 @@ Choices this page made without a decision by the owner on that point.
    clocks where they were taken, not of the real moments.
 3. A video's time is changed to the zone the phone has when it is added.
 4. An exact copy is found by comparing bytes, and no hash is stored.
-5. A photo of the camera whose answer was lost is added, and one that
-   cannot be added stays until you decide.
+5. A photo of the camera is added also after **Cancel**, if the camera left
+   one, and one that cannot be added stays until you decide.
 6. The dialog of a copy preselects nothing, since either mistake can hurt:
    the place in a copy that was not meant to have it, or a smaller picture
    as the only one left.
@@ -898,10 +931,11 @@ Choices this page made without a decision by the owner on that point.
 1. **Reading Exif.** Android's own `ExifInterface` reads the time and the
    place. Android Lint may ask for the AndroidX one instead, which would be
    a new dependency with its own decision record. The build finds out.
-2. **Giving back the access to a folder** (`revokeUriPermission`) and the
-   file picker leaving the place in a photo must be shown on the
-   emulator. The second was read in Android's source. A storage app that
-   takes the place out by itself cannot be noticed.
+2. **Read in Android's source, and to be shown on the emulator:** that the
+   access to a folder ends with `SaveCopiesActivity`, and that the file
+   picker leaves the place in a photo. If the access does not end, the
+   question goes back to the owner. A storage app that takes the place out
+   by itself cannot be noticed.
 3. **A time that only Photos knows**, set by hand or taken from the file,
    is lost in a saved copy. It is in every backup. To put it into the copy,
    Photos would have to change the file.

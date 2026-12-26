@@ -73,8 +73,10 @@
 - **Cutting the details out of the file**, to keep the picture as sharp as
   it was. Android can write details only into some kinds of files, not into
   HEIC or video, and a part that was missed would go out unseen.
-- **A hash of each photo**, to find copies. It would tell someone who reads
-  the database whether a photo they know is there.
+- **A hash of each photo**, to find copies. It would prove to someone who
+  reads the database that a photo they know is there. The size, the time
+  and the name only hint at it, strongly. Comparing the bytes needs no
+  hash.
 - **Deleting the camera's file at the next start**, as Meals does. In
   Photos that file can be the only copy.
 - **A camera inside Photos.** It needs the camera permission.
@@ -86,7 +88,9 @@
   nothing of the kind for a photo that is not on the phone.
 - Photos of a journey are in the order of the clocks, not of the moments.
 - A video can only be saved as it is, with the place that it may hold.
-- While a photo from the camera is not added, the backup waits.
+- While a photo from the camera is not added, no backup can be made.
+- Someone who has a photo already can tell from the size, the time and the
+  name in the database, almost for sure, that Photos has it too.
 - [data-inventory.md](../security/data-inventory.md) and
   [permissions.md](../security/permissions.md) get the camera's file and
   its provider when Photos is built.

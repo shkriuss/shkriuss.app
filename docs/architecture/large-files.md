@@ -346,8 +346,8 @@ many minutes.
 | An app poses as the picker and names one of the app's own files | Refused: only addresses of another app's provider are taken |
 | A provider ends a file early | The file is not added, if the provider gave the size. If it gave none, nobody can tell. |
 | A provider never ends | It stops at the app's limit for one file |
-| Someone reads the phone's storage while a photo from the camera is not added yet | They get that one photo. With the app lock on, it lasts until the user unlocks Photos ([Photos](../apps/photos/spec.md#taking-a-photo), point 7). |
-| The folder picked for many copies holds other files | The app could read them while it has access. It only makes new files, and gives the access back ([Photos](../apps/photos/spec.md#saving-many), point 2). |
+| Someone reads the phone's storage while a photo from the camera is not added yet | They get that one photo. With the app lock on, it lasts at least until the user unlocks Photos, and as long as the photo cannot be added ([Photos](../apps/photos/spec.md#taking-a-photo), point 7). |
+| The folder picked for many copies holds other files | The app could read them while it has access. It only makes new files, and the access ends with the screen that saves ([Photos](../apps/photos/spec.md#saving-many), point 2). |
 
 ## What sync needs first
 
@@ -439,9 +439,15 @@ many copies into one folder.
    shown.
 11. The photo from the camera: a stop of the app before, while and after
    the camera writes, and between each two writes that follow; a full
-   storage; and a cancel. No photo is lost or there twice, and the plain
-   file is gone once the photo is added, and not before the database was
-   flushed.
+   storage; a cancel with an empty file, and one with a photo in it; and an
+   answer that a photo was taken, with an empty file, which the user is
+   told. No photo is lost or there twice, and the plain file is gone once
+   the photo is added, and not before the database was flushed.
+12. Many copies into one folder: a folder that refuses a file, with no name
+   in the log; two photos with one name; a storage app that names the same
+   file twice, or one that is not empty; a damaged photo, which leaves no
+   file; and a stop. On the emulator: after the end the app has no access
+   to the folder any more.
 
 ## Assumptions
 
