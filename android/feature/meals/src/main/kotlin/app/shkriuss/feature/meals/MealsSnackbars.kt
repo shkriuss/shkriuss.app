@@ -1,6 +1,7 @@
 package app.shkriuss.feature.meals
 
 import android.database.SQLException
+import app.shkriuss.core.data.UndoTurns
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,20 +54,6 @@ val MealsMessage.offeredUndo: Undo?
         is MealsMessage.UndoFailed -> undo
         else -> null
     }
-
-/**
- * The turns that the making and the press of an **Undo** take, so that a
- * write that gives a record a new change number, such as the move of the
- * file keys or the sweep, never comes between them for a record of that
- * Undo.
- */
-interface UndoTurns {
-    /**
-     * Runs [action] in a turn of its own, with the `id`s of the records of
-     * the Undo that is open now. No Undo is made or pressed while it runs.
-     */
-    suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T
-}
 
 /**
  * The one snackbar of Meals, which Today, History, a day and the form

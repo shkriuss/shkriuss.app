@@ -7,6 +7,9 @@ import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.data.UndoTurns
+import app.shkriuss.core.data.WriteAheadFile
+import app.shkriuss.core.data.checkpoint
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.data.readEach
 import app.shkriuss.core.data.startedAgain
@@ -15,7 +18,6 @@ import app.shkriuss.feature.meals.data.MealsDatabase
 import app.shkriuss.feature.meals.data.PhotoEntity
 import app.shkriuss.feature.meals.data.PhotoOfWipedMeal
 import app.shkriuss.feature.meals.data.PhotoTotals
-import app.shkriuss.feature.meals.data.checkpoint
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -30,7 +32,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -160,8 +161,8 @@ class MealsRepository(
     /** The streams of the photos and the capture file. */
     val store: PhotoStore,
     /** Where a checkpoint that could not finish is tried again, so that no caller waits for it. None: it waits for the next wipe or start. */
-    private val background: CoroutineScope? = null,
-    private val checkpoint: suspend () -> Boolean = { database.checkpoint() },
+    background: CoroutineScope? = null,
+    checkpoint: suspend () -> Boolean = { database.checkpoint() },
     private val wait: suspend (Long) -> Unit = { delay(it) },
     /** Called after each write of Meals' own that wrote, outside its transaction. */
     private val changed: () -> Unit = {},
@@ -172,6 +173,9 @@ class MealsRepository(
     private val photos = database.photos()
     private val mealWriter = RecordWriter(database, meals, clock, ids)
     private val photoWriter = RecordWriter(database, photos, clock, ids)
+
+    /** Cuts the write-ahead file after each wipe and at every start: it holds what was wiped until then. */
+    private val writeAhead = WriteAheadFile(background, checkpoint, wait)
 
     /** The new photos of the open form, by `id`, until a Save writes them or the form drops them. */
     private val held = ConcurrentHashMap<String, NewPhoto>()
@@ -393,7 +397,7 @@ class MealsRepository(
         wiped?.let { photoIds ->
             if (photoIds.isNotEmpty()) changed()
             removeStreamsOfDeleted(photoIds)
-            checkpointOrRetry()
+            writeAhead.checkpointOrRetry()
         }
         saved
     }
@@ -535,7 +539,7 @@ class MealsRepository(
         // The deletions wait on this phone until they are wiped: now they can go.
         if (wroteAny) changed()
         removeStreamsOfDeleted(wiped)
-        checkpointOrRetry()
+        writeAhead.checkpointOrRetry()
     }
 
     /**
@@ -569,7 +573,7 @@ class MealsRepository(
             }
         } catch (refused: SQLException) {
             // An earlier wipe may still be in the write-ahead file.
-            checkpointOrRetry()
+            writeAhead.checkpointOrRetry()
             throw refused
         }
         if (wrote) changed()
@@ -682,27 +686,10 @@ class MealsRepository(
         val removed = try {
             removeUnneededStreams()
         } catch (refused: SQLException) {
-            checkpointOrRetry()
+            writeAhead.checkpointOrRetry()
             throw refused
         }
-        return checkpointOrRetry() && removed
-    }
-
-    /**
-     * Checkpoints the write-ahead file. A checkpoint that cannot finish,
-     * because a read stays open past SQLite's busy time, is tried again in
-     * [background] after 1, 5 and 30 seconds, so that no caller waits; then
-     * at the next wipe or start. True if it finished now.
-     */
-    private suspend fun checkpointOrRetry(): Boolean {
-        if (tryCheckpoint()) return true
-        background?.launch {
-            for (pause in CHECKPOINT_RETRY_MILLIS) {
-                wait(pause)
-                if (tryCheckpoint()) break
-            }
-        }
-        return false
+        return writeAhead.checkpointOrRetry() && removed
     }
 
     /**
@@ -711,14 +698,7 @@ class MealsRepository(
      * [PhotoKeyMove] asks for this before it deletes the old keys. False if it
      * could not be done now.
      */
-    internal suspend fun flushWrites(): Boolean = tryCheckpoint()
-
-    /** Checkpoints the write-ahead file ([checkpoint]). False if it could not finish or failed: the next wipe or start tries again. */
-    private suspend fun tryCheckpoint(): Boolean = try {
-        checkpoint()
-    } catch (_: SQLException) {
-        false
-    }
+    internal suspend fun flushWrites(): Boolean = writeAhead.tryCheckpoint()
 
     /**
      * Removes every stream that no unwiped photo names, and every part of
@@ -792,9 +772,6 @@ class MealsRepository(
         mealWriter.update(id, notBefore) { it.copy(photoChanges = MealRules.nextPhotoChanges(it.photoChanges)) }
 
     private companion object {
-        /** The pauses before each new try of a checkpoint that could not finish. */
-        val CHECKPOINT_RETRY_MILLIS = listOf(1_000L, 5_000L, 30_000L)
-
         /** The pause between two looks for the end of a write ([isStored]). */
         const val WRITE_LOOK_MILLIS = 50L
     }

@@ -9,6 +9,7 @@ import androidx.room3.withWriteTransaction
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
 import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.data.UndoTurns
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestDevice
 import app.shkriuss.core.testing.TestIdSource

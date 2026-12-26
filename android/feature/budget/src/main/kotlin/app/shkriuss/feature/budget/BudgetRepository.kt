@@ -7,6 +7,8 @@ import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.data.WriteAheadFile
+import app.shkriuss.core.data.checkpoint
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.data.readEach
 import app.shkriuss.core.data.startedAgain
@@ -15,7 +17,6 @@ import app.shkriuss.feature.budget.data.CategoryEntity
 import app.shkriuss.feature.budget.data.EntryEntity
 import app.shkriuss.feature.budget.data.MonthLimitEntity
 import app.shkriuss.feature.budget.data.SettingsEntity
-import app.shkriuss.feature.budget.data.checkpoint
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -23,7 +24,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -96,9 +96,9 @@ class BudgetRepository(
     clock: Clock,
     ids: IdSource,
     /** Where a checkpoint that could not finish is tried again, so that no caller waits for it. None: it waits for the next wipe or start. */
-    private val background: CoroutineScope? = null,
-    private val checkpoint: suspend () -> Boolean = { database.checkpoint() },
-    private val wait: suspend (Long) -> Unit = { delay(it) },
+    background: CoroutineScope? = null,
+    checkpoint: suspend () -> Boolean = { database.checkpoint() },
+    wait: suspend (Long) -> Unit = { delay(it) },
     /** Called after each write of Budget's own that wrote, outside its transaction. */
     private val changed: () -> Unit = {},
     private val defaultCurrency: () -> String = { Currencies.defaultFor(Locale.getDefault()) },
@@ -111,6 +111,9 @@ class BudgetRepository(
     private val entryWriter = RecordWriter(database, entries, clock, ids)
     private val limitWriter = RecordWriter(database, limits, clock, ids)
     private val settingsWriter = RecordWriter(database, settings, clock, ids)
+
+    /** Cuts the write-ahead file after each wipe and at every start: it holds what was wiped until then. */
+    private val writeAhead = WriteAheadFile(background, checkpoint, wait)
 
     /** The currency of the phone's region as [checkRegion] read it last: the settings currency while no settings record is stored. */
     private val regionCurrency = MutableStateFlow(defaultCurrency())
@@ -439,7 +442,7 @@ class BudgetRepository(
         }
         // The deletions wait on this phone until they are wiped: now they can go.
         if (wiped > 0) changed()
-        checkpointOrRetry()
+        writeAhead.checkpointOrRetry()
     }
 
     /**
@@ -461,11 +464,11 @@ class BudgetRepository(
             }
         } catch (refused: SQLException) {
             // The content of an earlier wipe may still be in the write-ahead file.
-            checkpointOrRetry()
+            writeAhead.checkpointOrRetry()
             throw refused
         }
         if (wiped > 0) changed()
-        checkpointOrRetry()
+        writeAhead.checkpointOrRetry()
     }
 
     /**
@@ -475,39 +478,12 @@ class BudgetRepository(
      * sync wrote, not Budget. Returns false if the checkpoint could not
      * finish now; it is tried again as after a wipe.
      */
-    internal suspend fun checkpointAfterSync(): Boolean = withContext(NonCancellable) { checkpointOrRetry() }
-
-    /**
-     * Checkpoints the write-ahead file. A checkpoint that cannot finish,
-     * because a read stays open past SQLite's busy time, is tried again in
-     * [background] after 1, 5 and 30 seconds, so that no caller waits;
-     * then at the next wipe or start, as in Notes. True if it finished now.
-     */
-    private suspend fun checkpointOrRetry(): Boolean {
-        if (tryCheckpoint()) return true
-        background?.launch {
-            for (pause in CHECKPOINT_RETRY_MILLIS) {
-                wait(pause)
-                if (tryCheckpoint()) break
-            }
-        }
-        return false
-    }
-
-    /** Checkpoints the write-ahead file ([checkpoint]). False if it could not finish or failed: the next wipe or start tries again. */
-    private suspend fun tryCheckpoint(): Boolean = try {
-        checkpoint()
-    } catch (_: SQLException) {
-        false
-    }
+    internal suspend fun checkpointAfterSync(): Boolean = withContext(NonCancellable) { writeAhead.checkpointOrRetry() }
 
     /** The settings currency of the stored [records]: the one in use, or the [region]'s. */
     private fun currencyOf(records: List<SettingsEntity>, region: String): String = BudgetRules.settingsInUse(records)?.currency ?: region
 
     private companion object {
-        /** The pauses before each new try of a checkpoint that could not finish. */
-        val CHECKPOINT_RETRY_MILLIS = listOf(1_000L, 5_000L, 30_000L)
-
         /** A millisecond after the `updatedAt` of [limit], within the times a record can hold. */
         fun justAfter(limit: MonthLimitEntity): Long = (limit.record.updatedAt + 1).coerceIn(0L, RecordTimes.LAST_MILLIS)
 

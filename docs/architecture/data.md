@@ -292,6 +292,30 @@ ignored.
    of each table is, and which of its tables hold wrapped file keys.
    Notes is the first ([its spec](../apps/notes/spec.md#the-wiped-form)).
 
+### What an app that wipes needs
+
+An app that wipes takes three more parts from `core/data`
+([ADR 0042](../adr/0042-wiping-the-content-of-deleted-records.md),
+points 6 and 7). None works by itself: the app names each in its own code.
+
+1. **`SecureDelete`**, which the app adds to the builder of its database.
+   It turns SQLite's `secure_delete` on, so the bytes that a write clears
+   are written over in the database file.
+2. **`WriteAheadFile`.** SQLite writes each change into the write-ahead
+   file first, so what was wiped can still be there. `checkpointOrRetry`
+   moves that file into the database file and cuts it to zero. The app
+   calls it after each wipe, and at every start whether or not anything
+   was wiped. If a read stays open too long, or the database refuses it,
+   it is tried again after 1, 5 and 30 seconds, in the scope that the app
+   gives, and then at the next wipe or start. `tryCheckpoint` tries once.
+3. **`UndoTurns`**, which the class with the app's snackbar implements.
+   The write that makes an **Undo**, the write of a pressed one and the
+   work in `inTurn` run one at a time. The sweep, also the one before a
+   backup, and the move of the file keys run there, and leave alone the
+   records that an **Undo** may still bring back.
+
+When the app wipes, and what its sweep does, is the app's own rule.
+
 ### A deletion with another record's time
 
 `deleteAndWipeAt(id, at) { current -> wiped }` is for a record that
@@ -776,6 +800,7 @@ a wrong migration and a missing step fail.
 | `RecordIdsTest` | `core/data` | Every ID that an app makes has the form of a record's ID, and no other text has it: upper case, another version or variant of a UUID, a character more or less, a digit of another script. |
 | `ScreenClockTest` | `core/data` | The clock of the screens reads after each wait while a screen watches, and at once when a screen asks; a second screen starts no second wait; with no screen it waits for nothing; and how long it is to the next whole minute, also before 1970. |
 | `DatabaseFileTest` | `core/data` | A real file, damaged in different ways: it stays byte for byte, but for the counter in its header that SQLite raises when an app opens it; the app is told, and every later use fails without touching it; **Try again** on a file that is fine and on one that is not; the move at the next start, with its folders and after a stop half way; what is put aside, and its deletion; a file that is empty or gone, by what is left of it, and first starts, which must not look like that. |
+| `WriteAheadFileTest` | `core/data` | With `SecureDelete` and a checkpoint, neither the database file nor its write-ahead file holds what was wiped, and without `SecureDelete` it does; a read that stays open keeps the checkpoint from finishing, and nothing is cut then. For the retries: when each comes, that they end with the first that finishes, that the caller does not wait for them, that a refusal of the database counts as not finished, and that any other failure goes to the caller. |
 | `SampleMigrationTest` | `core/data` | The example migration with its change numbers and counter, Room opening the migrated file and counting on, every version migrating to the newest, the record conventions, and that a wrong migration and a missing step fail, the missing step with Room's own message. |
 | `RecordConventionsTest` | `core/testing` | The conventions check passes a good database and names each problem; the change number check finds shared and too high numbers. |
 | `TestSourcesTest` | `core/testing` | `TestIdSource` gives valid UUIDs in order; `TestClock` moves only when told. |

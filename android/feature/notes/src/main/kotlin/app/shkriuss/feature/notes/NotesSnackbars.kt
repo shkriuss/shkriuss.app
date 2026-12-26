@@ -3,6 +3,7 @@ package app.shkriuss.feature.notes
 import android.database.SQLException
 import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.ShkCrypto
+import app.shkriuss.core.data.UndoTurns
 import java.io.IOException
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
@@ -60,21 +61,6 @@ val NotesMessage.offeredUndo: Undo?
         is NotesMessage.UndoFailed -> undo
         else -> null
     }
-
-/**
- * The turns that the making of an **Undo** and the write of its press
- * take, so that a write that gives a record a new change number, such as
- * the move of the file keys, never comes between them for a record of that
- * Undo.
- */
-interface UndoTurns {
-    /**
-     * Runs [action] in a turn of its own, with the `id`s of the records of
-     * the Undo that is open now. While it runs, no Undo is made, and no
-     * press of one is written.
-     */
-    suspend fun <T> inTurn(action: suspend (openUndo: Set<String>) -> T): T
-}
 
 /**
  * The one snackbar of Notes, which the list, an open note and the image

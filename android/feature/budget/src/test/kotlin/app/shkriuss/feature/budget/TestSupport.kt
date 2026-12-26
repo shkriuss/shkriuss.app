@@ -5,6 +5,7 @@ import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
+import app.shkriuss.core.data.SecureDelete
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
 import app.shkriuss.feature.budget.data.BudgetDatabase
@@ -14,7 +15,6 @@ import app.shkriuss.feature.budget.data.EntryDao
 import app.shkriuss.feature.budget.data.EntryEntity
 import app.shkriuss.feature.budget.data.MonthLimitDao
 import app.shkriuss.feature.budget.data.MonthLimitEntity
-import app.shkriuss.feature.budget.data.SecureDelete
 import app.shkriuss.feature.budget.data.SettingsDao
 import app.shkriuss.feature.budget.data.SettingsEntity
 import java.time.LocalDate

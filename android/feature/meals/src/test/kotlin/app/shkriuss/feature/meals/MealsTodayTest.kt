@@ -11,6 +11,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,20 +40,23 @@ class MealsTodayTest {
     @After
     fun close() = scope.cancel()
 
+    /** The next pause that began. With a time limit: a clock that stops reading fails the test, and does not hang it. */
+    private suspend fun nextPause(): Long = withTimeout(5_000) { pauses.receive() }
+
     @Test
     fun whileObservedItReadsTheClockAtEachWholeMinuteSoTodayMovesAtMidnight() = runBlocking {
         val observer = scope.launch { today.reading.collect {} }
         // 09:30 sharp: the next read is a minute away.
-        assertEquals(60_000L, pauses.receive())
+        assertEquals(60_000L, nextPause())
 
         clock.setTo(LocalDateTime.of(2026, 12, 16, 23, 59, 30))
         endPause.send(Unit)
-        assertEquals("23:59:30: half a minute to the next", 30_000L, pauses.receive())
+        assertEquals("23:59:30: half a minute to the next", 30_000L, nextPause())
         assertEquals(DEC_16, today.reading.value.today)
 
         clock.setTo(LocalDateTime.of(2026, 12, 17, 0, 0))
         endPause.send(Unit)
-        pauses.receive()
+        nextPause()
         assertEquals(LocalDate.of(2026, 12, 17), today.reading.value.today)
         observer.cancel()
     }
@@ -60,11 +64,11 @@ class MealsTodayTest {
     @Test
     fun aChangedZoneShowsAtTheNextRead() = runBlocking {
         val observer = scope.launch { today.reading.collect {} }
-        pauses.receive()
+        nextPause()
 
         zone = ZoneId.of("Asia/Tbilisi")
         endPause.send(Unit)
-        pauses.receive()
+        nextPause()
 
         assertEquals(ZoneId.of("Asia/Tbilisi"), today.reading.value.zone)
         assertEquals("09:30 UTC is 13:30 in Tbilisi", 13 * 60 + 30, today.reading.value.minuteOfDay)
@@ -76,7 +80,7 @@ class MealsTodayTest {
         clock.setTo(LocalDateTime.of(2026, 12, 16, 9, 30, 59, 600_000_000))
         val observer = scope.launch { today.reading.collect {} }
 
-        assertEquals(1_000L, pauses.receive())
+        assertEquals(1_000L, nextPause())
         observer.cancel()
     }
 
