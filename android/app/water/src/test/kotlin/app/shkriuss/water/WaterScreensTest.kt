@@ -449,15 +449,17 @@ class WaterScreensTest {
         openSetting(R.string.water_quick_amounts)
         field(R.string.water_first).assert(hasText("5"))
 
-        seed { changeSettings { it.copy(unit = WaterUnit.MILLILITRES) } }
+        // The other phone changed the unit, and with it the default amounts.
+        seed { changeSettings { SettingsRules.withUnit(it, WaterUnit.MILLILITRES) } }
         // The row behind the dialog shows the new unit.
-        compose.waitForText("148 ml, 237 ml, 473 ml")
+        compose.waitForText("150 ml, 250 ml, 500 ml")
         field(R.string.water_first).assert(hasText("5")).assert(hasText("fluid ounces", substring = true))
         field(R.string.water_second).performTextReplacement("10")
         compose.tap(R.string.water_save)
 
-        compose.waitForText("148 ml, 296 ml, 473 ml")
-        assertEquals(listOf(148, 296, 473), settings().quickAmountsMl)
+        // The two fields that were not changed leave the amounts that sync brought.
+        compose.waitForText("150 ml, 296 ml, 500 ml")
+        assertEquals(listOf(150, 296, 500), settings().quickAmountsMl)
     }
 
     @Test

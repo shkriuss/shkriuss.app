@@ -117,14 +117,20 @@ class SettingsViewModel(
      * 2) of the fields that are not a whole number from 1 to 3,000 ml (1 to
      * 101 fl oz). Only if it is empty are the amounts written. [openedMl]
      * are the three amounts the dialog opened with. A field that still
-     * shows its amount keeps it ([amountOf]).
+     * shows its amount was not changed ([amountOf]): the stored amount
+     * stays, also if sync brought another one while the dialog was open.
      */
     fun setQuickAmounts(texts: List<String>, openedMl: List<Int>, unit: WaterUnit): List<Int> {
         require(texts.size == 3 && openedMl.size == 3) { "Three quick amounts" }
         val amounts = texts.mapIndexed { place, text -> amountOf(text, openedMl[place], unit, unit.drinkLimits) }
         val wrong = amounts.indices.filter { amounts[it] == null }
         if (wrong.isEmpty()) {
-            change { it.copy(cup1Ml = amounts[0]!!, cup2Ml = amounts[1]!!, cup3Ml = amounts[2]!!) }
+            change { current ->
+                val (first, second, third) = current.quickAmountsMl.mapIndexed { place, stored ->
+                    amounts[place]!!.takeIf { it != openedMl[place] } ?: stored
+                }
+                current.copy(cup1Ml = first, cup2Ml = second, cup3Ml = third)
+            }
         }
         return wrong
     }

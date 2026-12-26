@@ -756,6 +756,23 @@ class ViewModelsTest {
     }
 
     @Test
+    fun quickAmountsSavedUnchangedLeaveWhatSyncBroughtWhileTheDialogWasOpen() {
+        val model = settings()
+        model.state.await { it.loaded }
+        model.setUnit(WaterUnit.US_FLUID_OUNCES)
+        val opened = model.state.await { it.settings.unit == WaterUnit.US_FLUID_OUNCES }.settings.quickAmountsMl
+        val texts = opened.map { AmountInput.textOf(it, WaterUnit.US_FLUID_OUNCES) }
+
+        // While the dialog is open, sync brings the other phone's change of the unit.
+        runBlocking { repository.changeSettings { SettingsRules.withUnit(it, WaterUnit.MILLILITRES) } }
+        model.state.await { it.settings.quickAmountsMl == listOf(150, 250, 500) }
+        val before = runBlocking { database.settings().all() }
+
+        assertEquals(emptyList<Int>(), model.setQuickAmounts(texts, opened, WaterUnit.US_FLUID_OUNCES))
+        assertEquals("nothing is written", before, runBlocking { database.settings().all() })
+    }
+
+    @Test
     fun theRemindersSwitchAndTheIntervalChangeAtOnce() {
         val model = settings()
         model.state.await { it.loaded }
