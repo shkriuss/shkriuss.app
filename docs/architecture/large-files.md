@@ -90,7 +90,14 @@ thumbnails are kept.
 6. It closes the stream, flushes it to the storage, renames it to `<id>`
    and flushes the folder. Only then does one transaction write the
    record.
-7. A new file key is made only while the app is on the screen and not
+7. That transaction is not flushed by itself: after a power loss the
+   record can be gone, and the next start would remove the stream. So the
+   app flushes the database, with a checkpoint of the write-ahead file,
+   after the last file of a pick, and also when the user stops. Only then
+   does it say that the files were added, since the user may delete the
+   originals next. A checkpoint that cannot finish is tried again. If it
+   still fails, the app says that the originals must stay for now.
+8. A new file key is made only while the app is on the screen and not
    locked. A file whose key is made is finished also when the app locks
    or leaves the screen
    ([Keys in memory](../security/crypto-design.md#keys-in-memory), point
@@ -284,6 +291,15 @@ many minutes.
    stored file, because each stream stands for itself already.
 3. Where the user saves a backup must take one file of that size. Some
    memory cards and sticks take no file over 4 GB.
+4. **A restore moves a stream in for every file that is not deleted after
+   the transaction and has no whole stream on the phone**, whichever
+   record won. Whole means as long as the size in the record says, and so
+   must the stream be that moves in. This is wider than
+   [the restore rule](backup-format.md#the-restore-rule), point 5, has it
+   for the other apps. It is right here because a file ID has one key and
+   one content for good (rule 2), and only its name, its place and the
+   trash change. Without it, a file that is missing here and was renamed
+   after the backup could never come back.
 
 ## Erasing
 
@@ -365,7 +381,8 @@ photo.
 5. A failed read that stays a failed read.
 6. Adding: a provider that ends early, one that gives no size, one that
    gives more, one that never ends, a full storage, **Stop**, and a stop
-   of the app between each two writes.
+   of the app between each two writes. The database is flushed before the
+   app says that files were added, and a flush that fails says so.
 7. Thumbnails: the bytes above against a fixed example, one in the place
    of another, a damaged one, one of a file that is gone, and all of them
    gone after the move of the file keys.
@@ -373,7 +390,11 @@ photo.
    with a check that this process cannot open the app's database, a file
    of the app or the Android Keystore; a crash of the process; and a
    video that starts in the middle.
-9. That no plain bytes are left in any folder of the app after a file was
+9. A restore of a file whose stream is missing or cut here, with a record
+   that is the same, older and newer than the backup's, and renamed,
+   moved or trashed since: the stream moves in. For a file that was erased
+   it does not, and a whole stream here stays.
+10. That no plain bytes are left in any folder of the app after a file was
    shown.
 
 ## Assumptions

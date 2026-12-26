@@ -192,10 +192,16 @@ ending is selected.
 
 1. While files are added: "Adding 3 of 12", the name, a `ShkProgressBar`
    once the picker gives the size, and **Stop**.
-2. When all were added: the snackbar "12 files added", and the line goes.
+2. When all were added, and the database is
+   [flushed](../../architecture/large-files.md#adding-a-file): the snackbar
+   "12 files added", and the line goes. Until then it says "Adding 12 of
+   12". If the flush fails, the line says "12 files were added, but the
+   phone could not confirm it. Keep the originals for now.", with
+   **Close**.
 3. When some were not: the line says "2 files were not added", with
    **Show** and **Close**. **Show** is a dialog with each name and why.
-   Nothing of it is stored.
+   Nothing of it is stored. The database is flushed first here too, and
+   after **Stop**.
 
 ### Trash
 
@@ -213,9 +219,9 @@ ending is selected.
    its folder is in the trash or gone, it comes to the first level. A
    taken name gets a number. The snackbar: "Restored to Trips".
 6. **Erase now** asks "Erase 3 items?", "This erases 214 files, 3.2 GB.
-   You cannot undo this. A backup you made before can still hold them.",
-   with **Erase** and **Cancel**. **Empty trash** asks the same, for
-   everything there.
+   You cannot undo this, and restoring a backup here does not bring them
+   back. A backup you made before still holds them.", with **Erase** and
+   **Cancel**. **Empty trash** asks the same, for everything there.
 7. Empty: "The trash is empty."
 
 ### Settings
@@ -239,9 +245,9 @@ and:
 1. **Add files** opens Android's "open document" screen for any type,
    several files allowed. Drive keeps no lasting permission. The original
    stays where it is. The first time, a dialog before the picker says so:
-   "Drive keeps an encrypted copy", "The original stays where it is. Delete
-   it there if you want it only in Drive.", with **Continue**. It shows
-   once.
+   "Drive keeps an encrypted copy", "The original stays where it is. If you
+   delete it there, Drive has the only copy until you make a backup.", with
+   **Continue**. It shows once.
 2. The files go into the folder that was open. They are added one at a
    time, in the picked order. Another pick waits behind the first.
 3. Drive takes at most 1,000 files of one pick: "Drive takes 1,000 files
@@ -457,13 +463,13 @@ thumbnail that no record needs, and the next start removes it.
 
 | Action | Writes, in order | If Drive stops in between |
 |---|---|---|
-| Add a file | The part; the rename; the record; the thumbnail | Before the record, the next start removes the part or the stream, and the file is not added. The files that waited are not added. |
+| Add a file | The part; the rename; the record; the thumbnail; after the last file, the flush of the database | Before the record, the next start removes the part or the stream, and the file is not added. After a power loss before the flush, the same can happen to a file whose record was written: Drive had not said yet that it was added. The files that waited are not added. |
 | New folder, rename, move, move to trash, **Undo**, **Restore** | One transaction | Nothing is half done. |
 | Erase | One transaction; the streams and thumbnails; the cut of the write-ahead file | After the transaction they are erased. The next start does the rest. |
 | A look at the trash | The phone-only file; then the erase | The next look erases. |
 | The file key move | One transaction for each file; the thumbnails go; the end of the move | The next start goes on. |
 | Save a copy | The document only | A copy cut short stays where you chose. Drive cannot tell. Save it again. |
-| A restore | One transaction; the streams move in; the sweep; `trashFrom` | A file whose stream has not moved shows "Not on this phone". Restoring the same backup again brings it. The next look at the trash after a stop can come without the 24 hours, if `trashFrom` was not written. |
+| A restore | One transaction; the streams move in; the sweep; `trashFrom` | A file whose stream has not moved shows "Not on this phone". Restoring the same backup again brings it, also after the file was renamed, moved or trashed. The next look at the trash after a stop can come without the 24 hours, if `trashFrom` was not written. |
 
 To close that last gap, a restore writes `trashFrom` once before its
 transaction and once after it.
@@ -473,6 +479,7 @@ transaction and once after it.
 | What fails | What follows |
 |---|---|
 | Adding a file | The part or the stream is deleted, and the file is not added ([Adding files](#adding-files), point 10). The next file is tried. |
+| The flush after the last file | Tried again. Then the line says that the originals must stay for now ([The line of adding](#the-line-of-adding)). |
 | A new folder or a new name | Nothing changes. The dialog stays with what was typed: "Could not save the name. Try again." |
 | Move, trash, **Undo**, **Restore**, **Erase** | Nothing changes: "Could not change your files. Try again." After an **Undo** that failed, that snackbar keeps **Undo**. |
 | Erasing by age | Tried again at the next look. |
@@ -632,8 +639,10 @@ refuse: [Where an item shows](#where-an-item-shows) has a place for it.
    4): "Not enough room on the phone", "A restore needs free room for about
    the size of the backup. Free 12.4 GB more, then try again. Nothing in
    Drive has changed."
-2. The streams move in as in [Notes](../notes/spec.md#after-a-restore),
-   point 1. Then Drive sweeps.
+2. A stream moves in for every file that is not deleted now and has no
+   whole stream here, whichever of the two records is the newer one
+   ([Backup](../../architecture/large-files.md#backup), point 4). Then
+   Drive sweeps.
 3. The trash waits 24 hours before it erases by age.
 4. What was moved, renamed or trashed after the backup stays so, since the
    newest edit wins. What was erased here stays erased, but for an item
