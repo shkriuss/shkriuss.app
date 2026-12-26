@@ -465,8 +465,9 @@ class SyncServicesTest {
         assertTrue("the checks after the keys go on", scheduler.cancels > cancels)
     }
 
+    /** On a phone the connection fails first, as the next test acts out. Should the server answer all the same, its answer is stored. */
     @Test
-    fun aClockBefore1970OrPast9999IsSaidToBeOff() {
+    fun anAnswerThatAClockBefore1970OrPast9999IsOffIsStored() {
         listOf(-1L, -DAYS_1000, SyncState.LATEST_TIME, SyncState.LATEST_TIME + 1, Long.MAX_VALUE, Long.MIN_VALUE).forEach { wrong ->
             val right = clock.nowMillis
             store.update { joinedState(keys, server, clock) }
@@ -490,11 +491,15 @@ class SyncServicesTest {
             val right = clock.nowMillis
             store.update { joinedState(keys, server, clock) }
             clock.nowMillis = wrong
-            // Three runs that cannot reach the server store the end of the 4-hour wait, and a used-up day its end.
-            server.unreachable = true
-            repeat(SyncState.MOST_FAILED_RUNS) { assertEquals(RunEnd.ENDED, runBlocking { services.run.run(asked = false) }) }
+            server.requests.clear()
+            // Android takes no certificate for valid at such a time. Three such runs store the end of the 4-hour wait, and a used-up day its end.
+            repeat(SyncState.MOST_FAILED_RUNS) {
+                server.answerNext("/v1/info", HttpResult.Untrusted)
+                assertEquals(RunEnd.ENDED, runBlocking { services.run.run(asked = false) })
+            }
+            assertEquals("$wrong", List(SyncState.MOST_FAILED_RUNS) { "/v1/info" }, server.paths())
+            assertEquals("$wrong", SyncProblem.CANNOT_REACH, problemOf(store.now(), services.clock.nowMillis()))
             assertEquals("$wrong", services.clock.nowMillis() + SyncRun.RETRY_WAIT_MILLIS, store.now().retryAt)
-            server.unreachable = false
             store.update { it.withDayWait(DayWait.EVERYTHING, services.clock.nowMillis()) }
             assertEquals("$wrong", SyncRun.nextUtcMidnight(services.clock.nowMillis()), store.now().dayWaitUntil)
             clock.nowMillis = right

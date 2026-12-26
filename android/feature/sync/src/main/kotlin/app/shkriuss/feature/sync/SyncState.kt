@@ -244,9 +244,11 @@ internal fun isTime(value: Long): Boolean = SyncState.isTime(value)
 
 /**
  * The clock of [phone], held to the times that [SyncState] can store and a
- * request can carry. A phone whose clock is before 1970 or past the year
- * 9999 then meets the server's answer that its clock is off, and says so,
- * where a time outside the limits would close Sync.
+ * request can carry: a time outside them, on a phone whose clock is before
+ * 1970 or past the year 9999, would close Sync. On such a phone Sync says
+ * that it cannot reach the server or that its certificate is not trusted,
+ * not that the clock is off: no certificate is valid at such a time, so the
+ * connection fails before the server can answer.
  */
 internal class SyncClock(private val phone: Clock) : Clock {
     override fun nowMillis(): Long = phone.nowMillis().coerceIn(0, LAST_MILLIS)

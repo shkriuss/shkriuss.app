@@ -382,6 +382,31 @@ class SyncScreensTest {
     }
 
     @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysStep1ScrollsToTheLineThatItCouldNotSave() {
+        test.startChecksDone()
+        test.store.update { it.copy(deleteSetupCode = (1..4).map { number -> "https://old$number.example.workers.dev" }) }
+        start()
+        test.preferences.refuseWrites = true
+        val lastDone = hasContentDescription(words(R.string.sync_done_for, "old4.example.workers.dev")) and hasClickAction()
+        val line = hasText(words(R.string.sync_could_not_save))
+        // Twice: the second line says the same as the first.
+        repeat(2) {
+            compose.waitFor(lastDone)
+            compose.onNode(lastDone).performScrollTo()
+            if (it == 1) compose.onNode(line).assertIsNotDisplayed()
+            compose.onNode(lastDone).performClick()
+            // The first line stays until the second shows, so only the scroll says that the second is there.
+            compose.waitFor(line and polite)
+            compose.waitUntil(5_000) { showsWhole(line) }
+        }
+    }
+
+    /** True once no part of the item of [matcher] is outside the visible part of the screen. */
+    private fun showsWhole(matcher: SemanticsMatcher): Boolean =
+        compose.onNode(matcher).fetchSemanticsNode().run { boundsInRoot.height >= size.height }
+
+    @Test
     fun backToStep1CancelsTheJoin() {
         start()
         toStep3()

@@ -98,7 +98,7 @@ private fun StartStep(screen: JoinScreen, model: JoinViewModel) {
             // While Join again still forgets the server: step 1 opens anew once that ends.
             enabled = !screen.busy,
         )
-        line(screen.line)?.let { ErrorLine(it) }
+        StepLine(screen, line(screen.line))
         DeleteSetupCodeLines(screen.deleteSetupCode, model::setupCodeDeleted)
     }
 }
@@ -132,7 +132,7 @@ private fun HowStep(screen: JoinScreen, model: JoinViewModel, format: SyncFormat
         val hasAccount = screen.hasAccount
         if (hasAccount == null) {
             if (screen.busy) BusyLine(stringResource(R.string.sync_asking_the_server))
-            StepLine(screen, format)
+            StepLine(screen, joinLineText(screen.line, format))
             if (screen.canTryAgain) ShkTextButton(stringResource(R.string.sync_try_again), onClick = model::tryAgain)
             return@Step
         }
@@ -150,7 +150,7 @@ private fun HowStep(screen: JoinScreen, model: JoinViewModel, format: SyncFormat
             supportingText = stringResource(R.string.sync_setup_code_row_line),
             onClick = { model.choose(CodeKind.SETUP_CODE) },
         )
-        StepLine(screen, format)
+        StepLine(screen, joinLineText(screen.line, format))
     }
 }
 
@@ -205,7 +205,7 @@ private fun SetupCodeStep(screen: JoinScreen, model: JoinViewModel, format: Sync
         } else if (screen.busy) {
             BusyLine(stringResource(R.string.sync_making_the_code))
         }
-        StepLine(screen, format)
+        StepLine(screen, joinLineText(screen.line, format))
         if (screen.line == JoinLine.WrongSetupCode) NoteLine(stringResource(R.string.sync_check_setup_code), secondary = false, padded = false)
         if (screen.canTryAgain) ShkTextButton(stringResource(R.string.sync_try_again), onClick = model::tryAgain)
         ShkFilledButton(
@@ -264,7 +264,7 @@ private fun AllowStep(screen: JoinScreen, model: JoinViewModel, format: SyncForm
         } else if (screen.busy) {
             BusyLine(stringResource(R.string.sync_making_the_key))
         }
-        StepLine(screen, format)
+        StepLine(screen, joinLineText(screen.line, format))
         if (screen.canTryAgain) ShkTextButton(stringResource(R.string.sync_try_again), onClick = model::tryAgain)
     }
 }
@@ -280,7 +280,7 @@ private fun SignButton(text: String, keyLine: String, onClick: () -> Unit) {
 private fun JoiningStep(screen: JoinScreen, model: JoinViewModel, format: SyncFormat) {
     Step(stringResource(R.string.sync_joining), onBack = if (screen.backOffered) ({ model.back() }) else null) {
         if (screen.busy) BusyLine(stringResource(R.string.sync_joining_the_server))
-        StepLine(screen, format)
+        StepLine(screen, joinLineText(screen.line, format))
         if (screen.canTryAgain) {
             ShkFilledButton(
                 text = stringResource(R.string.sync_try_again),
@@ -295,7 +295,7 @@ private fun JoiningStep(screen: JoinScreen, model: JoinViewModel, format: SyncFo
 private fun DeleteSetupCodeStep(screen: JoinScreen, model: JoinViewModel) {
     Step(stringResource(R.string.sync_delete_setup_code_title), onBack = if (screen.backOffered) ({ model.back() }) else null) {
         ShkText(stringResource(R.string.sync_joined_delete_setup_code))
-        line(screen.line)?.let { ErrorLine(it) }
+        StepLine(screen, line(screen.line))
         ShkFilledButton(
             text = stringResource(R.string.sync_done),
             onClick = model::setupCodeDone,
@@ -333,14 +333,15 @@ private fun NoteLine(text: String, secondary: Boolean, padded: Boolean = true) {
 }
 
 /**
- * The line of a join step that says what went wrong, if it has one. The
- * step scrolls to it each time one shows, and when the buttons above it
- * change: below the buttons of step 6 it can be out of sight, as on a phone
- * held sideways, and a press then seems to do nothing.
+ * The line of a join step that says what went wrong, with its [text], if
+ * it has one. The step scrolls to it each time one shows, and when the
+ * buttons above it change: below the buttons of step 6, or above the setup
+ * codes of step 1, it can be out of sight, as on a phone held sideways, and
+ * a press then seems to do nothing.
  */
 @Composable
-private fun StepLine(screen: JoinScreen, format: SyncFormat) {
-    val text = joinLineText(screen.line, format) ?: return
+private fun StepLine(screen: JoinScreen, text: String?) {
+    if (text == null) return
     val place = remember { BringIntoViewRequester() }
     LaunchedEffect(screen.linesShown, screen.apps, screen.canSign) {
         // The line gets its place in the frame that first shows it.

@@ -97,7 +97,7 @@ What Sync can say while you join:
 |---|---|
 | "Enter only the address, such as sync.example.workers.dev." | Type only the server's address: no path, no `http://`, no IP address. |
 | "Could not reach the server. Check the address and that the phone is online." | Check both, then tap **Next** again. |
-| "The server's certificate is not one this phone trusts." | Check the address. A `workers.dev` address always has a certificate that Android trusts. |
+| "The server's certificate is not one this phone trusts." | Check the address. A `workers.dev` address always has a certificate that Android trusts. Check the phone's date too ([Known problems](#known-problems), point 12). |
 | "This address does not answer as a sync server." | Check the address. Check that the deploy of your server worked ([self-hosting guide](../self-hosting/guide.md#8-the-first-deploy)). |
 | "Update the Sync app." or "Update your server." | Update the one it names ([Update your server](../self-hosting/guide.md#update-your-server)). |
 | "This server was closed. Deploy a new server to sync again." | A closed server takes no phone again ([Move to another server](../self-hosting/guide.md#move-to-another-server)). |
@@ -280,7 +280,7 @@ Apps.
 | "Sync has a fault: the server refused a request." | Tap **Try again**. If it stays, update your server and Sync. |
 | "The server's limit for today is used. Sync goes on at 04:00." | Nothing. The time is midnight UTC, in your phone's time ([The limits](../self-hosting/guide.md#the-limits)). |
 | "The server is full. Changes wait on this phone. The self-hosting guide says what to do." | See [When the server is full](../self-hosting/guide.md#when-the-server-is-full). |
-| "Could not reach the server since 14:05. Sync tries every 4 hours." | Check that the phone is online and that your server works. **Try again** tries at once. The line goes as soon as a request reaches the server, but a run that then fails still counts. |
+| "Could not reach the server since 14:05. Sync tries every 4 hours." | Check that the phone is online, that its date is right and that your server works. **Try again** tries at once. The line goes as soon as a request reaches the server, but a run that then fails still counts. |
 | "The server was put back to an earlier time. Check the list of devices." | Someone put your server's database back to an earlier day. Tap **Devices**, and remove any device that should not be there. |
 
 Nothing is lost while sync stops. The changes wait in your apps.
@@ -401,6 +401,11 @@ Limits:
     either: update them. If none of Water 1.1.0, Reminders 1.1.0, Tasks
     1.1.0 and Budget on the phone has a recovery key, step 5 also says
     "Install an app of shkriuss.app and set up its recovery key first."
+12. If the phone's clock is very far off, for example by a year, Sync
+    does not say so. It says that the server's certificate is not one
+    this phone trusts, or that it could not reach the server: Android
+    checks the certificate's dates against the phone's clock. Set the
+    right date and time in Android's settings, then try again.
 
 Not in this version:
 
