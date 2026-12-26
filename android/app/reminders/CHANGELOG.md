@@ -48,24 +48,32 @@ year. Its specification is
   has a screen lock, the row **App lock** in Settings now says "Needs
   repair", as the app lock screen does, and the security screen says
   that Reminders cannot tell. Before, both said that the app lock is
-  off, while Reminders locked as if it were on.
+  off, and Reminders opened as if it were.
 - When the phone's storage is full, a reminder no longer closes Reminders
   in the background. The notice that a reminder could not be shown
   still comes, and the next reminder is still set. A reminder may then
   show a second time when Reminders starts again. Before, the next reminder
   came only once Reminders was started again.
-- With the phone's clock set before 1970 or past the year 9999, what
-  you save now gets the nearest time that Reminders can keep. Before, it got
-  the clock's time, which no backup and no other phone takes: every
-  backup after it said "This backup cannot be used", and your other
-  phones did not take the change.
-- At each start, Reminders now repairs the reminders saved with the
-  phone's clock set before 1970 or past the year 9999, also by an older
-  version. A time before 1970 becomes 1 January 1970, and a time past
-  the year 9999 becomes the time of the repair, so you can still change
-  or delete it later. Sync then sends it to your other phones. Nothing else in it
-  changes. Before, every backup after it said "This backup cannot be
-  used", and your other phones did not take it.
+- With the phone's clock set before 1970 or past the year 9999, today
+  is now the nearest day that Reminders can keep: 1 January 1970 or 31
+  December 9999. Before, saving a new reminder could close Reminders.
+  A new reminder also gets the nearest time that Reminders can keep.
+  Before, one that Reminders did save got the clock's time. Each backup
+  after it said "Backup written", but could not be restored: Reminders
+  said that it cannot read it.
+- At each start, Reminders now repairs the reminders that an older
+  version saved with the phone's clock set before 1970 or past the year
+  9999. A time before 1970 becomes 1 January 1970, and a time past the
+  year 9999 becomes the time of the repair, so you can still change or
+  delete it later. Nothing else in it changes. Then new backups can be
+  restored, and sync sends it to your other phones. A backup with such a
+  time, made before the repair, still cannot be restored: make a new
+  one.
+- With the phone's clock past 31 December 2100, the date picker of a
+  reminder now offers today. Before, no date could be chosen.
+- **Save** with a wrong title now scrolls to the title and the words
+  under it. Before, on a phone held sideways, both could be out of
+  sight, and nothing seemed to happen.
 - If Android cannot read one of Reminders' key files for a moment,
   Reminders now waits until it can. The security screen says that the
   keys could not be read now. It no longer offers **I do not have those
@@ -109,17 +117,10 @@ year. Its specification is
 - A button of a reminder that you swiped away no longer works, if
   another app kept it, such as an app that passes notifications on to a
   watch. Before, it could still mark the reminder done or snooze it.
-- If sync deletes a reminder just as a restore ends, or Reminders stops
-  just after sync deleted one, Reminders now removes what this phone
-  remembered of its time the next time it sets its alarms. Before, it
-  stayed in Reminders' private storage, with no title.
 - A restore now writes the reminders it took and what this phone
   remembers of them in one step. Before, a new time saved between the
   two could count from the restore and not from its save, so a time
   that had just passed could show at once.
-- A snooze set after an **Undo**, while sync brings a change of the same
-  reminder from another phone, now stays. Before, the end of that sync
-  could end it.
 - When the app lock starts hiding the text of notifications and Android
   refuses to post one of them again, Reminders now goes on with the others,
   and removes the one it could not hide. Before, the others could keep

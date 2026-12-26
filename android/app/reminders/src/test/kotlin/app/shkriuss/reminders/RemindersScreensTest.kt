@@ -6,14 +6,17 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
@@ -27,10 +30,13 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import androidx.test.core.app.ActivityScenario
 import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
@@ -47,9 +53,11 @@ import app.shkriuss.feature.reminders.ReminderLimits
 import app.shkriuss.feature.reminders.Repeat
 import app.shkriuss.feature.reminders.Schedule
 import app.shkriuss.feature.reminders.Weekdays
+import app.shkriuss.feature.reminders.data.ReminderEntity
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.runBlocking
@@ -253,6 +261,49 @@ class RemindersScreensTest {
     }
 
     @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysASaveWithAWrongTitleScrollsToIt() {
+        start()
+        compose.tap(R.string.reminders_add)
+        repeat(2) {
+            compose.onNode(hasText(words(R.string.reminders_save)) and hasClickAction()).performScrollTo()
+            compose.field(words(R.string.reminders_title)).assertIsNotDisplayed()
+            compose.tap(R.string.reminders_save)
+
+            compose.waitFor(hasError(words(R.string.reminders_title_empty)))
+            compose.field(words(R.string.reminders_title)).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun aTimeThatPassedWhileTheFormWasOpenIsNamedAtSaveAndTalkBackHearsIt() {
+        start()
+        compose.tap(R.string.reminders_add)
+        compose.field(words(R.string.reminders_title)).performTextInput("Call the bank")
+        testApp.test.clock.nowMillis = TODAY.atTime(10, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+        compose.tap(R.string.reminders_save)
+
+        errorLine(words(R.string.reminders_time_passed)).assertIsDisplayed()
+        assertTrue(storedReminders().isEmpty())
+    }
+
+    @Test
+    fun aSaveTheDatabaseRefusesSaysSoAndTalkBackHearsIt() {
+        start()
+        compose.tap(R.string.reminders_add)
+        compose.field(words(R.string.reminders_title)).performTextInput("Call the bank")
+        runBlocking {
+            testApp.test.database.useWriterConnection {
+                it.executeSQL("CREATE TRIGGER refuse BEFORE INSERT ON ${ReminderEntity.TABLE} BEGIN SELECT RAISE(ABORT, 'refused'); END")
+            }
+        }
+        compose.tap(R.string.reminders_save)
+
+        errorLine(words(R.string.reminders_reminder_not_saved)).assertIsDisplayed()
+        compose.field(words(R.string.reminders_title)).assert(hasText("Call the bank"))
+    }
+
+    @Test
     fun withFiveHundredRemindersSaveSaysWhyAndTheFormStays() {
         seed { repeat(ReminderLimits.MOST_REMINDERS) { addSaved("Reminder ${it + 1}", Schedule(Repeat.DAILY, TODAY, 12 * 60)) } }
         start(ready = "Reminder 1")
@@ -260,8 +311,7 @@ class RemindersScreensTest {
         compose.field(words(R.string.reminders_title)).performTextInput("One more")
         compose.tap(R.string.reminders_save)
 
-        compose.waitForText("Reminders keeps 500 reminders. Delete one to add another.")
-        compose.onNode(hasText("Reminders keeps 500 reminders. Delete one to add another.")).assertIsDisplayed()
+        errorLine("Reminders keeps 500 reminders. Delete one to add another.").assertIsDisplayed()
         compose.onNode(hasText(words(R.string.reminders_new_reminder))).assertIsDisplayed()
         compose.field(words(R.string.reminders_title)).assert(hasText("One more"))
         assertEquals(ReminderLimits.MOST_REMINDERS, storedReminders().size)
@@ -280,7 +330,7 @@ class RemindersScreensTest {
         monday.tapAsTalkBack()
         compose.tap(R.string.reminders_save)
 
-        compose.waitForText(words(R.string.reminders_choose_a_day))
+        errorLine(words(R.string.reminders_choose_a_day)).assertIsDisplayed()
         assertTrue(storedReminders().isEmpty())
     }
 
@@ -335,6 +385,18 @@ class RemindersScreensTest {
 
         compose.waitFor(hasText(words(R.string.reminders_date)) and hasText("Fri, Nov 20, 2026"))
         compose.waitForText("Next: Fri, Nov 20, 10:00")
+    }
+
+    @Test
+    fun withAClockPast2100TheDatePickerOpensAndOffersToday() {
+        testApp.test.clock.nowMillis = LocalDate.of(2101, 1, 5).atTime(9, 30).toInstant(ZoneOffset.UTC).toEpochMilli()
+        start()
+        compose.tap(R.string.reminders_add)
+        compose.tap(R.string.reminders_date)
+        compose.waitForText("January 2101", substring = true)
+        compose.tap(DesignR.string.shk_ok)
+
+        compose.waitFor(hasText(words(R.string.reminders_date)) and hasText("Wed, Jan 5, 2101"))
     }
 
     /**
@@ -570,6 +632,12 @@ class RemindersScreensTest {
         hasText(title) and hasClickAction() and !SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText),
     )
 
+    /** The line [text] that refuses a field or the Save. It waits for it, and checks that TalkBack announces it by itself. */
+    private fun errorLine(text: String): SemanticsNodeInteraction {
+        compose.waitForText(text)
+        return compose.onNode(hasText(text)).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+    }
+
     private fun rowBounds(title: String): Rect = row(title).fetchSemanticsNode().boundsInRoot
 
     private fun radio(label: Int) = compose.onNode(hasText(words(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected))
@@ -597,6 +665,9 @@ private val MONDAY_WEDNESDAY_FRIDAY: Int = Weekdays.of(DayOfWeek.MONDAY, DayOfWe
 
 /** A phone, close to the Pixel 9 Pro, as in the screenshots. */
 private const val PHONE = "w411dp-h914dp-normal-long-notround-port-420dpi"
+
+/** A phone held sideways: medium width, so the form is still a sheet, and little height. */
+private const val SIDEWAYS_PHONE = "w800dp-h360dp-normal-long-notround-land-420dpi"
 
 /** An expanded window, from 840dp: the Pixel Tablet. */
 private const val TABLET = "w1280dp-h800dp-xlarge-long-notround-land-xhdpi"
