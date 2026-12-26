@@ -278,7 +278,8 @@ It works as [in Water](water.md#sync).
   recovery key before the Sync app takes it, and each file stays
   encrypted with its own key, as it is stored. The server never sees a
   title, a text, a file or a file's name. It can see how long each title
-  and text is, how large each file is, and when something changes, as
+  and text is, how long a file's name and type are together, how large
+  each file is, and when something changes, as
   [Privacy](privacy.md#sync-and-your-server) says.
 - A deleted note or file goes to your other phones only once its
   **Undo** has ended, already cleared. So the deletion holds none of its
@@ -519,27 +520,27 @@ Limits of files:
 
 Limits of the app lock:
 
-8. If you choose a time in **Lock the app** and turn the screen off
+9. If you choose a time in **Lock the app** and turn the screen off
    from another app, Notes may stay unlocked until that time has passed
    ([The app lock](app-lock.md#when-the-app-locks)).
-9. The app lock hides your notes. It does not encrypt their text.
-   Android's own encryption protects them, with your screen lock. The
-   files are encrypted by Notes as well.
+10. The app lock hides your notes. It does not encrypt their text.
+    Android's own encryption protects them, with your screen lock. The
+    files are encrypted by Notes as well.
 
 Limits of backups:
 
-10. A restore keeps the newest edit of each note and file. It cannot
+11. A restore keeps the newest edit of each note and file. It cannot
     bring back exactly how Notes was on the day of the backup.
-11. Some storage apps do not let Notes read a file again right away, or
+12. Some storage apps do not let Notes read a file again right away, or
     hand back an older copy. Notes then says "Backup written, not
     checked". Check such a file with **Restore a backup**, and tap
     **Cancel** at the question.
-12. A backup made before you deleted a note still holds that note and
+13. A backup made before you deleted a note still holds that note and
     its files.
-13. If Android stops Notes while it writes a large backup in the
+14. If Android stops Notes while it writes a large backup in the
     background, no backup was made, and Notes shows nothing about it.
     Make it again, with Notes on the screen.
-14. A file that is damaged but has the right length stays damaged after
+15. A file that is damaged but has the right length stays damaged after
     a restore of a good copy of it: a restore brings no stored copy for
     a file whose stored copy has the right length. Go on with the next
     step for a damaged file ([Files](#files)). Removing it and restoring
@@ -547,20 +548,28 @@ Limits of backups:
 
 Limits of deleting:
 
-15. What a deletion clears can stay in blocks the phone's storage
+16. What a deletion clears can stay in blocks the phone's storage
     keeps, under Android's encryption, out of reach of apps.
 
 Other:
 
-16. When the phone's storage is completely full, a save or an added
+17. When the phone's storage is completely full, a save or an added
     file can fail. What was saved before stays. Free some room on the
     phone.
-17. Never type your real recovery words into a preview build of a pull
+18. Never type your real recovery words into a preview build of a pull
     request. Use test words.
-18. Two dialogs have no screenshot test, because a test cannot reach
+19. Two dialogs have no screenshot test, because a test cannot reach
     them: "No backup was made" when Notes cannot use its keys, and the
     answer "No keys" of a restore. Their words were not checked at a
     large font size.
+20. "Could not save the note. Notes tries again." stands above the title.
+    In version 1.0.0, it is out of sight while you write at the end of a
+    long note. The next version keeps it in sight, except where the note
+    has little room, as on a phone held sideways with the keyboard open.
+    The same is true of "A note has at most 100,000 characters.", which
+    stands under the text.
+21. If you paste a text in which another app cut an emoji in half, the
+    character beside the half can change when Notes saves the text.
 
 Not in version 1.0.0:
 

@@ -464,7 +464,7 @@ phone's time zone and format.
    write-ahead file and cuts it to zero, also after a stop between the
    wipe and the checkpoint. Cutting the file does not write over its old
    frames. A checkpoint that cannot finish, because a read is open, is
-   tried again as soon as that read ends, and else at the next wipe or
+   tried again after 1, 5 and 30 seconds, and else at the next wipe or
    start.
 5. So once the checkpoint after a wipe has run, no file of Notes holds
    the text, the name or the wrapped key. Until then the write-ahead file

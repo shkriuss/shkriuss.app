@@ -683,8 +683,9 @@ app. Notes asks it not to learn them
      and the SHA-256 of its stream. In the clear beside it: its record
      ID, and the number of records in a batch. Its length is in the
      clear too: it gives away how long a note's title and text are in
-     bytes ([threat-model.md](threat-model.md#the-sync-server), point
-     1). Then the stream of each file that is not deleted, byte for
+     bytes, and how long a file's name and type are together
+     ([threat-model.md](threat-model.md#the-sync-server), point 1).
+     Then the stream of each file that is not deleted, byte for
      byte as stored, still encrypted with the file's own key, whose
      length gives away the file's size. Also Notes' sync status, as
      Water's. Never a key, the recovery key, a record or a file in the

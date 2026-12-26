@@ -31,6 +31,12 @@ again with search. Its specification is
   emptied it first, and you were left with no backup. When a backup
   fails, the message now says to check such a file before you delete
   it.
+- In a long note, "Could not save the note. Notes tries again." now
+  stays in sight while you write, and so do the words "A note has at most
+  100,000 characters." Before, the first scrolled away with the title,
+  and the second stood under the end of the text, so you could miss both.
+  Where the note has little room, as on a phone held sideways with the
+  keyboard open, they still scroll with it.
 - If the phone loses its power just after you set up the recovery key,
   the files you attached before now still open. Before, in rare cases,
   they could no longer be opened, for good.
@@ -47,11 +53,6 @@ again with search. Its specification is
 - A file that Notes found damaged is ready again once a restore brings
   back its whole file. Before, it still said "This file is damaged",
   without **Save a copy**, until Android stopped Notes.
-- A file that Notes found damaged is ready again once sync brings back
-  its whole file, also when the phone's storage reports an error just
-  after the file is in place. Before, in that case, it still said
-  "This file is damaged", without **Save a copy**, until sync brought
-  it once more or Android stopped Notes.
 - In **Licences**, the notices of the AndroidX libraries and of Jetpack
   Compose and Material 3 now say "In Notes:". Before, they said "In
   Tasks:".
@@ -59,88 +60,31 @@ again with search. Its specification is
   a screen lock, the row **App lock** in Settings now says "Needs
   repair", as the app lock screen does, and the security screen says
   that Notes cannot tell. Before, both said that the app lock is off,
-  while Notes locked as if it were on.
-- A file that is not on this phone, for example one past Notes' room
-  of 1 GB, no longer holds back what you change in it on this phone
-  after **Compare everything**, such as **Undo** after **Remove**.
-  Before, the change waited until the file was on this phone, which
-  might never happen, and Sync kept showing "Has changes to send."
-- A file that is not on this phone, brought back there with **Undo**
-  after **Remove** while another phone deleted it, now goes on this
-  phone too when that deletion comes. Before, it waited on this phone
-  for good, and Sync kept showing "Has changes to send." there. A phone
-  that has the file still brings it back on every phone.
-- **Undo** after **Remove**, on a phone that does not hold the file, no
-  longer sends the file back without its bytes when Sync ran in
-  between and another phone had deleted the file. Before, your other
-  phones could show "Has files to move." for good. Now the file waits
-  on this phone, and Sync shows "Has changes to send." there until you
-  remove the file again, or until **Compare everything** in Sync.
-- A file that comes back on this phone, for example with **Undo**,
-  while sync deletes it from the server because another phone deleted
-  it, now goes to the server again also when the server's answer to
-  this phone was lost. Before, your other phones could show it as "Not
-  on this phone" until **Compare everything**.
-- **Compare everything** now sends again every file that the server
-  lost, also one whose newest version comes from another phone during
-  the comparison. Before, that file could stay off the server, and
-  phones that did not have it yet showed "Not on this phone".
-- **Compare everything** now fetches every file that is missing on this
-  phone while the server has it, also one that a restored backup names
-  but does not hold. Before, it could pass such a file over, and the
-  file kept saying "Not on this phone".
-- When you bring back a file here that another phone deleted before,
-  this phone keeps the file also while its storage cannot be read for a
-  moment, or while a restore is still moving the file in. Before, Notes
-  could take it for one that is not on this phone, and delete it.
-- A file that you bring back with **Undo** after **Remove**, while Sync
-  reads it, now goes to the server. Before, it never did, and Sync kept
-  showing "Has changes to send."
-- If a restored backup names a file that you deleted on this phone, but
-  does not hold it, Notes now fetches the file from the server while it
-  is still there. Before, Notes had it deleted there, and your other
-  phones could show it as "Not on this phone" for good.
-- A file that you deleted just before your server's database was put
-  back to an earlier day is still deleted from the server. Before, its
-  encrypted bytes could stay there.
-- With more than 200,000 files waiting to move, Notes now hands Sync
-  the first 200,000 and the rest after those. Before, Sync refused the
-  whole list, and none of them moved.
-- With the phone's clock set before 1970 or past the year 9999, what
-  you save now gets the nearest time that Notes can keep. Before, it got
-  the clock's time, which no backup and no other phone takes: every
-  backup after it said "This backup cannot be used", and your other
-  phones did not take the change.
-- At each start, Notes now repairs the notes and files saved with the
-  phone's clock set before 1970 or past the year 9999, also by Notes
-  1.0.0. A time before 1970 becomes 1 January 1970, and a time past
-  the year 9999 becomes the time of the repair, so you can still change
-  or delete it later. Sync then sends it to your other phones. Nothing else in it
-  changes. Before, every backup after it said "This backup cannot be
-  used", and your other phones did not take it.
-- When sync brings a newer version of the note you have open, a tap
-  that only moves the cursor at that moment no longer brings back the
-  text from before. Before, Notes could save that text over the change
-  from the other phone.
+  and Notes opened as if it were.
+- With the phone's clock set before 1970 or past the year 9999, a new
+  note or file now gets the nearest time that Notes can keep. Before, it
+  got the clock's time. Each backup after it said "Backup written", but
+  could not be restored: Notes said that it cannot read it.
+- At each start, Notes now repairs the notes and files that version
+  1.0.0 saved with the phone's clock set before 1970 or past the year
+  9999. A time before 1970 becomes 1 January 1970, and a time past the
+  year 9999 becomes the time of the repair, so you can still change or
+  delete it later. Nothing else in it changes. Then new backups can be
+  restored, and sync sends it to your other phones. A backup with such a
+  time, made before the repair, still cannot be restored: make a new
+  one.
 - If you tap **Remove** on a file and then go to Settings while the
   remove waits for other work of Notes, the file is now removed, and
   deleted for good. Before, it could stay in the note without a word.
-- A file that sync brings for a note you deleted, just as the note's
-  **Undo** ends, now goes with the note at once. Before, its name and
-  key could stay on this phone until the next start of Notes.
-- **Delete note** now gives the note and its files one time of
-  deletion. Before, a file could be deleted a moment after its note.
-  If another phone brought a file of that note back in that moment, the
-  note came back everywhere without that file.
 - While the keys of the files you added before you had a recovery key
   move to that key, the move now waits while Notes is not on the screen
   or is locked, and goes on when you are back. Before, it could load
   the keys of your files again after Notes left the screen.
-- That move no longer misses a moment when Notes could not use the keys
-  while it stayed on the screen. Before, it could wait until Notes came
-  to the front again or an **Undo** ended.
 - That move now also takes a file with it that was still being added
-  when you set up the recovery key. Before, it waited in the same way.
+  when you set up the recovery key. Before, the move stopped there. It
+  went on only when you came back to Notes, when you made a backup, when
+  an **Undo** ended or when Notes started again. A backup you started
+  while the file was still being added was not made.
 - If Android cannot read one of Notes' key files for a moment, Notes now
   waits until it can. The security screen says that the keys could not
   be read now. It no longer offers **I do not have those words**, which
@@ -188,10 +132,6 @@ again with search. Its specification is
   backup cannot be used" after a backup, and "Notes cannot read this
   backup" before the question of a restore. Before, it was found only
   after you tapped **Restore**.
-- When sync brings in a file at the moment Notes locks or leaves the
-  screen, an open note reads the state of that file, which loads the
-  key of your files, only once Notes is unlocked and on the screen
-  again. Before, one such read could start just after Notes locked.
 - A search of several lines, pasted, now finds a note whose text holds
   them. The row shows the line where the match starts. Before, no note
   matched.
@@ -219,11 +159,10 @@ again with search. Its specification is
   typed. Before, the note stayed open behind Settings.
 - Selected text in a note has a fainter fill, so a ticked checklist item
   stays easy to read when it is selected.
-- While Notes is not on the screen, a file that finishes being added or
-  arrives through sync no longer loads the keys of your files again,
-  and a read of the open note's files that runs as Notes leaves stops
-  after the file it reads. The open note reads its files' states when
-  you come back.
+- While Notes is not on the screen, a file that finishes being added no
+  longer loads the keys of your files again, and a read of the open
+  note's files that runs as Notes leaves stops after the file it reads.
+  The open note reads its files' states when you come back.
 - Notes no longer asks Android for a picked file's type in a way that
   can write the file's address, which may hold its name, to the phone's
   log.
@@ -274,9 +213,6 @@ again with search. Its specification is
   open. A file that comes while the phone is full waits, and goes on
   where it stopped once there is room. Notes still has no network
   permission: the Sync app carries what syncs.
-- A file of a deleted note is now deleted with the time of its note,
-  not the time of the moment it is cleared, so that a file another phone
-  adds later is never lost to it.
 - An image with a very long name, at a large font size, keeps most of
   the screen: the name takes at most two fifths of it, and scrolls there.
 - A note you leave empty is no longer deleted when it closes if a file
