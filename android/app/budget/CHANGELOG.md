@@ -7,6 +7,10 @@ month against the limits you plan. Its specification is
 
 ## Unreleased
 
+## 1.1.0 (2026-12-27)
+
+Released as `budget-v1.1.0`.
+
 - If the file with your budget is damaged, Budget no longer deletes
   it. It says so in place of its screens, with two buttons. **Try
   again** checks the file once more. **Start empty** puts it aside and
@@ -65,8 +69,8 @@ month against the limits you plan. Its specification is
 - If your recovery key is set up, but this phone cannot keep it just
   then, Budget now says exactly that and lets you try again. If the
   phone may keep it already, Budget says that it cannot tell. Before, it
-  said that the keys could not be stored, though the words you had
-  written down were valid.
+  said that the keys could not be stored, or that Android could not make
+  a key, though the words you had written down were valid.
 - If a damaged key file must be given up before a recovery key can be
   set up or a stopped setup started over, Budget now says so at once. So
   it does while Android cannot read a key file that the setup needs.

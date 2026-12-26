@@ -17,7 +17,7 @@ Every app has an ID of the form `app.shkriuss.<name>`.
   with network access. Water, Reminders and Tasks, above, and Budget,
   below, can sync. The version of Notes above cannot sync yet: its next
   version can.
-- Budget 1.0.0 keeps what you spend and what you receive, each in a
+- Budget 1.1.0 keeps what you spend and what you receive, each in a
   category and in its own currency, and shows each month against the
   limits you plan.
 - Catalog 0.3.0 is a gallery of the design components and shared screens

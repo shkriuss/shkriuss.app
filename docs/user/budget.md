@@ -402,11 +402,10 @@ your own and the Sync app of shkriuss.app. It works as
 
 ## If the file with your budget is damaged
 
-This section is about the next version of Budget. In Budget 1.0.0,
-Android deletes a damaged file, and Budget starts empty without a word.
-Then only a backup, or your server if you sync, has your budget. So make
-a backup now, before you update
-([Back up and restore](#back-up-and-restore)).
+In Budget 1.0.0, Android deletes a damaged file, and Budget starts empty
+without a word. Then only a backup, or your server if you sync, has your
+budget. If you still have that version, make a backup now, then update
+Budget ([Back up and restore](#back-up-and-restore)).
 
 Budget keeps your budget in one file on the phone. A fault of the phone's
 storage can damage it. Budget then shows "The file with your budget is
@@ -444,9 +443,9 @@ this phone." **Start empty** then leaves nothing to delete in Settings.
 
 Budget knows that it had the file from a small mark in its own storage.
 If a fault takes that mark away too, Budget cannot tell this from its
-first start, and starts empty. Budget 1.0.0 makes no such mark. The next
-version makes it at its first start, so it does not notice a file that
-was lost before that.
+first start, and starts empty. Budget 1.0.0 makes no such mark. Budget
+1.1.0 makes it at its first start, so it does not notice a file that was
+lost before that.
 
 ## TalkBack
 
@@ -528,7 +527,7 @@ this phone".
 
 ## Known problems
 
-Version 1.0.0 has these known problems and limits.
+Version 1.1.0 has these known problems and limits.
 
 Not known yet:
 
@@ -594,7 +593,7 @@ Other:
     more emoji follow the half directly, they all change, and so does the
     character after them.
 
-Not in version 1.0.0:
+Not in version 1.1.0:
 
 - Accounts, balances and transfers between accounts.
 - Repeating entries and reminders.

@@ -30,8 +30,8 @@ the app puts that file aside and keeps it, in its own storage. It holds
 what the app held until then, also what was deleted but not yet cleared.
 It goes when you delete it in the app's Settings, under **Damaged
 file**, or clear the app's storage. Of the versions out now, only Water
-1.1.0, Reminders 1.1.0 and Tasks 1.1.0 do this: in Notes 1.0.0 and
-Budget 1.0.0, Android deletes a damaged file, and the app starts empty.
+1.1.0, Reminders 1.1.0, Tasks 1.1.0 and Budget 1.1.0 do this: in Notes
+1.0.0, Android deletes a damaged file, and the app starts empty.
 
 ### Catalog
 
@@ -318,7 +318,7 @@ title.
 Water, Reminders, Tasks, Notes, Budget and Meals sync through the Sync
 app, each only while you turn sync on in its Settings. Notes 1.0.0
 cannot sync yet: sync comes with its next version. Water 1.1.0,
-Reminders 1.1.0, Tasks 1.1.0 and Budget 1.0.0 can. Meals is not released
+Reminders 1.1.0, Tasks 1.1.0 and Budget 1.1.0 can. Meals is not released
 yet.
 
 1. Only the Sync app uses the network. The data apps hand it their data
