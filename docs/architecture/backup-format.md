@@ -605,7 +605,7 @@ is fixed, and a restore can always be done again:
 
 - A stop after step 1 and before the end of step 2 leaves records whose
   files are not there yet. Restoring the same backup again brings the
-  files: see "same" below.
+  files ([The restore rule](#the-restore-rule), point 5).
 
 ## The restore rule
 
@@ -642,15 +642,17 @@ three answers:
    ([Sending a file](sync-protocol.md#sending-a-file), point 7).
 3. Records that are stored and not in the backup are left as they are.
 4. Restoring the same backup twice changes nothing the second time.
-5. A file's stream is moved in when its record was "taken". It is also
-   moved in when the answer is "same" and the app has no stream for that
-   file. It is never moved in when the stored record is newer: that
-   record holds another file key, which cannot open the backup's stream.
-   - The exception is Drive and Photos. There a file's ID has one key and
-     one content for good, while its record can change, as when a file is
-     renamed. They move a stream in whichever record won, if the file is
-     not deleted and has no whole stream here
-     ([large-files.md](large-files.md#backup), points 4 and 5).
+5. A file's stream is moved in, whichever record won, when the file is
+   not deleted after the transaction and the app has no whole stream for
+   it. Whole means as long as the size in the stored record says, and so
+   must the stream be that moves in.
+   - This needs that an app never changes a file's content: new content
+     is a new file with a new ID. Then a file's ID has one key and one
+     content for good. Only its record is written again, as when **Undo**
+     brings the file back or a file in Drive is renamed, so the backup's
+     stream also fits a stored record that is newer.
+   - Drive and Photos also count a stream that they found damaged as not
+     whole ([large-files.md](large-files.md#backup), point 5).
 
 What this rule cannot do, said plainly:
 

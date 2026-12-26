@@ -180,7 +180,9 @@ ends, and its notification goes. If this phone does not allow Tasks'
 notifications, and a task has a reminder still to come, **Today** says
 so, with **Allow** or **Open settings** as in Water.
 
-After a restore in Notes, the files of the backup move in. A file of a
+After a restore in Notes, the files of the backup move in. A file that
+says "Not on this phone" comes back if the backup holds it, also if you
+removed it after the backup and tapped **Undo**. A file of a
 note that is deleted, and older than the deletion, is deleted for good,
 as at every start of Notes. A file with the deletion's time or a later
 one stays: it shows nowhere, but stays stored and goes into later

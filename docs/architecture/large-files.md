@@ -295,13 +295,13 @@ many minutes.
    memory cards and sticks take no file over 4 GB.
 4. **A restore moves a stream in for every file that is not deleted after
    the transaction and has no whole stream on the phone**, whichever
-   record won. Whole means as long as the size in the record says, and so
-   must the stream be that moves in. This is wider than
-   [the restore rule](backup-format.md#the-restore-rule), point 5, has it
-   for the other apps. It is right here because a file ID has one key and
-   one content for good (rule 2), and only its name, its place and the
-   trash change. Without it, a file that is missing here and was renamed
-   after the backup could never come back.
+   record won, as in every app with files
+   ([the restore rule](backup-format.md#the-restore-rule), point 5). Whole
+   means as long as the size in the record says, and so must the stream be
+   that moves in. It is right because a file ID has one key and one
+   content for good (rule 2), and only its name, its place and the trash
+   change. Without it, a file that is missing here and was renamed after
+   the backup could never come back.
 5. **A stream that the app found damaged while it read it is not whole**
    either, until the app's next start. The app remembers its file ID in
    memory only. A restore replaces such a stream, and a backup leaves it

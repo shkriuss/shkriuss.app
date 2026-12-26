@@ -1760,7 +1760,9 @@ cursor still moves past it.
    **Undo** brings back after this phone's deletion won over another
    one still waits for its stream, as no new deletion comes after it:
    the deletion may have deleted the stream from the server and from
-   every phone. It waits until the user removes the file again, or
+   every phone. It waits until the user removes the file again, until a
+   restore moves the stream in
+   ([backup-format.md](backup-format.md#the-restore-rule), point 5), or
    until a comparison of everything fetches the deletion again, and the
    version gives way to it. Decided by the owner. A backup made on this
    phone before the deletion came may hold the version that gave way.
