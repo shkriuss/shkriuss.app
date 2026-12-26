@@ -38,8 +38,8 @@ Released as `budget-v1.1.0`.
   the entry form and Settings try again every two seconds, and show what
   they hold as soon as Budget can read its database. What you typed in
   the form stays. If the message stays, close Budget and open it again.
-  Before, it stayed until Android stopped Budget, also when only one
-  read had failed.
+  Before, it stayed until Android stopped Budget, or in an open category
+  until another month was shown, also when only one read had failed.
 - While Month or Entries says "Could not open your budget.", **Previous
   month**, **Next month** and **This month** stay, and a press of one
   reads the database again at once. Before, they were gone.
