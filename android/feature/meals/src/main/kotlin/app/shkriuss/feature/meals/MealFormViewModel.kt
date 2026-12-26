@@ -688,21 +688,27 @@ class MealFormViewModel(
     }
 
     /**
-     * The camera returned, with a photo in the capture file or none. With
-     * none, when this run of Meals did not start it, or when the form that
-     * started it closed, the capture file goes and nothing is added.
+     * The camera returned. The capture file decides, not the answer
+     * [tookPhoto]: Android says "cancelled" for a camera app that crashed
+     * too, so what the file holds is added whatever the answer. An empty
+     * file goes, and only if the camera said that it took a photo, the
+     * snackbar says that it gave none. When this run of Meals did not
+     * start the camera, or when the form that started it closed, the
+     * capture file goes and nothing is added.
      */
     fun cameraReturned(tookPhoto: Boolean) {
         // The provider opens the capture file no more, also for a camera app that writes after it returned.
         camera.end()
         val wasOpen = flags.value.cameraOpen
         val opening = addingFor
-        if (!tookPhoto || !wasOpen || !isOpenFor(opening)) {
+        val photo = CapturedPhoto(repository.store.capture)
+        val wasLeft = !tookPhoto && photo.isEmpty()
+        if (wasLeft || !wasOpen || !isOpenFor(opening)) {
             dropCapture()
             return
         }
         flags.update { it.copy(cameraOpen = false) }
-        enqueue(listOf(CapturedPhoto(repository.store.capture)), opening)
+        enqueue(listOf(photo), opening)
     }
 
     /**
@@ -934,7 +940,6 @@ class MealFormViewModel(
         }
         when (val added = adds.make(waiting.source) { usedBytes() }) {
             is PhotoAdded.Kept -> keepOrDrop(added.photo, waiting)
-            PhotoAdded.NoPhoto -> Unit
             is PhotoAdded.Refused -> if (isFor(waiting)) {
                 if (added.problem == PhotoProblem.AllFull) dropBatch(waiting.batch)
                 snackbars.tell(MealsMessage.NotAdded(added.problem))

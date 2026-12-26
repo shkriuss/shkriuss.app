@@ -56,6 +56,7 @@ class MealsMessagesTest {
             PhotoProblem.CouldNotAdd to "Could not add the photo. The phone may be full.",
             PhotoProblem.CameraNotStarted to "Could not start the camera. The phone may be full.",
             PhotoProblem.NoCameraApp to "No camera app can take a photo. Choose a photo instead.",
+            PhotoProblem.CameraGaveNoPhoto to "The camera gave no photo. Take it again.",
             PhotoProblem.KeysNotUsable to "Meals cannot open its photos now. Open Recovery key in Settings.",
         )
 

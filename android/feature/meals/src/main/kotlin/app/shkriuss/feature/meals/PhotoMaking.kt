@@ -25,8 +25,7 @@ interface PhotoSource {
 
     /**
      * True if the source holds nothing, as a capture file that the camera
-     * left empty: then nothing is added, and no words show (spec, "Taking
-     * a photo", point 5).
+     * left empty: then nothing is added (spec, "Taking a photo", point 5).
      */
     fun isEmpty(): Boolean
 
@@ -61,7 +60,7 @@ sealed interface Made {
     /** The stored photo: a JPEG of [jpeg]'s bytes, at most 2,048 pixels on its longer side, with nothing of the original but its pixels. */
     class Photo(val jpeg: ByteArray) : Made
 
-    /** The source holds nothing: nothing is added, and no words show. */
+    /** "The camera gave no photo. Take it again.": the source holds nothing. */
     data object Nothing : Made
 
     /** "This photo is too large.": more than 200 million pixels, too large to hold, or a JPEG over 10,000,000 bytes. */

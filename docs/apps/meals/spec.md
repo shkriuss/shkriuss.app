@@ -206,10 +206,15 @@ the shown photos.
    camera permission without holding it, so Meals must never declare it.
 4. With no camera app: "No camera app can take a photo. Choose a photo
    instead."
-5. When the camera returns with a photo, Meals makes the stored photo
-   from the capture file, then cuts the file to zero and deletes it.
-   With no photo, or an empty file, the capture file goes, and nothing
-   is added. Until it is gone, no photo can be added.
+5. When the camera returns, the capture file decides, not the camera's
+   answer: Android also says "cancelled" when the camera app crashes.
+   If the file holds something, Meals makes the stored photo from it,
+   whatever the answer, then cuts the file to zero and deletes it. The
+   photo shows in the form, and **Remove** takes it out again. An empty
+   file goes, and nothing is added. If the camera said that it took a
+   photo, a snackbar says "The camera gave no photo. Take it again."
+   After "cancelled", nothing is said. Until the file is gone, no photo
+   can be added.
 6. The camera locks Meals as the file picker does
    ([security-screens.md](../../architecture/security-screens.md#pickers-and-the-share-sheet)).
    Its answer waits for the system prompt, and the capture file waits
@@ -717,6 +722,8 @@ Choices this page made without a decision by the owner on that point.
 10. The words of every screen. A fixed binary content, with the table
     names as type names. A `position` column that keeps the order of the
     photos of one Save.
+11. What the camera wrote is added also after "cancelled", with no
+    question. The photo is on the screen before Save stores it.
 
 ## Open
 
@@ -732,7 +739,8 @@ Choices this page made without a decision by the owner on that point.
    `ACTION_IMAGE_CAPTURE` only with a camera app that came with the
    system, so on GrapheneOS its own Camera. Another camera app would
    need Meals to name it. Some may ignore `EXTRA_OUTPUT` and give only a
-   small preview. Meals then adds nothing.
+   small preview. Meals then adds nothing, and says that the camera gave
+   no photo.
 5. **Speed of the rows.** Each row with a photo decrypts and decodes
    about 0.5 MB. History with thousands of photos is not measured. A
    stored thumbnail would change this page and the data.

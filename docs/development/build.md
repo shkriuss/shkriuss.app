@@ -1622,12 +1622,13 @@ second build must write the same mapping file, or the release stops. See
   show the meals again once a later read works, a very long text that
   goes only in part into the saved state, the 2 GB count of the form, a
   photo still being made for a form that closed, the form when its
-  ViewModel goes, the wait for the camera, the next photo that waits
-  until the file of a camera that gave none is gone, a copy saved by the
-  photo's ID after the photo view went, a copy that goes on after its
-  form closed, a closed form that leaves nothing in the
-  saved state, an open form that reads its photos again once a stream
-  moved in, a form whose Save was written just before a stop, which does
+  ViewModel goes, the wait for the camera, a photo that the camera wrote
+  before it answered "cancelled", an empty file from a camera that said
+  it took a photo, the next photo that waits until the file of a camera
+  that gave none is gone, a copy saved by the photo's ID after the photo
+  view went, a copy that goes on after its form closed, a closed form
+  that leaves nothing in the saved state, an open form that reads its
+  photos again once a stream moved in, a form whose Save was written just before a stop, which does
   not come back, a refused Save that asks before its new meal goes and
   leaves the next form alone, a photo for a form that came back, and a
   refused Save whose form comes back while **Add a meal** opens one,
@@ -1732,11 +1733,12 @@ second build must write the same mapping file, or the release stops. See
     that has not come yet, the date picker that takes the new day, also
     while it is open and after a stop, History with a day open in place
     and Back,
-    **Take a photo** through the camera provider, **Choose photos** for
-    the free places, a photo removed, a form that comes back after a
-    stop and says that its new photos were not kept, the photo view and
-    **Save a copy**, a photo whose damage only its read finds, which
-    then says so in the form and loses **Save a copy**, a photo that
+    **Take a photo** through the camera provider, also with a camera that
+    crashed after it wrote the photo and one that gave none, **Choose
+    photos** for the free places, a photo removed, a form that comes
+    back after a stop and says that its new photos were not kept, the
+    photo view and **Save a copy**, a photo whose damage only its read
+    finds, which then says so in the form and loses **Save a copy**, a photo that
     cannot be read for a moment and shows after **Try again**, a photo
     whose stream moves in while its form, its row or its day of History
     is on the screen, Settings, also while the key file cannot be read,

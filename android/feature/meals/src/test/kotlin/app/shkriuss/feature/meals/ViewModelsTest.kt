@@ -670,6 +670,77 @@ class ViewModelsTest {
         assertEquals(emptyList<FormPhoto>(), model.state.await { !it.adding }.photos)
         eventually { !repository.store.capture.exists() }
         stays { !model.state.value.making && model.state.value.photos.isEmpty() }
+        assertNull("The user went back: nothing is said", snackbars.current.value)
+    }
+
+    /** Android answers "cancelled" for a camera app that crashed, also when it had written the photo. */
+    @Test
+    fun aPhotoThatTheCameraWroteIsAddedAlsoWhenTheAnswerIsCancelled() {
+        val model = openNew()
+        assertTrue(model.takePhoto())
+        repository.store.capture.writeBytes(jpeg(800, 600))
+
+        model.cameraReturned(tookPhoto = false)
+
+        val photo = model.state.await { !it.making && it.photos.singleOrNull()?.state == PhotoState.READY }.photos.single()
+        assertTrue(photo.isNew)
+        assertNull(snackbars.current.value)
+        eventually { !repository.store.capture.exists() }
+        model.save()
+        model.state.await { it.form == null }
+        assertEquals(listOf(photo.id), runBlocking { repository.shownPhotosOf(shownMeals().single().id) }.map { it.id })
+    }
+
+    @Test
+    fun aPhotoThatACrashedCameraLeftUnfinishedIsNotAddedAndSaysSo() {
+        val model = openNew()
+        assertTrue(model.takePhoto())
+        repository.store.capture.writeBytes(jpeg(800, 600).let { it.copyOf(it.size / 2) })
+
+        model.cameraReturned(tookPhoto = false)
+
+        eventually { snackbars.current.value == MealsMessage.NotAdded(PhotoProblem.CannotDecode) }
+        eventually { !repository.store.capture.exists() }
+        assertEquals(emptyList<FormPhoto>(), model.state.await { it.canAddPhotos }.photos)
+    }
+
+    @Test
+    fun aCameraThatSaysItTookAPhotoButGaveAnEmptyFileSaysSoAndAddsNothing() {
+        val model = openNew()
+        assertTrue(model.takePhoto())
+
+        model.cameraReturned(tookPhoto = true)
+
+        eventually { snackbars.current.value == MealsMessage.NotAdded(PhotoProblem.CameraGaveNoPhoto) }
+        eventually { !repository.store.capture.exists() }
+        assertEquals(emptyList<FormPhoto>(), model.state.await { it.canAddPhotos }.photos)
+        // It can be taken again at once.
+        eventually { model.takePhoto() }
+    }
+
+    /** Only a form that started the camera takes what it wrote, whatever the camera answers. */
+    @Test
+    fun whatTheCameraWroteForAFormThatClosedGoesAndIsNotAddedToTheNextForm() {
+        for (tookPhoto in listOf(true, false)) {
+            val lasting = Gate()
+            val model = formOnMain(lasting)
+            model.openNew(null)
+            model.state.awaitOnMain { it.canAddPhotos }
+            assertTrue(model.takePhoto())
+            repository.store.capture.writeBytes(jpeg())
+            lasting.close()
+            model.cancel()
+            model.openNew(null)
+            model.state.awaitOnMain { it.form != null && it.opening == 2 }
+
+            model.cameraReturned(tookPhoto)
+
+            lasting.open()
+            model.state.awaitOnMain { it.canAddPhotos }
+            assertFalse(repository.store.capture.exists())
+            staysOnMain { model.state.value.photos.isEmpty() }
+            assertNull(snackbars.current.value)
+        }
     }
 
     @Test

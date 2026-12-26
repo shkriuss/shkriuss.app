@@ -212,6 +212,7 @@
     <string name="meals_could_not_add">Could not add the photo. The phone may be full.</string>
     <string name="meals_camera_not_started">Could not start the camera. The phone may be full.</string>
     <string name="meals_no_camera_app">No camera app can take a photo. Choose a photo instead.</string>
+    <string name="meals_camera_gave_no_photo">The camera gave no photo. Take it again.</string>
     <string name="meals_copy_saved">Copy saved</string>
     <string name="meals_copy_damaged">This photo is damaged. No copy was saved.</string>
     <string name="meals_copy_damaged_part">This photo is damaged. Part of it may be in the place you chose. Delete it there.</string>

@@ -41,6 +41,7 @@ private fun photoProblemText(problem: PhotoProblem, format: MealsFormat): String
     PhotoProblem.CouldNotAdd -> stringResource(R.string.meals_could_not_add)
     PhotoProblem.CameraNotStarted -> stringResource(R.string.meals_camera_not_started)
     PhotoProblem.NoCameraApp -> stringResource(R.string.meals_no_camera_app)
+    PhotoProblem.CameraGaveNoPhoto -> stringResource(R.string.meals_camera_gave_no_photo)
     PhotoProblem.KeysNotUsable -> stringResource(R.string.meals_keys_not_usable)
 }
 
