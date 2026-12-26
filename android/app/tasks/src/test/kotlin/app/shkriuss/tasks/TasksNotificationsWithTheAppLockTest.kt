@@ -17,6 +17,10 @@ import app.shkriuss.core.notify.R as NotifyR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.security.LOCK_SCREEN_TEST_TAG
 import app.shkriuss.core.testing.AppLockCheck
+import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForGone
+import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.words
 import app.shkriuss.feature.tasks.Due
 import app.shkriuss.feature.tasks.R
 import app.shkriuss.feature.tasks.TaskEdit

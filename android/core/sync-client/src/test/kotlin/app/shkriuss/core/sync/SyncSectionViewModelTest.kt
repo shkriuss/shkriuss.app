@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.lifecycle.viewModelScope
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import app.shkriuss.core.testing.FakeSyncApp
 import app.shkriuss.core.testing.TestClock
 import java.time.LocalDate
 import java.time.LocalDateTime

@@ -134,10 +134,15 @@ abstract class UnlockedAppForTests(appName: AppName) : HostAppForTests(appName, 
 /**
  * An app class with no recovery key yet, as right after the app was
  * installed, for the screens an app shows before the recovery key is first
- * needed (ADR 0035). A test gives it keys as the create flow does:
- * `crypto.setup.storeDerivedKeys(crypto.setup.createRecoveryKey())`.
+ * needed (ADR 0035). A test gives it keys with [giveTheAppARecoveryKey].
  */
 abstract class NewAppForTests(appName: AppName) : HostAppForTests(appName, AppLockAtStart.OFF, KeysAtStart.NONE)
+
+/** The app of the test gets its keys from a new recovery key, as the create flow of `core/security` stores them. */
+fun giveTheAppARecoveryKey() {
+    val crypto = (ApplicationProvider.getApplicationContext<Application>() as SecurityHost).crypto
+    crypto.setup.storeDerivedKeys(crypto.setup.createRecoveryKey())
+}
 
 /** An app class whose setup of the recovery key stopped half way, for the screens that say "Setup not finished". */
 abstract class StoppedSetupAppForTests(appName: AppName) : HostAppForTests(appName, AppLockAtStart.OFF, KeysAtStart.STOPPED_SETUP)

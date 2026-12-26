@@ -39,6 +39,16 @@ import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
+import app.shkriuss.core.testing.IS_EDITABLE
+import app.shkriuss.core.testing.hasError
+import app.shkriuss.core.testing.readsAs
+import app.shkriuss.core.testing.row
+import app.shkriuss.core.testing.rowMatcher
+import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForGone
+import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.words
 import app.shkriuss.feature.budget.CategoryLine
 import app.shkriuss.feature.budget.CurrencyCard
 import app.shkriuss.feature.budget.Kind

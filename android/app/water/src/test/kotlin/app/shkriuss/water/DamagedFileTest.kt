@@ -11,6 +11,9 @@ import app.shkriuss.core.testing.UnlockedAppForTests
 import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.loseEverything
 import app.shkriuss.core.testing.putDamagedAside
+import app.shkriuss.core.testing.waitForGone
+import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.words
 import app.shkriuss.core.testing.writeDamaged
 import app.shkriuss.feature.water.R
 import app.shkriuss.feature.water.WaterServices

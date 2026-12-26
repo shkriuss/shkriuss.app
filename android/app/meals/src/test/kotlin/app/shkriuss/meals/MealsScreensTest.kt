@@ -38,6 +38,17 @@ import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.pickedAnswer
+import app.shkriuss.core.testing.pickerDocuments
+import app.shkriuss.core.testing.readsAs
+import app.shkriuss.core.testing.rowMatcher
+import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.theOpenedScreenCloses
+import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForGone
+import app.shkriuss.core.testing.waitForOpened
+import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.words
 import app.shkriuss.feature.meals.MealChanges
 import app.shkriuss.feature.meals.MealKind
 import app.shkriuss.feature.meals.PhotoIntents
@@ -299,7 +310,7 @@ class MealsScreensTest {
         assertTrue(camera.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0)
         // The camera app writes the photo through the camera provider, while Meals waits for it.
         resolver().openOutputStream(capture, "w")!!.use { it.write(plate(Color.RED)) }
-        compose.theOpenedScreenCloses(scenario, ok = true)
+        compose.theOpenedScreenCloses(scenario, answer = null, ok = true)
 
         compose.waitFor(readsAs(words(R.string.meals_photo_of, "1", "1")))
         assertThrows("The camera returned: the provider opens the file no more", FileNotFoundException::class.java) {
@@ -365,7 +376,7 @@ class MealsScreensTest {
         assertEquals("meal-2026-12-16-1305-1.jpg", create.getStringExtra(Intent.EXTRA_TITLE))
         assertEquals("image/jpeg", create.type)
         val copy = document("copy.jpg")
-        compose.theOpenedScreenCloses(scenario, Intent().setData(copy))
+        compose.theOpenedScreenCloses(scenario, copy)
 
         compose.waitForText(words(R.string.meals_copy_saved))
         assertEquals(photo.size, TestDocuments.file("copy.jpg").length())

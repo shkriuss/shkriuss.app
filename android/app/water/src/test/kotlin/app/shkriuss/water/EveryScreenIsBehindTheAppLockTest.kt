@@ -14,7 +14,12 @@ import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.AppLockCheck
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.pickerDocuments
 import app.shkriuss.core.testing.putDamagedAside
+import app.shkriuss.core.testing.theOpenedScreenCloses
+import app.shkriuss.core.testing.waitForOpened
+import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.words
 import app.shkriuss.feature.water.R
 import app.shkriuss.feature.water.data.WaterDatabase
 import java.util.concurrent.CountDownLatch

@@ -12,6 +12,8 @@ import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.pickerDocumentsIn
+import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.PhotoEntity
 import java.io.File
@@ -380,27 +382,27 @@ class MealsBackupContentTest {
         val lunch = mealRecord(LUNCH)
         val photo = photoRecord(PHOTO, LUNCH, size = 2_400)
         val cases = mapOf(
-            "a meal ID that is there twice" to HandMadeContent(listOf(lunch, lunch)),
-            "a photo ID that is there twice" to HandMadeContent(listOf(lunch, photo, photo)),
-            "a photo whose meal is not in the backup" to HandMadeContent(listOf(photo)),
-            "a record ID that is not version 4" to HandMadeContent(listOf(mealRecord("7c9e6679-7425-10de-944b-e07fc1f90ae7"))),
+            "a meal ID that is there twice" to handMade(listOf(lunch, lunch)),
+            "a photo ID that is there twice" to handMade(listOf(lunch, photo, photo)),
+            "a photo whose meal is not in the backup" to handMade(listOf(photo)),
+            "a record ID that is not version 4" to handMade(listOf(mealRecord("7c9e6679-7425-10de-944b-e07fc1f90ae7"))),
             // A photo's ID names its stream on the phone: only the form of a version 4 UUID is taken.
-            "a photo ID that is not version 4" to HandMadeContent(listOf(lunch, photoRecord("0f1e2d3c-4b5a-1978-8695-a4b3c2d1e0ff", LUNCH, size = 2_400))),
-            "another record type" to HandMadeContent(listOf(lunch, BackupRecord("note", fieldsOf(PHOTO), ByteArray(4)))),
-            "a file entry with no photo record" to HandMadeContent(listOf(lunch), listOf(PHOTO to stream)),
-            "a file entry that is there twice" to HandMadeContent(listOf(lunch, photo), listOf(PHOTO to stream, PHOTO to stream)),
-            "a file entry of another length" to HandMadeContent(listOf(lunch, photo), listOf(PHOTO to stream + 0)),
+            "a photo ID that is not version 4" to handMade(listOf(lunch, photoRecord("0f1e2d3c-4b5a-1978-8695-a4b3c2d1e0ff", LUNCH, size = 2_400))),
+            "another record type" to handMade(listOf(lunch, BackupRecord("note", fieldsOf(PHOTO), ByteArray(4)))),
+            "a file entry with no photo record" to handMade(listOf(lunch), listOf(PHOTO to stream)),
+            "a file entry that is there twice" to handMade(listOf(lunch, photo), listOf(PHOTO to stream, PHOTO to stream)),
+            "a file entry of another length" to handMade(listOf(lunch, photo), listOf(PHOTO to stream + 0)),
             // With its meal, so that only the wiped photo can be what is refused.
-            "a file entry of a wiped photo" to HandMadeContent(
+            "a file entry of a wiped photo" to handMade(
                 listOf(lunch, BackupRecord("photo", fieldsOf(PHOTO, deletedAt = NOW), wipedPhotoContent(LUNCH))),
                 listOf(PHOTO to ByteArray(StreamLength.of(0).toInt())),
             ),
-            "another data version" to HandMadeContent(listOf(lunch), dataVersion = 2),
+            "another data version" to handMade(listOf(lunch), dataVersion = 2),
         )
         val before = phone.meals() to phone.photos()
 
         cases.forEach { (why, content) ->
-            val written = writeBackup(phone.keys, content, clock, document)
+            val written = writeBackup(phone.keys.crypto, MealsServices.APP_NAME, content, clock, document)
             val looked = runBlocking { phone.services.backups.look(document) {} }
             if (content.dataVersion == MealsBackupContent.DATA_VERSION) {
                 assertEquals("$why: the check refuses it, before the question", BackupStep.Unreadable, looked)
@@ -421,8 +423,9 @@ class MealsBackupContentTest {
         val ids = List(MealLimits.MOST_PHOTOS_PER_MEAL + 1) { "0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0%02x".format(it) }
         val stream = ByteArray(StreamLength.of(2_400).toInt())
         writeBackup(
-            phone.keys,
-            HandMadeContent(listOf(mealRecord(LUNCH)) + ids.map { photoRecord(it, LUNCH, size = 2_400) }, ids.map { it to stream }),
+            phone.keys.crypto,
+            MealsServices.APP_NAME,
+            handMade(listOf(mealRecord(LUNCH)) + ids.map { photoRecord(it, LUNCH, size = 2_400) }, ids.map { it to stream }),
             clock,
             document,
         )
@@ -461,8 +464,9 @@ class MealsBackupContentTest {
         val stream = ByteArray(StreamLength.of(2_400).toInt())
         val deletedAt = NOW + 2
         writeBackup(
-            phone.keys,
-            HandMadeContent(
+            phone.keys.crypto,
+            MealsServices.APP_NAME,
+            handMade(
                 listOf(
                     BackupRecord("meal", fieldsOf(LUNCH, later = 2, deletedAt = deletedAt), mealContent()),
                     photoRecord(PHOTO, LUNCH, size = 2_400),

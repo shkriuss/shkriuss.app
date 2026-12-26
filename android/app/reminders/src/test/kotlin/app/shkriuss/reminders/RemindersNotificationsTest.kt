@@ -16,6 +16,10 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.notify.R as NotifyR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
+import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.waitForGone
+import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.words
 import app.shkriuss.feature.reminders.R
 import app.shkriuss.feature.reminders.RemindersAlarms
 import app.shkriuss.feature.reminders.Repeat

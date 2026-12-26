@@ -22,8 +22,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
+import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.pickerDocuments
+import app.shkriuss.core.testing.row
+import app.shkriuss.core.testing.rowMatcher
+import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForGone
+import app.shkriuss.core.testing.waitForOpened
+import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.words
 import app.shkriuss.feature.notes.FileState
 import app.shkriuss.feature.notes.NoteRules
 import app.shkriuss.feature.notes.OpenNoteViewModel
@@ -41,6 +51,8 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.testing.pickedAnswer
+import app.shkriuss.core.testing.theOpenedScreenCloses
 
 /**
  * What Notes' screens do, and what TalkBack hears, on a phone and on a
@@ -497,7 +509,7 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
         assertTrue(picker.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false))
         assertTrue(picker.hasCategory(Intent.CATEGORY_OPENABLE))
 
-        compose.theOpenedScreenCloses(scenario, TestDocuments.uri("one.txt"), TestDocuments.uri("two.txt"))
+        compose.theOpenedScreenCloses(scenario, pickedAnswer(TestDocuments.uri("one.txt"), TestDocuments.uri("two.txt")))
 
         compose.waitUntil(WAIT) { storedFiles().size == 2 }
         scenario.onActivity { activity ->

@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.annotation.StringRes
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.DeviceJoinRequest
@@ -65,9 +64,6 @@ val THE_TIME: Long = tbilisi("2026-11-16T15:00")
 /** The app class of the test. */
 val testApp: TestSyncApp
     get() = ApplicationProvider.getApplicationContext<Application>() as TestSyncApp
-
-/** The words of string [id] of Sync's screens, with [args]. */
-fun words(@StringRes id: Int, vararg args: Any): String = ApplicationProvider.getApplicationContext<Application>().getString(id, *args)
 
 /** The phone's "Use 24-hour format", as in the spec's examples: "14:05". */
 fun use24HourClock() {

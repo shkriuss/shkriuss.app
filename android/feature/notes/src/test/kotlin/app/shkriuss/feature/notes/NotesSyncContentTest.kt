@@ -13,8 +13,10 @@ import app.shkriuss.core.sync.ExportResult
 import app.shkriuss.core.sync.ImportResult
 import app.shkriuss.core.sync.StreamFinish
 import app.shkriuss.core.sync.SyncId
+import app.shkriuss.core.testing.FakeSyncApp
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.core.testing.pickerDocumentsIn
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.FileTotals
 import app.shkriuss.feature.notes.data.NoteEntity
@@ -73,7 +75,7 @@ class NotesSyncContentTest {
     }
 
     /** One phone with Notes and sync, its keys from the test's one recovery key. */
-    private inner class Phone(val pokes: NoSyncApp = NoSyncApp()) {
+    private inner class Phone(val pokes: FakeSyncApp = FakeSyncApp()) {
         val notes = NotesPhone(temporary.newFolder(), syncApp = pokes).also { phones += it }
         val client get() = notes.services.syncClient
         val repository get() = notes.repository
@@ -521,7 +523,7 @@ class NotesSyncContentTest {
     @Test
     fun everyFileRecordWaitsWhileTheMoveOfTheFileKeysIsPendingAndTheEndOfTheMovePokes() = runBlocking<Unit> {
         // Files added before the recovery key are sealed by the random key of this phone.
-        val pokes = NoSyncApp()
+        val pokes = FakeSyncApp()
         val notes = NotesPhone(temporary.newFolder(), syncApp = pokes).also { phones += it }
         val id = notes.note("Trip")
         val file = notes.add(id, picked("ticket.jpg", 1_000)).single()

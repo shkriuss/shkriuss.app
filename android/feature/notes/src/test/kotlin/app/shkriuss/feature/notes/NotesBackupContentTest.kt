@@ -15,6 +15,8 @@ import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.pickerDocumentsIn
+import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.NoteEntity
 import java.io.File
@@ -361,18 +363,18 @@ class NotesBackupContentTest {
         val trip = noteRecord(TRIP)
         val ticket = fileRecord(TICKET, TRIP, size = 2_400)
         val cases = mapOf(
-            "a note ID that is there twice" to HandMadeContent(listOf(trip, trip)),
-            "a file ID that is there twice" to HandMadeContent(listOf(trip, ticket, ticket)),
-            "a file whose note is not in the backup" to HandMadeContent(listOf(ticket)),
-            "a record ID that is not version 4" to HandMadeContent(listOf(noteRecord("7c9e6679-7425-10de-944b-e07fc1f90ae7"))),
+            "a note ID that is there twice" to handMade(listOf(trip, trip)),
+            "a file ID that is there twice" to handMade(listOf(trip, ticket, ticket)),
+            "a file whose note is not in the backup" to handMade(listOf(ticket)),
+            "a record ID that is not version 4" to handMade(listOf(noteRecord("7c9e6679-7425-10de-944b-e07fc1f90ae7"))),
             // A file's ID names its stream on the phone: only the form of a version 4 UUID is taken.
-            "a file ID that is not version 4" to HandMadeContent(listOf(trip, fileRecord("0f1e2d3c-4b5a-1978-8695-a4b3c2d1e0ff", TRIP, size = 2_400))),
-            "another record type" to HandMadeContent(listOf(trip, BackupRecord("task", fieldsOf(TICKET), ByteArray(4)))),
-            "a file entry with no file record" to HandMadeContent(listOf(trip), listOf(TICKET to stream)),
-            "a file entry that is there twice" to HandMadeContent(listOf(trip, ticket), listOf(TICKET to stream, TICKET to stream)),
-            "a file entry of another length" to HandMadeContent(listOf(trip, ticket), listOf(TICKET to stream + 0)),
+            "a file ID that is not version 4" to handMade(listOf(trip, fileRecord("0f1e2d3c-4b5a-1978-8695-a4b3c2d1e0ff", TRIP, size = 2_400))),
+            "another record type" to handMade(listOf(trip, BackupRecord("task", fieldsOf(TICKET), ByteArray(4)))),
+            "a file entry with no file record" to handMade(listOf(trip), listOf(TICKET to stream)),
+            "a file entry that is there twice" to handMade(listOf(trip, ticket), listOf(TICKET to stream, TICKET to stream)),
+            "a file entry of another length" to handMade(listOf(trip, ticket), listOf(TICKET to stream + 0)),
             // With its note, so that only the wiped file can be what is refused.
-            "a file entry of a wiped file" to HandMadeContent(
+            "a file entry of a wiped file" to handMade(
                 listOf(trip, BackupRecord("attachment", fieldsOf(TICKET, deletedAt = THE_TIME), wipedFileContent(TRIP))),
                 listOf(TICKET to ByteArray(StreamLength.of(0).toInt())),
             ),
@@ -380,7 +382,7 @@ class NotesBackupContentTest {
         val before = phone.notes() to phone.files()
 
         cases.forEach { (why, content) ->
-            val written = writeBackup(phone.keys, content, clock, document)
+            val written = writeBackup(phone.keys.crypto, NotesServices.APP_NAME, content, clock, document)
             assertEquals("$why: the check refuses it, before the question", BackupStep.Unreadable, runBlocking { phone.services.backups.look(document) {} })
             assertEquals("$why: a restore refuses it too", BackupStep.Unreadable, restoreWithoutTheCheck(phone, written))
             assertEquals("$why: nothing changes", before, phone.notes() to phone.files())
@@ -396,8 +398,9 @@ class NotesBackupContentTest {
         val ids = List(NoteLimits.MOST_FILES_PER_NOTE + 1) { "0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0%02x".format(it) }
         val stream = ByteArray(StreamLength.of(2_400).toInt())
         writeBackup(
-            phone.keys,
-            HandMadeContent(listOf(noteRecord(TRIP)) + ids.map { fileRecord(it, TRIP, size = 2_400) }, ids.map { it to stream }),
+            phone.keys.crypto,
+            NotesServices.APP_NAME,
+            handMade(listOf(noteRecord(TRIP)) + ids.map { fileRecord(it, TRIP, size = 2_400) }, ids.map { it to stream }),
             clock,
             document,
         )
@@ -435,8 +438,9 @@ class NotesBackupContentTest {
         val stream = ByteArray(StreamLength.of(2_400).toInt())
         val deletedAt = THE_TIME + 2
         writeBackup(
-            phone.keys,
-            HandMadeContent(
+            phone.keys.crypto,
+            NotesServices.APP_NAME,
+            handMade(
                 listOf(
                     BackupRecord("note", fieldsOf(TRIP, later = 2, deletedAt = deletedAt), noteContent()),
                     fileRecord(TICKET, TRIP, size = 2_400),

@@ -1,14 +1,12 @@
 package app.shkriuss.notes
 
 import android.app.Application
-import android.content.Intent
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.security.AppGate
 import app.shkriuss.core.security.SecurityHost
-import app.shkriuss.core.sync.SyncApp
-import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.testing.AppLockOnForTests
+import app.shkriuss.core.testing.FakeSyncApp
 import app.shkriuss.core.testing.LockedAppForTests
 import app.shkriuss.core.testing.NewAppForTests
 import app.shkriuss.core.testing.StoppedSetupAppForTests
@@ -23,7 +21,6 @@ import app.shkriuss.feature.notes.data.SecureDelete
 import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneOffset
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -69,26 +66,6 @@ class TestNotes(
         zone = { ZoneOffset.UTC },
         syncApp = syncApp,
     )
-}
-
-/** A Sync app that a test controls: whether it passes the check, what it answers to `state`, and the pokes it got. */
-class FakeSyncApp(
-    @Volatile var passes: Boolean = false,
-    @Volatile var answer: SyncAppAnswer = SyncAppAnswer.NotInstalled,
-) : SyncApp {
-    /** How many pokes it got. */
-    val pokes = AtomicInteger()
-
-    override fun passes(): Boolean = passes
-
-    override fun state(): SyncAppAnswer = answer
-
-    override fun poke(): Boolean {
-        pokes.incrementAndGet()
-        return passes
-    }
-
-    override fun openIntent(): Intent? = if (passes) Intent("open.sync") else null
 }
 
 /**

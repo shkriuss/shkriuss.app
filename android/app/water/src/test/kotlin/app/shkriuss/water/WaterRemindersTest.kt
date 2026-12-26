@@ -3,6 +3,7 @@ package app.shkriuss.water
 import android.content.ComponentName
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.testing.pickerDocuments
 import app.shkriuss.feature.water.Drink
 import app.shkriuss.feature.water.WaterReminders
 import app.shkriuss.feature.water.WaterSettings

@@ -23,6 +23,16 @@ import app.shkriuss.core.security.EnterRecoveryKeyActivity
 import app.shkriuss.core.security.SecurityActivity
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.giveTheAppARecoveryKey
+import app.shkriuss.core.testing.openedForResult
+import app.shkriuss.core.testing.pickerDocuments
+import app.shkriuss.core.testing.rowMatcher
+import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.theOpenedScreenCloses
+import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForOpened
+import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.words
 import app.shkriuss.feature.notes.R
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.runBlocking

@@ -1,46 +1,34 @@
 package app.shkriuss.notes
 
-import android.app.Activity
 import android.app.Application
-import android.content.ClipData
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.net.Uri
 import android.provider.Settings
-import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
-import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
-import app.shkriuss.core.backup.BackupChecker
 import app.shkriuss.core.backup.BackupContent
-import app.shkriuss.core.backup.BackupRecord
-import app.shkriuss.core.backup.BackupSink
-import app.shkriuss.core.backup.Backups
-import app.shkriuss.core.backup.CheckedBackup
-import app.shkriuss.core.backup.ExportResult
 import app.shkriuss.core.crypto.AppName
-import app.shkriuss.core.crypto.RecoveryWords
-import app.shkriuss.core.crypto.RecoveryWordsResult
 import app.shkriuss.core.crypto.ShkCrypto
-import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
-import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.security.SecurityHost
+import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.keysOfOtherWords
+import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.words
+import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.notes.BackupStep
 import app.shkriuss.feature.notes.Note
 import app.shkriuss.feature.notes.NotesServices
@@ -52,19 +40,12 @@ import app.shkriuss.feature.notes.data.NoteEntity
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.robolectric.Robolectric
-import org.robolectric.Shadows.shadowOf
 
 /** The app class of the test. */
 val testApp: NotesTestApp
     get() = ApplicationProvider.getApplicationContext<Application>() as NotesTestApp
-
-/** The words of string [id] of the app, with [args]. */
-fun words(@StringRes id: Int, vararg args: Any): String =
-    ApplicationProvider.getApplicationContext<Application>().getString(id, *args)
 
 /** Writes what a test starts with, before the screen starts, as the user would have. */
 fun <T> seed(write: suspend NotesRepository.() -> T): T = runBlocking { testApp.test.services.repository.write() }
@@ -165,62 +146,6 @@ fun ComposeTestRule.addFiles(noteId: String, vararg picks: PickedFile) {
     waitForIdle()
 }
 
-/** Waits up to five seconds, for the database and the files, until something matches [matcher]. */
-fun ComposeTestRule.waitFor(matcher: SemanticsMatcher, useUnmergedTree: Boolean = false) {
-    waitUntil(WAIT_MILLIS) { onAllNodes(matcher, useUnmergedTree).fetchSemanticsNodes().isNotEmpty() }
-}
-
-/** Waits until nothing matches [matcher] any more. */
-fun ComposeTestRule.waitForGone(matcher: SemanticsMatcher) {
-    waitUntil(WAIT_MILLIS) { onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
-}
-
-/** Waits until something shows [text]. */
-fun ComposeTestRule.waitForText(text: String, substring: Boolean = false) = waitFor(hasText(text, substring = substring))
-
-/** A field whose error, which TalkBack announces, is [text]. */
-fun hasError(text: String): SemanticsMatcher = SemanticsMatcher.expectValue(SemanticsProperties.Error, text)
-
-/** What can be typed in: a text field or a text editor. */
-val IS_EDITABLE: SemanticsMatcher = SemanticsMatcher.keyIsDefined(SemanticsProperties.EditableText)
-
-/**
- * Taps the one thing that can be tapped and shows [text], or is labelled
- * [text] for TalkBack, as an icon button is, as TalkBack does: also below
- * the edge of the window, and without a ripple. It waits for it first.
- */
-fun ComposeTestRule.tap(text: String, substring: Boolean = false) =
-    tap(hasText(text, substring = substring) or hasContentDescription(text, substring = substring))
-
-/** Taps the one thing that can be tapped with the words of string [id]. */
-fun ComposeTestRule.tap(@StringRes id: Int) = tap(words(id))
-
-/** Taps the one thing that can be tapped and matches [matcher], once it shows. */
-fun ComposeTestRule.tap(matcher: SemanticsMatcher) {
-    val target = matcher and hasClickAction() and !IS_EDITABLE
-    waitFor(target)
-    onNode(target).tapAsTalkBack()
-    waitForIdle()
-}
-
-/** A tap as TalkBack makes it. */
-fun SemanticsNodeInteraction.tapAsTalkBack(): SemanticsNodeInteraction = performSemanticsAction(SemanticsActions.OnClick)
-
-/**
- * The row of the note or file whose spoken words start with [start], as
- * TalkBack finds it: one item that can be tapped. It waits for it first.
- */
-fun ComposeTestRule.row(start: String): SemanticsNodeInteraction {
-    waitFor(rowMatcher(start))
-    return onNode(rowMatcher(start))
-}
-
-/** What [row] finds. */
-fun rowMatcher(start: String): SemanticsMatcher =
-    SemanticsMatcher("TalkBack reads \"$start…\"") { node ->
-        node.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }.any { it.startsWith(start) }
-    } and hasClickAction()
-
 /** Runs the TalkBack action [label] of the one item that [matcher] finds. */
 fun ComposeTestRule.runAction(matcher: SemanticsMatcher, label: String) {
     waitFor(matcher)
@@ -233,55 +158,6 @@ fun ComposeTestRule.runAction(matcher: SemanticsMatcher, label: String) {
 /** The text editor whose text is [text], or whose hint is [text] while it is empty. */
 fun ComposeTestRule.editor(text: String): SemanticsNodeInteraction =
     onNode(IS_EDITABLE and (hasText(text) or SemanticsMatcher.expectValue(SemanticsProperties.EditableText, androidx.compose.ui.text.AnnotatedString(text))))
-
-/**
- * Sets up the documents of the test's file picker, as files in a new
- * folder of the test app (`TestDocuments` of core/testing). Robolectric
- * shows no picker: a test hands the screen documents with
- * [theOpenedScreenCloses].
- */
-fun pickerDocuments() {
-    val app = ApplicationProvider.getApplicationContext<Application>()
-    TestDocuments.folder = File(app.cacheDir, "picker-documents").apply {
-        deleteRecursively()
-        mkdirs()
-    }
-    TestDocuments.onOpen = {}
-    Robolectric.setupContentProvider(TestDocuments::class.java, TestDocuments.AUTHORITY)
-}
-
-/** The screen of Android that Notes opened for a result and that still waits, or null. */
-fun ActivityScenario<NotesActivity>.openedForResult(): Intent? {
-    var opened: Intent? = null
-    onActivity { opened = shadowOf(it).peekNextStartedActivityForResult()?.intent }
-    return opened
-}
-
-/** Waits until Notes has opened a screen for a result that [matches], and gives its intent. */
-fun ComposeTestRule.waitForOpened(scenario: ActivityScenario<NotesActivity>, matches: (Intent) -> Boolean): Intent {
-    waitUntil(WAIT_MILLIS) { scenario.openedForResult()?.let(matches) == true }
-    return checkNotNull(scenario.openedForResult())
-}
-
-/**
- * The file picker Notes opened closes. With [picked], the user picked
- * those documents, one in the data and more in the clip, as Android gives
- * them. With none, the user left it.
- */
-fun ComposeTestRule.theOpenedScreenCloses(scenario: ActivityScenario<NotesActivity>, vararg picked: Uri) {
-    scenario.onActivity { activity ->
-        val opened = shadowOf(activity).nextStartedActivityForResult
-        val data = when (picked.size) {
-            0 -> null
-            1 -> Intent().setData(picked.single())
-            else -> Intent().apply {
-                clipData = ClipData.newRawUri(null, picked.first()).also { clip -> picked.drop(1).forEach { clip.addItem(ClipData.Item(it)) } }
-            }
-        }
-        shadowOf(activity).receiveResult(opened.intent, if (data != null) Activity.RESULT_OK else Activity.RESULT_CANCELED, data)
-    }
-    waitForIdle()
-}
 
 /**
  * Waits until Settings shows all of its sections. Backup and Security come
@@ -325,12 +201,6 @@ private fun isTheFilesLine(): SemanticsMatcher {
 /** The backup file of the tests, as Notes suggests its name on the day of [THE_TIME]. */
 const val BACKUP_NAME = "notes-2026-11-24.shkbackup"
 
-/** The app of the test gets its keys from a new recovery key, as the create flow of core/security stores them. */
-fun giveTheAppARecoveryKey() {
-    val crypto = (ApplicationProvider.getApplicationContext<Application>() as SecurityHost).crypto
-    crypto.setup.storeDerivedKeys(crypto.setup.createRecoveryKey())
-}
-
 /** Writes a backup of what the test's app holds now into the document [name], past the screens, and checks it. */
 fun writeABackup(name: String = BACKUP_NAME): Uri {
     val document = TestDocuments.uri(name)
@@ -351,45 +221,10 @@ fun writeABackupOf(
     appName: AppName = NotesServices.APP_NAME,
     name: String = BACKUP_NAME,
 ): Uri {
-    val app = ApplicationProvider.getApplicationContext<Application>()
     val document = TestDocuments.uri(name)
-    val staging = File(app.cacheDir, "staging-of-another-writer").apply { mkdirs() }
-    val written = runBlocking {
-        Backups(app.contentResolver, crypto.backups, appName, content, staging, testApp.test.clock, Dispatchers.Unconfined).export(document)
-    }
-    check(written is ExportResult.Written) { "The backup of the test was not written: $written" }
+    writeBackup(crypto, appName, content, testApp.test.clock, document)
     return document
 }
-
-/** What a backup of another writer holds: [records], with the data version [dataVersion]. It is only written, never restored. */
-class OtherContent(override val dataVersion: Int, private val records: List<BackupRecord> = emptyList()) : BackupContent {
-    override suspend fun list(into: BackupSink) = records.forEach { into.record(it) }
-
-    override fun checker(dataVersion: Int): BackupChecker = error("Only written, never checked")
-
-    override suspend fun restore(from: CheckedBackup) = error("Only written, never restored")
-}
-
-/** One record of the type [type], which Notes does not know, not deleted. */
-fun otherRecord(type: String): BackupRecord =
-    BackupRecord(type, RecordFields("00000000-0000-4000-8000-000000abc001", 1_000, 2_000, null), ByteArray(4))
-
-/**
- * The keys of a second app named [appName], with its keyset files in a
- * folder of its own, from recovery words that are not those of the test's
- * app. The words are fixed, so the short name of their key is the same in
- * every run, and a screenshot that shows it stays the same.
- */
-fun keysOfOtherWords(appName: AppName): ShkCrypto {
-    val app = ApplicationProvider.getApplicationContext<Application>()
-    val folder = File(app.cacheDir, "keys-of-other-words-$appName").apply { deleteRecursively() }
-    val other = SoftwareKeysApp(folder, appName)
-    other.crypto.setup.storeDerivedKeys((RecoveryWords.parse(OTHER_WORDS) as RecoveryWordsResult.Accepted).recoveryKey)
-    return other.crypto
-}
-
-/** 24 recovery words: the BIP-39 words of 32 zero bytes. */
-private val OTHER_WORDS = (List(23) { "abandon" } + "art").joinToString(" ")
 
 /**
  * Changes the last byte of the wrapped key of the file [id], past the

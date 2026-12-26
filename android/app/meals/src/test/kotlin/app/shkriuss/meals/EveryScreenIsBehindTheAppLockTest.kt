@@ -20,7 +20,16 @@ import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.testing.AppLockCheck
 import app.shkriuss.core.testing.TestDocuments
 import app.shkriuss.core.testing.findDamaged
+import app.shkriuss.core.testing.pickerDocuments
 import app.shkriuss.core.testing.putDamagedAside
+import app.shkriuss.core.testing.readsAs
+import app.shkriuss.core.testing.rowMatcher
+import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.theOpenedScreenCloses
+import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitForOpened
+import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.words
 import app.shkriuss.feature.meals.R
 import app.shkriuss.feature.meals.data.MealsDatabase
 import java.util.concurrent.CountDownLatch
@@ -150,7 +159,7 @@ class EveryScreenIsBehindTheAppLockTest {
             compose.tap(R.string.meals_save_copy)
             val scenario = checkNotNull(shown) { "The screen is not started" }
             compose.waitForOpened(scenario) { it.action == Intent.ACTION_CREATE_DOCUMENT }
-            compose.theOpenedScreenCloses(scenario, Intent().setData(document("copy.jpg")))
+            compose.theOpenedScreenCloses(scenario, document("copy.jpg"))
             compose.waitForText(words(R.string.meals_saving_copy))
         }
     }
@@ -248,7 +257,7 @@ class EveryScreenIsBehindTheAppLockTest {
         compose.tap(row)
         val scenario = checkNotNull(shown) { "The screen is not started" }
         compose.waitForOpened(scenario) { it.action == action }
-        compose.theOpenedScreenCloses(scenario, picked(document))
+        compose.theOpenedScreenCloses(scenario, document)
     }
 
     /** Opens the form of the meal Khachapuri, then its first photo. */
