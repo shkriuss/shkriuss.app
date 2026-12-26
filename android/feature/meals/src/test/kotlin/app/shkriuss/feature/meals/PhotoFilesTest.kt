@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeout
@@ -208,19 +209,22 @@ class PhotoFilesTest {
     @Test
     fun aPhotoWhoseGateClosesBeforeItsKeyIsMadeWaitsForTheGateAndIsThenMade() = runBlocking {
         val made = AtomicInteger()
+        val looks = AtomicInteger()
+        val seen = canStart.onStart { looks.incrementAndGet() }
         // The gate closes while the image is read: after the photo began, before its key.
-        val closing = PhotoAdds(repository, crypto.files, canStart, fileKeys, Dispatchers.IO) { source ->
+        val closing = PhotoAdds(repository, crypto.files, seen, fileKeys, Dispatchers.IO) { source ->
             if (made.incrementAndGet() == 1) canStart.value = false
             PhotoMaker.make(source)
         }
 
         val making = scope.async { closing.make(TestSource()) { 0 } }
-        Thread.sleep(100)
-        assertFalse("It waits", making.isCompleted)
+        // The second look at the gate, just before the key, finds it closed. At the third the photo waits until it opens.
+        eventually { looks.get() >= 3 }
+        stays(millis = 100) { !making.isCompleted && made.get() == 1 }
         assertEquals(emptyList<File>(), phone.store.list())
         canStart.value = true
 
-        val photo = (making.await() as PhotoAdded.Kept).photo
+        val photo = (making.awaitEnd() as PhotoAdded.Kept).photo
         assertEquals("Made again once the gate opened", 2, made.get())
         assertTrue(phone.store.isWhole(photo.id, photo.size))
         assertEquals("Only the photo that was kept holds an `id`", 1, phone.store.list()?.size)
@@ -253,7 +257,7 @@ class PhotoFilesTest {
         keys.keystoreFails = false
         gate.value = true
 
-        assertTrue(making.await() is PhotoAdded.Kept)
+        assertTrue(making.awaitEnd() is PhotoAdded.Kept)
     }
 
     @Test
@@ -426,9 +430,9 @@ class PhotoFilesTest {
 
         stays { !state.isCompleted && opened.get() == 0 }
         canStart.value = true
-        assertEquals(PhotoState.READY, state.await())
-        assertNotNull(image.await())
-        assertEquals(CopyResult.SAVED, copy.await())
+        assertEquals(PhotoState.READY, state.awaitEnd())
+        assertNotNull(image.awaitEnd())
+        assertEquals(CopyResult.SAVED, copy.awaitEnd())
     }
 
     @Test
@@ -443,7 +447,7 @@ class PhotoFilesTest {
 
         stays { !state.isCompleted }
         canStart.value = true
-        assertEquals(PhotoState.READY, state.await())
+        assertEquals(PhotoState.READY, state.awaitEnd())
     }
 
     @Test
@@ -493,7 +497,7 @@ class PhotoFilesTest {
         goOn.countDown()
 
         assertEquals(CopyResult.BUSY, second)
-        assertEquals(CopyResult.SAVED, first.await())
+        assertEquals(CopyResult.SAVED, first.awaitEnd())
     }
 
     @Test
