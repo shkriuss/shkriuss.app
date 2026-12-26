@@ -31,6 +31,8 @@ Folders:
   Georgian holidays, with its specification.
 - [drive/](drive/README.md): Drive, encrypted files in folders, with its
   specification.
+- [photos/](photos/README.md): Photos, encrypted photos and videos by day
+  and in albums, with its specification.
 
 What else belongs here:
 

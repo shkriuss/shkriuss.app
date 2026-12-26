@@ -1,6 +1,8 @@
 # 0056 Large files and their thumbnails
 
-- Status: Accepted
+- Status: Accepted. One exception to point 6 in
+  [0057](0057-what-photos-keeps-of-a-photo.md): a photo that the camera
+  app writes for Photos, until it is added.
 - Date: 2026-12-26
 - Source: the storage design
   ([large-files.md](../architecture/large-files.md)) and the
