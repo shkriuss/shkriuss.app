@@ -318,6 +318,26 @@ class MealsScreensTest {
         }
     }
 
+    /** Android answers for a camera app that crashed as for one that was left: "cancelled". */
+    @Test
+    fun aCameraThatCrashedAfterItWroteThePhotoLosesNothingAndOneThatGaveNoPhotoSaysSo() {
+        start()
+        compose.tap(R.string.meals_add_meal)
+        compose.tap(R.string.meals_take_photo)
+        compose.waitForOpened(scenario) { it.action == MediaStore.ACTION_IMAGE_CAPTURE }
+        val capture = PhotoIntents.captureUri(ApplicationProvider.getApplicationContext())
+        resolver().openOutputStream(capture, "w")!!.use { it.write(plate(Color.RED)) }
+        compose.theOpenedScreenCloses(scenario, answer = null, ok = false)
+
+        compose.waitFor(readsAs(words(R.string.meals_photo_of, "1", "1")))
+        compose.tap(R.string.meals_take_photo)
+        compose.waitForOpened(scenario) { it.action == MediaStore.ACTION_IMAGE_CAPTURE }
+        compose.theOpenedScreenCloses(scenario, answer = null, ok = true)
+
+        compose.waitForText(words(R.string.meals_camera_gave_no_photo))
+        compose.onNode(readsAs(words(R.string.meals_photo_of, "1", "1"))).assertExists()
+    }
+
     /** Android stops Meals in the background while the form is open, and brings it back later with its saved state alone. */
     @Test
     fun aFormThatComesBackAfterAStopSaysThatItsNewPhotosWereNotKept() {

@@ -33,7 +33,9 @@ Not released yet.
   or gone, and says what is left: your photos, the file with your
   latest changes, or nothing.
 - **Take a photo** starts the camera app, which writes the photo into
-  one private file through Meals' own camera provider. **Choose
+  one private file through Meals' own camera provider. A photo that it
+  wrote is added also when the camera app crashes before it comes back,
+  and Meals says so if the camera gave an empty file. **Choose
   photos** opens Android's photo picker. While a photo is being made,
   its square shows a progress circle.
 - A tap on a photo opens it over the whole window: zoom from 1× to 5×,

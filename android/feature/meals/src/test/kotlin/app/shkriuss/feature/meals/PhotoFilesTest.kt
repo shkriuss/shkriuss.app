@@ -35,7 +35,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -153,8 +152,9 @@ class PhotoFilesTest {
 
     @Test
     fun anEmptyCaptureAddsNothingAndLeavesNothing() {
-        assertSame(PhotoAdded.NoPhoto, make(TestSource(ByteArray(0), fromCamera = true)))
+        val refused = make(TestSource(ByteArray(0), fromCamera = true)) as PhotoAdded.Refused
 
+        assertEquals(PhotoProblem.CameraGaveNoPhoto, refused.problem)
         assertEquals(emptyList<File>(), phone.store.list())
         assertFalse(repository.hasNewPhotos())
     }

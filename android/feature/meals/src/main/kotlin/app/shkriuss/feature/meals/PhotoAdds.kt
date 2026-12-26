@@ -39,6 +39,9 @@ sealed interface PhotoProblem {
     /** "No camera app can take a photo. Choose a photo instead." */
     data object NoCameraApp : PhotoProblem
 
+    /** "The camera gave no photo. Take it again.": the camera said that it took a photo, but its file is empty. */
+    data object CameraGaveNoPhoto : PhotoProblem
+
     /** "Meals cannot open its photos now. Open Recovery key in Settings.": no new file key can be sealed now. */
     data object KeysNotUsable : PhotoProblem
 }
@@ -47,9 +50,6 @@ sealed interface PhotoProblem {
 sealed interface PhotoAdded {
     /** It is a new photo of the form: its stream is stored, and Save writes its record. */
     class Kept(val photo: NewPhoto) : PhotoAdded
-
-    /** There was no photo: the camera gave an empty file. Nothing was added. */
-    data object NoPhoto : PhotoAdded
 
     /** It is not added, for [problem]. Nothing of it is kept. */
     class Refused(val problem: PhotoProblem) : PhotoAdded
@@ -99,7 +99,7 @@ class PhotoAdds(
         if (usedBytes() >= MealLimits.MOST_ALL_PHOTO_BYTES) return PhotoAdded.Refused(PhotoProblem.AllFull)
         val jpeg = when (val made = maker(source)) {
             is Made.Photo -> made.jpeg
-            Made.Nothing -> return PhotoAdded.NoPhoto
+            Made.Nothing -> return PhotoAdded.Refused(PhotoProblem.CameraGaveNoPhoto)
             Made.TooLarge -> return PhotoAdded.Refused(PhotoProblem.TooLarge)
             Made.CannotDecode -> return PhotoAdded.Refused(PhotoProblem.CannotDecode)
             Made.ReadFailed -> return PhotoAdded.Refused(PhotoProblem.CouldNotRead)

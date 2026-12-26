@@ -98,6 +98,11 @@ In the form, tap **Take a photo** or **Choose photos**.
   app may write to, while Meals waits for it. Meals itself has no
   camera permission. With no camera app, Meals says "No camera app can
   take a photo. Choose a photo instead."
+- If the camera app crashes after it handed over the photo, Meals still
+  adds it. For the same reason, a photo can show in the form although
+  you left the camera without it: take it out with **Remove**. If the
+  camera app hands over an empty file, Meals says "The camera gave no
+  photo. Take it again."
 - **Choose photos** opens Android's photo picker, for as many photos as
   the meal has room for.
 - A meal holds at most 4 photos, and Meals at most 2 GB of photos. A
