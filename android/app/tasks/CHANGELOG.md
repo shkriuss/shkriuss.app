@@ -7,6 +7,10 @@ specification is
 
 ## Unreleased
 
+## 1.1.0 (2026-12-26)
+
+Released as `tasks-v1.1.0`.
+
 - If the file with your tasks is damaged, Tasks no longer deletes it.
   It says so in place of its screens, with two buttons. **Try again**
   checks the file once more. **Start empty** puts it aside and starts
