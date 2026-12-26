@@ -21,14 +21,14 @@ Sync needs Android 15 or newer.
 ## Before you start
 
 Sync can join a server only through an app that can allow a join. Of
-the versions out now, only Water 1.1.0 and Budget 1.0.0 can. Reminders
-1.0.1, Tasks 1.0.0 and Notes 1.0.0 cannot: their next versions can
+the versions out now, only Water 1.1.0, Reminders 1.1.0 and Budget 1.0.0
+can. Tasks 1.0.0 and Notes 1.0.0 cannot: their next versions can
 ([Known problems](#known-problems), point 11).
 
 1. Deploy your own sync server, as the
    [self-hosting guide](../self-hosting/guide.md) says.
 2. Set up your recovery key in an app of shkriuss.app that can allow
-   the join, such as Water or Budget
+   the join, such as Water, Reminders or Budget
    ([Your recovery key](recovery-key.md)). Use the same 24 words in
    every app that syncs.
 
@@ -391,16 +391,17 @@ Limits:
     and cancel the join, the server may keep this phone in its list.
     Remove it on another device. For your first device, save a new
     setup code in the Cloudflare dashboard before you join again.
-11. Reminders 1.0.1, Tasks 1.0.0 and Notes 1.0.0 cannot sync, and cannot
-    allow a phone to join a server: their next versions can. Of the
-    apps out now, only Water and Budget can. Step 5 of
-    [Join a server](#join-a-server) says "Reminders did not answer.
-    Update Reminders, or open it once, then try again." for each of
-    those three on the phone. **Try again**, opening the app, and
-    setting up the recovery key again do not help. Water 1.0.2 and older
-    cannot either: update Water. If neither Water 1.1.0 nor Budget on
-    the phone has a recovery key, step 5 also says "Install an app of
-    shkriuss.app and set up its recovery key first."
+11. Tasks 1.0.0 and Notes 1.0.0 cannot sync, and cannot allow a phone to
+    join a server: their next versions can. Of the apps out now, only
+    Water, Reminders and Budget can. Step 5 of
+    [Join a server](#join-a-server) says "Tasks did not answer. Update
+    Tasks, or open it once, then try again." for each of those two on
+    the phone. **Try again**, opening the app, and setting up the
+    recovery key again do not help. Water 1.0.2, Reminders 1.0.1 and
+    their older versions cannot either: update them. If none of Water
+    1.1.0, Reminders 1.1.0 and Budget on the phone has a recovery key,
+    step 5 also says "Install an app of shkriuss.app and set up its
+    recovery key first."
 
 Not in this version:
 
