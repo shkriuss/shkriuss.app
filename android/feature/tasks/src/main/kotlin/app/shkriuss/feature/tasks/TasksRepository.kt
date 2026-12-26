@@ -5,6 +5,7 @@ import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.isDeleted
@@ -778,9 +779,9 @@ class TasksRepository(
         val list = lists.find(listId)
         return when {
             // Not an ID at all, and no list has it: the limits of the table refuse it, and nothing is written.
-            list == null && !TaskRules.isId(listId) -> listId
+            list == null && !RecordIds.allows(listId) -> listId
             list == null || list.record.isDeleted -> INBOX
-            !TaskRules.isId(listId) -> throw SQLException("The list is not copied under a version 4 ID yet")
+            !RecordIds.allows(listId) -> throw SQLException("The list is not copied under a version 4 ID yet")
             else -> listId
         }
     }

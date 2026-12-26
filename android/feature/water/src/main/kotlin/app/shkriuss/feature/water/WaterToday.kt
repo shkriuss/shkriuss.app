@@ -1,15 +1,10 @@
 package app.shkriuss.feature.water
 
+import app.shkriuss.core.data.ScreenClock
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 
 /**
  * Today's date for the screens of Water: one source that every ViewModel
@@ -28,29 +23,18 @@ import kotlinx.coroutines.launch
  * that many milliseconds. Tests pass their own.
  */
 class WaterToday(
-    private val time: WaterTime,
+    time: WaterTime,
     scope: CoroutineScope,
-    private val wait: suspend (millis: Long) -> Unit = { delay(it) },
+    wait: suspend (millis: Long) -> Unit = { delay(it) },
 ) {
-    private val today = MutableStateFlow(time.today())
+    private val clock = ScreenClock(scope, time::today, { minOf(time.millisToNextDay(), MOST_WAIT_MILLIS) }, wait)
 
     /** Today, on the phone's clock, as the screens show it. */
-    val date: StateFlow<LocalDate> = today.asStateFlow()
-
-    init {
-        scope.launch {
-            today.subscriptionCount.map { it > 0 }.distinctUntilChanged().collectLatest { observed ->
-                while (observed) {
-                    check()
-                    wait(minOf(time.millisToNextDay(), MOST_WAIT_MILLIS))
-                }
-            }
-        }
-    }
+    val date: StateFlow<LocalDate> = clock.reading
 
     /** Reads the phone's clock now. The screen calls it each time it comes to the front. */
     fun check() {
-        today.value = time.today()
+        clock.check()
     }
 
     private companion object {

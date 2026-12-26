@@ -51,8 +51,8 @@ abstract class RemindersDatabase : RoomDatabase() {
         /** The file name, in the app's database folder. */
         const val FILE_NAME: String = "reminders.db"
 
-        /** The file `reminders.db`. No damage deletes it (docs/architecture/data.md, "A damaged file"). */
-        fun file(context: Context): DatabaseFile = DatabaseFile(context, FILE_NAME)
+        /** The file `reminders.db`. Reminders stores no files beside it. No damage deletes it (docs/architecture/data.md, "A damaged file"). */
+        fun file(context: Context): DatabaseFile = DatabaseFile(context, FILE_NAME, folders = emptyList())
 
         /** Opens [file], `reminders.db`, with every migration. Room stops if a step is missing; nothing is ever deleted. */
         fun open(file: DatabaseFile): RemindersDatabase =

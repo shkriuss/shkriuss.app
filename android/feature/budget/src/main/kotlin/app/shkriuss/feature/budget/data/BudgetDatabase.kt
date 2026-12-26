@@ -71,8 +71,8 @@ abstract class BudgetDatabase : RoomDatabase() {
         /** The file name, in the app's database folder. */
         const val FILE_NAME: String = "budget.db"
 
-        /** The file `budget.db`. No damage deletes it (docs/architecture/data.md, "A damaged file"). */
-        fun file(context: Context): DatabaseFile = DatabaseFile(context, FILE_NAME)
+        /** The file `budget.db`. Budget stores no files beside it. No damage deletes it (docs/architecture/data.md, "A damaged file"). */
+        fun file(context: Context): DatabaseFile = DatabaseFile(context, FILE_NAME, folders = emptyList())
 
         /** Opens [file], `budget.db`, with every migration and `secure_delete` on. Room stops if a step is missing; nothing is ever deleted. */
         fun open(file: DatabaseFile): BudgetDatabase =

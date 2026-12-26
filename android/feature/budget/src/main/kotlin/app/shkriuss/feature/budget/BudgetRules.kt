@@ -1,5 +1,6 @@
 package app.shkriuss.feature.budget
 
+import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.feature.budget.data.CategoryEntity
 import app.shkriuss.feature.budget.data.EntryEntity
@@ -101,7 +102,7 @@ object BudgetRules {
      * with its currency, or neither ("no limit").
      */
     fun isStored(row: MonthLimitEntity): Boolean =
-        isId(row.categoryId) &&
+        RecordIds.allows(row.categoryId) &&
             row.fromMonth in Months.RANGE &&
             if (row.amountMinor == null) row.currency.isEmpty() else row.amountMinor in BudgetLimits.AMOUNTS && Currencies.isCode(row.currency)
 
@@ -129,11 +130,8 @@ object BudgetRules {
      */
     fun mayBeTaken(row: SettingsEntity): Boolean = isStored(row) && !row.record.isDeleted
 
-    /** True if [categoryId] is [NO_CATEGORY], or 36 characters, lower case, a version 4 UUID. */
-    fun isCategoryId(categoryId: String): Boolean = categoryId == NO_CATEGORY || isId(categoryId)
-
-    /** True if [id] is 36 characters, lower case, a version 4 UUID, as the `id` of every record is (docs/architecture/data.md). */
-    fun isId(id: String): Boolean = UUID_V4.matches(id)
+    /** True if [categoryId] is [NO_CATEGORY] or can be the ID of a category ([RecordIds]). */
+    fun isCategoryId(categoryId: String): Boolean = categoryId == NO_CATEGORY || RecordIds.allows(categoryId)
 
     /** [row] in its wiped form: `name` `""`, `kind` 0 (spec, "The wiped form"). The record fields stay. */
     fun wiped(row: CategoryEntity): CategoryEntity = row.copy(name = "", kind = 0)
@@ -165,7 +163,4 @@ object BudgetRules {
     fun limitThatCounts(limits: List<MonthLimit>, month: Int): MonthLimit? =
         limits.filter { it.fromMonth <= month }
             .maxWithOrNull(compareBy<MonthLimit>({ it.fromMonth }, { it.updatedAt }, { it.id }))
-
-    /** A version 4 UUID in its 36-character lower-case form, as `IdSource.RandomUuid` makes them. */
-    private val UUID_V4 = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
 }

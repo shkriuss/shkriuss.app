@@ -1,5 +1,6 @@
 package app.shkriuss.feature.meals
 
+import app.shkriuss.core.data.RecordIds
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.PhotoEntity
 import java.time.LocalDate
@@ -228,7 +229,7 @@ object MealRules {
      * here.
      */
     fun isStored(row: PhotoEntity): Boolean {
-        if (!isId(row.mealId)) return false
+        if (!RecordIds.allows(row.mealId)) return false
         val withinLimits = row.position in MealLimits.POSITIONS &&
             row.size in 1..MealLimits.MOST_PHOTO_BYTES &&
             isWrappedKey(row.wrappedKey)
@@ -246,9 +247,6 @@ object MealRules {
         key.size in MealLimits.WRAPPED_KEY_LENGTH &&
             MealLimits.WRAPPED_KEY_START.indices.all { key[it] == MealLimits.WRAPPED_KEY_START[it] }
 
-    /** True if [id] is 36 characters, lower case, a version 4 UUID, as `IdSource.RandomUuid` makes them. */
-    fun isId(id: String): Boolean = UUID_V4.matches(id)
-
     /** The meal [row] in its wiped form: breakfast on day 0 at 00:00, with no name, no note and no photo changes counted. */
     fun wiped(row: MealEntity): MealEntity = row.copy(kind = 0, name = "", day = 0, minuteOfDay = 0, note = "", photoChanges = 0)
 
@@ -263,27 +261,4 @@ object MealRules {
 
     /** The next value of `photoChanges`: one more, and 0 after 2,147,483,647, so that each change still writes the meal. */
     fun nextPhotoChanges(current: Int): Int = if (current == Int.MAX_VALUE) 0 else current + 1
-
-    private val UUID_V4 = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
-}
-
-/**
- * The length of the stream of a photo of P bytes (crypto-design.md, kind
- * 2): 5 + 40 + P, plus 16 for each segment. There is one segment if P is
- * at most 1,048,520; each further 1,048,560 bytes, or part of them, add
- * one (docs/apps/meals/spec.md, table `photo`, point 2). A stream of
- * another length is cut or damaged.
- */
-object StreamLength {
-    /** The plaintext of the first segment. */
-    private const val FIRST: Long = 1_048_520L
-
-    /** The plaintext of every later segment. */
-    private const val LATER: Long = 1_048_560L
-
-    /** The length of the stream of a photo of [size] bytes. */
-    fun of(size: Long): Long {
-        val segments = if (size <= FIRST) 1L else 1L + (size - FIRST + LATER - 1) / LATER
-        return 45L + size + 16L * segments
-    }
 }

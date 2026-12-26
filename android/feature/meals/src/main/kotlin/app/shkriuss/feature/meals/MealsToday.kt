@@ -1,19 +1,15 @@
 package app.shkriuss.feature.meals
 
 import app.shkriuss.core.data.Clock
+import app.shkriuss.core.data.ScreenClock
+import app.shkriuss.core.data.millisToNextMinute
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 
 /** A day and a time of a meal: the day, and the minutes after midnight. */
 data class DayTime(
@@ -87,38 +83,16 @@ data class MealsClock(
  * time zone and the pause, which tests pass.
  */
 class MealsToday(
-    private val clock: Clock,
+    clock: Clock,
     scope: CoroutineScope,
-    private val zone: () -> ZoneId = ZoneId::systemDefault,
-    private val wait: suspend (millis: Long) -> Unit = { delay(it) },
+    zone: () -> ZoneId = ZoneId::systemDefault,
+    wait: suspend (millis: Long) -> Unit = { delay(it) },
 ) {
-    private val current = MutableStateFlow(read())
+    private val screens = ScreenClock(scope, { MealsClock(clock.nowMillis(), zone()) }, clock::millisToNextMinute, wait)
 
     /** What the clock showed when it was read last. */
-    val reading: StateFlow<MealsClock> = current.asStateFlow()
-
-    init {
-        scope.launch {
-            current.subscriptionCount.map { it > 0 }.distinctUntilChanged().collectLatest { observed ->
-                while (observed) {
-                    check()
-                    wait(millisToNextMinute())
-                }
-            }
-        }
-    }
+    val reading: StateFlow<MealsClock> = screens.reading
 
     /** Reads the clock now. The screens call it each time Meals comes to the front, and the rules call it before an action. */
-    fun check(): MealsClock = read().also { current.value = it }
-
-    private fun read(): MealsClock = MealsClock(clock.nowMillis(), zone())
-
-    /** How long until the next whole minute, at least one second. */
-    private fun millisToNextMinute(): Long =
-        (MILLIS_PER_MINUTE - Math.floorMod(clock.nowMillis(), MILLIS_PER_MINUTE)).coerceAtLeast(MIN_WAIT_MILLIS)
-
-    private companion object {
-        const val MILLIS_PER_MINUTE = 60_000L
-        const val MIN_WAIT_MILLIS = 1_000L
-    }
+    fun check(): MealsClock = screens.check()
 }

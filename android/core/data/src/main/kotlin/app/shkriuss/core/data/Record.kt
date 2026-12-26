@@ -25,6 +25,20 @@ val RecordFields.isDeleted: Boolean
     get() = deletedAt != null
 
 /**
+ * The form of a record's `id`: 36 characters, lower case, a version 4
+ * UUID, as [IdSource.RandomUuid] makes them (docs/architecture/data.md,
+ * "Record fields"). No write of [RecordWriter] checks it. So an app checks
+ * the ID of each record that comes from a backup or from sync, and each ID
+ * by which one of its records names another.
+ */
+object RecordIds {
+    private val FORM = Regex("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+
+    /** True if [id] has the form of a record's ID. */
+    fun allows(id: String): Boolean = FORM.matches(id)
+}
+
+/**
  * The limits of the three times of a record: `createdAt`, `updatedAt` and
  * `deletedAt` are from 0 to [LAST_MILLIS] (docs/architecture/data.md,
  * "The record fields"). The limit keeps a time from a backup away from

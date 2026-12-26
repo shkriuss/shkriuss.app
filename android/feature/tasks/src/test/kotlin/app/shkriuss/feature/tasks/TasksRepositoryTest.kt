@@ -5,6 +5,7 @@ import android.database.SQLException
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.systemSqliteDatabaseBuilder
 import app.shkriuss.core.testing.TestIdSource
@@ -501,7 +502,7 @@ class TasksRepositoryTest {
     fun aClearedTickTwiceKeepsTheMarkOfThePressThatCounted() {
         // A database in a file, so that a read can run while a write is open, as in the app.
         context.deleteDatabase(FILE_DATABASE)
-        val fileDatabase = systemSqliteDatabaseBuilder<TasksDatabase>(DatabaseFile(context, FILE_DATABASE)).build()
+        val fileDatabase = systemSqliteDatabaseBuilder<TasksDatabase>(DatabaseFile(context, FILE_DATABASE, folders = emptyList())).build()
         val inWrite = CompletableDeferred<Unit>()
         val mayCommit = CompletableDeferred<Unit>()
         // The first reopen's write waits, inside its transaction, until the test lets it commit.
@@ -846,13 +847,13 @@ class TasksRepositoryTest {
 
         val home = lists().single()
         assertEquals("Home", home.name)
-        assertTrue("a version 4 ID", TaskRules.isId(home.id))
+        assertTrue("a version 4 ID", RecordIds.allows(home.id))
         assertNotNull("the old list is marked deleted", listRow(VERSION_1_ID).record.deletedAt)
         val (pills, bank) = liveRows().filter { it.record.id != dishes.id }
         assertEquals("all but the record fields", oldPills.copy(record = pills.record, changeNumber = pills.changeNumber), pills)
         assertEquals("all but the record fields", oldBank.copy(record = bank.record, changeNumber = bank.changeNumber), bank)
         listOf(home.id, pills.record.id, bank.record.id).forEach { id ->
-            assertTrue("a version 4 ID", TaskRules.isId(id))
+            assertTrue("a version 4 ID", RecordIds.allows(id))
             assertFalse("a new one", id in listOf(VERSION_1_ID, UPPER_CASE_ID, OTHER_VARIANT_ID))
         }
         assertEquals("a new ID and updatedAt, and the old task's createdAt", RecordFields(pills.record.id, 1_000, clock.nowMillis, null), pills.record)
@@ -1009,7 +1010,7 @@ class TasksRepositoryTest {
         assertThrows(IllegalStateException::class.java) { runBlocking { stopped.copyRecordsWithOtherIds() } }
 
         val copy = liveRows().single()
-        assertTrue("the copy was stored before that write", TaskRules.isId(copy.record.id))
+        assertTrue("the copy was stored before that write", RecordIds.allows(copy.record.id))
         assertNotNull("with the old task marked deleted", row(UPPER_CASE_ID).record.deletedAt)
         val bookAfter = bookOfTheNextStart()
         assertEquals("the copy has the old task's mark", mapOf(copy.record.id to TaskEntry.countingFrom(number, monday(8))), bookAfter.entries.value)
@@ -1124,7 +1125,7 @@ class TasksRepositoryTest {
         // A deleted one is not looked at.
         takenByVersion1(TaskListEntity(RecordFields("old", 1_000, 2_000, 2_000), 0, "Old"))
         takenByVersion1(oldTask("old").let { it.copy(record = it.record.copy(deletedAt = 2_000)) })
-        val others = ids.filterNot(TaskRules::isId)
+        val others = ids.filterNot(RecordIds::allows)
         assertEquals("the first four are version 4 UUIDs", ids.drop(4), others)
 
         assertEquals(others, database.lists().liveWithOtherIds().map { it.record.id })

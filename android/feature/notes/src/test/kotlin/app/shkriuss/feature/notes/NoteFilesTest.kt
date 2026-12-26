@@ -2,6 +2,7 @@ package app.shkriuss.feature.notes
 
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.security.deleteUnneededFileKeys
 import app.shkriuss.core.testing.putDamagedAside

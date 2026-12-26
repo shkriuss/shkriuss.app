@@ -4,6 +4,7 @@ import android.database.SQLException
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
+import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordTimes
 import app.shkriuss.core.data.RecordWriter
