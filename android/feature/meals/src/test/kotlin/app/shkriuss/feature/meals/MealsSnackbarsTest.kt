@@ -166,6 +166,23 @@ class MealsSnackbarsTest {
         stays { nameOf(soup) == "Soup" && nameOf(tea) == "Tea" }
     }
 
+    /** What `UndoTurns` promises to the sweep and to the move of the file keys. */
+    @Test
+    fun whileATurnRunsNoUndoIsMadeAndNoPressedOneIsWritten() {
+        val soup = phone.meal("Soup")
+        val salad = phone.meal("Salad")
+        val message = deleteWithUndo(soup)
+        val release = CompletableDeferred<Unit>()
+        scope.launch { snackbars.inTurn { release.await() } }
+
+        snackbars.undo(message)
+        scope.launch { snackbars.offer(snackbars.leaveCount()) { repository.deleteMeal(salad)?.let(MealsMessage::MealDeleted) } }
+
+        stays { !isShown(soup) && isShown(salad) }
+        release.complete(Unit)
+        eventually { isShown(soup) && !isShown(salad) }
+    }
+
     @Test
     fun aSweepWhileAPressedUndoWaitsForItsTurnLeavesItsRecords() {
         val soup = phone.meal("Soup")

@@ -1255,6 +1255,27 @@ class ViewModelsTest {
         assertEquals("Bread", stored(shopping)?.body)
     }
 
+    /** What `UndoTurns` promises to the sweep and to the move of the file keys. */
+    @Test
+    fun whileATurnRunsNoUndoIsMadeAndNoPressedOneIsWritten() {
+        val trip = phone.note("Trip", "Secret")
+        val shopping = phone.note("Shopping", "Bread")
+        val message = NotesMessage.NoteDeleted(checkNotNull(runBlocking { repository.deleteNote(trip) }))
+        snackbars.show(message)
+        val isShown = { id: String -> runBlocking { repository.findNote(id) } != null }
+        val started = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        scope.launch { snackbars.inTurn { started.complete(Unit); release.await() } }
+        runBlocking { started.await() }
+
+        snackbars.undo(message)
+        scope.launch { snackbars.offer(snackbars.leaveCount()) { repository.deleteNote(shopping)?.let(NotesMessage::NoteDeleted) } }
+
+        stays { !isShown(trip) && isShown(shopping) }
+        release.complete(Unit)
+        eventually { isShown(trip) && !isShown(shopping) }
+    }
+
     @Test
     fun aSweepWhileAPressedUndoWaitsForItsTurnLeavesItsRecords() {
         val id = phone.note("Trip", "Secret")

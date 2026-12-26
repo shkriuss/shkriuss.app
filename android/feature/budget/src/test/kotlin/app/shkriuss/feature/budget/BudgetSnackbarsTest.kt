@@ -150,6 +150,24 @@ class BudgetSnackbarsTest {
         stays { noteOf(bread) == "Bread" && noteOf(milk) == "Milk" }
     }
 
+    /** What `UndoTurns` promises to the sweep, also to the one before a backup. */
+    @Test
+    fun whileATurnRunsNoUndoIsMadeAndNoPressedOneIsWritten() {
+        val bread = addEntry("Bread")
+        val milk = addEntry("Milk")
+        val message = deleteWithUndo(bread)
+        val isShown = { entry: Entry -> runBlocking { repository.findEntry(entry.id) } != null }
+        val release = CompletableDeferred<Unit>()
+        scope.launch { snackbars.inTurn { release.await() } }
+
+        snackbars.undo(message)
+        scope.launch { snackbars.offer(snackbars.leaveCount()) { repository.deleteEntry(milk.id)?.let(BudgetMessage::EntryDeleted) } }
+
+        stays { !isShown(bread) && isShown(milk) }
+        release.complete(Unit)
+        eventually { isShown(bread) && !isShown(milk) }
+    }
+
     @Test
     fun aSweepWhileAPressedUndoWaitsForItsTurnLeavesItsRecords() {
         val bread = addEntry("Bread")
