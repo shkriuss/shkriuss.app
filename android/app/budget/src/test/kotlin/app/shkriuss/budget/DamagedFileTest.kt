@@ -9,6 +9,10 @@ import app.shkriuss.core.testing.writeDamaged
 import app.shkriuss.feature.budget.BudgetServices
 import app.shkriuss.feature.budget.R
 import app.shkriuss.feature.budget.data.BudgetDatabase
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,29 +65,59 @@ class DamagedFileTest {
     fun settingsDeletesTheDamagedFileThatWasPutAside() = check.settingsDeletesTheFileThatWasPutAside()
 }
 
-/** Budget's app class on a phone whose `budget.db` is damaged: it opens the file as `BudgetApp` does. */
-class DamagedBudgetApp : UnlockedAppForTests(BudgetServices.APP_NAME), BudgetTestApp {
+/**
+ * Budget's app class after a fault of the phone's storage, which
+ * [makeFault] makes. Then it opens `budget.db` as `BudgetApp` does, and
+ * runs the work of a start to its end, as `BudgetApp` begins it: the
+ * sweep, which writes to the database and cuts the write-ahead file.
+ */
+abstract class FaultyBudgetApp : UnlockedAppForTests(BudgetServices.APP_NAME), BudgetTestApp {
+    private val work = DatabaseGate()
+
     override val test: TestBudget by lazy {
+        makeFault()
         val file = BudgetDatabase.file(this)
-        writeDamaged(file)
-        TestBudget(this, database = BudgetDatabase.open(file), databaseFile = file)
+        TestBudget(this, database = BudgetDatabase.open(file), databaseFile = file, work = work)
+    }
+
+    /** Leaves the storage as the fault does. */
+    protected abstract fun makeFault()
+
+    override fun onCreate() {
+        super.onCreate()
+        val jobs = test.services.scope.coroutineContext.job
+        val before = jobs.children.toSet()
+        // Held until the jobs of the start are known: a job that they start, such as a later try of a checkpoint, is not waited for.
+        work.close()
+        test.services.start()
+        val ofTheStart = jobs.children.toSet() - before
+        check(ofTheStart.isNotEmpty()) { "The start has no work" }
+        work.open()
+        runBlocking { withTimeout(START_MILLIS) { ofTheStart.joinAll() } }
+    }
+
+    private companion object {
+        const val START_MILLIS = 20_000L
     }
 }
 
-/** Budget's app class on a phone that lost `budget.db`, but not its write-ahead file: it opens the file as `BudgetApp` does. */
-class BudgetAppWithOnlyChanges : UnlockedAppForTests(BudgetServices.APP_NAME), BudgetTestApp {
-    override val test: TestBudget by lazy {
+/** Budget's app class on a phone whose `budget.db` is damaged. */
+class DamagedBudgetApp : FaultyBudgetApp() {
+    override fun makeFault() {
+        writeDamaged(BudgetDatabase.file(this))
+    }
+}
+
+/** Budget's app class on a phone that lost `budget.db`, but not its write-ahead file. */
+class BudgetAppWithOnlyChanges : FaultyBudgetApp() {
+    override fun makeFault() {
         loseAllButChanges(this, BudgetDatabase.FILE_NAME)
-        val file = BudgetDatabase.file(this)
-        TestBudget(this, database = BudgetDatabase.open(file), databaseFile = file)
     }
 }
 
-/** Budget's app class on a phone that lost `budget.db` and all else of it, after an earlier start: it opens the file as `BudgetApp` does. */
-class BudgetAppWithNothingLeft : UnlockedAppForTests(BudgetServices.APP_NAME), BudgetTestApp {
-    override val test: TestBudget by lazy {
+/** Budget's app class on a phone that lost `budget.db` and all else of it, after an earlier start. */
+class BudgetAppWithNothingLeft : FaultyBudgetApp() {
+    override fun makeFault() {
         loseEverything(this, BudgetDatabase.FILE_NAME)
-        val file = BudgetDatabase.file(this)
-        TestBudget(this, database = BudgetDatabase.open(file), databaseFile = file)
     }
 }

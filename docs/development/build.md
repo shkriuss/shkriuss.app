@@ -1447,7 +1447,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 15 test classes with 262 tests: the schema,
+- `feature/budget` has 15 test classes with 264 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1542,7 +1542,7 @@ second build must write the same mapping file, or the release stops. See
     of Delete category, the limit dialog, the dialogs of backup and
     restore and the progress dialog, held open by the test, and the
     Licences list and a notice.
-  - `DamagedFileTest`, as in Water.
+  - `DamagedFileTest`, as in Water, after the work of a start has ended.
   - `BudgetBackupScreensTest`, a copy of Tasks' `TasksBackupScreensTest`:
     the rows of Backup and Security and what each opens, the first-need
     dialog, a backup and a restore on the screen, which pokes the Sync

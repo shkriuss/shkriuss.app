@@ -510,7 +510,7 @@ section 7). Whoever controls that server or that account, Cloudflare
 included, is this attacker
 ([ADR 0009](../adr/0009-sync-protocol-and-server.md)). The server is
 built, in `backend/`. Water 1.1.0, Reminders 1.1.0, Tasks 1.1.0, Notes
-1.1.0 and Budget 1.0.0 sync through the Sync app 1.0.0. Meals syncs from
+1.1.0 and Budget 1.0.0 sync through the Sync app 1.1.0. Meals syncs from
 its first release.
 
 What stops it:
@@ -1183,7 +1183,7 @@ How this fits with an unlocked phone in an attacker's hands:
 ## What the sync server and the network can still learn
 
 Water 1.1.0, Reminders 1.1.0, Tasks 1.1.0, Notes 1.1.0 and Budget 1.0.0
-sync through the Sync app 1.0.0. Meals syncs from its first release.
+sync through the Sync app 1.1.0. Meals syncs from its first release.
 This section says what follows from the design
 ([sync-protocol.md](../architecture/sync-protocol.md#what-the-server-can-still-learn)
 has the whole table).
@@ -1374,7 +1374,7 @@ Status: **Met for what is built.**
   signing keys of sync are in `core/crypto`
   ([crypto-design.md](crypto-design.md#sync-keys)): the device key, in
   the Keystore, signs each request of the Sync app, and the account key
-  signs a join inside a data app. The Sync app 1.0.0, Water 1.1.0,
+  signs a join inside a data app. The Sync app 1.1.0, Water 1.1.0,
   Reminders 1.1.0, Tasks 1.1.0, Notes 1.1.0 and Budget 1.0.0 use them.
 - MASWE-0012, random numbers: met. Every key, nonce and salt comes from
   Tink or the Keystore.
@@ -1420,7 +1420,7 @@ Status: **Met for what is built.**
   by a key that cannot leave the device, and a device joins only with a
   statement signed by a key from the recovery key, and a one-time code
   ([sync-protocol.md](../architecture/sync-protocol.md#keys-and-identity)).
-  The Sync app 1.0.0 sends the requests, and Water 1.1.0, Reminders
+  The Sync app 1.1.0 sends the requests, and Water 1.1.0, Reminders
   1.1.0, Tasks 1.1.0, Notes 1.1.0 and Budget 1.0.0 sign a join.
 - MASWE-0018, components: met for what is built. Nothing is exported
   except the launcher screen, the two parts of the handover and, in
@@ -1482,7 +1482,7 @@ Status: **Partly met.**
   timer keeps it until it comes back or locks.
 - MASWE-0025, non-repudiation: **Open**. Water 1.1.0, Reminders 1.1.0,
   Tasks 1.1.0, Notes 1.1.0 and Budget 1.0.0 send their records through
-  the Sync app 1.0.0 to the user's own server, and every request is
+  the Sync app 1.1.0 to the user's own server, and every request is
   signed by the device's key. Whether non-repudiation applies to that is
   not decided
   ([Found while writing this page](#found-while-writing-this-page),

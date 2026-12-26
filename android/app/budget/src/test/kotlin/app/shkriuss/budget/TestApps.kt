@@ -19,6 +19,8 @@ import app.shkriuss.feature.budget.BudgetServices
 import app.shkriuss.feature.budget.data.BudgetDatabase
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.Dispatchers
 
 /** The name of the app in keys, as `BudgetApp` has it. */
 private val BUDGET: AppName = BudgetServices.APP_NAME
@@ -44,10 +46,12 @@ class TestBudget(
     val syncApp: FakeSyncApp = FakeSyncApp(),
     /** The file of [database], when the test keeps one, and of the question about a damaged file. */
     databaseFile: DatabaseFile = BudgetDatabase.file(app),
+    /** Where the services do their work: as in the app, unless the test holds it with a [DatabaseGate]. */
+    work: CoroutineContext = Dispatchers.IO,
 ) {
     /** What the app class hands to the screens. */
     val services: BudgetServices =
-        BudgetServices(app, databaseFile, database, clock, ids, (app as SecurityHost).crypto, zone = { ZoneOffset.UTC }, syncApp = syncApp)
+        BudgetServices(app, databaseFile, database, clock, ids, (app as SecurityHost).crypto, work, zone = { ZoneOffset.UTC }, syncApp = syncApp)
 }
 
 /** The app class of every test of the screens. */

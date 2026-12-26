@@ -353,7 +353,7 @@ To delete it:
 
 ## Known problems
 
-Version 1.0.0 has these known problems and limits.
+Version 1.1.0 has these known problems and limits.
 
 Not known yet:
 

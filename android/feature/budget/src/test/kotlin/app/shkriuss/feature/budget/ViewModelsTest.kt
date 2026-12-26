@@ -652,6 +652,23 @@ class ViewModelsTest {
     }
 
     @Test
+    fun eachSaveRefusedForTheAmountAsksTheScreenToShowIt() {
+        val form = form()
+        form.openNew(NewEntryStart(Kind.SPENDING, NO_CATEGORY, null, "GEL"))
+        form.save()
+        assertEquals(1, form.state.await { it.form?.amountProblem != null }.form!!.amountRefusals)
+        form.save()
+        // Also with the same words.
+        form.state.await { it.form?.amountRefusals == 2 }
+
+        // Another field is wrong, not the amount.
+        form.onAmountChange("12.5")
+        form.onNoteChange("n".repeat(101))
+        form.save()
+        assertEquals(2, form.state.await { it.form?.noteProblem != null }.form!!.amountRefusals)
+    }
+
+    @Test
     fun anEditOpensWithTheAmountAsTypedAndWritesOnlyWhatChanged() {
         val food = addCategory("Food")
         val entry = addEntry(gel(124_050), food.id, note = "Bread")

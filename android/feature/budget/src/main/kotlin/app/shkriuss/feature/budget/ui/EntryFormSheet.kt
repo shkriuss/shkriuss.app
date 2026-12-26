@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -86,9 +88,10 @@ internal fun EntryFormSheet(models: BudgetModels) {
 /**
  * The fields of the form, from top to bottom: the kind, the amount, the
  * currency, the category, the date, the note, and the buttons. A wrong
- * field shows its words under it, and TalkBack announces them. A new
- * entry starts with the keyboard on the amount. The keyboard is asked not
- * to learn the amount or the note.
+ * field shows its words under it, and TalkBack announces them. A Save
+ * refused for the amount scrolls to it. A new entry starts with the
+ * keyboard on the amount. The keyboard is asked not to learn the amount or
+ * the note.
  *
  * The category dialog and the date picker show over the form while it is
  * open. Once it is [closing], as when its entry is deleted elsewhere, they
@@ -101,6 +104,9 @@ private fun FormFields(form: EntryForm, screen: EntryFormScreen, models: BudgetM
     var open by rememberSaveable { mutableStateOf<FormPart?>(null) }
     val amountField = remember { FocusRequester() }
     if (!form.isEdit) LaunchedEffect(Unit) { amountField.requestFocus() }
+    // On a phone held sideways the amount is out of sight at Save, and its words would be too.
+    val amountPlace = remember { BringIntoViewRequester() }
+    LaunchedEffect(form.amountRefusals) { if (form.amountProblem != null) amountPlace.bringIntoView() }
 
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(ShkSpacing.Small),
@@ -118,7 +124,7 @@ private fun FormFields(form: EntryForm, screen: EntryFormScreen, models: BudgetM
         suffix = form.currency,
         // TalkBack reads the currency's name, not its code (spec, "TalkBack", point 7).
         suffixDescription = format.currencyName(form.currency),
-        modifier = Modifier.focusRequester(amountField),
+        modifier = Modifier.focusRequester(amountField).bringIntoViewRequester(amountPlace),
         // An amount is the user's own: the keyboard is asked not to learn it (spec, "The entry form", point 2).
         keyboardLearns = false,
     )
