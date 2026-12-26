@@ -116,6 +116,8 @@ On your phone, Notes stores:
 - your files: each one's name, type and size, and a copy of it,
   encrypted with a key of its own;
 - the settings of its app lock;
+- whether sync is on, and where it stands: numbers and record IDs, no
+  title, text or name;
 - its keys, kept as Water's are.
 
 The titles, the texts and the names of files are what you write or
@@ -334,7 +336,8 @@ yet.
    - how many items you sync, how large each is, and how often each
      changes; so for a reminder or a task, how long its title is, for
      a list or a category, how long its name is, for a note, how long
-     its title and its text are, for an entry of Budget, how long its
+     its title and its text are, for a file in Notes, how long its name
+     and its type are together, for an entry of Budget, how long its
      note is, and for a meal, how long what you ate and its note are;
    - which items are files or photos, and how large each one is;
    - most of the time, that an item was deleted;

@@ -23,16 +23,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.Dp
 import app.shkriuss.core.design.ShkDivider
 import app.shkriuss.core.design.ShkEditorAction
 import app.shkriuss.core.design.ShkErrorState
@@ -172,7 +177,14 @@ private fun NoteScreen(
     }
 }
 
-/** The fields and the files of a note, and the formatting bar under them while the text has the focus. */
+/**
+ * The fields and the files of a note, and the formatting bar under them
+ * while the text has the focus. The fields scroll. The line of a failed
+ * save above them, and the words of a text that is too long under them, do
+ * not: at the ends of a long note they would be out of sight. Only where
+ * the pane is low, as on a phone held sideways with the keyboard open, do
+ * they scroll with the fields, so that the text keeps its room.
+ */
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.NoteFields(
     state: NoteState,
@@ -185,37 +197,48 @@ private fun androidx.compose.foundation.layout.ColumnScope.NoteFields(
     val text = remember { FocusRequester() }
     var textFocused by remember { mutableStateOf(false) }
     var keyboardOpened by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-        if (state.saveFailed) {
-            ShkText(
-                text = stringResource(R.string.notes_save_failed),
-                color = ShkTheme.colors.error,
+    val lowest = with(LocalDensity.current) { LowestPane.roundToPx() }
+    var low by remember { mutableStateOf(false) }
+    val textTooLong = if (state.problem == FieldProblem.TEXT_TOO_LONG) tooLong(R.plurals.notes_text_too_long, NoteLimits.MOST_BODY, format) else null
+    Column(Modifier.weight(1f).fillMaxWidth().onSizeChanged { low = it.height < lowest }) {
+        if (state.saveFailed && !low) SaveFailedLine()
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            if (state.saveFailed && low) SaveFailedLine()
+            ShkTextEditor(
+                text = state.title,
+                onTextChange = model::onTitleChange,
+                hint = stringResource(R.string.notes_title_hint),
+                style = ShkTextStyle.Title,
+                singleLine = true,
+                errorText = if (state.problem == FieldProblem.TITLE_TOO_LONG) tooLong(R.plurals.notes_title_too_long, NoteLimits.MOST_TITLE, format) else null,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { text.requestFocus() }),
+                // A note is the user's own text, as the titles of Reminders and Tasks are (spec, "A note", point 5).
+                keyboardLearns = false,
+            )
+            BodyEditor(
+                body = state.body,
+                model = model,
+                errorText = textTooLong.takeIf { low },
                 modifier = Modifier
-                    .padding(bottom = ShkSpacing.Small)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
+                    .focusRequester(text)
+                    .onFocusChanged { textFocused = it.isFocused }
+                    // The error of the text also while its words show below the fields.
+                    .semantics { if (textTooLong != null && !low) error(textTooLong) },
+            )
+            FilesSection(state, model, models.images, actions, format)
+        }
+        if (textTooLong != null && !low) {
+            ShkText(
+                text = textTooLong,
+                style = ShkTextStyle.Caption,
+                color = ShkTheme.colors.error,
+                // Announced as the error of the text, so not read again.
+                modifier = Modifier
+                    .padding(vertical = ShkSpacing.ExtraSmall)
+                    .semantics { hideFromAccessibility() },
             )
         }
-        ShkTextEditor(
-            text = state.title,
-            onTextChange = model::onTitleChange,
-            hint = stringResource(R.string.notes_title_hint),
-            style = ShkTextStyle.Title,
-            singleLine = true,
-            errorText = if (state.problem == FieldProblem.TITLE_TOO_LONG) tooLong(R.plurals.notes_title_too_long, NoteLimits.MOST_TITLE, format) else null,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-            keyboardActions = KeyboardActions(onNext = { text.requestFocus() }),
-            // A note is the user's own text, as the titles of Reminders and Tasks are (spec, "A note", point 5).
-            keyboardLearns = false,
-        )
-        BodyEditor(
-            body = state.body,
-            model = model,
-            errorText = if (state.problem == FieldProblem.TEXT_TOO_LONG) tooLong(R.plurals.notes_text_too_long, NoteLimits.MOST_BODY, format) else null,
-            modifier = Modifier
-                .focusRequester(text)
-                .onFocusChanged { textFocused = it.isFocused },
-        )
-        FilesSection(state, model, models.images, actions, format)
     }
     if (textFocused) FormattingBar(state.body, model)
     LaunchedEffect(Unit) {
@@ -226,6 +249,16 @@ private fun androidx.compose.foundation.layout.ColumnScope.NoteFields(
         }
     }
 }
+
+/** "Could not save the note. Notes tries again.", which TalkBack reads out when it comes. */
+@Composable
+private fun SaveFailedLine() = ShkText(
+    text = stringResource(R.string.notes_save_failed),
+    color = ShkTheme.colors.error,
+    modifier = Modifier
+        .padding(bottom = ShkSpacing.Small)
+        .semantics { liveRegion = LiveRegionMode.Polite },
+)
 
 /** "A title has at most 200 characters." or "A note has at most 100,000 characters.", in the phone's number format. */
 @Composable
@@ -320,3 +353,6 @@ private fun BarButton(icon: Int, label: Int, on: Boolean, onClick: () -> Unit) {
 
 /** Where the box `[ ]` of a checklist item starts in its line, after `- `. */
 private const val BOX_OFFSET = 2
+
+/** The height of the fields from which a line above or under them can stay in sight and leave the text its room. */
+private val LowestPane: Dp = ShkSpacing.MinTouchTarget * 4

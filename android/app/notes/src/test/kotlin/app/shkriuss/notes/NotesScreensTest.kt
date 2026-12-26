@@ -9,7 +9,9 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -17,7 +19,10 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
+import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
@@ -25,6 +30,7 @@ import androidx.test.espresso.Espresso
 import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.hasError
 import app.shkriuss.core.testing.pickerDocuments
 import app.shkriuss.core.testing.row
 import app.shkriuss.core.testing.rowMatcher
@@ -35,6 +41,7 @@ import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.notes.FileState
+import app.shkriuss.feature.notes.NoteLimits
 import app.shkriuss.feature.notes.NoteRules
 import app.shkriuss.feature.notes.OpenNoteViewModel
 import app.shkriuss.feature.notes.R
@@ -48,6 +55,7 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import app.shkriuss.core.design.R as DesignR
@@ -452,6 +460,51 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
     }
 
     @Test
+    fun theLineOfAFailedSaveIsInSightAtTheEndOfALongNote() {
+        saveFailsAtTheEndOf(LONG_TEXT)
+
+        compose.onNode(IS_EDITABLE and hasText("Trip")).assertIsNotDisplayed()
+        compose.onNode(hasText(words(R.string.notes_save_failed))).assertIsDisplayed()
+    }
+
+    @Test
+    fun onAPhoneHeldSidewaysTheLineOfAFailedSaveIsInSightAtTheEndOfALongNote() {
+        RuntimeEnvironment.setQualifiers(SIDEWAYS_PHONE)
+        saveFailsAtTheEndOf(LONG_TEXT)
+
+        compose.onNode(IS_EDITABLE and hasText("Trip")).assertIsNotDisplayed()
+        compose.onNode(hasText(words(R.string.notes_save_failed))).assertIsDisplayed()
+    }
+
+    /** The keyboard leaves a phone held sideways little room. There the line stays above the title, and the text keeps the room. */
+    @Test
+    fun inALowWindowTheLineOfAFailedSaveScrollsWithTheNote() {
+        RuntimeEnvironment.setQualifiers(LOW_WINDOW)
+        saveFailsAtTheEndOf(LONG_TEXT)
+
+        val line = compose.onNode(hasText(words(R.string.notes_save_failed)))
+        line.assertIsNotDisplayed()
+        line.performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun theWordsOfATextTooLongAreInSightAtTheTopOfALongNoteAndTalkBackHearsThem() {
+        textTooLongInALongNote()
+
+        compose.onNode(hasText(TEXT_TOO_LONG)).assertIsDisplayed()
+        compose.onNode(IS_EDITABLE and hasError(TEXT_TOO_LONG)).assertExists()
+    }
+
+    @Test
+    fun inALowWindowTheWordsOfATextTooLongScrollWithTheNoteAndTalkBackHearsThem() {
+        RuntimeEnvironment.setQualifiers(LOW_WINDOW)
+        textTooLongInALongNote()
+
+        compose.onNode(hasText(TEXT_TOO_LONG)).assertDoesNotExist()
+        compose.onNode(IS_EDITABLE and hasError(TEXT_TOO_LONG)).assertExists()
+    }
+
+    @Test
     fun removeShowsFileRemovedAndUndoBringsTheFileBack() {
         val trip = seed { addNote("Trip", "Passport") }
         start()
@@ -588,6 +641,27 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
         compose.waitFor(IS_EDITABLE and hasText(title))
     }
 
+    /** Opens a note with the text [body], types at its end, and waits until the save has failed. */
+    private fun saveFailsAtTheEndOf(body: String) {
+        seed { addNote("Trip", body) }
+        start()
+        openNote("Trip")
+        refuseWrites()
+        val text = compose.editor(body)
+        text.performTextInputSelection(TextRange(body.length))
+        text.performTextInput("Tickets")
+        compose.waitForText(words(R.string.notes_save_failed))
+    }
+
+    /** Opens a long note at its top, and pastes more there than a note can have. */
+    private fun textTooLongInALongNote() {
+        seed { addNote("Trip", LONG_TEXT) }
+        start()
+        openNote("Trip")
+        compose.editor(LONG_TEXT).performTextInput("x".repeat(NoteLimits.MOST_BODY))
+        compose.waitFor(hasError(TEXT_TOO_LONG))
+    }
+
     /** Back on the open note: its Back button under 840dp, or Settings beside the list, which closes it too. */
     private fun closeTheNote() {
         if (onTablet) compose.tap(R.string.notes_settings) else compose.tap(DesignR.string.shk_back)
@@ -627,6 +701,16 @@ class NotesScreensTest(private val config: ScreenshotConfig) {
     companion object {
         private const val WAIT = 5_000L
         private const val FILE_BYTES = 2_400_000
+
+        /** A text that is taller than every window of these tests. */
+        private val LONG_TEXT = "Passport\n".repeat(60)
+        private const val TEXT_TOO_LONG = "A note has at most 100,000 characters."
+
+        /** A phone of 360 by 800 dp, held sideways. */
+        private const val SIDEWAYS_PHONE = "w800dp-h360dp-normal-long-notround-land-420dpi"
+
+        /** What the keyboard leaves of the window of that phone. */
+        private const val LOW_WINDOW = "w800dp-h200dp-normal-long-notround-land-420dpi"
 
         /** How long a test watches that nothing reads a file while Notes is away, and how often it looks. */
         private const val AWAY_NANOS = 1_000_000_000L
