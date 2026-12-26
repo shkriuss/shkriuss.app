@@ -145,4 +145,5 @@ How a record may be edited or replaced is in point 7 of
 | 0053 | [The old file keys stay with a damaged database](0053-the-old-file-keys-stay-with-a-damaged-database.md) | Accepted |
 | 0054 | [Repeated app code moves into core](0054-repeated-app-code-moves-into-core.md) | Accepted |
 | 0055 | [Events keep their clock time and time zone](0055-events-keep-their-clock-time-and-time-zone.md) | Accepted |
-| 0056 | [Large files and their thumbnails](0056-large-files-and-their-thumbnails.md) | Accepted |
+| 0056 | [Large files and their thumbnails](0056-large-files-and-their-thumbnails.md) | Accepted; one exception to point 6 in 0057 |
+| 0057 | [What Photos keeps of a photo, and where](0057-what-photos-keeps-of-a-photo.md) | Accepted |
