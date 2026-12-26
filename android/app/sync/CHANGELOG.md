@@ -8,6 +8,10 @@ specification is [docs/apps/sync/spec.md](../../../docs/apps/sync/spec.md).
 
 ## Unreleased
 
+## 1.1.0 (2026-12-26)
+
+Released as `sync-v1.1.0`.
+
 - If Android cannot read Sync's key file for a moment, Sync now leaves
   the file as it is and tries again later. Before, Sync could close.
 - **Sync now**, **Try again** and **Compare everything** now go through
