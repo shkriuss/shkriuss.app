@@ -445,6 +445,8 @@ class BackupViewModelTest {
             form.openNew(NewEntryStart(Kind.SPENDING, NO_CATEGORY, null, "GEL"))
             form.onAmountChange("5")
             form.onNoteChange("$year")
+            // The state shows no form until the database has answered: seen open first, a closed form means it was saved.
+            form.state.await { it.form?.note == "$year" }
             form.save()
             form.state.await { it.form == null }
             val saved = runBlocking { database.entries().every() }.single { it.note == "$year" }

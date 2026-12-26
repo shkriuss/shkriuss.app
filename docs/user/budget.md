@@ -590,7 +590,9 @@ Other:
 18. If you change the phone's language or number format while a form
     holds an amount, Budget may not take that amount. Type it again.
 19. If you paste a text in which another app cut an emoji in half, the
-    character beside the half can change when Budget saves the text.
+    character after the half can change when Budget saves the text. If
+    more emoji follow the half directly, they all change, and so does the
+    character after them.
 
 Not in version 1.0.0:
 
