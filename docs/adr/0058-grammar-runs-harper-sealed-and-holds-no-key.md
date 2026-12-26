@@ -35,8 +35,11 @@
 ## Decision
 
 1. **The engine runs in a sealed process**: isolated, not exported, with
-   nothing but the text, the kind of English and the own words. The app's
-   own process never loads native code, and trusts no answer.
+   nothing but the text and the kind of English. Each screen with a text
+   has a process of its own, and the own words never go into one. The
+   app's own process never loads native code, and trusts no answer. The app
+   ends such a process by disconnecting from it, so its end does not depend
+   on the engine.
 2. **Grammar never holds a key.** It has no recovery key, and so no
    encrypted backup, no app lock, no sync and no handover to another app.
    It does not use `core/crypto`.
@@ -63,6 +66,11 @@
 - **The engine in the app's own process.** A fault in it would reach the
   own words, the database and the text on the screen, and a crash would
   take the text along.
+- **One sealed process for all of Grammar.** A text that another app
+  prepared could then reach the text on Check.
+- **The own words in the engine's word list.** Every text from another app
+  would be checked beside them. Leaving their findings out in the app did as
+  well in a trial.
 - **A spell checker of the phone.** It would see what is typed in most
   apps, and run all the time. It can be added later.
 - **Keeping the last text, or a list of texts.** It would make Grammar one
@@ -78,8 +86,10 @@
 
 ## Consequences
 
-- Someone who takes over the engine sees the texts that are checked while
-  that process lives, and has no way to send or keep them.
+- Someone who takes over the engine through a text sees the text of that one
+  screen, and no own words. There is no network to send it with and no file
+  to keep it in. What is left is the answer: words on the screen, and with
+  **Replace**, after the user's taps, the text for the app that sent it.
 - Whoever holds the unlocked phone can open Grammar and see the own words.
 - After a loss of the phone the own words are gone, unless they were saved
   to a file.

@@ -127,7 +127,8 @@ A finding:
    Nothing of it is stored. A snackbar says "Ignored", with **Undo**.
 6. **Add to own words**, for a finding of the kind Spelling whose words are
    [one word that Grammar can keep](#own-words). A snackbar says "Added to
-   your words", with **Undo**. Then the text is checked again.
+   your words", with **Undo**. The findings for this word go, as
+   [How a text is checked](#how-a-text-is-checked), point 7, says.
 
 With more findings than the engine gives ([How a text is
 checked](#how-a-text-is-checked), point 5), a line under the last one says
@@ -152,18 +153,24 @@ Both open `CheckTextActivity`.
    at most 20,000 characters. Select a part of it." Each with **Close**.
    Grammar never cuts a text.
 5. **Replace** gives the corrected text back to the app it came from, which
-   puts it in place of the selection. It shows only when three things hold:
-   the text came from the menu of selected text; that app waits for an
-   answer; and it did not say that its text cannot be changed. In every
-   other case there is only **Copy**. An answer holds the text and nothing
-   else. It is given only on a tap on **Replace**.
+   puts it in place of the selection. It is plain text. So bold, links and
+   other formatting of the selected words are lost there. Grammar gets
+   only plain words and cannot know that there were any. Where the button
+   shows, a line under the text says "Replace puts in plain text. Bold,
+   links and other formatting are lost." **Replace** shows only when three
+   things hold: the text came from the menu of selected text; that app
+   waits for an answer; and it did not say that its text cannot be changed.
+   In every other case there is only **Copy**. An answer holds the text and
+   nothing else. It is given only on a tap on **Replace**.
 6. **Close** or Back, after you changed something and neither copied nor
    replaced the result: "Close without your changes?", "The corrected text
    is only here.", with **Close** and **Keep checking**.
-7. If Android ended Grammar while this screen was behind another app, it
+7. **After it is closed** the screen is gone from the list of recent apps
+   too, with the text that Android held for it.
+8. If Android ended Grammar while this screen was behind another app, it
    opens again with the text as it was handed over. Android kept that text.
    What you changed is gone.
-8. Any app can open this screen with any text. That app sees nothing of
+9. Any app can open this screen with any text. That app sees nothing of
    Grammar, not your own words either, and gets a text back only as point 5
    says.
 
@@ -178,21 +185,23 @@ Both open `CheckTextActivity`.
    learn.
 3. **What a word can be:** 1 to 50 characters, each a letter, a digit, a
    mark that belongs to a letter, or an apostrophe, and at least one
-   letter. Spaces at the ends go, a typographic apostrophe becomes a
-   straight one, and the letters are brought into Unicode's composed form
-   (NFC). The errors: "Enter a word." "Use at most 50 characters." "Use
-   only letters, digits and apostrophes. Add the parts of a word with a
-   hyphen one by one." "This word is there already."
+   letter. A typographic apostrophe becomes a straight one, spaces and
+   apostrophes at the ends go, and the letters are brought into Unicode's
+   composed form (NFC). The errors: "Enter a word." "Use at most 50
+   characters." "Use only letters, digits and apostrophes. Add the parts of
+   a word with a hyphen one by one." "This word is there already."
 4. **Capitals.** A word with only small letters is accepted in every form:
    "tbiliso" also accepts "Tbiliso" and "TBILISO". A word with a capital is
    accepted only as you wrote it. A line in the dialog says so: "Small
-   letters accept every form. With a capital, only this form."
+   letters accept every form. With a capital, only this form." Each word is
+   also accepted with 's at its end: "Shkriuss" accepts "Shkriuss's".
 5. A row has the word and **Remove**, an icon button. A snackbar says "Word
    removed", with **Undo**. When it ends, the word is wiped
    ([ADR 0042](../../adr/0042-wiping-the-content-of-deleted-records.md)).
 6. Grammar keeps 2,000 words. At 2,000: "Grammar keeps 2,000 words. Remove
    some to add more."
-7. After each change, the text on Check is checked again when Check shows.
+7. After each change, Check shows the findings that are left, or that are
+   there again.
 
 **Save to a file.** A dialog first: "Save your words to a file?", "The file
 is plain text. Whoever opens it can read your words.", with **Continue**
@@ -254,31 +263,36 @@ English one: American.
    while Android lets Grammar live. A text from another app goes when you
    close its screen. Until then Android holds the text that was handed over
    in its own memory.
-3. **The engine** gets the text to check it, in the
-   [sealed process](../../architecture/grammar-engine.md#the-sealed-process).
-   Its memory goes with that process, which ends 5 seconds after the last
-   screen of Grammar has gone from view, or with Grammar.
-4. **Nothing of a text is logged**, also not when the engine fails
-   ([When the engine fails](../../architecture/grammar-engine.md#when-the-engine-fails)).
+3. **The engine** gets the text to check it, in a
+   [sealed process](../../architecture/grammar-engine.md#the-sealed-process)
+   for that one screen. Its memory goes with that process. The process ends
+   when the screen closes, when a cleared text can no longer be brought
+   back, 5 seconds after the screen has gone from view, and with Grammar.
+4. **Grammar logs nothing of a text**, also not when the engine fails.
 5. **The list of recent apps** shows an empty picture for every screen of
    Grammar, always. Screenshots are allowed.
 6. **What Grammar cannot prevent.** The keyboard sees what you type in
    Grammar, as in every app. **Copy** puts the text on the clipboard, where
    the app in front and the keyboard can read it. The app that handed a
    text over has it anyway. An accessibility service that you turned on
-   can read every screen.
+   can read every screen, and the phone's assistant app can read the one
+   that shows when you call it. After some faults of the engine, Android
+   writes a crash report that can hold small parts of a text
+   ([When the engine fails](../../architecture/grammar-engine.md#when-the-engine-fails)).
 
 ## How a text is checked
 
 1. **When.** 700 ms after the last change of the text, after a change of
-   the own words or the settings, and when a screen shows with a text that
-   was not checked yet. An empty text is not checked.
+   **English**, and when a screen shows with a text that was not checked
+   yet. An empty text is not checked. A change of the own words, of **Style
+   suggestions** or of what you ignored needs no new check: point 7 is done
+   again with the last answer.
 2. **One at a time.** The engine cannot be stopped in the middle. If the
    text changes meanwhile, the answer is dropped when it comes, and the
    newest text is checked. No answer is ever applied to a text that it was
    not made for.
-3. **What the engine gets:** the text, the kind of English and the own
-   words. Nothing says which app a text came from.
+3. **What the engine gets:** the text and the kind of English. Nothing
+   says which app a text came from. Your own words stay in the app.
 4. **What is taken out first.** Each run of more than 100 characters with
    no space in it is handed over as spaces, one for each character, so that
    every place stays the same. The engine would need very much memory for a
@@ -301,12 +315,19 @@ English one: American.
    Which of its rules are on is the engine's own choice. Grammar changes
    none of them. A kind that a later version of the engine adds stops the
    build until it has a place in this table.
-7. **What is left out**, in this order: findings of the kind Style while
-   **Style suggestions** is off; those you ignored; those that touch a run
-   of point 4; and of two that overlap, one. The one that the engine calls
-   more important stays; if both are equal, the one that starts first; then
-   the shorter one; then the first in the answer. The other one shows after
-   a later check, if it still holds.
+7. **What is left out**, in this order:
+   - Findings of the kind Style while **Style suggestions** is off.
+   - Those that touch a run of point 4.
+   - Those inside one of your own words. The whole word around the finding
+     counts: letters, digits, marks of letters and apostrophes that stand
+     together, without apostrophes at the ends, in the composed form, and
+     with or without 's. The engine's kind Capitalization is the
+     exception, so a small letter at the start of a sentence stays marked.
+   - Those you ignored.
+   - Of two that overlap, one. The one that the engine calls more important
+     stays; if both are equal, the one that starts first; then the shorter
+     one; then the first in the answer. The other one shows after a later
+     check, if it still holds.
 8. **While you type**, before the next answer: a finding before the change
    stays, one after it moves along, and one that the change touches goes.
 9. The marks and the backticks that the engine puts around words in a
@@ -353,7 +374,7 @@ Until the first change there is none, and the defaults count.
 | A file with words | 1,000,000 bytes |
 | The wait after the last change | 700 ms |
 | The time for one check | 20 seconds |
-| The engine's process, after the last screen has gone | 5 seconds |
+| The engine's process, after its screen has gone from view | 5 seconds |
 
 ## When things go wrong
 
@@ -494,11 +515,14 @@ The tests of `feature/grammar` use a stand-in for the engine.
 6. An intent with no text, a text of another kind, one that is too long, a
    share with a file, and one whose extras cannot be read.
 7. The rule for a word, a file with every kind of bad line, one at each
-   limit, and one that is not UTF-8.
+   limit, and one that is not UTF-8. An own word in a text in every case of
+   letters, with 's, in quotation marks, with a digit first, and with its
+   accent as a sign of its own.
 8. A stop between each two writes, each write that fails, and each press
    that comes twice.
 9. The merged manifest: no permission, the two exported screens, the sealed
-   service, and none of the parts of `core/security`.
+   service, `autoRemoveFromRecents` on `CheckTextActivity`, and none of the
+   parts of `core/security`.
 
 ## Out of scope for version 1
 
@@ -584,9 +608,12 @@ Choices this page made without a decision by the owner on that point.
    second for 20,000 characters. The Pixel 6a is slower, and memory tagging
    costs time. If a check of a long text takes more than a few seconds
    there, the limit of a text goes down.
-2. **Texts that the engine is slow with.** 20,000 brackets or emoji take it
-   about nine seconds on a computer. On a phone such a text can end at the
-   20 seconds.
+2. **Texts that the engine is slow with.** On a computer, 20,000 brackets
+   or emoji take it about nine seconds. Many different words that it does
+   not know take about as long, 3 to 4 ms for each, so a text in another
+   language with Latin letters takes up to a few seconds. On a phone such a
+   text can end at the 20 seconds. The build measures these on the Pixel 6a
+   too.
 3. **Which apps take a corrected text back.** Android's classic text fields
    do. Apps made with Compose, as read in the source of version 1.12.1, do
    not wait for an answer, so there is only **Copy**. Each browser decides

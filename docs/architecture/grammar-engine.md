@@ -22,8 +22,8 @@ of its answers, how it is built, and what checks it.
 | What checks the text | [Harper](https://writewithharper.com/), the package `harper-core`, version 3.2.0, unchanged, without its list of synonyms |
 | Language model | None that writes text. Harper brings one very small trained model, 0.8 MB, that finds groups of words belonging together. |
 | Code of our own in Rust | One small package around Harper, with one function that Android calls |
-| Where it runs | A sealed process: no permission, no network, none of Grammar's files |
-| What it gets | A text, the kind of English, the own words. Nothing else, and never a key: Grammar has none. |
+| Where it runs | A sealed process for each screen with a text: no permission, no network, none of Grammar's files |
+| What it gets | A text and the kind of English. Not the own words, and never a key: Grammar has none. |
 | What the app believes of its answer | Nothing, until every value was held to its limits |
 | Memory safety | Rust. Also Android's allocator, and memory tagging where the phone has it |
 | Packages from others | About 215, from crates.io only, each pinned by its SHA-256 and named in a list that a check compares |
@@ -59,13 +59,13 @@ Kotlin, and it comes here with some 215 packages by strangers.
 
 The design assumes that the engine can be taken over, and asks what an
 attacker has then. The answer is
-[the text itself, for as long as the process lives](#what-stays-possible),
-and no way to send it anywhere.
+[the text of that one screen](#what-stays-possible), for as long as the
+process lives, and no network to send it with.
 
 ## Rules
 
 1. The engine runs only in the sealed process. The app's own process never
-   loads it.
+   loads it. Two screens never share one.
 2. The sealed process gets a request and gives an answer, both plain bytes.
    It gets no file, no address, no Android object and no way back into the
    app.
@@ -84,7 +84,7 @@ and no way to send it anywhere.
 
 ```mermaid
 flowchart LR
-  A["Grammar's process<br/>screens, own words, settings"] -- "request: text, English, own words" --> B["Sealed process<br/>libgrammar.so with Harper"]
+  A["Grammar's process<br/>screens, own words, settings"] -- "request: text, English" --> B["Sealed process<br/>libgrammar.so with Harper"]
   B -- "answer: places, messages, suggestions" --> A
 ```
 
@@ -112,17 +112,31 @@ flowchart LR
 5. It loads the library by its name with `System.loadLibrary`, from the
    app's own signed APK. The APK rules forbid the calls that take a path
    ([build.md](../development/build.md#apk-rules-check), rule 9).
-6. **When it starts:** with the first text to check. Harper then reads its
+6. **One for each screen with a text.** Check has its own, and so has each
+   text from another app. The app starts them with
+   `Context.bindIsolatedService` and a random name for each. So a text that
+   another app prepared never meets the text on Check.
+7. **When it starts:** with the first text to check. Harper then reads its
    word list and its rules, which takes about half a second on a computer.
    It stays, so the next check is fast.
-7. **When it ends:** it ends itself as soon as the app is no longer
-   connected to it. The app disconnects 5 seconds after its last screen has
-   gone from view, and when it is ended itself. With the process goes
-   everything that the engine still had in its memory. Until then, parts
-   of texts that were checked before can still be there.
-8. **While a check runs** and the screens go from view for longer than
-   that, the check ends with the process. It starts again when a screen
-   with a text shows.
+8. **When it ends:** the app disconnects from it, and Android then ends it.
+   Android does so for every isolated process that serves nobody any more.
+   Nothing here depends on code inside the process. The app disconnects:
+   - when the screen closes,
+   - 5 seconds after the screen has gone from view,
+   - on Check, once **Clear** can no longer be undone,
+   - at once after every failure,
+   - and when Grammar itself ends.
+
+   With the process goes everything that the engine still had in its
+   memory. Until then, parts of texts that were checked before on the same
+   screen can still be there.
+9. **No start by itself.** Android starts a service again when its process
+   crashed and the app is still connected. That is why the app disconnects
+   at once.
+10. **While a check runs** and its screen goes from view for longer than
+    5 seconds, the check ends with the process. It starts again when the
+    screen shows.
 
 ## The request
 
@@ -130,11 +144,17 @@ flowchart LR
 |---|---|
 | Kind of English | 0 to 4 |
 | Text, UTF-8 | At most 20,000 characters |
-| Own words, UTF-8 | At most 2,000 of at most 50 characters |
 
-The largest request has under 500,000 bytes. Android allows about 1 MB for
-all calls of a process at one time, and Grammar sends one after the other.
-Our package checks these limits again and refuses a request outside them.
+The largest request has under 100,000 bytes. Android allows about 1 MB for
+all calls of a process at one time. Our package checks these limits again
+and refuses a request outside them.
+
+**The own words stay in the app.** Harper marks them like any word that it
+does not know, and the app leaves those findings out
+([How a text is checked](../apps/grammar/spec.md#how-a-text-is-checked),
+point 7). In a trial with six short texts and 14 own words, no finding was
+lost or added by this. Harper with the own words in its list still marked
+some of them, such as those with 's.
 
 The app prepares the text first
 ([How a text is checked](../apps/grammar/spec.md#how-a-text-is-checked),
@@ -154,6 +174,7 @@ The app then checks, before anything shows:
 | Start and end, in characters | Inside the text, the start before the end, in the order of the text | Failure |
 | Kind | One of the 21 that are known | Failure |
 | Importance | 0 to 255 | Failure |
+| Memory tagging, once for each answer | On, off or not known. The Kotlin part of the service adds it. | Failure |
 | Message | 1 to 500 characters | Failure |
 | Suggestions | At most five, each a change that is known: put this in place, put this after, or remove | Failure |
 | Words of a suggestion | At most 200 characters | Failure |
@@ -173,20 +194,28 @@ The app then checks, before anything shows:
 1. **A fault that Rust notices** (a "panic"). Rust would write a message
    first, and such a message can hold words of the text. On Android it
    would go into the crash log of the phone. So our package sets its own
-   handler before anything else: it writes nothing and ends the process at
-   once. It never tries to go on after such a fault.
+   handler before anything else. It writes nothing and ends the process at
+   once with `_exit`, never with `abort`: Android writes a crash report for
+   the second and not for the first. It never tries to go on after such a
+   fault.
 2. **Arithmetic that overflows** counts as such a fault. The check for it
    is on in the release too.
 3. **A fault that the processor notices**, as from memory tagging. Android
    ends the process and writes a crash report, which can hold small parts
-   of its memory, and so of a text. The report stays in Android's own
-   storage on the phone, where no normal app can read it. GrapheneOS can
-   show a notice about it, from which the user can copy the report. Grammar
-   cannot turn this off, and has no crash reporter (hard rule 3).
-4. **No answer within 20 seconds.** The app ends the sealed process.
+   of its memory, and so of a text. Grammar cannot turn this off, and has
+   no crash reporter of its own (hard rule 3). Who can read the report:
+   - No normal app. Android itself, and system apps with the right to read
+     such reports.
+   - On GrapheneOS, the user. It can show a notice from which the report
+     can be copied.
+   - On a phone with Google's services and "Usage & diagnostics" turned on,
+     crash data goes to Google. Whether the parts with memory go along was
+     not found out. GrapheneOS has none of these by default.
+4. **No answer within 20 seconds.** The app gives up on this check.
 5. **Too little memory.** Android ends the process.
 
-In each case the app's own process goes on, with the text as it was. What
+In each case the app disconnects, so that Android ends the process if it
+still runs. The app's own process goes on, with the text as it was. What
 the user sees, and that nothing starts again by itself, is in
 [The engine fails](../apps/grammar/spec.md#the-engine-fails).
 
@@ -205,8 +234,9 @@ the user sees, and that nothing starts again by itself, is in
    access. GrapheneOS leaves tagging off for apps with native code of
    their own unless the user or the app turns it on. This is how the app
    does.
-4. **Settings says whether it is on.** The sealed process asks Android for
-   its own state and gives it to the app. The Pixel 6a and the Pixel Tablet
+4. **Settings says whether it is on.** The Kotlin part of the service asks
+   Android for the state of its own process (`Os.prctl`) and puts it into
+   each [answer](#the-answer). The Pixel 6a and the Pixel Tablet
    have no memory tagging. They show "Not on", and Grammar works.
 5. **What today's stable Rust does not offer**: marking jumps and return
    addresses for the processor's checks, and tagging of the stack.
@@ -225,8 +255,8 @@ sitting.
    it come from `jni-sys`, which holds only their declarations. It is the
    one package besides Harper that our package names.
 2. One file for the request and the answer, with their limits.
-3. One file for Harper: it builds the word list with the own words, runs
-   the rules, and turns what Harper finds into the answer.
+3. One file for Harper: it runs the rules, and turns what Harper finds into
+   the answer.
 4. The library offers one function by name, the one that Android calls.
 5. Lint warnings are errors, as in Kotlin. `unsafe` outside the one file
    fails the build.
@@ -298,11 +328,13 @@ build in two different folders gave the same file only with these.
 |---|---|---|
 | **Engine** | Every pull request and every push to `main` that changes the engine, its settings or its tools, and every release of Grammar | Read the repository. No secret. |
 | **Engine again** | Every release of Grammar | The same, on a second machine |
+| **Engine tests** | With **Engine**, for a pull request and a push to `main` | The same. It runs the Rust tests and the lint, and compares `packages.txt` and the rows of the licences with `Cargo.lock`. |
 
 1. Of the packages, 32 run a program of their own while they are built, and
    22 more run inside the compiler. That is code by strangers on the build
-   machine. So these jobs do nothing else, no other job runs on that
-   machine, and the only thing that leaves it is the library.
+   machine. So each of these jobs has a machine for itself. The only thing
+   that leaves **Engine** and **Engine again** is the library. Nothing
+   leaves **Engine tests** but its result.
 2. In a release, **Build** puts the library of **Engine** into the APK, and
    **Rebuild and compare** that of **Engine again**. That job compares the
    two APKs byte for byte already
@@ -313,8 +345,10 @@ build in two different folders gave the same file only with these.
    source of the engine.
 4. The checks of every pull request build an APK of every app, and so need
    the library too. If a pull request changes nothing of the engine, they
-   take the one that the last run on `main` made from the same source, tools
-   and settings, by its SHA-256. A release never does: it uses no cache.
+   take the one that a run on `main` made from the same source, tools and
+   settings, by its SHA-256. GitHub keeps such a file for 90 days at most.
+   If there is none any more, **Engine** runs. A release never takes an
+   older one: it uses no cache.
 5. `./gradlew check` needs no engine. Only an APK of Grammar does. Without
    the library that build stops, and says how to get it.
 6. **What two equal builds do not show:** that the source is good. They show
@@ -365,8 +399,8 @@ The library of `androidx.graphics:graphics-path` stays out of Grammar too.
 
 | Attack | What stops it | What is left |
 |---|---|---|
-| A prepared text runs code in the engine | Rust, the hardened allocator, memory tagging. Then the sealed process. | The attacker has the text they made themselves, and what is left of other texts in that process. No way to send it. |
-| A prepared text makes the engine hang or crash | The limits of the text, the 20 seconds, an end without a new start by itself | That text is not checked |
+| A prepared text runs code in the engine | Rust, the hardened allocator, memory tagging. Then a sealed process for that one screen. | The attacker has the text they made themselves, and false suggestions for it. A text that the user typed or pasted beside it on the same screen, too. |
+| A prepared text makes the engine hang or crash | The limits of the text, the 20 seconds, and that the app disconnects at once | That text is not checked |
 | A harmful package reads the texts | The sealed process has no network, no files and no way to other apps | It could write parts of a text to the phone's log, which other normal apps cannot read |
 | A harmful package gives false suggestions | Each is shown before it is taken, held to its limits, with no hidden characters | A wrong word that the user accepts |
 | A harmful package attacks the app through its answer | A short, simple form, read in Kotlin, every value checked | A fault in that small reader |
@@ -379,9 +413,16 @@ The library of `androidx.graphics:graphics-path` stays out of Grammar too.
 
 ### What stays possible
 
-Someone who has taken over the engine sees each text that is checked until
-that process ends. They cannot keep it, since the process has no files, and
-cannot send it. They need a second fault, in Android itself, to get out.
+1. Someone who has taken over the engine through a text sees that text, and
+   what the user writes on the same screen until its process ends. They see
+   no text of another screen and no own words.
+2. A harmful package sees every text that is checked, each in a process of
+   its own that has no files to keep anything in.
+3. Neither has a network. What they can still do is answer: a message or a
+   suggestion shows on the screen, and with **Replace** the text goes back
+   to the app it came from, after the user has tapped a suggestion and
+   **Replace**. Both hold only what that one process saw.
+4. To get further, they need a second fault, in Android itself.
 
 ## The owner's try
 
@@ -406,13 +447,15 @@ into the pull request of the release, and no page records it.
 
 | Where | What |
 |---|---|
-| Rust, on the build machine | The request and the answer at each limit and one past it. Each kind has its place. Each kind of English. Own words in every case of letters. Places in texts with emoji, joined signs and Georgian letters. |
+| Rust, on the build machine | The request and the answer at each limit and one past it. Each kind has its place. Each kind of English. Places in texts with emoji, joined signs and Georgian letters. |
 | Rust, with random and prepared texts | Many thousand texts made of words, signs and random characters, with a fixed start number: no fault, and no place outside the text. The slow and the large ones by name: brackets, apostrophes and emoji only, one letter again and again. |
 | Kotlin, on the build machine | The reader of the answer with cut, longer and random bytes: always a clean failure, never a crash of the app |
 | The emulator | The real engine in the sealed process, on both Android versions: a check from end to end |
 | The emulator | A test service that is sealed in the same way tries to open Grammar's database, its files, a network connection and the Keystore: each is refused |
-| The emulator | The engine ends in the middle of a check, gives no answer, and gives a broken one: the app goes on, and there is no new start by itself. The process ends after the last screen has gone. |
-| The emulator | A fault while a known text is checked: no part of that text is in Android's log |
+| The emulator | The engine ends in the middle of a check, gives no answer, and gives a broken one: the app goes on, and there is no new start by itself |
+| The emulator | An engine that never ends by itself: its process is gone after each case of [The sealed process](#the-sealed-process), point 8 |
+| The emulator | Check and a text from another app at the same time: two processes with two user IDs |
+| The emulator | A fault in Rust while a known text is checked: no part of that text is in Android's log, and Android notes that the process ended by itself, with no crash and no crash report |
 | The checks of the build | Each point of [The checks of the APK](#the-checks-of-the-apk), with an APK that breaks it |
 
 What makes the engine fail on purpose for these tests is in debug builds
@@ -424,7 +467,7 @@ The build of Grammar needs changes to files that only the owner can ask
 for. The session that builds it asks for each with a sentence to copy:
 
 1. `.github/engine-tools/`, new: the pinned tools.
-2. The workflows for pull requests, previews and releases: the two jobs.
+2. The workflows for pull requests, previews and releases: the three jobs.
    The emulator jobs also get Grammar's tests.
 3. `.github/CODEOWNERS`: `Cargo.toml`, `Cargo.lock`, Cargo's settings,
    `packages.txt` and the list of allowed functions become owner-only, as
@@ -437,11 +480,12 @@ for. The session that builds it asks for each with a sentence to copy:
 
 ## Assumptions
 
-1. 5 seconds until the sealed process ends, 20 seconds for one check, and
-   the limits of the answer.
-2. The engine loads once and stays while Grammar shows, rather than one
-   process for each text. A new one each time would take half a second or
-   more on each pause in typing.
+1. 5 seconds until the app disconnects, 20 seconds for one check, and the
+   limits of the answer.
+2. The engine loads once for a screen and stays while it shows, rather than
+   one process for each check. A new one each time would take half a second
+   or more on each pause in typing. Two screens side by side need the memory
+   twice.
 3. One month as the least age of a package.
 4. The names of the folders and files.
 5. `packages.txt` and the licence rows are made by a small script of our
@@ -455,7 +499,12 @@ for. The session that builds it asks for each with a sentence to copy:
    machines. The build tries it first. If it cannot be done, it is a
    question to the owner.
 3. **Whether a later version of Harper needs the owner's try again.**
-   Decided when the first one comes.
+   Decided when the first one comes. What bears on it: the emulators run the
+   library for `x86_64`, so no automatic test runs the one that ships, for
+   `arm64-v8a`. From the second release on, users would be the first to run
+   it. The build tries to run the Rust tests on one of GitHub's ARM machines
+   too. That tests the same source on the same kind of processor, but not
+   the library itself.
 4. **Where Harper's authors took the word list and the training texts of
    the model from** was not checked. The packages name one licence for all
    of it.
