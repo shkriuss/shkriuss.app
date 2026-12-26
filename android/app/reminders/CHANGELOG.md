@@ -57,10 +57,10 @@ year. Its specification is
 - With the phone's clock set before 1970 or past the year 9999, today
   is now the nearest day that Reminders can keep: 1 January 1970 or 31
   December 9999. Before, saving a new reminder could close Reminders.
-  What you save also gets the nearest time that Reminders can keep.
-  Before, it got the clock's time. Each backup after it said "Backup
-  written", but could not be restored: Reminders said that it cannot
-  read it.
+  A new reminder also gets the nearest time that Reminders can keep.
+  Before, one that Reminders did save got the clock's time. Each backup
+  after it said "Backup written", but could not be restored: Reminders
+  said that it cannot read it.
 - At each start, Reminders now repairs the reminders that an older
   version saved with the phone's clock set before 1970 or past the year
   9999. A time before 1970 becomes 1 January 1970, and a time past the
