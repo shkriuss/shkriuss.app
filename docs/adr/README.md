@@ -144,3 +144,4 @@ How a record may be edited or replaced is in point 7 of
 | 0052 | [Prices and quantities as whole hundred-millionths](0052-prices-and-quantities-as-hundred-millionths.md) | Accepted |
 | 0053 | [The old file keys stay with a damaged database](0053-the-old-file-keys-stay-with-a-damaged-database.md) | Accepted |
 | 0054 | [Repeated app code moves into core](0054-repeated-app-code-moves-into-core.md) | Accepted |
+| 0055 | [Events keep their clock time and time zone](0055-events-keep-their-clock-time-and-time-zone.md) | Accepted |
