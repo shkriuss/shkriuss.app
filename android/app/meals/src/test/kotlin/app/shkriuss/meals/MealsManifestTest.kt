@@ -1,5 +1,6 @@
 package app.shkriuss.meals
 
+import app.shkriuss.core.testing.LauncherCheck
 import app.shkriuss.core.testing.MergedManifest
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
@@ -79,9 +80,7 @@ class MealsManifestTest(private val variant: String) {
         val screens = elements("activity")
         assertEquals((SECURITY_SCREENS + MealsActivity::class.java.name).toSet(), screens.map { it.android("name") }.toSet())
         assertEquals("each screen once", SECURITY_SCREENS.size + 1, screens.size)
-        val own = screens.single { it.android("name") == MealsActivity::class.java.name }
-        val launcher = own.getElementsByTagName("category").item(0) as Element
-        assertEquals("android.intent.category.LAUNCHER", launcher.android("name"))
+        LauncherCheck.check(MealsActivity::class.java, MergedManifest.byVariant().getValue(variant))
     }
 
     @Test

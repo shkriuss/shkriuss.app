@@ -364,8 +364,9 @@ second build must write the same mapping file, or the release stops. See
   ([architecture/data.md](../architecture/data.md#tests)).
   `core/testing` also has `MergedManifestTest`, for how the app lock
   check reads a merged manifest, and how the manifest tests find the
-  merged manifest of every variant
-  ([Shared test helpers](#shared-test-helpers)). It has
+  merged manifest of every variant, and `LauncherCheckTest`, which tries
+  the check of the launcher on sample manifests, also with what must
+  fail ([Shared test helpers](#shared-test-helpers)). It has
   `InstrumentedTestVerdictTest` too, for when the runner on the emulator
   writes `INSTRUMENTED_TESTS_PASSED`: not when every test was skipped,
   and still when a class skipped in `@BeforeClass` stands beside a test
@@ -587,7 +588,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 31 test classes with 341 tests
+- `core/security` has 32 test classes with 361 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -632,8 +633,9 @@ second build must write the same mapping file, or the release stops. See
     screens. It is here because `core/testing` itself has no Compose. It
     makes no image. It checks the path of each one, how far each part had
     scrolled then, and that the capture fails when a committed image is
-    left over. `WaitsAndTapsTest` and `FilePickerTest` are here for the
-    same reason. They try the waits, the taps and the file picker of
+    left over. `WaitsAndTapsTest`, `FilePickerTest` and
+    `DamagedFileCheckTest` are here for the same reason. They try the
+    waits, the taps, the file picker and the check of a damaged file of
     `core/testing` ([Shared test helpers](#shared-test-helpers)), also
     with what must fail.
   - `NewAppForTestsTest` checks that the app class with no recovery key
@@ -743,7 +745,9 @@ second build must write the same mapping file, or the release stops. See
     damaged, on a real file: the question shows in place of the screens,
     and the file stays byte for byte. It does the same where only the
     write-ahead file is left, and where nothing is. In Settings it
-    deletes a file that was put aside. Every data app has a copy of it.
+    deletes a file that was put aside. Every data app has this test. It
+    gives its screen, its words and its app classes to `DamagedFileCheck`
+    ([Shared test helpers](#shared-test-helpers)).
   - `WaterManifestTest` names everything Water's merged manifest lets
     another app reach: five permissions and none that it defines;
     Water's screen, with the launcher's intent filter and no other, and
@@ -841,7 +845,7 @@ second build must write the same mapping file, or the release stops. See
     pickers, the question of Delete all, the question for
     notifications, the dialogs of backup and restore and the progress
     dialog, held open by the test, and the Licences list and a notice.
-  - `DamagedFileTest`, a copy of Water's.
+  - `DamagedFileTest`, as in Water.
   - `RemindersManifestTest` names everything Reminders' merged manifest
     lets another app reach, as `WaterManifestTest` does for Water: five
     permissions and none that it defines, Reminders' screen, with the
@@ -944,7 +948,7 @@ second build must write the same mapping file, or the release stops. See
     the question for notifications, the dialogs of backup and restore
     and the progress dialog, held open by the test, and the Licences
     list and a notice.
-  - `DamagedFileTest`, a copy of Water's.
+  - `DamagedFileTest`, as in Water.
   - `TasksBackupScreensTest`, a copy of Reminders'
     `RemindersBackupScreensTest`: the rows of Backup and Security and
     what each opens, the first-need dialog with the sentence about
@@ -1091,7 +1095,7 @@ second build must write the same mapping file, or the release stops. See
     dialog "Saving a copy", the dialogs of backup and restore and the
     progress dialog, held open by the test, and the Licences list and a
     notice.
-  - `DamagedFileTest`, a copy of Water's. The stream of an attached file
+  - `DamagedFileTest`, as in Water. The stream of an attached file
     stays too, also when `notes.db` is gone.
   - `NotesBackupScreensTest`, a copy of Tasks' `TasksBackupScreensTest`:
     the rows of Backup and Security and what each opens, the first-need
@@ -1531,7 +1535,7 @@ second build must write the same mapping file, or the release stops. See
     of Delete category, the limit dialog, the dialogs of backup and
     restore and the progress dialog, held open by the test, and the
     Licences list and a notice.
-  - `DamagedFileTest`, a copy of Water's.
+  - `DamagedFileTest`, as in Water.
   - `BudgetBackupScreensTest`, a copy of Tasks' `TasksBackupScreensTest`:
     the rows of Backup and Security and what each opens, the first-need
     dialog, a backup and a restore on the screen, which pokes the Sync
@@ -1688,7 +1692,7 @@ second build must write the same mapping file, or the release stops. See
     photo view and its menu, the progress dialog of **Save a copy** and
     of a backup, held open by the test, the dialogs of backup and
     restore, and the Licences list and a notice.
-  - `DamagedFileTest`, a copy of Notes', with the stream of a photo.
+  - `DamagedFileTest`, as in Notes, with the stream of a photo.
   - `MealsBackupScreensTest`, a copy of Budget's
     `BudgetBackupScreensTest`: the rows of Backup and Security and what
     each opens, the order of the sections, the first-need dialog, a
@@ -1702,11 +1706,12 @@ second build must write the same mapping file, or the release stops. See
     on the screen.
   - `MealsManifestTest` names everything Meals' merged manifest lets
     another app reach: two permissions and none that it defines, no
-    receiver, Meals' screen and the eight of `core/security`, and as
-    the only exported parts Meals' screen, the two parts of the
-    handover and the courier provider, with the queries for the Sync
-    app's courier. The camera provider is not exported, grants
-    addresses, and has no intent filter and no permission.
+    receiver, Meals' screen, with the launcher's intent filter and no
+    other, and the eight of `core/security`, and as the only exported
+    parts Meals' screen, the two parts of the handover and the courier
+    provider, with the queries for the Sync app's courier. The camera
+    provider is not exported, grants addresses, and has no intent filter
+    and no permission.
   - `CameraProviderTest`: the camera provider opens the capture file
     only while Meals waits for the camera, only to write or to read and
     write, never another address and never a file that is gone, and
@@ -1850,11 +1855,16 @@ changes nothing, and `whileRoomCannotStartToWatch` lets Room fail when
 it starts to watch the tables. `DamagedFiles.kt` writes a damaged
 database file, lets SQLite find it, puts one aside, or leaves the files
 of the records, a write-ahead file or nothing of a database, for the
-`DamagedFileTest` and the screenshots of each app. `forgetDatabase`
-there deletes a database with the note that the app had it. A test that
-deletes a database and makes it again under the same name needs it:
-otherwise the app finds its file lost. `StartedModels` holds the
-ViewModels of a test and stops them at its end.
+`DamagedFileTest` and the screenshots of each app. `DamagedFileCheck` is
+what each `DamagedFileTest` calls: it starts the app, and fails unless
+the question shows with the app's words and nothing of the app's own,
+**Start empty** asks first, and all that was left stays as it was. The
+app must say which folder holds its files, or that it stores none.
+`forgetDatabase` of `DamagedFiles.kt` deletes a database with the note
+that the app had it. A test that deletes a database and makes it again
+under the same name needs it: otherwise the app finds its file lost.
+`StartedModels` holds the ViewModels of a test and stops them at its
+end.
 
 The app lock check is three parts:
 
@@ -1885,6 +1895,10 @@ name of the debug manifest's property is private to `MergedManifest`.
 The unit tests run for debug only, so otherwise a manifest of the release
 or preview build type could change what ships, such as which parts
 another app can reach, and no test would fail.
+
+Each of these tests also calls `LauncherCheck`. It fails unless the app's
+screen is in the merged manifest once, exported, with the launcher's
+intent filter and no other.
 
 Each variant's name and its manifest are an input pair of the test
 task. So the tests run again when one variant's manifest takes on

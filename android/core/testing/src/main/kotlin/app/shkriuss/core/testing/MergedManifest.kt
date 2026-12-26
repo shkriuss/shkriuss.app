@@ -47,15 +47,22 @@ object MergedManifest {
     }
 
     /** The `android:name` of every `<activity>` in [manifest]. The manifest merger writes the names in full. */
-    fun activitiesOf(manifest: File): List<String> {
+    fun activitiesOf(manifest: File): List<String> =
+        rootOf(manifest).elements("activity").map { it.getAttributeNS(ANDROID_NAMESPACE, "name") }
+
+    /** The `<manifest>` of [manifest]. A document type is refused, as the APK rules check refuses one. */
+    internal fun rootOf(manifest: File): Element {
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
             setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
             setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
         }
-        val activities = factory.newDocumentBuilder().parse(manifest).getElementsByTagName("activity")
-        return List(activities.length) { (activities.item(it) as Element).getAttributeNS(ANDROID_NAMESPACE, "name") }
+        return factory.newDocumentBuilder().parse(manifest).documentElement
     }
 
-    private const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"
+    /** Every element named [tag] below this one, at any depth. */
+    internal fun Element.elements(tag: String): List<Element> =
+        getElementsByTagName(tag).let { found -> List(found.length) { found.item(it) as Element } }
+
+    internal const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"
 }

@@ -1,28 +1,14 @@
 package app.shkriuss.reminders
 
-import android.content.Context
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.test.core.app.ActivityScenario
-import androidx.test.core.app.ApplicationProvider
-import app.shkriuss.core.security.R as SecurityR
+import app.shkriuss.core.testing.DamagedFileCheck
 import app.shkriuss.core.testing.UnlockedAppForTests
 import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.loseEverything
-import app.shkriuss.core.testing.putDamagedAside
-import app.shkriuss.core.testing.tap
-import app.shkriuss.core.testing.waitForGone
-import app.shkriuss.core.testing.waitForText
-import app.shkriuss.core.testing.words
 import app.shkriuss.core.testing.writeDamaged
 import app.shkriuss.feature.reminders.R
 import app.shkriuss.feature.reminders.RemindersServices
 import app.shkriuss.feature.reminders.data.RemindersDatabase
-import java.io.File
-import org.junit.Assert.assertArrayEquals
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -42,7 +28,9 @@ class DamagedFileTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val check by lazy {
+        DamagedFileCheck(compose, RemindersActivity::class.java, RemindersDatabase.FILE_NAME, fileFolder = null, settings = R.string.reminders_settings)
+    }
 
     /**
      * Nothing of the app's own shows, and neither the start nor a no to
@@ -50,19 +38,8 @@ class DamagedFileTest {
      */
     @Test
     @Config(application = DamagedRemindersApp::class)
-    fun theAppStartsOnADamagedFileAndAsks() {
-        ActivityScenario.launch(RemindersActivity::class.java).use {
-            compose.waitForText(words(R.string.reminders_damaged_title))
-            compose.onNodeWithText(words(R.string.reminders_damaged_body)).assertExists()
-            compose.onNodeWithText(words(R.string.reminders_settings)).assertDoesNotExist()
-
-            compose.tap(SecurityR.string.sec_damaged_start_empty)
-            compose.waitForText(words(R.string.reminders_damaged_start_empty))
-            compose.tap(SecurityR.string.sec_cancel)
-        }
-
-        assertArrayEquals((context as DamagedRemindersApp).damaged, context.getDatabasePath(RemindersDatabase.FILE_NAME).readBytes())
-    }
+    fun theAppStartsOnADamagedFileAndAsks() =
+        check.aDamagedFileStays(R.string.reminders_damaged_title, R.string.reminders_damaged_body, R.string.reminders_damaged_start_empty)
 
     /**
      * `reminders.db` is gone, and its write-ahead file is not. SQLite would start a
@@ -70,81 +47,33 @@ class DamagedFileTest {
      */
     @Test
     @Config(application = RemindersAppWithOnlyChanges::class)
-    fun theAppStartsWithOnlyTheLatestChangesAndAsks() {
-        ActivityScenario.launch(RemindersActivity::class.java).use {
-            compose.waitForText(words(R.string.reminders_lost_title))
-            compose.onNodeWithText(words(R.string.reminders_lost_body)).assertExists()
-            compose.onNodeWithText(words(R.string.reminders_settings)).assertDoesNotExist()
-
-            compose.tap(SecurityR.string.sec_damaged_start_empty)
-            compose.waitForText(words(R.string.reminders_lost_start_empty))
-            compose.tap(SecurityR.string.sec_cancel)
-        }
-
-        val file = context.getDatabasePath(RemindersDatabase.FILE_NAME)
-        assertFalse(file.exists())
-        assertArrayEquals((context as RemindersAppWithOnlyChanges).left, File("${file.path}-wal").readBytes())
-    }
+    fun theAppStartsWithOnlyTheLatestChangesAndAsks() =
+        check.theChangesOfALostDatabaseStay(R.string.reminders_lost_title, R.string.reminders_lost_body, R.string.reminders_lost_start_empty)
 
     /** `reminders.db` is gone, and so is all else of it. Without a word, Reminders would start as on a new phone. */
     @Test
     @Config(application = RemindersAppWithNothingLeft::class)
-    fun theAppStartsWithNothingLeftAndAsks() {
-        ActivityScenario.launch(RemindersActivity::class.java).use {
-            compose.waitForText(words(R.string.reminders_lost_title))
-            compose.onNodeWithText(words(R.string.reminders_lost_nothing_body)).assertExists()
-            compose.onNodeWithText(words(R.string.reminders_settings)).assertDoesNotExist()
-
-            compose.tap(SecurityR.string.sec_damaged_start_empty)
-            compose.waitForText(words(R.string.reminders_lost_nothing_start_empty))
-            compose.tap(SecurityR.string.sec_cancel)
-        }
-
-        assertFalse(context.getDatabasePath(RemindersDatabase.FILE_NAME).exists())
-    }
+    fun theAppStartsWithNothingLeftAndAsks() =
+        check.aDatabaseOfWhichNothingIsLeftIsMissed(R.string.reminders_lost_title, R.string.reminders_lost_nothing_body, R.string.reminders_lost_nothing_start_empty)
 
     @Test
     @Config(application = UnlockedRemindersApp::class)
-    fun settingsDeletesTheDamagedFileThatWasPutAside() {
-        putDamagedAside(context, RemindersDatabase.FILE_NAME, THE_DAY_BEFORE)
-        ActivityScenario.launch(RemindersActivity::class.java).use {
-            compose.tap(R.string.reminders_settings)
-            compose.tap(SecurityR.string.sec_damaged_delete)
-            compose.waitForText(words(SecurityR.string.sec_damaged_delete_question))
-            compose.tap(SecurityR.string.sec_damaged_delete_confirm)
-            compose.waitForGone(hasText(words(SecurityR.string.sec_damaged_section)))
-        }
-
-        assertEquals(0, File(context.noBackupFilesDir, "shk-damaged").listFiles().orEmpty().size)
-    }
-
-    private companion object {
-        /** 15 November 2026, 12:00 UTC. */
-        const val THE_DAY_BEFORE = 1_794_744_000_000L
-    }
+    fun settingsDeletesTheDamagedFileThatWasPutAside() = check.settingsDeletesTheFileThatWasPutAside()
 }
 
 /** Reminders' app class on a phone whose `reminders.db` is damaged: it opens the file as `RemindersApp` does. */
 class DamagedRemindersApp : UnlockedAppForTests(RemindersServices.APP_NAME), RemindersTestApp {
-    /** The bytes of the damaged file. */
-    lateinit var damaged: ByteArray
-        private set
-
     override val test: TestReminders by lazy {
         val file = RemindersDatabase.file(this)
-        damaged = writeDamaged(file)
+        writeDamaged(file)
         TestReminders(this, database = RemindersDatabase.open(file), databaseFile = file)
     }
 }
 
 /** Reminders' app class on a phone that lost `reminders.db`, but not its write-ahead file: it opens the file as `RemindersApp` does. */
 class RemindersAppWithOnlyChanges : UnlockedAppForTests(RemindersServices.APP_NAME), RemindersTestApp {
-    /** The bytes of the write-ahead file. */
-    lateinit var left: ByteArray
-        private set
-
     override val test: TestReminders by lazy {
-        left = loseAllButChanges(this, RemindersDatabase.FILE_NAME).readBytes()
+        loseAllButChanges(this, RemindersDatabase.FILE_NAME)
         val file = RemindersDatabase.file(this)
         TestReminders(this, database = RemindersDatabase.open(file), databaseFile = file)
     }

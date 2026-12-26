@@ -18,7 +18,7 @@ import kotlinx.coroutines.runBlocking
 fun writeDamaged(file: DatabaseFile, size: Int = SOME_PAGES): ByteArray {
     val path = file.context.getDatabasePath(file.name)
     checkNotNull(path.parentFile).mkdirs()
-    return ByteArray(size) { 7 }.also(path::writeBytes)
+    return damagedBytes(size).also(path::writeBytes)
 }
 
 /**
@@ -61,7 +61,7 @@ fun putDamagedAside(context: Context, name: String, atMillis: Long, size: Int = 
 fun loseDatabase(context: Context, folder: String, size: Int = SOME_PAGES): File {
     val left = File(context.noBackupFilesDir, "$folder/${UUID.randomUUID()}")
     checkNotNull(left.parentFile).mkdirs()
-    return left.apply { writeBytes(ByteArray(size) { 7 }) }
+    return left.apply { writeBytes(damagedBytes(size)) }
 }
 
 /** As [putDamagedAside], for a database file that is lost: one file of [size] bytes in [folder] goes aside. */
@@ -84,7 +84,7 @@ fun putLostAside(context: Context, name: String, folder: String, atMillis: Long,
 fun loseAllButChanges(context: Context, name: String, size: Int = SOME_PAGES): File {
     val left = File("${context.getDatabasePath(name).path}-wal")
     checkNotNull(left.parentFile).mkdirs()
-    return left.apply { writeBytes(ByteArray(size) { 7 }) }
+    return left.apply { writeBytes(damagedBytes(size)) }
 }
 
 /** As [putDamagedAside], for a database file that is lost: its write-ahead file of [size] bytes goes aside. */
@@ -120,5 +120,8 @@ fun forgetDatabase(context: Context, name: String) {
     context.deleteDatabase(name)
     File(context.noBackupFilesDir, "shk-had-$name").delete()
 }
+
+/** What the functions of this file write as a damaged file, or as what is left of a lost one. [DamagedFileCheck] looks for it. */
+internal fun damagedBytes(size: Int = SOME_PAGES): ByteArray = ByteArray(size) { 7 }
 
 private const val SOME_PAGES = 8_192
