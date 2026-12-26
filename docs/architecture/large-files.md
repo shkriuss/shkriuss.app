@@ -348,6 +348,7 @@ many minutes.
 | A provider never ends | It stops at the app's limit for one file |
 | Someone reads the phone's storage while a photo from the camera is not added yet | They get that one photo. With the app lock on, it lasts at least until the user unlocks Photos, and as long as the photo cannot be added ([Photos](../apps/photos/spec.md#taking-a-photo), point 7). |
 | The folder picked for many copies holds other files | The app could read them while it has access. It only makes new files, and the access ends with the screen that saves ([Photos](../apps/photos/spec.md#saving-many), point 2). |
+| The storage app of that folder answers with the address of one of the app's own files | Refused: the app writes only to an address of the folder's own provider, and only into a new, empty file ([Photos](../apps/photos/spec.md#saving-many), point 4) |
 
 ## What sync needs first
 
@@ -442,12 +443,16 @@ many copies into one folder.
    storage; a cancel with an empty file, and one with a photo in it; and an
    answer that a photo was taken, with an empty file, which the user is
    told. No photo is lost or there twice, and the plain file is gone once
-   the photo is added, and not before the database was flushed.
+   the photo is added, and not before the database was flushed. A photo
+   that was discarded never comes back, also after a stop between each two
+   writes, and when the capture file cannot be removed.
 12. Many copies into one folder: a folder that refuses a file, with no name
-   in the log; two photos with one name; a storage app that names the same
-   file twice, or one that is not empty; a damaged photo, which leaves no
-   file; and a stop. On the emulator: after the end the app has no access
-   to the folder any more.
+   in the log of the app; two photos with one name; a storage app that
+   names the same file twice, one that is not empty, a `file:` address, a
+   file of the app itself or a file of another provider, into none of which
+   a byte is written; a damaged photo, which leaves no file; a stop; and a
+   stop of the app behind the folder picker, which is told. On the
+   emulator: after the end the app has no access to the folder any more.
 
 ## Assumptions
 

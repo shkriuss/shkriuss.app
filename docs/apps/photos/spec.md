@@ -340,9 +340,11 @@ does not lose it when it stops:
    you took is not added yet. The phone may be full.", or "... Open
    Recovery key in Settings.", with **Try again** and **Discard**.
    **Discard** asks "Discard this photo?", "It is the only copy.", with
-   **Discard** and **Cancel**. Until then no other photo can be taken, and
-   no backup or restore starts: "First add or discard the photo you took.
-   It waits above your photos."
+   **Discard** and **Cancel**. Photos then notes first that the capture
+   file can go (`camera` 2), as in point 3, so a photo that you discarded
+   never comes back. While a photo waits, no other can be taken, and no
+   backup or restore starts: "First add or discard the photo you took. It
+   waits above your photos."
 7. **Until it is added, the photo is not encrypted by Photos.** It lies in
    Photos' private folder, under Android's encryption only. With the app
    lock on, that lasts at least until you unlock Photos, and as long as the
@@ -434,7 +436,10 @@ As [Drive's Save a copy](../drive/spec.md#saving-a-copy).
    "open a folder" screen (`ACTION_OPEN_DOCUMENT_TREE`). Photos takes only
    the address of another app's provider, as for every picker. Android
    refuses some folders, such as Downloads itself. A folder inside it
-   works. Leaving the picker closes the activity.
+   works. Leaving the picker closes the activity. If Android stopped
+   Photos behind the picker, Photos no longer knows which photos you chose.
+   It makes no copy, and says "No copies were saved. Choose the photos
+   again."
 2. Android gives Photos access to all that is in the folder. **Photos only
    makes new files there.** It never lists the folder, and never reads,
    changes or deletes what was there. It keeps no lasting permission.
@@ -449,24 +454,31 @@ As [Drive's Save a copy](../drive/spec.md#saving-a-copy).
    `IMG_0042 (2).jpg`, as in
    [Drive](../drive/spec.md#names-that-are-taken). If the folder has a file
    of that name already, the storage app gives the new one another name.
-4. **Photos writes only into a new, empty file.** If the storage app names
-   one that Photos wrote before in this saving, or one that it says is not
-   empty, Photos writes nothing into it, and saving stops.
+4. **Photos writes only into a new, empty file of that storage app.** For
+   each copy, the storage app answers with the address of the new file.
+   Photos takes it only if it is a `content:` address of the same provider
+   as the folder. Any other could name one of Photos' own files, such as
+   its database. If the address is another one, or names a file that Photos
+   wrote before in this saving, or one that the storage app says is not
+   empty, Photos opens nothing for writing, and saving stops.
 5. **Nothing is made for a photo that cannot be opened.** Before a file is
    made, the stream is opened, and its length and its last part are
    checked. A new JPEG without details is whole in memory first. A copy
    counts as saved when it was written to its end, flushed where the
    storage app allows it, and closed without an error.
-6. **A refused file leaves no name in the phone's log** (hard rule 10).
-   Android's own call for a new file, `DocumentsContract.createDocument`,
-   writes the storage app's error there, with the photo's name and the
+6. **Photos writes no name into the phone's log when a file is refused**
+   (hard rule 10). Android's own call for a new file,
+   `DocumentsContract.createDocument`, would do that: it logs the storage
+   app's error for the app that calls, with the photo's name and the
    folder. So Photos keeps that error away from the call: it gives the call
    a `ContentResolver` around a small provider of its own, which passes the
-   call on and keeps a failure to itself.
+   call on and keeps a failure to itself. The storage app may still write
+   the name into the log itself. Photos cannot prevent that.
 7. `SaveCopiesActivity` shows "Saving copies", with "3 of 120", a progress
-   bar and **Stop**. The screen stays on. As with adding, the next copy
-   starts only while Photos is on the screen and not locked. A copy that
-   was started is finished also when it is not.
+   bar and **Stop**. Back does nothing while copies are written. The screen
+   stays on. As with adding, the next copy starts only while Photos is on
+   the screen and not locked. A copy that was started is finished also when
+   it is not.
 8. If all were saved, the activity closes, and a snackbar says "120 copies
    saved". Else it shows a dialog with **OK**, with each photo that was not
    saved and why, and closes after it:
@@ -476,7 +488,7 @@ As [Drive's Save a copy](../drive/spec.md#saving-a-copy).
    | Some could not be saved | "118 of 120 copies saved". Each name with its [state](#photos-that-cannot-be-opened), "Photos can save this video only as it is." or "Photos can save this photo only as it is." |
    | A photo turned out to be damaged while it was written | As above: "This photo is damaged. Part of it may be in the folder. Delete it there." Photos goes on with the next one. |
    | The folder refused a file or the write failed | "Saving stopped". "41 of 120 copies are saved. The folder may be full. Part of IMG_0042.jpg may be there. Delete it there." Photos does not try the rest. The last two sentences only show if a file was made. |
-   | The storage app named a file that is not new or not empty (point 4) | "Saving stopped". "41 of 120 copies are saved. This folder does not give new files. Choose another folder." |
+   | The storage app named a file that Photos does not take (point 4) | "Saving stopped". "41 of 120 copies are saved. This folder does not give new files. Choose another folder." |
    | **Stop** | "Saving stopped", with the same words but for the folder |
 
 9. If Photos stops meanwhile, the copies written so far stay, and the last
@@ -581,7 +593,7 @@ in it, and a deleted one always is.
 | The streams, named by the photo's `id`, and `<id>.part` while one is written | The folder `files/` in Photos' no-backup files folder |
 | The thumbnails, named the same way | The folder `thumbnails/` beside it |
 | The capture file. **Not encrypted by Photos.** | `camera/capture.jpg` in the same no-backup files folder |
-| When Photos last looked at the trash (`trashSeen`), from when it may erase by age (`trashFrom`), whether the dialog about originals was shown (`originals`), and how many photos it was asked to add (`adding`), all as in [Drive](../drive/spec.md#on-this-phone-only); how many copies it was asked to save (`saving`, 0 to 1,000,000); and where a photo from the camera stands (`camera`: 0 none, 1 it waits for the camera, 2 the photo is added and the capture file can go) | One preferences file, `app.shkriuss.photos`, in Photos' private storage. No name of a file or an album. A value that cannot be read or is outside its limits counts as missing: as in Drive, and no line speaks of copies. A missing `camera` counts as 0, but a capture file that holds something is still added. |
+| When Photos last looked at the trash (`trashSeen`), from when it may erase by age (`trashFrom`), whether the dialog about originals was shown (`originals`), and how many photos it was asked to add (`adding`), all as in [Drive](../drive/spec.md#on-this-phone-only); how many copies it was asked to save (`saving`, 0 to 1,000,000); and where a photo from the camera stands (`camera`: 0 none, 1 it waits for the camera, 2 the photo is added or discarded, and the capture file can go) | One preferences file, `app.shkriuss.photos`, in Photos' private storage. No name of a file or an album. A value that cannot be read or is outside its limits counts as missing: as in Drive, and no line speaks of copies. A missing `camera` counts as 0, but a capture file that holds something is still added. |
 
 The files of `core/security`, `core/crypto` and `core/backup` are as in
 Water.
@@ -629,6 +641,7 @@ look at the trash, the file key move, a single copy and a restore. And:
 |---|---|---|
 | New album, rename, delete an album, add to an album, remove from it, **Undo**, change the time | One transaction | Nothing is half done. |
 | Take a photo | `camera` 1; the capture file; then the part, the rename, the record, the thumbnail and the flush of the database; `camera` 2; the end of the capture file; `camera` 0 | The next start goes on with the capture file. If its record was written already, it finds the exact copy and adds nothing. After a power loss, a photo that the camera app had not flushed can be gone. |
+| Discard the photo of the camera | `camera` 2; the end of the capture file; `camera` 0 | Before the first, the photo still waits. After it, the next start removes the capture file and adds nothing. |
 | Save copies | `saving`; for each photo the document; `saving` again when the end was shown | The next start says that some may be missing ([Saving many](#saving-many), point 9). |
 
 ### A write fails
@@ -642,7 +655,8 @@ photos. Try again." and "Could not open your photos." And:
 | Another time | Nothing changes: "Could not change your photos. Try again." |
 | The note before the camera or before copies | No camera opens, and no copy is made: "Could not be saved. The phone may be full." |
 | Adding the photo of the camera | The capture file stays ([Taking a photo](#taking-a-photo), point 6). |
-| Removing the capture file after its photo was added | Tried again at the next start, and before the next photo or backup. |
+| The note that the photo of the camera is discarded | The photo still waits: "Could not change your photos. Try again." |
+| Removing the capture file after its photo was added or discarded | Tried again at the next start, and before the next photo or backup. |
 | Making or writing one of many copies | Saving stops ([Saving many](#saving-many), point 8). |
 | Reading the details | The time comes from the next place in [the order](#the-time-of-a-photo). In **Details**, the line is left out. |
 
