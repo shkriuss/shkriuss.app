@@ -76,8 +76,9 @@ and no network.
   **original day**: the day on which the repeat starts it.
 - **Changed** and **cancelled.** What an occurrence is once you edited or
   deleted it alone. Each is a record of the table `occurrence`.
-- **Item.** What has a start, an end and reminders of its own: an event,
-  or a changed occurrence.
+- **Item.** What has a start, an end and reminders of its own: a shown
+  event, or a changed occurrence whose record is shown and
+  [counts](#one-occurrence-alone).
 - **Moment.** A point in time, the same on every phone.
 - **The zone** of an item: the time zone it keeps. **The phone's zone**:
   the one the phone is in now.
@@ -267,23 +268,29 @@ Rules:
 8. A save writes only what changed in the form. The title, the place, the
    note, the calendar and the reminders each count on their own, and the
    whole timing counts as one. So Save never joins parts of a timing that
-   the form did not show together. If only the reminders changed, but the
-   event was made all day, or no longer all day, elsewhere, Save writes
-   nothing. The form then shows the timing and the reminders as they are
-   now, and says above its buttons: "This event was changed elsewhere.
-   Check the times and the reminders."
+   the form did not show together. Two more rules keep the reminders
+   right, since an all-day event counts them in another way:
+   - If **All day** was turned on or off in the form, Save writes the
+     timing and the reminders together, as the form shows them.
+   - If the event was made all day, or no longer all day, elsewhere while
+     the form was open, and the form changed the timing or the reminders
+     but not both, Save writes nothing, also no other change. The form
+     then shows the timing and the reminders as they are now, keeps the
+     rest as typed, and says above its buttons: "This event was changed
+     elsewhere. Check the times and the reminders."
 9. **All dates.** A new timing can leave out the original day of a changed
-   or cancelled occurrence. Save then deletes these records in the same
-   transaction. If a changed one is among them, Save asks first: "Delete
-   the dates you changed?", "The new repeat leaves out Fri 20 Nov and Thu
+   occurrence. Save then deletes its record in the same transaction, and
+   asks first: "Delete the dates you changed?", "The new repeat leaves out Fri 20 Nov and Thu
    3 Dec, which you changed on their own.", with **Delete and save** and
-   **Cancel**. After three dates: "and 4 more". With no repeat, every such
-   record goes. One that came after the question was asked stays.
+   **Cancel**. After three dates: "and 4 more". With no repeat, every
+   changed one goes. One that came after the question was asked stays.
+   A cancelled record always stays. It holds no text, and it hides its day
+   again if the repeat takes that day in again.
 10. A changed occurrence keeps its own title, times, place, note and
     reminders when all dates are edited.
 11. **One occurrence.** The first Save makes its record, with what the
     form shows, and the parts that did not change as the event has them
-    now. A later Save changes that record.
+    now. A later Save changes that record. Rule 8 holds for both.
 12. **Cancel**, Back, a swipe down and a tap outside close the form. With
     a change, the form asks "Discard your changes?", as in
     [Meals](../meals/spec.md#the-meal-form), rule 5. A tap on a
@@ -340,7 +347,7 @@ as a `ShkRadioGroup`, each with its mark and its name. With **Save** and
 4. **Delete** asks "Delete the calendar Work?", with "This deletes its 23
    events." or "It has no events.", and **Delete** and **Cancel**. It
    deletes the calendar, the events it counted that are still in it, and
-   their occurrence records. An event that sync brought into it while it
+   the records of their changed occurrences. An event that sync brought into it while it
    asked stays, and shows in My calendar. A snackbar, "Calendar deleted",
    with **Undo**.
 
@@ -396,8 +403,8 @@ jumps on Sun 28 Mar, and Tbilisi's never does:
 |---|---|
 | "Standup", every 2 weeks on Mon and Thu, from Mon 16 Nov 2026 | Mon 16 Nov, Thu 19 Nov, Mon 30 Nov, Thu 3 Dec, Mon 14 Dec |
 | The same, saved with the start Tue 17 Nov | Thu 19 Nov, Mon 30 Nov, Thu 3 Dec |
-| "Rent", every month from Sun 31 Jan 2027 | Sun 28 Feb, Wed 31 Mar, Fri 30 Apr |
-| Every year from Tue 29 Feb 2028 | Wed 28 Feb 2029, ..., Sun 29 Feb 2032 |
+| "Rent", every month from Sun 31 Jan 2027 | Sun 31 Jan, Sun 28 Feb, Wed 31 Mar, Fri 30 Apr |
+| Every year from Tue 29 Feb 2028 | Tue 29 Feb 2028, Wed 28 Feb 2029, ..., Sun 29 Feb 2032 |
 
 ### One occurrence alone
 
@@ -406,8 +413,9 @@ jumps on Sun 28 Mar, and Tbilisi's never does:
    its own, or **cancelled**, with none.
 2. **The record that counts.** Two phones can each make a record for the
    same occurrence. Of the shown ones, the later `updatedAt` counts, then
-   the larger `id`, on every phone. The next edit or delete of that
-   occurrence deletes the others in the same transaction.
+   the larger `id`, on every phone. Another one shows nowhere and does not
+   remind. If it is a changed one and older, Calendar deletes and wipes it
+   ([Deleting and the wipe](#deleting-and-the-wipe), point 6).
 3. What shows:
    - an event that does not repeat: itself;
    - a repeating event: each occurrence that has no record that counts;
@@ -418,7 +426,8 @@ jumps on Sun 28 Mar, and Tbilisi's never does:
    or a restore can bring this about. So nothing you typed goes missing.
    It is in its event's calendar, or in My calendar without one.
 5. A cancelled record hides its occurrence of a repeating event, and
-   nothing else.
+   nothing else. It stays when its event is deleted. So if a later edit on
+   another phone brings the event back, the dates you deleted stay away.
 6. **Delete** of only one date makes its record cancelled, or makes a
    cancelled record. The words of a changed one are cleared in that write.
    A snackbar, "Date deleted", with **Undo**. If nothing of the
@@ -450,7 +459,7 @@ A reminder is a number of minutes before the start.
    occurrences, the moment of the start less the minutes. For an all-day
    item, the date and clock time in the phone's zone. The occurrences of a
    repeating event leave out those with a record that counts. A changed
-   occurrence reminds by itself.
+   occurrence reminds by itself, while it is an item.
 2. Each item follows Reminders' rules, with these moments as its
    occurrences: [the rule](../reminders/spec.md#the-rule), the handler's
    three steps and its cases, and
@@ -473,11 +482,12 @@ A reminder is a number of minutes before the start.
 
 | Change | What follows |
 |---|---|
-| A new item, a new timing or new reminders, or an **Undo** | The mark is now. The snooze ends. Its notification goes. |
+| A new item, a new timing or new reminders, or an **Undo** that brings an item back | The mark is now. The snooze ends. Its notification goes. |
 | A new title, place, note or calendar | Nothing more. A notification on screen keeps the old words. |
 | An occurrence is changed or cancelled alone | The event's snooze and notification go if they are about that occurrence. Its mark stays. A changed one counts from now. |
+| **Undo** of one occurrence that was cancelled | Nothing for the event: its mark, a snooze about another date and its notification stay. A changed one that comes back counts from now. |
+| An item is no longer one, because it was deleted or cancelled, or another record of its occurrence counts now | Its snooze, values and notification go. |
 | **Snooze 10 min**, a press that is current | As in [Reminders](../reminders/spec.md#the-rule). |
-| A delete | The snooze, the values and the notification go. |
 | A calendar is shown or hidden | Nothing. |
 
 "Standup" is every 2 weeks on Mon and Thu at 14:00, with reminders 1 day
@@ -709,7 +719,7 @@ changed occurrence, its original day. The files of `core/notify`,
 |---|---|
 | Calendars | At most 20 shown calendars made in Calendar |
 | Events | At most 20,000 shown events made in Calendar |
-| Changed and cancelled occurrences | At most 20,000 shown records made in Calendar: "Calendar keeps 20,000 single dates. Delete some events to change more." |
+| Changed and cancelled occurrences | At most 20,000 shown records of shown events made in Calendar: "Calendar keeps 20,000 single dates. Delete some events to change more." |
 | Days shown and chosen | 1 January 1970 to 31 December 2100. An occurrence outside them shows nowhere. |
 | Upcoming | The next 365 days |
 | A new event | In My calendar, not repeating. On today: from the next full hour, or tomorrow 00:00 from 23:00 on. On another day: at 09:00. One hour long. |
@@ -727,13 +737,16 @@ changed occurrence, its original day. The files of `core/notify`,
 As in [Budget](../budget/spec.md#deleting-and-the-wipe), and:
 
 1. **Delete** of an event, of all dates or of a calendar marks the
-   records deleted in one transaction: the calendar, its events, and
-   their occurrence records.
+   records deleted in one transaction: the calendar, its events, and the
+   records of their changed occurrences. Cancelled records stay
+   ([One occurrence alone](#one-occurrence-alone), point 5).
 2. **Undo** brings back the records of its action, as in
    [Tasks](../tasks/spec.md#a-press-twice-or-late). For an occurrence that
    was deleted alone, it deletes and wipes the record that the delete
    made, or writes back what the record held. Until the **Undo** ends,
-   Calendar keeps those words in memory only.
+   Calendar keeps those words in memory only. When it ends, Calendar
+   checkpoints as after a wipe, so that the old words leave the
+   write-ahead file too.
 3. When the **Undo** ends, Calendar wipes the records of that action that
    are still deleted. Records that a Save deleted have no **Undo**, and
    are wiped right after it.
@@ -743,6 +756,17 @@ As in [Budget](../budget/spec.md#deleting-and-the-wipe), and:
 5. Calendar never writes a record because another one is deleted or
    missing ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
    point 10).
+6. **A changed record that lost.** When two phones made a record for the
+   same occurrence, and another one [counts](#one-occurrence-alone), the
+   changed one that is older is deleted and wiped, with the `updatedAt` of
+   the one that counts. It is the write of
+   [ADR 0046](../../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md),
+   `deleteAndWipeAt`: every phone that has both writes the same record,
+   and a later edit of the lost one still wins. It runs after a page of
+   sync, after a restore and at every start, but waits while an **Undo** of
+   that occurrence is open here. One with the very same
+   `updatedAt` is left alone. A cancelled one that lost holds no text and
+   stays.
 
 ## When things go wrong
 
@@ -774,11 +798,11 @@ from the database.
 
 | Action | Writes, in order | If Calendar stops in between |
 |---|---|---|
-| Save an event or one occurrence | One transaction, with the occurrence records it deletes; then the phone-only values; the notification goes; `notify.sync()`; the wipe | After the transaction it is saved. Old values count as missing where the timing key changed. The next start does the rest. |
+| Save an event or one occurrence | One transaction, with the changed occurrences it deletes; then the phone-only values; the notification goes; `notify.sync()`; the wipe | After the transaction it is saved. Old values count as missing where the timing key changed. The next start does the rest. |
 | Save a calendar, or a tick of **Show** | One transaction | Nothing is left to do. |
-| Delete one occurrence | One transaction; then its notification and snooze go | It is deleted. **Undo** is gone. The next start removes its notification, and drops a snooze about it. |
+| Delete one occurrence | One transaction; then its notification and snooze go; the checkpoint when its **Undo** ends | It is deleted. **Undo** is gone. The next start removes its notification, drops a snooze about it, and checkpoints. |
 | Delete an event or a calendar | One transaction; then the values and the notifications go | Deleted. **Undo** is gone, and the next start wipes and removes the notifications. |
-| **Undo** | The phone-only values, mark now; then one transaction | Before the transaction, the records are still deleted and the values count for nothing. After it, nothing is left to do. |
+| **Undo** | The phone-only values of the items it brings back, mark now; then one transaction | Before the transaction, these are not items yet, and their values count for nothing. After it, nothing is left to do. The values of an event that was not deleted are not written. |
 | The wipe | One transaction; the checkpoint | The next start does what is missing. |
 | **Snooze 10 min** | One write of the phone-only file | Nothing is half done. |
 | The alarm handler | As [Reminders' handler](../reminders/spec.md#the-rule) | As there: a reminder is never lost, and can show once more. |
@@ -949,8 +973,8 @@ those sections holds, except what this section says. Sync is off at first.
    point 1). Its times and its repeat have a fixed length.
 3. The later edit of a record wins as a whole. An occurrence is a record
    of its own. So two phones can change two dates of one event, and one of
-   them the event itself, and nothing is lost. If both change the same
-   date, the later edit counts
+   them its title, and nothing is lost. If both change the same date, the
+   later edit counts and the other is wiped
    ([One occurrence alone](#one-occurrence-alone), point 2).
 4. Records may arrive in any order. An event whose calendar has not come
    yet, or is deleted, shows in My calendar. A changed occurrence whose
@@ -958,7 +982,12 @@ those sections holds, except what this section says. Sync is off at first.
    shows nowhere, and once its event comes, that date does not show.
 5. An event deleted on one phone while one of its dates is changed on
    another leaves that changed date on every phone, as an entry of its
-   own. You can delete it.
+   own. You can delete it. The other way round, an event deleted on one
+   phone and edited later on another comes back on every phone. The dates
+   you deleted stay away, but the dates you changed come back as the event
+   has them: their own words and times were deleted with it. The same
+   holds for a new repeat that left them out, when a later edit elsewhere
+   brings the old repeat back.
 6. **Show** syncs, as every setting does: a calendar hidden on the tablet
    is hidden on the phone.
 7. The screens show what came at once. A save of a form open meanwhile
@@ -975,7 +1004,8 @@ phone-only values follow what it brought:
 |---|---|
 | An item that is new here, or back after a delete | It counts from now: its mark is the current moment, with no snooze. |
 | A new timing or new reminders | The mark is now, the snooze ends, and its notification goes. |
-| An item that is deleted | Its notification, snooze and values go. |
+| An item that is no longer one: deleted, cancelled, or another record of its occurrence counts now | Its notification, snooze and values go. |
+| A record of an occurrence that counts now, in place of another | If it is a changed one, it counts from now. |
 | A changed or cancelled occurrence | The event's snooze and notification go if they are about it. |
 | Anything else, or a version that loses | Nothing. |
 
@@ -1136,7 +1166,8 @@ Choices this page made without a decision by the owner on that point.
    does not reach it. It is deleted when a new repeat leaves it out, after
    a question.
 6. A changed date whose event was deleted on another phone stays, as an
-   entry of its own.
+   entry of its own. A cancelled date stays cancelled also when its event
+   is deleted and comes back.
 7. A tap opens a sheet to read, with **Edit** and **Delete**, not the form
    as in Tasks.
 8. Every week counts its weeks from Monday.
@@ -1154,6 +1185,11 @@ Choices this page made without a decision by the owner on that point.
 15. The eight colours, by name. Their values come with the build.
 16. The words of every screen, dialog and notification.
 17. A fixed binary content. The type names are the table names.
+18. A changed date that lost against another phone's is deleted and wiped
+    with the time of the one that counts, as ADR 0046 does with a file.
+    The build adds this to the protocol's
+    [Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
+    point 10.
 
 ## Open
 
@@ -1168,11 +1204,14 @@ Choices this page made without a decision by the owner on that point.
    them, nor is the delete of a large calendar.
 4. **An event of which every date was cancelled**, each on another phone,
    shows nowhere and stays stored.
-5. **One ID in two record types**, as Tasks' open item 6
+5. **Changed dates of an event that comes back.** They return as the event
+   has them ([What syncs](#what-syncs), point 5). Their words were wiped,
+   so nothing can bring them back.
+6. **One ID in two record types**, as Tasks' open item 6
    ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
    question 13).
-6. **Backups made before a wipe** still hold the deleted events. The user
+7. **Backups made before a wipe** still hold the deleted events. The user
    guide says so, as Notes' does.
-7. **Many missed reminders at once**, **"local only" for a watch** and
+8. **Many missed reminders at once**, **"local only" for a watch** and
    **how TalkBack reads the button**, as
    [Reminders' open items](../reminders/spec.md#open).
