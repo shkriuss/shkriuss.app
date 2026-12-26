@@ -22,6 +22,9 @@ month against the limits you plan. Its specification is
   place of its screens, with the same two buttons. It can tell this
   only after it has opened the file once with this version. Before,
   Budget started empty without a word.
+- **Save** with a wrong amount now scrolls to the amount and the words
+  under it. Before, on a phone held sideways, both could be out of
+  sight, and nothing seemed to happen.
 - **Make a backup** over an older backup file now leaves the older
   file as it is when Budget cannot read your budget. Before, Budget
   emptied it first, and you were left with no backup. When a backup
