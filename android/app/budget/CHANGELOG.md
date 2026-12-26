@@ -46,7 +46,8 @@ Released as `budget-v1.1.0`.
 - After a read of the database failed once, the entry form, **Rename**
   and the limit dialog still close when what they are open on is
   deleted, for example by sync, and **No limit** still follows the
-  limit. Before, they no longer did.
+  limit. Before, one that was open at that read no longer did, until you
+  closed it and opened it again.
 - When the wipe at start fails, the end of the next **Undo** now always
   tries it again. Before, an **Undo** that ended just after that wipe
   failed could miss it, and the deleted records waited, not yet wiped,
