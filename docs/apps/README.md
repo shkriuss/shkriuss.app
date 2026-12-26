@@ -33,6 +33,8 @@ Folders:
   specification.
 - [photos/](photos/README.md): Photos, encrypted photos and videos by day
   and in albums, with its specification.
+- [grammar/](grammar/README.md): Grammar, which checks English text on the
+  phone and keeps none of it, with its specification.
 
 What else belongs here:
 

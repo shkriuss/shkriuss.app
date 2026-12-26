@@ -1,7 +1,9 @@
 # 0011 No native code, Grammar exception
 
 - Status: Accepted. Its sentence on the GrapheneOS checklist superseded
-  by [0039](0039-no-manual-checklist-for-a-release.md).
+  by [0039](0039-no-manual-checklist-for-a-release.md). "No language model"
+  in point 2 narrowed by
+  [0058](0058-grammar-runs-harper-sealed-and-holds-no-key.md), point 5.
 - Date: 2026-11-10
 - Source: [plan](../plan/PLAN.md) sections 2 (decision 7), 3 and 16, the
   owner's review of
@@ -49,12 +51,14 @@
   in [build.md](../development/build.md#native-code-from-compose).
 - Before any Grammar code, its Rust build, its supply chain and its memory
   tagging tests need their own design doc and the owner's approval
-  ([PROMPTS.md](../development/PROMPTS.md)).
+  ([PROMPTS.md](../development/PROMPTS.md)). That doc is
+  [Grammar's engine](../architecture/grammar-engine.md).
 - Grammar passes the same GrapheneOS checklist as every other app. See
   [0002](0002-grapheneos-first-minimum-android-13.md).
   - Superseded by [0039](0039-no-manual-checklist-for-a-release.md),
     on 2026-11-15: no release waits for a manual checklist. 0039 is
     decided again before the first release of Grammar, because of its
-    native code.
+    native code. [0058](0058-grammar-runs-harper-sealed-and-holds-no-key.md),
+    point 7, decides it.
 - No WebView and no runtime code loading are in
   [0019](0019-no-webview-no-runtime-code-loading.md).

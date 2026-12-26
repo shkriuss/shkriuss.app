@@ -1,6 +1,8 @@
 # 0039 No manual checklist for a release
 
-- Status: Accepted
+- Status: Accepted; point 4 decided for Grammar by
+  [0058](0058-grammar-runs-harper-sealed-and-holds-no-key.md): one try by
+  the owner before its first release
 - Date: 2026-11-15
 - Source: the owner's decisions on
   [pull request 46](https://github.com/shkriuss/shkriuss.app/pull/46).

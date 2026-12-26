@@ -1,7 +1,9 @@
 # 0035 The recovery key comes when it is first needed
 
 - Status: Accepted; point 3 extended by
-  [0041](0041-the-handover-between-apps.md)
+  [0041](0041-the-handover-between-apps.md). Not for Grammar, which has no
+  recovery key
+  ([0058](0058-grammar-runs-harper-sealed-and-holds-no-key.md), point 2)
 - Date: 2026-11-13
 - Source: Phase 2, step 2.1, the specification of Water
   ([spec.md](../apps/water/spec.md#the-recovery-key-when-first-needed)).
