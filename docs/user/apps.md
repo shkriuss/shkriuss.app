@@ -7,11 +7,11 @@ example `app.shkriuss.catalog`.
 | App | What it is | Status |
 |---|---|---|
 | Catalog | A gallery of the shared design components and screens, for development. Most people do not need it. | Released: 0.3.0 |
-| [Water](water.md) | Log the water you drink, see how close you are to your daily goal, and get reminders during the hours you choose. The pilot app. | Released: 1.0.2 |
+| [Water](water.md) | Log the water you drink, see how close you are to your daily goal, and get reminders during the hours you choose. The pilot app. | Released: 1.1.0 |
 | [Reminders](reminders-app.md) | Set one-time and repeating reminders with a title, and see each one as a notification at its time. | Released: 1.0.1 |
 | [Tasks](tasks.md) | Keep the things you have to do in lists, with a due date, a repeat and a reminder if you want them. | Released: 1.0.0 |
 | [Notes](notes.md) | Write notes with simple formatting, attach files, encrypted on your phone, and find them again with search. | Released: 1.0.0 |
-| [Sync](sync.md) | Keep your apps the same on your phones and tablets, through a server in your own Cloudflare account. Your items and files are locked: the server sees some facts about them, but cannot read them. The only app with network access. Budget can sync. The versions of Water, Reminders, Tasks and Notes out now cannot sync yet: their next versions can. | Released: 1.0.0 |
+| [Sync](sync.md) | Keep your apps the same on your phones and tablets, through a server in your own Cloudflare account. Your items and files are locked: the server sees some facts about them, but cannot read them. The only app with network access. Water and Budget can sync. The versions of Reminders, Tasks and Notes out now cannot sync yet: their next versions can. | Released: 1.0.0 |
 | [Budget](budget.md) | Keep what you spend and what you receive, each in a category and in its own currency, and see each month against the limits you plan. | Released: 1.0.0 |
 | [Meals](meals.md) | Keep a log of what you eat, meal by meal, with photos if you want them, encrypted on your phone. | In development |
 | Repairs | | Planned |

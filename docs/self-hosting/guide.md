@@ -27,7 +27,7 @@ ones here. [Known limits](#known-limits) lists what is not checked yet.
   of them need Android 15 or newer.
 
 Sync can join a server only through an app that can allow a join. Of
-the versions out now, only Budget 1.0.0 can. Water 1.0.2, Reminders
+the versions out now, only Water 1.1.0 and Budget 1.0.0 can. Reminders
 1.0.1, Tasks 1.0.0 and Notes 1.0.0 cannot: their next versions can
 ([Known problems of Sync](../user/sync.md#known-problems), point 11).
 

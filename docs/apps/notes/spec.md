@@ -1217,8 +1217,7 @@ Choices this page made without a decision by the owner on that point.
 2. **Backups made before a wipe** still hold the deleted text and files.
    The user guide says so.
 3. **A backup that Android stops** because Notes was left in the
-   background too long shows no result. Drive and Photos decide again
-   for large files.
+   background too long shows no result.
 4. **How TalkBack reads the marks** in the text, such as "- [ ]". No
    check on a phone has noted it yet.
 5. **The keyboard that does not learn** ([assumption 5](#assumptions)),

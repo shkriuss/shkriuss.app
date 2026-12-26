@@ -7,6 +7,10 @@ get reminders during the hours you choose. Its specification is
 
 ## Unreleased
 
+## 1.1.0 (2026-12-26)
+
+Released as `water-v1.1.0`.
+
 - If the file with your drinks is damaged, Water no longer deletes it.
   It says so in place of its screens, with two buttons. **Try again**
   checks the file once more. **Start empty** puts it aside and starts
@@ -45,7 +49,7 @@ get reminders during the hours you choose. Its specification is
   a screen lock, the row **App lock** in Settings now says "Needs
   repair", as the app lock screen does, and the security screen says
   that Water cannot tell. Before, both said that the app lock is off,
-  while Water locked as if it were on.
+  and Water opened as if it were.
 - When the phone's storage is full, a reminder no longer closes Water
   in the background. The notice that a reminder could not be shown
   still comes, and the next reminder is still set. A reminder may then
@@ -55,17 +59,17 @@ get reminders during the hours you choose. Its specification is
   is now the nearest day that Water can keep: 1 January 1970 or 31
   December 9999. Today shows that day, and a drink or a goal is saved
   on it. What you save also gets the nearest time that Water can keep.
-  Before, it got the clock's day and time, which no backup and no other
-  phone takes, so every backup after it said "This backup cannot be
-  used".
+  Before, it got the clock's day and time. Each backup after it said
+  "Backup written", but could not be restored: Water said that it
+  cannot read it.
 - At each start, Water now repairs what an older version saved with the
   phone's clock set before 1970 or past the year 9999. A time before
   1970 becomes 1 January 1970, and a time past the year 9999 becomes
   the time of the repair, so you can still change or delete it later.
   The day of a drink or a goal moves to 1 January 1970 or 31 December
-  9999. Sync then sends it to your other phones. Before, every backup
-  after it said "This backup cannot be used", and your other phones did
-  not take it.
+  9999. Then new backups can be restored, and sync sends it to your
+  other phones. A backup with such a time, made before the repair, still
+  cannot be restored: make a new one.
 - If Android cannot read one of Water's key files for a moment, Water
   now waits until it can. The security screen says that the keys could
   not be read now. It no longer offers **I do not have those words**,
