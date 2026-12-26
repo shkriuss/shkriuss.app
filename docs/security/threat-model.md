@@ -354,8 +354,8 @@ What stops it:
    ([ADR 0041](../adr/0041-the-handover-between-apps.md)) and the
    courier interface of sync
    ([ADR 0005](../adr/0005-no-network-permission-in-data-apps.md)),
-   built on both sides, in the Sync app and in Water, Reminders, Tasks
-   and Notes.
+   built on both sides, in the Sync app and in Water, Reminders, Tasks,
+   Notes, Budget and Meals.
    The handover:
    - The suite defines no permission for it. Its screen and its status
      provider are exported to every app
@@ -1886,10 +1886,10 @@ Status: **Partly met.**
   - Clearing an app's data in Android's settings deletes everything of
     that app, keys included.
   - Deleting from the sync server: one action in the Sync app closes
-    the server for every device, and the user then deletes the server
-    and its storage in the Cloudflare dashboard
-    ([sync-protocol.md](../architecture/sync-protocol.md#deleting-everything-and-moving)). Not
-    built yet.
+    the server for every device. That does not delete the synced
+    records and files: the user then deletes the server and its storage
+    in the Cloudflare dashboard, because no app can
+    ([sync-protocol.md](../architecture/sync-protocol.md#deleting-everything-and-moving)).
 - MASWE-0077, what is shown: the user chooses whether notifications show
   their text, and whether the app blocks screenshots.
 - MASWE-0078, consent: nothing leaves the phone unless the user sets up

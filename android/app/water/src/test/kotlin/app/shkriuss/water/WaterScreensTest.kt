@@ -32,6 +32,8 @@ import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.feature.water.R
+import app.shkriuss.feature.water.SettingsRules
+import app.shkriuss.feature.water.WaterUnit
 import app.shkriuss.feature.water.data.IntakeEntity
 import app.shkriuss.feature.water.data.SettingsEntity
 import java.time.ZoneOffset
@@ -439,6 +441,39 @@ class WaterScreensTest {
         field(R.string.water_second).performTextReplacement("300")
         compose.tap(R.string.water_save)
         compose.waitForText("150 ml, 300 ml, 500 ml")
+    }
+
+    @Test
+    fun theQuickAmountsDialogKeepsTheUnitItOpenedWithWhenSyncChangesTheUnit() {
+        seed { changeSettings { SettingsRules.withUnit(it, WaterUnit.US_FLUID_OUNCES) } }
+        openSetting(R.string.water_quick_amounts)
+        field(R.string.water_first).assert(hasText("5"))
+
+        // The other phone changed the unit, and with it the default amounts.
+        seed { changeSettings { SettingsRules.withUnit(it, WaterUnit.MILLILITRES) } }
+        // The row behind the dialog shows the new unit.
+        compose.waitForText("150 ml, 250 ml, 500 ml")
+        field(R.string.water_first).assert(hasText("5")).assert(hasText("fluid ounces", substring = true))
+        field(R.string.water_second).performTextReplacement("10")
+        compose.tap(R.string.water_save)
+
+        // The two fields that were not changed leave the amounts that sync brought.
+        compose.waitForText("150 ml, 296 ml, 500 ml")
+        assertEquals(listOf(150, 296, 500), settings().quickAmountsMl)
+    }
+
+    @Test
+    fun theGoalDialogKeepsTheUnitItOpenedWithWhenSyncChangesTheUnit() {
+        seed { changeSettings { it.copy(unit = WaterUnit.US_FLUID_OUNCES) } }
+        openSetting(R.string.water_daily_goal)
+
+        seed { changeSettings { it.copy(unit = WaterUnit.MILLILITRES) } }
+        compose.waitForText("2,000 ml")
+        field(R.string.water_daily_goal).performTextReplacement("70")
+        compose.tap(R.string.water_save)
+
+        compose.waitForText("2,070 ml")
+        assertEquals(2_070, goalOfToday())
     }
 
     @Test
