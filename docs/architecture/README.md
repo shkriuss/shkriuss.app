@@ -19,7 +19,10 @@ Pages:
   each data app does (`core/sync-client`), with the courier provider of
   Water, Reminders, Tasks, Notes, Budget and Meals. The Sync app is built and
   released.
-
+- [Large files](large-files.md): how Drive and Photos keep files of up to
+  several gigabytes and their thumbnails: adding, reading from the
+  middle, showing without writing them out, room on the phone, and what
+  sync needs before it can carry them. Not built.
 - [Notifications and alarms](notifications.md): how `core/notify` sets
   exact alarms, keeps them right after a reboot, an update and a change
   of the time or the time zone, shows notifications, and what a screen

@@ -2529,7 +2529,9 @@ Not decided here. Each says what decides it.
 6. **Purging deletion markers**, in a later version
    ([Deletion markers](#deletion-markers), point 5).
 7. **A hash for each chunk.** Today a wrong stream is found at its
-   end. Fine for 25 MB. To decide before Drive and Photos. Chunks
+   end. Fine for 25 MB. To decide before Drive and Photos sync, with
+   what else they need
+   ([large-files.md](large-files.md#what-sync-needs-first)). Chunks
    that are wrong on the server are found only by a device that
    fetches them, and nothing replaces them in this version.
 8. **Records that do not fit D1.** 500 MB on the free plan, and
