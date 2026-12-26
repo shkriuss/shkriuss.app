@@ -280,9 +280,9 @@ Rules:
      elsewhere. Check the times and the reminders."
 9. **All dates.** A new timing can leave out the original day of a changed
    occurrence. Save then deletes its record in the same transaction, and
-   asks first: "Delete the dates you changed?", "The new repeat leaves out Fri 20 Nov and Thu
-   3 Dec, which you changed on their own.", with **Delete and save** and
-   **Cancel**. After three dates: "and 4 more". With no repeat, every
+   asks first: "Delete the dates you changed?", "The new repeat leaves out
+   Fri 20 Nov and Thu 3 Dec, which you changed on their own.", with
+   **Delete and save** and **Cancel**. After three dates: "and 4 more". With no repeat, every
    changed one goes. One that came after the question was asked stays.
    A cancelled record always stays. It holds no text, and it hides its day
    again if the repeat takes that day in again.
@@ -764,9 +764,8 @@ As in [Budget](../budget/spec.md#deleting-and-the-wipe), and:
    `deleteAndWipeAt`: every phone that has both writes the same record,
    and a later edit of the lost one still wins. It runs after a page of
    sync, after a restore and at every start, but waits while an **Undo** of
-   that occurrence is open here. One with the very same
-   `updatedAt` is left alone. A cancelled one that lost holds no text and
-   stays.
+   that occurrence is open here. One with the very same `updatedAt` is
+   left alone. A cancelled one that lost holds no text and stays.
 
 ## When things go wrong
 
