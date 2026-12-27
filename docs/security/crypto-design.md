@@ -438,13 +438,41 @@ destroying it.
    storage, rename it over the old one, flush the folder. Where the new
    hardware key needs no prompt, the app first opens the new blob again
    to check it.
+   - If one of these steps fails, for example on a full phone, the app
+     gets the answer "needs keys this app does not have now". What was
+     there before stays, or the new file is there, whole.
+   - If the new file is in place, and only the flush of the folder
+     failed, the app first writes the same file once more, with all the
+     steps. Storage that failed only for a moment then costs nothing.
+   - If that fails too, the setup of a recovery key reads what is stored
+     before a screen says how it went. The keys are called "not stored"
+     only if that is certain. Otherwise the user could throw the only
+     copy of the words away. If a keyset cannot be read then, the screen
+     says that the app cannot tell, and to keep the paper.
+   - A removal gets the same answer, unless Android says that the file is
+     gone and the folder is flushed.
+   - One write that fails gives another answer: that of the first random
+     `file-key` of an app with no recovery key. It is a plain storage
+     error, as when the file itself cannot be written, and the app says
+     that the phone may be full. The answer above would send the user to
+     a recovery key that the app does not have.
 7. An old hardware key is deleted only after every keyset it wrapped is
    safely stored under another key.
 8. At start, the app deletes hardware keys of its own that no keyset
    file names. It does this only if it could read the header of every
    keyset file. It deletes only keys that the Keystore's list shows. A
    file in `shk-keys/` that the code does not know counts as "could not
-   read every header".
+   read every header". So does a keyset file that Android cannot look at
+   at that moment.
+   - Each keyset file must be read, or Android must say for certain that
+     it is not there. The list of the folder does not count as proof:
+     when Android cannot read the folder to its end, the list is short or
+     empty, and nothing says so.
+   - A `.tmp` file that a stopped or failed write left behind does not
+     count, also when it cannot be deleted now
+     ([Where keys are stored](#where-keys-are-stored)). A hardware key
+     that only such a file names is deleted. Nothing is lost: nothing
+     uses a keyset before its file is in place.
    - The set-aside folder is not read here. A set-aside file names no
      hardware key, so the key that wrapped it is deleted like any key
      that no keyset file names. The Keystore refused that blob, so the
@@ -718,7 +746,14 @@ keyset at once. So
    - A file has the name of its keyset, with no ending: `record`,
      `backup`, `file-key`, `file-key-old`, `file-key-kept`, `recovery`.
    - While a file is replaced, the new one is written as `<name>.tmp`. A
-     `.tmp` file that a stop left behind is deleted at start.
+     write that fails before the rename deletes it. One that a stop left
+     behind is deleted at start, and only a file whose whole name is
+     that one: a keyset file that Android cannot look at for a moment is
+     never taken for it. If storage refuses the deletion, the app starts
+     all the same, and each start tries again. No code reads a `.tmp`
+     file. It must go all the same: one from a turn-off of the app lock
+     that stopped before the rename holds the file keys under the
+     Unlocked key, while the app lock is still on.
    - Before a damaged keyset file is written over or given up, it is
      copied to `shk-keys-set-aside/<name>-<n>`. The copy is written as a
      new file, flushed, renamed to the next free number without
@@ -766,6 +801,13 @@ keyset at once. So
    removed. The next use reads the files again. A keyset kept from before
    a change that failed half way would seal with the wrong key. Only the
    app lock keeps `file-key` again right after its own write.
+   - A write or a removal that failed drops them too. The file may be
+     changed or gone all the same, and what its old keyset sealed from
+     then on might not open after the next start.
+   - One keyset stays after a write that failed: a `file-key` in memory
+     that is the very keyset that was written. It fits the old file and
+     the new one. If the Lock key is gone, it can be the only one left
+     ([Turning it on, unlocking, turning it off](#turning-it-on-unlocking-turning-it-off)).
    - A change of `file-key-kept` drops nothing. That keyset is never held
      in memory and seals nothing. So an unlocked app stays unlocked when
      the user deletes a damaged file.
@@ -1363,7 +1405,10 @@ order a stop at any point is harmless:
   was made and that no file names yet is deleted at the next start
   (rule 8).
 - After step 5 no file names the old key. If step 6 did not happen, the
-  next start deletes it (rule 8).
+  next start deletes it (rule 8). That is so too if storage goes on
+  failing at the end of step 5, with the new file in place (rule 6): the
+  app lock is on, and a power loss could still bring the old file back,
+  which only the old key opens (rule 7).
 - If the prompt is cancelled, the app lock stays off and the new Lock
   key is deleted. The other keysets already sit under the new key of
   step 2. The next try has nothing to move.
@@ -1391,8 +1436,10 @@ Turn off, while unlocked:
 2. Delete the Lock key.
 
 If the app finds the Lock key gone while the `file-key` keyset is still
-in memory, it does the same at once. Then no words are needed. This
-helps only if the app was unlocked when the screen lock was removed.
+in memory, it does the same at once. Then no words are needed. If the
+file cannot be written now, the keyset stays in memory, and the next use
+tries again. This helps only if the app was unlocked when the screen lock
+was removed.
 
 ### What works while an app is locked
 
@@ -2323,7 +2370,7 @@ and the 16 bytes of the device ID. Its plaintext is `01` and the name.
 
 ## What the tests must cover
 
-Items 1 to 8 and 10 to 14 are unit tests
+Items 1 to 8 and 10 to 15 are unit tests
 ([build.md](../development/build.md#unit-tests)). Item 9 runs on
 emulators, in the emulator job of CI. Those tests and what they showed
 are in
@@ -2370,12 +2417,15 @@ constructor, and the tests pass a software one with the same byte layout.
     words; refused without proof, with other words, and with a proof
     that holds more keys; a stop after the copy; a set-aside copy is
     never written over; damage that a prompt found; giving up, and what
-    is never given up. In `RepairTest` and `KeysetFilesTest`.
+    is never given up; giving up when the file cannot be removed. In
+    `RepairTest` and `KeysetFilesTest`.
 12. Every keyset in memory is dropped after a write
     ([Keys in memory](#keys-in-memory), point 7),
     so that a change that failed half way leaves nothing stale behind.
     In `StartOverTest`. A change of `file-key-kept` locks nothing. In
-    `FileKeyMoveTest`.
+    `FileKeyMoveTest`. A write or a removal that failed drops them too,
+    but for the keyset that was written. In `RepairTest`,
+    `FileKeyMoveTest`, `AppLockTest` and `SyncKeysTest`.
 13. The checks of the words before the app lock.
     Four words of the kept key, and all 24 words, give a proof that names
     the key ID of `record`; a wrong word, another recovery key, three or
@@ -2394,6 +2444,19 @@ constructor, and the tests pass a software one with the same byte layout.
     with a damaged keyset file, with the app lock on and after it was
     reset; four words checked by a keeper are the proof for the app lock
     only with the asking app's own `record`. In `HandoverTest`.
+15. Storage that refuses a change of a keyset file. A write on a full
+    phone, at each write of a setup and of the app lock: it is reported,
+    the old file is whole, and a second try finishes it. The first random
+    `file-key` that cannot be stored is a storage error, not an answer
+    about keys. A removal that fails, or that may not survive a power
+    loss, is reported. After a setup that failed, the app knows whether
+    all its keys are stored, or that it cannot tell. A left-over `.tmp`
+    file that cannot be deleted
+    does not stop the start. A keyset file that Android cannot look at
+    for a moment is not deleted at start, and neither is a hardware key,
+    also when the list of the folder is short or empty.
+    In `KeysetFilesTest`, `HardwareKeyRulesTest`, `FileKeyMoveTest`,
+    `KeySetupTest` and `AppLockTest`.
 
 ## Assumptions
 

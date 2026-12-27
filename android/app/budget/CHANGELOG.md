@@ -7,6 +7,17 @@ month against the limits you plan. Its specification is
 
 ## Unreleased
 
+- If the phone has no room left while you set up the recovery key, or
+  turn the app lock on or off, Budget now says that it did not work, and
+  you can try again. Before, Budget closed.
+- If Android cannot delete what a stopped change of a key file left
+  behind, Budget now opens all the same, and tries again at each start.
+  Before, Budget closed at each start.
+- If Android could not read the key files for a moment while Budget
+  started, Budget could delete one of them, or the keys of the phone
+  that open them. After that, the app lock could be off, or Budget asked
+  for your 24 recovery words again. Now Budget leaves them as they are.
+
 ## 1.1.0 (2026-12-27)
 
 Released as `budget-v1.1.0`.

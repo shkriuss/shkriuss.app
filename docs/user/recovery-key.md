@@ -147,6 +147,9 @@ What this means:
    phone keep the recovery key.
    - Close the prompt, or tap **Not now**, to keep only the paper copy.
      Everything else works.
+   - If the app says that it cannot tell whether your recovery key is set
+     up, keep the paper. Open the security screen in a moment. It says
+     whether the app has its keys.
 7. Tap **Done**.
 
 ## Enter your recovery key

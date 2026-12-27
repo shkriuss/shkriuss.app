@@ -20,7 +20,11 @@ enum class BlobAnswer(internal val text: String) {
     /** A sealed record or a wrapped file key names a key ID that is not in the keyset. */
     NEEDS_ANOTHER_RECOVERY_KEY("Needs another recovery key"),
 
-    /** The keyset is not stored, its hardware key is gone or not usable now, or the app is locked. */
+    /**
+     * The keyset is not stored, its hardware key is gone or not usable now,
+     * or the app is locked. Also when a keyset file cannot be read, written
+     * or removed now, for example on a full phone.
+     */
     NEEDS_KEYS_NOT_HERE_NOW("Needs keys this app does not have now"),
 
     /** Tink or the Keystore refused the blob, or the blob is cut or not well formed. */

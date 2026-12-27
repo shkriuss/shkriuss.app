@@ -7,6 +7,18 @@ year. Its specification is
 
 ## Unreleased
 
+- If the phone has no room left while you set up the recovery key, or
+  turn the app lock on or off, Reminders now says that it did not
+  work, and you can try again. Before, Reminders closed.
+- If Android cannot delete what a stopped change of a key file left
+  behind, Reminders now opens all the same, and tries again at each
+  start. Before, Reminders closed at each start.
+- If Android could not read the key files for a moment while Reminders
+  started, Reminders could delete one of them, or the keys of the phone
+  that open them. After that, the app lock could be off, or Reminders
+  asked for your 24 recovery words again. Now Reminders leaves them as
+  they are.
+
 ## 1.1.0 (2026-12-26)
 
 Released as `reminders-v1.1.0`.

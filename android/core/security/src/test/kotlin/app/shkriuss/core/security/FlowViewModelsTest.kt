@@ -41,8 +41,12 @@ class FlowViewModelsTest {
 
     private fun enter(app: SoftwareKeysApp, startOver: Boolean = false) = EnterViewModel(app.crypto, startOver, inline)
 
-    /** Goes through the create flow to the keeping step, with a wrong answer first. Returns the words. */
-    private fun createUpToKeeping(model: CreateViewModel): List<String> {
+    /**
+     * Goes through the create flow to the keeping step, with a wrong answer
+     * first. [beforeStoring] gets the words just before their keys are
+     * stored. Returns the words.
+     */
+    private fun createUpToKeeping(model: CreateViewModel, beforeStoring: (List<String>) -> Unit = {}): List<String> {
         assertEquals(CreateIntro, model.state.value)
         model.onShowWords()
         val words = (model.state.value as CreateWords).words
@@ -62,6 +66,7 @@ class FlowViewModelsTest {
         model.onWordsWritten()
         val confirm = model.state.value as CreateConfirm
         confirm.positions.forEachIndexed { index, position -> model.onAnswerChange(index, words[position - 1]) }
+        beforeStoring(words)
         model.onCheck()
         return words
     }
@@ -465,6 +470,120 @@ class FlowViewModelsTest {
             assertEquals(FlowDone(Kept.KEPT), model.state.value)
             assertEquals(words, app.crypto.setup.beginShowRecoveryKey().finish().words())
         }
+    }
+
+    @Test
+    fun aFullPhoneAtTheEndOfKeepingTheKeyOffersAnotherTry() {
+        val (app, folder) = newApp()
+        val model = create(app)
+        val words = createUpToKeeping(model)
+        fillPhoneFor("recovery", folder)
+
+        answer(model, PromptOutcome.SUCCEEDED)
+
+        assertEquals("nothing was kept", FlowKeeping(note = KeepNote.FAILED), model.state.value)
+        assertFalse(app.crypto.status().keepsRecoveryKey)
+        model.onKeepAgain()
+        answer(model, PromptOutcome.SUCCEEDED)
+        assertEquals(FlowDone(Kept.KEPT), model.state.value)
+        assertEquals(words, app.crypto.setup.beginShowRecoveryKey().finish().words())
+    }
+
+    @Test
+    fun aKeyThatIsInPlaceWhenKeepingItFailsIsNeverSaidToBeNotKept() {
+        // What the app can read of the kept copy after the failure, and what the flow then says.
+        listOf(false to Kept.KEPT, true to null).forEach { (readFails, kept) ->
+            val (app, _) = newApp()
+            val model = create(app)
+            val words = createUpToKeeping(model)
+            // The new file takes its place, and storage cannot say that it stays.
+            app.keysetChangeFails = true
+            if (readFails) app.keysetReadFails = { name -> name == "recovery" }
+
+            answer(model, PromptOutcome.SUCCEEDED)
+
+            assertEquals("the read fails too: $readFails", FlowDone(kept), model.state.value)
+            assertNull("the key left memory", heldKey(model, FlowViewModel::class.java, "keeping"))
+            app.keysetChangeFails = false
+            app.keysetReadFails = null
+            assertEquals("the phone keeps it", words, app.crypto.setup.beginShowRecoveryKey().finish().words())
+        }
+    }
+
+    /**
+     * Leaves only the `record` file of [words] to write, and lets the
+     * storage fail once it is in place: it cannot say that the file stays.
+     * With [unreadable], it cannot read the file then either.
+     */
+    private fun failAtTheEndOfStoring(app: SoftwareKeysApp, folder: File, words: List<String>, unreadable: Boolean) {
+        folder.listFiles()?.forEach { it.delete() }
+        stoppedSetup(app, folder, (RecoveryWords.parse(words.joinToString(" ")) as RecoveryWordsResult.Accepted).recoveryKey)
+        app.keysetChangeFails = true
+        if (unreadable) app.keysetReadFails = { name -> name == "record" }
+    }
+
+    @Test
+    fun aNewRecoveryKeyThatIsInPlaceWhenStoringItFailsIsNeverSaidToBeNotStored() {
+        listOf(false, true).forEach { startOver ->
+            val (app, folder) = newApp()
+            if (startOver) stoppedSetup(app, folder, app.crypto.setup.createRecoveryKey())
+            val model = create(app, startOver)
+
+            val words = createUpToKeeping(model) { failAtTheEndOfStoring(app, folder, it, unreadable = false) }
+
+            assertNotNull("start over: $startOver, the flow goes on", (model.state.value as FlowKeeping).prompt)
+            app.keysetChangeFails = false
+            answer(model, PromptOutcome.SUCCEEDED)
+            assertEquals(FlowDone(Kept.KEPT), model.state.value)
+            assertEquals("the words on the paper are the app's", words, app.crypto.setup.beginShowRecoveryKey().finish().words())
+        }
+    }
+
+    @Test
+    fun enteredWordsWhoseKeysAreInPlaceWhenStoringThemFailsAreNeverSaidToBeNotStored() {
+        listOf(false, true).forEach { startOver ->
+            val (app, folder) = newApp()
+            val words = app.crypto.setup.createRecoveryKey().words()
+            stoppedSetup(app, folder, app.crypto.setup.createRecoveryKey())
+            val model = enter(app, startOver)
+            failAtTheEndOfStoring(app, folder, words, unreadable = false)
+
+            enterAll(model, words)
+
+            assertNotNull("start over: $startOver, the flow goes on", (model.state.value as FlowKeeping).prompt)
+        }
+    }
+
+    @Test
+    fun whenNobodyCanTellWhetherTheKeysAreStoredTheFlowSaysThat() {
+        listOf(false, true).forEach { startOver ->
+            val (app, folder) = newApp()
+            if (startOver) stoppedSetup(app, folder, app.crypto.setup.createRecoveryKey())
+            val creates = create(app, startOver)
+            createUpToKeeping(creates) { failAtTheEndOfStoring(app, folder, it, unreadable = true) }
+            assertEquals("start over: $startOver", FlowFailed(SecurityProblem.CANNOT_TELL), creates.state.value)
+            assertNull("the key left memory", heldKey(creates, CreateViewModel::class.java, "key"))
+
+            val (other, otherFolder) = newApp()
+            val words = other.crypto.setup.createRecoveryKey().words()
+            stoppedSetup(other, otherFolder, other.crypto.setup.createRecoveryKey())
+            val enters = enter(other, startOver)
+            failAtTheEndOfStoring(other, otherFolder, words, unreadable = true)
+            enterAll(enters, words)
+            assertEquals("start over: $startOver", FlowFailed(SecurityProblem.CANNOT_TELL), enters.state.value)
+        }
+    }
+
+    @Test
+    fun keysThatAreSurelyNotStoredAreSaidToBeNotStored() {
+        val (app, folder) = newApp()
+        folder.mkdirs()
+        val model = create(app)
+
+        createUpToKeeping(model) { fillPhoneFor("record", folder) }
+
+        assertEquals(FlowFailed(SecurityProblem.NOT_NOW), model.state.value)
+        assertFalse(app.crypto.status().hasDerivedKeys)
     }
 
     @Test

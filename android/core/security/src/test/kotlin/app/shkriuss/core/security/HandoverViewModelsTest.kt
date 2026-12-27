@@ -281,6 +281,39 @@ class HandoverViewModelsTest {
     }
 
     @Test
+    fun keysThatAreInPlaceWhenStoringThemFailsAreNeverSaidToBeNotStored() {
+        val (keeper, key) = keeper()
+        val ends = listOf(false, true).map { unreadable ->
+            val folder = File(temporary.newFolder(), "shk-keys")
+            val asker = app(reminders, folder)
+            // Only the last file is left to write. It takes its place, and storage cannot say that it stays.
+            asker.crypto.setup.storeHandedOverKeys(keysFrom(keeper))
+            File(folder, "record").delete()
+            asker.keysetChangeFails = true
+            if (unreadable) asker.keysetReadFails = { name -> name == "record" }
+            val model = GetKeysViewModel(asker.crypto, inline)
+            model.onAnswer(KeeperAnswer.Keys(keysFrom(keeper)))
+            model.state.value
+        }
+        assertEquals(listOf(GetKeysDone(key.keyId.toString()), GetKeysFailed(GetKeysProblem.CANNOT_TELL)), ends)
+    }
+
+    @Test
+    fun keysThatAreSurelyNotStoredAreSaidToBeNotStored() {
+        val (keeper, _) = keeper()
+        val folder = File(temporary.newFolder(), "shk-keys")
+        val asker = app(reminders, folder)
+        folder.mkdirs()
+        fillPhoneFor("record", folder)
+        val model = GetKeysViewModel(asker.crypto, inline)
+
+        model.onAnswer(KeeperAnswer.Keys(keysFrom(keeper)))
+
+        assertEquals(GetKeysFailed(GetKeysProblem.NOT_NOW), model.state.value)
+        assertFalse(asker.crypto.status().hasDerivedKeys)
+    }
+
+    @Test
     fun keysThatBringBackTheFilesOfAResetAppLockSaySoAndTellTheWatcher() {
         val (keeper, key) = keeper()
         val asker = app(reminders)
@@ -377,6 +410,27 @@ class HandoverViewModelsTest {
         val inNotes = FlowDone(kept = null, keptIn = listOf("Notes"))
         assertEquals("Notes keeps it on this phone, and that is certain", setOf(inNotes, FlowDone(Kept.KEPT)), ends.toSet())
         assertEquals("also when this app knew at first that it keeps the key", listOf(inNotes, inNotes), ends.take(2))
+    }
+
+    @Test
+    fun notNowNeverSaysThatThisAppDoesNotKeepAKeyThatItCouldNotLookAt() {
+        val (_, key) = keeper()
+        val notes = KeeperApp("app.shkriuss.notes", "Notes", key.keyId.toString())
+        val ends = listOf(true, false).map { stillUnreadable ->
+            val app = app(reminders)
+            app.crypto.setup.storeDerivedKeys(key)
+            app.crypto.setup.beginKeepRecoveryKey(key)!!.finish()
+            val model = EnterViewModel(app.crypto, startOver = false, background = inline, suite = FakeSuiteApps(listOf(notes)))
+            key.words().forEach { model.onTyped(it); model.onWord(it) }
+            app.keysetReadFails = { name -> name == "recovery" }
+            model.onCheck()
+            assertEquals("the app cannot see its own copy", FlowKeepAsk(listOf("Notes")), model.state.value)
+            if (!stillUnreadable) app.keysetReadFails = null
+
+            model.onSkipKeeping()
+            model.state.value
+        }
+        assertEquals(listOf(FlowDone(kept = null, keptIn = listOf("Notes")), FlowDone(Kept.KEPT)), ends)
     }
 
     @Test

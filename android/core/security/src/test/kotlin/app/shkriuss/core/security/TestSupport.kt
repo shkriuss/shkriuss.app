@@ -17,6 +17,8 @@ import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.crypto.SignedJoin
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.concurrent.Executor
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineDispatcher
@@ -47,6 +49,15 @@ internal fun damage(file: File) {
  */
 internal fun cut(file: File) {
     file.writeBytes(file.readBytes().copyOf(4))
+}
+
+/**
+ * Makes the next write of the keyset file [name] in [folder] fail as on a
+ * full phone: it can be started, and takes no byte. The file that is there
+ * stays.
+ */
+internal fun fillPhoneFor(name: String, folder: File) {
+    Files.createSymbolicLink(File(folder, "$name.tmp").toPath(), Path.of("/dev/full"))
 }
 
 /** Runs each piece of work at once, on the test's thread. */

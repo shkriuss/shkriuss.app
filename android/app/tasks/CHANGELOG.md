@@ -7,6 +7,17 @@ specification is
 
 ## Unreleased
 
+- If the phone has no room left while you set up the recovery key, or
+  turn the app lock on or off, Tasks now says that it did not work, and
+  you can try again. Before, Tasks closed.
+- If Android cannot delete what a stopped change of a key file left
+  behind, Tasks now opens all the same, and tries again at each start.
+  Before, Tasks closed at each start.
+- If Android could not read the key files for a moment while Tasks
+  started, Tasks could delete one of them, or the keys of the phone that
+  open them. After that, the app lock could be off, or Tasks asked for
+  your 24 recovery words again. Now Tasks leaves them as they are.
+
 ## 1.1.0 (2026-12-26)
 
 Released as `tasks-v1.1.0`.

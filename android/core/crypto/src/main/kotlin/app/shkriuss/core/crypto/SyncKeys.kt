@@ -121,8 +121,9 @@ class SyncKeys internal constructor(private val vault: KeyVault) {
      * keyset under its Background key (crypto-design.md, "The name key",
      * point 2). A stored name key that is damaged is first copied to the
      * set-aside folder. Throws [BlobException] if what is stored cannot be
-     * judged now, and [CannotMakeHardwareKeyException] if a Background key
-     * is needed and Android could make none.
+     * judged now or the file cannot be written now, and
+     * [CannotMakeHardwareKeyException] if a Background key is needed and
+     * Android could make none.
      */
     fun storeNameKey(signed: SignedJoin) = sync {
         when (vault.look(KeysetName.RECORD)) {
@@ -148,7 +149,8 @@ class SyncKeys internal constructor(private val vault: KeyVault) {
     /**
      * Deletes the name key and the Background key that wraps it. A damaged
      * file is first copied to the set-aside folder. A name key that
-     * Android cannot look at now stays, and this throws [BlobException].
+     * Android cannot look at now stays, and this throws [BlobException]. It
+     * throws it also if the file cannot be removed now.
      */
     fun deleteNameKey() = sync {
         val key = vault.namedKeyOrNull(KeysetName.RECORD)

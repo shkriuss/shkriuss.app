@@ -386,8 +386,8 @@ second build must write the same mapping file, or the release stops. See
   `core/testing`, checks the names of the four screenshot
   configurations, and the screen that each one sets up
   ([Screenshot tests](#screenshot-tests)).
-- `core/crypto` has 30 test classes with 316 tests. They are the items 1
-  to 8 and 10 to 13 of "What the tests must cover" in
+- `core/crypto` has 30 test classes with 345 tests. They are the items 1
+  to 8 and 10 to 15 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
   the rules for hardware keys, and the example file of the backup format
   (`BackupExampleFileTest`, see `core/backup` below). `StartOverTest` and
@@ -406,7 +406,9 @@ second build must write the same mapping file, or the release stops. See
     byte layout. It can act like a phone that is locked, a Keystore that
     fails for a moment, a key that is gone and a screen lock that was
     removed. `StoppingStore` lets a test stop the app before any change
-    to a keyset file, and start it again. The stand-in is in the
+    to a keyset file, and start it again. `TestApp` can also act like a
+    full phone, and like storage that refuses to delete a file or to
+    flush the folder. The stand-in is in the
     module's [test fixtures](#test-fixtures), so that the tests of other
     modules can have real keys too.
   - `DesignVectorsTest`, `SyncVectorsTest` and `PublishedVectorsTest`
@@ -607,7 +609,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 33 test classes with 369 tests
+- `core/security` has 33 test classes with 386 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -999,7 +1001,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 18 test classes with 372 tests: the limits of every
+- `feature/notes` has 18 test classes with 374 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -1019,9 +1021,9 @@ second build must write the same mapping file, or the release stops. See
   state of each row, **Save a copy**, which never deletes its document,
   so that nothing logs its name, the type of a picked file read without
   `getType`, when the file keys may be used, also with a second screen
-  of Notes over the first, the limit of 1 GB and the
-  move of the file keys to the recovery key, with software keys on the
-  real code of `core/crypto` (`NoteFilesTest`); the images decoded from their
+  of Notes over the first, the limit of 1 GB, the first file on a full
+  phone and the move of the file keys to the recovery key, with software
+  keys on the real code of `core/crypto` (`NoteFilesTest`); the images decoded from their
   streams, scaled down, and the intents of the file picker
   (`NoteImagesTest`); the ViewModels and the one snackbar
   (`ViewModelsTest`), with an Undo that the database refuses, a

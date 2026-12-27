@@ -1,6 +1,7 @@
 package app.shkriuss.core.crypto
 
 import app.shkriuss.core.crypto.fixtures.SoftwareHardwareKeys
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -56,6 +57,54 @@ class KeySetupTest {
         assertTrue(expected.record.equalsKeyset((app.vault.look(KeysetName.RECORD) as Stored.Open).keyset))
         assertTrue(expected.backup.equalsKeyset((app.vault.look(KeysetName.BACKUP) as Stored.Open).keyset))
         assertTrue(expected.fileKey.equalsKeyset((app.vault.look(KeysetName.FILE_KEY) as Stored.Open).keyset))
+    }
+
+    @Test
+    fun theKeysOfARecoveryKeyAreStoredOnlyWhenAllThreeFilesHoldThem() {
+        val app = TestApp(temporary.newFolder())
+        val setup = app.open().setup
+        val key = setup.createRecoveryKey()
+        val handedOver = HandedOverKeys(TestKeys.derived(key), wordsChecked = false)
+        fun answers() = listOf(setup.isStored(key), setup.isStored(handedOver)).distinct().single()
+        assertEquals("nothing is stored", false, answers())
+
+        setup.storeDerivedKeys(key)
+        assertEquals(true, answers())
+        assertEquals("other words", false, setup.isStored(setup.createRecoveryKey()))
+
+        listOf(KeysetName.RECORD, KeysetName.BACKUP, KeysetName.FILE_KEY).forEach { name ->
+            app.readFails = { it == name }
+            assertNull("nobody can tell while ${name.text} cannot be read", answers())
+            app.readFails = null
+            val file = File(app.folder, name.text)
+            val whole = file.readBytes()
+            file.writeBytes(whole.copyOf(4))
+            assertEquals("${name.text} is damaged", false, answers())
+            file.delete()
+            assertEquals("${name.text} is missing", false, answers())
+            app.readFails = { it != name }
+            assertEquals("${name.text} is missing for certain, whatever the others hold", false, answers())
+            app.readFails = null
+            file.writeBytes(whole)
+            assertEquals(true, answers())
+        }
+        app.hardware.keystoreFails = true
+        assertNull("nobody can tell while the Keystore fails", answers())
+        app.hardware.keystoreFails = false
+        app.hardware.delete(HardwareKeyRef(HardwareKeyKind.BACKGROUND, 1))
+        assertEquals("the hardware key of record is gone", false, answers())
+    }
+
+    @Test
+    fun theKeysAreStoredAlsoWhileTheAppLockHoldsTheKeyOfTheFiles() {
+        val app = TestApp(temporary.newFolder())
+        val crypto = app.open()
+        val key = crypto.setup.createRecoveryKey()
+        crypto.setup.storeDerivedKeys(key)
+        crypto.appLock.beginTurnOn(crypto.setup.checkAllWords(key)!!).finish()
+        crypto.appLock.lock()
+
+        assertEquals(true, crypto.setup.isStored(key))
     }
 
     @Test
