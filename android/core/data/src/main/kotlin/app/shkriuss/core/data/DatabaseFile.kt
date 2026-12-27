@@ -6,7 +6,9 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseCorruptException
 import java.io.File
 import java.io.IOException
+import java.nio.file.DirectoryIteratorException
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,8 +91,8 @@ class DatabaseFile(
     init {
         // Before the database is opened, and before the app looks at its files. A few renames on one file system.
         finishStartEmpty()
-        // The mark of a file that is gone would call the next one damaged.
-        if (!file.exists()) mark.delete()
+        // The mark of a file that is gone would call the next one damaged. One that cannot be looked at now may be there.
+        if (Files.notExists(file.toPath())) mark.delete()
         remember()
     }
 
@@ -123,8 +125,7 @@ class DatabaseFile(
      * once: then the app may start again, and opens as usual.
      */
     suspend fun tryAgain(): Boolean = withContext(work) {
-        // A move that could not begin is called off: it would put aside a file that is fine.
-        (isFine() && wanted()?.delete() != false).also { fine -> if (fine) mark.delete() }
+        (isFine() && callOffStartEmpty()).also { fine -> if (fine) mark.delete() }
     }
 
     /**
@@ -138,7 +139,7 @@ class DatabaseFile(
 
     /** What was put aside and is not deleted yet, the newest first. */
     suspend fun setAside(): List<SetAsideFile> = withContext(work) {
-        folder.listFiles().orEmpty()
+        listed(folder).orEmpty()
             .mapNotNull { aside -> aside.name.toLongOrNull()?.let { at -> setAsideFile(aside, at) } }
             .sortedByDescending(SetAsideFile::atMillis)
     }
@@ -146,10 +147,15 @@ class DatabaseFile(
     /**
      * False only if it is certain that no file is put aside, not even in
      * part. The keys that such a file needs may go only then
-     * (docs/security/crypto-design.md, "The keys of a damaged database"). A
-     * list that fails, as a read of the storage can, makes nothing certain.
+     * (docs/security/crypto-design.md, "The keys of a damaged database").
+     * No list of the folder makes that certain, because one can miss a
+     * name. Android does: it removes a folder only if nothing is in it. So
+     * this is also true while the mark of a damaged file is there.
      */
-    suspend fun mayHaveSetAside(): Boolean = withContext(work) { listed(folder)?.any { it.name != MARK } ?: true }
+    suspend fun mayHaveSetAside(): Boolean = withContext(work) {
+        val isGone = Files.notExists(folder.toPath())
+        !isGone && !(Files.isDirectory(folder.toPath(), LinkOption.NOFOLLOW_LINKS) && folder.delete())
+    }
 
     /** Deletes [aside] for good. True if nothing of it is left. */
     suspend fun delete(aside: SetAsideFile): Boolean = withContext(work) { File(folder, aside.atMillis.toString()).deleteRecursively() }
@@ -206,9 +212,20 @@ class DatabaseFile(
      */
     private fun mayHoldFiles(folder: File): Boolean = listed(folder)?.any { !it.isDirectory || mayHoldFiles(it) } ?: true
 
-    /** What is in [folder]: nothing if it is certain that it is not there, and null if that is not known now, as when a read of the storage fails. */
-    private fun listed(folder: File): List<File>? =
-        folder.listFiles()?.toList() ?: if (Files.notExists(folder.toPath())) emptyList() else null
+    /**
+     * What is in [folder]: nothing if it is certain that it is not there,
+     * and null if that is not known now, as when a read of the storage
+     * fails. Never through `File.listFiles`: it takes a read that fails
+     * for the end of the folder, and gives a list that is too short, or
+     * empty.
+     */
+    private fun listed(folder: File): List<File>? = try {
+        Files.newDirectoryStream(folder.toPath()).use { entries -> entries.map { it.toFile() } }
+    } catch (_: DirectoryIteratorException) {
+        null
+    } catch (_: IOException) {
+        if (Files.notExists(folder.toPath())) emptyList() else null
+    }
 
     /** Also true if there is no file: its length is then 0. */
     private fun holdsNothing(): Boolean = file.length() == 0L
@@ -226,8 +243,15 @@ class DatabaseFile(
         }
     }
 
-    /** The folder of a [startEmpty] that is not finished, or null. */
-    private fun wanted(): File? = folder.listFiles()?.find { it.name.endsWith(WANTED) }
+    /** The folder of a [startEmpty] that is not finished, or null if there is none or that is not known now. */
+    private fun wanted(): File? = listed(folder)?.find { it.name.endsWith(WANTED) }
+
+    /**
+     * Calls off a [startEmpty] whose move could not begin: it would put
+     * aside a file that is fine. False if it did begin, or if it is not
+     * known now whether there is one.
+     */
+    private fun callOffStartEmpty(): Boolean = listed(folder)?.filter { it.name.endsWith(WANTED) }?.all(File::delete) ?: false
 
     /**
      * Moves the database file and [folders] into the folder that
@@ -244,7 +268,7 @@ class DatabaseFile(
         // One that cannot be looked at now may be there: its move then fails, and the next start tries again.
         for (part in parts.filterNot { Files.notExists(it.toPath()) }) {
             val to = File(wanted, part.name)
-            if (to.exists() || !part.renameTo(to)) return
+            if (!Files.notExists(to.toPath()) || !part.renameTo(to)) return
         }
         if (!forget()) return
         // A clock that was set back can give the time of an earlier file, whose folder is never replaced: the next free one then.

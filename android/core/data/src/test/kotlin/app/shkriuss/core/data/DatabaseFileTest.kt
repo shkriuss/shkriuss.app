@@ -11,6 +11,7 @@ import app.shkriuss.core.data.sample.SampleDatabase
 import app.shkriuss.core.data.sample.SampleNote
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.core.testing.UnreadableFolder
 import app.shkriuss.core.testing.forgetDatabase
 import java.io.File
 import java.io.RandomAccessFile
@@ -337,6 +338,23 @@ class DatabaseFileTest {
         assertTrue("moved aside", Files.isSymbolicLink(File(aside, "$PRESSED/$STREAMS").toPath()))
     }
 
+    /** A move writes over what is in its way. */
+    @Test
+    fun startEmptyWritesOverNothingThatCannotBeReadNow() {
+        clock.nowMillis = PRESSED
+        RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+        runBlocking { found().startEmpty() }
+        val inTheWay = File(aside, "$PRESSED.wanted/$NAME")
+        cannotBeRead(inTheWay)
+
+        assertTrue(file().isDamaged.value)
+
+        assertTrue("written over", Files.isSymbolicLink(inTheWay.toPath()))
+        assertTrue(path.exists())
+        assertTrue(inTheWay.delete())
+        assertFalse(file().isDamaged.value)
+    }
+
     /** The phone's clock was set back: the folder of the earlier file is in the way of the last step. */
     @Test
     fun startEmptyAtTheTimeOfAnEarlierFileKeepsBothAndTheAppStarts() {
@@ -646,6 +664,35 @@ class DatabaseFileTest {
         assertNull("now it is certain", file().remains)
     }
 
+    /** As before, but the folder opens, and only its names cannot be read. */
+    @Test
+    fun aFolderOfItsRecordsWhoseNamesCannotBeReadMayHoldFiles() = UnreadableFolder().use { unreadable ->
+        forgetDatabase(context, NAME)
+        unreadable.standInFor(streams)
+        val file = file()
+        assertEquals(Remains.FILES, file.remains)
+        assertTrue(file.isDamaged.value)
+
+        assertTrue(streams.delete())
+        assertNull("now it is certain", file().remains)
+    }
+
+    /** Without the mark, the app would open and write a file that it found damaged, until a read meets the damage again. */
+    @Test
+    fun theMarkStaysWhileTheDatabaseFileCannotBeLookedAt() {
+        RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
+        found()
+        val away = File("$path-away")
+        assertTrue(path.renameTo(away))
+        cannotBeRead(path)
+
+        file()
+
+        assertTrue(path.delete())
+        assertTrue(away.renameTo(path))
+        assertTrue(file().isDamaged.value)
+    }
+
     /**
      * Found damaged, and gone since, with no file of its records left and no
      * note that there was a database, as when the storage had no room for
@@ -707,7 +754,7 @@ class DatabaseFileTest {
         assertFalse("no folder yet", mayHaveSetAside(file()))
         RandomAccessFile(path, "rw").use { it.overwrite(at = 0, length = 100) }
         val file = found()
-        assertFalse("the mark alone puts nothing aside", mayHaveSetAside(file))
+        assertTrue("the folder is not empty: it holds the mark", mayHaveSetAside(file))
 
         runBlocking { file.startEmpty() }
         assertTrue("it goes aside at the next start", mayHaveSetAside(file))
@@ -716,6 +763,55 @@ class DatabaseFileTest {
         assertTrue(mayHaveSetAside(next))
         runBlocking { next.delete(next.setAside().single()) }
         assertFalse(mayHaveSetAside(next))
+    }
+
+    /** After **Try again** on a file that is fine, only an empty folder is left. */
+    @Test
+    fun noFileIsAsideOnceTheMarkIsGone() {
+        aside.mkdirs()
+        val mark = File(aside, "damaged").apply { createNewFile() }
+        val file = file()
+        assertTrue(mayHaveSetAside(file))
+        assertTrue("asking deletes nothing", mark.exists())
+
+        assertTrue(runBlocking { file.tryAgain() })
+
+        assertFalse(mayHaveSetAside(file))
+    }
+
+    /** `File.listFiles` gives an empty list then. The app would delete the only keys of the files that were put aside. */
+    @Test
+    fun aFolderWhoseNamesCannotBeReadMayHoldAFile() = UnreadableFolder().use { unreadable ->
+        unreadable.standInFor(aside)
+        val file = file()
+
+        assertTrue(mayHaveSetAside(file))
+        assertFalse("the database is there, and opens", file.isDamaged.value)
+
+        assertTrue(aside.delete())
+        assertFalse("now it is certain", mayHaveSetAside(file))
+    }
+
+    /** Taken for a folder with no **Start empty** in it, the next start would put aside a file that is fine. */
+    @Test
+    fun tryAgainWaitsUntilItIsKnownWhetherStartEmptyIsWrittenDown() = UnreadableFolder().use { unreadable ->
+        unreadable.standInFor(aside)
+        val file = file()
+        assertFalse(runBlocking { file.tryAgain() })
+
+        assertTrue(aside.delete())
+        assertTrue(runBlocking { file.tryAgain() })
+    }
+
+    /** Its last step may be missing. The app would make a new database, which that step then finds in its way for ever. */
+    @Test
+    fun noNewDatabaseStartsWhileTheNamesOfTheFolderCannotBeRead() = UnreadableFolder().use { unreadable ->
+        forgetDatabase(context, NAME)
+        unreadable.standInFor(aside)
+        assertTrue(file().isDamaged.value)
+
+        assertTrue(aside.delete())
+        assertFalse(file().isDamaged.value)
     }
 
     @Test

@@ -5,6 +5,7 @@ import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.UndoTurns
 import app.shkriuss.core.security.deleteUnneededFileKeys
+import app.shkriuss.core.testing.UnreadableFolder
 import app.shkriuss.core.testing.putDamagedAside
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -575,6 +576,26 @@ class PhotoFilesTest {
             assertTrue(runBlocking { file.delete(file.setAside().single()) })
             phone.services.start()
             runBlocking { withTimeout(5_000) { while (kept.exists()) delay(10) } }
+        }
+    }
+
+    /** A read that fails is not a folder with nothing in it: the old keys may be the only ones for the files of a damaged database. */
+    @Test
+    fun theOldKeysStayWhileItIsNotKnownWhetherADatabaseIsPutAside() {
+        MealsPhone(folder).use { phone ->
+            UnreadableFolder().use { unreadable ->
+                val file = phone.services.databaseFile
+                val kept = File(phone.keysFolder, "file-key-kept")
+                phone.meal("Soup", jpeg())
+                unreadable.standInFor(File(file.context.noBackupFilesDir, "shk-damaged"))
+                phone.giveKeys()
+
+                assertTrue(runBlocking { phone.services.keyMove.run() })
+                assertTrue("The end of the move deleted them", kept.exists())
+
+                runBlocking { deleteUnneededFileKeys(file, phone.keys.crypto) }
+                assertTrue("A start deleted them", kept.exists())
+            }
         }
     }
 

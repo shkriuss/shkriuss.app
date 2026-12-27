@@ -12,6 +12,13 @@ again with search. Its specification is
   on the first, files that you added could wait, and a note that you
   opened could show none of its attached files, until you left Notes
   and came back.
+- If you tapped **Start empty** before you had a recovery key, Notes keeps
+  the only keys to the attached files that it put aside. If the phone could
+  not read a folder for a moment, Notes could delete those keys. Now it
+  deletes them only once it is certain that no damaged file is put aside.
+- If the phone could not read a folder for a moment, **Try again** could
+  open your notes, and the next start put them aside all the same, if you
+  had tapped **Start empty** before. Now Notes asks again.
 
 ## 1.1.0 (2026-12-26)
 

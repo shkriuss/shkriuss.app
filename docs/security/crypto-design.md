@@ -675,8 +675,12 @@ keyset at once. So
 ([ADR 0053](../adr/0053-the-old-file-keys-stay-with-a-damaged-database.md)):
 
 1. The app says to `core/crypto` whether a damaged database may be put
-   aside (`finishFileKeyMove(keepOld)`). "No" needs a certain answer: if
-   the folder cannot be listed, the keys are kept.
+   aside (`finishFileKeyMove(keepOld)`). "No" needs a certain answer:
+   Android says that the folder is not there, or removes it, which it does
+   only if nothing is in it. A list of the folder is not enough. A read
+   that fails can end it early, with no error. In every other case the
+   keys are kept, also while the folder holds only the mark of a damaged
+   database.
 2. Then the keys of `file-key-old` go into `file-key-kept`, and only
    after that is `file-key-old` deleted. `file-key-kept` only gains keys.
    - A key that `file-key` holds is left out. After setups that stopped,
@@ -692,7 +696,8 @@ keyset at once. So
    open for a later version that reads such a database.
 4. It is deleted when the user deletes the last database that was put
    aside, in Settings. A start of an app that stores files does it too, if
-   none is there: the app may have stopped in between.
+   none is there: the app may have stopped in between. Both need the
+   certain answer of point 1.
 5. It never leaves the phone, like `file-key-old`.
 6. The app lock moves it to the new Unlocked key, as it moves `backup`.
    It does not go behind the system prompt
