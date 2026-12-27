@@ -98,12 +98,12 @@ class EventReminders internal constructor(
 
     override suspend fun <T> following(wrote: (T) -> Boolean, comingBack: suspend () -> List<Item>, write: suspend () -> T): T {
         // Before the turn, which it may have to wait for.
-        val began = now()
+        val began = now().millis
         var follows = true
         try {
             return turns.withLock {
                 val before = newOnesCountFrom
-                newOnesCountFrom = minOf(before ?: began.millis, began.millis)
+                newOnesCountFrom = minOf(before ?: began, began)
                 countFrom(began, comingBack())
                 write().also {
                     follows = wrote(it)
@@ -116,12 +116,9 @@ class EventReminders internal constructor(
     }
 
     /** The items that come back count from [began]. Their snooze ends and their notification goes, also if nothing has followed their delete yet. */
-    private fun countFrom(began: CalendarClock, comingBack: List<Item>) {
+    private fun countFrom(began: Long, comingBack: List<Item>) {
         if (comingBack.isEmpty()) return
-        val marked = comingBack.filter { it.reminders.isNotEmpty() }.map { RemindingItem(it) }.associate { item ->
-            item.id to if (item.firstOfAnyDate(after = began.millis, began.zone) == null) null else Remembered(item.timingKey, mark = began.millis)
-        }
-        settle(memory.all(), marked)
+        settle(memory.all(), comingBack.filter { it.reminders.isNotEmpty() }.associate { it.id to Remembered(it.timingKey, mark = began) })
     }
 
     /** Writes what changes from [before] to [after], and removes the notification of each item that shows none any more. */

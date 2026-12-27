@@ -304,10 +304,13 @@ class EventRemindersTest {
         phone.undo(undo)
         assertEquals(listOf("Thu 19 Nov 13:45 Standup: 14:00"), phone.passTo("2026-11-19T13:46"))
 
+        phone.setClock("2026-11-16T14:00")
+        phone.start()
         phone.deleteDate(id, "2026-11-19")
-        phone.setClock("2026-11-19T14:00")
+        assertEquals(setOf(id), phone.remembered().keys)
+        phone.setClock("2026-11-19T13:47")
         phone.app.notify.sync()
-        assertEquals(emptyMap<String, Remembered>(), phone.remembered())
+        assertEquals("It never showed, and never will", emptyMap<String, Remembered>(), phone.remembered())
     }
 
     @Test
@@ -581,6 +584,39 @@ class EventRemindersTest {
             phone.setClock("2026-11-16T13:45:01")
         }
         assertEquals(listOf("Mon 16 Nov 13:45 Dentist: 14:00"), phone.passTo("2026-11-16T13:46"))
+    }
+
+    @Test
+    fun aReminderThatComesDueBeforeTheNextSaveIsWrittenShows() {
+        phone.setClock("2026-11-16T13:44:59")
+        phone.whileTheWorkerIsBusy {
+            phone.addDentist()
+            phone.setClock("2026-11-16T13:45:01")
+            phone.addStandup(reminders = listOf(5))
+        }
+        assertEquals(listOf("Mon 16 Nov 13:45 Dentist: 14:00"), phone.passTo("2026-11-16T13:46"))
+    }
+
+    @Test
+    fun aSaveOfNothingDoesNotCountForTheNextOne() {
+        val id = phone.addStandup(reminders = emptyList())
+        phone.setClock("2026-11-16T13:40")
+        assertEquals(Saved.NoChange, runBlocking { phone.repository.changeEvent(id, titled("Standup")) })
+        phone.setClock("2026-11-16T13:46")
+        phone.addDentist()
+        assertEquals("Its reminder passed before the save", emptyList<String>(), phone.passTo("2026-11-16T13:59"))
+    }
+
+    @Test
+    fun anUndoThatTheDatabaseRefusesLeavesNothingBehind() {
+        val undo = phone.delete(phone.addDentist())
+        phone.database.refuseWritesTo("event")
+        assertTrue(runCatching { phone.undo(undo) }.isFailure)
+        assertEquals(emptyMap<String, Remembered>(), phone.remembered())
+        phone.database.acceptWritesTo("event")
+        phone.setClock("2026-11-16T10:00")
+        phone.undo(undo)
+        assertEquals(listOf("Mon 16 Nov 13:45"), phone.alarms())
     }
 
     @Test

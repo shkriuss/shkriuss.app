@@ -126,7 +126,7 @@ class RemindersViewModelTest {
         assertEquals(EventRef(id, day("2026-11-19")), sheets.single().ref)
         assertEquals(day("2026-11-19"), chosenDay.current.chosen)
         model.unlocked()
-        assertEquals("Once", 1, sheets.size)
+        stays { sheets.size == 1 }
     }
 
     @Test
