@@ -329,10 +329,15 @@ class NotesSyncContentTest {
         val question = backups.look(backup) {} as BackupStep.Question
         restored.repository.streams.lock()
         val restore = async(Dispatchers.Default) { backups.restore(backup, question) {} }
-        eventually { restored.notes.files().isNotEmpty() }
-        val sync = async(Dispatchers.Default) { restored.take(deletion) }
-        eventually { sync.isCompleted || restored.notes.filesOf(id).isEmpty() }
-        restored.repository.streams.unlock()
+        val sync = try {
+            eventually { restored.notes.files().isNotEmpty() }
+            async(Dispatchers.Default) { restored.take(deletion) }.also {
+                eventually { it.isCompleted || restored.notes.filesOf(id).isEmpty() }
+            }
+        } finally {
+            // Also after a wait in vain: a restore cannot be cancelled, so the test would never end.
+            restored.repository.streams.unlock()
+        }
         assertEquals(BackupStep.Restored, restore.await())
         sync.await()
 
@@ -661,9 +666,13 @@ class NotesSyncContentTest {
 
         phone.repository.streams.lock()
         val wipe = async(Dispatchers.Default) { phone.repository.wipe(removed) }
-        eventually { runBlocking { phone.notes.database.attachments().find(file.record.id) }?.let(NoteRules::isWiped) == true }
-        assertEquals(SyncTake.TAKEN, phone.takeOne(newer))
-        phone.repository.streams.unlock()
+        try {
+            eventually { runBlocking { phone.notes.database.attachments().find(file.record.id) }?.let(NoteRules::isWiped) == true }
+            assertEquals(SyncTake.TAKEN, phone.takeOne(newer))
+        } finally {
+            // Also after a wait in vain: a wipe cannot be cancelled, so the test would never end.
+            phone.repository.streams.unlock()
+        }
         wipe.await()
 
         assertNull(checkNotNull(phone.notes.database.attachments().find(file.record.id)).record.deletedAt)

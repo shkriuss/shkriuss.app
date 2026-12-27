@@ -7,6 +7,11 @@ again with search. Its specification is
 
 ## Unreleased
 
+- If another app opens a second screen of Notes over the first, Notes
+  goes on as usual once you are back on the first. Before, files that
+  you then added waited, and a note that you then opened did not show
+  its attached files, until you left Notes and came back.
+
 ## 1.1.0 (2026-12-26)
 
 Released as `notes-v1.1.0`.

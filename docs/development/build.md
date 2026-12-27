@@ -1001,7 +1001,8 @@ second build must write the same mapping file, or the release stops. See
   (`NotesRepositoryTest`); the adds of files, reading them back, the
   state of each row, **Save a copy**, which never deletes its document,
   so that nothing logs its name, the type of a picked file read without
-  `getType`, when the file keys may be used, the limit of 1 GB and the
+  `getType`, when the file keys may be used, also with a second screen
+  of Notes over the first, the limit of 1 GB and the
   move of the file keys to the recovery key, with software keys on the
   real code of `core/crypto` (`NoteFilesTest`); the images decoded from their
   streams, scaled down, and the intents of the file picker
