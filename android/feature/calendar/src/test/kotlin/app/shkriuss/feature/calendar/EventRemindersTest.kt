@@ -598,6 +598,30 @@ class EventRemindersTest {
     }
 
     @Test
+    fun eachOfTwoSavesCountsFromItsOwnMoment() {
+        phone.setClock("2026-11-16T13:44:59")
+        phone.whileTheWorkerIsBusy {
+            phone.addStandup(reminders = listOf(5))
+            phone.setClock("2026-11-16T13:45:01")
+            phone.addDentist()
+        }
+        assertEquals("Dentist's reminder passed before its save", emptyList<String>(), phone.passTo("2026-11-16T13:54"))
+    }
+
+    @Test
+    fun aSaveWorksAndLosesNoReminderIfTheOneBeforeCouldNotBeFollowed() {
+        phone.setClock("2026-11-16T13:44:59")
+        phone.whileTheWorkerIsBusy {
+            phone.addDentist()
+            phone.setClock("2026-11-16T13:45:01")
+            phone.database.refuseReadsOfShown("occurrence")
+            phone.addStandup(reminders = listOf(5))
+            phone.database.acceptReadsOfShown("occurrence")
+        }
+        assertEquals(listOf("Mon 16 Nov 13:45 Dentist: 14:00"), phone.passTo("2026-11-16T13:46"))
+    }
+
+    @Test
     fun aSaveOfNothingDoesNotCountForTheNextOne() {
         val id = phone.addStandup(reminders = emptyList())
         phone.setClock("2026-11-16T13:40")

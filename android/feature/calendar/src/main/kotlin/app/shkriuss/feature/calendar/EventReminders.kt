@@ -18,6 +18,7 @@ import app.shkriuss.core.notify.ShkNotification
 import app.shkriuss.core.notify.ShkNotificationButton
 import app.shkriuss.core.notify.ShownReview
 import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,7 +58,7 @@ interface ReminderFollower {
  * something shows is the rule of [RemindingItem]; what was dealt with and
  * what is on screen is in [ReminderMemory], on this phone alone.
  *
- * The database is the truth. [alarms] is the one place that brings the
+ * The database is the truth. [follow] is the one place that brings the
  * memory and the notifications in line with it: after each write
  * ([ReminderFollower]), after each alarm, at every start, and when the
  * clock or the time zone changes. So a stop between a write and its alarms
@@ -82,7 +83,7 @@ class EventReminders internal constructor(
 
     /**
      * From when an item counts that this phone remembers nothing of, or null
-     * for now: from when the first write began that [alarms] has not followed
+     * for now: from when the first write began that [follow] has not come to
      * yet. So a reminder that comes due while its event is being saved
      * shows, also if the database could not be read right after.
      *
@@ -102,6 +103,7 @@ class EventReminders internal constructor(
         var follows = true
         try {
             return turns.withLock {
+                followTheWritesBefore()
                 val before = newOnesCountFrom
                 newOnesCountFrom = minOf(before ?: began, began)
                 countFrom(began, comingBack())
@@ -112,6 +114,23 @@ class EventReminders internal constructor(
             }
         } finally {
             if (follows) notify().sync()
+        }
+    }
+
+    /**
+     * Follows the last write now if the thread of `core/notify` has not come
+     * to it yet, so that what the next one adds does not count from the
+     * moment of the last. If the database cannot be read, both count from
+     * the earlier moment: that can show a reminder too many, but loses none.
+     */
+    private suspend fun followTheWritesBefore() {
+        if (newOnesCountFrom == null) return
+        try {
+            follow()
+        } catch (stopped: CancellationException) {
+            throw stopped
+        } catch (_: Exception) {
+            // The sync after this write tries again, and core/notify says so if it cannot.
         }
     }
 
@@ -131,13 +150,15 @@ class EventReminders internal constructor(
 
     private fun <T> inTurn(work: suspend () -> T): T = runBlocking { turns.withLock { work() } }
 
+    override fun alarms(): List<Alarm> = inTurn { follow() }
+
     /**
      * One alarm for each item that has something to come, or something due
      * that did not show yet. On the way it writes what this phone remembers
      * of the items that are new, changed or gone, and removes the
      * notifications that no longer fit.
      */
-    override fun alarms(): List<Alarm> = inTurn {
+    private suspend fun follow(): List<Alarm> {
         val clock = now()
         val remembered = memory.all()
         val items = reads.all(clock.local.toLocalDate(), remembered.keys)
@@ -156,7 +177,7 @@ class EventReminders internal constructor(
 
         newOnesCountFrom = null
         toCome.value = alarms.isNotEmpty()
-        alarms
+        return alarms
     }
 
     /** True while an **Undo** can bring back a date that reminds after [mark], also one that came due in this moment. */
