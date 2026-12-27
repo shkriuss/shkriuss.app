@@ -18,10 +18,13 @@ Decisions:
 - [ADR 0048](../../adr/0048-money-as-whole-minor-units.md): money as
   whole minor units.
 
-Code, once it is built:
+Code:
 
-- `android/feature/trades`: the data and logic, backup and restore, sync,
-  and the screens.
-- `android/app/trades`: the app.
+- `android/feature/trades`: the data and logic. The screens, backup and
+  restore and sync come next.
+- `android/app/trades`: the app. Until the screens come, it shows one
+  line.
+- What changed:
+  [CHANGELOG.md](../../../android/app/trades/CHANGELOG.md).
 - How the modules fit together:
   [modules.md](../../architecture/modules.md).

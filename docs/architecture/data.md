@@ -314,8 +314,8 @@ points 6 and 7). None works by itself: the app names each in its own code.
    backup, and the move of the file keys run there, and leave alone the
    records that an **Undo** may still bring back.
 4. **`UndoSnackbars`**, the class with the snackbar itself. It decides
-   when an **Undo** is over, and wipes only then. Budget and Calendar
-   use it. Notes and Meals each have a class of their own with the same
+   when an **Undo** is over, and wipes only then. Budget, Calendar
+   and Trades use it. Notes and Meals each have a class of their own with the same
    rules.
    - A press takes its snackbar at once. Only its write waits for a turn.
    - A press that the database refuses keeps its **Undo** open, in a

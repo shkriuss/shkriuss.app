@@ -16,7 +16,7 @@ example `app.shkriuss.catalog`.
 | [Meals](meals.md) | Keep a log of what you eat, meal by meal, with photos if you want them, encrypted on your phone. | In development |
 | Repairs | | Planned |
 | Shelf | | Planned |
-| Trades | | Planned |
+| Trades | Keep a journal of your trades: what you bought and sold at the prices and fees you type, why, the result, and what you learned. It looks up no prices. | In development |
 | Calendar | Keep your events, once or repeating, beside the Georgian public holidays and the main Orthodox feasts, computed on the phone. | In development |
 | Drive | An encrypted vault for files on the phone, with optional sync. | Planned |
 | Photos | An encrypted vault for photos on the phone, with optional sync. | Planned |

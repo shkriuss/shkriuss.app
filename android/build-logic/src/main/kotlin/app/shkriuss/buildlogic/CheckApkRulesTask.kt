@@ -694,6 +694,11 @@ abstract class CheckApkRulesTask : DefaultTask() {
                 "android.permission.USE_BIOMETRIC",
                 "android.permission.HIDE_OVERLAY_WINDOWS",
             ),
+            // The two of core/security only (docs/apps/trades/spec.md, "Permissions"). Owner's request.
+            "trades" to setOf(
+                "android.permission.USE_BIOMETRIC",
+                "android.permission.HIDE_OVERLAY_WINDOWS",
+            ),
             // The only app with the network (hard rule 4, ADR 0005), and the two that JobScheduler needs to wait
             // for a network and to keep its work after a restart (docs/apps/sync/spec.md, "Permissions").
             // Owner's request.
