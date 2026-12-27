@@ -161,7 +161,7 @@ private fun AppLockSettings(screen: AppLockSettingsScreen, actions: AppLockActio
             Paragraph(stringResource(R.string.sec_app_lock_off))
             when (screen.cannotTurnOn) {
                 null -> Buttons { ShkFilledButton(stringResource(R.string.sec_turn_on), actions.onTurnOn) }
-                CannotTurnOn.NO_RECOVERY_KEY, CannotTurnOn.SETUP_UNFINISHED -> {
+                CannotTurnOn.NO_RECOVERY_KEY, CannotTurnOn.SETUP_UNFINISHED, CannotTurnOn.KEYS_MISSING -> {
                     Paragraph(stringResource(cannotTurnOnText(screen.cannotTurnOn)))
                     Buttons { ShkTonalButton(stringResource(R.string.sec_security_title), actions.onSecurity) }
                 }
@@ -214,6 +214,7 @@ private fun cannotTurnOnText(reason: CannotTurnOn): Int = when (reason) {
     CannotTurnOn.NO_SCREEN_LOCK -> R.string.sec_cannot_no_screen_lock
     CannotTurnOn.NO_RECOVERY_KEY -> R.string.sec_cannot_no_key
     CannotTurnOn.SETUP_UNFINISHED -> R.string.sec_cannot_unfinished
+    CannotTurnOn.KEYS_MISSING -> R.string.sec_cannot_missing
     CannotTurnOn.FILE_KEYS_MOVING -> R.string.sec_cannot_moving
     CannotTurnOn.NOT_NOW -> R.string.sec_cannot_not_now
 }

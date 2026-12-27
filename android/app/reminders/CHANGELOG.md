@@ -22,6 +22,14 @@ year. Its specification is
   for a moment, Reminders could open your reminders all the same, and put
   them aside at a later start, with what you added since. Now Reminders
   asks again first.
+- If key files of Reminders go missing, for example after a fault of the
+  phone's storage, the security screen now always has a button for your
+  24 words, and they bring everything back. Before, the button was not
+  there if the phone kept the recovery key, and Reminders could offer to
+  create a new recovery key as in a new app.
+- If the phone cannot open or make a file of the database, for example
+  because it is full, Reminders now says that it could not open your
+  reminders. Before, Reminders could close without a message.
 
 ## 1.1.0 (2026-12-26)
 

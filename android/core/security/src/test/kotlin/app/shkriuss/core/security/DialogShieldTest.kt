@@ -54,7 +54,7 @@ class DialogShieldTest {
         compose.setContent {
             ShkTheme {
                 SecurityContent(
-                    SecurityState(loaded = true, recoveryKey = RecoveryKeyState.UNFINISHED, filesCanBeGivenUp = true),
+                    SecurityState(loaded = true, recoveryKey = RecoveryKeyState.UNFINISHED, canStartOver = true, filesCanBeGivenUp = true),
                     previewBuild = false,
                     actions = SecurityActions(),
                 )

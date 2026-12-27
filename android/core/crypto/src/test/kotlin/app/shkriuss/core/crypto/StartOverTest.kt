@@ -46,21 +46,22 @@ class StartOverTest {
 
     /**
      * An app with files under a random key, whose setup with [lost]
-     * stopped just before `record`: `file-key-old` holds the random key,
+     * stopped just before the note of the recovery key and `record`, or
+     * with [noted] between the two: `file-key-old` holds the random key,
      * `file-key` and `backup` are derived from [lost], and one more file
      * was sealed under the derived `file-key`.
      */
-    private fun stoppedSetup(hardware: SoftwareHardwareKeys = SoftwareHardwareKeys(), withRandomKey: Boolean = true): Pair<TestApp, Files> {
+    private fun stoppedSetup(hardware: SoftwareHardwareKeys = SoftwareHardwareKeys(), withRandomKey: Boolean = true, noted: Boolean = false): Pair<TestApp, Files> {
         val app = TestApp(temporary.newFolder(), hardware)
         val files = Files()
         if (withRandomKey) (1..2).forEach { addFile(app.open(), files, fileId(it)) }
         val crypto = app.open()
-        app.store.stopBeforeChange = if (withRandomKey) 4 else 3
+        app.store.stopBeforeChange = (if (withRandomKey) 4 else 3) + (if (noted) 1 else 0)
         try {
             crypto.setup.storeDerivedKeys(lost)
             fail("did not stop")
         } catch (_: Stopped) {
-            // The app was killed just before record.
+            // The app was killed here.
         }
         addFile(app.open(), files, fileId(3))
         assertTrue(app.open().status().setupIsUnfinished)
@@ -105,7 +106,7 @@ class StartOverTest {
         app.unreadable = setOf(KeysetName.RECORD)
         val crypto = app.open()
         assertEquals("no screen offers a new recovery key", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.status() })
-        assertFalse("Start over is not offered", crypto.setup.isUnfinished())
+        assertFalse("Start over is not offered", crypto.setup.canStartOver())
         assertEquals(StartOverResult.NOT_UNFINISHED, crypto.setup.startOver(fresh))
         assertEquals("nothing is written", emptyList<String>(), app.store.changes)
         assertEquals(before, app.snapshot())
@@ -217,14 +218,15 @@ class StartOverTest {
     }
 
     @Test
-    fun aStoppedSetupWhoseKeptKeyAndroidCannotLookAtIsNotUnfinished() {
+    fun aStoppedSetupWhoseKeptKeyAndroidCannotLookAtAsksOnlyForItsWords() {
         val (app, _) = stoppedSetup()
         val before = app.snapshot()
 
         // There is no record. Android cannot say whether a file of a kept recovery key is there: a read finds nothing.
         app.unreadable = setOf(KeysetName.RECOVERY)
         val crypto = app.open()
-        assertFalse("Start over is not offered", crypto.status().setupIsUnfinished)
+        assertTrue(crypto.status().setupIsUnfinished)
+        assertFalse("Start over is not offered", crypto.status().canStartOver)
         assertEquals(StartOverResult.NOT_UNFINISHED, crypto.setup.startOver(fresh))
         assertEquals("nothing is written", emptyList<String>(), app.store.changes)
         assertEquals(before, app.snapshot())
@@ -242,7 +244,7 @@ class StartOverTest {
 
         assertEquals(StartOverResult.STORED, app.open().setup.startOver(fresh))
 
-        assertEquals(listOf("file-key-old", "file-key", "backup", "record"), app.store.changes)
+        assertEquals(listOf("file-key-old", "file-key", "~backup", "backup", "note", "record"), app.store.changes)
         val crypto = app.open()
         val status = crypto.status()
         assertTrue(status.hasDerivedKeys)
@@ -252,7 +254,7 @@ class StartOverTest {
         assertEquals("the random key stays the primary", random, KeysetCodec.primaryId(keysetOf(app, KeysetName.FILE_KEY_OLD)))
         val derived = TestKeys.derived(fresh)
         assertTrue(KeysetCodec.sameKeys(keysetOf(app, KeysetName.FILE_KEY), derived.fileKey))
-        assertTrue("the backup keyset of the stopped setup is written over", KeysetCodec.sameKeys(keysetOf(app, KeysetName.BACKUP), derived.backup))
+        assertTrue("the backup keyset of the stopped setup is written over, after a copy", KeysetCodec.sameKeys(keysetOf(app, KeysetName.BACKUP), derived.backup))
         assertTrue(KeysetCodec.sameKeys(keysetOf(app, KeysetName.RECORD), derived.record))
         assertEveryFileOpens(crypto, files)
 
@@ -268,8 +270,8 @@ class StartOverTest {
 
     @Test
     fun stoppedBeforeEachChangeAndStartedOverAgainWithTheSameWords() {
-        (1..4).forEach { stopBefore ->
-            val (app, files) = stoppedSetup()
+        for (noted in listOf(false, true)) for (stopBefore in 1..6) {
+            val (app, files) = stoppedSetup(noted = noted)
             app.open()
             app.store.stopBeforeChange = stopBefore
             try {
@@ -294,8 +296,8 @@ class StartOverTest {
 
     @Test
     fun stoppedBeforeEachChangeAndStartedOverWithOtherWords() {
-        (1..4).forEach { stopBefore ->
-            val (app, files) = stoppedSetup()
+        for (noted in listOf(false, true)) for (stopBefore in 1..6) {
+            val (app, files) = stoppedSetup(noted = noted)
             app.open()
             app.store.stopBeforeChange = stopBefore
             try {
@@ -338,7 +340,7 @@ class StartOverTest {
 
         assertEquals(StartOverResult.STORED, app.open().setup.startOver(fresh))
 
-        assertEquals(listOf("file-key-old", "file-key", "backup", "record"), app.store.changes)
+        assertEquals(listOf("file-key-old", "file-key", "~backup", "backup", "note", "record"), app.store.changes)
         assertEquals(setOf(lost.keyId), idsOf(app, KeysetName.FILE_KEY_OLD))
         assertEveryFileOpens(app.open(), files)
     }

@@ -29,17 +29,36 @@ class KeyStatus internal constructor(
     /** True while file keys are still sealed by a key that exists only on this phone. */
     val fileKeyMoveIsPending: Boolean,
     /**
-     * True if a setup stopped half way: some derived keysets are stored,
-     * but not `record`. The same words finish it. A user who cannot give
-     * them can start over ([KeySetup.startOver]).
+     * True if the app has no `record`, but something shows that it has, or
+     * had, a recovery key: a setup stopped half way, or key files went
+     * missing. The same words finish it. No screen may offer a new recovery
+     * key as in a new app then.
      */
     val setupIsUnfinished: Boolean,
+    /**
+     * True if a user who cannot give the words of an unfinished setup can
+     * start over ([KeySetup.startOver]). False while the phone may still
+     * keep the recovery key, and while the app lock is on.
+     */
+    val canStartOver: Boolean,
+    /**
+     * True if starting over closes the files that the app has now for good,
+     * because the key that opens them went missing. The screen says so
+     * before.
+     */
+    val startingOverLosesFiles: Boolean,
     /**
      * True if a keyset file that the recovery words can bring back is
      * damaged. Entering the words repairs it ([KeySetup.storeDerivedKeys],
      * then [KeySetup.beginKeepRecoveryKey] for a kept key).
      */
     val needsRepair: Boolean,
+    /**
+     * True if a finished setup lacks a keyset that the recovery words bring
+     * back: its file went missing, or its hardware key is gone. Entering
+     * the words stores it again, as for [needsRepair].
+     */
+    val keysAreMissing: Boolean,
     /**
      * True if a keyset that seals file keys is damaged and no words can
      * bring it back. The user can give those files up

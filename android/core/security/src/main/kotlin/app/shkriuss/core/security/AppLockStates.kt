@@ -37,8 +37,11 @@ enum class CannotTurnOn {
     /** The app has no recovery key yet. */
     NO_RECOVERY_KEY,
 
-    /** Setting up the recovery key stopped half way. */
+    /** Setting up the recovery key stopped half way, or key files went missing. */
     SETUP_UNFINISHED,
+
+    /** A key file is missing. The 24 words bring it back. */
+    KEYS_MISSING,
 
     /** The app still moves the keys of its files under its recovery key. */
     FILE_KEYS_MOVING,

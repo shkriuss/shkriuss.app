@@ -189,6 +189,14 @@ class SyncKeysTest {
     }
 
     @Test
+    fun aStartWritesNoNoteOfTheRecoveryKey() {
+        sync().storeNameKey(signedJoin())
+        app.open().start()
+
+        assertFalse("nothing here comes back with the 24 words, and leaving the server must leave no trace", app.note.exists())
+    }
+
+    @Test
     fun theCleanupAtStartLeavesDeviceKeysAlone() {
         sync().makeDeviceKey(1)
         app.open(start = true)

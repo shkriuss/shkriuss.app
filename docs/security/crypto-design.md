@@ -405,8 +405,8 @@ destroying it.
      ([A damaged keyset file](#a-damaged-keyset-file)).
    - **Start over.** Start over writes over `backup` and grows
      `file-key-old`, although their hardware keys live and both files
-     open. Safe: that `backup` was never used, and `file-key-old` only
-     gains keys
+     open. Safe: that `backup` is first copied to the set-aside folder,
+     and `file-key-old` only gains keys
      ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped)).
    - **The keys of a damaged database.** While such a database is put
      aside, a damaged `file-key-kept` is copied to the set-aside folder
@@ -424,6 +424,11 @@ destroying it.
      ([The file-key keyset without a recovery key](#the-file-key-keyset-without-a-recovery-key));
    - a damaged keyset is stored again by a repair (rule 2);
    - start over stores the keysets of the new recovery key (rule 2).
+
+   The random `file-key` of an app with no recovery key is made only if
+   nothing shows that the app ever had one
+   ([Unfinished, or a new app](#unfinished-or-a-new-app)). A random key
+   in the place of a derived one that went missing would hide the loss.
 4. A new hardware key gets the number that is one above the highest
    number of its kind, counted over the aliases that exist and the
    numbers that keyset files name. A key is never made under an alias
@@ -519,7 +524,7 @@ on a version below its minimum.
 | `record` | `XChaCha20Poly1305Key`, variant `TINK` | Derived from the recovery key | Background key |
 | `backup` | `AesGcmHkdfStreamingKey`, the predefined `AES256_GCM_HKDF_1MB` | Derived from the recovery key | Unlocked key |
 | `file-key` | `XChaCha20Poly1305Key`, variant `TINK` | No recovery key: one random key. With one: derived from it. | Lock key if the app lock is on, else Unlocked key |
-| `file-key-old` | `XChaCha20Poly1305Key`, variant `TINK`. One or more keys: the random key, and after a start over also the keys of each setup that stopped. | Kept from `file-key` when the app gets its derived keys, or by start over | Unlocked key |
+| `file-key-old` | `XChaCha20Poly1305Key`, variant `TINK`. One or more keys: the random key, and after a start over also the keys of each unfinished setup. | Kept from `file-key` when the app gets its derived keys, or by start over | Unlocked key |
 | `file-key-kept` | As `file-key-old` | Kept from `file-key-old` at the end of the move, while a damaged database is put aside | Unlocked key |
 | File key | `AesGcmHkdfStreamingKey`, `AES256_GCM_HKDF_1MB` | Random, one per file content | The `file-key` keyset |
 
@@ -744,7 +749,8 @@ keyset at once. So
 | File keys | The file's database row | Wrapped file key (kind 4) |
 | Files | The app's private storage | File stream (kind 2) |
 | The recovery key in the clear | Nowhere. On paper, with the user. | 24 words |
-| A damaged keyset file, kept | One file each in `shk-keys-set-aside/`, next to `shk-keys/`, named `<name>-<n>` | The damaged bytes, as they were |
+| A keyset file that was damaged, or a `backup` that a start over replaced | One file each in `shk-keys-set-aside/`, next to `shk-keys/`, named `<name>-<n>` | The bytes, as they were |
+| The note of the recovery key | The file `shk-keys-recovery-key-id`, next to `shk-keys/` | The key ID of the app's recovery key: 4 bytes, big-endian, not encrypted |
 
 1. Every app turns Android's own backup and device transfer off, as
    Catalog does (`android:allowBackup="false"` and data extraction rules
@@ -761,7 +767,8 @@ keyset at once. So
      file. It must go all the same: one from a turn-off of the app lock
      that stopped before the rename holds the file keys under the
      Unlocked key, while the app lock is still on.
-   - Before a damaged keyset file is written over or given up, it is
+   - Before a damaged keyset file is written over or given up, and
+     before a start over writes over a `backup`, the file is
      copied to `shk-keys-set-aside/<name>-<n>`. The copy is written as a
      new file, flushed, renamed to the next free number without
      replacing anything, and the folder is flushed. A copy with the same
@@ -770,6 +777,26 @@ keyset at once. So
      code does not know would stop rule 8 for good.
 3. The app's storage is credential-encrypted. No part of an app runs
    before the first unlock after a restart.
+4. The note of the recovery key says that a data app has, or had, a
+   recovery key, and which one.
+   - It is written just before `record`, in the same way as a keyset
+     file (rule 6), and only if it does not say the same already. An app
+     that has a `record` but no note writes it at start.
+   - It counts only while there is no `record` that opens
+     ([Unfinished, or a new app](#unfinished-or-a-new-app)). While
+     `record` opens, `record` counts.
+   - It is not in `shk-keys/`, for the reason the set-aside folder is
+     not, and so that what loses the files there does not reach it.
+   - It holds only the key ID, which is not secret and opens nothing.
+     Each backup file and each sealed record names it too.
+   - It proves nothing. A note that was changed can make the app refuse
+     the right words or, without any other keyset, take other words. It
+     cannot open anything. Whoever can change it can delete the keyset
+     files as well.
+   - A damaged note, one that is not 4 bytes long, says only that the
+     app had a recovery key, and checks no words.
+   - The Sync app writes none. Its `record` is the name key, which the
+     words do not bring back.
 
 ### Keys in memory
 
@@ -1490,16 +1517,22 @@ when the phone is lost. The paper copy is the backup.
    picks at random. A wrong answer goes back to step 2.
 4. Only now does the app derive `record`, `backup` and `file-key`, wrap
    them and store them, in this order: `file-key-old` if a random
-   `file-key` exists, then `file-key`, `backup`, and `record` last. The
-   app has its derived keys when `record` exists. If the app stops before
-   that, the user enters the words again and the steps run again. Each
-   step can be done twice without harm.
+   `file-key` exists, then `file-key`, `backup`, the
+   [note of the recovery key](#where-keys-are-stored), and `record` last.
+   The app has its derived keys when `record` exists. If the app stops
+   before that, the user enters the words again and the steps run again.
+   Each step can be done twice without harm.
    - Before anything is stored, the app looks at every derived keyset
      that is stored already and opens. `backup` and `record` must be the
      ones this recovery key derives. `file-key` must be the one it
      derives, or the old keyset: the one `file-key-old` holds, or, if
      there is no `file-key-old` yet, any other keyset, which then becomes
-     `file-key-old`.
+     `file-key-old`. If `record` is missing or does not open, the note of
+     the recovery key must name this recovery key too. An app that has no
+     note then, and no `backup` that opens, but whose app lock is on,
+     checks the `file-key` that the prompt unlocked: the app lock needs a
+     finished setup, so that keyset is a derived one. While the app is
+     locked, the answer is "not usable now".
    - If that check fails, nothing is stored and the answer is "a
      different recovery key". So after a stop, only the same words can
      finish a setup that already stored a derived keyset. Other words
@@ -1516,7 +1549,7 @@ when the phone is lost. The paper copy is the backup.
    - While no setup is finished, the app looks at the files before it
      shows or asks for any words, so that nobody writes or types 24
      words for nothing. While Android cannot read `file-key`,
-     `file-key-old` or `backup`, the screens ask to try again. If a
+     `file-key-old`, `backup` or the note, the screens ask to try again. If a
      damaged `file-key` would stop every recovery key, they say that it
      must be given up first. An app that has its keys already asks for
      the words first, for example for a repair. Only after them does it
@@ -1617,12 +1650,12 @@ phone is set up by typing the 24 words once, in one data app
      point 5). For the last three nothing is stored. The screen says:
      "these are the words of an older recovery key of this app", "this
      app has its keys from another recovery key", with its key ID, or
-     that the words cannot be used here. In a setup that stopped, other
-     words offer to start over instead
+     that the words cannot be used here. In an unfinished setup, other
+     words offer to start over instead, where starting over is offered
      ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped)).
      A damaged `file-key` or `file-key-old` would stop that, so there is
      no offer then. The screen says that the damaged file must be given
-     up first. But while the words of the stopped setup would still
+     up first. But while the words of the unfinished setup would still
      repair a file, it says only that these words belong to another
      recovery key.
    - Entered words whose key ID is 0 are accepted. Only a new recovery
@@ -1849,33 +1882,71 @@ The result of the keeper's screen is an intent whose extras hold:
 6. The app's security screen says that the phone has no screen lock and
    what that means.
 
+### Unfinished, or a new app
+
+An app with no `record` is one of two things. The security screen of a
+new app offers to create a recovery key. An unfinished setup must ask for
+the words it had: its setup stopped half way, or its `record` went
+missing later, alone or with other key files. A new recovery key made
+there as in a new app could close files for good.
+
+1. The setup is unfinished if Android says for certain that `record` is
+   not there, and one of these is, or may be, there:
+   - the [note of the recovery key](#where-keys-are-stored);
+   - a kept recovery key, `recovery`;
+   - a `file-key` under a Lock key: the app lock needs a finished setup;
+   - `backup`, `file-key-old` or `file-key-kept`.
+
+   No app that never had a recovery key has any of them. If only a
+   `backup` or a `file-key-old` could show it, and Android cannot read
+   that file now, nobody can tell, and the screens ask to try again.
+2. A `file-key` alone shows nothing. It can be the random one. So an app
+   counts as new, and its words finish it all the same, in two cases:
+   - its first setup stopped after `file-key` and before `backup`;
+   - an app without the note, from a version before it, lost `record` and
+     `backup`, keeps no recovery key and has its app lock off.
+3. While the setup is unfinished, no random `file-key` is made. Adding a
+   file asks for the words first.
+4. The same words finish it ("Creating it", step 4). If the phone still
+   keeps the recovery key, the security screen shows the words after the
+   system prompt, and the user then enters them.
+
 ### Starting over after a setup that stopped
 
 Decided by the owner (open question 11).
 
-A setup stopped half way when some derived keysets are stored, but not
-`record`. The same words finish it ("Creating it", step 4). A user who
-cannot give them can start over:
+The same words finish an unfinished setup. A user who cannot give them
+can start over:
 
-1. Start over is offered only while the setup is unfinished: there is no
-   `record`, no kept recovery key, and a `backup` or a `file-key-old`
-   file. The user asks for it, and makes a new recovery key or enters
-   other words. While Android cannot read one of these two files or
-   `file-key`, it is not offered: the security screen asks to try again.
+1. Start over is offered only while the setup is
+   [unfinished](#unfinished-or-a-new-app), the phone certainly keeps no
+   recovery key that it can use, and `file-key` is not under a Lock key.
+   A kept key brings everything back. With the app lock on, the user
+   turns it off first: the prompt then opens `file-key`, and start over
+   can keep it. The user asks for start over, and makes a new recovery
+   key or enters other words. While Android cannot read a file that
+   decides this, it is not offered: the security screen asks to try
+   again.
 2. The stored `file-key` is kept. It joins `file-key-old`, which then
    holds every key it held before and every key of `file-key`. The
    primary of `file-key-old` stays its primary. `file-key-old` is
    written only when it gains a key.
-3. Then `file-key`, `backup` and `record` are stored from the new
-   recovery key, in the order of "Creating it". The `backup` of the
-   stopped setup is written over.
+   - If `file-key` is missing, or its hardware key is gone, there is
+     nothing to keep. The files that it sealed can then never be opened
+     again: only the old words could bring it back. Before the user
+     confirms, the screen says so plainly. The owner decided that this is
+     allowed after the warning, because a user who has lost the words has
+     lost those files already.
+3. Then `file-key`, `backup`, the note and `record` are stored from the
+   new recovery key, in the order of "Creating it". The `backup` of the
+   unfinished setup is copied to the set-aside folder, then written over.
 4. The move of
    [The file-key keyset without a recovery key](#the-file-key-keyset-without-a-recovery-key)
    then seals every file key again under the new `file-key`.
 5. Each step can be done twice without harm. After a stop part way, start
    over runs again, with the same words or with other words. Until it
    finishes, entering the new words alone answers "a different recovery
-   key", because the old `backup` is still there.
+   key", because the old `backup` or the old note is still there.
 6. Start over stops, and writes nothing, if a keyset cannot be judged
    now, if `file-key` or `file-key-old` is damaged (the user gives those
    files up first), or if a key ID would stand for two keys.
@@ -1884,20 +1955,30 @@ Start over writes over keyset files whose hardware key lives. That is an
 exception to rule 2 under "Rules for making, replacing and losing a
 hardware key". It is safe:
 
-- The `backup` keyset of a stopped setup was never used. A backup can be
-  made only once `record` exists, and nothing is sealed for sync without
-  `record`. So no backup file and no sealed record needs it.
+- The `backup` keyset of a setup that stopped was never used. A backup
+  can be made only once `record` exists. If `record` went missing later,
+  backup files may need the keyset. They then open with the old words
+  only, and the screen says so before the user confirms. The copy in the
+  set-aside folder keeps the bytes, and no code reads it.
 - `file-key-old` only gains keys. Every file key that it or `file-key`
   opened before still opens.
 - `record` is written last. So a finished setup never holds keysets of
   two recovery keys.
-- No recovery key is kept yet: keeping comes after `record`. So no kept
-  key can show the old words.
-- The keys of the stopped setup never left the phone.
+- No recovery key that the phone can use is kept. So no kept key can
+  show the old words.
+- Records on this phone are not sealed by any of these keys. An app that
+  synced before has another recovery key than the server from then on,
+  and nothing of it syncs. The screen says so before the user confirms.
 
 ### A damaged keyset file
 
 Decided by the owner (open question 12).
+
+A keyset file that is missing beside a `record` needs none of the ways
+below. Its words store it again ("Entering it", step 6), and the security
+screen asks for them (`KeySetup.keysAreMissing`), also when the keyset is
+there and its hardware key is gone. Without `record`, the setup counts as
+[unfinished](#unfinished-or-a-new-app).
 
 A keyset file is damaged when the Keystore refuses its tag, or when what
 it opens is not a keyset of the right kind. There are two ways out.
@@ -2065,6 +2146,8 @@ What is fixed now:
 1. A new recovery key is created exactly as the first one: shown,
    written down, confirmed.
 2. It becomes the primary in `recovery`. The old one stays in the keyset.
+   The [note of the recovery key](#where-keys-are-stored) names the new
+   one from then on.
 3. Each derived keyset gets a second key. New records, backups and
    wrapped file keys use the new one. Old blobs still open, because the
    old keys stay and every blob names its key ID.
@@ -2416,7 +2499,14 @@ constructor, and the tests pass a software one with the same byte layout.
    `android/core/crypto/src/androidTest/`. What an emulator cannot
    check, such as StrongBox and a real fingerprint, is in
    [emulator-tests.md](../development/emulator-tests.md#what-an-emulator-cannot-check).
-10. Start over. Stopped before each change, then
+10. Key files that went missing: every one of `record`, `backup` and
+    `file-key`, alone and together, with the recovery key kept or not,
+    the app lock on or off, the move of the file keys under way or not,
+    and with the note or without. The app asks for the words, the right
+    ones bring every file back, others are refused, and no random
+    `file-key` takes the place of a lost one. In `MissingKeysetsTest`,
+    and for the screens in `MissingKeyFilesTest` of `core/security`.
+    Start over. Stopped before each change, then
     started over with the same words and with other words; files added
     in between. `file-key-old` only grows. A key ID that would stand for
     two keys is refused. In `StartOverTest`.
@@ -2633,9 +2723,10 @@ and [notifications.md](../architecture/notifications.md#while-the-app-lock-is-on
 | Where third-party material is listed | In [third-party.md](../development/third-party.md): the word list, Tink and its four libraries, and everything else that ships in an app. The MIT text is next to the word list. |
 | Sealing file keys again in the database | Its own `RecordWriter` function, `sealFileKeyAgain`, built with Notes, the first app that stores files. |
 | How the code asks whether a hardware key exists, and how it lists keys | Two more direct calls: `KeyStore.getKey` for "exists" and `KeyStore.aliases` for the list. Tink's `hasKey` is not used. A list is never proof that a key is gone, a key is made only after its exact alias was asked for, and rule 8 deletes only keys the list shows. The emulator tests check it. |
-| A setup that stopped half way, then a different recovery key | Nothing is stored unless every derived keyset that is stored already fits the given recovery key. A user who cannot give the same words can start over (open question 11, below). |
+| A setup that stopped half way, then a different recovery key | Nothing is stored unless every derived keyset that is stored already, and the note of the recovery key, fit the given recovery key. A user who cannot give the same words can start over (open question 11, below). |
 | The order of steps when the app lock is turned on | Move first: the new key and the other keysets first, then the Lock key and the prompt, then `file-key`, and the old key is deleted last. |
-| How a user starts over after a setup that stopped half way (open question 11) | An explicit start over, offered only while the setup is unfinished. The old file keys join `file-key-old`, and the `backup` of the stopped setup is written over. It is an exception to rule 2, and the page says why it is safe ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped)). |
+| How a user starts over after a setup that stopped half way (open question 11) | An explicit start over, offered only while the setup is unfinished. The old file keys join `file-key-old`, and the `backup` of the unfinished setup is copied aside and written over. It is an exception to rule 2, and the page says why it is safe ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped)). |
+| A user who lost key files and the 24 words (open question 11) | May start over with a new recovery key, after a warning that the app's files can then never be opened again. Without the words nothing brings them back, and without start over the app could never make a backup or take a file again. |
 | A keyset file that is damaged while its hardware key lives (open question 12) | Repair with proven words: an exact match of another stored keyset. The damaged file is copied aside and kept, never deleted, and the keyset is stored again ([A damaged keyset file](#a-damaged-keyset-file)). |
 | A damaged keyset that no words can bring back | "Give up these files", offered only when `file-key-old`, or the `file-key` of an app without `record`, is damaged. A plain warning comes first: those files can then not be opened on any device. |
 | The random file keys of a database that is damaged and put aside | Kept until the user deletes that database ([The keys of a damaged database](#the-keys-of-a-damaged-database), [ADR 0053](../adr/0053-the-old-file-keys-stay-with-a-damaged-database.md)). |

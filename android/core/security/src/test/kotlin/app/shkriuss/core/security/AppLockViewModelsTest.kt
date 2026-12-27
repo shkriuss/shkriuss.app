@@ -202,6 +202,20 @@ class AppLockViewModelsTest {
     }
 
     @Test
+    fun whileKeyFilesAreMissingTheScreenLeadsToTheWords() {
+        listOf(false, true).forEach { filesMove ->
+            val (app, folder) = newApp()
+            if (filesMove) app.crypto.files.wrap("0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff", app.crypto.files.newFileKey())
+            withKeys(app)
+            assertTrue(File(folder, "file-key").delete())
+            assertEquals("files move: $filesMove", CannotTurnOn.KEYS_MISSING, (appLockModel(app).state.value as AppLockSettingsScreen).cannotTurnOn)
+
+            assertTrue(File(folder, "record").delete())
+            assertEquals("files move: $filesMove", CannotTurnOn.SETUP_UNFINISHED, (appLockModel(app).state.value as AppLockSettingsScreen).cannotTurnOn)
+        }
+    }
+
+    @Test
     fun withTheAppLockOnTheScreenShowsNothingBeforeThePromptAndClosesWhenItIsClosed() {
         val (app, _) = newApp()
         withTheAppLockOn(app)

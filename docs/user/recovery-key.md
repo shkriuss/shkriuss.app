@@ -45,8 +45,9 @@ app up with no words to type
    which turns on.
 3. **Not now** and **Cancel** change nothing. You can go on using the
    app without a recovery key.
-4. If setting up the key stopped half way, the app says "Finish your
-   recovery key" instead, with **Open the security screen**.
+4. If setting up the key stopped half way, or key files of the app went
+   missing, the app says "Finish your recovery key" instead, with **Open
+   the security screen**.
 
 The Sync app has no recovery key of its own. To join a server, an app
 of the suite on the phone must have your recovery key first
@@ -229,7 +230,7 @@ If the app cannot read one of its keys, the screen says in that place
 that it cannot tell, for example whether it keeps the recovery key or
 whether the app lock is on. Try again in a moment. If it goes on, a key
 file may be damaged
-([If a key file is damaged](#if-a-key-file-is-damaged)).
+([If a key file is damaged or missing](#if-a-key-file-is-damaged-or-missing)).
 
 Screenshots and screen recordings are blocked on every one of these
 screens, and the app shows blank in the list of recent apps.
@@ -261,18 +262,35 @@ security screen and the app lock screen.
 If the app was stopped while it stored its keys, the security screen
 says that setting up stopped half way.
 
-1. Tap **Enter the words to finish** and enter the same 24 words.
-2. If you no longer have those words, tap **I do not have those words**.
-   Then create a new recovery key, or enter other words. The files on
-   this phone stay.
+It says the same if key files of the app went missing later, for example
+after a fault of the phone's storage. The app then asks for the words it
+had, not for a new recovery key.
 
-## If a key file is damaged
+1. If the screen says that this phone still keeps the words, tap **Show
+   the recovery key** and write them down.
+2. Tap **Enter the words to finish** and enter the same 24 words.
+   Everything is as before.
+3. If you no longer have those words, tap **I do not have those words**.
+   Then create a new recovery key, or enter other words. The old words
+   no longer work for this app then.
+   - The files on this phone stay, unless the screen says that their key
+     is gone. Then the files and photos in this app can never be opened
+     again. Only the old words can bring that key back, so look for them
+     first.
+   - A backup made with the old words opens only with them, and the app
+     no longer syncs with apps that use them.
+   - With the app lock on, turn it off first. The screen says so.
 
-The security screen says when a key file of the app is damaged.
+## If a key file is damaged or missing
 
-1. Tap **Enter the words to repair** and enter your 24 words. If they
-   are the right ones, the app repairs the file and nothing is lost. It
-   keeps the damaged file too. It never deletes it.
+The security screen says when a key file of the app is damaged or
+missing.
+
+1. Tap **Enter the words to repair**, or **Enter the words** if the file
+   is missing, and enter your 24 words. If they are the right ones, the
+   app makes the file again and nothing is lost. It keeps a damaged file
+   too. It never deletes it. If this phone keeps the words, you can look
+   at them first with **Show the recovery key**.
 2. Some key files cannot be brought back by any words, for example the
    key of files you added before you had a recovery key. Then the
    security screen offers **Give up these files**. Those files can then

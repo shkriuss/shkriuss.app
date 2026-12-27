@@ -14,6 +14,7 @@ The code is in `android/core/data`. The test helpers are in
 | Database library | Room 3.0.3 | `android/gradle/libs.versions.toml` |
 | SQLite | The system SQLite, through `SystemSqliteDriver`, on `androidx.sqlite` 2.7.1 | `systemSqliteDatabaseBuilder` |
 | A damaged file | Kept. The app asks what to do. | `DatabaseFile` |
+| Storage that opens no file | Every screen says that it could not open. | `systemSqliteDatabaseBuilder` |
 | Room's code generator | Room's compiler, run by KSP 2.3.13 | `shkriuss.android.room` plugin |
 | Record fields | `id`, `createdAt`, `updatedAt`, `deletedAt` | `RecordFields` |
 | Change number | `changeNumber`, local, from one counter per database | `Record`, `ChangeCounter` |
@@ -648,6 +649,31 @@ What it does not cover:
 - If the phone has no room for the mark, the next start finds the damage
   by itself. If it has none for **Start empty**, the question stays.
 
+## Storage that opens no file
+
+Full or failing storage can refuse to open or make the database file.
+SQLite then answers with an `SQLException`, which every screen expects:
+it says that it could not open, and a later try can work again in the
+same run.
+
+1. The builder gives Room no file name (`Room.inMemoryDatabaseBuilder`).
+   The database is not in memory: `SystemSqliteDriver` opens the file of
+   its `DatabaseFile`, whatever Room calls it.
+2. With a name, Room first makes a lock file beside the database,
+   `<database name>.lck`. If storage refuses that one, Room throws an
+   `IllegalStateException`. No screen expects that, and the app closes
+   without a message, also at its very first start on a full phone.
+3. The lock file keeps two processes from making or migrating the tables
+   at the same time. An app of the suite is one process: no app of
+   the suite names another with `android:process`. An app that ever does
+   must not open its database in both.
+4. Inside one process nothing changes. There Room uses a lock in memory,
+   by name. All databases of the process share the one for "no name", so
+   several instances of one database still take turns. SQLite's own locks
+   on the file stay, and so does the write-ahead file.
+5. A `.lck` file from an earlier version stays where it is. It is empty,
+   and nothing reads it.
+
 ## Rules for DAOs
 
 A table's DAO extends `RecordDao`, which gives `RecordWriter` its
@@ -838,9 +864,10 @@ a wrong migration and a missing step fail.
 | `ScreenClockTest` | `core/data` | The clock of the screens reads after each wait while a screen watches, and at once when a screen asks; a second screen starts no second wait; with no screen it waits for nothing; and how long it is to the next whole minute, also before 1970. |
 | `DatabaseFileTest` | `core/data` | A real file, damaged in different ways: it stays byte for byte, but for the counter in its header that SQLite raises when an app opens it; the app is told, and every later use fails without touching it; **Try again** on a file that is fine and on one that is not; the move at the next start, with its folders and after a stop half way; what is put aside, and its deletion; a file that is empty or gone, by what is left of it, and first starts, which must not look like that; a folder that cannot be listed, or whose names cannot be read, which never counts as empty and is never removed; and a **Start empty** that a start could not see, which never takes what the user added since. |
 | `WriteAheadFileTest` | `core/data` | With `SecureDelete` and a checkpoint, neither the database file nor its write-ahead file holds what was wiped, and without `SecureDelete` it does; a read that stays open keeps the checkpoint from finishing, and nothing is cut then. For the retries: when each comes, that they end with the first that finishes, that the caller does not wait for them, that a refusal of the database counts as not finished, and that any other failure goes to the caller. |
+| `SystemSqliteTest` | `core/data` | The records are in the file, with write-ahead logging and no lock file; the database opens where no lock file can be made; storage that takes no file is refused with an `SQLException`, and works in the same run once it does; six instances in one process that open a new file at the same moment make one database and lose no record. |
 | `UndoSnackbarsTest` | `core/data` | The rules of the one snackbar of an app that wipes, on an app whose notes are in a map: how an Undo ends, a press that comes twice, late or while another write has the turn, a press that the database refuses, a leave at each moment, which records the sweep leaves alone, what sync is told, also while an Undo moves from one snackbar to the next, a wipe or a sweep that is refused, with both answers of the app, and a message that waits. |
 | `WipedAfterUndoTest` | `core/data` | `SecureDelete`, `WriteAheadFile` and `UndoSnackbars` together, on a real database file: once an Undo ended, no file holds what was deleted, also when a read outlasts the wipe, and what a pressed Undo brought back is whole. |
-| `SampleMigrationTest` | `core/data` | The example migration with its change numbers and counter, Room opening the migrated file and counting on, every version migrating to the newest, the record conventions, and that a wrong migration and a missing step fail, the missing step with Room's own message. |
+| `SampleMigrationTest` | `core/data` | The example migration with its change numbers and counter, Room opening the migrated file and counting on, every version migrating to the newest, several instances in one process that migrate the file once, the record conventions, and that a wrong migration and a missing step fail, the missing step with Room's own message. |
 | `RecordConventionsTest` | `core/testing` | The conventions check passes a good database and names each problem; the change number check finds shared and too high numbers. |
 | `TestSourcesTest` | `core/testing` | `TestIdSource` gives valid UUIDs in order; `TestClock` moves only when told. |
 | `SchemaHistoryTest` | `core/testing` | The committed schema history, read from the file names as the migration tests read it, passes only from version 1 to the newest with no gap. Other files are left out. Only the newest version, a gap, a start after 1 and no schema files fail. After a rename or a move, the message says to copy the older files unchanged and keep the old folder, and that no check compares the copies. |

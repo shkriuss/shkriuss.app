@@ -103,6 +103,10 @@ enum class SecuritySample(@param:StringRes val title: Int) {
     SignDeviceNotKept(R.string.sample_sign_device_not_kept),
     SignDeviceDamaged(R.string.sample_sign_device_damaged),
     SignDeviceFailed(R.string.sample_sign_device_failed),
+    SecurityMissingKept(R.string.sample_security_missing_kept),
+    SecurityUnfinishedKept(R.string.sample_security_unfinished_kept),
+    SecurityUnfinishedAppLock(R.string.sample_security_unfinished_app_lock),
+    EnterStartOverFiles(R.string.sample_enter_start_over_files),
 }
 
 /**
@@ -191,6 +195,8 @@ private fun Sample(sample: SecuritySample, onBack: () -> Unit, modifier: Modifie
             SecurityState(
                 loaded = true,
                 recoveryKey = RecoveryKeyState.UNFINISHED,
+                kept = Kept.NOT_KEPT,
+                canStartOver = true,
                 needsRepair = true,
                 filesCanBeGivenUp = true,
                 keys = listOf(KeyRow(HardwareKeyKind.UNLOCKED, SecurityLevel.TEE)),
@@ -221,7 +227,7 @@ private fun Sample(sample: SecuritySample, onBack: () -> Unit, modifier: Modifie
         SecuritySample.CreateKeeping -> CreateContent(FlowKeeping(note = KeepNote.CANCELLED), false, create, modifier)
         SecuritySample.CreateDone -> CreateContent(FlowDone(Kept.KEPT), false, create, modifier)
         SecuritySample.EnterTheWords -> EnterSample(onBack, modifier)
-        SecuritySample.EnterStartOver -> EnterContent(EnterStartOverOffer, false, EnterActions(onBack = onBack), modifier)
+        SecuritySample.EnterStartOver -> EnterContent(EnterStartOverOffer(), false, EnterActions(onBack = onBack), modifier)
         SecuritySample.EnterDoneAppLockOff ->
             EnterContent(FlowDone(Kept.KEPT, appLockOff = true), false, EnterActions(onBack = onBack), modifier)
         SecuritySample.EnterDoneCannotTell -> EnterContent(FlowDone(kept = null), false, EnterActions(onBack = onBack), modifier)
@@ -285,6 +291,8 @@ private fun Sample(sample: SecuritySample, onBack: () -> Unit, modifier: Modifie
             SecurityState(
                 loaded = true,
                 recoveryKey = RecoveryKeyState.UNFINISHED,
+                kept = Kept.NOT_KEPT,
+                canStartOver = true,
                 keys = listOf(KeyRow(HardwareKeyKind.UNLOCKED, SecurityLevel.TEE)),
                 keepers = listOf(sampleKeeper),
             ),
@@ -402,6 +410,44 @@ private fun Sample(sample: SecuritySample, onBack: () -> Unit, modifier: Modifie
             modifier,
             mode = HandoverMode.SIGN_DEVICE,
         )
+        SecuritySample.SecurityMissingKept -> SecurityContent(
+            SecurityState(
+                loaded = true,
+                recoveryKey = RecoveryKeyState.SET_UP,
+                keyId = SAMPLE_KEY_ID,
+                kept = Kept.KEPT,
+                keysAreMissing = true,
+                keys = listOf(KeyRow(HardwareKeyKind.BACKGROUND, SecurityLevel.TEE), KeyRow(HardwareKeyKind.RECOVERY_GUARD, SecurityLevel.TEE)),
+            ),
+            false,
+            security,
+            modifier,
+        )
+        SecuritySample.SecurityUnfinishedKept -> SecurityContent(
+            SecurityState(
+                loaded = true,
+                recoveryKey = RecoveryKeyState.UNFINISHED,
+                kept = Kept.KEPT,
+                keys = listOf(KeyRow(HardwareKeyKind.RECOVERY_GUARD, SecurityLevel.TEE)),
+            ),
+            false,
+            security,
+            modifier,
+        )
+        SecuritySample.SecurityUnfinishedAppLock -> SecurityContent(
+            SecurityState(
+                loaded = true,
+                recoveryKey = RecoveryKeyState.UNFINISHED,
+                kept = Kept.NOT_KEPT,
+                keys = listOf(KeyRow(HardwareKeyKind.LOCK, SecurityLevel.TEE)),
+                appLock = AppLockState.ON,
+            ),
+            false,
+            security,
+            modifier,
+        )
+        SecuritySample.EnterStartOverFiles ->
+            EnterContent(EnterStartOverOffer(losesFiles = true), false, EnterActions(onBack = onBack), modifier)
     }
 }
 

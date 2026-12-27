@@ -1,12 +1,15 @@
 package app.shkriuss.notes
 
+import android.content.Context
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.testing.DamagedFileCheck
 import app.shkriuss.core.testing.UnlockedAppForTests
 import app.shkriuss.core.testing.loseAllButChanges
 import app.shkriuss.core.testing.loseDatabase
 import app.shkriuss.core.testing.loseEverything
+import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.writeDamaged
 import app.shkriuss.feature.notes.NotesServices
 import app.shkriuss.feature.notes.R
@@ -82,6 +85,19 @@ class DamagedFileTest {
     fun theAppStartsWithNothingLeftAndAsks() =
         check.aDatabaseOfWhichNothingIsLeftIsMissed(R.string.notes_lost_title, R.string.notes_lost_nothing_body, R.string.notes_lost_nothing_start_empty)
 
+    /**
+     * The very first start, on a phone whose storage takes no file: Notes
+     * says so and stays open (docs/architecture/data.md, "Storage that
+     * opens no file").
+     */
+    @Test
+    @Config(application = NotesAppOnStorageThatTakesNoFile::class)
+    fun theFirstStartOnStorageThatTakesNoFileSaysSo() {
+        ActivityScenario.launch(NotesActivity::class.java).use {
+            compose.waitForText(ApplicationProvider.getApplicationContext<Context>().getString(R.string.notes_could_not_open))
+        }
+    }
+
     @Test
     @Config(application = UnlockedNotesApp::class)
     fun settingsDeletesTheDamagedFileThatWasPutAside() = check.settingsDeletesTheFileThatWasPutAside()
@@ -156,6 +172,16 @@ class LostNotesApp : FaultyNotesApp() {
 class NotesAppWithOnlyChanges : FaultyNotesApp() {
     override fun makeFault(): File? {
         loseAllButChanges(this, NotesDatabase.FILE_NAME)
+        return null
+    }
+}
+
+/** Notes' app class at its first start, on a phone where nothing can be made in the folder of the databases: a file is in its place. */
+class NotesAppOnStorageThatTakesNoFile : FaultyNotesApp() {
+    override fun makeFault(): File? {
+        val folder = checkNotNull(getDatabasePath(NotesDatabase.FILE_NAME).parentFile)
+        folder.deleteRecursively()
+        check(folder.createNewFile()) { "The folder of the databases is still there" }
         return null
     }
 }

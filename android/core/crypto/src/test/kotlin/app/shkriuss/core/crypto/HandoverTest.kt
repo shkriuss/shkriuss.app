@@ -87,7 +87,7 @@ class HandoverTest {
         val opened = asker.open()
         opened.setup.storeHandedOverKeys(handOver(keeper()))
 
-        assertEquals(listOf("file-key-old", "file-key", "backup", "record"), asker.store.changes)
+        assertEquals(listOf("file-key-old", "file-key", "backup", "note", "record"), asker.store.changes)
         assertEquals(HardwareKeyKind.BACKGROUND, asker.keyOf(KeysetName.RECORD)!!.kind)
         assertEquals(HardwareKeyKind.UNLOCKED, asker.keyOf(KeysetName.BACKUP)!!.kind)
         assertEquals(HardwareKeyKind.UNLOCKED, asker.keyOf(KeysetName.FILE_KEY)!!.kind)
@@ -172,7 +172,7 @@ class HandoverTest {
             crypto.setup.storeDerivedKeys(key)
             fail("did not stop")
         } catch (_: Stopped) {
-            // The app was killed just before record.
+            // The app was killed just before the note of the recovery key and record.
         }
         assertTrue(asker.open().status().setupIsUnfinished)
 

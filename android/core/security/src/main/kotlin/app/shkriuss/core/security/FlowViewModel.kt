@@ -11,6 +11,7 @@ import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.crypto.StartOverResult
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,12 +26,19 @@ import kotlinx.coroutines.withContext
  * The recovery key lives in this object only while the flow needs it.
  * It is never put in a saved state, so it survives a turn of the phone
  * but not the end of the screen.
+ *
+ * Storing can turn the app lock off: a repaired `file-key` that was
+ * under the Lock key or whose first bytes could not be read, or new keys
+ * after the app lock was reset. The end of the flow then says so, and
+ * [onAppLockChanged] runs, on the main thread, so that the app's
+ * `AppLockWatcher` knows without a notice of its own.
  */
 abstract class FlowViewModel<S : Any> internal constructor(
     protected val crypto: ShkCrypto,
     private val background: CoroutineDispatcher,
     first: S,
     private val suite: SuiteApps = SuiteApps.None,
+    private val onAppLockChanged: () -> Unit = {},
 ) : ViewModel() {
     private val screen = MutableStateFlow(first)
 
@@ -50,7 +58,7 @@ abstract class FlowViewModel<S : Any> internal constructor(
 
     /** True once storing the keys turned the app lock off. The end of the flow says so. */
     @Volatile
-    protected var appLockWentOff = false
+    private var appLockWentOff = false
 
     /**
      * Shows [next]. A failure screen has only "Done" and no way back to
@@ -81,6 +89,13 @@ abstract class FlowViewModel<S : Any> internal constructor(
                 show(flowScreen(FlowFailed(SecurityProblem.CANNOT_MAKE_KEY)))
             }
         }
+    }
+
+    /** After the keys are stored: notices if that turned the app lock off. [lockMayBeOn] is what [appLockMayBeOn] said before. */
+    protected suspend fun noticeAppLock(lockMayBeOn: Boolean) {
+        if (!lockMayBeOn || !crypto.appLockIsSurelyOff()) return
+        appLockWentOff = true
+        withContext(Dispatchers.Main.immediate) { onAppLockChanged() }
     }
 
     /**

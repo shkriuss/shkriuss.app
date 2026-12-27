@@ -470,7 +470,7 @@ class RepairTest {
 
             if (withWords) {
                 assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
-                assertEquals(listOf("~file-key", "file-key", "record"), app.store.changes)
+                assertEquals(listOf("~file-key", "file-key", "note", "record"), app.store.changes)
             } else {
                 app.open().setup.giveUpDamagedFileKeys()
                 assertEquals(StartOverResult.STORED, app.open().setup.startOver(other))
@@ -493,7 +493,7 @@ class RepairTest {
                 assertEquals(KeySetupResult.STORED, crypto.setup.storeDerivedKeys(recoveryKey))
                 assertNull(stop)
             } catch (_: Stopped) {
-                // file-key-old is change 1, file-key 2, backup 3 and record 4.
+                // file-key-old is change 1, file-key 2, backup 3, the note of the recovery key 4 and record 5.
             }
             return app
         }
@@ -504,6 +504,8 @@ class RepairTest {
             Triple(3, "file-key", stopped),
             Triple(4, "file-key", help),
             Triple(4, "file-key-old", help),
+            Triple(5, "file-key", help),
+            Triple(5, "file-key-old", help),
             Triple(null, "file-key", help),
             Triple(null, "file-key-old", help),
         )

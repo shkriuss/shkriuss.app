@@ -55,6 +55,18 @@ internal interface KeysetStore {
      * and no hardware key may be deleted.
      */
     fun tidy(): Set<KeysetName>?
+
+    /**
+     * The bytes of the note of the recovery key ([KeyVault.notedKeyId]), or
+     * null if there is none, or if it cannot be read now.
+     */
+    fun readNote(): ByteArray?
+
+    /** As [isMissing], for the note of the recovery key. */
+    fun isNoteMissing(): Boolean
+
+    /** Stores [bytes] as the note of the recovery key, as [replace] stores a keyset. */
+    fun replaceNote(bytes: ByteArray)
 }
 
 /**
@@ -64,7 +76,9 @@ internal interface KeysetStore {
  * Damaged keyset files are copied to [setAsideFolder] before they are
  * written over or given up, as `<name>-<n>`, and kept there. It is a
  * folder of its own, next to [folder], because [tidy] counts any file in
- * [folder] that it does not know as "could not read every header".
+ * [folder] that it does not know as "could not read every header". For
+ * the same reason, and because what loses the files in [folder] should not
+ * reach it, the note of the recovery key is a file next to [folder] too.
  *
  * [readFile] reads the bytes of one file. Tests give one that fails, as
  * storage can when a file cannot be opened or a read stops part way.
@@ -80,39 +94,43 @@ internal class KeysetFiles(
     private val deleteFile: (File) -> Unit = { Files.deleteIfExists(it.toPath()) },
     private val flush: (File) -> Unit = ::flushNames,
 ) : KeysetStore {
-    override fun read(name: KeysetName): ByteArray? {
-        val file = File(folder, name.text)
-        // A file that cannot be opened or read now is one Android cannot look at: null, and isMissing stays false.
-        return try {
-            if (file.isFile) readFile(file) else null
-        } catch (_: IOException) {
-            null
-        }
+    private val note = File(folder.path + NOTE_SUFFIX)
+
+    override fun read(name: KeysetName): ByteArray? = readIfPossible(File(folder, name.text))
+
+    override fun readNote(): ByteArray? = readIfPossible(note)
+
+    // A file that cannot be opened or read now is one Android cannot look at: null, and isMissing stays false.
+    private fun readIfPossible(file: File): ByteArray? = try {
+        if (file.isFile) readFile(file) else null
+    } catch (_: IOException) {
+        null
     }
 
     // notExists is false both for a file that is there and for one whose details cannot be read.
     override fun isMissing(name: KeysetName): Boolean = Files.notExists(File(folder, name.text).toPath())
 
+    override fun isNoteMissing(): Boolean = Files.notExists(note.toPath())
+
+    override fun replace(name: KeysetName, blob: ByteArray) = replace(File(folder, name.text), folder, blob)
+
+    override fun replaceNote(bytes: ByteArray) = replace(note, note.absoluteFile.parentFile!!, bytes)
+
     /**
      * Rule 6 of "Rules for making, replacing and losing a hardware key":
      * write a new file, flush it to storage, rename it over the old one,
-     * flush the folder.
+     * flush the folder. [file] is in the folder [directory].
      */
-    override fun replace(name: KeysetName, blob: ByteArray) {
-        val temporary = File(folder, name.text + TEMPORARY)
+    private fun replace(file: File, directory: File, bytes: ByteArray) {
+        val temporary = File(file.path + TEMPORARY)
         try {
-            folder.mkdirs()
+            directory.mkdirs()
             FileOutputStream(temporary).use { output ->
-                output.write(blob)
+                output.write(bytes)
                 output.fd.sync()
             }
-            Files.move(
-                temporary.toPath(),
-                File(folder, name.text).toPath(),
-                StandardCopyOption.ATOMIC_MOVE,
-                StandardCopyOption.REPLACE_EXISTING,
-            )
-            flushFolder()
+            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            flush(directory)
         } catch (_: IOException) {
             // Only the rename touches the old file, and it does all or nothing. Without it, the new file is of no use.
             deleteLeftOver(temporary)
@@ -130,7 +148,7 @@ internal class KeysetFiles(
         try {
             // Not File.exists(): it says "no" also for a file that Android cannot look at now.
             deleteFile(File(folder, name.text))
-            if (!Files.notExists(folder.toPath())) flushFolder()
+            if (!Files.notExists(folder.toPath())) flush(folder)
         } catch (_: IOException) {
             throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         }
@@ -209,14 +227,14 @@ internal class KeysetFiles(
         }
     }
 
-    /** Makes a rename or a removal itself survive a power loss. */
-    private fun flushFolder() = flush(folder)
-
     companion object {
         private const val TEMPORARY = ".tmp"
 
         /** The set-aside folder is the keyset folder's name with this added: `shk-keys-set-aside`. */
         const val SET_ASIDE_SUFFIX = "-set-aside"
+
+        /** The note of the recovery key has the keyset folder's name with this added: `shk-keys-recovery-key-id`. */
+        const val NOTE_SUFFIX = "-recovery-key-id"
 
         /** Writes the names in [directory] to storage. */
         fun flushNames(directory: File) {

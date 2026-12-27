@@ -21,7 +21,7 @@ enum class SecurityProblem {
     /** A keyset that seals file keys is damaged. Those files are given up first. */
     FILE_KEYS_DAMAGED,
 
-    /** A setup stopped half way. The security screen finishes it or starts over. */
+    /** A setup stopped half way, or key files went missing. The security screen finishes it or starts over. */
     SETUP_UNFINISHED,
 
     /** The app already has its keys from a recovery key. */
@@ -164,8 +164,12 @@ data object EnterOlderKey : EnterScreen
  */
 data class EnterDifferentKey(val keyId: String?) : EnterScreen
 
-/** The words do not finish a setup that stopped. They can start it over. */
-data object EnterStartOverOffer : EnterScreen
+/**
+ * The words do not finish an unfinished setup. They can start it over.
+ * [losesFiles] is true if the files that the app has now can then never be
+ * opened again.
+ */
+data class EnterStartOverOffer(val losesFiles: Boolean = false) : EnterScreen
 
 /** A screen of the show flow ([ShowRecoveryKeyActivity]). */
 sealed interface ShowScreen
@@ -190,7 +194,10 @@ enum class RecoveryKeyState {
     /** The app has no recovery key yet. */
     NONE,
 
-    /** A setup stopped half way ("Starting over after a setup that stopped" in crypto-design.md). */
+    /**
+     * A setup stopped half way, or key files went missing, `record` among
+     * them ("Starting over after a setup that stopped" in crypto-design.md).
+     */
     UNFINISHED,
 
     /** The app has its keys from a recovery key. */
@@ -212,7 +219,13 @@ data class SecurityState(
     val keys: List<KeyRow> = emptyList(),
     /** True if [keys] may lack a key that the app cannot read now. An empty list then does not mean that there is none. */
     val keysUnsure: Boolean = false,
+    /** True if an unfinished setup can be started over: nothing on this phone brings its keys back. */
+    val canStartOver: Boolean = false,
+    /** True if the files that the app has now can never be opened again after that. */
+    val startingOverLosesFiles: Boolean = false,
     val needsRepair: Boolean = false,
+    /** True if a key file that the words bring back is missing, though the app has its keys. */
+    val keysAreMissing: Boolean = false,
     val filesCanBeGivenUp: Boolean = false,
     /** Whether the app lock is on, off, or was reset because the screen lock was removed. */
     val appLock: AppLockState = AppLockState.OFF,

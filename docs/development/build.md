@@ -358,13 +358,13 @@ second build must write the same mapping file, or the release stops. See
     would not fit, and their text would be squeezed.
 - `core/data` has `RecordWriterTest`, `RecordIdsTest`, `ChangedSinceTest`,
   `ReadFailuresTest`, `ScreenClockTest`, `DatabaseFileTest`,
-  `WriteAheadFileTest`, `UndoSnackbarsTest`, `WipedAfterUndoTest` and
-  `SampleMigrationTest`, and `core/testing` has
+  `WriteAheadFileTest`, `SystemSqliteTest`, `UndoSnackbarsTest`,
+  `WipedAfterUndoTest` and `SampleMigrationTest`, and `core/testing` has
   `RecordConventionsTest`, `TestSourcesTest` and `SchemaHistoryTest`.
   They check how records are written, the form of an ID, the "changed
   since" query, reads that fail and are tried again, the clock of the
-  screens, a damaged database file, what is left in the files of a
-  database after a wipe, the one snackbar of an app that wipes with the
+  screens, a damaged database file, storage that opens no file, what is
+  left in the files of a database after a wipe, the one snackbar of an app that wipes with the
   end of its Undo, also what the files hold after it, the example
   migration and the migration test helpers, on the apps' own driver of
   the system SQLite under Robolectric. `DatabaseFileTest` damages the
@@ -389,11 +389,13 @@ second build must write the same mapping file, or the release stops. See
   `core/testing`, checks the names of the four screenshot
   configurations, and the screen that each one sets up
   ([Screenshot tests](#screenshot-tests)).
-- `core/crypto` has 30 test classes with 345 tests. They are the items 1
+- `core/crypto` has 31 test classes with 362 tests. They are the items 1
   to 8 and 10 to 15 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
   the rules for hardware keys, and the example file of the backup format
-  (`BackupExampleFileTest`, see `core/backup` below). `StartOverTest` and
+  (`BackupExampleFileTest`, see `core/backup` below).
+  `MissingKeysetsTest` checks key files that went missing, in every
+  combination. `StartOverTest` and
   `RepairTest` check starting over after a setup that stopped, a damaged
   keyset file, and giving file keys up. `WordsProofTest` checks the
   recovery words before the app lock is turned on. `StreamLengthTest`
@@ -612,7 +614,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 33 test classes with 386 tests
+- `core/security` has 34 test classes with 398 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -678,6 +680,8 @@ second build must write the same mapping file, or the release stops. See
   - `SecurityContentTest` draws the security screen with no key, with a
     setup that stopped and with a key, and checks that only the first
     says how to enter a key that another app of the suite has.
+  - `MissingKeyFilesTest` deletes key files of a real app in every
+    combination, draws the security screen and enters the words.
   - `DamagedFileGateTest` draws the question about a damaged file and
     its section of Settings, and counts the new starts of the app, which
     would end the test.
@@ -1136,7 +1140,8 @@ second build must write the same mapping file, or the release stops. See
     progress dialog, held open by the test, and the Licences list and a
     notice.
   - `DamagedFileTest`, as in Water. The stream of an attached file
-    stays too, also when `notes.db` is gone.
+    stays too, also when `notes.db` is gone. It also starts Notes for
+    the first time on storage that takes no file.
   - `NotesBackupScreensTest`, a copy of Tasks' `TasksBackupScreensTest`:
     the rows of Backup and Security and what each opens, the first-need
     dialog, a backup and a restore on the screen, with sync on the

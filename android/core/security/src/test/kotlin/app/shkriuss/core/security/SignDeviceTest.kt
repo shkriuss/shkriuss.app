@@ -246,6 +246,25 @@ class SignDeviceTest {
     }
 
     @Test
+    fun anAppWhoseKeyFilesAreMissingSendsTheUserToItsWordsAndIsNotCalledAnAppWithNoRecoveryKey() {
+        listOf(listOf("record"), listOf("record", "backup"), listOf("record", "backup", "file-key")).forEach { missing ->
+            listOf(false, true).forEach { keeps ->
+                val folder = File(temporary.newFolder(), "shk-keys")
+                val water = SoftwareKeysApp(folder, testAppName)
+                val key = water.crypto.setup.createRecoveryKey()
+                water.crypto.setup.storeDerivedKeys(key)
+                if (keeps) water.crypto.setup.beginKeepRecoveryKey(key)!!.finish()
+                missing.forEach { assertTrue(File(folder, it).delete()) }
+
+                val model = signing(water)
+
+                assertEquals("$missing, keeps: $keeps", HandoverFailed(damaged = true), model.state.value)
+                assertEquals("Sync then offers the words", HandoverRefusal.NOT_KEEPER, closingRefusal(model.state.value))
+            }
+        }
+    }
+
+    @Test
     fun aKeeperWhoseKeptKeyWentBeforeAllowSaysSoAndClosesWithNotKeeper() {
         val (water, _) = water(keeps = true)
         val model = signing(water)

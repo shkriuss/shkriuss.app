@@ -99,13 +99,17 @@ class HandoverViewModel internal constructor(
 
     /**
      * The first screen of [HandoverMode.SIGN_DEVICE]: no keys, keys that
-     * cannot be read now or are damaged, keys of another recovery key, or
-     * what to sign. Only an app that certainly keeps no recovery key asks
-     * for the 24 words; a kept copy that cannot be read now asks to try
-     * again.
+     * cannot be read now, keys that are damaged or missing, keys of another
+     * recovery key, or what to sign. Only an app that certainly keeps no
+     * recovery key asks for the 24 words; a kept copy that cannot be read
+     * now asks to try again.
      */
     private fun signingScreen(status: KeyStatus, join: DeviceJoinRequest): HandoverScreen {
-        val own = status.keyId ?: return if (status.hasDerivedKeys) HandoverFailed(damaged = status.needsRepair) else HandoverNoKeys
+        val own = status.keyId ?: return when {
+            status.needsRepair || status.keysAreMissing || status.setupIsUnfinished -> HandoverFailed(damaged = true)
+            status.hasDerivedKeys -> HandoverFailed(damaged = false)
+            else -> HandoverNoKeys
+        }
         val signer = join.keyId ?: own
         if (!crypto.setup.hasKeysOf(signer)) return HandoverOtherKey(signer.toString())
         val withWords = when {
