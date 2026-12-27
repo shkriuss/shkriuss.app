@@ -578,7 +578,7 @@ second build must write the same mapping file, or the release stops. See
   section headers as headings, the loading state as "in progress", and
   the loading and error states to try as polite live regions.
 
-- `core/notify` has five test classes with 125 tests
+- `core/notify` has six test classes with 136 tests
   ([notifications.md](../architecture/notifications.md#tests)). Its
   test fixtures, `NotifyTestDevice`, let the tests of an app with
   reminders read and change what Robolectric's Android holds of its
@@ -592,8 +592,8 @@ second build must write the same mapping file, or the release stops. See
     broadcast of a waiting alarm only as a field it marks as
     deprecated. Two small helpers of the tests read it, and silence
     that one compiler warning there.
-  - `NotifyTest` runs with the app class `TestApp`, a `NotifyHost`, set
-    with `@Config(application = ...)`.
+  - `NotifyTest` and `PermissionQuestionTest` run with the app class
+    `TestApp`, a `NotifyHost`, set with `@Config(application = ...)`.
   - `ManifestTest` reads the module's `AndroidManifest.xml`.
   - `NotifyBoundaryTest` reads the source of every other module under
     `android/`, and fails if a file names `android.app.AlarmManager`,

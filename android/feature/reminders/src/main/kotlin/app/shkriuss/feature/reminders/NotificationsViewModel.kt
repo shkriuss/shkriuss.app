@@ -67,50 +67,34 @@ class NotificationsViewModel(
     private val time: RemindersTime,
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
-    private val permission = MutableStateFlow(alarms.state())
-    private val asking = MutableStateFlow(false)
+    private val question = alarms.question()
     private val tapped = MutableStateFlow<TappedReminder?>(null)
 
     /** What the screens show. */
-    val state: StateFlow<NotificationsScreen> = combine(permission, asking, tapped) { state, open, tap ->
+    val state: StateFlow<NotificationsScreen> = combine(question.permission, question.asking, tapped) { state, open, tap ->
         NotificationsScreen(lineOf(state), open, tap)
-    }.stateIn(viewModelScope + work, SharingStarted.Eagerly, NotificationsScreen(lineOf(permission.value)))
+    }.stateIn(viewModelScope + work, SharingStarted.Eagerly, NotificationsScreen(lineOf(question.permission.value)))
 
     /** Reads the state of notifications again. The screen calls it each time it comes to the front. */
-    fun refresh() {
-        permission.value = alarms.state()
-    }
+    fun refresh() = question.refresh()
 
     /** A reminder was saved: if Android has not asked yet, the question starts. */
-    fun saved() {
-        refresh()
-        if (permission.value == NotifyState.NotAsked) asking.value = true
-    }
+    fun saved() = question.ask()
 
     /** **Allow** on the line: the question starts. */
-    fun allow() {
-        refresh()
-        if (permission.value == NotifyState.NotAsked) asking.value = true
-    }
+    fun allow() = question.ask()
 
     /** **Continue** in the dialog: it closes, and the screen starts Android's own question. */
-    fun continueAsking() {
-        asking.value = false
-    }
+    fun continueAsking() = question.close()
 
     /** **Not now** in the dialog: it closes. The line says that notifications are not allowed yet. */
-    fun notNow() {
-        asking.value = false
-    }
+    fun notNow() = question.close()
 
     /** Android's question was answered, yes or no. From now on Reminders never asks again. */
-    fun answered() {
-        alarms.permissionAnswered()
-        refresh()
-    }
+    fun answered() = question.answered()
 
     /** The page of Android's settings that **Open settings** opens. */
-    fun settingsIntent(): Intent = alarms.settingsIntent()
+    fun settingsIntent(): Intent = question.settingsIntent()
 
     /**
      * A tap on the notification of the reminder [id], or on the notice of

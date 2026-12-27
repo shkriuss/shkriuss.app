@@ -338,6 +338,8 @@ class TasksNotificationsTest {
         compose.tap(R.string.tasks_remind_me)
         compose.tap(R.string.tasks_save)
 
+        // The words after a save come once its alarm is set, so no part of the save runs on into the next test.
+        compose.waitForText(words(R.string.tasks_task_added))
         compose.waitForText("Pills")
         nothingShows(words(R.string.tasks_question_text))
     }

@@ -13,8 +13,8 @@ import app.shkriuss.core.notify.ChannelImportance
 import app.shkriuss.core.notify.Notifications
 import app.shkriuss.core.notify.Notify
 import app.shkriuss.core.notify.NotifyChannel
-import app.shkriuss.core.notify.NotifyState
 import app.shkriuss.core.notify.OnScreen
+import app.shkriuss.core.notify.PermissionQuestion
 import app.shkriuss.core.notify.ShkNotification
 import app.shkriuss.core.notify.ShkNotificationButton
 import app.shkriuss.core.notify.ShownReview
@@ -283,14 +283,8 @@ class RemindersAlarms(
 
     // For the screens.
 
-    /** What the screens say about notifications of the channel of reminders. */
-    fun state(): NotifyState = notify().state(CHANNEL)
-
-    /** Android's question for notifications was answered. */
-    fun permissionAnswered() = notify().permissionAnswered()
-
-    /** The page of Android's settings that the line's **Open settings** opens. */
-    fun settingsIntent(): Intent = notify().settingsIntent(CHANNEL)
+    /** The state of the question for notifications, for the ViewModel of the line and the dialog. */
+    fun question(): PermissionQuestion = PermissionQuestion(notify(), CHANNEL)
 
     /** Dates, times and repeats as the phone shows them now. */
     private fun format(): RemindersFormat {
