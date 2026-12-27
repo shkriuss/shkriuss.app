@@ -110,6 +110,9 @@ class ScreenServer(private val clock: TestClock) : Transport {
     var serverState = 1
     var clockOffset = 0L
     var unreachable = false
+
+    /** Android refuses the server's certificate for its dates, as with a phone clock that is far off. */
+    var certificateDates = false
     val devices = mutableListOf<ListedOnServer>()
     val paths = mutableListOf<String>()
 
@@ -141,6 +144,7 @@ class ScreenServer(private val clock: TestClock) : Transport {
             gate.await(10, java.util.concurrent.TimeUnit.SECONDS)
         }
         if (unreachable) return HttpResult.NoAnswer
+        if (certificateDates) return HttpResult.CertificateDates
         refusals[path]?.let { code -> return HttpResult.Answer(200, Bytes().u8(code).done()) }
         val now = clock.nowMillis
         val answer = when (path) {

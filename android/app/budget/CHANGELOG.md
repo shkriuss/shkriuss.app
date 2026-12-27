@@ -7,6 +7,10 @@ month against the limits you plan. Its specification is
 
 ## Unreleased
 
+## 1.1.0 (2026-12-27)
+
+Released as `budget-v1.1.0`.
+
 - If the file with your budget is damaged, Budget no longer deletes
   it. It says so in place of its screens, with two buttons. **Try
   again** checks the file once more. **Start empty** puts it aside and
@@ -34,15 +38,16 @@ month against the limits you plan. Its specification is
   the entry form and Settings try again every two seconds, and show what
   they hold as soon as Budget can read its database. What you typed in
   the form stays. If the message stays, close Budget and open it again.
-  Before, it stayed until Android stopped Budget, also when only one
-  read had failed.
+  Before, it stayed until Android stopped Budget, or in an open category
+  until another month was shown, also when only one read had failed.
 - While Month or Entries says "Could not open your budget.", **Previous
   month**, **Next month** and **This month** stay, and a press of one
   reads the database again at once. Before, they were gone.
 - After a read of the database failed once, the entry form, **Rename**
   and the limit dialog still close when what they are open on is
   deleted, for example by sync, and **No limit** still follows the
-  limit. Before, they no longer did.
+  limit. Before, one that was open at that read no longer did, until you
+  closed it and opened it again.
 - When the wipe at start fails, the end of the next **Undo** now always
   tries it again. Before, an **Undo** that ended just after that wipe
   failed could miss it, and the deleted records waited, not yet wiped,
@@ -65,8 +70,8 @@ month against the limits you plan. Its specification is
 - If your recovery key is set up, but this phone cannot keep it just
   then, Budget now says exactly that and lets you try again. If the
   phone may keep it already, Budget says that it cannot tell. Before, it
-  said that the keys could not be stored, though the words you had
-  written down were valid.
+  said that the keys could not be stored, or that Android could not make
+  a key, though the words you had written down were valid.
 - If a damaged key file must be given up before a recovery key can be
   set up or a stopped setup started over, Budget now says so at once. So
   it does while Android cannot read a key file that the setup needs.

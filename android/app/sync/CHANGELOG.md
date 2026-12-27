@@ -8,6 +8,14 @@ specification is [docs/apps/sync/spec.md](../../../docs/apps/sync/spec.md).
 
 ## Unreleased
 
+- When the phone's clock is very far off, for example by a year, Sync
+  now names it. Android then refuses the server's certificate, because
+  by the phone's clock it has expired or is not valid yet. Sync says so,
+  and asks you to set the clock if it is off. Before, it said only that
+  it could not reach the server, or, while you join, that the
+  certificate is not one this phone trusts. The certificate is refused
+  as before.
+
 ## 1.1.0 (2026-12-26)
 
 Released as `sync-v1.1.0`.

@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeout
@@ -350,13 +351,18 @@ class NoteFilesTest {
             }
         }
 
-        adds.add(id, listOf(pick))
-        Thread.sleep(100)
+        val looks = AtomicInteger()
+        val seen = canStart.onStart { looks.incrementAndGet() }
+        val closingAdds = FileAdds(repository, crypto.files, seen, fileKeys, { problems += it }, { "File" }, scope, Dispatchers.IO)
+
+        closingAdds.add(id, listOf(pick))
+        // The second look at the gate, just before the key, finds it closed. At the third the file waits until it opens.
+        eventually { looks.get() >= 3 }
         assertEquals("It waits, with no message", emptyList<AddProblem>(), problems)
-        assertEquals(1, adds.adding.value.size)
+        assertEquals(1, closingAdds.adding.value.size)
         assertEquals(emptyList<File>(), phone.store.list())
         canStart.value = true
-        adds.adding.await { it.isEmpty() }
+        closingAdds.adding.await { it.isEmpty() }
 
         assertEquals(emptyList<AddProblem>(), problems)
         assertEquals(listOf("ticket.jpg"), files(id).map { it.name })
@@ -671,6 +677,31 @@ class NoteFilesTest {
             services.onScreen(true)
             gate.value = false
             assertFalse("Locked", services.fileKeysUsable.first())
+        }
+    }
+
+    /**
+     * Another app can open a second screen of Notes over the first. Both
+     * when it opens and on Back, Android starts the screen that comes
+     * before it stops the one that goes.
+     */
+    @Test
+    fun aSecondScreenOfNotesThatOpensOrGoesLeavesNotesOnTheScreen() = runBlocking {
+        NotesPhone(temporary.newFolder()).use { notes ->
+            val services = notes.services
+            val id = notes.note("Trip")
+
+            services.onScreen(true)
+            services.onScreen(false)
+            assertTrue("The second screen shows, and the first stopped", services.fileKeysUsable.first())
+
+            services.onScreen(true)
+            services.onScreen(false)
+            assertTrue("Back: the first screen shows again, and the second stopped", services.fileKeysUsable.first())
+            assertEquals("A new file does not wait", listOf("ticket.jpg"), notes.add(id, picked("ticket.jpg", 1_000)).map { it.name })
+
+            services.onScreen(false)
+            assertFalse("The last screen stopped", services.fileKeysUsable.first())
         }
     }
 

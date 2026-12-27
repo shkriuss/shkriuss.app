@@ -31,6 +31,13 @@ sealed interface AddressStep {
     /** "The server's certificate is not one this phone trusts." */
     data object Untrusted : AddressStep
 
+    /**
+     * "The server's certificate is not valid at this phone's date and time.
+     * …" It names the phone's clock, and not by how much it is off: the
+     * certificate may as well have expired.
+     */
+    data object CertificateDates : AddressStep
+
     /** "This address does not answer as a sync server." */
     data object NotASyncServer : AddressStep
 
@@ -114,7 +121,7 @@ sealed interface EnrolStep {
     /** The join was cancelled or started anew while the request was on its way: its answer changed nothing. */
     data object Changed : EnrolStep
 
-    /** `05`, `01` or an answer that breaks its layout: the line of step 2 that [line] names. */
+    /** `05`, `01`, an answer that breaks its layout or a refused certificate: the line of step 2 that [line] names. */
     data class Line(val line: AddressStep) : EnrolStep
 
     /** "Sync could not save. Try again." */
@@ -222,6 +229,7 @@ class SyncJoin(
         val info = when (val answer = server.info(address)) {
             is ServerAnswer.Done -> answer.value
             ServerAnswer.UntrustedCertificate -> return InfoCheck.Failed(AddressStep.Untrusted)
+            ServerAnswer.CertificateDates -> return InfoCheck.Failed(AddressStep.CertificateDates)
             ServerAnswer.Unreachable -> return InfoCheck.Failed(AddressStep.Unreachable)
             // A redirect or another HTTP status: "This address does not answer as a sync server."
             is ServerAnswer.Version ->
@@ -443,6 +451,7 @@ class SyncJoin(
             ServerAnswer.DoesNotCheck -> EnrolStep.Refused
             ServerAnswer.Unreachable -> EnrolStep.Unreachable
             ServerAnswer.UntrustedCertificate -> EnrolStep.Line(AddressStep.Untrusted)
+            ServerAnswer.CertificateDates -> EnrolStep.Line(AddressStep.CertificateDates)
             is ServerAnswer.Clock -> EnrolStep.Line(AddressStep.ClockOff(answer.serverTime - clock.nowMillis()))
             is ServerAnswer.Version -> EnrolStep.Line(if (answer.lowest > ServerInfo.VERSION) AddressStep.UpdateSync else AddressStep.UpdateServer)
             else -> EnrolStep.Line(AddressStep.NotASyncServer)
@@ -494,6 +503,7 @@ class SyncJoin(
             // The server answered: the lines of step 2, as for `enrol`.
             is ServerAnswer.Version -> EnrolStep.Line(if (answer.lowest > ServerInfo.VERSION) AddressStep.UpdateSync else AddressStep.UpdateServer)
             ServerAnswer.UntrustedCertificate -> EnrolStep.Line(AddressStep.Untrusted)
+            ServerAnswer.CertificateDates -> EnrolStep.Line(AddressStep.CertificateDates)
             // An answer that is not the Worker's, or breaks its layout, came from somewhere: as for `enrol`.
             ServerAnswer.NotTheWorker, ServerAnswer.Broken -> EnrolStep.Line(AddressStep.NotASyncServer)
             ServerAnswer.DoesNotCheck -> EnrolStep.Refused

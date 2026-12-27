@@ -88,6 +88,7 @@ class SyncStateStore(private val preferences: SharedPreferences) {
         private const val DEVICES_AT = "devicesAt"
         private const val FAILED_RUNS = "failedRuns"
         private const val RETRY_AT = "retryAt"
+        private const val CERTIFICATE_DATES = "certificateDates"
         private const val DAY_WAIT = "dayWait"
         private const val DAY_WAIT_UNTIL = "dayWaitUntil"
         private const val FULL = "full"
@@ -176,6 +177,7 @@ class SyncStateStore(private val preferences: SharedPreferences) {
                 devicesAt = values.time(DEVICES_AT),
                 failedRuns = values.int(FAILED_RUNS)?.takeIf { it in 0..SyncState.MOST_FAILED_RUNS } ?: 0,
                 retryAt = values.time(RETRY_AT),
+                certificateDates = values.boolean(CERTIFICATE_DATES),
                 dayWait = dayWait.takeIf { dayWaitUntil != null },
                 dayWaitUntil = dayWaitUntil.takeIf { dayWait != null },
                 full = values.boolean(FULL),
@@ -237,6 +239,7 @@ class SyncStateStore(private val preferences: SharedPreferences) {
             put(DEVICES_AT, before.devicesAt, after.devicesAt)
             put(FAILED_RUNS, before.failedRuns, after.failedRuns)
             put(RETRY_AT, before.retryAt, after.retryAt)
+            put(CERTIFICATE_DATES, before.certificateDates, after.certificateDates)
             put(DAY_WAIT, before.dayWait?.code, after.dayWait?.code)
             put(DAY_WAIT_UNTIL, before.dayWaitUntil, after.dayWaitUntil)
             put(FULL, before.full, after.full)

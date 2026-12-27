@@ -40,6 +40,8 @@
     <string name="sync_not_an_address">Enter only the address, such as sync.example.workers.dev.</string>
     <string name="sync_could_not_reach_address">Could not reach the server. Check the address and that the phone is online.</string>
     <string name="sync_untrusted">The server\'s certificate is not one this phone trusts.</string>
+    <!-- "If", as the clock may be right and the certificate expired. No number: how far the clock is off is not known here. -->
+    <string name="sync_certificate_dates_join">The server\'s certificate is not valid at this phone\'s date and time. If this phone\'s clock is off, set it in Android\'s settings, then try again.</string>
     <string name="sync_not_a_sync_server">This address does not answer as a sync server.</string>
     <string name="sync_server_closed_join">This server was closed. Deploy a new server to sync again.</string>
     <!-- %1$s is how far the clock is off, such as "7 minutes". -->
@@ -115,6 +117,7 @@
     <!-- %1$s is 00:00 UTC in the phone's time, such as 04:00. -->
     <string name="sync_problem_day_limit">The server\'s limit for today is used. Sync goes on at %1$s.</string>
     <string name="sync_problem_full">The server is full. Changes wait on this phone. The self-hosting guide says what to do.</string>
+    <string name="sync_problem_certificate_dates">The server\'s certificate is not valid at this phone\'s date and time. If this phone\'s clock is off, set it in Android\'s settings.</string>
     <!-- %1$s is when sync last worked, such as 14:05. -->
     <string name="sync_problem_cannot_reach_since">Could not reach the server since %1$s. Sync tries every 4 hours.</string>
     <string name="sync_problem_cannot_reach">Could not reach the server. Sync tries every 4 hours.</string>

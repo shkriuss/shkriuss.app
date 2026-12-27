@@ -69,10 +69,10 @@ class WaitsAndTapsTest {
     /** The names of the items that were tapped, in order. */
     private val tapped = mutableListOf<String>()
 
-    /** An item that can be tapped, shows [text] and is labelled [label], when they are given. */
+    /** An item that can be tapped while it is [enabled], shows [text] and is labelled [label], when they are given. */
     @Composable
-    private fun Item(name: String, text: String? = null, label: String? = null) {
-        Box(Modifier.size(48.dp).clickable { tapped += name }.semantics { label?.let { contentDescription = it } }) {
+    private fun Item(name: String, text: String? = null, label: String? = null, enabled: Boolean = true) {
+        Box(Modifier.size(48.dp).clickable(enabled = enabled) { tapped += name }.semantics { label?.let { contentDescription = it } }) {
             text?.let { BasicText(it) }
         }
     }
@@ -153,6 +153,26 @@ class WaitsAndTapsTest {
     fun aTapFailsWhenOnlyAFieldMatches() {
         compose.setContent { Field("Milk") }
         assertThrows(ComposeTimeoutException::class.java) { compose.tap(hasText("Milk")) }
+        assertEquals(emptyList<String>(), tapped)
+    }
+
+    @Test
+    fun aTapWaitsUntilTheItemIsEnabled() {
+        var enabled by mutableStateOf(false)
+        // Compose runs the action of a disabled item too, so the name says in which state it was tapped.
+        compose.setContent { Item(if (enabled) "enabled" else "disabled", text = "Continue", enabled = enabled) }
+        thread {
+            Thread.sleep(200)
+            enabled = true
+        }
+        compose.tap("Continue")
+        assertEquals(listOf("enabled"), tapped)
+    }
+
+    @Test
+    fun aTapFailsWhenTheItemStaysDisabled() {
+        compose.setContent { Item("button", text = "Continue", enabled = false) }
+        assertThrows(ComposeTimeoutException::class.java) { compose.tap("Continue") }
         assertEquals(emptyList<String>(), tapped)
     }
 

@@ -411,6 +411,7 @@ private fun addressLine(step: AddressStep, format: SyncFormat): String? = when (
     AddressStep.NotAnAddress -> stringResource(R.string.sync_not_an_address)
     AddressStep.Unreachable -> stringResource(R.string.sync_could_not_reach_address)
     AddressStep.Untrusted -> stringResource(R.string.sync_untrusted)
+    AddressStep.CertificateDates -> stringResource(R.string.sync_certificate_dates_join)
     AddressStep.NotASyncServer -> stringResource(R.string.sync_not_a_sync_server)
     AddressStep.UpdateSync -> stringResource(R.string.sync_update_sync)
     AddressStep.UpdateServer -> stringResource(R.string.sync_update_server)

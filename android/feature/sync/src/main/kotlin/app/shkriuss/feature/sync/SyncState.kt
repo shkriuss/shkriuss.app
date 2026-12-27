@@ -167,6 +167,8 @@ data class SyncState(
     /** Failed runs in a row, 0 to 3, and the end of the 4-hour wait after the third. */
     val failedRuns: Int = 0,
     val retryAt: Long? = null,
+    /** In the last failed run, Android refused the server's certificate for its dates. */
+    val certificateDates: Boolean = false,
     val dayWait: DayWait? = null,
     /** 00:00 UTC after the day's limit. Set exactly when [dayWait] is. */
     val dayWaitUntil: Long? = null,
@@ -245,10 +247,9 @@ internal fun isTime(value: Long): Boolean = SyncState.isTime(value)
 /**
  * The clock of [phone], held to the times that [SyncState] can store and a
  * request can carry: a time outside them, on a phone whose clock is before
- * 1970 or past the year 9999, would close Sync. On such a phone Sync says
- * that it cannot reach the server or that its certificate is not trusted,
- * not that the clock is off: no certificate is valid at such a time, so the
- * connection fails before the server can answer.
+ * 1970 or past the year 9999, would close Sync. On such a phone no
+ * certificate is valid, so the connection fails before the server can
+ * answer, and Sync says so ([SyncProblem.CERTIFICATE_DATES]).
  */
 internal class SyncClock(private val phone: Clock) : Clock {
     override fun nowMillis(): Long = phone.nowMillis().coerceIn(0, LAST_MILLIS)
@@ -272,4 +273,7 @@ internal class SyncClock(private val phone: Clock) : Clock {
  * it then leaves the clock line as it is.
  */
 internal fun SyncState.afterPassedRequest(clockRight: Boolean = true): SyncState =
-    copy(fault = false, clockOff = if (clockRight) null else clockOff, failedRuns = 0, retryAt = null)
+    withoutFailedRuns().copy(fault = false, clockOff = if (clockRight) null else clockOff)
+
+/** This state with no failed run, and nothing that one left. */
+internal fun SyncState.withoutFailedRuns(): SyncState = copy(failedRuns = 0, retryAt = null, certificateDates = false)

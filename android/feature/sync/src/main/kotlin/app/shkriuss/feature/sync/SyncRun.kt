@@ -134,7 +134,7 @@ class SyncRun(
             if (session == null) throw EndRun(Reason.Stopped(Stop.KEYS_GONE))
             if (keys.nameKeyState() == NameKeyState.MISSING || keys.nameKeyState() == NameKeyState.LOST) throw EndRun(Reason.Stopped(Stop.KEYS_GONE))
             OneRun(session, asked, stopped).go()
-            store.update { if (it.isJoinedWith(session)) it.copy(syncedAt = clock.nowMillis(), failedRuns = 0, retryAt = null) else it }
+            store.update { if (it.isJoinedWith(session)) it.withoutFailedRuns().copy(syncedAt = clock.nowMillis()) else it }
             RunEnd.WORKED
         } catch (_: RunStopped) {
             RunEnd.ENDED
@@ -1012,7 +1012,8 @@ class SyncRun(
                 is ServerAnswer.Clock -> Reason.ClockOff(answer.serverTime)
                 is ServerAnswer.DayLimit -> if (answer.comparisonsOnly) Reason.Fault else Reason.Wait(DayWait.EVERYTHING)
                 ServerAnswer.DayRequestsUsed -> Reason.Wait(DayWait.EVERYTHING)
-                ServerAnswer.Unreachable, ServerAnswer.NotTheWorker, ServerAnswer.UntrustedCertificate, ServerAnswer.OutOfCpuTime -> Reason.Unreachable
+                ServerAnswer.Unreachable, ServerAnswer.NotTheWorker, ServerAnswer.UntrustedCertificate, ServerAnswer.OutOfCpuTime -> Reason.Unreachable()
+                ServerAnswer.CertificateDates -> Reason.Unreachable(certificateDates = true)
                 ServerAnswer.Full -> Reason.Full
                 else -> Reason.Fault
             },
@@ -1070,7 +1071,8 @@ internal sealed interface Reason {
 
     data class Wait(val kind: DayWait) : Reason
 
-    data object Unreachable : Reason
+    /** No usable answer. [certificateDates] is true when Android refused the server's certificate for its dates. */
+    data class Unreachable(val certificateDates: Boolean = false) : Reason
 }
 
 /** Thrown inside a run, and in the other steps that talk to the server, when an answer ends what they do. */
