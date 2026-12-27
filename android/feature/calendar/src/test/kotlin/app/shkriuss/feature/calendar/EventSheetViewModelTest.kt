@@ -35,6 +35,12 @@ class EventSheetViewModelTest {
 
     private fun closed() = sheet.state.await { it == null }
 
+    /** Presses **Edit** or **Delete** of an event that repeats, and waits for the dialog: nobody answers one that does not show yet. */
+    private fun ask(which: WhichDates) {
+        if (which == WhichDates.EDIT) sheet.edit() else sheet.delete()
+        sheet.state.await { it?.asks == which }
+    }
+
     private fun shownUndo(): Undo = checkNotNull(parts.snackbars.current.await { it?.offeredUndo != null }?.offeredUndo)
 
     private fun undo() = parts.snackbars.undo(checkNotNull(parts.snackbars.current.value))
@@ -88,17 +94,16 @@ class EventSheetViewModelTest {
     fun editOfARepeatingEventAsksWhichDates() {
         val id = parts.addStandup()
         open("2026-11-19")
-        sheet.edit()
-        assertEquals(WhichDates.EDIT, sheet.state.await { it?.asks != null }?.asks)
+        ask(WhichDates.EDIT)
         sheet.cancelQuestion()
         assertNull(sheet.state.await { it?.asks == null }?.asks)
         sheet.onlyThisDate()
         assertEquals("Only the dialog answers", emptyList<FormTarget>(), opensForm)
-        sheet.edit()
+        ask(WhichDates.EDIT)
         sheet.onlyThisDate()
         closed()
         open("2026-11-19")
-        sheet.edit()
+        ask(WhichDates.EDIT)
         sheet.allDates()
         closed()
         assertEquals(listOf(FormTarget.Date(id, day("2026-11-19")), FormTarget.Event(id)), opensForm)
@@ -108,8 +113,7 @@ class EventSheetViewModelTest {
     fun deleteOfOnlyOneDateLeavesTheOthers() {
         val id = parts.addStandup()
         open("2026-11-19")
-        sheet.delete()
-        assertEquals(WhichDates.DELETE, sheet.state.await { it?.asks != null }?.asks)
+        ask(WhichDates.DELETE)
         sheet.onlyThisDate()
         closed()
         assertEquals(Undo.Action.DATE_DELETED, shownUndo().action)
@@ -123,7 +127,7 @@ class EventSheetViewModelTest {
     fun deleteOfAllDatesDeletesTheEvent() {
         val id = parts.addStandup()
         open("2026-11-19")
-        sheet.delete()
+        ask(WhichDates.DELETE)
         sheet.allDates()
         closed()
         assertEquals(Undo.Action.EVENT_DELETED, shownUndo().action)
@@ -134,7 +138,7 @@ class EventSheetViewModelTest {
     fun onlyThisDateActsOnTheRecordThatCountsNow() {
         val id = parts.addStandup()
         open("2026-11-19")
-        sheet.delete()
+        ask(WhichDates.DELETE)
         runBlocking { parts.repository.changeDate(id, day("2026-11-19"), edit("Changed")) }
         sheet.state.await { it?.opened?.item?.title == "Changed" }
         sheet.onlyThisDate()
@@ -147,7 +151,7 @@ class EventSheetViewModelTest {
     fun theSheetAndItsDialogCloseWhenTheirDateIsGone() {
         val id = parts.addStandup()
         open("2026-11-19")
-        sheet.delete()
+        ask(WhichDates.DELETE)
         runBlocking { parts.repository.deleteDate(id, day("2026-11-19")) }
         closed()
         open("2026-11-30")
@@ -192,7 +196,7 @@ class EventSheetViewModelTest {
         val id = parts.addStandup()
         open("2026-11-16")
         parts.database.refuseWritesTo("event")
-        sheet.delete()
+        ask(WhichDates.DELETE)
         sheet.allDates()
         assertEquals(CalendarMessage.CouldNotChange, parts.snackbars.current.await { it != null })
         assertEquals("Standup", parts.event(id)?.title)
@@ -204,7 +208,7 @@ class EventSheetViewModelTest {
         runBlocking { parts.repository.changeDate(id, day("2026-11-19"), edit("Changed")) }
         parts.database.fill("occurrence", runBlocking { parts.database.occurrences().every() }.single().record.id, CalendarLimits.MOST_SINGLE_DATES - 1)
         open("2099-03-02")
-        sheet.delete()
+        ask(WhichDates.DELETE)
         sheet.onlyThisDate()
         assertEquals(CalendarMessage.TooManyDates, parts.snackbars.current.await { it != null })
         assertEquals("Standup", parts.opened(id, "2099-03-02")?.item?.title)

@@ -195,8 +195,9 @@ data class EventFields(
     fun withRepeat(kind: RepeatKind?): EventFields =
         if (kind == repeat) this else copy(repeat = kind, weekdays = if (kind == RepeatKind.WEEKLY) setOf(startDay.dayOfWeek) else emptySet())
 
-    /** A tap on the chip of [day]. */
-    fun withWeekday(day: DayOfWeek, chosen: Boolean): EventFields = copy(weekdays = if (chosen) weekdays + day else weekdays - day)
+    /** A tap on the chip of [day]. Only Every week has the chips: a tap that comes after another choice in **Repeat** does nothing. */
+    fun withWeekday(day: DayOfWeek, chosen: Boolean): EventFields =
+        if (repeat == RepeatKind.WEEKLY) copy(weekdays = if (chosen) weekdays + day else weekdays - day) else this
 
     /** **Add a last date**: one year after the start. */
     fun withALastDay(): EventFields = copy(lastDay = ShownDays.held(startDay.plusYears(1)))

@@ -113,6 +113,26 @@ class CalendarSnackbarsTest {
     }
 
     @Test
+    fun theEndOfOneUndoLeavesARecordThatLostToTheUndoThatIsOpenNow() {
+        val id = parts.addStandup()
+        val other = parts.addStandup()
+        delete(other) { deleteEvent(other) }
+        // The next delete ends that Undo. Its date has no record here, and another phone changed it before.
+        val message = delete(id) {
+            (deleteDate(id, nov19) as DateDelete.Deleted).undo.also {
+                val own = records().single()
+                val event = checkNotNull(parts.database.events().find(id))
+                val lost = own.record.copy(id = "00000000-0000-4000-8000-0000000000ff", updatedAt = 5)
+                parts.database.put(own.copy(record = lost).asOccurrenceOf(event).copy(title = "Elsewhere"))
+            }
+        }
+        eventually { titleOf(other) == "" }
+        stays { records().any { it.title == "Elsewhere" && !it.record.isDeleted } }
+        snackbars.undo(message)
+        eventually { parts.opened(id, "2026-11-19")?.item?.title == "Elsewhere" }
+    }
+
+    @Test
     fun aMessageWithoutUndoOffersNone() {
         listOf(CalendarMessage.EventAdded(), CalendarMessage.CouldNotChange, CalendarMessage.SettingNotSaved, CalendarMessage.TooManyEvents, CalendarMessage.TooManyDates)
             .forEach { assertNull(it.offeredUndo) }

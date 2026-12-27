@@ -323,7 +323,8 @@ class EventFormViewModelTest {
         form.onRepeatChange(RepeatKind.WEEKLY)
         form.onEveryChange("2")
         form.onWeekdayChange(DayOfWeek.THURSDAY, chosen = true)
-        assertEquals(listOf(NOV_16, day("2026-11-19"), day("2026-11-30")), form.state.await { it.dates.days.size == 3 }.dates.days)
+        // The dates themselves: every week on Monday, two presses before, has three too.
+        form.state.await { it.dates.days == listOf(NOV_16, day("2026-11-19"), day("2026-11-30")) }
         form.addLastDay()
         assertEquals(day("2027-11-16"), formOnce { it.fields.lastDay != null }.fields.lastDay)
         form.onLastDayChange(day("2026-11-19"))

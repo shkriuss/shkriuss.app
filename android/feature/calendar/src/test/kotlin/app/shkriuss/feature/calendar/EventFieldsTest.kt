@@ -125,6 +125,7 @@ class EventFieldsTest {
         assertTrue(none.problems.weekdays)
         assertNull(none.timing)
         assertEquals(emptySet<DayOfWeek>(), both.withRepeat(RepeatKind.MONTHLY).weekdays)
+        assertEquals("Only Every week has the chips", fields, fields.withWeekday(DayOfWeek.MONDAY, chosen = true))
     }
 
     @Test

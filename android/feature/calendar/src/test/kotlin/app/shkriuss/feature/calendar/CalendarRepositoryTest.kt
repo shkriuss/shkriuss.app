@@ -7,6 +7,7 @@ import app.shkriuss.feature.calendar.data.EventEntity
 import app.shkriuss.feature.calendar.data.OccurrenceEntity
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
@@ -469,6 +470,17 @@ class CalendarRepositoryTest {
     }
 
     @Test
+    fun undoOfADateLeavesItAsItIsIfItWasChangedSince() = test {
+        val id = addStandup()
+        repository.changeDate(id, nov19, edit(title = "Changed"))
+        val undo = (repository.deleteDate(id, nov19) as DateDelete.Deleted).undo
+        assertTrue(repository.undo(undo))
+        repository.changeDate(id, nov19, edit(title = "Later"))
+        writesNothing { assertFalse(repository.undo(undo)) }
+        assertEquals("Later", recordOf(nov19).title)
+    }
+
+    @Test
     fun deletingOneDateMakesACancelledRecordAndUndoTakesItBack() = test {
         val id = addStandup()
         val deleted = repository.deleteDate(id, nov19) as DateDelete.Deleted
@@ -614,14 +626,32 @@ class CalendarRepositoryTest {
         repository.deleteEvent(id)
         repository.deleteCalendar(work.id, emptySet())
         val undo = checkNotNull(repository.deleteEvent(open))
+        assertEquals("With both records of its changed date", 3, undo.ids.size)
         assertTrue(repository.sweep(undo.ids))
         assertEquals("", event(id).title)
         assertEquals("", checkNotNull(database.calendars().find(work.id)).name)
         assertEquals("Open", event(open).title)
+        assertEquals("Its changed dates wait too", setOf("", "Lost", "Counts"), recordsOfDates().map { it.title }.toSet())
         assertTrue(repository.sweep())
         assertEquals("", event(open).title)
         assertEquals(emptyList<String>(), recordsOfDates().map { it.title }.filter { it != "" })
         writesNothing { repository.sweep() }
+    }
+
+    @Test
+    fun aSweepThatTheDatabaseRefusesStillCutsTheWriteAheadFile() = test {
+        var checkpoints = 0
+        val sweeping = CalendarRepository(
+            database, clock, TestIdSource(),
+            checkpoint = {
+                checkpoints++
+                true
+            },
+        )
+        repository.deleteEvent(addStandup())
+        database.refuseWritesTo("event")
+        assertThrows(SQLException::class.java) { runBlocking { sweeping.sweep() } }
+        assertEquals("What an earlier wipe cleared can still be in it", 1, checkpoints)
     }
 
     @Test
@@ -727,6 +757,15 @@ class CalendarRepositoryTest {
     }
 
     @Test
+    fun anEventThatRepeatsNoMoreOpensAsItselfBesideAChangedRecordOfItsDay() = test {
+        val id = add(newEvent("Dentist", once(allDay(NOV_16))))
+        fromElsewhere(1, id, NOV_16, "Elsewhere", updatedAt = 5)
+        assertEquals("Both show, each with its own row", listOf("Dentist 16", "Elsewhere 16"), november())
+        assertEquals("Dentist", repository.findOpened(EventRef(id, null))?.item?.title)
+        assertEquals("Elsewhere", repository.findOpened(EventRef(id, NOV_16))?.item?.title)
+    }
+
+    @Test
     fun aChangedDateThatStandsAloneAsksNothing() = test {
         fromElsewhere(1, "10000000-0000-4000-8000-00000000000f", nov19, "Alone", updatedAt = 5)
         val opened = checkNotNull(repository.findOpened(EventRef("10000000-0000-4000-8000-00000000000f", nov19)))
@@ -751,6 +790,14 @@ class CalendarRepositoryTest {
         val shown = Occurrences.between(read, day("2026-11-01"), day("2026-11-30"), TBILISI).map { it.item.title }.toSet()
         assertEquals(names.keys - "ended the day before" - "starts long after" - "over for good", shown)
         assertFalse("over for good" in read.events.map { it.title })
+    }
+
+    @Test
+    fun anEventOfAFarTimeZoneIsReadForTheDayItHasHere() = test {
+        // 1 December, 00:30 there is 30 November, 14:30 in Tbilisi. 31 October, 20:00 there is 1 November, 11:00.
+        add(newEvent("Kiritimati", once(timed(day("2026-12-01"), "00:30", "01:00", ZoneId.of("Pacific/Kiritimati")))))
+        add(newEvent("Pago Pago", once(timed(day("2026-10-31"), "20:00", "21:00", ZoneId.of("Pacific/Pago_Pago")))))
+        assertEquals(listOf("Pago Pago 1", "Kiritimati 30"), november())
     }
 
     @Test
