@@ -486,9 +486,11 @@ A reminder is a number of minutes before the start.
    with `showing`. A snooze is about the same day. If two reminders of one
    item fall on one moment, it is about the occurrence that starts first.
 6. An item with no moment after its mark, no snooze and no notification on
-   screen needs no values. They are dropped. The moments of an occurrence
-   with a record of its own count here too until a minute after them,
-   because its **Undo** can bring it back.
+   screen needs no values. They are dropped. A moment of the last minute
+   counts here too, also one that is dealt with: a start counts from a
+   minute before (point 3). So does each moment of an occurrence with a
+   record of its own, until a minute after it, because its **Undo** can
+   bring it back.
 7. Holidays never remind.
 
 | Change | What follows |

@@ -119,11 +119,12 @@ internal class ReminderMemory(private val file: SharedPreferences) {
         /** The longest timing key that is read back, in characters. */
         const val LONGEST_KEY: Int = 200
 
+        /** The timing key of no item: what is written for it counts for none, but for its mark. */
+        const val NO_KEY: String = ""
+
         /** The times that the file can hold. */
         val TIMES: LongRange = 0..RecordTimes.LAST_MILLIS
 
-        /** The key of no item. */
-        private const val NO_KEY = ""
         private val DAYS = StoredDays.RANGE.first.toLong()..StoredDays.RANGE.last
 
         /** The memory in the file of [context]'s app. */

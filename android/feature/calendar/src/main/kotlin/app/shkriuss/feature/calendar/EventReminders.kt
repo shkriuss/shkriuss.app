@@ -169,7 +169,7 @@ class EventReminders internal constructor(
             val counting = countingFor(item, remembered[id], clock)
             val next = item.next(counting.mark, counting.snooze, clock)
             if (next != null) alarms += Alarm(AlarmId(id), next.atMillis)
-            val isNeeded = next != null || counting.showing != null || anUndoCanBringMore(item, counting.mark, clock)
+            val isNeeded = next != null || counting.showing != null || couldRemindAgain(item, clock)
             after[id] = if (isNeeded) counting.asRemembered(item) else null
         }
         remembered.keys.filter { it !in items }.forEach { after[it] = null }
@@ -180,9 +180,14 @@ class EventReminders internal constructor(
         return alarms
     }
 
-    /** True while an **Undo** can bring back a date that reminds after [mark], also one that came due in this moment. */
-    private fun anUndoCanBringMore(item: RemindingItem, mark: Long, clock: CalendarClock): Boolean =
-        item.firstOfAnyDate(after = maxOf(mark, clock.millis - A_MINUTE), clock.zone) != null
+    /**
+     * True while [item], with nothing remembered of it, could show what is
+     * dealt with, or lose what is not: a start within a minute counts it
+     * from before a reminder of this minute, and an **Undo** can bring back
+     * a date that is to come or came due in this moment.
+     */
+    private fun couldRemindAgain(item: RemindingItem, clock: CalendarClock): Boolean =
+        item.firstOfAnyDate(after = clock.millis - A_MINUTE, clock.zone) != null
 
     /**
      * The alarm of an item fired (docs/apps/reminders/spec.md, "The rule",
@@ -198,10 +203,12 @@ class EventReminders internal constructor(
         val item = try {
             reads.find(id)
         } catch (failure: Exception) {
-            // The time counts as dealt with, so that it cannot fail again and again. The notice is what shows now.
-            memory.of(id)?.let { before ->
-                memory.keep(mapOf(id to Remembered(before.writtenFor, mark = maxOf(before.mark ?: 0, alarm.atMillis), showing = alarm.atMillis)))
-            }
+            // The time counts as dealt with, also for an item that nothing is remembered of: core/notify had this alarm, and
+            // never sets it again while it is named. The notice is what shows now. With no timing key nobody can tell what it
+            // is about, and the next pass would remove it.
+            val before = memory.of(id) ?: Remembered(ReminderMemory.NO_KEY)
+            val showing = alarm.atMillis.takeIf { before.writtenFor != ReminderMemory.NO_KEY }
+            memory.keep(mapOf(id to Remembered(before.writtenFor, mark = maxOf(before.mark ?: 0, alarm.atMillis), showing = showing)))
             throw failure
         } ?: return@inTurn
         val counting = countingFor(item, memory.of(id), clock)

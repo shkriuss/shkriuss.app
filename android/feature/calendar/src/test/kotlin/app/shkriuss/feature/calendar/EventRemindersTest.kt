@@ -286,6 +286,8 @@ class EventRemindersTest {
             phone.undo(phone.delete(standup))
         }
         assertEquals(0, device.shownCount())
+        phone.setClock("2026-11-16T13:46")
+        phone.app.notify.sync()
         assertEquals("Nothing is to come for the two that are over", setOf(standup), phone.remembered().keys)
         assertFalse(changed in phone.remembered())
         assertEquals(listOf("Thu 19 Nov 13:45"), phone.alarms())
@@ -504,9 +506,28 @@ class EventRemindersTest {
         listOf(dentist, standup).forEach(device::swipe)
         assertEquals(setOf(dentist, standup), phone.remembered().keys)
         phone.start()
+        assertEquals("What is dealt with stays for a minute", mapOf(dentist to null, standup to null), phone.remembered().mapValues { it.value.showing })
+        phone.setClock("2026-11-16T13:46")
+        phone.start()
         assertEquals("Nothing is to come for the one that is over", setOf(standup), phone.remembered().keys)
-        assertNull(phone.remembered().getValue(standup).showing)
         assertEquals("A tap that started Calendar still finds both", listOf(NOV_16, NOV_16), listOf(dentist, standup).map(phone::tapOpens))
+    }
+
+    @Test
+    fun aStartWithinAMinuteShowsNothingThatIsDealtWith() {
+        val swiped = phone.addDentist()
+        val changed = phone.addDentist()
+        phone.passTo("2026-11-16T13:45")
+        device.swipe(swiped)
+        phone.setClock("2026-11-16T13:45:20")
+        phone.change(changed, EventEdit(wasAllDay = false, timing = once(timed(NOV_16, "14:00", "16:00"))))
+        phone.addDentist()
+        assertEquals("One was swiped away, one has a new end, and one was saved too late", 0, device.shownCount())
+        for (time in listOf("2026-11-16T13:45:30", "2026-11-16T13:45:50")) {
+            phone.setClock(time)
+            phone.start(onDisk())
+            assertEquals(emptyList<String>(), phone.passTo(time))
+        }
     }
 
     @Test
@@ -739,6 +760,27 @@ class EventRemindersTest {
         assertEquals("Nor does a start", NOTICE, textOf(id))
         assertEquals("A tap on it opens the event all the same", NOV_16, phone.tapOpens(id))
         assertEquals("What failed does not come again", listOf("Mon 16 Nov 13:55 Dentist: 14:00"), phone.passTo("2026-11-16T18:00"))
+    }
+
+    @Test
+    fun afterAReminderThatCannotBeReadTheNextOneShowsAlsoIfNothingWasRememberedOfItsEvent() {
+        val disk = FullDisk()
+        disk.isFull = true
+        val id = phone.addStandup(reminders = listOf(15))
+        disk.isFull = false
+        // Calendar stops, the alarm starts it again, and the database cannot be read then.
+        val stored = onDisk()
+        assertEquals(emptyMap<String, Remembered>(), stored.all())
+        phone.setClock("2026-11-16T13:45")
+        phone.database.refuseReadsOfShown("event")
+        phone.start(stored)
+        device.fireTheAlarm()
+        assertEquals(NOTICE, textOf(id))
+        phone.database.acceptReadsOfShown("event")
+        phone.setClock("2026-11-16T14:00")
+        phone.app.notify.sync()
+        assertEquals("The notice stays", NOTICE, textOf(id))
+        assertEquals(listOf("Thu 19 Nov 13:45 Standup: 14:00 · Room 2"), phone.passTo("2026-11-19T14:00"))
     }
 
     @Test
