@@ -45,10 +45,10 @@ class TimeZones(
     /**
      * The rows: first the phone's zone, [phoneZone], then the others by
      * their city, in the phone's language order. The offsets are those at
-     * [start], a clock time in each zone. A zone that `java.time` does not
-     * know is not there: the times would not count in it. The search
-     * [typed] keeps the rows whose city or ID holds it, with case and
-     * accents ignored.
+     * [start], a clock time in each zone, read as [momentsOn] reads it when
+     * the clock jumps. A zone that `java.time` does not know is not there:
+     * the times would not count in it. The search [typed] keeps the rows
+     * whose city or ID holds it, with case and accents ignored.
      */
     fun rows(phoneZone: String, start: LocalDateTime, typed: String): List<ZoneRow> {
         val phone = canonical(phoneZone)
@@ -56,7 +56,7 @@ class TimeZones(
         val searched = folded(typed.trim())
         return (listOf(own) + sorted.filter { canonical(it.id) != phone })
             .filter { folded(it.city).contains(searched) || folded(it.id).contains(searched) || folded(it.id.replace('_', ' ')).contains(searched) }
-            .mapNotNull { city -> zoneOf(city.id)?.let { ZoneRow(city, it.rules.getOffset(start)) } }
+            .mapNotNull { city -> zoneOf(city.id)?.let { ZoneRow(city, start.atZone(it).offset) } }
     }
 
     /** The city that Android names the zone [id] by, or [id] itself if it names none: for the form, which can hold any name. */

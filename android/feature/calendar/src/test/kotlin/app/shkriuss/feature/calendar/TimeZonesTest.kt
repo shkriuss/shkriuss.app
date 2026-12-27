@@ -40,6 +40,8 @@ class TimeZonesTest {
         fun berlin(at: String) = zones.rows("Asia/Tbilisi", LocalDateTime.parse(at), "Berlin").single().offset
         assertEquals(ZoneOffset.ofHours(1), berlin("2026-11-16T14:00"))
         assertEquals(ZoneOffset.ofHours(2), berlin("2027-07-01T14:00"))
+        assertEquals("A time that the clock jumps over is after the jump, as in the event", ZoneOffset.ofHours(2), berlin("2027-03-28T02:30"))
+        assertEquals("A time that happens twice is the first", ZoneOffset.ofHours(2), berlin("2027-10-31T02:30"))
     }
 
     @Test
