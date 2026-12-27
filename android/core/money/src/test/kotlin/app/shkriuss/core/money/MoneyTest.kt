@@ -195,6 +195,8 @@ class MoneyTest {
         assertEquals("1.240,50 Georgian laris", MoneyFormat.spoken(minor, "GEL", Locale.forLanguageTag("en-DE")).lowercaseName())
         assertEquals("1.240,50 Türk lirası", MoneyFormat.spoken(minor, "TRY", Locale.forLanguageTag("tr-TR")))
         assertEquals("1.240,50 Euro", MoneyFormat.spoken(minor, "EUR", Locale.forLanguageTag("tr-TR")))
+        // Swahili is one of the languages that say the name first.
+        assertEquals("lari za Jiojia 1,240.50", MoneyFormat.spoken(minor, "GEL", Locale.forLanguageTag("sw-KE")))
 
         val locales = ULocale.getAvailableLocales().map(ULocale::toLocale)
         assertTrue("${locales.size} locales", locales.size > 500)
