@@ -307,7 +307,7 @@ class EntryFormViewModel(
         val pressed = snackbars.leaveCount()
         viewModelScope.launch(work) {
             try {
-                snackbars.offer(pressed) { repository.deleteEntry(id)?.let(BudgetMessage::EntryDeleted) }
+                snackbars.offer(pressed, deleting = id) { repository.deleteEntry(id)?.let(BudgetMessage::EntryDeleted) }
             } catch (_: SQLException) {
                 snackbars.show(BudgetMessage.CouldNotChange)
             }

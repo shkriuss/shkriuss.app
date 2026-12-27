@@ -46,7 +46,7 @@ class BudgetSnackbarsTest {
         runBlocking { checkNotNull(repository.addEntry(NewEntry(Kind.SPENDING, gel(1250), NO_CATEGORY, DEC_16, note))) }
 
     private fun deleteWithUndo(entry: Entry): BudgetMessage =
-        checkNotNull(runBlocking { snackbars.offer(snackbars.leaveCount()) { repository.deleteEntry(entry.id)?.let(BudgetMessage::EntryDeleted) } })
+        checkNotNull(runBlocking { snackbars.offer(snackbars.leaveCount(), deleting = entry.id) { repository.deleteEntry(entry.id)?.let(BudgetMessage::EntryDeleted) } })
 
     private fun noteOf(entry: Entry): String? = runBlocking { database.entries().find(entry.id)?.note }
 
@@ -139,7 +139,7 @@ class BudgetSnackbarsTest {
             val release = CompletableDeferred<Unit>()
             // The delete of Milk holds the turn while it writes, and then shows its own snackbar.
             val pressed = snackbars.leaveCount()
-            val delete = async { snackbars.offer(pressed) { release.await().let { repository.deleteEntry(milk.id)?.let(BudgetMessage::EntryDeleted) } } }
+            val delete = async { snackbars.offer(pressed, deleting = milk.id) { release.await().let { repository.deleteEntry(milk.id)?.let(BudgetMessage::EntryDeleted) } } }
             yield()
             snackbars.undo(first)
             release.complete(Unit)
@@ -161,7 +161,7 @@ class BudgetSnackbarsTest {
         scope.launch { snackbars.inTurn { release.await() } }
 
         snackbars.undo(message)
-        scope.launch { snackbars.offer(snackbars.leaveCount()) { repository.deleteEntry(milk.id)?.let(BudgetMessage::EntryDeleted) } }
+        scope.launch { snackbars.offer(snackbars.leaveCount(), deleting = milk.id) { repository.deleteEntry(milk.id)?.let(BudgetMessage::EntryDeleted) } }
 
         stays { !isShown(bread) && isShown(milk) }
         release.complete(Unit)
@@ -177,7 +177,7 @@ class BudgetSnackbarsTest {
             val held = launch { snackbars.inTurn { release.await() } }
             yield()
             // The sweep waits for the turn before the press does, so it runs after the snackbar went and before the write.
-            val sweep = launch { snackbars.sweep() }
+            val sweep = launch { snackbars.sweep(repository::sweep) }
             yield()
             snackbars.undo(message)
             release.complete(Unit)
@@ -256,7 +256,7 @@ class BudgetSnackbarsTest {
             // Another action, such as the sweep of a start, holds the turn.
             val held = launch { snackbars.inTurn { release.await() } }
             val pressed = snackbars.leaveCount()
-            val delete = async { snackbars.offer(pressed) { repository.deleteEntry(bread.id)?.let(BudgetMessage::EntryDeleted) } }
+            val delete = async { snackbars.offer(pressed, deleting = bread.id) { repository.deleteEntry(bread.id)?.let(BudgetMessage::EntryDeleted) } }
             yield()
             // Budget leaves the screen while the delete waits.
             snackbars.endUndo()
@@ -272,7 +272,7 @@ class BudgetSnackbarsTest {
     fun anUndoThatEndsWhileItsActionWritesIsWipedAtOnce() {
         val bread = addEntry("Bread")
         val shown = runBlocking {
-            snackbars.offer(snackbars.leaveCount()) {
+            snackbars.offer(snackbars.leaveCount(), deleting = bread.id) {
                 // Budget left the screen while the delete wrote.
                 snackbars.endUndo()
                 repository.deleteEntry(bread.id)?.let(BudgetMessage::EntryDeleted)
@@ -318,7 +318,7 @@ class BudgetSnackbarsTest {
             val release = CompletableDeferred<Unit>()
             val held = launch { snackbars.inTurn { release.await() } }
             yield()
-            launch(start = CoroutineStart.UNDISPATCHED) { snackbars.sweep() }
+            launch(start = CoroutineStart.UNDISPATCHED) { snackbars.sweep(repository::sweep) }
             launch(AtOnce, start = CoroutineStart.UNDISPATCHED) {
                 snackbars.inTurn {}
                 database.acceptWritesTo("entry")

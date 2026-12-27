@@ -6,12 +6,14 @@ import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
 import android.view.View
+import android.view.Window
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
@@ -19,9 +21,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogWindowProvider
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.captureWholeScreen
 import app.shkriuss.core.testing.captureWholeWindows
@@ -78,11 +83,15 @@ class WaitUntilDrawnTest {
     private val window: View
         get() = compose.activity.window.decorView
 
-    /** The colour of the top of the page. */
+    /** The colour of the top of the page, and of the dialog. */
     private var color by mutableStateOf(Color.Blue)
 
-    /** How many of the next frames Android skips. */
+    /** How many of the next frames of the page Android skips. */
     private var skips = 0
+
+    /** True while a dialog shows over the page, in the window [dialog]. */
+    private var dialogShows by mutableStateOf(false)
+    private lateinit var dialog: Window
 
     /** Shows a page that scrolls. The middle of its first image shows the top, the middle of the next ones the green end. */
     @Before
@@ -92,24 +101,34 @@ class WaitUntilDrawnTest {
                 Box(Modifier.fillMaxWidth().height(500.dp).background(color))
                 Box(Modifier.fillMaxWidth().height(600.dp).background(Color.Green))
             }
-        }
-        compose.runOnUiThread {
-            window.viewTreeObserver.addOnPreDrawListener {
-                if (skips > 0) {
-                    skips--
-                    ShadowSystemClock.advanceBy(Duration.ofHours(1))
+            if (dialogShows) {
+                Dialog(onDismissRequest = {}) {
+                    dialog = (LocalView.current.parent as DialogWindowProvider).window
+                    Box(Modifier.size(100.dp).background(color))
                 }
-                true
             }
         }
+        skipFramesOf(window) { (skips > 0).also { if (it) skips-- } }
         compose.waitUntilDrawn()
         assertEquals(Color.Blue, colorOfAScreenshot())
     }
 
-    private fun colorOfAScreenshot(): Color {
+    /** Android skips each frame of [window] for which [skip] is true. */
+    private fun skipFramesOf(window: View, skip: () -> Boolean) = compose.runOnUiThread {
+        window.viewTreeObserver.addOnPreDrawListener {
+            if (skip()) ShadowSystemClock.advanceBy(Duration.ofHours(1))
+            true
+        }
+    }
+
+    /**
+     * The colour in the middle of the window [of]. Robolectric draws a
+     * dialog into the corner of a picture that is as large as the page.
+     */
+    private fun colorOfAScreenshot(of: Window = compose.activity.window): Color {
         val picture = Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)
-        compose.runOnUiThread { PixelCopy.request(compose.activity.window, picture, {}, Handler(Looper.getMainLooper())) }
-        return Color(picture.getPixel(window.width / 2, window.height / 2))
+        compose.runOnUiThread { PixelCopy.request(of, picture, {}, Handler(Looper.getMainLooper())) }
+        return Color(picture.getPixel(of.decorView.width / 2, of.decorView.height / 2))
     }
 
     /** The reason for the wait. If this fails after an update of Robolectric or Compose, it may be needed no more. */
@@ -130,6 +149,23 @@ class WaitUntilDrawnTest {
         compose.waitUntilDrawn()
         assertEquals(0, skips)
         assertEquals(Color.Red, colorOfAScreenshot())
+    }
+
+    /** A dialog, a sheet and a menu have a window of their own, which skips frames of its own. */
+    @Test
+    fun afterTheWaitEveryWindowShowsTheNewestFrame() {
+        dialogShows = true
+        compose.waitUntilDrawn()
+        assertEquals(Color.Blue, colorOfAScreenshot(dialog))
+        var dialogSkips = 3
+        skipFramesOf(dialog.decorView) { (dialogSkips > 0).also { if (it) dialogSkips-- } }
+
+        skips = 3
+        color = Color.Red
+        compose.waitUntilDrawn()
+
+        assertEquals(listOf(0, 0), listOf(skips, dialogSkips))
+        assertEquals(listOf(Color.Red, Color.Red), listOf(colorOfAScreenshot(), colorOfAScreenshot(dialog)))
     }
 
     @Test

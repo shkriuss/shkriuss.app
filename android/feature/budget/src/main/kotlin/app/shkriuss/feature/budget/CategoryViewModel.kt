@@ -221,7 +221,7 @@ class CategoryViewModel(
         val pressed = snackbars.leaveCount()
         viewModelScope.launch(work) {
             try {
-                snackbars.offer(pressed) { repository.deleteCategory(asked.category.id)?.let(BudgetMessage::CategoryDeleted) }
+                snackbars.offer(pressed, deleting = asked.category.id) { repository.deleteCategory(asked.category.id)?.let(BudgetMessage::CategoryDeleted) }
                 closeIfOpen(CategoryKey(asked.category.id, asked.category.kind))
             } catch (_: SQLException) {
                 snackbars.show(BudgetMessage.CouldNotChange)
