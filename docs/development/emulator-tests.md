@@ -1,13 +1,12 @@
 # Emulator tests
 
 Tests that need a real Android run on an emulator in GitHub Actions. They
-are called instrumented tests. Eight modules have them: `core/crypto`,
+are called instrumented tests. Seven modules have them: `core/crypto`,
 for the hardware keys, `core/notify`, for alarms and notifications,
 `core/sync-client`, for the courier interface between two processes,
 `feature/notes`, for Notes at its limits on a real Android heap,
-`feature/meals`, for the stored photo of Meals, `feature/sync`, for the
-reasons Android gives when it refuses a certificate, and the apps Sync
-and Water, for the courier interface between two apps.
+`feature/meals`, for the stored photo of Meals, and the apps Sync and
+Water, for the courier interface between two apps.
 
 Emulator tests run only in GitHub Actions. The cloud environment has no
 KVM, so it cannot run an emulator ([cloud-environment.md](cloud-environment.md)).
@@ -115,6 +114,7 @@ files are in its own no-backup files folder, exactly where an app's are.
 | `SystemPromptTest` | The Lock key and the Recovery guard through Android's own system prompt, answered with the PIN. The recovery key is kept and shown again. A key that needs the prompt still works after the screen lock is changed. One prompt serves one use. Without the prompt nothing is stored. A changed keyset file is "damaged or changed" after the prompt. Associated data given before the prompt is refused. The app lock is turned on, unlocked and turned off. |
 | `ScreenLockRemovedTest` | After the screen lock is removed. App lock off: files, records and backup go on, the kept recovery key is lost, and the words make the app a keeper again once a screen lock is set. App lock on: the app lock is reset, the files are closed, and the recovery words open them again. An app that was unlocked at that moment keeps its files without the words. |
 | `TinkOnAndroidTest` | Tink finds Android's own provider and no Play services provider. |
+| `RefusedCertificatesTest` | From `src/sharedTest/`, as on the JVM too: the reasons Android's own check gives when it refuses a server's certificate that has expired, is not valid yet, has an authority that has expired, or has an unknown authority. The Sync app picks its words by them ([spec.md](../apps/sync/spec.md#problems), point 2). The certificates are made for the test, and it makes no connection. |
 | `DesignVectorsTest`, `PublishedVectorsTest`, `RecoveryWordsTest`, `KeysetFilesTest`, `SyncVectorsTest` | The same classes as on the JVM, from `src/sharedTest/`: every vector with Tink's Android code path, the Sync vectors too, the word list loaded from inside an APK, and the keyset files replaced on a real Android file system. |
 
 How the tests reach what an app cannot:
@@ -421,22 +421,6 @@ reads the gain map from it. Without that check, the test would pass
 and show nothing. Then Meals makes its stored photo. Android must find
 no gain map in it, and its bytes must not name one. One photo keeps its
 size, and the other is made smaller.
-
-## The tests of a refused certificate
-
-`feature/sync` has five tests on the emulator, in
-`RefusedCertificatesTest`. They are in `src/sharedTest/`, so they run on
-the JVM too. Sync names the phone's clock when Android refuses the
-server's certificate for its dates
-([spec.md](../apps/sync/spec.md#problems), point 2). It knows that only
-from the reason in Android's exception, and Android's check of a
-certificate is not the JVM's.
-
-Each test gives a certificate made for the test to the system's own
-check of a certificate path, which Android's TLS uses: one that has
-expired, one that is not valid yet, one whose authority has expired, one
-of an authority the check does not trust, and a valid one. The tests make
-no connection. They wrap the reason as Android's TLS code does.
 
 ## The tests of the courier interface
 

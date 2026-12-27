@@ -1,78 +1,79 @@
-package app.shkriuss.feature.sync
+package app.shkriuss.core.crypto
 
-import java.security.cert.CertPathValidator
-import java.security.cert.CertPathValidatorException
+import java.security.KeyStore
 import java.security.cert.CertificateException
 import java.security.cert.CertificateExpiredException
 import java.security.cert.CertificateFactory
-import java.security.cert.PKIXParameters
-import java.security.cert.TrustAnchor
+import java.security.cert.CertificateNotYetValidException
 import java.security.cert.X509Certificate
 import java.util.Base64
-import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509TrustManager
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * What Sync makes of the reasons for which the system refuses a server's
- * certificate (docs/apps/sync/spec.md, join step 2 and "Problems"). The
- * reasons come from the system's own check of a certificate path, the one
- * Android's TLS uses, on the certificates below. So this runs on the JVM
- * and on the emulator: only a real Android shows that Sync knows the
- * reasons Android gives.
+ * The reasons the system gives when it refuses a server's certificate, from
+ * its own check of certificates made for this test. The Sync app picks its
+ * words by them (docs/apps/sync/spec.md, "Problems", point 2): a date is
+ * named by a [CertificateExpiredException] or a
+ * [CertificateNotYetValidException] among the causes, and by nothing else.
+ *
+ * It is here and not in `feature/sync` because a check of a certificate is
+ * cryptography. `SyncServerTest` there covers what Sync makes of these
+ * reasons. It runs on the JVM and on the emulator: only a real Android
+ * shows the reasons Android gives.
  */
 class RefusedCertificatesTest {
     @Test
-    fun aCertificateThatHasExpiredByThePhonesClockIsRefusedForItsDates() {
-        assertEquals(HttpResult.CertificateDates, resultFor(EXPIRED))
+    fun aCertificateThatHasExpiredIsRefusedWithThatReason() {
+        assertTrue(causesOf(refusalOf(EXPIRED)).any { it is CertificateExpiredException })
     }
 
     @Test
-    fun aCertificateThatIsNotValidYetByThePhonesClockIsRefusedForItsDates() {
-        assertEquals(HttpResult.CertificateDates, resultFor(NOT_VALID_YET))
+    fun aCertificateThatIsNotValidYetIsRefusedWithThatReason() {
+        assertTrue(causesOf(refusalOf(NOT_VALID_YET)).any { it is CertificateNotYetValidException })
     }
 
     @Test
-    fun aCertificateWhoseAuthorityHasExpiredIsRefusedForItsDates() {
-        assertEquals(HttpResult.CertificateDates, resultFor(OF_EXPIRED_AUTHORITY, EXPIRED_AUTHORITY))
-        // Android's TrustManagerImpl looks at such an authority by itself first, and gives its reason this way.
-        val reason = assertThrows(CertificateExpiredException::class.java) { certificate(EXPIRED_AUTHORITY).checkValidity() }
-        assertEquals(HttpResult.CertificateDates, resultOf(CertificateException("Unacceptable certificate", reason)))
+    fun aCertificateWhoseAuthorityHasExpiredIsRefusedWithThatReason() {
+        assertTrue(causesOf(refusalOf(OF_EXPIRED_AUTHORITY, EXPIRED_AUTHORITY)).any { it is CertificateExpiredException })
     }
 
     @Test
-    fun aCertificateOfAnUnknownAuthorityIsUntrustedWhateverItsDates() {
-        assertEquals(HttpResult.Untrusted, resultFor(VALID, trusted = OTHER_ROOT))
-        assertEquals(HttpResult.Untrusted, resultFor(EXPIRED, trusted = OTHER_ROOT))
-        assertEquals(HttpResult.Untrusted, resultFor(NOT_VALID_YET, trusted = OTHER_ROOT))
+    fun aCertificateOfAnUnknownAuthorityIsRefusedWithNoWordOfItsDates() {
+        listOf(VALID, EXPIRED, NOT_VALID_YET).forEach { certificate ->
+            val dates = causesOf(refusalOf(certificate, trusted = OTHER_ROOT))
+                .filter { it is CertificateExpiredException || it is CertificateNotYetValidException }
+            assertEquals(emptyList<Throwable>(), dates)
+        }
     }
 
     @Test
     fun aValidCertificateOfATrustedAuthorityIsNotRefused() {
-        assertNull(refusalOf(VALID, trusted = ROOT))
+        assertNull(refusalOf(VALID))
     }
 
-    /** What Sync makes of the failed connection to a server that shows [chain], on a phone that trusts [trusted]. */
-    private fun resultFor(vararg chain: String, trusted: String = ROOT): HttpResult {
-        val reason = checkNotNull(refusalOf(*chain, trusted = trusted)) { "The certificate was not refused" }
-        // As TrustManagerImpl.verifyChain in Android's TLS passes the reason on.
-        return resultOf(CertificateException("Chain validation failed", reason))
+    private fun causesOf(refusal: CertificateException?): List<Throwable> {
+        assertNotNull("The certificate was not refused", refusal)
+        return generateSequence<Throwable>(refusal) { it.cause }.toList()
     }
 
-    /** What Sync makes of a connection that failed with [refusal], wrapped as SSLUtils.toSSLHandshakeException in Android's TLS does. */
-    private fun resultOf(refusal: CertificateException): HttpResult =
-        HttpsTransport.resultOf(SSLHandshakeException(refusal.message).apply { initCause(refusal) })
-
-    /** Why the system refuses [chain] when it trusts only [trusted], or null when it takes it. */
-    private fun refusalOf(vararg chain: String, trusted: String): CertPathValidatorException? {
-        val path = CertificateFactory.getInstance("X.509").generateCertPath(chain.map(::certificate))
-        val rules = PKIXParameters(setOf(TrustAnchor(certificate(trusted), null))).apply { isRevocationEnabled = false }
+    /** Why the system refuses [chain], as a server shows it, when it trusts only [trusted], or null when it takes it. */
+    private fun refusalOf(vararg chain: String, trusted: String = ROOT): CertificateException? {
+        val authorities = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null, null)
+            setCertificateEntry("authority", certificate(trusted))
+        }
+        val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(authorities) }
+        val check = factory.trustManagers.filterIsInstance<X509TrustManager>().single()
         return try {
-            CertPathValidator.getInstance("PKIX").validate(path, rules)
+            check.checkServerTrusted(chain.map(::certificate).toTypedArray(), "ECDHE_ECDSA")
             null
-        } catch (refused: CertPathValidatorException) {
+        } catch (refused: CertificateException) {
             refused
         }
     }

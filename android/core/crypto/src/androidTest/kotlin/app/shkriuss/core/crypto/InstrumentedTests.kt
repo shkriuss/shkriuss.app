@@ -9,7 +9,7 @@ import org.junit.runners.Suite
  * not listed here would not run. `./gradlew check` fails for such a class
  * (`checkInstrumentedTestSuite`).
  *
- * The first five are in `src/sharedTest/` and also run on the JVM. The
+ * The first six are in `src/sharedTest/` and also run on the JVM. The
  * others need the real Android Keystore.
  *
  * The order matters in one place: [UnlockedKeyTest] locks the emulator,
@@ -23,6 +23,7 @@ import org.junit.runners.Suite
     RecoveryWordsTest::class,
     KeysetFilesTest::class,
     SyncVectorsTest::class,
+    RefusedCertificatesTest::class,
     TinkOnAndroidTest::class,
     HardwareKeysTest::class,
     UnlockedKeyTest::class,

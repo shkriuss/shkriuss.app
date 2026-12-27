@@ -5,7 +5,10 @@ import app.shkriuss.core.crypto.RequestMethod
 import app.shkriuss.core.testing.TestClock
 import java.io.ByteArrayInputStream
 import java.net.SocketTimeoutException
+import java.security.cert.CertPathValidatorException
 import java.security.cert.CertificateException
+import java.security.cert.CertificateExpiredException
+import java.security.cert.CertificateNotYetValidException
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLPeerUnverifiedException
 import org.junit.Assert.assertArrayEquals
@@ -122,6 +125,18 @@ class SyncServerTest {
         assertEquals(HttpResult.Untrusted, HttpsTransport.resultOf(SSLHandshakeException("not trusted").apply { initCause(CertificateException("no path")) }))
         assertEquals(HttpResult.NoAnswer, HttpsTransport.resultOf(SSLHandshakeException("reset")))
         assertEquals(HttpResult.NoAnswer, HttpsTransport.resultOf(SocketTimeoutException()))
+    }
+
+    /** The reasons as Android's TLS wraps them. `RefusedCertificatesTest` in `core/crypto` shows that the system gives them. */
+    @Test
+    fun aCertificateRefusedForItsDatesIsToldFromOneThatIsNotTrusted() {
+        fun resultFor(refusal: CertificateException) = HttpsTransport.resultOf(SSLHandshakeException(refusal.message).apply { initCause(refusal) })
+
+        listOf(CertificateExpiredException(), CertificateNotYetValidException()).forEach { date ->
+            assertEquals(HttpResult.CertificateDates, resultFor(CertificateException("Chain validation failed", CertPathValidatorException("timestamp check failed", date))))
+            assertEquals("the server's authority", HttpResult.CertificateDates, resultFor(CertificateException("Unacceptable certificate", date)))
+        }
+        assertEquals(HttpResult.Untrusted, resultFor(CertificateException(CertPathValidatorException("Trust anchor for certification path not found."))))
     }
 
     @Test

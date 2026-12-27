@@ -379,7 +379,7 @@ second build must write the same mapping file, or the release stops. See
   `core/testing`, checks the names of the four screenshot
   configurations, and the screen that each one sets up
   ([Screenshot tests](#screenshot-tests)).
-- `core/crypto` has 29 test classes with 310 tests. They are the items 1
+- `core/crypto` has 30 test classes with 315 tests. They are the items 1
   to 8 and 10 to 13 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
   the rules for hardware keys, and the example file of the backup format
@@ -434,11 +434,17 @@ second build must write the same mapping file, or the release stops. See
     made, stored or deleted, and no key counts as lost. The Keystore
     itself is tested on an emulator
     ([emulator-tests.md](emulator-tests.md#the-tests-of-the-hardware-keys)).
-  - Five of the classes are in `src/sharedTest/`, with the helpers they
+  - `RefusedCertificatesTest` checks the reasons the system gives when it
+    refuses a server's certificate, on certificates made for the test:
+    expired, not valid yet, with an authority that has expired, or of an
+    unknown authority. The Sync app picks its words by them. The test is
+    here because a check of a certificate is cryptography.
+  - Six of the classes are in `src/sharedTest/`, with the helpers they
     use: `DesignVectorsTest`, `PublishedVectorsTest`, `RecoveryWordsTest`,
-    `KeysetFilesTest` and `SyncVectorsTest`. They run here on the JVM, and a second time on
-    the emulator, where Tink takes its Android path. The stand-in they
-    use comes from the test fixtures on both.
+    `KeysetFilesTest`, `SyncVectorsTest` and `RefusedCertificatesTest`.
+    They run here on the JVM, and a second time on the emulator, where
+    Tink takes its Android path and Android checks the certificates. The
+    stand-in they use comes from the test fixtures on both.
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
@@ -1141,7 +1147,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 17 test classes with 423 tests. They use real keys
+- `feature/sync` has 16 test classes with 419 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -1219,10 +1225,6 @@ second build must write the same mapping file, or the release stops. See
     ends at its last record, or at Since when it holds none,
     the head after a batch, the devices, also their times, the file
     calls, and the deadline that cuts a request that takes too long.
-  - `RefusedCertificatesTest`, in `src/sharedTest/`: the reasons for which
-    the system refuses a certificate, on certificates made for the test.
-    It runs here on the JVM, and a second time on the emulator
-    ([emulator-tests.md](emulator-tests.md#the-tests-of-a-refused-certificate)).
   - `SyncJoinTest`, `SyncDevicesTest` and `SyncServicesTest`: each join
     step and each answer of `info`, of the keeper and of `enrol`, also
     one that comes after the join was cancelled or started anew, a
@@ -1768,11 +1770,10 @@ Tests that need a real Android run on an emulator, in the job "Emulator"
 of CI. Today those are the tests of the hardware keys in `core/crypto`,
 the tests of the alarms in `core/notify`, the tests of the courier
 interface in `core/sync-client`, the test of Notes at its limits in
-`feature/notes`, the tests of the stored photo in `feature/meals`, the
-tests of a refused certificate in `feature/sync`, and the tests of the
-courier interface between two apps in `app/sync` and `app/water`. They
-cannot run in a cloud session, which has no emulator. What they are, how
-they run and what they found is in
+`feature/notes`, the tests of the stored photo in `feature/meals`, and
+the tests of the courier interface between two apps in `app/sync` and
+`app/water`. They cannot run in a cloud session, which has no emulator.
+What they are, how they run and what they found is in
 [emulator-tests.md](emulator-tests.md).
 
 ### Test fixtures
