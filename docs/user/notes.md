@@ -260,13 +260,12 @@ app lock and its settings, and your recovery key.
 
 Sync keeps Notes the same on your phones, through a sync server of your
 own and the Sync app of shkriuss.app. Notes 1.0.0 cannot sync, and
-cannot allow a phone to join a server: both come with its next version.
-It works as [in Water](water.md#sync).
+cannot allow a phone to join a server: update Notes first. It works as
+[in Water](water.md#sync).
 
-1. Set up your recovery key in Notes, or in another app of the suite
-   on this phone ([Your recovery key](recovery-key.md)). If a phone of
-   yours syncs already, enter its 24 words. Sync can join only once an
-   app on the phone has the key.
+1. Set up your recovery key in Notes
+   ([Your recovery key](recovery-key.md)). If a phone of yours syncs
+   already, enter its 24 words. Sync can join once Notes has the key.
 2. Install the Sync app, open it and join your server
    ([Sync](sync.md#before-you-start)).
 3. In Notes, open **Settings** and turn on **Sync with your server**. If
@@ -355,11 +354,10 @@ It works as [in Water](water.md#sync).
 
 ## If the file with your notes is damaged
 
-This section is about the next version of Notes. In Notes 1.0.0,
-Android deletes a damaged file. Notes then starts empty without a word,
-and deletes your attached files too. Then only a backup has them. So
-make a backup now, before you update
-([Back up and restore](#back-up-and-restore)).
+In Notes 1.0.0, Android deletes a damaged file. Notes then starts empty
+without a word, and deletes your attached files too. Then only a backup
+has them. If you still have that version, make a backup now, then update
+Notes ([Back up and restore](#back-up-and-restore)).
 
 Notes keeps your notes in one file on the phone. A fault of the phone's
 storage can damage it. Notes then shows "The file with your notes is
@@ -403,9 +401,9 @@ this phone." **Start empty** then leaves nothing to delete in Settings.
 
 Notes knows that it had the file from a small mark in its own storage.
 If a fault takes that mark away too, Notes cannot tell this from its
-first start, and starts empty. Notes 1.0.0 makes no such mark. The next
-version makes it at its first start, so it does not notice a file that
-was lost before that.
+first start, and starts empty. Notes 1.0.0 makes no such mark. Notes
+1.1.0 makes it at its first start, so it does not notice a file that was
+lost before that.
 
 ## TalkBack
 
@@ -487,7 +485,7 @@ backup, and that no photo in Meals says "Not on this phone".
 
 ## Known problems
 
-Version 1.0.0 has these known problems and limits.
+Version 1.1.0 has these known problems and limits.
 
 Not known yet:
 
@@ -562,16 +560,17 @@ Other:
     them: "No backup was made" when Notes cannot use its keys, and the
     answer "No keys" of a restore. Their words were not checked at a
     large font size.
-20. "Could not save the note. Notes tries again." stands above the title.
-    In version 1.0.0, it is out of sight while you write at the end of a
-    long note. The next version keeps it in sight, except where the note
-    has little room, as on a phone held sideways with the keyboard open.
-    The same is true of "A note has at most 100,000 characters.", which
-    stands under the text.
+20. Where the note has little room, as on a phone held sideways with the
+    keyboard open, "Could not save the note. Notes tries again." scrolls
+    away with the title. So it is out of sight while you write at the end
+    of a long note. "A note has at most 100,000 characters." scrolls
+    there too: it stands under the end of the text.
 21. If you paste a text in which another app cut an emoji in half, the
-    character beside the half can change when Notes saves the text.
+    character after the half can change when Notes saves the text. If
+    more emoji follow the half directly, they all change, and so does the
+    character after them.
 
-Not in version 1.0.0:
+Not in version 1.1.0:
 
 - Folders, tags, colours, an order you choose, and a grid.
 - Links, tables, code, quotes, nested lists, more heading levels,
@@ -580,6 +579,6 @@ Not in version 1.0.0:
 - **Open with** another app, sharing a note or a file, taking shares
   from other apps, exporting notes as text files, and printing.
 - Taking a photo in Notes, sound, drawing, and renaming a file.
-- A trash, a lock for one note, reminders, widgets, tiles, shortcuts, a
-  watch app, and sync.
+- A trash, a lock for one note, reminders, widgets, tiles, shortcuts,
+  and a watch app.
 - Other languages than English.
