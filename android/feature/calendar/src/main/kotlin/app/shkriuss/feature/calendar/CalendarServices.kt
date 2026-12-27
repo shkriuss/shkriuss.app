@@ -1,11 +1,14 @@
 package app.shkriuss.feature.calendar
 
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.UndoSnackbars
+import app.shkriuss.core.notify.Notify
 import app.shkriuss.feature.calendar.data.CalendarDatabase
 import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
@@ -16,21 +19,27 @@ import kotlinx.coroutines.launch
 
 /**
  * Everything of Calendar that lives as long as the app: its database, the
- * repository on it, the one snackbar, the clock of the screens and the day
- * chosen in Month. The app class builds one, calls [start] when the app
- * starts, and hands it out through [CalendarHost]. Nothing here is found by
- * a lookup: the ViewModels get what they need through their constructors.
+ * repository on it, the reminders, the one snackbar, the clock of the
+ * screens and the day chosen in Month. The app class builds one, calls
+ * [start] when the app starts, and hands it out through [CalendarHost]. It
+ * gives [reminders] to the app's one `Notify`. Nothing here is found by a
+ * lookup: the ViewModels get what they need through their constructors.
  *
  * [work] runs the reads and writes off the main thread, and [zone] is the
  * phone's time zone. Tests pass their own.
  */
 class CalendarServices(
+    context: Context,
     /** The file of [database], for the question that shows when it is damaged. */
     val databaseFile: DatabaseFile,
     /** The app's one database. */
     val database: CalendarDatabase,
     clock: Clock,
     ids: IdSource,
+    /** What a tap on a reminder opens: Calendar's screen, started anew. */
+    open: Intent,
+    /** The app's one `Notify`. It is made with [reminders], so it is asked for only when something happens. */
+    notify: () -> Notify,
     /** Where the reads and writes run. */
     val work: CoroutineContext = Dispatchers.IO,
     zone: () -> ZoneId = ZoneId::systemDefault,
@@ -38,8 +47,12 @@ class CalendarServices(
     /** The scope of the work that outlives a screen, such as the wipe when an Undo ends. */
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + work)
 
+    /** The alarms and the notifications of the events, for `Notify`, and what a tap on one is about. */
+    val reminders: EventReminders =
+        EventReminders(context, ReminderReads(database), ReminderMemory.of(context), { CalendarClock(clock.nowMillis(), zone()) }, open, notify)
+
     /** The calendars, events, single occurrences and settings. */
-    val repository: CalendarRepository = CalendarRepository(database, clock, ids, background = scope)
+    val repository: CalendarRepository = CalendarRepository(database, clock, ids, background = scope, reminders = reminders)
 
     /** The one snackbar of Calendar, which every screen shares, and the end of its Undo. */
     val snackbars: CalendarSnackbars = CalendarSnackbars(repository, scope, work)

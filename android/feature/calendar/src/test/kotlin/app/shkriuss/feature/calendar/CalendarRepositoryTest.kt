@@ -459,6 +459,15 @@ class CalendarRepositoryTest {
     }
 
     @Test
+    fun theWipeTellsTheSyncAppThatTheDeletionsCanGo() = test {
+        val undo = checkNotNull(repository.deleteEvent(addStandup()))
+        val pokesBefore = pokes
+        repository.wipe(undo)
+        assertEquals(pokesBefore + 1, pokes)
+        writesNothing { repository.wipe(undo) }
+    }
+
+    @Test
     fun undoLeavesARecordThatChangedSinceAsItIs() = test {
         val id = addStandup()
         val first = checkNotNull(repository.deleteEvent(id))
@@ -604,6 +613,19 @@ class CalendarRepositoryTest {
     }
 
     @Test
+    fun theWordsOfARecordThatLostLeaveTheWriteAheadFileToo() = test {
+        val wrote = ArrayList<String>()
+        val tidying = CalendarRepository(database, clock, TestIdSource(), checkpoint = { wrote.add("checkpoint") }, changed = { wrote.add("poke") })
+        val id = addStandup()
+        tidying.deleteLost()
+        assertEquals("Nothing lost, nothing to do", emptyList<String>(), wrote)
+        fromElsewhere(1, id, nov19, "Lost", updatedAt = 5)
+        fromElsewhere(2, id, nov19, "Counts", updatedAt = 9)
+        tidying.deleteLost()
+        assertEquals(listOf("poke", "checkpoint"), wrote)
+    }
+
+    @Test
     fun aRecordAsNewAndACancelledOneThatLostStay() = test {
         val id = addStandup()
         fromElsewhere(1, id, nov19, "As new", updatedAt = 9)
@@ -699,6 +721,61 @@ class CalendarRepositoryTest {
         val weekly = addStandup()
         assertEquals("The records of a deleted event do not count", Saved.Stored, repository.changeDate(weekly, nov19, edit(title = "New")))
         assertNotEquals(other, weekly)
+    }
+
+    @Test
+    fun theCancelledDatesThatADeletedEventLeavesDoNotCount() = test {
+        val id = add(newEvent("Daily", Timing(allDay(NOV_16), EventRepeat(RepeatKind.DAILY))))
+        repository.deleteDate(id, NOV_16)
+        database.fill("occurrence", recordOf(NOV_16).record.id, CalendarLimits.MOST_SINGLE_DATES - 1)
+        val weekly = addStandup()
+        assertEquals(Saved.TooMany, repository.changeDate(weekly, nov19, edit(title = "New")))
+        // They stay, so that the dates stay away if another phone brings the event back.
+        repository.deleteEvent(id)
+        assertEquals(20_000, recordsOfDates().count { !it.record.isDeleted })
+        assertEquals(Saved.Stored, repository.changeDate(weekly, nov19, edit(title = "New")))
+    }
+
+    // What the reminders follow
+
+    @Test
+    fun theRemindersFollowEachWriteOfAnEventOrADateBeforeAnyoneElse() = test {
+        val log = ArrayList<String>()
+        val follower = object : ReminderFollower {
+            override fun begins(): Long = 7L.also { log += "begins" }
+
+            override fun countFromNow(comingBack: List<Item>) {
+                log += "back: ${comingBack.map { it.title }} of ${runBlocking { november() }.size}"
+            }
+
+            override fun ends(number: Long, wrote: Boolean) {
+                log += "ends $number, wrote $wrote"
+            }
+        }
+        val followed = CalendarRepository(database, clock, TestIdSource(), checkpoint = { log.add("checkpoint") }, reminders = follower, changed = { log += "poke" })
+        suspend fun logOf(write: suspend () -> Unit): List<String> = log.also { it.clear() }.let { write(); it.toList() }
+        val wrote = listOf("begins", "ends 7, wrote true", "poke")
+        val nothing = listOf("begins", "ends 7, wrote false")
+
+        val work = checkNotNull(repository.addCalendar("Work", CalendarColour.GREY))
+        assertEquals(wrote, logOf { followed.addEvent(newEvent("Standup", STANDUP, work.id)) })
+        val id = database.events().every().single().record.id
+        assertEquals(wrote, logOf { followed.changeEvent(id, edit(note = "Note")) })
+        assertEquals(nothing, logOf { followed.changeEvent(id, edit(note = "Note")) })
+        assertEquals(wrote, logOf { followed.changeDate(id, nov19, edit(title = "Changed")) })
+        lateinit var undo: Undo
+        assertEquals(wrote, logOf { undo = (followed.deleteDate(id, nov19) as DateDelete.Deleted).undo })
+        assertEquals(nothing, logOf { followed.deleteDate(id, nov19) })
+        assertEquals("What comes back counts first", listOf("begins", "back: [Changed] of 2", "ends 7, wrote true", "poke"), logOf { followed.undo(undo) })
+        assertEquals(listOf("begins", "back: [] of 3", "ends 7, wrote false"), logOf { followed.undo(undo) })
+        assertEquals(wrote, logOf { undo = (followed.deleteDate(id, nov30) as DateDelete.Deleted).undo })
+        assertEquals("The event itself is none that comes back", listOf("begins", "back: [] of 2", "ends 7, wrote true", "poke"), logOf { followed.undo(undo) })
+        assertEquals(wrote, logOf { undo = checkNotNull(followed.deleteCalendar(work.id, setOf(id))) })
+        assertEquals(listOf("begins", "back: [Standup, Changed] of 0", "ends 7, wrote true", "poke"), logOf { followed.undo(undo) })
+        assertEquals(wrote, logOf { undo = checkNotNull(followed.deleteEvent(id)) })
+        assertEquals("A wipe changes no item", listOf("poke", "checkpoint"), logOf { followed.wipe(undo) })
+        database.refuseWritesTo("event")
+        assertEquals("It could have been written", listOf("begins", "ends 7, wrote true"), logOf { runCatching { followed.addEvent(newEvent("New", STANDUP)) } })
     }
 
     // What the database refuses
@@ -806,6 +883,28 @@ class CalendarRepositoryTest {
         val id = add(newEvent("Camp", Timing(allDay(day("2026-10-15"), day("2026-11-15")), EventRepeat(RepeatKind.MONTHLY, every = 3))))
         repository.changeDate(id, day("2026-10-15"), edit(timing = once(allDay(day("2026-12-24"))), wasAllDay = true))
         assertEquals(emptyList<String>(), november())
+    }
+
+    @Test
+    fun aChangedDateCanBeLongerThanAnyDateOfItsRepeat() = test {
+        val id = add(newEvent("Camp", Timing(allDay(day("2026-08-01")), EventRepeat(RepeatKind.YEARLY))))
+        repository.changeDate(id, day("2026-08-01"), edit(timing = once(allDay(day("2026-08-01"), day("2026-11-05"))), wasAllDay = true))
+        assertEquals("It still shows three months after it began", listOf("Camp 1"), november())
+        assertEquals(1, repository.records(day("2026-11-05"), day("2026-11-05")).first().getOrThrow().changed.size)
+        assertEquals("Until a day of another time zone after it", 0, repository.records(day("2026-11-08"), day("2026-11-08")).first().getOrThrow().changed.size)
+    }
+
+    @Test
+    fun aChangedDateGoesToMyCalendarOnceItsEventIsDeleted() = test {
+        val work = checkNotNull(repository.addCalendar("Work", CalendarColour.BLUE))
+        val id = addStandup(work.id)
+        val changed = fromElsewhere(1, id, nov19, "Changed", updatedAt = 5)
+        suspend fun calendarOfIt() = repository.records(nov19, nov19).first().getOrThrow().changed.single().calendarId
+        assertEquals(work.id, calendarOfIt())
+        repository.deleteEvent(id)
+        // Another phone changed it later than that delete: it stands alone.
+        database.put(changed.copy(record = changed.record.copy(id = "00000002-0000-4000-8000-000000000000", updatedAt = clock.nowMillis + 5)))
+        assertEquals(MY_CALENDAR, calendarOfIt())
     }
 
     @Test

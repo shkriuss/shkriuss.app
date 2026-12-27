@@ -108,6 +108,20 @@ interface OccurrenceDao : RecordDao<OccurrenceEntity> {
     )
     suspend fun changedBetween(first: Int, last: Int): List<ChangedOccurrenceRow>
 
+    /** The changed occurrences that are not deleted, count, have a reminder, and start on [from] or later, in no order. */
+    @Query(
+        "SELECT o.* FROM occurrence o WHERE o.deletedAt IS NULL AND o.cancelled = 0 AND o.remind1 IS NOT NULL AND " +
+            "o.startDay >= :from AND NOT $ANOTHER_COUNTS",
+    )
+    suspend fun changedRemindingFrom(from: Int): List<OccurrenceEntity>
+
+    /** Those of [ids] that are changed occurrences which are not deleted, count and have a reminder, in no order. At most 500 at a time. */
+    @Query(
+        "SELECT o.* FROM occurrence o WHERE o.deletedAt IS NULL AND o.cancelled = 0 AND o.remind1 IS NOT NULL AND " +
+            "o.id IN (:ids) AND NOT $ANOTHER_COUNTS",
+    )
+    suspend fun changedRemindingOf(ids: List<String>): List<OccurrenceEntity>
+
     /** The original days from [first] to [last] that have a record which is not deleted, changed or cancelled, each once. */
     @Query("SELECT DISTINCT eventId, originalDay FROM occurrence WHERE deletedAt IS NULL AND originalDay BETWEEN :first AND :last")
     suspend fun daysOfTheirOwn(first: Int, last: Int): List<DayOfItsOwn>
