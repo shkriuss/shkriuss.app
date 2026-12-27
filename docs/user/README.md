@@ -35,7 +35,7 @@ One guide per app:
   in a category and in its own currency, and see each month against
   the limits you plan. Month, a category, Entries, the entry form,
   categories, limits, currencies, Settings, backup and restore, sync,
-  the two permissions, and the known problems of 1.1.0. On the hub
+  the two permissions, and the known problems of 1.1.1. On the hub
   website at `/budget/`.
 - [Meals](meals.md): keep a log of what you eat, meal by meal, with
   photos if you want them, encrypted on your phone. Today, History and

@@ -443,9 +443,9 @@ this phone." **Start empty** then leaves nothing to delete in Settings.
 
 Budget knows that it had the file from a small mark in its own storage.
 If a fault takes that mark away too, Budget cannot tell this from its
-first start, and starts empty. Budget 1.0.0 makes no such mark. Budget
-1.1.0 makes it at its first start, so it does not notice a file that was
-lost before that.
+first start, and starts empty. Budget 1.0.0 makes no such mark. Later
+versions make it at their first start, so they do not notice a file that
+was lost before that.
 
 ## TalkBack
 
@@ -527,7 +527,7 @@ this phone".
 
 ## Known problems
 
-Version 1.1.0 has these known problems and limits.
+Version 1.1.1 has these known problems and limits.
 
 Not known yet:
 
@@ -593,7 +593,7 @@ Other:
     more emoji follow the half directly, they all change, and so does the
     character after them.
 
-Not in version 1.1.0:
+Not in version 1.1.1:
 
 - Accounts, balances and transfers between accounts.
 - Repeating entries and reminders.

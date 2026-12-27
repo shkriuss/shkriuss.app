@@ -7,6 +7,10 @@ month against the limits you plan. Its specification is
 
 ## Unreleased
 
+## 1.1.1 (2026-12-27)
+
+Released as `budget-v1.1.1`.
+
 - Budget no longer closes by itself as soon as an amount shows, which
   it did on phones in some languages: in English with most euro
   countries as region, such as Germany or Austria, but not Ireland, in
