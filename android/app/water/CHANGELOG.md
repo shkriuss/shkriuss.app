@@ -17,6 +17,10 @@ get reminders during the hours you choose. Its specification is
   started, Water could delete one of them, or the keys of the phone that
   open them. After that, the app lock could be off, or Water asked for
   your 24 recovery words again. Now Water leaves them as they are.
+- If you had tapped **Start empty** and the phone could not read a folder
+  for a moment, Water could open your drinks all the same, and put them
+  aside at a later start, with what you added since. Now Water asks again
+  first.
 
 ## 1.1.0 (2026-12-26)
 

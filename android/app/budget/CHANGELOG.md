@@ -27,6 +27,10 @@ Released as `budget-v1.1.1`.
   started, Budget could delete one of them, or the keys of the phone
   that open them. After that, the app lock could be off, or Budget asked
   for your 24 recovery words again. Now Budget leaves them as they are.
+- If you had tapped **Start empty** and the phone could not read a folder
+  for a moment, Budget could open your budget all the same, and put it
+  aside at a later start, with what you added since. Now Budget asks again
+  first.
 
 ## 1.1.0 (2026-12-27)
 

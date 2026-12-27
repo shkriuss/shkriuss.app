@@ -563,12 +563,13 @@ No app of the suite does that (ADR 0051).
    runs has met the damage: Room may no longer follow the writes, and a
    service may hold what it read in part.
 
-The files are in the no-backup files folder. All but the first are in
+The files are in the no-backup files folder. All but the first two are in
 its folder `shk-damaged/`:
 
 | Name | What it is |
 |---|---|
 | `shk-had-<database name>`, for example `shk-had-water.db` | An empty file that notes that the app had a database. The end of each transaction makes it, and each start with a database, unless it is there. |
+| `shk-opened-<database name>` | An empty file that notes that the app opened its database at a start that could not list `shk-damaged/`. The next start that can list it, and **Start empty**, delete it. |
 | `damaged` | The mark: an empty file, while the database file counts as damaged. A start without a database file deletes it. |
 | `<time>.wanted/` | **Start empty** was tapped at this time, in milliseconds since 1970. The next start moves the files into it. |
 | `<time>/` | The files that were put aside: the database file, its `-wal`, `-shm` and `-journal` files, and the folders that the app named. If an older folder has that time, as after the clock was set back, the next free number is the name. |
@@ -593,6 +594,23 @@ its folder `shk-damaged/`:
   does. While `shk-damaged/` cannot be listed, it is not known whether a
   **Start empty** has ended, so a file that is empty or gone then counts
   as damaged too.
+- A database file that is there still opens then, or an app whose folder
+  stays unreadable could never be used again. But a **Start empty** may be
+  written down in that folder, and what the user adds now must not go
+  aside with it later. So the app first makes `shk-opened-<database
+  name>`. If it cannot, the database stays closed. A later start that
+  finds that file and a **Start empty** moves nothing. It calls the
+  **Start empty** off, and the app asks again.
+- A look that fails never counts as "not there". `DatabaseFile` lists
+  these folders with `Files.newDirectoryStream`, which reports a failure.
+  `File.listFiles` takes a read that fails half way for the end of the
+  folder, and gives a list that is too short, or empty, with no error.
+  For one file it asks `Files.notExists`, which says yes only if it is
+  certain. A start lists `shk-damaged/` once, and that one list decides:
+  of two, one could fail and the other not.
+- But for what the user deletes, `DatabaseFile` removes a folder only
+  after a list found nothing in it. ext4 on Linux 5.4 and older removes a
+  folder that it cannot read, with all that is in it.
 - `remains` says what is left then, and the question has its own words
   for each. `FILES`: a file in the folder, and perhaps the `-wal` file
   too. `CHANGES`: only the `-wal` file. It holds the latest changes, and
@@ -605,7 +623,9 @@ its folder `shk-damaged/`:
   it makes the `-wal` file, and the app opens its database before it
   makes a file for a record. `shk-had-<database name>` is made only once
   the database file holds something.
-- **Try again** never finds a file of 0 bytes fine.
+- **Try again** never finds a file of 0 bytes fine. It also says no while
+  `shk-damaged/` cannot be listed: a **Start empty** that is still written
+  down there would put aside a file that is fine.
 - The keys, the settings of the app lock and the other phone-only files
   stay. The state of sync is in the database, so sync is off.
 - In Notes and Meals, the rows of a database from before the recovery key
@@ -816,7 +836,7 @@ a wrong migration and a missing step fail.
 | `ChangedSinceTest` | `core/data` | Paging reads every change once, in order, deleted records included; a clock set back hides no change; a write that commits while a reader is paging is read after it; the query plan uses the index. |
 | `RecordIdsTest` | `core/data` | Every ID that an app makes has the form of a record's ID, and no other text has it: upper case, another version or variant of a UUID, a character more or less, a digit of another script. |
 | `ScreenClockTest` | `core/data` | The clock of the screens reads after each wait while a screen watches, and at once when a screen asks; a second screen starts no second wait; with no screen it waits for nothing; and how long it is to the next whole minute, also before 1970. |
-| `DatabaseFileTest` | `core/data` | A real file, damaged in different ways: it stays byte for byte, but for the counter in its header that SQLite raises when an app opens it; the app is told, and every later use fails without touching it; **Try again** on a file that is fine and on one that is not; the move at the next start, with its folders and after a stop half way; what is put aside, and its deletion; a file that is empty or gone, by what is left of it, and first starts, which must not look like that. |
+| `DatabaseFileTest` | `core/data` | A real file, damaged in different ways: it stays byte for byte, but for the counter in its header that SQLite raises when an app opens it; the app is told, and every later use fails without touching it; **Try again** on a file that is fine and on one that is not; the move at the next start, with its folders and after a stop half way; what is put aside, and its deletion; a file that is empty or gone, by what is left of it, and first starts, which must not look like that; a folder that cannot be listed, or whose names cannot be read, which never counts as empty and is never removed; and a **Start empty** that a start could not see, which never takes what the user added since. |
 | `WriteAheadFileTest` | `core/data` | With `SecureDelete` and a checkpoint, neither the database file nor its write-ahead file holds what was wiped, and without `SecureDelete` it does; a read that stays open keeps the checkpoint from finishing, and nothing is cut then. For the retries: when each comes, that they end with the first that finishes, that the caller does not wait for them, that a refusal of the database counts as not finished, and that any other failure goes to the caller. |
 | `UndoSnackbarsTest` | `core/data` | The rules of the one snackbar of an app that wipes, on an app whose notes are in a map: how an Undo ends, a press that comes twice, late or while another write has the turn, a press that the database refuses, a leave at each moment, which records the sweep leaves alone, what sync is told, also while an Undo moves from one snackbar to the next, a wipe or a sweep that is refused, with both answers of the app, and a message that waits. |
 | `WipedAfterUndoTest` | `core/data` | `SecureDelete`, `WriteAheadFile` and `UndoSnackbars` together, on a real database file: once an Undo ended, no file holds what was deleted, also when a read outlasts the wipe, and what a pressed Undo brought back is whole. |
