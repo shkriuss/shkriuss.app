@@ -32,8 +32,8 @@ internal data class Remembered(
  * It keeps nothing itself: Android holds the whole file in memory, and
  * writes all of it with each change. So after a write that the disk
  * refused, this run of Calendar goes on with what it wrote, and the next
- * write brings the file up to date. If Calendar stops before that, the
- * database puts the rest right (spec, "A write fails").
+ * write brings the file up to date. If Calendar stops before that, what the
+ * file lacks counts as missing (spec, "A write fails").
  *
  * One caller at a time ([EventReminders] takes turns).
  */

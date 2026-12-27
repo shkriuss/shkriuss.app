@@ -1,12 +1,15 @@
 package app.shkriuss.feature.calendar
 
 import android.content.Intent
+import app.shkriuss.core.notify.Alarm
+import app.shkriuss.core.notify.AlarmId
 import app.shkriuss.core.notify.ButtonPress
 import app.shkriuss.core.notify.ChannelImportance
 import app.shkriuss.core.notify.fixtures.SeenChannel
 import app.shkriuss.core.testing.acceptReadsOfShown
 import app.shkriuss.core.testing.refuseReadsOfShown
 import java.time.ZoneId
+import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -271,6 +274,43 @@ class EventRemindersTest {
     }
 
     @Test
+    fun anUndoTakesTheNotificationAwayAlsoIfNothingFollowedTheDeleteYet() {
+        val standup = phone.addStandup(reminders = listOf(15))
+        val changed = phone.changeDate(standup, "2026-11-30", EventEdit(wasAllDay = false, timing = Timing(timed(NOV_16, "14:00", "15:00"), null)))
+        val dentist = phone.addDentist()
+        phone.passTo("2026-11-16T13:45")
+        assertEquals(3, device.shownCount())
+        phone.whileTheWorkerIsBusy {
+            phone.undo(phone.deleteDate(standup, "2026-11-30"))
+            phone.undo(phone.delete(dentist))
+            phone.undo(phone.delete(standup))
+        }
+        assertEquals(0, device.shownCount())
+        assertEquals("Nothing is to come for the two that are over", setOf(standup), phone.remembered().keys)
+        assertFalse(changed in phone.remembered())
+        assertEquals(listOf("Thu 19 Nov 13:45"), phone.alarms())
+    }
+
+    @Test
+    fun aRepeatWithoutItsLastDateIsForgottenOnceThatHasPassed() {
+        val id = phone.add(newEvent("Standup", STANDUP.copy(repeat = STANDUP.repeat?.copy(lastDay = day("2026-11-19"))), reminders = listOf(15)))
+        phone.passTo("2026-11-16T14:00")
+        phone.setClock("2026-11-19T13:44:50")
+        phone.start()
+        val undo = phone.deleteDate(id, "2026-11-19")
+        phone.setClock("2026-11-19T13:45:05")
+        phone.app.notify.sync()
+        assertEquals("The Undo is still open", setOf(id), phone.remembered().keys)
+        phone.undo(undo)
+        assertEquals(listOf("Thu 19 Nov 13:45 Standup: 14:00"), phone.passTo("2026-11-19T13:46"))
+
+        phone.deleteDate(id, "2026-11-19")
+        phone.setClock("2026-11-19T14:00")
+        phone.app.notify.sync()
+        assertEquals(emptyMap<String, Remembered>(), phone.remembered())
+    }
+
+    @Test
     fun aDateThatAnotherPhoneChangedLaterTakesTheOldOneAway() {
         val id = phone.addStandup()
         val here = phone.changeDate(id, "2026-11-19", titled("Here"))
@@ -481,6 +521,44 @@ class EventRemindersTest {
     }
 
     @Test
+    fun aPressRightAfterAStopInTheHandlerCounts() {
+        val id = phone.addDentist()
+        phone.passTo("2026-11-16T13:45")
+        // Stopped after it showed, before it was written that it is dealt with.
+        val memory = ReminderMemory.of(phone.app)
+        memory.keep(mapOf(id to checkNotNull(memory.of(id)).copy(mark = phone.millis("2026-11-16T09:30"))))
+        snooze(id)
+        assertNull(device.shown(id))
+        assertEquals(listOf("Mon 16 Nov 13:55"), phone.alarms())
+    }
+
+    @Test
+    fun itIsWrittenThatAReminderShowsBeforeItDoes() {
+        val id = phone.addDentist()
+        var showing: Long? = null
+        phone.beforeTheNextOneShows = { showing = onDisk().of(id)?.showing }
+        phone.passTo("2026-11-16T13:45")
+        assertEquals(phone.millis("2026-11-16T13:45"), showing)
+    }
+
+    @Test
+    fun anAlarmOfAnOldTimingShowsNothing() {
+        val id = phone.addDentist()
+        // Calendar stopped before the alarms followed the change.
+        phone.change(id, reminding(5), phone.unfollowed)
+        assertEquals(listOf("Mon 16 Nov 13:55 Dentist: 14:00"), phone.passTo("2026-11-16T14:30"))
+    }
+
+    @Test
+    fun anAlarmThatIsStillToComeShowsNothing() {
+        val id = phone.addDentist()
+        // The clock was set back after core/notify looked at it.
+        phone.reminders.onAlarm(Alarm(AlarmId(id), phone.millis("2026-11-16T13:45")), phone.app.notify.notifications)
+        assertNull(device.shown(id))
+        assertEquals(listOf("Mon 16 Nov 13:45 Dentist: 14:00"), phone.passTo("2026-11-16T14:30"))
+    }
+
+    @Test
     fun anUndoWritesFromWhenItsItemsCountBeforeItBringsThemBack() {
         val id = phone.addDentist()
         val undo = phone.delete(id)
@@ -506,23 +584,57 @@ class EventRemindersTest {
     }
 
     @Test
-    fun anAlarmThatFiresWhileItsEventIsSavedStopsNoLaterOne() {
-        for (firesFirst in listOf(true, false)) {
-            phone.setClock("2026-11-16T13:44:59")
-            val id = phone.addStandup(reminders = listOf(15))
-            // The transaction of a save with the same time and one reminder more, and the alarm, in both orders.
-            val number = phone.reminders.begins()
-            val save = { phone.change(id, reminding(15, 1_440), phone.unfollowed) }
-            if (!firesFirst) save()
+    fun anAlarmThatFiresWhileANewTimingIsSavedShowsUnderIt() {
+        val id = phone.addStandup(reminders = listOf(15))
+        phone.setClock("2026-11-16T13:44:59")
+        phone.whileTheWorkerIsBusy {
+            // In the middle of the save, so the alarm waits for its end.
+            phone.afterTheNextLookAtTheClock = {
+                phone.setClock("2026-11-16T13:45:00")
+                device.fireTheAlarm()
+            }
+            phone.change(id, reminding(15, 1_440))
+        }
+        assertEquals("14:00 · Room 2", textOf(id))
+        assertEquals(listOf("Wed 18 Nov 14:00"), phone.alarms())
+    }
+
+    @Test
+    fun aReminderThatShowsWhileTheSaveWaitsForItsTurnStopsNoLaterOne() {
+        val id = phone.addStandup(reminders = listOf(15))
+        phone.setClock("2026-11-16T13:44:59")
+        phone.afterTheNextLookAtTheClock = {
             phone.setClock("2026-11-16T13:45:00")
             device.fireTheAlarm()
-            assertEquals("14:00 · Room 2", textOf(id))
-            if (firesFirst) save()
-            phone.reminders.ends(number, wrote = true)
-            assertEquals("Shown under the old timing it goes, under the new one it stays", !firesFirst, device.shown(id) != null)
-            assertEquals("Fires first: $firesFirst", listOf("Wed 18 Nov 14:00"), phone.alarms())
-            phone.delete(id)
+            assertEquals("Under the old timing", "14:00 · Room 2", textOf(id))
         }
+        phone.change(id, reminding(15, 1_440))
+        assertNull("It goes with the old timing", device.shown(id))
+        assertEquals(listOf("Wed 18 Nov 14:00"), phone.alarms())
+    }
+
+    @Test
+    fun aReminderThatComesDueDuringTheUndoOfItsEventShows() {
+        val undo = phone.delete(phone.addDentist())
+        phone.setClock("2026-11-16T13:44:59")
+        phone.afterTheNextLookAtTheClock = { phone.setClock("2026-11-16T13:45:01") }
+        phone.undo(undo)
+        assertEquals(listOf("Mon 16 Nov 13:45 Dentist: 14:00"), phone.passTo("2026-11-16T13:46"))
+    }
+
+    @Test
+    fun aSaveAndTheThreadOfTheAlarmsTakeTurns() {
+        phone.addDentist()
+        lateinit var named: Thread
+        runBlocking {
+            phone.reminders.following({ true }) {
+                named = thread { phone.reminders.alarms() }
+                named.join(300)
+                assertTrue("No alarm is named in the middle of a write", named.isAlive)
+            }
+        }
+        named.join(10_000)
+        assertFalse(named.isAlive)
     }
 
     @Test
@@ -609,6 +721,27 @@ class EventRemindersTest {
         phone.add(newEvent("Dentist", once(timed(day("2026-11-19"), "09:00", "10:00")), reminders = listOf(15)))
         assertEquals("A new event reminds too", listOf("Thu 19 Nov 08:45 Dentist: 09:00"), phone.passTo("2026-11-19T08:50"))
         disk.isFull = false
+    }
+
+    @Test
+    fun aReminderOfAnEventWhoseValuesTheDiskRefusedShowsInTheNextRunToo() {
+        val standup = phone.addStandup(reminders = listOf(1_440))
+        val disk = FullDisk()
+        disk.isFull = true
+        phone.addDentist()
+        phone.change(standup, reminding(15))
+        assertEquals(setOf(standup), onDisk().all().keys)
+        // Calendar stops, and an alarm starts it again.
+        val stored = onDisk()
+        disk.isFull = false
+        phone.setClock("2026-11-16T13:45:02")
+        phone.start(stored)
+        assertEquals(
+            setOf("Mon 16 Nov 13:45 Dentist: 14:00", "Mon 16 Nov 13:45 Standup: 14:00 · Room 2"),
+            phone.passTo("2026-11-16T13:46").toSet(),
+        )
+        phone.start(onDisk())
+        assertEquals("And once", listOf("Thu 19 Nov 13:45"), phone.alarms())
     }
 
     @Test

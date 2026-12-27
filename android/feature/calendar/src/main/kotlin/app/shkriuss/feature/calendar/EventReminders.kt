@@ -22,34 +22,30 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
- * What the reminders have to know of each write of events and of single
- * dates on this phone ([CalendarRepository]). After it, what this phone
- * remembers of them, their notifications and the alarms fit them again
- * (docs/apps/calendar/spec.md, "When it reminds", the table of changes).
+ * Follows each write of events and of single dates on this phone
+ * ([CalendarRepository]). After it, what this phone remembers of them, their
+ * notifications and the alarms fit them again (docs/apps/calendar/spec.md,
+ * "When it reminds", the table of changes).
  */
 interface ReminderFollower {
-    /** A write begins. Gives its number, for [ends]. What it adds or changes counts from this moment. */
-    fun begins(): Long
-
     /**
-     * The items [comingBack] are about to come back by an **Undo**: they
-     * count from now. It comes before the transaction, so that a stop after
-     * it leaves nothing to do (spec, "Stopped between two writes").
+     * Runs [write], with no alarm, press or start of the reminders in the
+     * middle of it, and follows it if it [wrote] or failed. What it adds or
+     * changes counts from the moment this was called.
+     *
+     * [comingBack] are the items that an **Undo** is about to bring back.
+     * From when they count is written before [write], so that a stop after it
+     * leaves nothing to do (spec, "Stopped between two writes").
      */
-    fun countFromNow(comingBack: List<Item>)
-
-    /** The write [number] ended, and [wrote] if it changed a record. */
-    fun ends(number: Long, wrote: Boolean)
+    suspend fun <T> following(wrote: (T) -> Boolean, comingBack: suspend () -> List<Item> = { emptyList() }, write: suspend () -> T): T
 
     /** A phone without reminders, as in tests of the records alone. */
     object None : ReminderFollower {
-        override fun begins(): Long = 0
-
-        override fun countFromNow(comingBack: List<Item>) = Unit
-
-        override fun ends(number: Long, wrote: Boolean) = Unit
+        override suspend fun <T> following(wrote: (T) -> Boolean, comingBack: suspend () -> List<Item>, write: suspend () -> T): T = write()
     }
 }
 
@@ -67,9 +63,9 @@ interface ReminderFollower {
  * clock or the time zone changes. So a stop between a write and its alarms
  * needs no repair of its own.
  *
- * `core/notify` calls [alarms], [onAlarm], [onButton] and [review] one
- * after the other on its one worker thread. The [ReminderFollower] and
- * [occurrenceOf] can be called at any time.
+ * `core/notify` calls [alarms], [onAlarm], [onButton] and [review] on its
+ * one worker thread, and the repository calls [following] on any other. All
+ * of them take turns, so none sees half of what another writes.
  */
 class EventReminders internal constructor(
     private val context: Context,
@@ -81,37 +77,62 @@ class EventReminders internal constructor(
     /** The app's one `Notify`, which is made with this. */
     private val notify: () -> Notify,
 ) : AlarmSource, AlarmHandler, ButtonHandler, ShownReview, ReminderFollower {
-    /** A write of events or single dates that [alarms] has not followed yet. */
-    private class Write(val beganAt: Long, var hasEnded: Boolean = false)
+    /** Who has it may use [memory] and [newOnesCountFrom]. Nobody asks `core/notify` for a sync while holding it. */
+    private val turns = Mutex()
 
-    /** By their number. Guarded by itself. */
-    private val writes = LinkedHashMap<Long, Write>()
-    private var writesSoFar = 0L
+    /**
+     * From when an item counts that this phone remembers nothing of, or null
+     * for now: from when the first write began that [alarms] has not followed
+     * yet. So a reminder that comes due while its event is being saved
+     * shows, also if the database could not be read right after.
+     *
+     * At a start it is a moment before it. Android may have started Calendar
+     * for the very reminder of an item whose values the disk refused.
+     */
+    private var newOnesCountFrom: Long? = now().millis - A_MINUTE
 
     private val toCome = MutableStateFlow(false)
 
     /** True while a reminder is to come. Month and Upcoming then say so if notifications cannot show. */
     val anyToCome: StateFlow<Boolean> = toCome.asStateFlow()
 
-    override fun begins(): Long = synchronized(writes) {
-        writesSoFar++
-        writes[writesSoFar] = Write(now().millis)
-        writesSoFar
+    override suspend fun <T> following(wrote: (T) -> Boolean, comingBack: suspend () -> List<Item>, write: suspend () -> T): T {
+        // Before the turn, which it may have to wait for.
+        val began = now()
+        var follows = true
+        try {
+            return turns.withLock {
+                val before = newOnesCountFrom
+                newOnesCountFrom = minOf(before ?: began.millis, began.millis)
+                countFrom(began, comingBack())
+                write().also {
+                    follows = wrote(it)
+                    if (!follows) newOnesCountFrom = before
+                }
+            }
+        } finally {
+            if (follows) notify().sync()
+        }
     }
 
-    override fun ends(number: Long, wrote: Boolean) {
-        synchronized(writes) { if (wrote) writes[number]?.hasEnded = true else writes.remove(number) }
-        if (wrote) notify().sync()
+    /** The items that come back count from [began]. Their snooze ends and their notification goes, also if nothing has followed their delete yet. */
+    private fun countFrom(began: CalendarClock, comingBack: List<Item>) {
+        if (comingBack.isEmpty()) return
+        val marked = comingBack.filter { it.reminders.isNotEmpty() }.map { RemindingItem(it) }.associate { item ->
+            item.id to if (item.firstOfAnyDate(after = began.millis, began.zone) == null) null else Remembered(item.timingKey, mark = began.millis)
+        }
+        settle(memory.all(), marked)
     }
 
-    override fun countFromNow(comingBack: List<Item>) {
-        val clock = now()
-        memory.keep(
-            comingBack.filter { it.reminders.isNotEmpty() }.map { RemindingItem(it) }
-                .filter { it.firstOfAnyDate(after = clock.millis, clock.zone) != null }
-                .associate { it.id to Remembered(it.timingKey, mark = clock.millis) },
-        )
+    /** Writes what changes from [before] to [after], and removes the notification of each item that shows none any more. */
+    private fun settle(before: Map<String, Remembered>, after: Map<String, Remembered?>) {
+        memory.keep(after.filter { (id, item) -> item != before[id] })
+        for ((id, item) in after) {
+            if (before[id]?.showing != null && item?.showing == null) notify().notifications.cancel(id)
+        }
     }
+
+    private fun <T> inTurn(work: suspend () -> T): T = runBlocking { turns.withLock { work() } }
 
     /**
      * One alarm for each item that has something to come, or something due
@@ -119,33 +140,31 @@ class EventReminders internal constructor(
      * of the items that are new, changed or gone, and removes the
      * notifications that no longer fit.
      */
-    override fun alarms(): List<Alarm> = runBlocking {
+    override fun alarms(): List<Alarm> = inTurn {
         val clock = now()
-        // Before the read of the database: a write that commits during the read is followed by the next call too.
-        val followed = synchronized(writes) { writes.filterValues { it.hasEnded }.keys.toList() }
-        val newOnesCountFrom = newOnesCountFrom(clock)
         val remembered = memory.all()
         val items = reads.all(clock.local.toLocalDate(), remembered.keys)
 
         val alarms = ArrayList<Alarm>()
-        val changes = LinkedHashMap<String, Remembered?>()
+        val after = LinkedHashMap<String, Remembered?>()
         for ((id, item) in items) {
-            val counting = countingFor(item, remembered[id], newOnesCountFrom, clock)
+            val counting = countingFor(item, remembered[id], clock)
             val next = item.next(counting.mark, counting.snooze, clock)
             if (next != null) alarms += Alarm(AlarmId(id), next.atMillis)
-            val isNeeded = next != null || counting.showing != null || item.firstOfAnyDate(counting.mark, clock.zone) != null
-            changes[id] = if (isNeeded) counting.asRemembered(item) else null
+            val isNeeded = next != null || counting.showing != null || anUndoCanBringMore(item, counting.mark, clock)
+            after[id] = if (isNeeded) counting.asRemembered(item) else null
         }
-        remembered.keys.filter { it !in items }.forEach { changes[it] = null }
-        memory.keep(changes.filter { (id, after) -> after != remembered[id] })
-        for ((id, after) in changes) {
-            if (remembered[id]?.showing != null && after?.showing == null) notify().notifications.cancel(id)
-        }
+        remembered.keys.filter { it !in items }.forEach { after[it] = null }
+        settle(remembered, after)
 
-        synchronized(writes) { writes.keys.removeAll(followed.toSet()) }
+        newOnesCountFrom = null
         toCome.value = alarms.isNotEmpty()
         alarms
     }
+
+    /** True while an **Undo** can bring back a date that reminds after [mark], also one that came due in this moment. */
+    private fun anUndoCanBringMore(item: RemindingItem, mark: Long, clock: CalendarClock): Boolean =
+        item.firstOfAnyDate(after = maxOf(mark, clock.millis - A_MINUTE), clock.zone) != null
 
     /**
      * The alarm of an item fired (docs/apps/reminders/spec.md, "The rule",
@@ -153,11 +172,11 @@ class EventReminders internal constructor(
      * notification goes on to `core/notify`, which shows its notice in
      * place of the reminder.
      */
-    override fun onAlarm(alarm: Alarm, notifications: Notifications) = runBlocking {
+    override fun onAlarm(alarm: Alarm, notifications: Notifications) = inTurn {
         val id = alarm.id.value
         val clock = now()
         // The clock was set back in this moment: the alarm is set again.
-        if (alarm.atMillis > clock.millis) return@runBlocking
+        if (alarm.atMillis > clock.millis) return@inTurn
         val item = try {
             reads.find(id)
         } catch (failure: Exception) {
@@ -166,9 +185,9 @@ class EventReminders internal constructor(
                 memory.keep(mapOf(id to Remembered(before.writtenFor, mark = maxOf(before.mark ?: 0, alarm.atMillis), showing = alarm.atMillis)))
             }
             throw failure
-        } ?: return@runBlocking
-        val counting = countingFor(item, memory.of(id), newOnesCountFrom(clock), clock)
-        val due = item.next(counting.mark, counting.snooze, clock)?.takeIf { it.atMillis == alarm.atMillis } ?: return@runBlocking
+        } ?: return@inTurn
+        val counting = countingFor(item, memory.of(id), clock)
+        val due = item.next(counting.mark, counting.snooze, clock)?.takeIf { it.atMillis == alarm.atMillis } ?: return@inTurn
         // A press on the notification counts from the moment it shows.
         val shows = counting.copy(showing = due.atMillis, about = due.day)
         memory.keep(mapOf(id to shows.asRemembered(item)))
@@ -180,25 +199,23 @@ class EventReminders internal constructor(
     }
 
     /** **Snooze 10 min**. A press on an older notification only removes that one, and never a newer one. */
-    override fun onButton(press: ButtonPress, notifications: Notifications) = runBlocking {
-        if (press.action != SNOOZE || press.value != SNOOZE_MINUTES.toLong()) return@runBlocking
-        val clock = now()
-        val item = reads.find(press.key)
-        val counting = item?.let { countingFor(it, memory.of(press.key), newOnesCountFrom(clock), clock) }
-        if (item == null || counting?.showing == null) {
-            notifications.cancel(press.key)
-        } else if (counting.showing == press.atMillis) {
-            val snoozed = counting.copy(
-                mark = maxOf(counting.mark, press.atMillis),
-                snoozedUntil = clock.millis + SNOOZE_MINUTES * MILLIS_OF_A_MINUTE,
-                showing = null,
-            )
-            // If the disk refuses it, the notification stays with its button, so that the press can come again.
-            if (memory.keepIfWritten(press.key, snoozed.asRemembered(item))) {
+    override fun onButton(press: ButtonPress, notifications: Notifications) {
+        if (press.action != SNOOZE || press.value != SNOOZE_MINUTES.toLong()) return
+        val snoozed = inTurn {
+            val clock = now()
+            val item = reads.find(press.key)
+            val counting = item?.let { countingFor(it, memory.of(press.key), clock) }
+            if (item == null || counting?.showing == null) {
                 notifications.cancel(press.key)
-                notify().sync()
+                false
+            } else {
+                // If the disk refuses it, the notification stays with its button, so that the press can come again.
+                val written = counting.showing == press.atMillis && memory.keepIfWritten(press.key, counting.snoozedBy(press, clock).asRemembered(item))
+                if (written) notifications.cancel(press.key)
+                written
             }
         }
+        if (snoozed) notify().sync()
     }
 
     /**
@@ -207,14 +224,14 @@ class EventReminders internal constructor(
      * the phone restarts, and the user can swipe one away: at a start, what
      * is not on screen any more is forgotten.
      */
-    override fun review(onScreen: List<OnScreen>, notifications: Notifications, timeChanged: Boolean) = runBlocking {
+    override fun review(onScreen: List<OnScreen>, notifications: Notifications, timeChanged: Boolean) = inTurn {
         val clock = now()
         for (shown in onScreen) {
             val item = reads.find(shown.key)
-            val counting = item?.let { countingFor(it, memory.of(shown.key), newOnesCountFrom(clock), clock) }
+            val counting = item?.let { countingFor(it, memory.of(shown.key), clock) }
             if (counting?.showing != shown.atMillis) notifications.cancel(shown.key)
         }
-        if (timeChanged) return@runBlocking
+        if (timeChanged) return@inTurn
         val stillThere = onScreen.mapTo(HashSet()) { it.key }
         memory.keep(memory.all().filter { (id, item) -> item.showing != null && id !in stillThere }.mapValues { (_, item) -> item.copy(showing = null) })
     }
@@ -226,12 +243,12 @@ class EventReminders internal constructor(
      * the one of the latest reminder that passed: also for the notice of
      * `core/notify`, which stands in for a reminder that could not show.
      */
-    internal suspend fun occurrenceOf(id: String): Occurrence? {
+    internal suspend fun occurrenceOf(id: String): Occurrence? = turns.withLock {
         val clock = now()
         val item = reads.find(id) ?: return null
-        val about = memory.of(id)?.takeIf { it.writtenFor == item.timingKey }?.about
+        val about = memory.of(id)?.about
         val day = if (about == null) item.latest(RemindingItem.BEFORE_EVERY_REMINDER, clock.millis, clock.zone)?.day else about.takeIf(item::takesPlaceOn)
-        return day?.let { Occurrences.of(item.item, it, calendar = null, clock.zone) }
+        day?.let { Occurrences.of(item.item, it, calendar = null, clock.zone) }
     }
 
     /** The question for notifications, and what Android allows now, for the screens. */
@@ -243,6 +260,10 @@ class EventReminders internal constructor(
         val snooze: ReminderMoment?
             get() = if (snoozedUntil == null || about == null) null else ReminderMoment(snoozedUntil, about)
 
+        /** After a press on **Snooze 10 min**. The reminder is dealt with. */
+        fun snoozedBy(press: ButtonPress, clock: CalendarClock): Counting =
+            copy(mark = maxOf(mark, press.atMillis), snoozedUntil = clock.millis + SNOOZE_MINUTES * A_MINUTE, showing = null)
+
         fun asRemembered(item: RemindingItem): Remembered = Remembered(item.timingKey, mark, snoozedUntil, showing, about)
     }
 
@@ -250,29 +271,20 @@ class EventReminders internal constructor(
      * What of [remembered] counts for [item].
      *
      * - With another timing key, or nothing remembered, the item is new or
-     *   has a new timing or new reminders: it counts from [newFrom], but
-     *   what the old timing showed while the new one was being written is
-     *   dealt with.
+     *   has a new timing or new reminders: it counts from
+     *   [newOnesCountFrom], but what the old timing showed while the save
+     *   waited for its turn is dealt with.
      * - The mark is never later than now, as after the clock was set back.
      * - A snooze and a notification about a date that was changed or
      *   cancelled alone since are gone. The mark stays.
      */
-    private fun countingFor(item: RemindingItem, remembered: Remembered?, newFrom: Long, clock: CalendarClock): Counting {
+    private fun countingFor(item: RemindingItem, remembered: Remembered?, clock: CalendarClock): Counting {
+        val newFrom = minOf(newOnesCountFrom ?: clock.millis, clock.millis)
         if (remembered?.writtenFor != item.timingKey) return Counting(mark = remembered?.mark?.coerceIn(newFrom, clock.millis) ?: newFrom)
         val mark = minOf(remembered.mark ?: newFrom, clock.millis)
         if (remembered.about != null && !item.takesPlaceOn(remembered.about)) return Counting(mark)
         return Counting(mark, remembered.snoozedUntil, remembered.showing, remembered.about)
     }
-
-    /**
-     * From when an item counts that this phone remembers nothing of: from
-     * now, or from the moment the first write began that is not followed
-     * yet. So a reminder that comes due while its event is being saved
-     * shows, late by that moment, and also if the database could not be
-     * read right after.
-     */
-    private fun newOnesCountFrom(clock: CalendarClock): Long =
-        synchronized(writes) { writes.values.minOfOrNull { it.beganAt } }?.coerceAtMost(clock.millis) ?: clock.millis
 
     private fun notificationOf(item: RemindingItem, due: ReminderMoment, clock: CalendarClock): ShkNotification {
         val words = ReminderWords.of(context)
@@ -296,6 +308,6 @@ class EventReminders internal constructor(
         /** The action of **Snooze 10 min**. Its value is the minutes. */
         internal const val SNOOZE = "snooze"
         internal const val SNOOZE_MINUTES = 10
-        private const val MILLIS_OF_A_MINUTE = 60_000L
+        private const val A_MINUTE = 60_000L
     }
 }

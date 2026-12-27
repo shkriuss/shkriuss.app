@@ -1796,7 +1796,7 @@ second build must write the same mapping file, or the release stops. See
     Settings is captured to its end. A screenshot with photos waits
     until the database and the services are idle, so each photo is
     decoded. The date picker shows June 2100, as in Budget.
-- `feature/calendar` has 23 test classes with 334 tests: the schema,
+- `feature/calendar` has 23 test classes with 344 tests: the schema,
   `secure_delete` on the connection that writes, and that no byte of a
   wiped event stays in any file of the database (`CalendarDatabaseTest`);
   the limits of every column, the rules that join two, and the wiped
@@ -1830,19 +1830,23 @@ second build must write the same mapping file, or the release stops. See
     specification; a phone that was off, a new time zone and a clock set
     back; **Snooze 10 min**; each save, delete and **Undo**; a stop
     between two writes; a database that cannot be read and a disk that
-    refuses a write; and a tap.
+    refuses a write; an alarm in the middle of a save; and a tap.
   The tests use a database in memory, but for `CalendarDatabaseTest`. Each
   waits for the state it expects. A trigger that aborts every write to a
   table stands for a disk that refuses a write.
-- `app/calendar` has five test classes:
+- `app/calendar` has six test classes:
   - `EveryScreenIsBehindTheAppLockTest`: the one screen shows only the
     lock screen while the app is locked.
   - `CalendarActivityTest`: the Undo of the snackbar ends when Calendar
     leaves the screen, and the deleted event is wiped, but a turn of the
     phone keeps it; today is right at once when Calendar comes back.
-  - `RemindersOfCalendarTest`: a reminder of the app as it is built, with
-    the app lock off, where it shows the event, and with it on, open and
-    locked, where nothing of the event shows and there is no button.
+  - `RemindersOfCalendarTest`: a reminder with the app lock off, where it
+    shows the event, and with it on, open and locked, where nothing of the
+    event shows and there is no button.
+  - `CalendarAppTest`: the real app class, with its own threads and
+    database, connects its reminders with `core/notify`: the alarm, the
+    notification, its button, what a start removes, and the text that goes
+    when the app lock is on or nobody can tell.
   - `CalendarManifestTest` names everything Calendar's merged manifest
     lets another app reach: five permissions and none that it defines, the
     three receivers of `core/notify`, not exported, Calendar's screen,

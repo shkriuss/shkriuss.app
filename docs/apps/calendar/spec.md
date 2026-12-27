@@ -477,7 +477,8 @@ A reminder is a number of minutes before the start.
    [Reminders](../reminders/spec.md#the-mark), point 3. An item with no
    mark gets the current moment. After a save or an **Undo** that is the
    moment it began, so a reminder that comes due while it is written still
-   shows.
+   shows. At a start it is one minute before, because Android may have
+   started Calendar for that very reminder.
 4. **The timing key** of an item is its timing and its reminders, written
    as one text of numbers and the zone's name. The values on this phone
    count only while they were written for the item's timing key now.
@@ -485,8 +486,9 @@ A reminder is a number of minutes before the start.
    with `showing`. A snooze is about the same day. If two reminders of one
    item fall on one moment, it is about the occurrence that starts first.
 6. An item with no moment after its mark, no snooze and no notification on
-   screen needs no values. They are dropped. An occurrence with a record of
-   its own counts here too, because its **Undo** can bring it back.
+   screen needs no values. They are dropped. The moments of an occurrence
+   with a record of its own count here too until a minute after them,
+   because its **Undo** can bring it back.
 7. Holidays never remind.
 
 | Change | What follows |
@@ -826,7 +828,7 @@ from the database.
 | Saving the calendar dialog | Nothing changes. The dialog stays open: "Could not save the calendar. Try again." |
 | A tick of **Show** | Nothing changes, and the tick goes back: "Could not save the setting. Try again." |
 | A delete or an **Undo** | Nothing changes: "Could not change your events. Try again." A failed **Undo** keeps its **Undo**, as in Notes. |
-| The phone-only file, after the database | The change of the database stays. Values of an old timing key count as missing: the mark is the current moment, with no snooze. |
+| The phone-only file, after the database | The change of the database stays, and this run of Calendar goes on with the values as they should be. The next write of the file brings it up to date. If Calendar stops before that, the values count as missing: the mark is as [When it reminds](#when-it-reminds), point 3, says, with no snooze. So a reminder that passed more than a minute before the next start does not show. |
 | **Snooze 10 min** | Nothing changes. The notification stays with its button, so the press can come again. |
 | The alarm handler | The notice of `core/notify` takes its place. |
 | The wipe or the checkpoint | Tried again at the next end of an **Undo** or the next start. Before a backup, the backup stops. |

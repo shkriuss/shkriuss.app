@@ -6,6 +6,8 @@ import app.shkriuss.core.testing.StartedModels
 import app.shkriuss.core.testing.refuseReadsOfShown
 import java.time.ZoneId
 import java.util.Locale
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,7 +34,11 @@ class RemindersViewModelTest {
     private val models = StartedModels()
     private val sheets = ArrayList<Occurrence>()
 
-    private fun model(): RemindersViewModel = models.started(RemindersViewModel(phone.reminders, chosenDay, { sheets += it }, Dispatchers.Unconfined))
+    /** What a model let go through. On the phone it would close Calendar. */
+    private val failures = CopyOnWriteArrayList<Throwable>()
+
+    private fun model(): RemindersViewModel =
+        models.started(RemindersViewModel(phone.reminders, chosenDay, { sheets += it }, Dispatchers.Unconfined + CoroutineExceptionHandler { _, failure -> failures += failure }))
 
     @After
     fun close() {
@@ -148,11 +154,12 @@ class RemindersViewModelTest {
             model.unlocked()
             assertEquals(day("2026-11-18"), chosenDay.current.chosen)
         }
-        phone.addDentist()
+        val dentist = phone.addDentist()
         phone.database.refuseReadsOfShown("event")
         chosenDay.choose(day("2026-12-24"))
-        model.tapped(id)
+        model.tapped(dentist)
         model.unlocked()
         stays { chosenDay.current.chosen == day("2026-11-18") && sheets.isEmpty() }
+        assertEquals(emptyList<Throwable>(), failures.toList())
     }
 }

@@ -1,0 +1,112 @@
+package app.shkriuss.calendar
+
+import android.content.Context
+import android.os.Looper
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.notify.R as NotifyR
+import app.shkriuss.core.notify.fixtures.NotifyTestDevice
+import app.shkriuss.feature.calendar.MY_CALENDAR
+import app.shkriuss.feature.calendar.NewEvent
+import app.shkriuss.feature.calendar.Span
+import app.shkriuss.feature.calendar.Times
+import app.shkriuss.feature.calendar.Timing
+import java.io.File
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/**
+ * The real [CalendarApp], with its own `Notify`, database and threads: that
+ * it connects them (docs/architecture/notifications.md, "What an app
+ * does"). What a reminder shows and when is tested on parts that the test
+ * controls.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = CalendarApp::class, qualifiers = "en-rGB")
+class CalendarAppTest {
+    private val app: CalendarApp = ApplicationProvider.getApplicationContext()
+    private val device = NotifyTestDevice(app).also { it.allowNotifications(true) }
+
+    @After
+    fun close() = app.calendar.database.close()
+
+    /** Waits for the threads of the app, up to ten seconds. */
+    private fun eventually(what: String, condition: () -> Boolean) {
+        val end = System.nanoTime() + Duration.ofSeconds(10).toNanos()
+        while (!condition()) {
+            check(System.nanoTime() < end) { "Never came: $what" }
+            Thread.sleep(10)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+    }
+
+    /**
+     * Adds an event that starts in one second by the computer's clock, which
+     * the app reads, and reminds then. A start is a whole minute, so its
+     * time zone is as many seconds ahead of UTC as it takes. Gives its `id`
+     * once the reminder shows.
+     */
+    private fun reminderOfTheDentist(): String {
+        val start = Instant.now().plusSeconds(1).truncatedTo(ChronoUnit.SECONDS)
+        val zone = ZoneOffset.ofTotalSeconds((60 - start.atOffset(ZoneOffset.UTC).second) % 60)
+        val local = start.atOffset(zone)
+        val minute = local.hour * 60 + local.minute
+        val timing = Timing(Span(local.toLocalDate(), local.toLocalDate(), Times(minute, minute, zone.id)), repeat = null)
+        runBlocking { app.calendar.repository.addEvent(NewEvent(MY_CALENDAR, "Dentist", "", "", timing, reminders = listOf(0))) }
+        eventually("the alarm") { device.waitingAlarms() == listOf(start.toEpochMilli()) }
+        eventually("its moment") { Instant.now() >= start }
+        device.fireTheAlarm()
+        val id = runBlocking { app.calendar.database.events().changedSince(0, 10).single().record.id }
+        eventually("the notification") { device.shown(id) != null }
+        return id
+    }
+
+    /** A folder stands where the file with the key of the app lock belongs, so nobody can tell whether the app lock is on. */
+    private fun makeTheAppLockUncertain() = check(File(app.noBackupFilesDir, "shk-keys/file-key").mkdirs())
+
+    @Test
+    fun itSetsTheAlarmsShowsTheReminderAndTakesTheButton() {
+        val id = reminderOfTheDentist()
+        assertEquals(listOf("Dentist", "Now"), device.shown(id)?.let { listOf(it.title, it.text) })
+        device.press(id, 0)
+        eventually("the end of the notification") { device.shown(id) == null }
+        eventually("the alarm of the snooze") { device.waitingAlarms().singleOrNull()?.let { it > System.currentTimeMillis() } ?: false }
+    }
+
+    @Test
+    fun aStartTellsAndroidTheChannelAndRemovesWhatNoLongerFits() {
+        val id = reminderOfTheDentist()
+        assertEquals("Event reminders", device.channel("events")?.name)
+        // As if Calendar had stopped before it wrote what it shows.
+        app.getSharedPreferences("app.shkriuss.calendar", Context.MODE_PRIVATE).edit().clear().commit()
+        app.notify.start()
+        eventually("the end of the notification") { device.shown(id) == null }
+    }
+
+    @Test
+    fun onceTheAppLockMayBeOnTheReminderOnScreenLosesItsText() {
+        val id = reminderOfTheDentist()
+        assertEquals("Dentist", device.shown(id)?.title)
+        makeTheAppLockUncertain()
+        ActivityScenario.launch(CalendarActivity::class.java).use {
+            eventually("the hidden form") { device.shown(id)?.title == "Event reminders" }
+        }
+    }
+
+    @Test
+    fun whileNobodyCanTellWhetherTheAppLockIsOnNothingOfTheEventShows() {
+        makeTheAppLockUncertain()
+        val id = reminderOfTheDentist()
+        assertEquals(listOf("Event reminders", app.getString(NotifyR.string.notify_text_hidden)), device.shown(id)?.let { listOf(it.title, it.text) })
+    }
+}

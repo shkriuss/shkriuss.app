@@ -742,20 +742,21 @@ class CalendarRepositoryTest {
     fun theRemindersFollowEachWriteOfAnEventOrADateBeforeAnyoneElse() = test {
         val log = ArrayList<String>()
         val follower = object : ReminderFollower {
-            override fun begins(): Long = 7L.also { log += "begins" }
-
-            override fun countFromNow(comingBack: List<Item>) {
-                log += "back: ${comingBack.map { it.title }} of ${runBlocking { november() }.size}"
-            }
-
-            override fun ends(number: Long, wrote: Boolean) {
-                log += "ends $number, wrote $wrote"
+            override suspend fun <T> following(wrote: (T) -> Boolean, comingBack: suspend () -> List<Item>, write: suspend () -> T): T {
+                val back = comingBack().map { it.title }
+                if (back.isNotEmpty()) log += "back: $back of ${november().size}"
+                return try {
+                    write().also { log += if (wrote(it)) "wrote" else "wrote nothing" }
+                } catch (refused: SQLException) {
+                    log += "failed"
+                    throw refused
+                }
             }
         }
         val followed = CalendarRepository(database, clock, TestIdSource(), checkpoint = { log.add("checkpoint") }, reminders = follower, changed = { log += "poke" })
         suspend fun logOf(write: suspend () -> Unit): List<String> = log.also { it.clear() }.let { write(); it.toList() }
-        val wrote = listOf("begins", "ends 7, wrote true", "poke")
-        val nothing = listOf("begins", "ends 7, wrote false")
+        val wrote = listOf("wrote", "poke")
+        val nothing = listOf("wrote nothing")
 
         val work = checkNotNull(repository.addCalendar("Work", CalendarColour.GREY))
         assertEquals(wrote, logOf { followed.addEvent(newEvent("Standup", STANDUP, work.id)) })
@@ -766,16 +767,16 @@ class CalendarRepositoryTest {
         lateinit var undo: Undo
         assertEquals(wrote, logOf { undo = (followed.deleteDate(id, nov19) as DateDelete.Deleted).undo })
         assertEquals(nothing, logOf { followed.deleteDate(id, nov19) })
-        assertEquals("What comes back counts first", listOf("begins", "back: [Changed] of 2", "ends 7, wrote true", "poke"), logOf { followed.undo(undo) })
-        assertEquals(listOf("begins", "back: [] of 3", "ends 7, wrote false"), logOf { followed.undo(undo) })
+        assertEquals("What comes back counts first", listOf("back: [Changed] of 2") + wrote, logOf { followed.undo(undo) })
+        assertEquals(nothing, logOf { followed.undo(undo) })
         assertEquals(wrote, logOf { undo = (followed.deleteDate(id, nov30) as DateDelete.Deleted).undo })
-        assertEquals("The event itself is none that comes back", listOf("begins", "back: [] of 2", "ends 7, wrote true", "poke"), logOf { followed.undo(undo) })
+        assertEquals("The event itself is none that comes back", wrote, logOf { followed.undo(undo) })
         assertEquals(wrote, logOf { undo = checkNotNull(followed.deleteCalendar(work.id, setOf(id))) })
-        assertEquals(listOf("begins", "back: [Standup, Changed] of 0", "ends 7, wrote true", "poke"), logOf { followed.undo(undo) })
+        assertEquals(listOf("back: [Standup, Changed] of 0") + wrote, logOf { followed.undo(undo) })
         assertEquals(wrote, logOf { undo = checkNotNull(followed.deleteEvent(id)) })
         assertEquals("A wipe changes no item", listOf("poke", "checkpoint"), logOf { followed.wipe(undo) })
         database.refuseWritesTo("event")
-        assertEquals("It could have been written", listOf("begins", "ends 7, wrote true"), logOf { runCatching { followed.addEvent(newEvent("New", STANDUP)) } })
+        assertEquals(listOf("failed"), logOf { runCatching { followed.addEvent(newEvent("New", STANDUP)) } })
     }
 
     // What the database refuses

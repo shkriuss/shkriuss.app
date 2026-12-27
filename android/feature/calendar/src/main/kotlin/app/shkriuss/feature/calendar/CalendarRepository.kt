@@ -411,7 +411,7 @@ class CalendarRepository(
      * What comes back reminds from now on. That is written first (spec,
      * "Stopped between two writes").
      */
-    suspend fun undo(undo: Undo): Boolean = writingItems({ it }, before = { reminders.countFromNow(comingBackWith(undo)) }) {
+    suspend fun undo(undo: Undo): Boolean = writingItems({ it }, comingBack = { comingBackWith(undo) }) {
         undo.steps.count { step ->
             when (step) {
                 is UndoStep.Deleted -> step.comesBack && isAsTheActionLeftIt(step) && restore(step)
@@ -515,21 +515,9 @@ class CalendarRepository(
     /** Runs [write] in one write transaction, to its end also when the caller is cancelled. */
     private suspend fun <T> writing(write: suspend () -> T): T = withContext(NonCancellable) { database.withWriteTransaction<T> { write() } }
 
-    /**
-     * As [writing], for a write of events or of single dates: the reminders
-     * follow it once it is done, if it [wrote], and also if it failed.
-     * [before] runs before the transaction.
-     */
-    private suspend fun <T> writingItems(wrote: (T) -> Boolean, before: suspend () -> Unit = {}, write: suspend () -> T): T = withContext(NonCancellable) {
-        val number = reminders.begins()
-        var follows = true
-        try {
-            before()
-            writing(write).also { follows = wrote(it) }
-        } finally {
-            reminders.ends(number, follows)
-        }
-    }
+    /** As [writing], for a write of events or of single dates: the reminders follow it once it is done ([ReminderFollower.following]). */
+    private suspend fun <T> writingItems(wrote: (T) -> Boolean, comingBack: suspend () -> List<Item> = { emptyList() }, write: suspend () -> T): T =
+        withContext(NonCancellable) { reminders.following(wrote, comingBack) { writing(write) } }
 
     private suspend fun listNow(): CalendarList =
         CalendarList(calendars.live().map { it.toCalendar() }, CalendarRules.settingsInUse(settings.live()).groups())

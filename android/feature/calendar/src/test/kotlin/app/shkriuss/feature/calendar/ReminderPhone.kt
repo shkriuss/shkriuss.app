@@ -36,6 +36,12 @@ internal class ReminderPhone {
     val clock: TestClock = clockAt()
     var zone: ZoneId = TBILISI
     var hidesText: Boolean = false
+
+    /** Runs once, right before the next notification shows. */
+    var beforeTheNextOneShows: (() -> Unit)? = null
+
+    /** Runs once, right after the reminders looked at the clock the next time. */
+    var afterTheNextLookAtTheClock: (() -> Unit)? = null
     val database: CalendarDatabase = memoryDatabase()
     private val ids = TestIdSource()
 
@@ -59,7 +65,7 @@ internal class ReminderPhone {
 
     /** Calendar starts. With [memory] from [onDisk] in a new process. With [open] that names no screen, no reminder can show. */
     fun start(memory: ReminderMemory = ReminderMemory.of(app), open: Intent = Intent().setComponent(ComponentName(app, "app.shkriuss.calendar.CalendarActivity"))) {
-        reminders = EventReminders(app, ReminderReads(database), memory, { CalendarClock(clock.nowMillis(), zone) }, open) { app.notify }
+        reminders = EventReminders(app, ReminderReads(database), memory, ::look, open) { app.notify }
         repository = CalendarRepository(database, clock, ids, checkpoint = { true }, reminders = reminders)
         app.notify = Notify(
             context = app,
@@ -67,13 +73,20 @@ internal class ReminderPhone {
             source = reminders,
             handler = reminders,
             clock = clock,
-            hidesText = { hidesText },
+            hidesText = {
+                beforeTheNextOneShows?.also { beforeTheNextOneShows = null }?.invoke()
+                hidesText
+            },
             worker = { work -> queue?.addLast(work) ?: work.run() },
             buttons = reminders,
             review = reminders,
             later = { _, step -> step() },
         )
         app.notify.start()
+    }
+
+    private fun look(): CalendarClock = CalendarClock(clock.nowMillis(), zone).also {
+        afterTheNextLookAtTheClock?.also { afterTheNextLookAtTheClock = null }?.invoke()
     }
 
     /** What the thread of `core/notify` would do during [block] comes after it. */

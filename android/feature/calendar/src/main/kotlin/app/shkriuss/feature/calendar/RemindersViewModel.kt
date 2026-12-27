@@ -74,10 +74,10 @@ class RemindersViewModel(
     /** **Continue** or **Not now** in the dialog. After **Continue** the screen starts Android's own question. */
     fun closeQuestion() = question.close()
 
-    /** Android's question was answered, yes or no. Calendar never asks again. */
+    /** The user answered Android. Whatever they said, [ask] opens no dialog from now on. */
     fun answered() = question.answered()
 
-    /** The page of Android's settings that **Open settings** opens. */
+    /** What **Open settings** on the line starts, for the reason that [RemindersScreen.silent] says. */
     fun settingsIntent(): Intent = question.settingsIntent()
 
     /** Calendar was started by a tap on the notification of the item [id]. Nothing is read before the app lock is open ([unlocked]). */
