@@ -90,6 +90,9 @@ class KeySetupTest {
         }
         app.hardware.keystoreFails = true
         assertNull("nobody can tell while the Keystore fails", answers())
+        app.hardware.keystoreFails = false
+        app.hardware.delete(HardwareKeyRef(HardwareKeyKind.BACKGROUND, 1))
+        assertEquals("the hardware key of record is gone", false, answers())
     }
 
     @Test

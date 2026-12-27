@@ -357,6 +357,34 @@ class HardwareKeyRulesTest {
     }
 
     @Test
+    fun rule8NothingIsDeletedIfTheListOfTheFilesStopsHalfWayAndTheOthersCannotBeRead() {
+        val app = appWithKeys()
+        app.hardware.put(background(5), ByteArray(32))
+        val before = app.hardware.existing()
+        val names = app.folder.list()!!.toList()
+        assertEquals(setOf("file-key", "backup", "record"), names.toSet())
+
+        // One start that finds only [shown] in the folder, and can read only [readable].
+        fun start(shown: List<String>, readable: List<String>) {
+            // java.io.File gives the names it got before the reading of the folder stopped, and no error.
+            val folder = object : File(app.folder.path) {
+                override fun listFiles(): Array<File> = super.listFiles()!!.filter { it.name in shown }.toTypedArray()
+            }
+            val files = KeysetFiles(folder, readFile = { if (it.name in readable) it.readBytes() else throw IOException("The read failed") })
+            KeyVault(app.appName, files, app.hardware).start()
+        }
+        (0..names.size).map(names::take).forEach { shown ->
+            (0 until names.size).map(names::take).forEach { readable ->
+                start(shown, readable)
+                assertEquals("shown: $shown, readable: $readable", before, app.hardware.existing())
+            }
+        }
+
+        start(shown = emptyList(), readable = names)
+        assertEquals("every file was read, so only the key that none names goes", before - "shk.background.5", app.hardware.existing())
+    }
+
+    @Test
     fun rule8AFailedOrShortListDeletesNothingItDoesNotShow() {
         val app = appWithKeys()
         app.hardware.put(background(5), ByteArray(32))

@@ -273,6 +273,8 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
             store.replace(name, blob)
         } catch (failed: IOException) {
             if (!isStoredOnASecondTry(name, blob)) {
+                // The new file is there all the same: the damaged one is gone.
+                if (blob.contentEquals(store.read(name))) damagedBehindPrompt -= name
                 if (name != KeysetName.FILE_KEY || fileKey?.equalsKeyset(keyset) != true) dropAfterChangeOf(name)
                 throw failed
             }
@@ -395,19 +397,20 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      *
      * 1. Removes what a stopped file replacement left behind.
      * 2. Deletes hardware keys of its own that no keyset file names, but
-     *    only if it could list the keyset files and read the first bytes
-     *    of every one the list shows. It deletes only keys the Keystore's
-     *    list shows, so a list that failed deletes nothing.
+     *    only if it could list the keyset files, and read the first bytes
+     *    of each one or knows for certain that it is not there. It deletes
+     *    only keys the Keystore's list shows, so a list that failed
+     *    deletes nothing.
      */
     fun start() = locked {
-        val listed = store.tidy()
-        var everyFileRead = listed != null
+        var everyFileRead = store.tidy() != null
         val named = mutableSetOf<HardwareKeyRef>()
         KeysetName.entries.forEach { name ->
             try {
                 val key = namedKey(name)
-                // A file the list shows and the read did not find could not be read: it may name any key.
-                if (key == null && listed != null && name in listed) everyFileRead = false
+                // A file that the read did not find may be there and name any key. The list cannot tell: when the
+                // folder cannot be read to its end, java.io.File gives the names it got so far, or none, and no error.
+                if (key == null && !store.isMissing(name)) everyFileRead = false
                 key?.let { named += it }
             } catch (_: BlobException) {
                 everyFileRead = false

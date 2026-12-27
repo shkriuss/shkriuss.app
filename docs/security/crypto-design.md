@@ -464,6 +464,10 @@ destroying it.
    file in `shk-keys/` that the code does not know counts as "could not
    read every header". So does a keyset file that Android cannot look at
    at that moment.
+   - Each keyset file must be read, or Android must say for certain that
+     it is not there. The list of the folder does not count as proof:
+     when Android cannot read the folder to its end, the list is short or
+     empty, and nothing says so.
    - A `.tmp` file that a stopped or failed write left behind does not
      count, also when it cannot be deleted now
      ([Where keys are stored](#where-keys-are-stored)). A hardware key
@@ -2449,7 +2453,8 @@ constructor, and the tests pass a software one with the same byte layout.
     all its keys are stored, or that it cannot tell. A left-over `.tmp`
     file that cannot be deleted
     does not stop the start. A keyset file that Android cannot look at
-    for a moment is not deleted at start, and neither is a hardware key.
+    for a moment is not deleted at start, and neither is a hardware key,
+    also when the list of the folder is short or empty.
     In `KeysetFilesTest`, `HardwareKeyRulesTest`, `FileKeyMoveTest`,
     `KeySetupTest` and `AppLockTest`.
 

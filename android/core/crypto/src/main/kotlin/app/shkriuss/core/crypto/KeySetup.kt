@@ -353,9 +353,12 @@ class KeySetup internal constructor(private val vault: KeyVault) {
 
     /**
      * True if this app keeps the recovery key on the phone, so it can show
-     * it again. Such an app is a keeper.
+     * it again. Such an app is a keeper. A kept copy that a prompt of this
+     * run found damaged does not count.
      */
-    fun keepsRecoveryKey(): Boolean = vault.locked { vault.look(KeysetName.RECOVERY) is Stored.NeedsPrompt }
+    fun keepsRecoveryKey(): Boolean = vault.locked {
+        vault.look(KeysetName.RECOVERY) is Stored.NeedsPrompt && !vault.isDamagedBehindPrompt(KeysetName.RECOVERY)
+    }
 
     /**
      * True only if it is certain that this app keeps no recovery key it can

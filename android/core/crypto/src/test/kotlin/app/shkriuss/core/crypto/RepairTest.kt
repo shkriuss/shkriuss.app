@@ -235,6 +235,8 @@ class RepairTest {
         assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { crypto.setup.beginShowRecoveryKey().finish() })
         assertTrue("the prompt found it", crypto.status().needsRepair)
         assertFalse("a copy that cannot be read is not kept", crypto.status().keepsRecoveryKey)
+        assertFalse(crypto.setup.keepsRecoveryKey())
+        assertTrue(crypto.setup.keepsNoRecoveryKey())
 
         // The words are entered again. The keyset that is kept is replaced.
         assertEquals(KeySetupResult.STORED, crypto.setup.storeDerivedKeys(recoveryKey))
@@ -246,6 +248,28 @@ class RepairTest {
         assertTrue(app.open().setup.beginShowRecoveryKey().finish().sameKeyAs(recoveryKey))
         assertFalse(app.open().status().needsRepair)
         assertTrue("the new copy is kept", crypto.status().keepsRecoveryKey)
+    }
+
+    @Test
+    fun aNewKeptCopyInPlaceOfADamagedOneCountsAlsoWhenStorageFailsAtTheLastStep() {
+        val app = appWithKeys(keep = true).app
+        damage(File(app.folder, "recovery"))
+        val crypto = app.open()
+        assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { crypto.setup.beginShowRecoveryKey().finish() })
+        val keep = crypto.setup.beginKeepRecoveryKey(recoveryKey)!!
+
+        app.fillPhoneFor(KeysetName.RECOVERY)
+        assertEquals("the new copy is not there", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { keep.finish() })
+        assertFalse("the damaged one still is", crypto.setup.keepsRecoveryKey())
+
+        val again = crypto.setup.beginKeepRecoveryKey(recoveryKey)!!
+        app.flushFails = true
+        assertEquals("nobody knows whether it stays", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { again.finish() })
+        app.flushFails = false
+        assertTrue("the new copy is in place", crypto.setup.keepsRecoveryKey())
+        assertFalse(crypto.setup.keepsNoRecoveryKey())
+        assertFalse(crypto.status().needsRepair)
+        assertTrue(crypto.setup.beginShowRecoveryKey().finish().sameKeyAs(recoveryKey))
     }
 
     @Test

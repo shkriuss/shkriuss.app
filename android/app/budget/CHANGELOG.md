@@ -13,10 +13,10 @@ month against the limits you plan. Its specification is
 - If Android cannot delete what a stopped change of a key file left
   behind, Budget now opens all the same, and tries again at each start.
   Before, Budget closed at each start.
-- If Android could not look at a key file for a moment while Budget
-  started, Budget could delete that file. After that, the app lock could
-  be off, or Budget asked for your 24 recovery words again. Now Budget
-  leaves the file as it is.
+- If Android could not read the key files for a moment while Budget
+  started, Budget could delete one of them, or the keys of the phone
+  that open them. After that, the app lock could be off, or Budget asked
+  for your 24 recovery words again. Now Budget leaves them as they are.
 
 ## 1.1.0 (2026-12-27)
 
