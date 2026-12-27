@@ -241,12 +241,16 @@ class UndoSnackbarsTest {
         delete("bread")
         app.refusesUndo = true
         val release = holdTheTurn()
+        val write = CompletableDeferred<Unit>()
+        app.beforeWipe = { write.await() }
 
         snackbars.undo()
         snackbars.endUndo()
         release.complete(Unit)
 
         assertEquals("No snackbar with Undo shows after the leave", Message.CouldNotChange, snackbars.current.value)
+        assertEquals("Its wipe has not run", setOf("bread"), snackbars.openUndoIds)
+        write.complete(Unit)
         assertEquals(State.WIPED, app.stateOf("bread"))
         assertEquals(emptySet<String>(), snackbars.openUndoIds)
     }
@@ -325,6 +329,20 @@ class UndoSnackbarsTest {
         release.complete(Unit)
 
         assertEquals(State.KEPT, app.stateOf("bread"))
+    }
+
+    @Test
+    fun aSweepThatWaitsForItsTurnBehindADeleteLeavesTheRecordOfThatDelete() {
+        val release = CompletableDeferred<Unit>()
+        scope.launch { snackbars.offer(snackbars.leaveCount(), "milk") { release.await().let { app.delete("milk") } } }
+        // The sweep asks for its turn before the milk is deleted, and runs after the snackbar of the milk shows.
+        scope.launch { snackbars.sweep(app::sweep) }
+        release.complete(Unit)
+
+        assertEquals("The sweep ran", listOf("sweep"), app.did)
+        assertEquals(State.DELETED, app.stateOf("milk"))
+        snackbars.undo()
+        assertEquals(State.KEPT, app.stateOf("milk"))
     }
 
     @Test
