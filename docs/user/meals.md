@@ -448,8 +448,10 @@ photos whose keys Meals was still moving to it can stay closed
    words on your paper are the same. If the paper is lost, write them
    down again. The next steps need them.
 3. Make a backup. Go on with step 4 only if all of this is so: Meals
-   says "Backup written", it names no photo that is not in the backup,
-   and Settings has no section **Damaged file**. If not, go to step 5.
+   says "The backup is written and checked.", it names no photo that is
+   not in the backup, and Settings has no section **Damaged file**. If
+   Meals says "Backup written, not checked", save the backup in another
+   place and try again. If any of this still is not so, go to step 5.
 4. Clear Meals' storage ([Your data](#your-data)), and restore that
    backup as on a new phone
    ([Back up and restore](#back-up-and-restore)). Then turn on sync and
