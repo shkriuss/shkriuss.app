@@ -7,9 +7,10 @@ year. Its specification is
 
 ## Unreleased
 
-- If the phone could not read a folder for a moment, **Try again** could
-  open your reminders, and the next start put them aside all the same, if you
-  had tapped **Start empty** before. Now Reminders asks again.
+- If you had tapped **Start empty** and the phone could not read a folder
+  for a moment, Reminders could open your reminders all the same, and put
+  them aside at a later start, with what you added since. Now Reminders
+  asks again first.
 
 ## 1.1.0 (2026-12-26)
 

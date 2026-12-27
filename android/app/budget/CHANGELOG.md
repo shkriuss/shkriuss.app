@@ -7,9 +7,10 @@ month against the limits you plan. Its specification is
 
 ## Unreleased
 
-- If the phone could not read a folder for a moment, **Try again** could
-  open your budget, and the next start put it aside all the same, if you
-  had tapped **Start empty** before. Now Budget asks again.
+- If you had tapped **Start empty** and the phone could not read a folder
+  for a moment, Budget could open your budget all the same, and put it
+  aside at a later start, with what you added since. Now Budget asks again
+  first.
 
 ## 1.1.0 (2026-12-27)
 

@@ -41,6 +41,9 @@ what leaves the phone and how.
    `shk-had-<database name>` in the app's no-backup folder notes that it
    had. That file says nothing else, is in no backup and never leaves
    the phone. It goes with **Start empty** and with the app's storage.
+   The empty file `shk-opened-<database name>` beside it notes that the
+   app opened the database while it could not read `shk-damaged/`. It
+   goes at the next start that can read that folder.
    **Start empty** moves what there is into `shk-damaged/` in the
    app's no-backup folder: the database, its write-ahead file, and in
    Notes and Meals the folder of the encrypted files.

@@ -7,9 +7,10 @@ get reminders during the hours you choose. Its specification is
 
 ## Unreleased
 
-- If the phone could not read a folder for a moment, **Try again** could
-  open your drinks, and the next start put them aside all the same, if you
-  had tapped **Start empty** before. Now Water asks again.
+- If you had tapped **Start empty** and the phone could not read a folder
+  for a moment, Water could open your drinks all the same, and put them
+  aside at a later start, with what you added since. Now Water asks again
+  first.
 
 ## 1.1.0 (2026-12-26)
 

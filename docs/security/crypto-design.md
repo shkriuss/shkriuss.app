@@ -676,9 +676,11 @@ keyset at once. So
 
 1. The app says to `core/crypto` whether a damaged database may be put
    aside (`finishFileKeyMove(keepOld)`). "No" needs a certain answer:
-   Android says that the folder is not there, or removes it, which it does
-   only if nothing is in it. A list of the folder is not enough. A read
-   that fails can end it early, with no error. In every other case the
+   Android says that the folder is not there, or two answers agree that
+   nothing is in it. A list of it ends without a failure and is empty, and
+   then Android removes the folder. Neither is enough alone. On some
+   storage a list can end early with no error, and ext4 on Linux 5.4 and
+   older removes a folder that it cannot read. In every other case the
    keys are kept, also while the folder holds only the mark of a damaged
    database.
 2. Then the keys of `file-key-old` go into `file-key-kept`, and only
