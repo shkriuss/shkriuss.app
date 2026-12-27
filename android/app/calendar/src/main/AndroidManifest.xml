@@ -9,9 +9,11 @@
     calling app first (ADR 0041). The APK rules check fails an app that has
     the screens without both permissions.
 
-    Its allow list in the APK rules check also has the three of core/notify,
-    which come with the reminders (docs/apps/calendar/spec.md,
-    "Permissions"). It has no network, no contacts, no place and no storage
+    It has the three of core/notify, for the reminders of events: to show
+    notifications, to remind at the exact minute, and to set the alarms
+    again after a restart (docs/apps/calendar/spec.md, "Permissions").
+    core/notify adds them and its three receivers, which no other app can
+    reach. Calendar has no network, no contacts, no place and no storage
     permission, and never one for Android's own calendar.
 
     Calendar stores its data in its own database and backs it up only into

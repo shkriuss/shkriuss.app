@@ -19,8 +19,8 @@ Decisions:
 
 Code:
 
-- `android/feature/calendar`: the data and logic, with the holidays. The
-  screens, the reminders, backup and restore and sync come next.
+- `android/feature/calendar`: the data and logic, with the holidays and
+  the reminders. The screens, backup and restore and sync come next.
 - `android/app/calendar`: the app. Until the screens come, it shows one
   line.
 - What changed:

@@ -9,7 +9,7 @@ import java.time.temporal.TemporalAdjusters
 import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -74,7 +74,7 @@ class MonthViewModel(
     repository: CalendarRepository,
     private val chosenDay: ChosenDay,
     now: CalendarNow,
-    work: CoroutineContext = EmptyCoroutineContext,
+    work: CoroutineContext = Dispatchers.Default,
     private val locale: () -> Locale = Locale::getDefault,
 ) : ViewModel() {
     /** What the screen shows. */
@@ -159,7 +159,7 @@ data class UpcomingScreen(
 class UpcomingViewModel(
     repository: CalendarRepository,
     now: CalendarNow,
-    work: CoroutineContext = EmptyCoroutineContext,
+    work: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
     /** What the screen shows. */
     val state: StateFlow<UpcomingScreen> = now.reading.map { it.today }.distinctUntilChanged().flatMapLatest { today ->

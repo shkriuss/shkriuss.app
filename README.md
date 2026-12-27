@@ -10,7 +10,7 @@ Every app has an ID of the form `app.shkriuss.<name>`.
   their time.
 - Tasks 1.1.0 keeps the things you have to do in lists, with a due date,
   a repeat and a reminder if you want them.
-- Notes 1.1.0 keeps notes with simple formatting and the files you
+- Notes 1.1.1 keeps notes with simple formatting and the files you
   attach, encrypts every file, and finds them again with search.
 - Sync 1.1.0 keeps the apps the same on your phones and tablets,
   through a server in your own Cloudflare account. It is the only app

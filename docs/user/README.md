@@ -23,7 +23,7 @@ One guide per app:
 - [Notes](notes.md): write notes with simple formatting, attach files,
   encrypted on your phone, and find them again with search. The list,
   search, a note, its formatting and files, Settings, backup and
-  restore, sync, the two permissions, and the known problems of 1.1.0.
+  restore, sync, the two permissions, and the known problems of 1.1.1.
   On the hub website at `/notes/`.
 - [Sync](sync.md): keep the apps the same on your phones, through a
   server of your own. Joining a server, Apps, Devices and Settings,

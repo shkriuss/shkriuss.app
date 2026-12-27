@@ -124,6 +124,22 @@ class EventSheetViewModelTest {
     }
 
     @Test
+    fun aLeaveBetweenThePressOnDeleteAndItsWriteEndsItsUndo() {
+        val id = parts.add(newEvent("Dentist", once(allDay(NOV_16))))
+        open("2026-11-16")
+        // Another write has its turn, so the delete waits. Meanwhile another app comes to the front.
+        runBlocking {
+            parts.snackbars.inTurn {
+                sheet.delete()
+                parts.snackbars.endUndo()
+                assertEquals("Not deleted yet", "Dentist", parts.event(id)?.title)
+            }
+        }
+        eventually { runBlocking { parts.database.events().find(id) }?.title == "" }
+        assertNull("No snackbar comes after the leave", parts.snackbars.current.value)
+    }
+
+    @Test
     fun deleteOfAllDatesDeletesTheEvent() {
         val id = parts.addStandup()
         open("2026-11-19")

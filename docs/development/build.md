@@ -85,8 +85,9 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   `ui`. See [apps/meals/spec.md](../apps/meals/spec.md).
 - `android/feature/calendar/`: the data and logic of Calendar: its
   database, with the committed schemas in `schemas/`, its rules, with
-  the repeats, the time zones and the Georgian holidays, and its
-  ViewModels. See [apps/calendar/spec.md](../apps/calendar/spec.md).
+  the repeats, the time zones and the Georgian holidays, its reminders,
+  and its ViewModels. See
+  [apps/calendar/spec.md](../apps/calendar/spec.md).
 - `android/app/catalog/`: the Catalog app, `app.shkriuss.catalog`, the
   design gallery.
 - `android/app/water/`: the Water app, `app.shkriuss.water`.
@@ -1795,7 +1796,7 @@ second build must write the same mapping file, or the release stops. See
     Settings is captured to its end. A screenshot with photos waits
     until the database and the services are idle, so each photo is
     decoded. The date picker shows June 2100, as in Budget.
-- `feature/calendar` has 17 test classes with 237 tests: the schema,
+- `feature/calendar` has 23 test classes with 351 tests: the schema,
   `secure_delete` on the connection that writes, and that no byte of a
   wiped event stays in any file of the database (`CalendarDatabaseTest`);
   the limits of every column, the rules that join two, and the wiped
@@ -1814,23 +1815,45 @@ second build must write the same mapping file, or the release stops. See
   (`CalendarServicesTest`); the time zones and their search
   (`TimeZonesTest`); the fields of the form (`EventFieldsTest`); the
   ViewModels (`EventFormViewModelTest`, `EventSheetViewModelTest`,
-  `MonthAndUpcomingTest`, `SettingsAndDialogTest`); and each of them
-  while the database cannot be read for a moment (`FailedReadsTest`). The
-  tests use a database in memory, but for `CalendarDatabaseTest`. Each
+  `MonthAndUpcomingTest`, `SettingsAndDialogTest`,
+  `RemindersViewModelTest`); and each of them while the database cannot be
+  read for a moment (`FailedReadsTest`). The reminders:
+  - `RemindingItemTest`: when an event or a changed date reminds, also
+    3,000 random ones in seven time zones, against a count day by day.
+  - `ReminderMemoryTest`: what this phone remembers, a value outside its
+    limits, and a disk that refuses the file.
+  - `ReminderReadsTest`: which events and changed dates have a reminder.
+  - `ReminderWordsTest`: the words of a notification, before, during and
+    after an event, and in another language.
+  - `EventRemindersTest`: the reminders on the real `core/notify`, on
+    Robolectric's Android: the examples and the table of changes of the
+    specification; a phone that was off, a new time zone and a clock set
+    back; **Snooze 10 min**; each save, delete and **Undo**; a stop
+    between two writes; a database that cannot be read and a disk that
+    refuses a write; an alarm in the middle of a save; and a tap.
+  The tests use a database in memory, but for `CalendarDatabaseTest`. Each
   waits for the state it expects. A trigger that aborts every write to a
   table stands for a disk that refuses a write.
-- `app/calendar` has four test classes:
+- `app/calendar` has six test classes:
   - `EveryScreenIsBehindTheAppLockTest`: the one screen shows only the
     lock screen while the app is locked.
   - `CalendarActivityTest`: the Undo of the snackbar ends when Calendar
     leaves the screen, and the deleted event is wiped, but a turn of the
     phone keeps it; today is right at once when Calendar comes back.
+  - `RemindersOfCalendarTest`: a reminder with the app lock off, where it
+    shows the event, and with it on, open and locked, where nothing of the
+    event shows and there is no button.
+  - `CalendarAppTest`: the real app class, with its own threads and
+    database, connects its reminders with `core/notify`: the alarm, the
+    notification, its button, what a start removes, and the text that goes
+    when the app lock is on or nobody can tell.
   - `CalendarManifestTest` names everything Calendar's merged manifest
-    lets another app reach: two permissions and none that it defines, no
-    receiver, Calendar's screen, with the launcher's intent filter and no
-    other, and the eight of `core/security`, and as the only exported
-    parts Calendar's screen, the two parts of the handover and the
-    courier provider, with the queries for the Sync app's courier.
+    lets another app reach: five permissions and none that it defines, the
+    three receivers of `core/notify`, not exported, Calendar's screen,
+    with the launcher's intent filter and no other, and the eight of
+    `core/security`, and as the only exported parts Calendar's screen, the
+    two parts of the handover and the courier provider, with the queries
+    for the Sync app's courier.
   - `CalendarPlaceholderScreenshotTest`: the screenshots of the one line
     that Calendar shows until its screens come.
 
@@ -1861,8 +1884,8 @@ Test helpers that the tests of other modules may use
    tests, and `core/testing` compiles
    against them ([Shared test helpers](#shared-test-helpers)).
    `feature/water`, `app/water`, `feature/reminders`, `app/reminders`,
-   `feature/tasks` and `app/tasks` use those of `core/notify` in their
-   tests.
+   `feature/tasks`, `app/tasks`, `feature/calendar` and `app/calendar`
+   use those of `core/notify` in their tests.
 2. Code there sees the `internal` declarations of its module. The
    module's own unit tests and emulator tests see what is in the
    fixtures, also what is `internal` there.

@@ -548,7 +548,8 @@ Android backup and device-to-device transfer are turned off.
 
 ### Calendar (`app.shkriuss.calendar`)
 
-Two permissions, from `core/security`, for the recovery key screens and
+Five permissions: three from `core/notify`, for the reminders of its
+events, and two from `core/security`, for the recovery key screens and
 the app lock. No network, no contacts, no place and no storage
 permission, and never `READ_CALENDAR` or `WRITE_CALENDAR`: Android's own
 calendar is open to every app that has those two. So other apps do not
@@ -557,19 +558,22 @@ see your events, and Calendar does not see theirs
 
 | Permission | From | Why |
 |---|---|---|
+| `android.permission.POST_NOTIFICATIONS` | `core/notify` | To show an event's reminder. The user allows it or not: Calendar is to explain first, after a save that leaves an event with a reminder, then Android asks ([spec.md](../apps/calendar/spec.md#as-in-the-other-apps)). |
+| `android.permission.USE_EXACT_ALARM` | `core/notify` | To show a reminder at its exact minute ([ADR 0010](../adr/0010-exact-alarms-and-reminder-storage.md)). Granted at install. |
+| `android.permission.RECEIVE_BOOT_COMPLETED` | `core/notify` | To set the alarms again after a restart. Granted at install. |
 | `android.permission.USE_BIOMETRIC` | `core/security` | To show Android's system prompt: for the recovery key that the phone keeps, and for the app lock ([ADR 0031](../adr/0031-use-biometric-for-the-system-prompt.md)). Granted at install. |
 | `android.permission.HIDE_OVERLAY_WINDOWS` | `core/security` | To hide other apps' windows while a screen of the recovery key or the lock screen shows ([ADR 0033](../adr/0033-hide-overlay-windows-for-the-security-screens.md)). Granted at install. |
 
-- Calendar's allow list in the APK rules check holds five: these two, and
-  the three of `core/notify`, `POST_NOTIFICATIONS`, `USE_EXACT_ALARM` and
-  `RECEIVE_BOOT_COMPLETED`, which come with the reminders. The owner
-  asked for all five. Until Calendar has reminders it does not request
-  the three, and `CalendarManifestTest` fails if it does. A build of
-  Calendar with any other permission fails.
+- They are Calendar's allow list in the APK rules check, the same as
+  Water's, which its [specification](../apps/calendar/spec.md#permissions)
+  names. The owner asked for all five. A build of Calendar with any other
+  permission fails.
 - What they allow and do not allow is under
+  [Apps that use core/notify](#apps-that-use-corenotify) and
   [Apps that use core/security](#apps-that-use-coresecurity).
-- Calendar asks the user for neither of the two. Android grants both at
-  install.
+- Calendar asks the user for one only: `POST_NOTIFICATIONS`. No screen
+  asks for it yet, so until the screens come Calendar can show no
+  notification. Android grants the other four at install.
 
 Calendar's manifest removes one permission that a library asks for:
 
@@ -579,6 +583,13 @@ Calendar's manifest removes one permission that a library asks for:
 
 Other components that libraries add, none of them a permission:
 
+- The three receivers of `core/notify`, none exported
+  ([Receivers](#receivers)): `AlarmReceiver` for the one alarm of each
+  event, and of each changed single date, with a reminder,
+  `SystemEventReceiver` for a restart, an update and a new time or time
+  zone, and `ButtonReceiver` for **Snooze 10 min** on a reminder.
+  `CalendarManifestTest` checks that these three are Calendar's
+  receivers.
 - The eight screens of `core/security` ([Screens](#screens)). No screen
   of Calendar opens them yet. The handover screen is exported with no
   permission, as in Water. A screen of the module needs both permissions,
@@ -599,8 +610,7 @@ Other components that libraries add, none of them a permission:
 - `androidx.startup.InitializationProvider`: not exported. The emoji
   font loader is removed from it, as in Water.
 - `androidx.profileinstaller.ProfileInstallReceiver`: removed in
-  Calendar's manifest, as in Water. `CalendarManifestTest` checks that
-  Calendar has no receiver.
+  Calendar's manifest, as in Water.
 - The app lock's screen-off receiver, registered while the app runs,
   not exported ([A receiver registered at runtime](#a-receiver-registered-at-runtime)).
   Calendar starts its `AppLockWatcher`.
@@ -612,6 +622,10 @@ Other components that libraries add, none of them a permission:
   exported parts of Calendar's merged manifest, and unless the three
   parts of the suite have no permission. `CalendarActivity` has no intent
   filter but the launcher's.
+- A tap on a reminder starts `CalendarActivity` with the random ID of its
+  event or single date as the intent's identifier. Until the screens come,
+  Calendar opens as from its icon, behind the app lock, and reads nothing
+  from the intent.
 
 Calendar stores its data in its own database. Its backup is to be the
 backup file of the suite only
@@ -710,8 +724,8 @@ checks the provider's attributes and the queries.
 `core/notify` sets the alarms and shows the notifications of an app with
 reminders ([notifications.md](../architecture/notifications.md)). Its
 manifest declares three permissions and three receivers. Every app that
-uses the module gets them when the app is built. Water, Reminders and
-Tasks use it. Calendar will use it too
+uses the module gets them when the app is built. Water, Reminders, Tasks
+and Calendar use it
 ([ADR 0010](../adr/0010-exact-alarms-and-reminder-storage.md)).
 
 An app does not get them unnoticed. The APK rules check fails the app

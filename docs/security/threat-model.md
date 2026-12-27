@@ -16,8 +16,8 @@ does not. It ends with the OWASP MASVS controls and every open question.
   ([modules.md](../architecture/modules.md)).
   Water is the first data app, Reminders the second, Tasks the third,
   Notes the fourth, Budget the fifth, Meals the sixth and Calendar the
-  seventh. Calendar is not released yet: it has its data and logic, not
-  yet its screens, its reminders, its backup or sync.
+  seventh. Calendar is not released yet: it has its data and logic, with
+  its reminders, not yet its screens, its backup or sync.
   The sync server is built, in `backend/`, and so is what each
   data app does for sync, in `core/sync-client`, with the courier
   provider of each data app. The Sync app is built, with its screens,
@@ -294,6 +294,9 @@ What stops it:
      list with its form, behind its app lock, or Today. The other app
      cannot see the screen
      ([permissions.md](permissions.md#tasks-appshkriusstasks)).
+   - A tap on a reminder of Calendar carries the random ID of its event
+     in the same way. Calendar's launcher screen does not read it yet
+     ([permissions.md](permissions.md#calendar-appshkriusscalendar)).
    - One exception, in Catalog only: the receiver of
      `androidx.profileinstaller` is exported to callers with
      `android.permission.DUMP`, which only the system and the developer
@@ -427,15 +430,17 @@ What does not:
 
    A reminder of Reminders or of Tasks shows its title, which is the
    user's own text. With the app lock on, a reminder shows its hidden
-   form, without Water's amounts or the title and without buttons,
+   form, without Water's amounts, the title or the time and place of an
+   event, and without buttons,
    unless "Show the text in notifications" is on. Marking a reminder
    "local only" would not change what an app with notification access
    gets. It only asks apps that pass notifications to a watch not to
-   pass that one. Water, Reminders and Tasks do not mark their reminders
-   so. Whether they should, or offer a setting, is Open
+   pass that one. Water, Reminders, Tasks and Calendar do not mark their
+   reminders so. Whether they should, or offer a setting, is Open
    ([Water's spec](../apps/water/spec.md#open), item 9;
    [Reminders' spec](../apps/reminders/spec.md#open), item 1;
-   [Tasks' spec](../apps/tasks/spec.md#open), item 3).
+   [Tasks' spec](../apps/tasks/spec.md#open), item 3;
+   [Calendar's spec](../apps/calendar/spec.md#open), item 7).
 3. An app that the user lets record the screen captures every screen
    except the word screens, unless the user turns on "Hide in recent apps
    and block screenshots"
