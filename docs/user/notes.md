@@ -347,6 +347,16 @@ cannot allow a phone to join a server: update Notes first. It works as
   to get back the files that are damaged ([Files](#files)). After that,
   remove those that still say "This file is damaged" or "This file can
   no longer be opened".
+- Set up the recovery key early if you attach files you need. Without
+  it, only the key on this phone opens them, and you can make no backup.
+  If a fault of the phone's storage takes that key away, they never open
+  again.
+- Update Notes if you have 1.1.0 or 1.0.0. In very rare cases, these
+  versions could delete the keys of your files themselves, when the
+  phone's storage failed for a moment while Notes started. With a
+  recovery key from before that, your 24 words open the files again
+  ([Known problems](#known-problems), point 22). Without one, they stay
+  closed.
 - **App lock** makes Notes ask for your fingerprint, or your phone's
   PIN, pattern or password, before it shows anything
   ([The app lock](app-lock.md)). It needs the recovery key. Notes shows
@@ -401,9 +411,9 @@ this phone." **Start empty** then leaves nothing to delete in Settings.
 
 Notes knows that it had the file from a small mark in its own storage.
 If a fault takes that mark away too, Notes cannot tell this from its
-first start, and starts empty. Notes 1.0.0 makes no such mark. Notes
-1.1.0 makes it at its first start, so it does not notice a file that was
-lost before that.
+first start, and starts empty. Notes 1.0.0 makes no such mark. A newer
+version makes it at its first start, so it does not notice a file that
+was lost before that.
 
 ## TalkBack
 
@@ -485,7 +495,7 @@ backup, and that no photo in Meals says "Not on this phone".
 
 ## Known problems
 
-Version 1.1.0 has these known problems and limits.
+Version 1.1.1 has these known problems and limits.
 
 Not known yet:
 
@@ -569,8 +579,18 @@ Other:
     character after the half can change when Notes saves the text. If
     more emoji follow the half directly, they all change, and so does the
     character after them.
+22. If a fault of the phone's storage took away the key of your files,
+    each file says "Notes cannot open its files now. Open Recovery key in
+    Settings." Your 24 words open them again. If that screen has the
+    button **Enter the words to keep it here**, tap it and type the
+    words. If it has only **Show the recovery key**, it does not take the
+    words. Then make a backup, and go on only once Notes says "Backup
+    written" and names no file that is left out. Check that you have the
+    24 words on paper. Then clear Notes' storage ([Your data](#your-data)),
+    and restore that backup, as on a new phone
+    ([Back up and restore](#back-up-and-restore)).
 
-Not in version 1.1.0:
+Not in version 1.1.1:
 
 - Folders, tags, colours, an order you choose, and a grid.
 - Links, tables, code, quotes, nested lists, more heading levels,
