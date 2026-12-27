@@ -1,5 +1,6 @@
 package app.shkriuss.core.money
 
+import android.icu.util.ULocale
 import java.math.BigInteger
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -180,6 +181,34 @@ class MoneyTest {
         val total = BigInteger.valueOf(MOST).multiply(BigInteger.valueOf(100_000))
         assertTrue(MoneyFormat.spoken(total, "GEL", Locale.US).startsWith("999,999,999,999,000.00 "))
         assertEquals("92,233,720,368,547,758.08 Georgian laris", MoneyFormat.spoken(PAST_64_BITS, "GEL", Locale.US).lowercaseName())
+    }
+
+    /**
+     * In some languages and regions Android has a format of its own for a
+     * currency, such as the euro in English with Germany as region, or the
+     * lira in Turkish. `UnitWidth.FULL_NAME` of ICU throws there.
+     */
+    @Test
+    fun talkBackReadsAnAmountInEveryLanguageAndRegionOfAndroid() {
+        val minor = BigInteger.valueOf(124_050)
+        assertEquals("1.240,50 euros", MoneyFormat.spoken(minor, "EUR", Locale.forLanguageTag("en-DE")).lowercaseName())
+        assertEquals("1.240,50 Georgian laris", MoneyFormat.spoken(minor, "GEL", Locale.forLanguageTag("en-DE")).lowercaseName())
+        assertEquals("1.240,50 Türk lirası", MoneyFormat.spoken(minor, "TRY", Locale.forLanguageTag("tr-TR")))
+        assertEquals("1.240,50 Euro", MoneyFormat.spoken(minor, "EUR", Locale.forLanguageTag("tr-TR")))
+        // Swahili is one of the languages that say the name first.
+        assertEquals("lari za Jiojia 1,240.50", MoneyFormat.spoken(minor, "GEL", Locale.forLanguageTag("sw-KE")))
+
+        val locales = ULocale.getAvailableLocales().map(ULocale::toLocale)
+        assertTrue("${locales.size} locales", locales.size > 500)
+        locales.forEach { locale ->
+            // The number is the same in every currency with these decimal places.
+            val numbers = listOf("JPY", "GEL", "KWD").associate { Currencies.placesOf(it) to MoneyFormat.number(minor, it, locale) }
+            Currencies.codes.forEach { code ->
+                val spoken = MoneyFormat.spoken(minor, code, locale)
+                val number = numbers.getValue(Currencies.placesOf(code))
+                assertTrue("$locale $code: $spoken", number in spoken && spoken.length > number.length && '¤' !in spoken)
+            }
+        }
     }
 
     @Test

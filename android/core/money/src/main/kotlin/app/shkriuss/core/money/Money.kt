@@ -1,8 +1,12 @@
 package app.shkriuss.core.money
 
+import android.icu.number.FormattedNumber
 import android.icu.number.NumberFormatter
 import android.icu.number.Precision
+import android.icu.text.CurrencyPluralInfo
 import android.icu.text.DecimalFormatSymbols
+import android.icu.text.PluralRules
+import android.icu.util.ULocale
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.text.Normalizer
@@ -194,13 +198,7 @@ object AmountText {
  */
 object MoneyFormat {
     /** [minor] units of [currency] as the phone writes the number, without the code: "1,240.50". */
-    fun number(minor: BigInteger, currency: String, locale: Locale): String {
-        val places = Currencies.placesOf(currency)
-        return NumberFormatter.withLocale(locale)
-            .precision(Precision.fixedFraction(places))
-            .format(BigDecimal(minor, places))
-            .toString()
-    }
+    fun number(minor: BigInteger, currency: String, locale: Locale): String = formatted(minor, currency, locale).toString()
 
     /** [minor] units of [currency] with its code: "1,240.50 GEL". */
     fun amount(minor: BigInteger, currency: String, locale: Locale): String = "${number(minor, currency, locale)} $currency"
@@ -209,27 +207,45 @@ object MoneyFormat {
     fun amount(money: Money, locale: Locale): String = amount(BigInteger.valueOf(money.minor), money.currency, locale)
 
     /**
-     * [minor] units of [currency] as TalkBack reads them, with the
-     * currency's full name from Android's plural currency format, in the
-     * language of [locale]: "1,240.50 Georgian laris"
+     * [minor] units of [currency] as TalkBack reads them: the number that
+     * [number] gives, with the currency's full name in the plural that
+     * goes with it, in the language of [locale], "1,240.50 Georgian laris"
      * (docs/apps/budget/spec.md, "TalkBack", point 1). When Android has no
-     * name, the code stands in its place. The decimal places are still
-     * those of the table, and the number comes from the exact value.
+     * name, the code stands in its place.
+     *
+     * Android's plural pattern joins the two here. `NumberFormatter` with
+     * `UnitWidth.FULL_NAME` would join them by itself, but it throws an
+     * `AssertionError` in every language and region with a format of its
+     * own for a currency, such as English in Germany, or Turkish.
      */
     fun spoken(minor: BigInteger, currency: String, locale: Locale): String {
-        val places = Currencies.placesOf(currency)
         val unit = try {
             android.icu.util.Currency.getInstance(currency)
         } catch (_: IllegalArgumentException) {
             return amount(minor, currency, locale)
         }
+        val language = ULocale.forLocale(locale)
+        val number = formatted(minor, currency, locale)
+        val plural = PluralRules.forLocale(language).select(number)
+        val name = unit.getName(language, android.icu.util.Currency.PLURAL_LONG_NAME, plural, null)
+        return CurrencyPluralInfo.getInstance(language).getCurrencyPluralPattern(plural)
+            .replace(PATTERN_NUMBER) { number.toString() }
+            .replace(PATTERN_NAME, name)
+    }
+
+    /** [minor] units of [currency], from the exact value, with exactly the table's decimal places. */
+    private fun formatted(minor: BigInteger, currency: String, locale: Locale): FormattedNumber {
+        val places = Currencies.placesOf(currency)
         return NumberFormatter.withLocale(locale)
-            .unit(unit)
-            .unitWidth(NumberFormatter.UnitWidth.FULL_NAME)
             .precision(Precision.fixedFraction(places))
             .format(BigDecimal(minor, places))
-            .toString()
     }
+
+    /** Where the number stands in a plural pattern of ICU, "#,##0.00 ¤¤¤". */
+    private val PATTERN_NUMBER = Regex("[#0](?:[#0.,]*[#0])?")
+
+    /** Where the currency's full name stands in it. */
+    private const val PATTERN_NAME = "¤¤¤"
 }
 
 /**

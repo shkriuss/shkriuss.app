@@ -5,6 +5,7 @@ import app.shkriuss.core.testing.StartedModels
 import java.text.Collator
 import java.util.Locale
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
@@ -35,8 +36,15 @@ class CurrencyDialogViewModelTest {
     @After
     fun close() = models.end()
 
+    /** What the dialog's work did not catch: in an app it closes the app. */
+    private val escaped = mutableListOf<Throwable>()
+    private val work = Dispatchers.Unconfined + CoroutineExceptionHandler { _, failure -> escaped += failure }
+
+    @After
+    fun nothingEscapes() = assertEquals(emptyList<Throwable>(), escaped)
+
     private fun dialog(currenciesInUse: suspend () -> Set<String>) =
-        models.started(CurrencyDialogViewModel(currenciesInUse, clock, Dispatchers.Unconfined) { language })
+        models.started(CurrencyDialogViewModel(currenciesInUse, clock, work) { language })
 
     private fun CurrencyDialogViewModel.shown(): CurrencyDialog = checkNotNull(state.value) { "The dialog is closed" }
 

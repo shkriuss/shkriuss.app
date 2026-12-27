@@ -697,16 +697,16 @@ second build must write the same mapping file, or the release stops. See
   - `AppLockGateTest` and `AppLockActivitiesTest` wait for the state
     they read
     ([Tests that wait for a background thread](#tests-that-wait-for-a-background-thread)).
-- `core/money` has three test classes with 29 tests: the table of
+- `core/money` has three test classes with 30 tests: the table of
   currencies, what is typed, the decimal mark of the phone's language,
   the largest amount that the app gives, the totals, how an amount is
-  shown and what TalkBack reads for it, and the names of currencies and
-  their search (`MoneyTest`); the words under a wrong amount, also with a
-  German phone's marks (`MoneyWordsTest`); and the currency dialog, with
-  a read that the database refuses or that ends late, and with the names
-  after the phone's language changed (`CurrencyDialogViewModelTest`).
-  Each app with money checks the table against the one of its own data
-  version.
+  shown and what TalkBack reads for it, in every language and region of
+  Android, and the names of currencies and their search (`MoneyTest`);
+  the words under a wrong amount, also with a German phone's marks
+  (`MoneyWordsTest`); and the currency dialog, with a read that the
+  database refuses or that ends late, and with the names after the
+  phone's language changed (`CurrencyDialogViewModelTest`). Each app
+  with money checks the table against the one of its own data version.
 - `feature/water` has 16 test classes with 306 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
