@@ -295,7 +295,14 @@ create a new recovery key.
    app makes the file again and nothing is lost. It keeps a damaged file
    too. It never deletes it. If this phone keeps the words, you can look
    at them first with **Show the recovery key**.
-2. Some key files cannot be brought back by any words, for example the
+2. If you no longer have the words, you cannot start over here. An app
+   offers that only if it says that setting up stopped half way
+   ([If setting up stopped](#if-setting-up-stopped)). What you typed
+   stays, and you can go on using the app. But files and photos may not
+   open, and the app may make no backup. Only clearing the app's storage
+   in Android's settings lets you set up a new recovery key. That
+   deletes everything in the app, so look for the words first.
+3. Some key files cannot be brought back by any words, for example the
    key of files you added before you had a recovery key. Then the
    security screen offers **Give up these files**. Those files can then
    never be opened again, on any device. Backup and sync work again.

@@ -265,6 +265,22 @@ class SignDeviceTest {
     }
 
     @Test
+    fun anAppWhoseHardwareKeysAreGoneSendsTheUserToItsWordsToo() {
+        listOf(false, true).forEach { keeps ->
+            val folder = File(temporary.newFolder(), "shk-keys")
+            val before = SoftwareKeysApp(folder, testAppName)
+            val key = before.crypto.setup.createRecoveryKey()
+            before.crypto.setup.storeDerivedKeys(key)
+            if (keeps) before.crypto.setup.beginKeepRecoveryKey(key)!!.finish()
+            // The same key files on a phone that has none of their hardware keys.
+            val model = signing(SoftwareKeysApp(folder, testAppName))
+
+            assertEquals("keeps: $keeps", HandoverFailed(damaged = true), model.state.value)
+            assertEquals("Sync then offers the words", HandoverRefusal.NOT_KEEPER, closingRefusal(model.state.value))
+        }
+    }
+
+    @Test
     fun aKeeperWhoseKeptKeyWentBeforeAllowSaysSoAndClosesWithNotKeeper() {
         val (water, _) = water(keeps = true)
         val model = signing(water)

@@ -1933,6 +1933,12 @@ can start over:
    key or enters other words. While Android cannot read a file that
    decides this, it is not offered: the security screen asks to try
    again.
+   - It is not offered while there is a `record`. If only `backup` or
+     `file-key` went missing, or the hardware keys are gone and the files
+     are not, a new recovery key and other words are refused. Without the
+     right words the app keeps its records, but it cannot turn on the app
+     lock, and in most of these cases it can make no backup. Only
+     clearing the app's storage gives it a new recovery key then.
 2. The stored `file-key` is kept. It joins `file-key-old`, which then
    holds every key it held before and every key of `file-key`. The
    primary of `file-key-old` stays its primary. `file-key-old` is
@@ -2746,7 +2752,7 @@ and [notifications.md](../architecture/notifications.md#while-the-app-lock-is-on
 | A setup that stopped half way, then a different recovery key | Nothing is stored unless every derived keyset that is stored already, and the note of the recovery key, fit the given recovery key. A `backup` that opens goes before the note. A user who cannot give the same words can start over (open question 11, below). |
 | The order of steps when the app lock is turned on | Move first: the new key and the other keysets first, then the Lock key and the prompt, then `file-key`, and the old key is deleted last. |
 | How a user starts over after a setup that stopped half way (open question 11) | An explicit start over, offered only while the setup is unfinished. The old file keys join `file-key-old`, and the `backup` of the unfinished setup is copied aside and written over. It is an exception to rule 2, and the page says why it is safe ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped)). |
-| A user who lost key files and the 24 words (open question 11) | May start over with a new recovery key, after a warning that the app's files can then never be opened again. Without the words nothing brings them back, and without start over the app could never make a backup or take a file again. |
+| A user who lost key files and the 24 words (open question 11) | May start over with a new recovery key, after a warning that the app's files can then never be opened again. Without the words nothing brings them back, and without start over the app could never make a backup or take a file again. The apps offer it only if `record` is among the missing files ([Starting over after a setup that stopped](#starting-over-after-a-setup-that-stopped), step 1). |
 | A keyset file that is damaged while its hardware key lives (open question 12) | Repair with proven words: an exact match of another stored keyset. The damaged file is copied aside and kept, never deleted, and the keyset is stored again ([A damaged keyset file](#a-damaged-keyset-file)). |
 | A damaged keyset that no words can bring back | "Give up these files", offered only when `file-key-old`, or the `file-key` of an app without `record`, is damaged. A plain warning comes first: those files can then not be opened on any device. |
 | The random file keys of a database that is damaged and put aside | Kept until the user deletes that database ([The keys of a damaged database](#the-keys-of-a-damaged-database), [ADR 0053](../adr/0053-the-old-file-keys-stay-with-a-damaged-database.md)). |
