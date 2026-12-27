@@ -37,6 +37,9 @@ class CalendarAppTest {
     private val app: CalendarApp = ApplicationProvider.getApplicationContext()
     private val device = NotifyTestDevice(app).also { it.allowNotifications(true) }
 
+    /** The phone-only file (docs/apps/calendar/spec.md, "On this phone only"). */
+    private val onThisPhone = app.getSharedPreferences("app.shkriuss.calendar", Context.MODE_PRIVATE)
+
     @After
     fun close() = app.calendar.database.close()
 
@@ -54,7 +57,7 @@ class CalendarAppTest {
      * Adds an event that starts in one second by the computer's clock, which
      * the app reads, and reminds then. A start is a whole minute, so its
      * time zone is as many seconds ahead of UTC as it takes. Gives its `id`
-     * once the reminder shows.
+     * once the reminder shows and Calendar has written that it does.
      */
     private fun reminderOfTheDentist(): String {
         val start = Instant.now().plusSeconds(1).truncatedTo(ChronoUnit.SECONDS)
@@ -68,6 +71,7 @@ class CalendarAppTest {
         device.fireTheAlarm()
         val id = runBlocking { app.calendar.database.events().changedSince(0, 10).single().record.id }
         eventually("the notification") { device.shown(id) != null }
+        eventually("the end of the handler") { onThisPhone.getLong("mark.$id", 0) == start.toEpochMilli() }
         return id
     }
 
@@ -88,7 +92,7 @@ class CalendarAppTest {
         val id = reminderOfTheDentist()
         assertEquals("Event reminders", device.channel("events")?.name)
         // As if Calendar had stopped before it wrote what it shows.
-        app.getSharedPreferences("app.shkriuss.calendar", Context.MODE_PRIVATE).edit().clear().commit()
+        onThisPhone.edit().clear().commit()
         app.notify.start()
         eventually("the end of the notification") { device.shown(id) == null }
     }
