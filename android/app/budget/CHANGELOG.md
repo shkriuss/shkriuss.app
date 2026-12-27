@@ -7,6 +7,12 @@ month against the limits you plan. Its specification is
 
 ## Unreleased
 
+- Budget no longer closes by itself as soon as an amount shows, which
+  it did on phones in some languages: in English with a euro country as
+  region, such as Germany or Austria, in Turkish, and in Portuguese and
+  Kabuverdianu with Cape Verde as region. With an amount in euros, it
+  also happened in English with some other regions, such as Switzerland
+  or Sweden. Your entries were kept.
 - If the phone has no room left while you set up the recovery key, or
   turn the app lock on or off, Budget now says that it did not work, and
   you can try again. Before, Budget closed.

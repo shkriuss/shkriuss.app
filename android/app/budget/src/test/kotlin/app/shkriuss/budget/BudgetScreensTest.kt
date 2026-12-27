@@ -196,6 +196,24 @@ class BudgetScreensTest {
         assertEquals("Lunch", stored.note)
     }
 
+    /** There Android has a format of its own for the euro, the currency of the region (`MoneyFormat.spoken`). */
+    @Test
+    @Config(qualifiers = "+en-rDE")
+    fun aMonthWithAmountsShowsInEnglishWithGermanyAsRegion() {
+        seed {
+            addEntry(NewEntry(Kind.SPENDING, Money(1250, "GEL"), NO_CATEGORY, TODAY, "Lunch"))
+            addEntry(NewEntry(Kind.SPENDING, Money(300, "EUR"), NO_CATEGORY, TODAY, "Coffee"))
+        }
+        start(ready = words(R.string.budget_spending))
+
+        assertEquals(Locale.forLanguageTag("en-DE"), Locale.getDefault())
+        compose.waitFor(readsAs(format.cardSpoken(CurrencyCard("GEL", BigInteger.valueOf(1250), BigInteger.ZERO))))
+        compose.waitFor(readsAs(format.cardSpoken(CurrencyCard("EUR", BigInteger.valueOf(300), BigInteger.ZERO))))
+        destination(R.string.budget_entries)
+        compose.waitForText("Lunch")
+        compose.row("${words(R.string.budget_no_category)}, Coffee").assert(hasText("3,00 EUR", substring = true))
+    }
+
     @Test
     fun aWrongAmountSaysWhyUnderTheFieldAndNothingIsWritten() {
         start()
@@ -893,11 +911,11 @@ class BudgetScreensTest {
         compose.field(label).assertIsFocused()
     }
 
-    /** The field that has the focus asks the keyboard not to learn what is typed, and still lets it suggest. A copy of Tasks'. */
+    /** The field that has the focus asks the keyboard not to learn what is typed, and still lets it suggest. The newest window has it: a dialog's, not the form's behind it. */
     private fun assertTheKeyboardDoesNotLearn(what: String) {
         compose.waitForIdle()
         val info = EditorInfo()
-        compose.runOnUiThread { checkNotNull(rootViews().firstNotNullOfOrNull(::textEditor)) { "no field has the focus" }.onCreateInputConnection(info) }
+        compose.runOnUiThread { checkNotNull(rootViews().asReversed().firstNotNullOfOrNull(::textEditor)) { "no field has the focus" }.onCreateInputConnection(info) }
         assertTrue("$what: no learning", info.imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0)
         assertEquals("$what: suggestions stay", 0, info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
     }
