@@ -175,6 +175,8 @@ class SyncServerTest {
         assertEquals(ServerAnswer.Unreachable, server.heads(session))
         answers.addLast(HttpResult.Untrusted)
         assertEquals(ServerAnswer.UntrustedCertificate, server.info("https://sync.example.workers.dev"))
+        answers.addLast(HttpResult.CertificateDates)
+        assertEquals(ServerAnswer.CertificateDates, server.info("https://sync.example.workers.dev"))
     }
 
     @Test

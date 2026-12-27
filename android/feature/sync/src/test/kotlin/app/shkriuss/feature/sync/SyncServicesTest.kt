@@ -378,6 +378,15 @@ class SyncServicesTest {
     }
 
     @Test
+    fun aDataAppIsToldThatTheServerCannotBeReachedAlsoWhenItsCertificateIsRefusedForItsDates() {
+        store.update { joinedState(keys, server, clock).copy(failedRuns = 3, certificateDates = true) }
+        val state = SyncAppState.read(call(Courier.STATE)!!.getByteArray(Courier.BYTES)!!)!!
+        assertTrue(state.joined)
+        assertEquals(SyncStop.CANNOT_REACH, state.stop)
+        assertEquals("no offset of the clock, which nobody knows", 0, state.value)
+    }
+
+    @Test
     fun aCallOfAnotherVersionIsRefusedAndAnyOtherCallGetsNothing() {
         assertEquals(Refusal.UPDATE.name, call(Courier.STATE, version = 2)!!.getString(Courier.REFUSAL))
         assertNull(call(Courier.EXPORT))
@@ -391,6 +400,8 @@ class SyncServicesTest {
         assertNull(problemOf(joined, now))
         assertEquals(SyncProblem.PUT_BACK, problemOf(joined.copy(putBack = true), now))
         assertEquals(SyncProblem.CANNOT_REACH, problemOf(joined.copy(putBack = true, failedRuns = 3), now))
+        assertEquals(SyncProblem.CERTIFICATE_DATES, problemOf(joined.copy(putBack = true, failedRuns = 3, certificateDates = true), now))
+        assertEquals("the server's own word on the clock comes first", SyncProblem.CLOCK, problemOf(joined.copy(failedRuns = 3, certificateDates = true, clockOff = 1), now))
         assertEquals(SyncProblem.FULL, problemOf(joined.copy(failedRuns = 3, full = true), now))
         val day = joined.copy(full = true, dayWait = DayWait.EVERYTHING, dayWaitUntil = SyncRun.nextUtcMidnight(now))
         assertEquals(SyncProblem.DAY_LIMIT, problemOf(day, now))
@@ -494,11 +505,11 @@ class SyncServicesTest {
             server.requests.clear()
             // Android takes no certificate for valid at such a time. Three such runs store the end of the 4-hour wait, and a used-up day its end.
             repeat(SyncState.MOST_FAILED_RUNS) {
-                server.answerNext("/v1/info", HttpResult.Untrusted)
+                server.answerNext("/v1/info", HttpResult.CertificateDates)
                 assertEquals(RunEnd.ENDED, runBlocking { services.run.run(asked = false) })
             }
             assertEquals("$wrong", List(SyncState.MOST_FAILED_RUNS) { "/v1/info" }, server.paths())
-            assertEquals("$wrong", SyncProblem.CANNOT_REACH, problemOf(store.now(), services.clock.nowMillis()))
+            assertEquals("$wrong", SyncProblem.CERTIFICATE_DATES, problemOf(store.now(), services.clock.nowMillis()))
             assertEquals("$wrong", services.clock.nowMillis() + SyncRun.RETRY_WAIT_MILLIS, store.now().retryAt)
             store.update { it.withDayWait(DayWait.EVERYTHING, services.clock.nowMillis()) }
             assertEquals("$wrong", SyncRun.nextUtcMidnight(services.clock.nowMillis()), store.now().dayWaitUntil)

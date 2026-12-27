@@ -9,6 +9,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
@@ -60,12 +61,13 @@ fun ComposeTestRule.row(start: String): SemanticsNodeInteraction {
 
 /**
  * Taps the one thing that can be tapped and matches [matcher], once it
- * shows, as TalkBack does ([tapAsTalkBack]). What can be typed in does not
- * count. The tap fails if nothing matches after five seconds, or if more
- * than one thing does.
+ * shows and is enabled, as TalkBack does ([tapAsTalkBack]). A button can
+ * show before it is enabled, as while its screen still loads, and a tap
+ * then does nothing. What can be typed in does not count. The tap fails if
+ * nothing matches after five seconds, or if more than one thing does.
  */
 fun ComposeTestRule.tap(matcher: SemanticsMatcher) {
-    val target = matcher and hasClickAction() and !IS_EDITABLE
+    val target = matcher and hasClickAction() and isEnabled() and !IS_EDITABLE
     waitFor(target)
     onNode(target).tapAsTalkBack()
     waitForIdle()

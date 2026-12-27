@@ -177,6 +177,7 @@ private fun problemText(problem: SyncProblem, screen: AppsScreen, format: SyncFo
         SyncProblem.FAULT -> stringResource(R.string.sync_problem_fault)
         SyncProblem.DAY_LIMIT -> stringResource(R.string.sync_problem_day_limit, format.time(state.dayWaitUntil ?: 0))
         SyncProblem.FULL -> stringResource(R.string.sync_problem_full)
+        SyncProblem.CERTIFICATE_DATES -> stringResource(R.string.sync_problem_certificate_dates)
         SyncProblem.CANNOT_REACH -> state.syncedAt?.let { stringResource(R.string.sync_problem_cannot_reach_since, format.since(it, screen.now)) }
             ?: stringResource(R.string.sync_problem_cannot_reach)
         SyncProblem.PUT_BACK -> stringResource(R.string.sync_problem_put_back)

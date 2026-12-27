@@ -1,12 +1,13 @@
 # Emulator tests
 
 Tests that need a real Android run on an emulator in GitHub Actions. They
-are called instrumented tests. Seven modules have them: `core/crypto`,
+are called instrumented tests. Eight modules have them: `core/crypto`,
 for the hardware keys, `core/notify`, for alarms and notifications,
 `core/sync-client`, for the courier interface between two processes,
 `feature/notes`, for Notes at its limits on a real Android heap,
-`feature/meals`, for the stored photo of Meals, and the apps Sync and
-Water, for the courier interface between two apps.
+`feature/meals`, for the stored photo of Meals, `feature/sync`, for the
+reasons Android gives when it refuses a certificate, and the apps Sync
+and Water, for the courier interface between two apps.
 
 Emulator tests run only in GitHub Actions. The cloud environment has no
 KVM, so it cannot run an emulator ([cloud-environment.md](cloud-environment.md)).
@@ -420,6 +421,22 @@ reads the gain map from it. Without that check, the test would pass
 and show nothing. Then Meals makes its stored photo. Android must find
 no gain map in it, and its bytes must not name one. One photo keeps its
 size, and the other is made smaller.
+
+## The tests of a refused certificate
+
+`feature/sync` has five tests on the emulator, in
+`RefusedCertificatesTest`. They are in `src/sharedTest/`, so they run on
+the JVM too. Sync names the phone's clock when Android refuses the
+server's certificate for its dates
+([spec.md](../apps/sync/spec.md#problems), point 2). It knows that only
+from the reason in Android's exception, and Android's check of a
+certificate is not the JVM's.
+
+Each test gives a certificate made for the test to the system's own
+check of a certificate path, which Android's TLS uses: one that has
+expired, one that is not valid yet, one whose authority has expired, one
+of an authority the check does not trust, and a valid one. The tests make
+no connection. They wrap the reason as Android's TLS code does.
 
 ## The tests of the courier interface
 

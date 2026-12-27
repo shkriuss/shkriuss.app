@@ -340,10 +340,10 @@ Today that is `core/crypto`, with the tests of the hardware keys,
 `core/notify`, with the tests of the alarms, `core/sync-client`, with the
 tests of the courier interface between two processes, `feature/notes`,
 with the tests of Notes at its limits, `feature/meals`, with the tests
-of the stored photo, and the apps Sync and Water, with the tests of the
-courier interface between two apps
-([emulator-tests.md](emulator-tests.md)). One version that fails does not
-stop the others.
+of the stored photo, `feature/sync`, with the tests of a refused
+certificate, and the apps Sync and Water, with the tests of the courier
+interface between two apps ([emulator-tests.md](emulator-tests.md)). One
+version that fails does not stop the others.
 
 Each job waits for "Gradle wrapper". Then:
 

@@ -67,6 +67,9 @@ sealed interface ServerAnswer<out T> {
     /** The server's certificate is not one this phone trusts. */
     data object UntrustedCertificate : ServerAnswer<Nothing>
 
+    /** Android refused the server's certificate for its dates: by the phone's clock it has expired, or is not valid yet. */
+    data object CertificateDates : ServerAnswer<Nothing>
+
     /** An answer of the Worker whose bytes break the layout of its call, or a limit. */
     data object Broken : ServerAnswer<Nothing>
 }

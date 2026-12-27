@@ -97,7 +97,8 @@ use it." Only its **Done** takes the address out.
    | What happens | What the step says |
    |---|---|
    | No connection, no such host, a failed handshake | "Could not reach the server. Check the address and that the phone is online." |
-   | A certificate Android does not trust | "The server's certificate is not one this phone trusts." |
+   | A certificate Android refuses for its dates: by the phone's clock it has expired, or is not valid yet | "The server's certificate is not valid at this phone's date and time. If this phone's clock is off, set it in Android's settings, then try again." |
+   | Any other certificate Android does not trust | "The server's certificate is not one this phone trusts." |
    | A redirect, another HTTP status, a broken layout | "This address does not answer as a sync server." |
    | No version 1 | "Update the Sync app." when its lowest is above 1, else "Update your server." |
    | Closed (`02`) | "This server was closed. Deploy a new server to sync again." |
@@ -160,7 +161,7 @@ use it." Only its **Done** takes the address out.
    | `09` | "The code is wrong, used or too old." A device code goes back to step 4, empty. A setup code stays at step 5: "Check the secret SETUP_CODE in the dashboard: this code, with no spaces." |
    | `0A`, naming an older key that the keeper holds | Sync asks the keeper again ([point 8](../../architecture/sync-protocol.md#how-the-sync-app-gets-its-statement-and-its-name-key)). |
    | `0A`, any other key | "This server belongs to another recovery key, with the short name 1a2b3c4d. Join with an app that keeps that key, or deploy a new server." |
-   | `05`, `01` | The lines of step 2 |
+   | `05`, `01`, a certificate Android refuses | The lines of step 2 |
    | `06` | The join is cancelled, and step 2 says the server was closed. No more requests go to it. |
    | `03` | The key was removed: Sync deletes it, and the join goes back to step 6 with a new key. |
    | `04` twice | "The server refused this phone. Try again later.", with no button |
@@ -338,13 +339,21 @@ The device line on Apps shows the first that applies, as the protocol's
 | A fault (`04` twice, an answer that breaks its layout or a limit, except `info`'s three limits, or more removed devices than Sync keeps). `fault` is set. | "Sync has a fault: the server refused a request." | **Try again** | A request passes, which clears `fault`. The next run tries. |
 | The day's limit (`07 02`, or Cloudflare's) | "The server's limit for today is used. Sync goes on at 04:00." | | 00:00 UTC |
 | Full (`08`) | "The server is full. Changes wait on this phone. The self-hosting guide says what to do." | **Try again** | A batch is stored. Fetching goes on. Sending is tried once a day, and on **Try again**, **Sync now** and **Compare**. |
-| Three failed runs in a row | "Could not reach the server since 14:05. Sync tries every 4 hours.", or with no sync yet "Could not reach the server. Sync tries every 4 hours." | **Try again** | A request passes, in a run or on Devices, which also ends the 4-hour wait. A run that then fails still counts, from the count it started with. |
+| Three failed runs in a row, and in the last one Android refused the server's certificate for its dates. `certificateDates` is set. | "The server's certificate is not valid at this phone's date and time. If this phone's clock is off, set it in Android's settings." | **Try again** | As the next row. A later failed run with another cause shows the next row's line. |
+| Any other three failed runs in a row | "Could not reach the server since 14:05. Sync tries every 4 hours.", or with no sync yet "Could not reach the server. Sync tries every 4 hours." | **Try again** | A request passes, in a run or on Devices, which also ends the 4-hour wait. A run that then fails still counts, from the count it started with. |
 | Put back ([`heads`](../../architecture/sync-protocol.md#heads), point 5) | "The server was put back to an earlier time. Check the list of devices." | **Devices** | Devices shows a list read after the put-back was found |
 
 1. Another epoch (`0B`) is no problem: every data app compares
    everything, and its row says so. After `0C`, Sync reads `info` again
    and asks for less. A lack of CPU time halves the request.
-2. **Join again** and **Join another server** write `stage` 0 and drop
+2. Android refuses a certificate by the phone's own clock, before the
+   server can say what time it is. So a clock by which the certificate
+   is not valid never gets a `05`. Sync cannot tell such a clock from a
+   certificate that has really expired: the line says "if", and names
+   no number. Only the words differ. The connection fails as for any
+   other certificate that Android refuses, nothing is sent, and the
+   4-hour wait is the same.
+3. **Join again** and **Join another server** write `stage` 0 and drop
    the server's values first, then delete the device key and the name
    key, and open the join steps. **Join again** fills in the address.
 
@@ -353,8 +362,9 @@ in its own **Sync** row: whether this phone has joined, when a run
 last ended well for that app, and what stops sync now. That is one of:
 nothing; not joined (also closed, removed, a lost key); update Sync;
 update the server; the clock; a fault; the day's limit, with its end;
-full; cannot reach the server; and, for that app's files, waits for an
-unmetered network. Each data app's specification words them.
+full; cannot reach the server, also when its certificate is refused for
+its dates; and, for that app's files, waits for an unmetered network.
+Each data app's specification words them.
 
 ## When Sync runs
 
@@ -433,6 +443,7 @@ fixes what a run does, in which order. Here is the rest.
 | `on.<app>`, `work.<app>`, `poked.<app>` | Its last `status`: sync on, work to do. A poke waits. | True or false |
 | `infoAt`, `statusAt`, `devicesAt` | When each was last read | Times |
 | `failedRuns`, `retryAt` | Failed runs in a row; the end of the 4-hour wait | 0 to 3. At most 4 hours after it was written. |
+| `certificateDates` | In the last failed run, Android refused the server's certificate for its dates. It counts only with three failed runs. | True or false |
 | `dayWait`, `dayWaitUntil` | 1 only comparisons wait, 2 every request waits; until when | 1 or 2. 00:00 UTC, at most 24 hours after it was written. |
 | `full`, `fullAt` | The server said full; when sending was last tried | True or false. A time. |
 | `clockOff` | The offset of the last `05`, while it holds | A signed 64-bit number of milliseconds |
@@ -557,6 +568,7 @@ after a stop.
 | Change | What follows |
 |---|---|
 | The phone's clock more than 5 minutes off | While joining, step 2 says so from `info`, before any key is made. Later, `05` and its problem. |
+| The phone's clock so far off that the server's certificate is not valid by it | No answer comes. Step 2 and the third failed run name the certificate's dates and the phone's clock ([Problems](#problems), point 2). |
 | The clock set during a run | Each signed request carries the clock of its own moment. |
 | Another time zone | Stored times are UTC and stay. Shown times move. The waits still end at 00:00 UTC. |
 | A stored time later than now | It counts as long ago, so the daily reads run. "Synced" shows it as it is. |
@@ -661,7 +673,7 @@ networks, long transfers and notification. The owner asked this page to
 say, for every value and action, its limits and what happens when Sync
 stops between two writes, a write fails, a press comes twice or late,
 and the clock or the time zone changes
-([When things go wrong](#when-things-go-wrong)). And twelve answers:
+([When things go wrong](#when-things-go-wrong)). And thirteen answers:
 
 1. Records go on any network. File chunks only on an unmetered network,
    unless **Files on mobile data** is on. It is off at first. So a
@@ -700,6 +712,9 @@ and the clock or the time zone changes
     is held back: Sync calls that app's `export` at each run, and gets
     "nothing to send" while the records wait
     ([What `status` gives](../../architecture/sync-protocol.md#what-status-gives)).
+13. Sync names the phone's clock when Android refuses the server's
+    certificate for its dates. The certificate is refused all the same
+    ([Problems](#problems), point 2).
 
 The rest is in
 [sync-protocol.md](../../architecture/sync-protocol.md#decided-by-the-owner).

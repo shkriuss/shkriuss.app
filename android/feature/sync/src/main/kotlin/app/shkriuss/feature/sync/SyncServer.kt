@@ -14,6 +14,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.cert.CertPathValidatorException
 import java.security.cert.CertificateException
+import java.security.cert.CertificateExpiredException
+import java.security.cert.CertificateNotYetValidException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
@@ -35,6 +37,9 @@ sealed interface HttpResult {
 
     /** The server's certificate is not one Android trusts. */
     data object Untrusted : HttpResult
+
+    /** Android refused the server's certificate for its dates: by the phone's clock it has expired, or is not valid yet. */
+    data object CertificateDates : HttpResult
 }
 
 /** Sends one request and gives back what came. Tests pass their own. */
@@ -108,22 +113,23 @@ class HttpsTransport : Transport {
         /**
          * What a connection that failed with [error] counts as: a
          * certificate this phone does not trust, or one for another host
-         * name, is [HttpResult.Untrusted]; anything else is no answer.
+         * name, is [HttpResult.Untrusted], or [HttpResult.CertificateDates]
+         * when Android names its dates; anything else is no answer.
+         *
+         * The connection has failed in each case, and nothing was sent. The
+         * reason only picks the words Sync shows: Android gives one reason
+         * where there can be several, so it must never decide what to trust.
          */
-        internal fun resultOf(error: IOException): HttpResult = when {
+        internal fun resultOf(error: IOException): HttpResult {
             // A trusted certificate for another name: the host name check after the handshake fails.
-            error is SSLPeerUnverifiedException -> HttpResult.Untrusted
-            error is SSLHandshakeException && isUntrusted(error) -> HttpResult.Untrusted
-            else -> HttpResult.NoAnswer
-        }
-
-        private fun isUntrusted(error: Throwable): Boolean {
-            var cause: Throwable? = error
-            while (cause != null) {
-                if (cause is CertPathValidatorException || cause is CertificateException) return true
-                cause = cause.cause
+            if (error is SSLPeerUnverifiedException) return HttpResult.Untrusted
+            if (error !is SSLHandshakeException) return HttpResult.NoAnswer
+            val causes = generateSequence<Throwable>(error) { it.cause }
+            return when {
+                causes.any { it is CertificateExpiredException || it is CertificateNotYetValidException } -> HttpResult.CertificateDates
+                causes.any { it is CertPathValidatorException || it is CertificateException } -> HttpResult.Untrusted
+                else -> HttpResult.NoAnswer
             }
-            return false
         }
 
         /** The bytes of [input], or null if there are more than [most]. [beforeRead] runs before each read. */
@@ -295,6 +301,7 @@ class SyncServer(
     private fun <T> answerOf(result: HttpResult, read: (ByteArray) -> ServerAnswer<T>): ServerAnswer<T> = when (result) {
         HttpResult.NoAnswer -> ServerAnswer.Unreachable
         HttpResult.Untrusted -> ServerAnswer.UntrustedCertificate
+        HttpResult.CertificateDates -> ServerAnswer.CertificateDates
         is HttpResult.Answer -> when (result.status) {
             HttpURLConnection.HTTP_OK -> read(result.body)
             DAY_REQUESTS_STATUS -> ServerAnswer.DayRequestsUsed

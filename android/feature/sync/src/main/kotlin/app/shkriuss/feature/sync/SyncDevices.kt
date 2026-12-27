@@ -377,7 +377,7 @@ class SyncDevices(
             store.update { if (it.isJoinedWith(session)) it.afterPassedRequest() else it }
             DeviceAnswer.Done(done)
         } catch (end: EndRun) {
-            if (end.reason == Reason.Unreachable) return DeviceAnswer.Unreachable
+            if (end.reason is Reason.Unreachable) return DeviceAnswer.Unreachable
             try {
                 problems.write(end.reason, failedRunsBefore = null, session = session)
             } catch (_: CouldNotSaveException) {
