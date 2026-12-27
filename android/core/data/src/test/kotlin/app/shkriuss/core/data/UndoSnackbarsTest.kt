@@ -346,6 +346,20 @@ class UndoSnackbarsTest {
     }
 
     @Test
+    fun aDeleteWhileASweepWorksWaitsForTheEndOfItsTurn() {
+        app.delete("bread")
+        val write = CompletableDeferred<Unit>()
+        scope.launch { snackbars.sweep { openUndo -> write.await().let { app.sweep(openUndo) } } }
+        scope.launch { snackbars.offer(snackbars.leaveCount(), "milk") { app.delete("milk") } }
+        write.complete(Unit)
+
+        // The sweep did not know the milk. Had it been deleted by then, the sweep would have wiped it under its Undo.
+        assertEquals(listOf(State.WIPED, State.DELETED), listOf("bread", "milk").map(app::stateOf))
+        snackbars.undo()
+        assertEquals(State.KEPT, app.stateOf("milk"))
+    }
+
+    @Test
     fun anUndoThatEndedCountsAsOpenUntilItsWipeIsWrittenAndNoLonger() {
         val message = delete("bread")
         val write = CompletableDeferred<Unit>()
@@ -477,6 +491,22 @@ class UndoSnackbarsTest {
         app.did.clear()
         snackbars.gone(delete("eggs"))
         assertEquals("It ran, so it does not run again", listOf("wipe eggs", "after eggs"), app.did)
+    }
+
+    /** The sweep takes a turn of its own, so it can run only once the turn of the pressed Undo is over. */
+    @Test
+    fun aRefusedSweepRunsAgainAlsoWhenTheNextUndoIsPressed() {
+        app.delete("bread")
+        app.wipesAgain = true
+        app.refusesSweep = true
+        runBlocking { snackbars.sweep(app::sweep) }
+        app.refusesSweep = false
+        delete("milk")
+
+        snackbars.undo()
+
+        assertEquals(listOf("undo milk", "wipe milk", "sweep", "after milk"), app.did)
+        assertEquals(listOf(State.WIPED, State.KEPT), listOf("bread", "milk").map(app::stateOf))
     }
 
     @Test
