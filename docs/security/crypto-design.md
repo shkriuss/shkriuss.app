@@ -441,6 +441,9 @@ destroying it.
    - If one of these steps fails, for example on a full phone, the app
      gets the answer "needs keys this app does not have now". What was
      there before stays, or the new file is there, whole.
+   - If the new file is in place, and only the flush of the folder
+     failed, the app first writes the same file once more, with all the
+     steps. Storage that failed only for a moment then costs nothing.
    - A removal gets the same answer, unless Android says that the file is
      gone and the folder is flushed.
    - One write that fails gives another answer: that of the first random
@@ -1390,7 +1393,10 @@ order a stop at any point is harmless:
   was made and that no file names yet is deleted at the next start
   (rule 8).
 - After step 5 no file names the old key. If step 6 did not happen, the
-  next start deletes it (rule 8).
+  next start deletes it (rule 8). That is so too if storage goes on
+  failing at the end of step 5, with the new file in place (rule 6): the
+  app lock is on, and a power loss could still bring the old file back,
+  which only the old key opens (rule 7).
 - If the prompt is cancelled, the app lock stays off and the new Lock
   key is deleted. The other keysets already sit under the new key of
   step 2. The next try has nothing to move.

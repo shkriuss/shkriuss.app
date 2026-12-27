@@ -272,11 +272,31 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         try {
             store.replace(name, blob)
         } catch (failed: IOException) {
-            if (name != KeysetName.FILE_KEY || fileKey?.equalsKeyset(keyset) != true) dropAfterChangeOf(name)
-            throw failed
+            if (!isStoredOnASecondTry(name, blob)) {
+                if (name != KeysetName.FILE_KEY || fileKey?.equalsKeyset(keyset) != true) dropAfterChangeOf(name)
+                throw failed
+            }
         }
         damagedBehindPrompt -= name
         dropAfterChangeOf(name)
+    }
+
+    /**
+     * A write can fail at its very last step, with [blob] in place as the
+     * file of [name] already, and nobody can say whether it survives a
+     * power loss. If storage failed only for a moment, writing the same
+     * file once more settles that. Then the caller finishes its steps, such
+     * as deleting the old hardware key. Any other failure is no case for a
+     * second try: the old file is still there.
+     */
+    private fun isStoredOnASecondTry(name: KeysetName, blob: ByteArray): Boolean {
+        if (!blob.contentEquals(store.read(name))) return false
+        return try {
+            store.replace(name, blob)
+            true
+        } catch (_: IOException) {
+            false
+        }
     }
 
     /**

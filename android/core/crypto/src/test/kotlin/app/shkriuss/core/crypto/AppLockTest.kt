@@ -529,6 +529,61 @@ class AppLockTest {
         }
     }
 
+    /**
+     * The new file is in place, and storage fails right then. The old key
+     * must go in the same run all the same: with it, an old copy of the
+     * file would open without the prompt.
+     */
+    @Test
+    fun aStorageThatFailsForAMomentAtTheLastStepLeavesNoOldKeyBehind() {
+        val fixture = appWithKeys()
+        val app = fixture.app
+        val crypto = app.open()
+        val step = crypto.appLock.beginTurnOn(WordsProof(recoveryKey.keyId))
+        val oldKey = checkNotNull(app.keyOf(KeysetName.FILE_KEY))
+
+        app.nextFlushFails = true
+        step.finish()
+
+        assertFalse("the write failed once", app.nextFlushFails)
+        assertEquals(AppLockState.ON, crypto.appLock.state())
+        assertFalse("the key that needs no prompt", oldKey.alias in app.hardware.existing())
+        assertFilesOpen(crypto, fixture)
+
+        val lock = checkNotNull(app.keyOf(KeysetName.FILE_KEY))
+        app.nextFlushFails = true
+        crypto.appLock.turnOff()
+
+        assertEquals(AppLockState.OFF, crypto.appLock.state())
+        assertFalse("the Lock key", lock.alias in app.hardware.existing())
+        assertFilesOpen(app.open(), fixture)
+    }
+
+    /** A power loss can bring the old file back then, and only its old key opens it. The next start deletes the key. */
+    @Test
+    fun whileStorageGoesOnFailingAtTheLastStepTheOldKeyStaysUntilTheNextStart() {
+        val fixture = appWithKeys()
+        val app = fixture.app
+        val crypto = app.open()
+        val step = crypto.appLock.beginTurnOn(WordsProof(recoveryKey.keyId))
+        val oldKey = checkNotNull(app.keyOf(KeysetName.FILE_KEY))
+        val oldFile = File(app.folder, "file-key").readBytes()
+
+        app.flushFails = true
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { step.finish() })
+        app.flushFails = false
+
+        assertEquals(AppLockState.ON, crypto.appLock.state())
+        assertTrue(oldKey.alias in app.hardware.existing())
+        val newFile = File(app.folder, "file-key").readBytes()
+        File(app.folder, "file-key").writeBytes(oldFile)
+        assertFilesOpen(app.open(start = false), fixture)
+
+        File(app.folder, "file-key").writeBytes(newFile)
+        app.open()
+        assertFalse(oldKey.alias in app.hardware.existing())
+    }
+
     @Test
     fun onAFullPhoneTheAppLockIsNotTurnedOffAndNoCopyWithoutPromptIsLeft() {
         val fixture = appWithKeys()

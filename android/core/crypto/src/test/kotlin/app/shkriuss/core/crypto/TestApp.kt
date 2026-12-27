@@ -108,6 +108,9 @@ internal class TestApp(
      */
     var flushFails = false
 
+    /** Makes only the next flush of [folder] fail, as [flushFails]: storage that fails for a moment. */
+    var nextFlushFails = false
+
     /** Makes the next write of [name] fail as on a full phone: it can be started, and takes no byte. */
     fun fillPhoneFor(name: KeysetName) {
         Files.createSymbolicLink(File(folder, "${name.text}.tmp").toPath(), Path.of("/dev/full"))
@@ -127,7 +130,10 @@ internal class TestApp(
                 Files.deleteIfExists(file.toPath())
             },
             flush = { directory ->
-                if (flushFails && directory.path == folder.path) throw IOException("The folder could not be flushed")
+                if ((flushFails || nextFlushFails) && directory.path == folder.path) {
+                    nextFlushFails = false
+                    throw IOException("The folder could not be flushed")
+                }
                 KeysetFiles.flushNames(directory)
             },
         )
