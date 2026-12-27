@@ -781,6 +781,12 @@ guide says so.
    ignores a tap under another app's window, and speaks only to
    accessibility tools. So no other app can steer a tap
    onto "Turn off" or "Show the text in notifications".
+7. A turn-off can fail after the new key file is in place, when storage
+   fails right then. So after a failure the screen reads the keys again,
+   and shows what that one read says. "The app lock could not be turned
+   off right now" shows only if the key file says that the app lock is
+   still on. If it is off, all goes on as after a turn-off that worked.
+   If the file cannot be read now either, no setting shows.
 
 ### Turning it on
 
@@ -805,7 +811,9 @@ like the recovery key screens.
 4. The check gives a `WordsProof`, which names the key ID of the
    `record` key it was checked against. `beginTurnOn` refuses a proof for
    another key. The prompt of the new Lock key turns the app lock on. A closed prompt leaves it off and can be opened
-   again with the same check. Once the app lock is stored, the watcher
+   again with the same check. If storing the app lock fails, the screen
+   reads the key file again, as after a failed turn-off. Only a file that
+   says "on" counts as on. Once the app lock is stored, the watcher
    is told also if Back closed the screen meanwhile
    (`AppLockWatcher.turnedOn`): the shown notifications lose their
    text, and an app that locked since stays locked.
@@ -975,7 +983,9 @@ file says that.
   calls permanently invalidated, which leads to the reset notice; while
   the state cannot be read, a prompt with no key that only opens the
   gate, and an app lock screen that shows no setting, also after a
-  lock.
+  lock; turning on and off on a full phone, and when storage fails after
+  the new key file is in place: the screen never shows another state
+  than the real one, also when the next read fails too.
 - `AppLockActivitiesTest`: the app lock screen's labels and touch
   targets.
 - `AppLockCheckTest`: the check that every screen is behind the gate,

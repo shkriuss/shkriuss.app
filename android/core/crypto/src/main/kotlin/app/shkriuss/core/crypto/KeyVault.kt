@@ -173,7 +173,11 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * opens the new blob again to check it, and only then replaces the
      * file of [name].
      */
-    fun wrapAndStore(name: KeysetName, keyset: KeysetHandle, key: HardwareKeyRef) {
+    fun wrapAndStore(name: KeysetName, keyset: KeysetHandle, key: HardwareKeyRef) =
+        replaceFile(name, keyset, wrappedAndChecked(name, keyset, key))
+
+    /** The file of [name] that holds [keyset] wrapped with [key], which needs no prompt. It was opened again to check it. */
+    private fun wrappedAndChecked(name: KeysetName, keyset: KeysetHandle, key: HardwareKeyRef): ByteArray {
         check(!key.kind.needsPrompt && key.kind.mayWrap(name))
         val plain = KeysetCodec.serialize(keyset)
         try {
@@ -183,7 +187,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
             val same = again.contentEquals(plain)
             again.fill(0)
             if (!same) throw BlobException(BlobAnswer.DAMAGED_OR_CHANGED)
-            replaceFile(name, keyset, WrappedKeyset.prefix(key) + wrapped)
+            return WrappedKeyset.prefix(key) + wrapped
         } finally {
             plain.fill(0)
         }
@@ -422,7 +426,8 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      *
      * With [create], an app that has no `file-key` yet and no recovery key
      * gets one random key, which exists only on this phone: adding files
-     * needs no recovery key.
+     * needs no recovery key. If its file cannot be written, this throws an
+     * [IOException] that is no [BlobException] ([storeFirstFileKey]).
      */
     fun fileKeysets(create: Boolean): FileKeysets = locked {
         keepFilesIfLockKeyIsGone()
@@ -437,11 +442,26 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         is Stored.Missing -> {
             // A random file-key only in an app that Android says for certain has no record yet.
             if (!create || !isMissing(KeysetName.RECORD)) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
-            KeysetCodec.newRandom(KeysetType.SEALING).also {
-                wrapAndStore(KeysetName.FILE_KEY, it, keyFor(HardwareKeyKind.UNLOCKED))
-            }
+            KeysetCodec.newRandom(KeysetType.SEALING).also(::storeFirstFileKey)
         }
         else -> throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+    }
+
+    /**
+     * Stores the random `file-key` [keyset] of an app that had none.
+     *
+     * "Needs keys this app does not have now" would be the wrong answer to
+     * a write that fails here: it sends the user to the recovery key, and
+     * this app has none. The phone may be full, as when the file itself
+     * cannot be written. So the caller gets a plain [IOException] for both.
+     */
+    private fun storeFirstFileKey(keyset: KeysetHandle) {
+        val blob = wrappedAndChecked(KeysetName.FILE_KEY, keyset, keyFor(HardwareKeyKind.UNLOCKED))
+        try {
+            replaceFile(KeysetName.FILE_KEY, keyset, blob)
+        } catch (failed: BlobException) {
+            throw IOException("The first file-key could not be stored", failed)
+        }
     }
 
     /**

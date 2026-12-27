@@ -1,6 +1,7 @@
 package app.shkriuss.core.crypto
 
 import com.google.crypto.tink.KeysetHandle
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 
@@ -52,6 +53,10 @@ class FileCrypto internal constructor(private val vault: KeyVault) {
     /**
      * Seals [fileKey] for the file [fileId]. An app with no recovery key
      * yet gets its own random `file-key` here, at the first file.
+     *
+     * Throws [BlobException] if the app's keys cannot be used now, and an
+     * [IOException] that is no [BlobException] if that first `file-key`
+     * cannot be stored, for example on a full phone.
      */
     fun wrap(fileId: String, fileKey: FileKey): ByteArray {
         val keysets = vault.fileKeysets(create = true)

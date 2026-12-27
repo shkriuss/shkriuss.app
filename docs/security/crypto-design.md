@@ -443,6 +443,11 @@ destroying it.
      there before stays, or the new file is there, whole.
    - A removal gets the same answer, unless Android says that the file is
      gone and the folder is flushed.
+   - One write that fails gives another answer: that of the first random
+     `file-key` of an app with no recovery key. It is a plain storage
+     error, as when the file itself cannot be written, and the app says
+     that the phone may be full. The answer above would send the user to
+     a recovery key that the app does not have.
 7. An old hardware key is deleted only after every keyset it wrapped is
    safely stored under another key.
 8. At start, the app deletes hardware keys of its own that no keyset
@@ -2423,9 +2428,11 @@ constructor, and the tests pass a software one with the same byte layout.
     only with the asking app's own `record`. In `HandoverTest`.
 15. Storage that refuses a change of a keyset file. A write on a full
     phone, at each write of a setup and of the app lock: it is reported,
-    the old file is whole, and a second try finishes it. A removal that
-    fails, or that may not survive a power loss, is reported. A left-over
-    `.tmp` file that cannot be deleted does not stop the start. In
+    the old file is whole, and a second try finishes it. The first random
+    `file-key` that cannot be stored is a storage error, not an answer
+    about keys. A removal that fails, or that may not survive a power
+    loss, is reported. A left-over `.tmp` file that cannot be deleted
+    does not stop the start. In
     `KeysetFilesTest`, `HardwareKeyRulesTest`, `FileKeyMoveTest` and
     `AppLockTest`.
 
