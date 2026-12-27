@@ -35,6 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * The capture of a whole screen of `core/testing`, on which the
@@ -47,6 +48,7 @@ import org.robolectric.Shadows.shadowOf
  * committed images are empty files in a folder of the test.
  */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CaptureWholeScreenTest {
     private val config = ScreenshotConfig.all().first()
     private val compose = createAndroidComposeRule<ComponentActivity>()

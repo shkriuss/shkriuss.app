@@ -25,6 +25,7 @@ import app.shkriuss.core.sync.SyncStatus
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.hasError
 import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.sync.CourierAnswer
 import app.shkriuss.feature.sync.DayWait
@@ -90,7 +91,7 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
 
     @OptIn(ExperimentalRoborazziApi::class)
     private fun captureWindows(name: String) {
-        compose.waitForIdle()
+        compose.waitUntilDrawn()
         captureScreenRoboImage("src/test/screenshots/${name}_${config.name}.png")
     }
 

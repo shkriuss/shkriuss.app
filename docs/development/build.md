@@ -593,7 +593,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 32 test classes with 361 tests
+- `core/security` has 33 test classes with 364 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -638,7 +638,9 @@ second build must write the same mapping file, or the release stops. See
     screens. It is here because `core/testing` itself has no Compose. It
     makes no image. It checks the path of each one, how far each part had
     scrolled then, and that the capture fails when a committed image is
-    left over. `WaitsAndTapsTest`, `FilePickerTest` and
+    left over. `WaitUntilDrawnTest` lets Android skip frames on purpose,
+    and checks that an image after the wait shows the newest one.
+    `WaitsAndTapsTest`, `FilePickerTest` and
     `DamagedFileCheckTest` are here for the same reason. They try the
     waits, the taps, the file picker and the check of a damaged file of
     `core/testing` ([Shared test helpers](#shared-test-helpers)), also
@@ -2013,6 +2015,16 @@ The test starts the real activity, so the images show the window theme and
 the system bars' space too. Starting the activity through the Compose test
 rule waits until drawing is done. A test that draws the screen on its own
 can capture an empty image under heavy load.
+
+An image is not drawn anew. It shows the last frame that the window drew.
+Android skips a frame that comes less than about two milliseconds after
+the one before it. A phone draws it a moment later, Robolectric does not.
+On a fast machine an image can then lack what came last, and the test
+fails by chance. So a test calls `waitUntilDrawn` (`WaitUntilDrawn.kt` in
+`core/testing`) right before an image, not only `waitForIdle`. It lets
+every window draw once more, and again if Android skipped that frame too.
+After five seconds it fails and says so. `captureWholeScreen` and
+`captureWholeWindows` call it before each of their images.
 
 At font scale 2.0 the title grows by about 1.5 times, not 2 times. Android
 scales large text less than small text. That is correct.

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.tapAsTalkBack
+import app.shkriuss.core.testing.waitUntilDrawn
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Rule
@@ -116,6 +117,7 @@ class OpenComponentsScreenshotTest(private val config: ScreenshotConfig) {
     /** The whole screen, every window in it. Roborazzi marks this as experimental. */
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(name: String) {
+        compose.waitUntilDrawn()
         captureScreenRoboImage("src/test/screenshots/${name}_${config.name}.png")
     }
 

@@ -58,6 +58,7 @@ import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForGone
 import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.notes.AddProblem
 import app.shkriuss.feature.notes.BackupViewModel
@@ -1326,7 +1327,7 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
     /** Captures every window once: a menu or a dialog over the dimmed screen, or a snackbar over it. */
     @OptIn(ExperimentalRoborazziApi::class)
     private fun captureWindows(name: String) {
-        compose.waitForIdle()
+        compose.waitUntilDrawn()
         captureScreenRoboImage("src/test/screenshots/${name}_${config.name}.png")
     }
 
