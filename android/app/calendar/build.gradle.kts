@@ -27,6 +27,10 @@ dependencies {
     // each checks the calling app first (ADR 0041,
     // docs/security/permissions.md).
     implementation(project(":core:security"))
+    // Notify, which the app class builds. The module adds three permissions
+    // and three receivers that no other app can reach
+    // (docs/security/permissions.md).
+    implementation(project(":core:notify"))
     implementation(libs.activity.compose)
 
     // The check that every screen of the app is behind the app lock
@@ -35,4 +39,5 @@ dependencies {
     // for the Keystore (ADR 0029). Test fixtures are never part of an app.
     testImplementation(project(":core:testing"))
     testImplementation(testFixtures(project(":core:crypto")))
+    testImplementation(testFixtures(project(":core:notify")))
 }

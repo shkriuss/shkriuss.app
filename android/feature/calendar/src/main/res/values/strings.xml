@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The channel of the reminders, as Android's settings show it. -->
+    <string name="calendar_channel_name">Event reminders</string>
+    <string name="calendar_channel_description">Shows a reminder before an event.</string>
+
+    <!--
+        The text of a reminder: when the event is, and its place after it,
+        "Tomorrow, 14:00 · Room 2". Before the start: "14:00", "Tomorrow,
+        14:00" or "Fri 20 Nov, 14:00", and for an all-day event the day
+        alone. In the first minute: "Now". Later: "Started at 14:00", or
+        for an all-day event "Today" or "Since Mon 16 Nov". After the end:
+        "Missed: 14:00". A time that is not today has its date.
+    -->
+    <string name="calendar_reminder_today">Today</string>
+    <string name="calendar_reminder_tomorrow">Tomorrow</string>
+    <!-- %1$s is a day, "Tomorrow" or "Fri 20 Nov", and %2$s a time, "14:00". -->
+    <string name="calendar_reminder_day_and_time">%1$s, %2$s</string>
+    <string name="calendar_reminder_now">Now</string>
+    <string name="calendar_reminder_started">Started at %1$s</string>
+    <string name="calendar_reminder_since">Since %1$s</string>
+    <string name="calendar_reminder_missed">Missed: %1$s</string>
+    <!-- %1$s is one of the texts above, and %2$s the place that the user typed. -->
+    <string name="calendar_reminder_and_place">%1$s · %2$s</string>
+
+    <!-- The one button of a reminder. The snooze is always 10 minutes long. -->
+    <plurals name="calendar_reminder_snooze">
+        <item quantity="one">Snooze %1$s min</item>
+        <item quantity="other">Snooze %1$s min</item>
+    </plurals>
+</resources>

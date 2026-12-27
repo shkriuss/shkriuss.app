@@ -107,7 +107,7 @@ fun Moments.timesIn(zone: ZoneId, than: ZoneId): TimesElsewhere? {
 }
 
 /** `ZonedDateTime.of` moves a time in a gap later by the gap, and takes the first of a time that happens twice. */
-private fun momentOf(time: LocalDateTime, zone: ZoneId): Instant = ZonedDateTime.of(time, zone).toInstant()
+internal fun momentOf(time: LocalDateTime, zone: ZoneId): Instant = ZonedDateTime.of(time, zone).toInstant()
 
 /**
  * What the phone's clock showed at one moment: the moment, and the time

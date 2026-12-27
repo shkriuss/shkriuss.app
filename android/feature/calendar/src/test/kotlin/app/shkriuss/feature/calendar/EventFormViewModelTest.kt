@@ -145,6 +145,19 @@ class EventFormViewModelTest {
     }
 
     @Test
+    fun allDayTurnedOnIsWrittenAlsoForAnEventThatStaysWithoutAReminder() {
+        val id = parts.add(newEvent("Standup", STANDUP))
+        edit(id)
+        form.onAllDayChange(true)
+        formOnce { it.fields.allDay }.fields.reminders.forEach(form::removeReminder)
+        form.save()
+        closed()
+        val stored = checkNotNull(parts.event(id))
+        assertEquals(Timing(allDay(NOV_16), STANDUP.repeat), stored.timing)
+        assertEquals(emptyList<Int>(), stored.reminders)
+    }
+
+    @Test
     fun ifAllDayChangedElsewhereTheFormShowsTheTimesAsTheyAreNowAndKeepsTheRest() {
         val id = parts.addStandup()
         edit(id)
