@@ -12,9 +12,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -112,9 +115,10 @@ internal fun MealFormSheet(
 /**
  * The fields of the form, from top to bottom: the kind, what you ate, the
  * date and the time, the photos, the note, and the buttons. A wrong field
- * shows its words under it, and TalkBack announces them. The keyboard
- * does not open by itself, so a photo can come first, and it is asked not
- * to learn the name or the note.
+ * shows its words under it, and TalkBack announces them. After a refused
+ * Save the first of them is in sight. The keyboard does not open by
+ * itself, so a photo can come first, and it is asked not to learn the name
+ * or the note.
  *
  * The date and time pickers show over the form while it is open. Once it
  * is [closing], as when its meal is deleted elsewhere, they go at once,
@@ -125,6 +129,13 @@ private fun FormFields(form: MealForm, screen: MealFormScreen, models: MealsMode
     val model = models.form
     val format = rememberMealsFormat()
     var open by rememberSaveable { mutableStateOf<FormPart?>(null) }
+    // With a long note, or on a phone held sideways, the name and the time are out of sight at Save, and their words
+    // would be too. The note's words show without it, next to Save.
+    val namePlace = remember { BringIntoViewRequester() }
+    val timePlace = remember { BringIntoViewRequester() }
+    LaunchedEffect(form.refusals) {
+        if (form.nameProblem != null) namePlace.bringIntoView() else if (form.timeLater) timePlace.bringIntoView()
+    }
 
     if (screen.failed) {
         ErrorLine(stringResource(R.string.meals_could_not_open))
@@ -143,6 +154,7 @@ private fun FormFields(form: MealForm, screen: MealFormScreen, models: MealsMode
         value = form.name,
         onValueChange = model::onNameChange,
         label = stringResource(R.string.meals_what_you_ate),
+        modifier = Modifier.bringIntoViewRequester(namePlace),
         errorText = form.nameProblem?.let { textProblemText(it, isNote = false, format) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
         // What you ate is your own: the keyboard is asked not to learn it (spec, "The meal form", point 6).
@@ -158,8 +170,10 @@ private fun FormFields(form: MealForm, screen: MealFormScreen, models: MealsMode
             open = FormPart.DATE
         },
     )
-    FieldItem(name = stringResource(R.string.meals_time), value = format.time(form.minuteOfDay), onClick = { open = FormPart.TIME })
-    if (form.timeLater) ErrorLine(stringResource(R.string.meals_time_later))
+    Column(Modifier.bringIntoViewRequester(timePlace)) {
+        FieldItem(name = stringResource(R.string.meals_time), value = format.time(form.minuteOfDay), onClick = { open = FormPart.TIME })
+        if (form.timeLater) ErrorLine(stringResource(R.string.meals_time_later))
+    }
 
     PhotosSection(form, screen, models, actions, format)
 

@@ -1,5 +1,6 @@
 package app.shkriuss.meals
 
+import android.app.Activity
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -7,22 +8,31 @@ import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.Paint
 import android.net.Uri
+import android.os.Bundle
 import android.provider.Settings
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.performTextInput
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.BackupContent
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.pickedAnswer
+import app.shkriuss.core.testing.readsAs
 import app.shkriuss.core.testing.rename
+import app.shkriuss.core.testing.rowMatcher
+import app.shkriuss.core.testing.tap
+import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.core.testing.writeBackup
@@ -41,6 +51,8 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 
 /** The app class of the test. */
 val testApp: MealsTestApp
@@ -179,6 +191,46 @@ fun ComposeTestRule.waitForTheWork() {
         waitUntil(WAIT_MILLIS) { idle() }
     }
     error("The work of the database and the services did not end")
+}
+
+/**
+ * Opens the form on a meal whose time has not come yet, which Save
+ * refuses: soup of yesterday at 20:00, with [photos], moved to today. The
+ * time picker itself refuses such a time. [start] starts Meals, and waits
+ * for the text it is given.
+ */
+fun ComposeTestRule.openAMealWithATimeThatHasNotComeYet(photos: List<NewPhoto> = emptyList(), start: (String) -> Unit) {
+    seed { newMeal("Soup", day = TODAY.minusDays(1), minute = 20 * 60, photos = photos) }
+    start(words(R.string.meals_no_meals_today))
+    tap(destination(words(R.string.meals_history)))
+    tap(rowMatcher("Yesterday, "))
+    tap(rowMatcher("Soup, "))
+    tap(rowMatcher("${words(R.string.meals_date)}, "))
+    tap(hasText("Wednesday, December 16, 2026", substring = true) and isEnabled())
+    tap(DesignR.string.shk_ok)
+    waitFor(readsAs("${words(R.string.meals_date)}, Wed, Dec 16, 2026"))
+}
+
+/**
+ * Android stops Meals in the background while the form of a new meal,
+ * Khachapuri, holds a new photo, and brings it back later with its saved
+ * state alone. [back] runs while Meals shows again.
+ */
+fun ComposeTestRule.afterAStopWithANewPhotoInTheForm(back: () -> Unit) {
+    val state = Bundle()
+    Robolectric.buildActivity(MealsActivity::class.java).setup().use { first ->
+        tap(R.string.meals_add_meal)
+        waitForText(words(R.string.meals_new_meal))
+        onNode(field(words(R.string.meals_what_you_ate))).performTextInput("Khachapuri")
+        tap(R.string.meals_choose_photos)
+        val opened = shadowOf(first.get()).nextStartedActivityForResult
+        shadowOf(first.get()).receiveResult(opened.intent, Activity.RESULT_OK, pickedAnswer(document("plate.jpg", plate(Color.RED))))
+        waitFor(readsAs(words(R.string.meals_photo_of, "1", "1")))
+        onNode(hasText(words(R.string.meals_photos_lost))).assertDoesNotExist()
+        waitForTheWork()
+        first.saveInstanceState(state)
+    }
+    Robolectric.buildActivity(MealsActivity::class.java).setup(state).use { back() }
 }
 
 /** A destination of the navigation bar or rail, named [name]. */

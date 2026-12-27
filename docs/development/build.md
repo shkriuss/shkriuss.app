@@ -1607,7 +1607,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 17 test classes with 333 tests: the schema,
+- `feature/meals` has 17 test classes with 339 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1644,7 +1644,8 @@ second build must write the same mapping file, or the release stops. See
   view went, a copy that goes on after its form closed, a closed form
   that leaves nothing in the saved state, an open form that reads its
   photos again once a stream moved in, a form whose Save was written just before a stop, which does
-  not come back, a refused Save that asks before its new meal goes and
+  not come back, a Save refused for a wrong field, which each time asks
+  the screen to show it, a refused Save that asks before its new meal goes and
   leaves the next form alone, a photo for a form that came back, and a
   refused Save whose form comes back while **Add a meal** opens one,
   with the form's work on the main thread and the save
@@ -1686,7 +1687,8 @@ second build must write the same mapping file, or the release stops. See
     still open and photo keys that cannot
     move yet, each answer, also photos left out, the question with when
     the backup was made in the phone's time zone and how many meals and
-    photos it holds, a restore, and the refusals.
+    photos it holds, a restore, also of meals saved with a clock far
+    off, and the refusals.
   - `LicencesTest` is a copy of Notes'. It also checks that no notice
     names another app of the suite.
   - `MealsSyncContentTest`, a copy of Notes' `NotesSyncContentTest`
@@ -1727,7 +1729,7 @@ second build must write the same mapping file, or the release stops. See
   - `MealsActivityTest`: the Undo of the snackbar ends when Meals
     leaves the screen, and the deleted meal is wiped, but a turn of the
     phone keeps it; the keys of photos may be made only while Meals is
-    on the screen.
+    on the screen, also with a second screen of Meals over the first.
   - `MealsManifestTest` names everything Meals' merged manifest lets
     another app reach: two permissions and none that it defines, no
     receiver, Meals' screen, with the launcher's intent filter and no
@@ -1745,9 +1747,11 @@ second build must write the same mapping file, or the release stops. See
     read as one item with the action "Edit", Delete with **Undo**, an
     Undo that ends at a change of place and wipes the meal, the question
     before a changed form closes and none for an unchanged one, a time
-    that has not come yet, the date picker that takes the new day, also
-    while it is open and after a stop, History with a day open in place
-    and Back,
+    that has not come yet, a refused Save that scrolls to the wrong name
+    or time, on a phone held sideways and under a long note, a meal
+    saved with a clock far off, the date picker that takes the new day,
+    also while it is open and after a stop, History with a day open in
+    place and Back,
     **Take a photo** through the camera provider, also with a camera that
     crashed after it wrote the photo and one that gave none, **Choose
     photos** for the free places, a photo removed, a form that comes
@@ -1761,8 +1765,9 @@ second build must write the same mapping file, or the release stops. See
     Sync**.
   - `MealsScreenshotTest`: every screen, sheet, dialog and menu in the
     four standard configurations, also an open day with no meals, when
-    the database cannot be read or refuses a save, with a photo not on
-    this phone, being made or not read, and with the snackbars on the screen and
+    the database cannot be read or refuses a save, with every wrong
+    field of the form, with a photo not on this phone, being made, not
+    read or not kept after a stop, and with the snackbars on the screen and
     on the sheet, with each dialog of backup and restore, Settings with
     each state of the recovery key and the app lock and with sync on,
     with photos that wait for Wi-Fi and without the Sync app, the

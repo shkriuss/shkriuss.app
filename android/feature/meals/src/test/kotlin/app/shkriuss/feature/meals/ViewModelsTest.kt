@@ -463,6 +463,24 @@ class ViewModelsTest {
     }
 
     @Test
+    fun eachSaveRefusedForAWrongFieldAsksTheScreenToShowIt() {
+        val model = openNew()
+        model.onNameChange("a".repeat(101))
+        model.save()
+        assertEquals(1, model.state.await { it.form?.nameProblem != null }.form!!.refusals)
+
+        // Also with the same words.
+        model.save()
+        model.state.await { it.form?.refusals == 2 }
+
+        // Another field is wrong now.
+        model.onNameChange("Khachapuri")
+        model.onTimeChange(FIVE_PAST_ONE + 1)
+        model.save()
+        assertEquals(3, model.state.await { it.form?.timeLater == true }.form!!.refusals)
+    }
+
+    @Test
     fun aTimeLaterThanTheCurrentMinuteIsRefusedOnlyWhenTheTimeChanged() {
         val model = openNew()
         assertTrue(model.refusesTime(FIVE_PAST_ONE + 1))

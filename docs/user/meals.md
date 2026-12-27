@@ -573,6 +573,10 @@ Other:
     **Save** and **Cancel**. Wait a few seconds until it goes.
 23. If "Could not open your meals." stays for more than a few seconds,
     swipe Meals away in the list of recent apps, and open it again.
+24. If you paste a text in which another app cut an emoji in half, the
+    character after the half can change when Meals saves the text. If
+    more emoji follow the half directly, they all change, and so does the
+    character after them.
 
 Not in this version:
 

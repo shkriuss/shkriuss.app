@@ -17,9 +17,10 @@ Not released yet.
 - **Add a meal** opens the form, a sheet: the kind, what you ate, the
   date and time, up to 4 photos and a note, with **Save**, **Cancel**
   and, on a meal you edit, **Delete** with **Undo**. A wrong field says
-  why under it. A change asks "Discard your changes?" before the form
-  closes without **Cancel**. A save that fails keeps the form, with what
-  was typed and its photos.
+  why under it, and a refused **Save** brings the first one into sight.
+  A change asks "Discard your changes?" before the form closes without
+  **Cancel**. A save that fails keeps the form, with what was typed and
+  its photos.
 - If the database cannot be read, the screen says "Could not open your
   meals." It tries again every two seconds until it can. If the message
   stays, close Meals and open it again.
@@ -67,11 +68,6 @@ Not released yet.
   camera details, and not the second image, the gain map, that an
   "Ultra HDR" photo holds. An image of more than 200 million pixels is refused
   before it is read. At most 2 GB of photos in all.
-- The rules of the specification work as plain code, with tests: the
-  limits of every value; Today, which moves at midnight; History with
-  its days; the meal form, which writes only what changed, with up to
-  4 photos; the state of each photo and why it cannot be opened; and
-  **Save a copy** of a photo.
 - Before the recovery key, the keys of photos come from a key on this
   phone only. Once the recovery key is set up, they move to it, one
   photo at a time, while Meals is open.
@@ -80,8 +76,7 @@ Not released yet.
   save. At every start Meals wipes what a stop left, and removes what
   the camera app wrote.
 - Every screen of Meals is behind the app lock, also the form, its
-  pickers and questions and the photo view, and a test checks it for
-  every one, from now on.
+  pickers and questions and the photo view.
 - Permissions: the two of the app lock's screens
   ([permissions.md](../../../docs/security/permissions.md#meals-appshkriussmeals)).
   No camera permission, no notifications, no network, no storage.

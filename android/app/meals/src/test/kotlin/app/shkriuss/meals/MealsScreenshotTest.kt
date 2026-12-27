@@ -245,17 +245,26 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeWindows("EditMeal", config, FORM)
     }
 
-    /** Save with a name and a note that are too long: both say why. */
+    /** Save with a name and a note that are too long, and a time that has not come yet: each says why. */
     @Test
     fun theFormWithItsErrors() {
-        start()
-        compose.tap(R.string.meals_add_meal)
-        compose.waitFor(field(words(R.string.meals_what_you_ate)))
-        compose.onNode(field(words(R.string.meals_what_you_ate))).performTextInput("Khachapuri ".repeat(10))
+        compose.openAMealWithATimeThatHasNotComeYet(start = ::start)
+        compose.onNode(field(words(R.string.meals_what_you_ate))).performTextReplacement("Khachapuri ".repeat(10))
         compose.onNode(field(words(R.string.meals_note))).performTextInput("A long note about the market. ".repeat(17))
         compose.tap(R.string.meals_save)
         compose.waitFor(hasError("A name has at most 100 characters."))
         compose.captureWholeWindows("FormErrors", config, FORM)
+    }
+
+    /** Android stopped Meals while the form held a new photo: the form comes back without it, and says so. */
+    @Test
+    fun theFormWhoseNewPhotosWereNotKept() {
+        use24HourClock()
+        pickerDocuments()
+        compose.afterAStopWithANewPhotoInTheForm {
+            compose.waitForText(words(R.string.meals_photos_lost))
+            compose.captureWholeWindows("FormPhotosLost", config, FORM)
+        }
     }
 
     /** A save the database refuses: "Could not save the meal. Try again." above the buttons, and the form stays with what was typed. */

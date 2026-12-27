@@ -15,15 +15,17 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
  * What Meals' one activity does itself: photos may be made only while it
- * is on the screen; when Meals leaves the screen, the Undo of the
- * snackbar ends, and what it would bring back is wiped, but a turn of the
- * phone keeps it (docs/apps/meals/spec.md, "Deleting and the wipe").
+ * is on the screen, also with a second one over it; when Meals leaves the
+ * screen, the Undo of the snackbar ends, and what it would bring back is
+ * wiped, but a turn of the phone keeps it (docs/apps/meals/spec.md,
+ * "Deleting and the wipe").
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = UnlockedMealsApp::class)
@@ -89,5 +91,25 @@ class MealsActivityTest {
             scenario.moveToState(Lifecycle.State.CREATED)
             assertFalse(runBlocking { services.fileKeysUsable.first() })
         }
+    }
+
+    /** Another app can open a second screen of Meals over the first, which stops only after the second has started. */
+    @Test
+    fun photoKeysMayBeMadeAsLongAsOneOfTwoScreensOfMealsIsOnTheScreen() {
+        fun usable() = runBlocking { test.services.fileKeysUsable.first() }
+        val first = Robolectric.buildActivity(MealsActivity::class.java).setup().pause()
+        val second = Robolectric.buildActivity(MealsActivity::class.java).setup()
+        first.stop()
+        assertTrue("With the second screen over the first", usable())
+
+        // Back closes the second. The first starts before the second stops.
+        second.pause()
+        first.restart().resume()
+        second.stop().destroy()
+        assertTrue("Back on the first screen", usable())
+
+        first.pause().stop()
+        assertFalse("With no screen of Meals left", usable())
+        first.destroy()
     }
 }
