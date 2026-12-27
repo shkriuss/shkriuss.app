@@ -1014,7 +1014,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 18 test classes with 374 tests: the limits of every
+- `feature/notes` has 18 test classes with 375 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -1627,7 +1627,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 17 test classes with 339 tests: the schema,
+- `feature/meals` has 17 test classes with 340 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1952,6 +1952,9 @@ app must say which folder holds its files, or that it stores none.
 `forgetDatabase` of `DamagedFiles.kt` deletes a database with the note
 that the app had it. A test that deletes a database and makes it again
 under the same name needs it: otherwise the app finds its file lost.
+`UnreadableFolder` is a real folder that opens and whose names cannot be
+read, for a test of code that lists a folder: `File.listFiles` gives an
+empty list for it, and no error.
 `StartedModels` holds the ViewModels of a test and stops them at its
 end.
 

@@ -18,6 +18,10 @@ year. Its specification is
   that open them. After that, the app lock could be off, or Reminders
   asked for your 24 recovery words again. Now Reminders leaves them as
   they are.
+- If you had tapped **Start empty** and the phone could not read a folder
+  for a moment, Reminders could open your reminders all the same, and put
+  them aside at a later start, with what you added since. Now Reminders
+  asks again first.
 
 ## 1.1.0 (2026-12-26)
 

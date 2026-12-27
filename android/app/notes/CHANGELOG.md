@@ -24,6 +24,14 @@ again with search. Its specification is
   your 24 recovery words again. Without a recovery key, the files you
   had attached could never be opened again. Now Notes leaves them as
   they are.
+- If you tapped **Start empty** before you had a recovery key, Notes keeps
+  the only keys to the attached files that it put aside. If the phone could
+  not read a folder for a moment, Notes could delete those keys. Now it
+  deletes them only once it is certain that no damaged file is put aside.
+- If you had tapped **Start empty** and the phone could not read a folder
+  for a moment, Notes could open your notes all the same, and put them
+  aside at a later start, with what you added since. Now Notes asks again
+  first.
 
 ## 1.1.0 (2026-12-26)
 
