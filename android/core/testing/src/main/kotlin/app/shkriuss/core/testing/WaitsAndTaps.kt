@@ -62,8 +62,9 @@ fun ComposeTestRule.row(start: String): SemanticsNodeInteraction {
 /**
  * Taps the one thing that can be tapped and matches [matcher], once it
  * shows and is enabled, as TalkBack does ([tapAsTalkBack]). A button can
- * show before it is enabled, as while its screen still loads, and a tap
- * then does nothing. What can be typed in does not count. The tap fails if
+ * show before it is enabled, as while its screen still loads. No user can
+ * tap it then, but Compose would run its action for a test, and the screen
+ * may drop it. What can be typed in does not count. The tap fails if
  * nothing matches after five seconds, or if more than one thing does.
  */
 fun ComposeTestRule.tap(matcher: SemanticsMatcher) {

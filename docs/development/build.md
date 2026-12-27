@@ -379,7 +379,7 @@ second build must write the same mapping file, or the release stops. See
   `core/testing`, checks the names of the four screenshot
   configurations, and the screen that each one sets up
   ([Screenshot tests](#screenshot-tests)).
-- `core/crypto` has 30 test classes with 315 tests. They are the items 1
+- `core/crypto` has 30 test classes with 316 tests. They are the items 1
   to 8 and 10 to 13 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
   the rules for hardware keys, and the example file of the backup format
@@ -437,7 +437,8 @@ second build must write the same mapping file, or the release stops. See
   - `RefusedCertificatesTest` checks the reasons the system gives when it
     refuses a server's certificate, on certificates made for the test:
     expired, not valid yet, with an authority that has expired, or of an
-    unknown authority. The Sync app picks its words by them. The test is
+    unknown authority, also when that is only a second way beside a
+    trusted one. The Sync app picks its words by them. The test is
     here because a check of a certificate is cryptography.
   - Six of the classes are in `src/sharedTest/`, with the helpers they
     use: `DesignVectorsTest`, `PublishedVectorsTest`, `RecoveryWordsTest`,

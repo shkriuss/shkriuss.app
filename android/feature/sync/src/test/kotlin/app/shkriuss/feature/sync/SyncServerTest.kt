@@ -8,7 +8,9 @@ import java.net.SocketTimeoutException
 import java.security.cert.CertPathValidatorException
 import java.security.cert.CertificateException
 import java.security.cert.CertificateExpiredException
+import java.security.cert.CertificateFactory
 import java.security.cert.CertificateNotYetValidException
+import java.util.Base64
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLPeerUnverifiedException
 import org.junit.Assert.assertArrayEquals
@@ -137,6 +139,17 @@ class SyncServerTest {
             assertEquals("the server's authority", HttpResult.CertificateDates, resultFor(CertificateException("Unacceptable certificate", date)))
         }
         assertEquals(HttpResult.Untrusted, resultFor(CertificateException(CertPathValidatorException("Trust anchor for certification path not found."))))
+
+        // Android names no date when a second way to an authority ends at one it does not know. The path it could not use still holds the certificate.
+        fun noAuthorityFor(vararg path: String): CertificateException {
+            val factory = CertificateFactory.getInstance("X.509")
+            val certificates = path.map { factory.generateCertificate(Base64.getDecoder().decode(it).inputStream()) }
+            return CertificateException(CertPathValidatorException("Trust anchor for certification path not found.", null, factory.generateCertPath(certificates), -1))
+        }
+        assertEquals(HttpResult.CertificateDates, resultFor(noAuthorityFor(EXPIRED)))
+        assertEquals(HttpResult.CertificateDates, resultFor(noAuthorityFor(NOT_VALID_YET)))
+        assertEquals("one of the path", HttpResult.CertificateDates, resultFor(noAuthorityFor(VALID, EXPIRED)))
+        assertEquals(HttpResult.Untrusted, resultFor(noAuthorityFor(VALID)))
     }
 
     @Test
@@ -278,5 +291,34 @@ class SyncServerTest {
         Thread.sleep(400)
         assertFalse(late)
     }
-}
 
+    /** Certificates of `RefusedCertificatesTest` in `core/crypto`, for their dates only. */
+    private companion object {
+        /** From 2020 to 2120. */
+        const val VALID =
+            "MIIBmjCCAUCgAwIBAgIUB2i/Htx/faup8nDFb2HLNNVnFQwwCgYIKoZIzj0EAwIwGTEXMBUGA1UEAwwOVGVzdCBhdXRob3JpdHkw" +
+            "IBcNMjAwMTAxMDAwMDAwWhgPMjEyMDAxMDEwMDAwMDBaMCMxITAfBgNVBAMMGHN5bmMuZXhhbXBsZS53b3JrZXJzLmRldjBZMBMG" +
+            "ByqGSM49AgEGCCqGSM49AwEHA0IABOBFMeWUEUM9sjiBLU1CNNfGkRtaVJCj8kSbodeyEXvkir1xU+8m6QeEizkAPkufisgV6eH0" +
+            "77sthzo+V/+H2LSjWjBYMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/BAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMBMCMGA1UdEQQc" +
+            "MBqCGHN5bmMuZXhhbXBsZS53b3JrZXJzLmRldjAKBggqhkjOPQQDAgNIADBFAiBhnOtQDgT/khNdXdM18D1Nui+l7M7rBEU6Hb1c" +
+            "Eg6cjwIhAIlC2hcKAUlqwX8GM01mCGpd+zD/HFoMSt/8dnOQ8auC"
+
+        /** Until April 2020. */
+        const val EXPIRED =
+            "MIIBlzCCAT6gAwIBAgIUXbjUyns/B33slvETF8U0QxFJ5pYwCgYIKoZIzj0EAwIwGTEXMBUGA1UEAwwOVGVzdCBhdXRob3JpdHkw" +
+            "HhcNMjAwMTAxMDAwMDAwWhcNMjAwNDAxMDAwMDAwWjAjMSEwHwYDVQQDDBhzeW5jLmV4YW1wbGUud29ya2Vycy5kZXYwWTATBgcq" +
+            "hkjOPQIBBggqhkjOPQMBBwNCAASWJYFfZ/ZmSwvdL7U6EgxKtHdSh8q3ZWd8zEwImo2wy0H8eUNRKbkbCWFxb0Owy2KbcCPx2gxa" +
+            "ZJZ5gpvIrh8Ro1owWDAMBgNVHRMBAf8EAjAAMA4GA1UdDwEB/wQEAwIHgDATBgNVHSUEDDAKBggrBgEFBQcDATAjBgNVHREEHDAa" +
+            "ghhzeW5jLmV4YW1wbGUud29ya2Vycy5kZXYwCgYIKoZIzj0EAwIDRwAwRAIgAPC/1k906EbZlk8DRz1PJ+Ojg9YOiMsv+UEMBbdj" +
+            "Rl4CIFrsODw963NxeulVbf98szJE2yjfDTKzkV+uczRFhcFf"
+
+        /** From 2119. */
+        const val NOT_VALID_YET =
+            "MIIBnTCCAUKgAwIBAgIUBDTnK6V+rva0a5rot3o0IR4+4xMwCgYIKoZIzj0EAwIwGTEXMBUGA1UEAwwOVGVzdCBhdXRob3JpdHkw" +
+            "IhgPMjExOTAxMDEwMDAwMDBaGA8yMTE5MDQwMTAwMDAwMFowIzEhMB8GA1UEAwwYc3luYy5leGFtcGxlLndvcmtlcnMuZGV2MFkw" +
+            "EwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEyj3UPiHdxfhOTZK8tXuHX9gvI5t0SF/kKQ28k7qm27zJMjPa1WKn4mqjGsdmB3ZpEgTN" +
+            "Dr8OWMg/cpLmn/b1AaNaMFgwDAYDVR0TAQH/BAIwADAOBgNVHQ8BAf8EBAMCB4AwEwYDVR0lBAwwCgYIKwYBBQUHAwEwIwYDVR0R" +
+            "BBwwGoIYc3luYy5leGFtcGxlLndvcmtlcnMuZGV2MAoGCCqGSM49BAMCA0kAMEYCIQDna//YifaLAy5MT3SWcAvclZWM1WPSmmHQ" +
+            "7Pi3WThYhQIhAKjzD+DK3msa14pXsM9KaraBz+MJ5BA061APHMxo8EIQ"
+    }
+}

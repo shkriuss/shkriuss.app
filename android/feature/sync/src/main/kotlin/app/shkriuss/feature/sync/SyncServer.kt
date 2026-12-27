@@ -16,6 +16,7 @@ import java.security.cert.CertPathValidatorException
 import java.security.cert.CertificateException
 import java.security.cert.CertificateExpiredException
 import java.security.cert.CertificateNotYetValidException
+import java.security.cert.X509Certificate
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.HttpsURLConnection
@@ -38,7 +39,10 @@ sealed interface HttpResult {
     /** The server's certificate is not one Android trusts. */
     data object Untrusted : HttpResult
 
-    /** Android refused the server's certificate for its dates: by the phone's clock it has expired, or is not valid yet. */
+    /**
+     * Android refused the server's certificate, and by the phone's clock it,
+     * or one it depends on, has expired or is not valid yet.
+     */
     data object CertificateDates : HttpResult
 }
 
@@ -114,7 +118,7 @@ class HttpsTransport : Transport {
          * What a connection that failed with [error] counts as: a
          * certificate this phone does not trust, or one for another host
          * name, is [HttpResult.Untrusted], or [HttpResult.CertificateDates]
-         * when Android names its dates; anything else is no answer.
+         * when one is out of date; anything else is no answer.
          *
          * The connection has failed in each case, and nothing was sent. The
          * reason only picks the words Sync shows: Android gives one reason
@@ -126,10 +130,33 @@ class HttpsTransport : Transport {
             if (error !is SSLHandshakeException) return HttpResult.NoAnswer
             val causes = generateSequence<Throwable>(error) { it.cause }
             return when {
-                causes.any { it is CertificateExpiredException || it is CertificateNotYetValidException } -> HttpResult.CertificateDates
+                causes.any(::isAboutDates) -> HttpResult.CertificateDates
                 causes.any { it is CertPathValidatorException || it is CertificateException } -> HttpResult.Untrusted
                 else -> HttpResult.NoAnswer
             }
+        }
+
+        /**
+         * True if [reason] names the dates of a certificate, or carries a
+         * certificate that is out of date. Android does not name the dates
+         * when the server also sends a second way to an authority, as
+         * servers behind Cloudflare can, and this phone does not know that
+         * one: it then gives only the reason why the second way failed.
+         */
+        private fun isAboutDates(reason: Throwable): Boolean = when (reason) {
+            is CertificateExpiredException, is CertificateNotYetValidException -> true
+            is CertPathValidatorException -> reason.certPath?.certificates.orEmpty().any { it is X509Certificate && isOutOfDate(it) }
+            else -> false
+        }
+
+        /** True if [certificate] has expired by the phone's clock, or is not valid yet. */
+        private fun isOutOfDate(certificate: X509Certificate): Boolean = try {
+            certificate.checkValidity()
+            false
+        } catch (_: CertificateExpiredException) {
+            true
+        } catch (_: CertificateNotYetValidException) {
+            true
         }
 
         /** The bytes of [input], or null if there are more than [most]. [beforeRead] runs before each read. */

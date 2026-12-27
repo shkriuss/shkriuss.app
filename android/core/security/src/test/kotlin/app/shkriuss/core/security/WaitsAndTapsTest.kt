@@ -159,13 +159,14 @@ class WaitsAndTapsTest {
     @Test
     fun aTapWaitsUntilTheItemIsEnabled() {
         var enabled by mutableStateOf(false)
-        compose.setContent { Item("button", text = "Continue", enabled = enabled) }
+        // Compose runs the action of a disabled item too, so the name says in which state it was tapped.
+        compose.setContent { Item(if (enabled) "enabled" else "disabled", text = "Continue", enabled = enabled) }
         thread {
             Thread.sleep(200)
             enabled = true
         }
         compose.tap("Continue")
-        assertEquals(listOf("button"), tapped)
+        assertEquals(listOf("enabled"), tapped)
     }
 
     @Test

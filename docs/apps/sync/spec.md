@@ -97,7 +97,7 @@ use it." Only its **Done** takes the address out.
    | What happens | What the step says |
    |---|---|
    | No connection, no such host, a failed handshake | "Could not reach the server. Check the address and that the phone is online." |
-   | A certificate Android refuses for its dates: by the phone's clock it has expired, or is not valid yet | "The server's certificate is not valid at this phone's date and time. If this phone's clock is off, set it in Android's settings, then try again." |
+   | A certificate refused for its dates: Android refuses it, and by the phone's clock it, or one it depends on, has expired or is not valid yet | "The server's certificate is not valid at this phone's date and time. If this phone's clock is off, set it in Android's settings, then try again." |
    | Any other certificate Android does not trust | "The server's certificate is not one this phone trusts." |
    | A redirect, another HTTP status, a broken layout | "This address does not answer as a sync server." |
    | No version 1 | "Update the Sync app." when its lowest is above 1, else "Update your server." |
@@ -353,6 +353,11 @@ The device line on Apps shows the first that applies, as the protocol's
    no number. Only the words differ. The connection fails as for any
    other certificate that Android refuses, nothing is sent, and the
    4-hour wait is the same.
+   - Android does not always name the dates. A server can send a second
+     way to an authority, as servers behind Cloudflare can. When Android
+     does not know that authority, it says only so. So Sync also reads
+     the dates of the certificates in Android's answer. A certificate
+     that is out of date and of an unknown authority gets this line too.
 3. **Join again** and **Join another server** write `stage` 0 and drop
    the server's values first, then delete the device key and the name
    key, and open the join steps. **Join again** fills in the address.
