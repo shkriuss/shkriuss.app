@@ -273,10 +273,12 @@ had, not for a new recovery key.
 3. If you no longer have those words, tap **I do not have those words**.
    Then create a new recovery key, or enter other words. The old words
    no longer work for this app then.
-   - The files on this phone stay, unless the screen says that their key
-     is gone. Then the files and photos in this app can never be opened
-     again. Only the old words can bring that key back, so look for them
-     first.
+   - What you typed into the app stays, always.
+   - The files on this phone stay too, unless the screen says that the
+     key for files is gone. Then files and photos that do not open now
+     can never be opened again. Only the old words can bring that key
+     back, so look for them first. An app without files and photos loses
+     nothing by it.
    - A backup made with the old words opens only with them, and the app
      no longer syncs with apps that use them.
    - With the app lock on, turn it off first. The screen says so.

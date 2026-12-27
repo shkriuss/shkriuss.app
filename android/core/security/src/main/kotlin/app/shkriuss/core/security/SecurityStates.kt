@@ -166,8 +166,8 @@ data class EnterDifferentKey(val keyId: String?) : EnterScreen
 
 /**
  * The words do not finish an unfinished setup. They can start it over.
- * [losesFiles] is true if the files that the app has now can then never be
- * opened again.
+ * [losesFiles] is true if files of the app that do not open now can then
+ * never be opened again.
  */
 data class EnterStartOverOffer(val losesFiles: Boolean = false) : EnterScreen
 
@@ -221,7 +221,7 @@ data class SecurityState(
     val keysUnsure: Boolean = false,
     /** True if an unfinished setup can be started over: nothing on this phone brings its keys back. */
     val canStartOver: Boolean = false,
-    /** True if the files that the app has now can never be opened again after that. */
+    /** True if files of the app that do not open now can never be opened again after that. */
     val startingOverLosesFiles: Boolean = false,
     val needsRepair: Boolean = false,
     /** True if a key file that the words bring back is missing, though the app has its keys. */

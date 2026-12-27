@@ -30,8 +30,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * Key files of an app went missing (docs/security/crypto-design.md, "A
- * damaged or missing keyset file"), with real keys on the stand-in for the
+ * Key files of an app went missing (docs/security/crypto-design.md,
+ * "Unfinished, or a new app"), with real keys on the stand-in for the
  * Keystore. Whatever is missing, the security screen has a button for the
  * 24 words, the words bring everything back, and no screen sends the user
  * to a new recovery key that would close the files for good.

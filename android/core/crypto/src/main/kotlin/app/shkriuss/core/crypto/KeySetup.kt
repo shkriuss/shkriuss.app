@@ -89,9 +89,9 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * is allowed in one case: it is the old keyset, which is kept as
      * `file-key-old`.
      *
-     * Without a `record` that opens, the note of the recovery key checks
-     * the words too ([KeyVault.notedKeyId]), so that key files that went
-     * missing are made again only from the right ones.
+     * With neither a `record` nor a `backup` that opens, the note of the
+     * recovery key checks the words ([KeyVault.notedKeyId]), so that key
+     * files that went missing are made again only from the right ones.
      *
      * A damaged `record`, `backup` or `file-key` is repaired here, if the
      * words are proven: another of the three opens and is exactly the
@@ -229,20 +229,24 @@ class KeySetup internal constructor(private val vault: KeyVault) {
 
     /**
      * For an app without a `record` that opens: true if [derived] comes
-     * from another recovery key than the one the app had. The note of the
-     * recovery key says so. An app that has none, because it lost its keys
-     * before it wrote notes, can still tell by the `file-key` of the app
-     * lock: the app lock needs a finished setup, so that keyset is a
-     * derived one. It is in memory only while the app is unlocked. Until
-     * then nothing can check the words, unless [backup] did already, and
-     * this throws [BlobException]. A [fileKey] that opens without a prompt
-     * can be the random one and shows nothing.
+     * from another recovery key than the one the app had. A [backup] that
+     * opens has settled that already: it is exactly what the words derive,
+     * or the caller stopped. It goes before the note of the recovery key,
+     * whose bytes nothing checks. Without it the note says so. An app that
+     * has none, because it lost its keys before it wrote notes, can still
+     * tell by the `file-key` of the app lock: the app lock needs a finished
+     * setup, so that keyset is a derived one. It is in memory only while
+     * the app is unlocked. Until then nothing can check the words, and this
+     * throws [BlobException]. A [fileKey] that opens without a prompt can
+     * be the random one and shows nothing.
      */
     private fun isOfAnotherKey(derived: DerivedKeysets, backup: Stored, fileKey: Stored): Boolean {
+        // Looked at in every case: a note that cannot be read now would stop the last step.
         val noted = vault.notedKeyId()
+        if (backup is Stored.Open) return false
         if (noted != null) return noted !in KeysetCodec.keyIds(derived.record)
         val canTell = fileKey is Stored.NeedsPrompt && !vault.isDamagedBehindPrompt(KeysetName.FILE_KEY)
-        if (!canTell || backup is Stored.Open) return false
+        if (!canTell) return false
         val unlocked = vault.fileKeyInMemory() ?: throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         return !KeysetCodec.holdsAll(unlocked, derived.fileKey)
     }
@@ -326,10 +330,37 @@ class KeySetup internal constructor(private val vault: KeyVault) {
 
     /**
      * True if the `file-key` of an unfinished setup is gone: only the words
-     * of that setup bring it back. After [startOver], the files that the
-     * app has now can never be opened again.
+     * of that setup bring it back. After [startOver], the files that it
+     * sealed can never be opened again.
+     *
+     * A `file-key` that opens can be another one: that of a start over that
+     * stopped, or a random one that an older version of the app made after
+     * the loss. The key ID of the setup tells them apart ([keyIdOfSetup]),
+     * because every derived keyset carries it. If nothing names that key
+     * ID, nothing shows a loss. While Android cannot open or read a file
+     * that decides this, the answer is true: a screen may promise that
+     * files stay only if the app can tell.
      */
-    internal fun startingOverLosesFiles(): Boolean = canStartOver() && isToStore(vault.look(KeysetName.FILE_KEY))
+    internal fun startingOverLosesFiles(): Boolean {
+        if (!canStartOver()) return false
+        val fileKey = vault.look(KeysetName.FILE_KEY) as? Stored.Open ?: return true
+        val ofSetup = try {
+            keyIdOfSetup() ?: return false
+        } catch (_: BlobException) {
+            return true
+        }
+        val fileKeyOld = vault.look(KeysetName.FILE_KEY_OLD) as? Stored.Open
+        return listOfNotNull(fileKey, fileKeyOld).none { ofSetup in KeysetCodec.keyIds(it.keyset) }
+    }
+
+    /**
+     * The key ID of the recovery key that an app without a `record` got its
+     * keys from: the note of the recovery key names it, or else a `backup`
+     * that opens. Null if neither does. Throws [BlobException] if a note may
+     * be there but Android cannot read it now.
+     */
+    private fun keyIdOfSetup(): KeyId? =
+        vault.notedKeyId() ?: (vault.look(KeysetName.BACKUP) as? Stored.Open)?.let { KeysetCodec.primaryId(it.keyset) }
 
     /**
      * Throws [BlobException] if no setup can go on now, because Android

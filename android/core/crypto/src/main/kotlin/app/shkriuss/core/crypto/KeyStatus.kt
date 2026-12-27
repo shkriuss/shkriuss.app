@@ -42,9 +42,9 @@ class KeyStatus internal constructor(
      */
     val canStartOver: Boolean,
     /**
-     * True if starting over closes the files that the app has now for good,
-     * because the key that opens them went missing. The screen says so
-     * before.
+     * True if starting over closes files of the app for good, because the
+     * key that opens them went missing, or if the app cannot tell now. The
+     * screen says so before.
      */
     val startingOverLosesFiles: Boolean,
     /**

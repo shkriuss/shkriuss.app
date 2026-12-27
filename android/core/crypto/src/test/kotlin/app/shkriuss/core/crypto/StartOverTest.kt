@@ -284,6 +284,7 @@ class StartOverTest {
             val stopped = app.open()
             assertEveryFileOpens(stopped, files, "stop $stopBefore")
             assertTrue("stop $stopBefore", stopped.status().setupIsUnfinished)
+            assertFalse("stop $stopBefore: every file key is kept", stopped.status().startingOverLosesFiles)
             addFile(stopped, files, fileId(10 + stopBefore))
 
             assertEquals("stop $stopBefore", StartOverResult.STORED, app.open().setup.startOver(fresh))

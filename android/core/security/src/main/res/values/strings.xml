@@ -62,7 +62,7 @@
     <string name="sec_cancel">Cancel</string>
     <string name="sec_start_over_title">Start over?</string>
     <string name="sec_start_over_text">You use a new recovery key, or other words. The old words will no longer work for this app. A backup made with them opens only with them, and this app no longer syncs with apps that use them. Files on this phone stay.</string>
-    <string name="sec_start_over_text_files">You use a new recovery key, or other words. The old words will no longer work for this app. A backup made with them opens only with them, and this app no longer syncs with apps that use them. The key of the files in this app is gone, and only the old words can bring it back. If you start over, files and photos that are in this app now can never be opened again.</string>
+    <string name="sec_start_over_text_files">You use a new recovery key, or other words. The old words will no longer work for this app. A backup made with them opens only with them, and this app no longer syncs with apps that use them. The key for files is gone, and only the old words can bring it back. If you start over, files and photos that do not open now can never be opened again. Everything else in this app stays, such as what you typed.</string>
     <string name="sec_start_over_create">Create a new recovery key</string>
     <string name="sec_start_over_enter">Enter other words</string>
 
@@ -117,7 +117,7 @@
     <string name="sec_enter_different">This app has its keys from another recovery key, whose short name is %1$s. These words belong to a different one.</string>
     <string name="sec_enter_different_no_name">This app has its keys from another recovery key. These words belong to a different one.</string>
     <string name="sec_enter_start_over_offer">These are not the words that this app had before. You can start over with them instead. The old words will then no longer work for this app. A backup made with them opens only with them, and this app no longer syncs with apps that use them. Files on this phone stay.</string>
-    <string name="sec_enter_start_over_offer_files">These are not the words that this app had before. You can start over with them instead. The old words will then no longer work for this app. A backup made with them opens only with them, and this app no longer syncs with apps that use them. Files and photos that are in this app now can never be opened again: only the old words can bring back their key.</string>
+    <string name="sec_enter_start_over_offer_files">These are not the words that this app had before. You can start over with them instead. The old words will then no longer work for this app. A backup made with them opens only with them, and this app no longer syncs with apps that use them. Files and photos that do not open now can never be opened again: only the old words can bring back their key. Everything else in this app stays, such as what you typed.</string>
     <string name="sec_enter_start_over">Start over with these words</string>
     <string name="sec_enter_other">Enter other words</string>
 
