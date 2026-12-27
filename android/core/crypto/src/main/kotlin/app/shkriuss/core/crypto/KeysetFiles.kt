@@ -23,10 +23,17 @@ internal interface KeysetStore {
      */
     fun isMissing(name: KeysetName): Boolean
 
-    /** Stores [blob] as [name], so that after a stop either the old blob or the new one is there, whole. */
+    /**
+     * Stores [blob] as [name], so that after a stop either the old blob or
+     * the new one is there, whole. That holds also when it fails: it
+     * throws [BlobException] if it is not sure that the new blob is stored.
+     */
     fun replace(name: KeysetName, blob: ByteArray)
 
-    /** Removes the stored blob of [name], if there is one. */
+    /**
+     * Removes the stored blob of [name], if there is one. Throws
+     * [BlobException] if it is not sure that none is there afterwards.
+     */
     fun delete(name: KeysetName)
 
     /**
@@ -41,11 +48,11 @@ internal interface KeysetStore {
     fun setAside(name: KeysetName)
 
     /**
-     * Removes what a stopped [replace] left behind, and returns the
-     * keysets whose files the store holds. Returns null if the store
-     * cannot be listed, or holds something this code does not know. Then
-     * nobody can say that every keyset was seen, and no hardware key may
-     * be deleted.
+     * Removes what a stopped [replace] left behind, as far as that is
+     * possible now, and returns the keysets whose files the store holds.
+     * Returns null if the store cannot be listed, or holds something this
+     * code does not know. Then nobody can say that every keyset was seen,
+     * and no hardware key may be deleted.
      */
     fun tidy(): Set<KeysetName>?
 }
@@ -61,14 +68,16 @@ internal interface KeysetStore {
  *
  * [readFile] reads the bytes of one file. Tests give one that fails, as
  * storage can when a file cannot be opened or a read stops part way.
- * [flush] writes a folder's names to storage, so that a rename in it
- * survives a power loss. Tests give one that fails, as a full or a failing
+ * [deleteFile] deletes one file in [folder], if it is there. [flush]
+ * writes a folder's names to storage, so that a rename or a removal in it
+ * survives a power loss. Tests give ones that fail, as a full or a failing
  * storage can.
  */
 internal class KeysetFiles(
     private val folder: File,
     private val setAsideFolder: File = File(folder.path + SET_ASIDE_SUFFIX),
     private val readFile: (File) -> ByteArray = File::readBytes,
+    private val deleteFile: (File) -> Unit = { Files.deleteIfExists(it.toPath()) },
     private val flush: (File) -> Unit = ::flushNames,
 ) : KeysetStore {
     override fun read(name: KeysetName): ByteArray? {
@@ -90,26 +99,40 @@ internal class KeysetFiles(
      * flush the folder.
      */
     override fun replace(name: KeysetName, blob: ByteArray) {
-        folder.mkdirs()
         val temporary = File(folder, name.text + TEMPORARY)
-        FileOutputStream(temporary).use { output ->
-            output.write(blob)
-            output.fd.sync()
+        try {
+            folder.mkdirs()
+            FileOutputStream(temporary).use { output ->
+                output.write(blob)
+                output.fd.sync()
+            }
+            Files.move(
+                temporary.toPath(),
+                File(folder, name.text).toPath(),
+                StandardCopyOption.ATOMIC_MOVE,
+                StandardCopyOption.REPLACE_EXISTING,
+            )
+            flushFolder()
+        } catch (_: IOException) {
+            // Only the rename touches the old file, and it does all or nothing. Without it, the new file is of no use.
+            deleteLeftOver(temporary)
+            throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         }
-        Files.move(
-            temporary.toPath(),
-            File(folder, name.text).toPath(),
-            StandardCopyOption.ATOMIC_MOVE,
-            StandardCopyOption.REPLACE_EXISTING,
-        )
-        flushFolder()
     }
 
+    /**
+     * Deletes the file and flushes the folder. The folder is flushed also
+     * when the file is gone already: the call that deleted it may have
+     * failed just before that, and a power loss could then bring the file
+     * back.
+     */
     override fun delete(name: KeysetName) {
-        val file = File(folder, name.text)
-        if (file.exists()) {
-            Files.delete(file.toPath())
-            flushFolder()
+        try {
+            // Not File.exists(): it says "no" also for a file that Android cannot look at now.
+            deleteFile(File(folder, name.text))
+            if (!Files.notExists(folder.toPath())) flushFolder()
+        } catch (_: IOException) {
+            throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         }
     }
 
@@ -158,14 +181,33 @@ internal class KeysetFiles(
             val name = KeysetName.entries.firstOrNull { it.text == file.name }
             when {
                 file.isFile && name != null -> listed += name
-                file.isFile && KeysetName.entries.any { it.text == file.name.removeSuffix(TEMPORARY) } -> Files.delete(file.toPath())
+                file.isFile && KeysetName.entries.any { it.text == file.name.removeSuffix(TEMPORARY) } -> deleteLeftOver(file)
                 else -> known = false
             }
         }
         return if (known) listed else null
     }
 
-    /** Makes the rename itself survive a power loss. */
+    /**
+     * Deletes [temporary], which a [replace] that did not get to its rename
+     * left behind. No keyset is lost with it: the file it was to replace is
+     * whole, and nothing uses a new keyset before it is stored.
+     *
+     * If storage refuses that now, the app goes on, and the next start
+     * tries again. The file is no reason to keep a hardware key either: no
+     * code reads it. But it must go in the end: one that a stopped
+     * [AppLock.turnOff] left holds the file keys under a key that needs no
+     * prompt.
+     */
+    private fun deleteLeftOver(temporary: File) {
+        try {
+            deleteFile(temporary)
+        } catch (_: IOException) {
+            // The next start tries again.
+        }
+    }
+
+    /** Makes a rename or a removal itself survive a power loss. */
     private fun flushFolder() = flush(folder)
 
     companion object {
@@ -174,7 +216,8 @@ internal class KeysetFiles(
         /** The set-aside folder is the keyset folder's name with this added: `shk-keys-set-aside`. */
         const val SET_ASIDE_SUFFIX = "-set-aside"
 
-        private fun flushNames(directory: File) {
+        /** Writes the names in [directory] to storage. */
+        fun flushNames(directory: File) {
             FileChannel.open(directory.toPath(), StandardOpenOption.READ).use { it.force(true) }
         }
     }

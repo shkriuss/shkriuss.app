@@ -25,7 +25,8 @@ class PromptStep<T> internal constructor(
     /**
      * Does the work the prompt allowed. Call it once, and only after the
      * prompt succeeded. Throws [BlobException] if the key could not be
-     * used, for example because the prompt was not really answered.
+     * used, for example because the prompt was not really answered, or if
+     * its keyset file could not be written.
      */
     fun finish(): T {
         markUsed()

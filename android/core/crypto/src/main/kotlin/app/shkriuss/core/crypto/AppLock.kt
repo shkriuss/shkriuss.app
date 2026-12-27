@@ -193,7 +193,8 @@ class AppLock internal constructor(private val vault: KeyVault) {
      * Turns the app lock off, while unlocked: wraps `file-key` with a key
      * that needs no prompt, checks the new blob, replaces the file, and
      * then deletes the Lock key. Throws [BlobException] if the app is
-     * locked.
+     * locked. Throws it also if the file cannot be written now: [state]
+     * then says whether the app lock is still on.
      */
     fun turnOff() = vault.locked {
         val lockKey = vault.namedKeyOrNull(KeysetName.FILE_KEY)

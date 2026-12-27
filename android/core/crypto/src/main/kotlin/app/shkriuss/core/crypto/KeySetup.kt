@@ -95,7 +95,9 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      *
      * Throws [BlobException] if a stored keyset cannot be judged now, or
      * is damaged and the words cannot be proven. Nothing is stored then
-     * either.
+     * either. It throws it also if a keyset file cannot be written now, for
+     * example on a full phone. What was stored before that stays, and the
+     * same words finish it.
      */
     fun storeDerivedKeys(recoveryKey: RecoveryKey): KeySetupResult =
         vault.locked { storeDerived(RecoveryKeyDeriver.recoveryKeyset(listOf(recoveryKey), recoveryKey)) }
@@ -113,8 +115,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * damaged keyset file. The recovery key is not kept: this app is not a
      * keeper afterwards.
      *
-     * Throws [BlobException] as [storeDerivedKeys] does. Nothing is stored
-     * then.
+     * Throws [BlobException] as [storeDerivedKeys] does.
      */
     fun storeHandedOverKeys(keys: HandedOverKeys): KeySetupResult = vault.locked { storeKeysets(keys.derived) }
 
@@ -201,7 +202,8 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * stored from [recoveryKey], `record` last. Each step can be done
      * twice without harm.
      *
-     * Throws [BlobException] if a stored keyset cannot be judged now.
+     * Throws [BlobException] if a stored keyset cannot be judged now, or
+     * its file cannot be written now. The same words then finish it.
      */
     fun startOver(recoveryKey: RecoveryKey): StartOverResult =
         vault.locked { startOverWith(RecoveryKeyDeriver.recoveryKeyset(listOf(recoveryKey), recoveryKey)) }
@@ -658,7 +660,8 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * damaged old keyset is copied to the set-aside folder first. An old
      * keyset that Android cannot look at now stays, and this throws
      * [BlobException]: it is removed once Android can look at it. The same
-     * answer comes while the `record` file cannot be read.
+     * answer comes while the `record` file cannot be read, and when the
+     * old keyset cannot be removed now.
      *
      * With [keepOld], its keys first go into `file-key-kept`, where they
      * stay until [deleteKeptFileKeys]. An app says so while a damaged
@@ -708,7 +711,8 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * database file. Call it only once no such file is put aside any more:
      * what only these keys open can then never be opened again. Without
      * such keys it does nothing. It needs no hardware key, and an unlocked
-     * app stays unlocked.
+     * app stays unlocked. Throws [BlobException] if they cannot be deleted
+     * now.
      */
     fun deleteKeptFileKeys() = vault.locked {
         if (!vault.isMissing(KeysetName.FILE_KEY_KEPT)) vault.remove(KeysetName.FILE_KEY_KEPT)
@@ -728,7 +732,8 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * removed from the keyset folder. The files its keys sealed can then
      * never be opened, on any device. Backup, sync of file records and the
      * app lock work again. Throws [IllegalStateException] if neither case
-     * holds: a keyset that still opens is never given up.
+     * holds: a keyset that still opens is never given up. Throws
+     * [BlobException] if a file cannot be copied or removed now.
      */
     fun giveUpDamagedFileKeys() = vault.locked {
         val names = damagedFileKeysToGiveUp()

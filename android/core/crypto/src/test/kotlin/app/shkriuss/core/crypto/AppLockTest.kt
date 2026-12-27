@@ -489,6 +489,66 @@ class AppLockTest {
     }
 
     @Test
+    fun screenLockRemovedOnAFullPhoneTheFilesStayOpenUntilTheirKeysCanBeStored() {
+        val fixture = appWithKeys()
+        val app = fixture.app
+        val crypto = app.open()
+        crypto.appLock.beginTurnOn(WordsProof(recoveryKey.keyId)).finish()
+        app.hardware.removeScreenLock()
+
+        // Only memory holds the file keys now. A write that fails must not cost them.
+        app.fillPhoneFor(KeysetName.FILE_KEY)
+        assertEquals(AppLockState.RESET, crypto.appLock.state())
+        app.fillPhoneFor(KeysetName.FILE_KEY)
+        assertFilesOpen(crypto, fixture)
+
+        assertEquals("with room again, they are stored", AppLockState.OFF, crypto.appLock.state())
+        assertFilesOpen(app.open(), fixture)
+    }
+
+    @Test
+    fun onAFullPhoneTheAppLockIsNotTurnedOnAndNothingIsLost() {
+        listOf(KeysetName.BACKUP, KeysetName.FILE_KEY).forEach { name ->
+            val fixture = appWithKeys()
+            val app = fixture.app
+            val crypto = app.open()
+
+            app.fillPhoneFor(name)
+            val answer = TestKeys.answerOf { crypto.appLock.beginTurnOn(WordsProof(recoveryKey.keyId)).finish() }
+
+            assertEquals(name.text, BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, answer)
+            assertEquals(name.text, AppLockState.OFF, crypto.appLock.state())
+            assertFalse("the key of the lock that is not on", lockKey.alias in app.hardware.existing())
+            assertFilesOpen(crypto, fixture)
+            val later = app.open()
+            assertFilesOpen(later, fixture)
+            assertRecordsWork(later, fixture)
+            assertNotNull(later.backups.keyId())
+            later.appLock.beginTurnOn(WordsProof(recoveryKey.keyId)).finish()
+            assertEquals(name.text, AppLockState.ON, app.open().appLock.state())
+        }
+    }
+
+    @Test
+    fun onAFullPhoneTheAppLockIsNotTurnedOffAndNoCopyWithoutPromptIsLeft() {
+        val fixture = appWithKeys()
+        val app = fixture.app
+        val crypto = app.open()
+        crypto.appLock.beginTurnOn(WordsProof(recoveryKey.keyId)).finish()
+        val before = app.snapshot()
+
+        app.fillPhoneFor(KeysetName.FILE_KEY)
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.appLock.turnOff() })
+
+        assertEquals(AppLockState.ON, crypto.appLock.state())
+        assertEquals("no other copy of the file keys", before, app.snapshot())
+        assertFilesOpen(crypto, fixture)
+        crypto.appLock.turnOff()
+        assertEquals(AppLockState.OFF, crypto.appLock.state())
+        assertFilesOpen(app.open(), fixture)
+    }
+
+    @Test
     fun theFileKeyKeysetOpensOnlyWithItsOwnLockKey() {
         val fixture = appWithKeys()
         val app = fixture.app

@@ -144,6 +144,71 @@ class FileKeyMoveTest {
     }
 
     @Test
+    fun aFullPhoneAtEachWriteOfTheSetupIsReportedAndTheSameWordsFinishIt() {
+        listOf(KeysetName.FILE_KEY_OLD, KeysetName.FILE_KEY, KeysetName.BACKUP, KeysetName.RECORD).forEach { name ->
+            val (app, files) = appWithFiles()
+            val crypto = app.open()
+            assertEveryFileOpens(crypto, files)
+
+            app.fillPhoneFor(name)
+            assertEquals(name.text, BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.storeDerivedKeys(recoveryKey) })
+
+            assertFalse("${name.text}: it does not look set up", crypto.status().hasDerivedKeys)
+            assertNull(name.text, app.keyOf(name).takeIf { name != KeysetName.FILE_KEY })
+            assertEveryFileOpens(crypto, files)
+            assertEveryFileOpens(app.open(), files)
+            // In the same run too: the user tries again once there is room.
+            assertEquals(name.text, KeySetupResult.STORED, crypto.setup.storeDerivedKeys(recoveryKey))
+            assertTrue(app.open().status().hasDerivedKeys)
+            assertEveryFileOpens(app.open(), files)
+        }
+    }
+
+    /**
+     * Each write puts its new file in place, and storage cannot say that it
+     * stays. The old file-key must not stay in memory: the move would take
+     * it for the current one, find nothing to seal again, and delete the
+     * only keyset that opens the files.
+     */
+    @Test
+    fun aSetupWhoseWritesFailAfterTheirRenameLeavesNoOldKeyInMemory() {
+        val (app, files) = appWithFiles()
+        val crypto = app.open()
+        app.flushFails = true
+        repeat(4) { write ->
+            assertEveryFileOpens(crypto, files)
+            assertEquals("write $write", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.storeDerivedKeys(recoveryKey) })
+        }
+
+        assertTrue("record is there, whatever the last answer was", crypto.status().hasDerivedKeys)
+        fileIds.forEach { id -> assertFalse("sealed by the old key", crypto.files.isSealedByCurrentKey(files.wrapped.getValue(id))) }
+        assertEveryFileOpens(crypto, files)
+        assertEveryFileOpens(app.open(), files)
+    }
+
+    @Test
+    fun aMoveWhoseOldKeysetCannotBeRemovedNowIsStillPending() {
+        val (app, files) = appWithFiles()
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+        val crypto = app.open()
+        fileIds.forEach { id -> files.wrapped[id] = crypto.files.sealAgain(id, files.wrapped.getValue(id)) }
+
+        app.cannotDelete = setOf("file-key-old")
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.finishFileKeyMove(keepOld = false) })
+
+        assertNull("the keysets left memory", app.vault.fileKeyInMemory())
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+        assertFalse(crypto.backups.mayMakeBackup())
+        assertFalse(crypto.appLock.canTurnOn())
+        assertEveryFileOpens(crypto, files)
+
+        app.cannotDelete = emptySet()
+        crypto.setup.finishFileKeyMove(keepOld = false)
+        assertFalse(crypto.setup.fileKeyMoveIsPending())
+        assertEveryFileOpens(crypto, files)
+    }
+
+    @Test
     fun doingTheSetupTwiceChangesNothing() {
         val (app, files) = appWithFiles()
         assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
@@ -602,6 +667,22 @@ class FileKeyMoveTest {
 
         assertNull(app.keyOf(KeysetName.FILE_KEY_KEPT))
         assertFalse("the file keys are still in memory", crypto.appLock.isLocked())
+    }
+
+    @Test
+    fun aKeptKeysetThatCannotBeDeletedNowIsReportedAndLocksNothing() {
+        val (app, _) = appWithADamagedFileAside()
+        app.open().setup.finishFileKeyMove(keepOld = true)
+        val crypto = app.open()
+        crypto.appLock.beginTurnOn(WordsProof(recoveryKey.keyId)).finish()
+
+        app.cannotDelete = setOf("file-key-kept")
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.deleteKeptFileKeys() })
+        assertFalse("the file keys are still in memory", crypto.appLock.isLocked())
+
+        app.cannotDelete = emptySet()
+        app.open().setup.deleteKeptFileKeys()
+        assertNull("the next start tries again", app.keyOf(KeysetName.FILE_KEY_KEPT))
     }
 
     @Test

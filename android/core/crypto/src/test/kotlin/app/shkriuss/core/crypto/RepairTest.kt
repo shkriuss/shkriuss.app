@@ -383,6 +383,46 @@ class RepairTest {
         assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
     }
 
+    /**
+     * The file is gone, and storage cannot say that it stays gone. A key
+     * that stayed in memory would seal this run's new files, and the next
+     * run would have another one.
+     */
+    @Test
+    fun aGiveUpThatFailsAfterTheFileIsGoneLeavesNoKeyThatSealsNewFiles() {
+        val app = TestApp(temporary.newFolder())
+        val crypto = app.open()
+        crypto.files.wrap(randomFileId, crypto.files.newFileKey())
+        damage(File(app.folder, "file-key"))
+
+        app.flushFails = true
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.giveUpDamagedFileKeys() })
+        assertNull("no key of a file that may be gone", app.vault.fileKeyInMemory())
+
+        app.flushFails = false
+        val wrapped = crypto.files.wrap(fileId, crypto.files.newFileKey())
+        assertNotNull("a file added after it opens in the next run", app.open().files.unwrap(fileId, wrapped))
+    }
+
+    @Test
+    fun aGiveUpThatCannotRemoveTheFileIsNotDoneAndCanBeTriedAgain() {
+        val app = TestApp(temporary.newFolder())
+        val crypto = app.open()
+        crypto.files.wrap(randomFileId, crypto.files.newFileKey())
+        val damaged = damage(File(app.folder, "file-key"))
+
+        app.cannotDelete = setOf("file-key")
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.giveUpDamagedFileKeys() })
+        assertArrayEquals(damaged, File(app.folder, "file-key").readBytes())
+        assertTrue("the screen offers it again", crypto.status().filesCanBeGivenUp)
+        assertEquals("no file is sealed by a key that storage does not hold", BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { crypto.files.wrap(fileId, crypto.files.newFileKey()) })
+
+        app.cannotDelete = emptySet()
+        crypto.setup.giveUpDamagedFileKeys()
+        assertFalse(crypto.status().filesCanBeGivenUp)
+        assertEquals("one copy", listOf("file-key-1"), app.setAsideFolder.list()!!.toList())
+    }
+
     @Test
     fun aDamagedFileKeyOfAnUnfinishedSetupIsRepairedByItsWordsOrGivenUp() {
         listOf(true, false).forEach { withWords ->

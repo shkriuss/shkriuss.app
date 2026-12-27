@@ -379,8 +379,8 @@ second build must write the same mapping file, or the release stops. See
   `core/testing`, checks the names of the four screenshot
   configurations, and the screen that each one sets up
   ([Screenshot tests](#screenshot-tests)).
-- `core/crypto` has 30 test classes with 316 tests. They are the items 1
-  to 8 and 10 to 13 of "What the tests must cover" in
+- `core/crypto` has 30 test classes with 335 tests. They are the items 1
+  to 8 and 10 to 15 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
   the rules for hardware keys, and the example file of the backup format
   (`BackupExampleFileTest`, see `core/backup` below). `StartOverTest` and
@@ -399,7 +399,9 @@ second build must write the same mapping file, or the release stops. See
     byte layout. It can act like a phone that is locked, a Keystore that
     fails for a moment, a key that is gone and a screen lock that was
     removed. `StoppingStore` lets a test stop the app before any change
-    to a keyset file, and start it again. The stand-in is in the
+    to a keyset file, and start it again. `TestApp` can also act like a
+    full phone, and like storage that refuses to delete a file or to
+    flush the folder. The stand-in is in the
     module's [test fixtures](#test-fixtures), so that the tests of other
     modules can have real keys too.
   - `DesignVectorsTest`, `SyncVectorsTest` and `PublishedVectorsTest`

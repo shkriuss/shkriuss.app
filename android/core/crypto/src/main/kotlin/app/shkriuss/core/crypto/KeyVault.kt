@@ -183,8 +183,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
             val same = again.contentEquals(plain)
             again.fill(0)
             if (!same) throw BlobException(BlobAnswer.DAMAGED_OR_CHANGED)
-            store.replace(name, WrappedKeyset.prefix(key) + wrapped)
-            changed(name)
+            replaceFile(name, keyset, WrappedKeyset.prefix(key) + wrapped)
         } finally {
             plain.fill(0)
         }
@@ -201,8 +200,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         val plain = KeysetCodec.serialize(keyset)
         try {
             val wrapped = cipher.finish(plain, AssociatedData.forKeyset(key, name))
-            store.replace(name, WrappedKeyset.prefix(key) + wrapped)
-            changed(name)
+            replaceFile(name, keyset, WrappedKeyset.prefix(key) + wrapped)
         } finally {
             plain.fill(0)
         }
@@ -236,25 +234,55 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         }
     }
 
-    /** Removes the file of [name]. */
+    /**
+     * Removes the file of [name]. Throws [BlobException] if it is not sure
+     * that the file is gone.
+     *
+     * The keysets in memory are dropped then too: the file may be gone all
+     * the same. A `file-key` kept in memory would go on sealing the keys of
+     * new files, and after the next start nothing could open them.
+     */
     fun remove(name: KeysetName) {
-        store.delete(name)
-        changed(name)
+        try {
+            store.delete(name)
+            damagedBehindPrompt -= name
+        } finally {
+            dropAfterChangeOf(name)
+        }
     }
 
     /** Copies the file of [name] to the set-aside folder. The file itself stays. */
     fun setAside(name: KeysetName) = store.setAside(name)
 
     /**
+     * Replaces the file of [name] with [blob], which holds [keyset]. The
+     * damaged mark goes with the old file, and the keysets in memory are
+     * dropped.
+     *
+     * They are dropped too when it fails: the new file may be there all the
+     * same. Only a `file-key` in memory that is the very keyset of [blob]
+     * stays then, because it fits the old file and the new one, and can be
+     * the only one left: the one that [keepFilesIfLockKeyIsGone] stores.
+     */
+    private fun replaceFile(name: KeysetName, keyset: KeysetHandle, blob: ByteArray) {
+        try {
+            store.replace(name, blob)
+        } catch (failed: IOException) {
+            if (name != KeysetName.FILE_KEY || fileKey?.equalsKeyset(keyset) != true) dropAfterChangeOf(name)
+            throw failed
+        }
+        damagedBehindPrompt -= name
+        dropAfterChangeOf(name)
+    }
+
+    /**
      * After any change to a keyset file: every keyset in memory is
      * dropped, so that the next use reads the files again. A keyset kept
      * from before a change that failed half way would seal with the wrong
-     * key. The damaged mark of [name] goes with its old file. But
-     * `file-key-kept` is never in memory and seals nothing: it drops
-     * nothing, so that an unlocked app stays unlocked when it goes.
+     * key. But `file-key-kept` is never in memory and seals nothing: it
+     * drops nothing, so that an unlocked app stays unlocked when it goes.
      */
-    private fun changed(name: KeysetName) {
-        damagedBehindPrompt -= name
+    private fun dropAfterChangeOf(name: KeysetName) {
         if (name != KeysetName.FILE_KEY_KEPT) forgetAll()
     }
 
@@ -464,7 +492,8 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         } catch (_: CannotMakeHardwareKeyException) {
             // The same.
         } catch (_: BlobException) {
-            // The same: a keyset file that cannot be read now may name the number a new key would get.
+            // The same: the file could not be written now, as on a full phone, or a keyset file that cannot be read now may
+            // name the number a new key would get.
         }
     }
 
