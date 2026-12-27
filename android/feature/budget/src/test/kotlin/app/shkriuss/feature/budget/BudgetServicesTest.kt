@@ -65,7 +65,7 @@ class BudgetServicesTest {
         assertEquals("Bread", noteOf(bread))
 
         database.acceptWritesTo("entry")
-        runBlocking { services.snackbars.offer(services.snackbars.leaveCount()) { services.repository.deleteEntry(milk.id)?.let(BudgetMessage::EntryDeleted) } }
+        runBlocking { services.snackbars.offer(services.snackbars.leaveCount(), deleting = milk.id) { services.repository.deleteEntry(milk.id)?.let(BudgetMessage::EntryDeleted) } }
         services.snackbars.endUndo()
         eventually { noteOf(milk) == "" }
         eventually { noteOf(bread) == "" }
@@ -74,7 +74,7 @@ class BudgetServicesTest {
     @Test
     fun aStartLeavesTheRecordsOfAnOpenUndo() {
         val bread = addEntry(services.repository, "Bread")
-        runBlocking { services.snackbars.offer(services.snackbars.leaveCount()) { services.repository.deleteEntry(bread.id)?.let(BudgetMessage::EntryDeleted) } }
+        runBlocking { services.snackbars.offer(services.snackbars.leaveCount(), deleting = bread.id) { services.repository.deleteEntry(bread.id)?.let(BudgetMessage::EntryDeleted) } }
 
         services.start()
 

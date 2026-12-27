@@ -350,12 +350,14 @@ second build must write the same mapping file, or the release stops. See
     would not fit, and their text would be squeezed.
 - `core/data` has `RecordWriterTest`, `RecordIdsTest`, `ChangedSinceTest`,
   `ReadFailuresTest`, `ScreenClockTest`, `DatabaseFileTest`,
-  `WriteAheadFileTest` and `SampleMigrationTest`, and `core/testing` has
+  `WriteAheadFileTest`, `UndoSnackbarsTest`, `WipedAfterUndoTest` and
+  `SampleMigrationTest`, and `core/testing` has
   `RecordConventionsTest`, `TestSourcesTest` and `SchemaHistoryTest`.
   They check how records are written, the form of an ID, the "changed
   since" query, reads that fail and are tried again, the clock of the
   screens, a damaged database file, what is left in the files of a
-  database after a wipe, the example
+  database after a wipe, the one snackbar of an app that wipes with the
+  end of its Undo, also what the files hold after it, the example
   migration and the migration test helpers, on the apps' own driver of
   the system SQLite under Robolectric. `DatabaseFileTest` damages the
   bytes of a real file in four ways, and compares all of them after it

@@ -294,7 +294,7 @@ ignored.
 
 ### What an app that wipes needs
 
-An app that wipes takes three more parts from `core/data`
+An app that wipes takes four more parts from `core/data`
 ([ADR 0042](../adr/0042-wiping-the-content-of-deleted-records.md),
 points 6 and 7). None works by itself: the app names each in its own code.
 
@@ -313,6 +313,22 @@ points 6 and 7). None works by itself: the app names each in its own code.
    work in `inTurn` run one at a time. The sweep, also the one before a
    backup, and the move of the file keys run there, and leave alone the
    records that an **Undo** may still bring back.
+4. **`UndoSnackbars`**, the class with the snackbar itself. It decides
+   when an **Undo** is over, and wipes only then. Budget uses it. Notes
+   and Meals each have a class of their own with the same rules.
+   - A press takes its snackbar at once. Only its write waits for a turn.
+   - A press that the database refuses keeps its **Undo** open, in a
+     snackbar that says so.
+   - A message that comes by itself (`tell`) waits until the **Undo** is
+     over.
+   - Sync asks it whether an **Undo** may still bring a record back
+     (`undoMayBringBack`), also while the delete is being written.
+
+   The app gives it an `AppUndo`, in which nothing has a default: which
+   message offers which **Undo**, the write that brings the records back,
+   the wipe, what follows an **Undo** that ended, and whether a wipe that
+   the database refused is tried again at the next end of an **Undo** or
+   only at the next start.
 
 When the app wipes, and what its sweep does, is the app's own rule.
 
@@ -801,6 +817,8 @@ a wrong migration and a missing step fail.
 | `ScreenClockTest` | `core/data` | The clock of the screens reads after each wait while a screen watches, and at once when a screen asks; a second screen starts no second wait; with no screen it waits for nothing; and how long it is to the next whole minute, also before 1970. |
 | `DatabaseFileTest` | `core/data` | A real file, damaged in different ways: it stays byte for byte, but for the counter in its header that SQLite raises when an app opens it; the app is told, and every later use fails without touching it; **Try again** on a file that is fine and on one that is not; the move at the next start, with its folders and after a stop half way; what is put aside, and its deletion; a file that is empty or gone, by what is left of it, and first starts, which must not look like that. |
 | `WriteAheadFileTest` | `core/data` | With `SecureDelete` and a checkpoint, neither the database file nor its write-ahead file holds what was wiped, and without `SecureDelete` it does; a read that stays open keeps the checkpoint from finishing, and nothing is cut then. For the retries: when each comes, that they end with the first that finishes, that the caller does not wait for them, that a refusal of the database counts as not finished, and that any other failure goes to the caller. |
+| `UndoSnackbarsTest` | `core/data` | The rules of the one snackbar of an app that wipes, on an app whose notes are in a map: how an Undo ends, a press that comes twice, late or while another write has the turn, a press that the database refuses, a leave at each moment, which records the sweep leaves alone, what sync is told, also while an Undo moves from one snackbar to the next, a wipe or a sweep that is refused, with both answers of the app, and a message that waits. |
+| `WipedAfterUndoTest` | `core/data` | `SecureDelete`, `WriteAheadFile` and `UndoSnackbars` together, on a real database file: once an Undo ended, no file holds what was deleted, also when a read outlasts the wipe, and what a pressed Undo brought back is whole. |
 | `SampleMigrationTest` | `core/data` | The example migration with its change numbers and counter, Room opening the migrated file and counting on, every version migrating to the newest, the record conventions, and that a wrong migration and a missing step fail, the missing step with Room's own message. |
 | `RecordConventionsTest` | `core/testing` | The conventions check passes a good database and names each problem; the change number check finds shared and too high numbers. |
 | `TestSourcesTest` | `core/testing` | `TestIdSource` gives valid UUIDs in order; `TestClock` moves only when told. |
