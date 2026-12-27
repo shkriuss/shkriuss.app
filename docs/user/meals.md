@@ -349,6 +349,10 @@ own and the Sync app of shkriuss.app. It works as
   waits. Then try to get back the photos that are damaged
   ([Photos](#photos)). After that, remove those that still say "This
   photo is damaged" or "This photo can no longer be opened".
+- Set up the recovery key early if you keep photos you need. Without it,
+  only the key on this phone opens them, and you can make no backup. If
+  a fault of the phone's storage takes that key away, they never open
+  again.
 - **App lock** makes Meals ask for your fingerprint, or your phone's
   PIN, pattern or password, before it shows anything
   ([The app lock](app-lock.md)). It needs the recovery key. Meals shows
@@ -406,6 +410,60 @@ this phone." **Start empty** then leaves nothing to delete in Settings.
 Meals knows that it had the file from a small mark in its own storage.
 If a fault takes that mark away too, Meals cannot tell this from its
 first start, and starts empty.
+
+## If Meals cannot use its keys
+
+Meals keeps its keys in a few small files on this phone. In very rare
+cases, a fault of the phone's storage can take them away. What you wrote
+in your meals needs none of these keys. You notice it when:
+
+- each photo says "Meals cannot open its photos now. Open Recovery key
+  in Settings.", or
+- **Make a backup** ends with "No backup was made" and "Meals cannot use
+  its keys now."
+
+First restart the phone and open Meals again. If the fault passed,
+everything works as usual.
+
+If you had no recovery key before that, the photos you had never open
+again. Create a recovery key now. The old photos then say "This photo
+can no longer be opened". Remove them, and add again those that you
+still have somewhere else. A photo from **Take a photo** was only in
+Meals, unless you saved a copy. New photos open as usual.
+
+If you had a recovery key, your 24 words bring the keys back. Only
+photos whose keys Meals was still moving to it can stay closed
+([The recovery key and the app lock](#the-recovery-key-and-the-app-lock)).
+
+1. In **Settings**, tap **Recovery key**. If the screen has one of these
+   buttons, tap it and type your words: **Enter the words to keep it
+   here**, **Enter the words to repair**, **Enter the words to finish**
+   or **I have a recovery key**. If it has **Get the keys from** another
+   app, that works too, with no words to type. Do not tap **Create a
+   recovery key**: a new key does not open your old photos. After the
+   words, your photos open again, and you are done. If the app lock is
+   off, turn it on again.
+2. If the screen has only **Show the recovery key**, version 1.0.0 does
+   not take the words there. Tap that button, and check that the 24
+   words on your paper are the same. If the paper is lost, write them
+   down again. The next steps need them.
+3. Make a backup. Go on with step 4 only if all of this is so: Meals
+   says "Backup written", it names no photo that is not in the backup,
+   and Settings has no section **Damaged file**. If not, go to step 5.
+4. Clear Meals' storage ([Your data](#your-data)), and restore that
+   backup as on a new phone
+   ([Back up and restore](#back-up-and-restore)). Then turn on sync and
+   the app lock again if you used them. You are done.
+5. Do not clear Meals' storage. Your meals and photos stay on the phone.
+   One last way is left: remove the phone's screen lock in Android's
+   settings, and set it again. **Enter the words to keep it here** then
+   shows: do step 1. This has a price. The app lock of all our apps is
+   off then, and none of them keeps the recovery key any more
+   ([The app lock](app-lock.md#if-the-screen-lock-was-removed)). Android
+   removes your fingerprints, and some other apps, such as banking, may
+   ask you to set them up again.
+
+We tried steps 4 and 5 only in tests, not on a real phone.
 
 ## TalkBack
 
@@ -490,7 +548,7 @@ backup, and that no file in Notes says "Not on this phone".
 
 ## Known problems
 
-This version has these known problems and limits.
+Version 1.0.0 has these known problems and limits.
 
 Not known yet:
 
@@ -558,12 +616,16 @@ Other:
 17. A keyboard can ignore the request not to learn what you type.
 18. When the phone's storage is completely full, a save or an added
     photo can fail. What was saved before stays. Free some room on the
-    phone.
-19. If you swipe the form away while it saves, and open another form
-    before that save fails, Meals does not say that the first save
-    failed. What you typed in it, and its new photos, are not kept. The
-    same can happen if Android stops Meals while the form saves, and you
-    open another form right after Meals starts again.
+    phone. If it is full when you open Meals for the first time, Meals
+    can close without a message. Open it again once there is room.
+19. If you swipe the form away while it saves, and that save fails, the
+    form opens again at its top. On a phone held sideways, or with a long
+    note, "Could not save the meal. Try again." is then out of sight:
+    scroll down to see it. If you open another form before that save
+    fails, Meals does not say that the first save failed. What you typed
+    in it, and its new photos, are not kept. The same can happen if
+    Android stops Meals while the form saves, and you open another form
+    right after Meals starts again.
 20. Never type your real recovery words into a preview build of a pull
     request. Use test words.
 21. No accessibility checks run on an emulator for Meals. A TalkBack
@@ -577,8 +639,17 @@ Other:
     character after the half can change when Meals saves the text. If
     more emoji follow the half directly, they all change, and so does the
     character after them.
+25. If the keys of Meals are gone from this phone, but the phone still
+    keeps your recovery key, the screen behind **Recovery key** has no
+    button to enter your 24 words. There is another way
+    ([If Meals cannot use its keys](#if-meals-cannot-use-its-keys)).
+26. Another app can open a second screen of Meals over the first. If you
+    then tap **Take a photo** in a form on each, both cameras write into
+    the same file. A photo can get lost, or show in the other form. Meals
+    says "The camera gave no photo. Take it again." Use one camera at a
+    time. Photos that a form or a meal already shows are safe.
 
-Not in this version:
+Not in version 1.0.0:
 
 - Calories, nutrients, portions, a food database, barcodes, goals and
   charts.

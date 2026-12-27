@@ -30,8 +30,9 @@ the app puts that file aside and keeps it, in its own storage. It holds
 what the app held until then, also what was deleted but not yet cleared.
 It goes when you delete it in the app's Settings, under **Damaged
 file**, or clear the app's storage. Water, Reminders, Tasks, Notes and
-Budget do this from version 1.1.0 on. In older versions, Android deletes
-a damaged file, and the app starts empty. So update the app.
+Budget do this from version 1.1.0 on, and Meals in every version. In
+older versions of the first five, Android deletes a damaged file, and
+the app starts empty. So update the app.
 
 ### Catalog
 
@@ -190,7 +191,7 @@ ignore this.
 
 ### Meals
 
-Meals is not released yet ([Apps](apps.md)). On your phone, it stores:
+On your phone, Meals stores:
 
 - your meals: the kind, what you ate, the date and time, and the note;
 - your photos: each one's size, and a copy of it, shrunk and encrypted
@@ -316,9 +317,9 @@ title.
 ## Sync and your server
 
 Water, Reminders, Tasks, Notes, Budget and Meals sync through the Sync
-app, each only while you turn sync on in its Settings. Water 1.1.0,
-Reminders 1.1.0, Tasks 1.1.0, Notes 1.1.0 and Budget 1.1.0 can sync.
-Meals is not released yet.
+app, each only while you turn sync on in its Settings. Water, Reminders,
+Tasks and Notes can sync from version 1.1.0 on, and Budget and Meals in
+every version.
 
 1. Only the Sync app uses the network. The data apps hand it their data
    already locked, and it cannot open it. A data app hands it only to
