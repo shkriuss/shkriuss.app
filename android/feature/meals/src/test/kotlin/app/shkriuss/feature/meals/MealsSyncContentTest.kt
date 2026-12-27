@@ -342,10 +342,15 @@ class MealsSyncContentTest {
         val question = backups.look(backup) {} as BackupStep.Question
         restored.repository.streams.lock()
         val restore = async(Dispatchers.Default) { backups.restore(backup, question) {} }
-        eventually { restored.meals.photos().isNotEmpty() }
-        val sync = async(Dispatchers.Default) { restored.take(removal) }
-        eventually { sync.isCompleted || restored.meals.photosOf(id).isEmpty() }
-        restored.repository.streams.unlock()
+        val sync = try {
+            eventually { restored.meals.photos().isNotEmpty() }
+            async(Dispatchers.Default) { restored.take(removal) }.also {
+                eventually { it.isCompleted || restored.meals.photosOf(id).isEmpty() }
+            }
+        } finally {
+            // Also after a wait in vain: a restore cannot be cancelled, so the test would never end.
+            restored.repository.streams.unlock()
+        }
         assertEquals(BackupStep.Restored, restore.await())
         sync.await()
 

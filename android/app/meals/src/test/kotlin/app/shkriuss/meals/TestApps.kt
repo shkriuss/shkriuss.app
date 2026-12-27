@@ -142,9 +142,10 @@ class StoppedSetupMealsApp : StoppedSetupAppForTests(MEALS), MealsTestApp {
  * Where the services do their work in a test: on `Dispatchers.IO`, as in
  * the app, counting the tasks that have not ended. Compose's test waits
  * for none of them, so a screenshot of a photo waits until [isIdle], when
- * every photo the screen asked for is decoded.
+ * every photo the screen asked for is decoded. A test that must hold the
+ * work passes a [DatabaseGate] as [target].
  */
-class CountedWork : CoroutineDispatcher() {
+class CountedWork(private val target: CoroutineDispatcher = Dispatchers.IO) : CoroutineDispatcher() {
     private val running = AtomicInteger(0)
 
     /** True while no task of the services runs or waits to run. */
@@ -154,7 +155,7 @@ class CountedWork : CoroutineDispatcher() {
     override fun dispatch(context: CoroutineContext, block: Runnable) {
         running.incrementAndGet()
         try {
-            Dispatchers.IO.dispatch(context) {
+            target.dispatch(context) {
                 try {
                     block.run()
                 } finally {

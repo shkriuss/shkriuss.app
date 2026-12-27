@@ -10,13 +10,12 @@ Every app has an ID of the form `app.shkriuss.<name>`.
   their time.
 - Tasks 1.1.0 keeps the things you have to do in lists, with a due date,
   a repeat and a reminder if you want them.
-- Notes 1.0.0 keeps notes with simple formatting and the files you
+- Notes 1.1.0 keeps notes with simple formatting and the files you
   attach, encrypts every file, and finds them again with search.
 - Sync 1.1.0 keeps the apps the same on your phones and tablets,
   through a server in your own Cloudflare account. It is the only app
-  with network access. Water, Reminders and Tasks, above, and Budget,
-  below, can sync. The version of Notes above cannot sync yet: its next
-  version can.
+  with network access. Water, Reminders, Tasks and Notes, above, and
+  Budget, below, can sync.
 - Budget 1.1.0 keeps what you spend and what you receive, each in a
   category and in its own currency, and shows each month against the
   limits you plan.

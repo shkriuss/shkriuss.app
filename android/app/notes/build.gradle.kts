@@ -10,8 +10,8 @@ android {
     defaultConfig {
         applicationId = "app.shkriuss.notes"
         // Follows from versionName by the rule in ADR 0021. CI checks it.
-        versionCode = 10000900
-        versionName = "1.0.0"
+        versionCode = 10100900
+        versionName = "1.1.0"
     }
 }
 

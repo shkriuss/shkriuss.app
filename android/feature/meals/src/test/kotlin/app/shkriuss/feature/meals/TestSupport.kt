@@ -36,6 +36,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -286,6 +287,9 @@ internal fun MealsDatabase.watches(table: String): Boolean = runBlocking {
 internal fun <T> StateFlow<T>.await(condition: (T) -> Boolean): T = runBlocking {
     withTimeout(10_000) { first(condition) }
 }
+
+/** Waits up to ten seconds for the end of this work, and returns what it gave. */
+internal suspend fun <T> Deferred<T>.awaitEnd(): T = withTimeout(10_000) { await() }
 
 /** Waits up to ten seconds until [condition] is true. */
 internal fun eventually(condition: () -> Boolean) {

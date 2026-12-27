@@ -21,14 +21,14 @@ Sync needs Android 15 or newer.
 ## Before you start
 
 Sync can join a server only through an app that can allow a join. Of
-the versions out now, Water 1.1.0, Reminders 1.1.0, Tasks 1.1.0 and
-Budget 1.1.0 can. Notes 1.0.0 cannot: its next version can
-([Known problems](#known-problems), point 11).
+the versions out now, Water 1.1.0, Reminders 1.1.0, Tasks 1.1.0, Notes
+1.1.0 and Budget 1.1.0 can. Older versions of the first four cannot:
+update them ([Known problems](#known-problems), point 11).
 
 1. Deploy your own sync server, as the
    [self-hosting guide](../self-hosting/guide.md) says.
 2. Set up your recovery key in an app of shkriuss.app that can allow
-   the join, such as Water, Reminders, Tasks or Budget
+   the join, such as Water, Reminders, Tasks, Notes or Budget
    ([Your recovery key](recovery-key.md)). Use the same 24 words in
    every app that syncs.
 
@@ -391,16 +391,16 @@ Limits:
     and cancel the join, the server may keep this phone in its list.
     Remove it on another device. For your first device, save a new
     setup code in the Cloudflare dashboard before you join again.
-11. Notes 1.0.0 cannot sync, and cannot allow a phone to join a server:
-    its next version can. Of the apps out now, Water, Reminders, Tasks
-    and Budget can. If Notes is on the phone, step 5 of
-    [Join a server](#join-a-server) says "Notes did not answer. Update
-    Notes, or open it once, then try again." **Try again**, opening
-    Notes, and setting up its recovery key again do not help. Water
-    1.0.2, Reminders 1.0.1, Tasks 1.0.0 and older versions cannot
-    either: update them. If none of Water 1.1.0, Reminders 1.1.0, Tasks
-    1.1.0 and Budget on the phone has a recovery key, step 5 also says
-    "Install an app of shkriuss.app and set up its recovery key first."
+11. Water 1.0.2, Reminders 1.0.1, Tasks 1.0.0, Notes 1.0.0 and older
+    versions cannot sync, and cannot allow a phone to join a server:
+    update them. For each of these four on the phone, step 5 of
+    [Join a server](#join-a-server) says, for example, "Notes did not
+    answer. Update Notes, or open it once, then try again." **Try
+    again**, opening the app, and setting up its recovery key again do
+    not help. If none of Water 1.1.0, Reminders 1.1.0, Tasks 1.1.0,
+    Notes 1.1.0 and Budget on the phone has a recovery key, step 5 also
+    says "Install an app of shkriuss.app and set up its recovery key
+    first."
 12. If the phone's clock is very far off, for example by a year, Sync
     does not say so. It says that the server's certificate is not one
     this phone trusts, or that it could not reach the server: Android
