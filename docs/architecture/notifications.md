@@ -140,6 +140,7 @@ An alarm is an id and a time: `Alarm(AlarmId, atMillis)`.
 | `NotifyChannel`, `ChannelImportance` | A notification channel. |
 | `Notifications`, `ShkNotification` | Showing and removing a notification. |
 | `NotifyState` | What a screen shows about the permission and the channel. |
+| `PermissionQuestion` | The state of the question for notifications, for the ViewModel of a screen that asks ([The permission and the states](#the-permission-and-the-states)). |
 | `AlarmReceiver`, `SystemEventReceiver`, `ButtonReceiver` | The three receivers. |
 
 ## How alarms are kept right
@@ -460,7 +461,22 @@ the app starts it.
 - `USE_EXACT_ALARM` and `RECEIVE_BOOT_COMPLETED` are granted at install.
   The user is not asked and cannot take them away.
 
-The screen itself, with its words, is the app's. `core/notify` has no
+`PermissionQuestion` holds this for one channel, so that no app writes
+the rules of asking again. The ViewModel of the screens that ask keeps
+one:
+
+| Part | What it does |
+|---|---|
+| `permission` | The state, as last read from Android. |
+| `asking` | Whether the app's own dialog is open, the one that explains before Android asks. |
+| `refresh()` | Reads the state again. The screen calls it every time it comes to the front. |
+| `ask()` | Reads the state again, and opens the dialog only for `NotAsked`. After "Not now" it opens the dialog again. |
+| `close()` | Closes the dialog, for each of its buttons. After "Continue", the screen starts Android's question. |
+| `answered()` | Calls `notify.permissionAnswered()` and reads the state again. From then on `ask()` opens nothing. |
+| `settingsIntent()` | The page of Android's settings for that channel. |
+
+Water, Reminders and Tasks use it. When the app asks, its dialog, and the
+line for each state, with their words, are the app's. `core/notify` has no
 screen. Water's is the first: a dialog that explains, then Android's
 question, and a line on Today and in Settings for each state
 ([spec.md](../apps/water/spec.md#asking-for-notifications)).
@@ -488,6 +504,7 @@ Unit tests, on the JVM. They are in `core/notify/src/test/`:
 | `AlarmSyncTest` | The rules of "How alarms are kept right", with a clock the test moves and a stand-in for Android's alarms: what is registered, that an alarm fires once and not before its time, changed and removed reminders, a reminder that repeats, a reboot, a missed alarm, the clock set forward and back, a new time zone, more than 100 alarms, a handler that fails (the notice, and the sync after it), an app that cannot name its alarms, a file that the disk refuses to write (the notice, the sync and the alarms set), and that a change in the app does not set the other alarms again. |
 | `AlarmManagerSchedulerTest` | What is asked of `AlarmManager`: exact, on the wall clock, waking the device, one alarm for each id, a broadcast that only this app can send and that carries only the id. |
 | `NotifyTest` | `Notify` as an app uses it, on Robolectric's Android: the channels, a notification when an alarm fires, the four states and the settings pages, and that the alarms are registered again after each of the four broadcasts. The broadcasts reach the receivers through the module's manifest. The hidden form while the app lock is on, also when `hidesText` fails, and the shown notifications posted again in it with the same key and tap target and no new alert, also at the next start, also when a post, a removal, a step or the timer fails. The buttons: their labels, the unlock, their pending intents and what a press carries, a press through the receiver, at most three, none in the hidden form. An old button keeps its own time and value after the next notification with the same key, and a button that was kept does nothing while the text is hidden, or once its notification was swiped away. The end of a notification, kept in the hidden form, also when it is a millisecond away. The notice when a handler fails, and that the next alarm still comes. |
+| `PermissionQuestionTest` | `PermissionQuestion` on a real `Notify`: the dialog opens only while Android has not asked, again after "Not now", and never again after an answer, also at the next start. It asks by what Android allows at that moment, a refresh opens and closes nothing, and each question is about its own channel. |
 | `ManifestTest` | The module's manifest: the three permissions and no other, three receivers, not exported, nothing that runs before the first unlock, exactly the four broadcasts, and no intent filter on the receivers of alarms and buttons. |
 | `NotifyBoundaryTest` | No other module under `android/` names `AlarmManager` or a notification class of Android or AndroidX. It reads source, like `CryptoBoundaryTest` ([build.md](../development/build.md#unit-tests)). |
 

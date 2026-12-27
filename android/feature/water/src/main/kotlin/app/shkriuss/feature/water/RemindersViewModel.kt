@@ -69,9 +69,8 @@ class RemindersViewModel(
     private val today: WaterToday,
     work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
-    private val permission = MutableStateFlow(reminders.state())
+    private val question = reminders.question()
     private val refreshes = MutableStateFlow(0)
-    private val asking = MutableStateFlow(false)
 
     private val line = combine(
         repository.settings(),
@@ -79,7 +78,7 @@ class RemindersViewModel(
         repository.goals(),
         reminders.entries,
         // A new date reads the line again, as Today moves to the new day.
-        combine(permission, refreshes, today.date) { state, _, _ -> state },
+        combine(question.permission, refreshes, today.date) { state, _, _ -> state },
     ) { settings, _, _, _, state -> settings to state }
         .flatMapLatest { (settings, state) ->
             // The line reads the database too: a read that fails there is tried again, as those of the screens are.
@@ -87,7 +86,7 @@ class RemindersViewModel(
         }.map { it.getOrNull() }
 
     /** What the line shows. */
-    val state: StateFlow<RemindersScreen> = combine(line, asking) { shown, open -> RemindersScreen(shown, open) }
+    val state: StateFlow<RemindersScreen> = combine(line, question.asking) { shown, open -> RemindersScreen(shown, open) }
         .stateIn(viewModelScope + work, SharingStarted.Eagerly, RemindersScreen())
 
     private suspend fun lineOf(state: NotifyState): ReminderLine = when (state) {
@@ -107,39 +106,35 @@ class RemindersViewModel(
 
     /** Reads the state of notifications again, and the time. The screen calls it each time it comes to the front. */
     fun refresh() {
-        permission.value = reminders.state()
+        question.refresh()
         refreshes.value++
     }
 
     /** "Remind me to drink" was turned on: if Android has not asked yet, the question starts. */
     fun remindersTurnedOn() {
         refresh()
-        if (permission.value == NotifyState.NotAsked) asking.value = true
+        question.ask()
     }
 
-    /** **Allow** on the line: the question starts. */
+    /** **Allow** on the line: the question starts. If Android has asked by now, nothing starts, and the line follows at the next [refresh]. */
     fun allow() {
-        if (reminders.state() == NotifyState.NotAsked) asking.value = true
+        if (reminders.state() == NotifyState.NotAsked) question.ask()
     }
 
     /** **Continue** in the dialog: it closes, and the screen starts Android's own question. */
-    fun continueAsking() {
-        asking.value = false
-    }
+    fun continueAsking() = question.close()
 
     /** **Not now** in the dialog: it closes. Reminders stay on, and the line says notifications are not allowed yet. */
-    fun notNow() {
-        asking.value = false
-    }
+    fun notNow() = question.close()
 
     /** Android's question was answered, yes or no. From now on Water never asks again. */
     fun answered() {
-        reminders.permissionAnswered()
+        question.answered()
         refresh()
     }
 
     /** The page of Android's settings that **Open settings** opens. */
-    fun settingsIntent(): Intent = reminders.settingsIntent()
+    fun settingsIntent(): Intent = question.settingsIntent()
 
     private companion object {
         const val MINUTES_PER_HOUR = 60

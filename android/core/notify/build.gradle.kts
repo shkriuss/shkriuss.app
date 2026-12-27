@@ -11,7 +11,8 @@ android {
 
 dependencies {
     // Notify takes the Clock of core/data, so it shows it to the modules
-    // that use it. Nothing else: alarms and notifications are Android's
+    // that use it. The StateFlow of PermissionQuestion comes with it,
+    // through Room. Nothing else: alarms and notifications are Android's
     // own AlarmManager and NotificationManager.
     api(project(":core:data"))
 
