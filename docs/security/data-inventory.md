@@ -1121,10 +1121,11 @@ the clipboard.
 
 ## Calendar (`app.shkriuss.calendar`)
 
-Calendar is in development. Its data and its rules are in place, but its
-screens are not: it shows one line, behind the app lock, and nothing can
-be typed into it yet. It makes no backup, does not sync and shows no
-notification. When it starts, it wipes what is still deleted.
+Calendar is in development. Its data, its rules and its reminders are in
+place, but its screens are not: it shows one line, behind the app lock,
+and nothing can be typed into it yet. So it has no event to remind of. It
+makes no backup and does not sync. When it starts, it wipes what is still
+deleted, and sets the alarms of its events.
 
 ### On the phone
 
@@ -1134,6 +1135,8 @@ Android Keystore holds.
 | What | Where | What it holds | In a backup |
 |---|---|---|---|
 | The database `calendar.db` | Calendar's database folder | Four record tables ([spec.md](../apps/calendar/spec.md#data)). `calendar`, one row per calendar the user made: **its name**, its colour, and whether it is shown. `event`, one row per event: the random ID of its calendar, **its title, place and note**, its days and times, **the name of its time zone**, such as `Asia/Tbilisi`, its repeat, and when it reminds. `occurrence`, one row for each single date of a repeating event that was changed or deleted alone: the random ID of the event, that date and, if it was changed, **a title, place and note**, days, times, time zone and reminders of its own. `settings`, one row per settings record: whether My calendar, the public holidays and the feasts are shown. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of calendars, and the titles, places and notes of events.** | No backup yet |
+| The preferences file `app.shkriuss.calendar` | Calendar's preferences folder | For each event with a reminder, and each single date that was changed, by its random ID: when it takes place and when it reminds, as these entries were written for them (`for.<id>`, made of its days, times, repeat, reminders and **the name of its time zone**), its mark (`mark.<id>`, a time), the end of its snooze (`snooze.<id>`), the time of its notification on screen (`showing.<id>`) and the day these two are about (`day.<id>`) ([spec.md](../apps/calendar/spec.md#on-this-phone-only)). IDs, times, numbers and names of time zones only. Never a title, a place or a note. An entry goes when its event is deleted, or has nothing more to remind of. | No |
+| The preferences file `app.shkriuss.core.notify` | Calendar's preferences folder | For each alarm, named by the random ID of its event or single date: the time it is set for (`registered:<id>`) and the time it last fired (`fired:<id>`). And `permission-asked`: whether Android's question for notifications was answered ([notifications.md](../architecture/notifications.md#what-goes-where)). IDs and times only. | No |
 | The preferences file `app.shkriuss.core.security` | Calendar's preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Calendar has no screen that changes them yet. | No |
 | Key files, `shk-keys/` | Calendar's no-backup folder | As in Water. None of them exists before the recovery key is set up, and Calendar has no screen for it yet ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
 | Set-aside key files, `shk-keys-set-aside/` | Calendar's no-backup folder | A copy of a keyset file that could not be read, kept before the file is written again. Still wrapped. | No |
@@ -1162,8 +1165,17 @@ Android Keystore holds.
   `calendar.db` and of its write-ahead file, under Android's file-based
   encryption.
 
-Android also keeps a picture of Calendar's screen in the recent apps, as
-for Water.
+Android also keeps some things for Calendar, outside Calendar's folders:
+
+- The alarm of each event, or changed single date, with a reminder to
+  come: its time and the random ID. No title. While Calendar cannot read
+  its database, and for up to 15 minutes after, also an alarm to try
+  again, `core-notify-ask-again`.
+- An event's notification while it shows, with its title, its time and
+  its place. If the user turned on Android's notification history, Android
+  keeps the notifications of the last 24 hours there, with those words,
+  also after the notification is gone or the event is deleted.
+- A picture of Calendar's screen in the recent apps, as for Water.
 
 ### What leaves the phone, and how
 
@@ -1172,6 +1184,30 @@ provider answers no call, and the handover between apps gives nothing,
 since Calendar keeps no recovery key
 ([permissions.md](permissions.md#calendar-appshkriusscalendar)). Calendar
 neither reads nor writes Android's own calendar.
+
+Two things leave Calendar's storage. They stay inside the phone:
+
+1. **Notifications.** An event's reminder shows its title, when it takes
+   place and its place: "14:00 · Room 2", with the button **Snooze 10
+   min**. Never its note, and never the name of its calendar.
+   - On the lock screen it is private: Android shows its words only if
+     the phone's setting allows it.
+   - Its words and its button reach another app only if you gave that app
+     notification access. Such an app can pass them on to a watch.
+     Calendar does not mark its reminders "local only", as Water does not
+     ([spec.md](../apps/calendar/spec.md#open), item 7).
+   - With the app lock on, a reminder shows only its hidden form: "Event
+     reminders" and "The app lock hides this notification. Open the app
+     to see it.", without its words and without the button. Unless **Show
+     the text in notifications** is on.
+   - If a reminder cannot be shown, a notice comes in its place: "Event
+     reminders" and "A reminder could not be shown. Open the app to see
+     it.", with no title and no button.
+2. **Intents.** An alarm carries only the random ID of its event or
+   single date. A tap on a reminder opens Calendar with that ID. The
+   button's press goes only to Calendar's own receiver, and carries the
+   ID, the button, the reminder's time and the 10 minutes. Never a title,
+   a place or a note.
 
 ### How to delete it
 

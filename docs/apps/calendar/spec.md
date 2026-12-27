@@ -475,7 +475,9 @@ A reminder is a number of minutes before the start.
 3. **The mark** of an item is the latest moment that is dealt with, in
    milliseconds. It never stays later than now, as in
    [Reminders](../reminders/spec.md#the-mark), point 3. An item with no
-   mark gets the current moment.
+   mark gets the current moment. After a save or an **Undo** that is the
+   moment it began, so a reminder that comes due while it is written still
+   shows.
 4. **The timing key** of an item is its timing and its reminders, written
    as one text of numbers and the zone's name. The values on this phone
    count only while they were written for the item's timing key now.
@@ -483,7 +485,8 @@ A reminder is a number of minutes before the start.
    with `showing`. A snooze is about the same day. If two reminders of one
    item fall on one moment, it is about the occurrence that starts first.
 6. An item with no moment after its mark, no snooze and no notification on
-   screen needs no values. They are dropped.
+   screen needs no values. They are dropped. An occurrence with a record of
+   its own counts here too, because its **Undo** can bring it back.
 7. Holidays never remind.
 
 | Change | What follows |
@@ -522,9 +525,11 @@ the text. Differences:
    | It shows | The text says |
    |---|---|
    | Before the start | "14:00", "Tomorrow, 14:00", "Fri 20 Nov, 14:00"; all day: "Today", "Tomorrow", "Fri 20 Nov" |
-   | In the first minute after the start | "Now" |
-   | Later, before the end | "Started at 14:00", with the date when it is not today; all day: "Today", or "Since Mon 16 Nov" |
-   | After the end | "Missed: 14:00", with the date when it is not today |
+   | In the first minute after the start | "Now"; all day: "Today" |
+   | Later, before the end | "Started at 14:00", or "Started at Mon 16 Nov, 14:00" when that is not today; all day: "Today", or "Since Mon 16 Nov" |
+   | After the end | "Missed: 14:00", or "Missed: Mon 16 Nov, 14:00" when that is not today; all day: "Missed: Fri 20 Nov" |
+
+   A date has its year when it is not this year.
 
 2. One button, **Snooze 10 min** (action `snooze`, value 10), by
    [ADR 0034](../../adr/0034-notification-buttons.md). A press is current
@@ -1202,8 +1207,11 @@ Choices this page made without a decision by the owner on that point.
    [the law](https://matsne.gov.ge/ka/document/view/1155567), also that 17
    May counts from 2025 on.
 2. **Speed.** Month and the alarms read every repeating event, since any
-   of them can fall in any month. It is not measured with thousands of
-   them, nor is the delete of a large calendar.
+   of them can fall in any month, and each save sets the alarms again. In a
+   unit test on a computer, with 2,000 repeating events and 2,000 single
+   dates, that takes less than a tenth of a second, and with 19,000 of each
+   about half a second. It is not measured on a phone, nor is the delete of
+   a large calendar.
 3. **An event of which every date was cancelled**, each on another phone,
    shows nowhere and stays stored.
 4. **Changed dates of an event that comes back.** They return as the event
