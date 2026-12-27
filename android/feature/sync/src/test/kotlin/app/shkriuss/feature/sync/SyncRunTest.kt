@@ -389,6 +389,54 @@ class SyncRunTest {
     }
 
     @Test
+    fun threeRunsWhoseCertificateIsRefusedForItsDatesNameThem() {
+        joined()
+        run()
+        repeat(3) {
+            assertNull("fewer than three failed runs show nothing", problemOf(store.now(), clock.nowMillis))
+            server.answerNext("/v1/heads", HttpResult.CertificateDates)
+            assertEquals(RunEnd.ENDED, run())
+        }
+        assertEquals(SyncProblem.CERTIFICATE_DATES, problemOf(store.now(), clock.nowMillis))
+        assertEquals("the same 4-hour wait as for any server that is not reached", clock.nowMillis + SyncRun.RETRY_WAIT_MILLIS, store.now().retryAt)
+        assertEquals(RunEnd.WAITING, run())
+        // Try again, with the clock still wrong, then with no network: the line says what the last run met.
+        server.answerNext("/v1/heads", HttpResult.CertificateDates)
+        assertEquals(RunEnd.ENDED, run(asked = true))
+        assertEquals(SyncProblem.CERTIFICATE_DATES, problemOf(store.now(), clock.nowMillis))
+        server.answerNext("/v1/heads", HttpResult.NoAnswer)
+        assertEquals(RunEnd.ENDED, run(asked = true))
+        assertEquals(SyncProblem.CANNOT_REACH, problemOf(store.now(), clock.nowMillis))
+        server.answerNext("/v1/heads", HttpResult.Untrusted)
+        assertEquals(RunEnd.ENDED, run(asked = true))
+        assertEquals("a certificate refused for another reason", SyncProblem.CANNOT_REACH, problemOf(store.now(), clock.nowMillis))
+        server.answerNext("/v1/heads", HttpResult.CertificateDates)
+        assertEquals(RunEnd.ENDED, run(asked = true))
+        assertEquals(RunEnd.WORKED, run(asked = true))
+        assertNull(problemOf(store.now(), clock.nowMillis))
+        assertFalse(store.now().certificateDates)
+    }
+
+    @Test
+    fun onceTheClockIsSetRightTheNextRunGoesWithoutTheFourHourWait() {
+        joined()
+        run()
+        val right = clock.nowMillis
+        for (wrong in listOf(right - 365 * SyncRun.DAY_MILLIS, right + 365 * SyncRun.DAY_MILLIS)) {
+            clock.nowMillis = wrong
+            repeat(3) {
+                // On another day than the last `info`, a run asks it first.
+                server.answerNext("/v1/info", HttpResult.CertificateDates)
+                assertEquals(RunEnd.ENDED, run())
+            }
+            assertEquals(SyncProblem.CERTIFICATE_DATES, problemOf(store.now(), clock.nowMillis))
+            clock.nowMillis = right
+            assertEquals(RunEnd.WORKED, run())
+            assertNull(problemOf(store.now(), clock.nowMillis))
+        }
+    }
+
+    @Test
     fun aRunThatAndroidStopsAfterItsRequestsPassedEndsTheWaitOfFailedRuns() {
         joined()
         run()

@@ -44,6 +44,7 @@ class SyncStateStoreTest {
         devicesAt = 10,
         failedRuns = 3,
         retryAt = 11,
+        certificateDates = true,
         dayWait = DayWait.COMPARISONS,
         dayWaitUntil = 12,
         full = true,
@@ -117,6 +118,7 @@ class SyncStateStoreTest {
                 "good.water" to 253_402_300_800_000L,
                 "on.Water" to true,
                 "fault" to "true",
+                "certificateDates" to 1,
             ),
         )
         val state = SyncStateStore(preferences).now()

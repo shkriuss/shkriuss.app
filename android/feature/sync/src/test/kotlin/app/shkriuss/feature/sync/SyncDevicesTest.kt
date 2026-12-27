@@ -294,10 +294,11 @@ class SyncDevicesTest {
     @Test
     fun aDeviceRequestThatPassesEndsTheFailedRunsAndTheirWait() {
         joined()
-        store.update { it.copy(failedRuns = 3, retryAt = clock.nowMillis + 60_000) }
+        store.update { it.copy(failedRuns = 3, retryAt = clock.nowMillis + 60_000, certificateDates = true) }
         assertTrue(devices.list(UNREADABLE) is DeviceAnswer.Done)
         assertEquals(0, store.now().failedRuns)
         assertNull(store.now().retryAt)
+        assertFalse(store.now().certificateDates)
 
         store.update { it.copy(failedRuns = 3, retryAt = clock.nowMillis + 60_000) }
         assertEquals(DeviceAnswer.Done(Unit), devices.rename("Tablet", store.now()))
@@ -573,6 +574,14 @@ class SyncDevicesTest {
         assertEquals(DeviceAnswer.Problem, devices.list(UNREADABLE))
         assertEquals(Stop.REMOVED, store.now().stop)
         assertEquals("a device action counts no failed run", 0, store.now().failedRuns)
+    }
+
+    @Test
+    fun aCertificateRefusedForItsDatesIsAServerNotReachedAndCountsNoFailedRun() {
+        val state = joined()
+        server.answerNext("/v1/devices", HttpResult.CertificateDates)
+        assertEquals(DeviceAnswer.Unreachable, devices.list(UNREADABLE))
+        assertEquals("nothing is written", state, store.now())
     }
 
     @Test
