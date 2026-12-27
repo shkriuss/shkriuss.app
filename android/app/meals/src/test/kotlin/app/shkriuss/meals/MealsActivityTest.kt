@@ -22,9 +22,10 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * What Meals' one activity does itself: photos may be made only while it
- * is on the screen, also with a second one over it; when Meals leaves the screen, the Undo of the
- * snackbar ends, and what it would bring back is wiped, but a turn of the
- * phone keeps it (docs/apps/meals/spec.md, "Deleting and the wipe").
+ * is on the screen, also with a second one over it; when Meals leaves the
+ * screen, the Undo of the snackbar ends, and what it would bring back is
+ * wiped, but a turn of the phone keeps it (docs/apps/meals/spec.md,
+ * "Deleting and the wipe").
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = UnlockedMealsApp::class)

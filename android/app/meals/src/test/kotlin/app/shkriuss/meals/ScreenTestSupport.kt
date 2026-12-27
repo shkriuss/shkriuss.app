@@ -23,6 +23,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.backup.BackupContent
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.TestDocuments
@@ -52,7 +53,6 @@ import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
-import app.shkriuss.core.design.R as DesignR
 
 /** The app class of the test. */
 val testApp: MealsTestApp
