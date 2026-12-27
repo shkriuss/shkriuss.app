@@ -7,6 +7,10 @@ month against the limits you plan. Its specification is
 
 ## Unreleased
 
+## 1.1.1 (2026-12-27)
+
+Released as `budget-v1.1.1`.
+
 - Budget no longer closes by itself as soon as an amount shows, which
   it did on phones in some languages: in English with most euro
   countries as region, such as Germany or Austria, but not Ireland, in
@@ -21,8 +25,9 @@ month against the limits you plan. Its specification is
   Before, Budget closed at each start.
 - If Android could not read the key files for a moment while Budget
   started, Budget could delete one of them, or the keys of the phone
-  that open them. After that, the app lock could be off, or Budget asked
-  for your 24 recovery words again. Now Budget leaves them as they are.
+  that open them. After that, the app lock could be off, a backup could
+  fail, or Budget needed your 24 recovery words again. Now Budget leaves
+  them as they are.
 - If you had tapped **Start empty** and the phone could not read a folder
   for a moment, Budget could open your budget all the same, and put it
   aside at a later start, with what you added since. Now Budget asks again

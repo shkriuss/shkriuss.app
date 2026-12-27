@@ -648,6 +648,8 @@ Other:
     the same file. A photo can get lost, or show in the other form. Meals
     says "The camera gave no photo. Take it again." Use one camera at a
     time. Photos that a form or a meal already shows are safe.
+27. If the phone's storage fails just as Meals opens its file, Meals can
+    close without a message. Open it again.
 
 Not in version 1.0.0:
 
