@@ -102,9 +102,9 @@ abstract class FlowViewModel<S : Any> internal constructor(
             val step = crypto.setup.beginKeepRecoveryKey(key)
             if (step == null) FlowDone(keptWithNothingToDo(), appLockWentOff) else FlowKeeping(prompt = PromptRequest(++requests, step))
         } catch (_: BlobException) {
-            keepingCannotBegin()
+            keepingFailed()
         } catch (_: CannotMakeHardwareKeyException) {
-            keepingCannotBegin()
+            keepingFailed()
         }
         if (next is FlowDone) keeping = null
         show(flowScreen(next))
@@ -120,13 +120,14 @@ abstract class FlowViewModel<S : Any> internal constructor(
     }
 
     /**
-     * What follows when keeping the key cannot begin now. Only an app that
-     * surely keeps none offers another try, which can end with "This phone
-     * does not keep it." Any other app may still have the copy it kept
-     * before, so its flow is done, and says so, or that nobody can tell,
-     * or which other app keeps the key.
+     * What follows when keeping the key cannot begin now, or could not be
+     * finished. Only an app that surely keeps none offers another try,
+     * which can end with "This phone does not keep it." Any other app may
+     * have the copy it kept before, or the new one: a write can fail at its
+     * last step, when the file is in place. So its flow is done, and says
+     * so, or that nobody can tell, or which other app keeps the key.
      */
-    private fun keepingCannotBegin(): FlowStep = when {
+    private fun keepingFailed(): FlowStep = when {
         crypto.setup.keepsNoRecoveryKey() -> FlowKeeping(note = KeepNote.FAILED)
         crypto.setup.keepsRecoveryKey() -> FlowDone(Kept.KEPT, appLockWentOff)
         else -> FlowDone(kept = null, appLockWentOff, otherKeepers)
@@ -182,7 +183,9 @@ abstract class FlowViewModel<S : Any> internal constructor(
                 keeping = null
                 show(flowScreen(FlowDone(Kept.KEPT, appLockWentOff)))
             } catch (_: BlobException) {
-                show(flowScreen(FlowKeeping(note = KeepNote.FAILED)))
+                val next = keepingFailed()
+                if (next is FlowDone) keeping = null
+                show(flowScreen(next))
             } catch (_: IllegalStateException) {
                 // The kept file changed after the step began. Nothing was written.
                 show(flowScreen(FlowKeeping(note = KeepNote.FAILED)))

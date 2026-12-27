@@ -468,6 +468,44 @@ class FlowViewModelsTest {
     }
 
     @Test
+    fun aFullPhoneAtTheEndOfKeepingTheKeyOffersAnotherTry() {
+        val (app, folder) = newApp()
+        val model = create(app)
+        val words = createUpToKeeping(model)
+        fillPhoneFor("recovery", folder)
+
+        answer(model, PromptOutcome.SUCCEEDED)
+
+        assertEquals("nothing was kept", FlowKeeping(note = KeepNote.FAILED), model.state.value)
+        assertFalse(app.crypto.status().keepsRecoveryKey)
+        model.onKeepAgain()
+        answer(model, PromptOutcome.SUCCEEDED)
+        assertEquals(FlowDone(Kept.KEPT), model.state.value)
+        assertEquals(words, app.crypto.setup.beginShowRecoveryKey().finish().words())
+    }
+
+    @Test
+    fun aKeyThatIsInPlaceWhenKeepingItFailsIsNeverSaidToBeNotKept() {
+        // What the app can read of the kept copy after the failure, and what the flow then says.
+        listOf(false to Kept.KEPT, true to null).forEach { (readFails, kept) ->
+            val (app, _) = newApp()
+            val model = create(app)
+            val words = createUpToKeeping(model)
+            // The new file takes its place, and storage cannot say that it stays.
+            app.keysetChangeFails = true
+            if (readFails) app.keysetReadFails = { name -> name == "recovery" }
+
+            answer(model, PromptOutcome.SUCCEEDED)
+
+            assertEquals("the read fails too: $readFails", FlowDone(kept), model.state.value)
+            assertNull("the key left memory", heldKey(model, FlowViewModel::class.java, "keeping"))
+            app.keysetChangeFails = false
+            app.keysetReadFails = null
+            assertEquals("the phone keeps it", words, app.crypto.setup.beginShowRecoveryKey().finish().words())
+        }
+    }
+
+    @Test
     fun aKeepingStepThatFailsHoldsTheRecoveryKeyOnlyUntilNotNow() {
         val (app, _) = newApp()
         val model = create(app)

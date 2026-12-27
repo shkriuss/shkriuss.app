@@ -18,6 +18,11 @@ again with search. Its specification is
 - If Android cannot delete what a stopped change of a key file left
   behind, Notes now opens all the same, and tries again at each start.
   Before, Notes closed at each start.
+- If Android could not look at a key file for a moment while Notes
+  started, Notes could delete that file. After that, the app lock could
+  be off, or Notes asked for your 24 recovery words again. Without a
+  recovery key, the files you had attached could never be opened again.
+  Now Notes leaves the file as it is.
 
 ## 1.1.0 (2026-12-26)
 

@@ -190,6 +190,30 @@ class KeysetFilesTest {
     }
 
     @Test
+    fun aKeysetFileThatAndroidCannotLookAtForAMomentIsNeverDeletedAtStart() {
+        KeysetName.entries.forEach { name ->
+            val path = temporary.newFolder().path
+            KeysetFiles(File(path)).replace(name, byteArrayOf(1, 2, 3))
+
+            assertNull("${name.text}: not every file was seen, so no hardware key may go", KeysetFiles(FolderWithOneFailedLook(path)).tidy())
+
+            assertArrayEquals("${name.text} is still there", byteArrayOf(1, 2, 3), KeysetFiles(File(path)).read(name))
+        }
+    }
+
+    @Test
+    fun aLeftOverFileThatAndroidCannotLookAtForAMomentGoesAtALaterStart() {
+        val path = temporary.newFolder().path
+        KeysetFiles(File(path)).replace(KeysetName.FILE_KEY, byteArrayOf(1, 2, 3))
+        File(path, "file-key.tmp").writeBytes(byteArrayOf(9))
+
+        assertNull(KeysetFiles(FolderWithOneFailedLook(path)).tidy())
+
+        assertEquals(setOf(KeysetName.FILE_KEY), KeysetFiles(File(path)).tidy())
+        assertEquals(listOf("file-key"), File(path).list()!!.toList())
+    }
+
+    @Test
     fun aSetAsideCopyGoesNextToTheFolderIsNumberedAndIsNeverWrittenOver() {
         val folder = File(temporary.root, "shk-keys")
         val setAside = File(temporary.root, "shk-keys-set-aside")
@@ -246,5 +270,17 @@ class KeysetFilesTest {
         }
 
         assertNull(KeysetFiles(unlistable).tidy())
+    }
+
+    /** The folder at [path]. Android cannot look at any of its files the first time it is asked, and can after that. */
+    private class FolderWithOneFailedLook(path: String) : File(path) {
+        override fun listFiles(): Array<File>? = super.listFiles()?.map { OneFailedLook(it.path) }?.toTypedArray()
+    }
+
+    /** `isFile` says "no" also for a file whose details cannot be read. */
+    private class OneFailedLook(path: String) : File(path) {
+        private var looks = 0
+
+        override fun isFile(): Boolean = looks++ > 0 && super.isFile()
     }
 }

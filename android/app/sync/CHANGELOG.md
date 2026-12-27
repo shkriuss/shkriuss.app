@@ -18,6 +18,9 @@ specification is [docs/apps/sync/spec.md](../../../docs/apps/sync/spec.md).
 - If Android cannot delete what a stopped change of a key file left
   behind, Sync now opens all the same, and tries again at each start.
   Before, Sync closed at each start.
+- If Android could not look at a key file for a moment while Sync
+  started, Sync could delete that file. After that, you had to join the
+  server again on this phone. Now Sync leaves the file as it is.
 
 ## 1.1.0 (2026-12-26)
 

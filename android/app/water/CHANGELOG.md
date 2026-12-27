@@ -13,6 +13,10 @@ get reminders during the hours you choose. Its specification is
 - If Android cannot delete what a stopped change of a key file left
   behind, Water now opens all the same, and tries again at each start.
   Before, Water closed at each start.
+- If Android could not look at a key file for a moment while Water
+  started, Water could delete that file. After that, the app lock could
+  be off, or Water asked for your 24 recovery words again. Now Water
+  leaves the file as it is.
 
 ## 1.1.0 (2026-12-26)
 

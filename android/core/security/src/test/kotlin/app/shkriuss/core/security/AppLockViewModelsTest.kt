@@ -317,7 +317,7 @@ class AppLockViewModelsTest {
         val watcher = watcherOf(app).also { it.refresh() }
         val model = openedAppLockModel(app, watcher)
 
-        fillPhoneForFileKey(folder)
+        fillPhoneFor("file-key", folder)
         model.onTurnOff()
 
         val failed = model.state.value as AppLockSettingsScreen
@@ -373,7 +373,7 @@ class AppLockViewModelsTest {
         val model = openedAppLockModel(app)
         var reads = 0
         app.keysetReadFails = { name -> name == "file-key" && readFails(++reads) }
-        if (stillOn) fillPhoneForFileKey(folder) else app.keysetChangeFails = true
+        if (stillOn) fillPhoneFor("file-key", folder) else app.keysetChangeFails = true
 
         model.onTurnOff()
         app.keysetReadFails = null
@@ -451,7 +451,7 @@ class AppLockViewModelsTest {
         model.onContinue()
         enterAll(model, key.words())
 
-        fillPhoneForFileKey(folder)
+        fillPhoneFor("file-key", folder)
         answer(model, PromptOutcome.SUCCEEDED)
 
         assertEquals(TurnOnLocking(note = KeepNote.FAILED), model.state.value)

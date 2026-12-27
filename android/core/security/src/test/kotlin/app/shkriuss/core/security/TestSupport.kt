@@ -52,11 +52,12 @@ internal fun cut(file: File) {
 }
 
 /**
- * Makes the next write of `file-key` in [folder] fail as on a full phone:
- * it can be started, and takes no byte. The file that is there stays.
+ * Makes the next write of the keyset file [name] in [folder] fail as on a
+ * full phone: it can be started, and takes no byte. The file that is there
+ * stays.
  */
-internal fun fillPhoneForFileKey(folder: File) {
-    Files.createSymbolicLink(File(folder, "file-key.tmp").toPath(), Path.of("/dev/full"))
+internal fun fillPhoneFor(name: String, folder: File) {
+    Files.createSymbolicLink(File(folder, "$name.tmp").toPath(), Path.of("/dev/full"))
 }
 
 /** Runs each piece of work at once, on the test's thread. */

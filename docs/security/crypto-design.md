@@ -457,7 +457,8 @@ destroying it.
    file names. It does this only if it could read the header of every
    keyset file. It deletes only keys that the Keystore's list shows. A
    file in `shk-keys/` that the code does not know counts as "could not
-   read every header".
+   read every header". So does a keyset file that Android cannot look at
+   at that moment.
    - A `.tmp` file that a stopped or failed write left behind does not
      count, also when it cannot be deleted now
      ([Where keys are stored](#where-keys-are-stored)). A hardware key
@@ -737,7 +738,9 @@ keyset at once. So
      `backup`, `file-key`, `file-key-old`, `file-key-kept`, `recovery`.
    - While a file is replaced, the new one is written as `<name>.tmp`. A
      write that fails before the rename deletes it. One that a stop left
-     behind is deleted at start. If storage refuses that, the app starts
+     behind is deleted at start, and only a file whose whole name is
+     that one: a keyset file that Android cannot look at for a moment is
+     never taken for it. If storage refuses the deletion, the app starts
      all the same, and each start tries again. No code reads a `.tmp`
      file. It must go all the same: one from a turn-off of the app lock
      that stopped before the rename holds the file keys under the
@@ -2438,8 +2441,9 @@ constructor, and the tests pass a software one with the same byte layout.
     `file-key` that cannot be stored is a storage error, not an answer
     about keys. A removal that fails, or that may not survive a power
     loss, is reported. A left-over `.tmp` file that cannot be deleted
-    does not stop the start. In
-    `KeysetFilesTest`, `HardwareKeyRulesTest`, `FileKeyMoveTest` and
+    does not stop the start. A keyset file that Android cannot look at
+    for a moment is not deleted at start, and neither is a hardware key.
+    In `KeysetFilesTest`, `HardwareKeyRulesTest`, `FileKeyMoveTest` and
     `AppLockTest`.
 
 ## Assumptions

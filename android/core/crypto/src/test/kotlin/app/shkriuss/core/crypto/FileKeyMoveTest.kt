@@ -213,6 +213,7 @@ class FileKeyMoveTest {
         repeat(4) { write ->
             assertEveryFileOpens(crypto, files)
             assertEquals("write $write", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.storeDerivedKeys(recoveryKey) })
+            assertNull("write $write: the keysets left memory", app.vault.fileKeyInMemory())
         }
 
         assertTrue("record is there, whatever the last answer was", crypto.status().hasDerivedKeys)

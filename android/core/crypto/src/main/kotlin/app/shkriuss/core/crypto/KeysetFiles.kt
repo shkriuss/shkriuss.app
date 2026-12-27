@@ -180,8 +180,10 @@ internal class KeysetFiles(
         files.forEach { file ->
             val name = KeysetName.entries.firstOrNull { it.text == file.name }
             when {
+                // Each look is a new one and can fail for a moment. So only the whole name of a left-over file lets it be
+                // deleted. A keyset file that Android could not look at counts as not seen.
                 file.isFile && name != null -> listed += name
-                file.isFile && KeysetName.entries.any { it.text == file.name.removeSuffix(TEMPORARY) } -> deleteLeftOver(file)
+                file.isFile && KeysetName.entries.any { it.text + TEMPORARY == file.name } -> deleteLeftOver(file)
                 else -> known = false
             }
         }

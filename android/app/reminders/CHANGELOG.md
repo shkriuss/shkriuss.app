@@ -13,6 +13,10 @@ year. Its specification is
 - If Android cannot delete what a stopped change of a key file left
   behind, Reminders now opens all the same, and tries again at each
   start. Before, Reminders closed at each start.
+- If Android could not look at a key file for a moment while Reminders
+  started, Reminders could delete that file. After that, the app lock
+  could be off, or Reminders asked for your 24 recovery words again. Now
+  Reminders leaves the file as it is.
 
 ## 1.1.0 (2026-12-26)
 
