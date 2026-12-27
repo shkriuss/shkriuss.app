@@ -7,19 +7,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import app.shkriuss.feature.budget.AmountProblem
+import app.shkriuss.core.money.AmountProblem
+import app.shkriuss.core.money.Money
+import app.shkriuss.core.money.MoneyFormat
+import app.shkriuss.core.money.MoneyWords
 import app.shkriuss.feature.budget.BudgetLimits
 import app.shkriuss.feature.budget.CategoryLine
-import app.shkriuss.feature.budget.Currencies
 import app.shkriuss.feature.budget.CurrencyCard
-import app.shkriuss.feature.budget.CurrencyNames
-import app.shkriuss.feature.budget.DecimalMarks
-import app.shkriuss.feature.budget.AmountText
 import app.shkriuss.feature.budget.Entry
 import app.shkriuss.feature.budget.Kind
 import app.shkriuss.feature.budget.LimitRow
-import app.shkriuss.feature.budget.Money
-import app.shkriuss.feature.budget.MoneyFormat
 import app.shkriuss.feature.budget.Months
 import app.shkriuss.feature.budget.R
 import app.shkriuss.feature.budget.Total
@@ -52,8 +49,8 @@ class BudgetFormat(
     private val clock = pattern(if (is24Hour) "Hm" else "hm")
     private val madeOn = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
 
-    /** The phone's decimal mark and grouping, as an amount is typed. */
-    private val marks = DecimalMarks.of(locale)
+    /** The words about money that every app says in the same way. */
+    private val moneyWords = MoneyWords(resources, locale)
     private val monthAndYear = pattern("MMMMy")
     private val shortDate = pattern("EEEdMMM")
     private val shortDateWithYear = pattern("EEEdMMMy")
@@ -92,11 +89,10 @@ class BudgetFormat(
     private fun number(minor: BigInteger, currency: String): String = MoneyFormat.number(minor, currency, locale)
 
     /** The name of [code] in the phone's language, "Georgian lari", or the code when Android has none. */
-    fun currencyName(code: String): String = CurrencyNames.nameOf(code, locale) ?: code
+    fun currencyName(code: String): String = moneyWords.currencyName(code)
 
     /** A row of a currency: "Georgian lari (GEL)", or the code alone when Android has no name. */
-    fun currencyRow(code: String, name: String? = CurrencyNames.nameOf(code, locale)): String =
-        name?.let { resources.getString(R.string.budget_currency_name, it, code) } ?: code
+    fun currencyRow(code: String): String = moneyWords.currencyRow(code)
 
     /** A short date, with the year when it is not [thisYear]: "Wed 16 Dec", "Tue 16 Dec 2025". */
     fun shortDay(day: LocalDate, thisYear: Int): String = (if (day.year == thisYear) shortDate else shortDateWithYear).format(day)
@@ -247,30 +243,7 @@ class BudgetFormat(
      * "GEL has 2 decimal places.", "JPY has no decimal places." or "An
      * amount is at most 9,999,999,999.99 GEL."
      */
-    fun amountProblem(problem: AmountProblem, currency: String): String = when (problem) {
-        AmountProblem.EMPTY -> resources.getString(R.string.budget_amount_empty)
-        AmountProblem.NOT_DIGITS -> resources.getString(R.string.budget_amount_not_digits, example(currency))
-        AmountProblem.ZERO -> resources.getString(R.string.budget_amount_zero)
-        AmountProblem.TOO_MANY_PLACES -> {
-            val places = Currencies.placesOf(currency)
-            if (places == 0) {
-                resources.getString(R.string.budget_amount_no_places, currency)
-            } else {
-                resources.getQuantityString(R.plurals.budget_amount_places, places, currency, number(places))
-            }
-        }
-        AmountProblem.TOO_LARGE -> resources.getString(
-            R.string.budget_amount_too_large,
-            amount(BigInteger.valueOf(BudgetLimits.MOST_AMOUNT_MINOR), currency),
-        )
-    }
-
-    /** Twelve and a half in [currency], as it is typed: "12.50" in GEL, "12" in JPY, "12.500" in KWD. */
-    private fun example(currency: String): String {
-        val places = Currencies.placesOf(currency)
-        val minor = if (places == 0) EXAMPLE_WHOLE else (EXAMPLE_WHOLE * 10 + 5) * TEN.pow(places - 1).toLong()
-        return AmountText.of(minor, currency, marks)
-    }
+    fun amountProblem(problem: AmountProblem, currency: String): String = moneyWords.amountProblem(problem, currency, BudgetLimits.MOST_AMOUNT_MINOR)
 
     /** "spent 1,240.50 Georgian laris", or "nothing spent". */
     private fun spentSpoken(minor: BigInteger, currency: String): String =
@@ -298,12 +271,6 @@ class BudgetFormat(
 
     private fun pattern(skeleton: String): DateTimeFormatter =
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
-
-    private companion object {
-        /** The whole units of the example amount. */
-        const val EXAMPLE_WHOLE = 12L
-        val TEN: BigInteger = BigInteger.TEN
-    }
 }
 
 /** The [BudgetFormat] of the screen: the phone's language. */

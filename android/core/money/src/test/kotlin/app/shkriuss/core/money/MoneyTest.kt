@@ -1,4 +1,4 @@
-package app.shkriuss.feature.budget
+package app.shkriuss.core.money
 
 import java.math.BigInteger
 import java.util.Locale
@@ -11,8 +11,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Budget's table of currencies, the reading of a typed amount, the text
- * of an amount to edit, and how amounts and names show
+ * The table of currencies, the reading of a typed amount, the text of an
+ * amount to edit, and how amounts and names show
  * (docs/apps/budget/spec.md, "Money", and ADR 0048).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -21,9 +21,8 @@ class MoneyTest {
 
     @Test
     fun theTableHoldsEachCurrentCurrencyOnceWithItsDecimalPlaces() {
-        assertEquals(155, DATA_VERSION_1.split(' ').size)
-        // A new code raises the data version ("Money", point 4), with a table of its own here.
-        assertEquals(TABLES.getValue(BudgetBackupContent.DATA_VERSION), Currencies.codes.joinToString(" ") { "$it:${Currencies.placesOf(it)}" })
+        assertEquals(155, TABLE.split(' ').size)
+        assertEquals(TABLE, Currencies.codes.joinToString(" ") { "$it:${Currencies.placesOf(it)}" })
     }
 
     @Test
@@ -84,13 +83,13 @@ class MoneyTest {
     @Test
     fun theMarkIsThePhonesOrAFullStopOrACommaThatThePhoneDoesNotGroupWith() {
         val georgian = DecimalMarks(decimal = ',', grouping = ' ')
-        assertEquals(TypedAmount.Amount(1250), AmountText.read("12,50", "GEL", georgian))
-        assertEquals(TypedAmount.Amount(1250), AmountText.read("12.50", "GEL", georgian))
+        assertEquals(TypedAmount.Amount(1250), AmountText.read("12,50", "GEL", georgian, MOST))
+        assertEquals(TypedAmount.Amount(1250), AmountText.read("12.50", "GEL", georgian, MOST))
         // An English phone groups with a comma: it is no mark there.
         assertEquals(TypedAmount.Refused(AmountProblem.NOT_DIGITS), read("12,50"))
         val german = DecimalMarks(decimal = ',', grouping = '.')
-        assertEquals(TypedAmount.Refused(AmountProblem.NOT_DIGITS), AmountText.read("1.250", "GEL", german))
-        assertEquals(TypedAmount.Amount(1250), AmountText.read("12,5", "GEL", german))
+        assertEquals(TypedAmount.Refused(AmountProblem.NOT_DIGITS), AmountText.read("1.250", "GEL", german, MOST))
+        assertEquals(TypedAmount.Amount(1250), AmountText.read("12,5", "GEL", german, MOST))
     }
 
     @Test
@@ -119,14 +118,19 @@ class MoneyTest {
     }
 
     @Test
-    fun anAmountIsOneTo999999999999MinorUnitsInEveryCurrency() {
+    fun anAmountIsFromOneToTheMostMinorUnitsOfTheAppInEveryCurrency() {
         assertEquals(TypedAmount.Amount(1), read("0.01"))
-        assertEquals(TypedAmount.Amount(BudgetLimits.MOST_AMOUNT_MINOR), read("9999999999.99"))
-        assertEquals(TypedAmount.Amount(BudgetLimits.MOST_AMOUNT_MINOR), read("999999999999", "JPY"))
-        assertEquals(TypedAmount.Amount(BudgetLimits.MOST_AMOUNT_MINOR), read("999999999.999", "KWD"))
+        assertEquals(TypedAmount.Amount(MOST), read("9999999999.99"))
+        assertEquals(TypedAmount.Amount(MOST), read("999999999999", "JPY"))
+        assertEquals(TypedAmount.Amount(MOST), read("999999999.999", "KWD"))
         assertEquals(TypedAmount.Refused(AmountProblem.TOO_LARGE), read("1000000000000", "JPY"))
         // Far past 64 bits, still exact: too large, never wrong.
         assertEquals(TypedAmount.Refused(AmountProblem.TOO_LARGE), read("9".repeat(40)))
+        // Each app has its own limit, up to the largest 64-bit number.
+        assertEquals(TypedAmount.Amount(500), AmountText.read("5", "GEL", ENGLISH_MARKS, most = 500))
+        assertEquals(TypedAmount.Refused(AmountProblem.TOO_LARGE), AmountText.read("5.01", "GEL", ENGLISH_MARKS, most = 500))
+        assertEquals(TypedAmount.Amount(Long.MAX_VALUE), AmountText.read("92233720368547758.07", "GEL", ENGLISH_MARKS, Long.MAX_VALUE))
+        assertEquals(TypedAmount.Refused(AmountProblem.TOO_LARGE), AmountText.read("92233720368547758.08", "GEL", ENGLISH_MARKS, Long.MAX_VALUE))
     }
 
     @Test
@@ -135,10 +139,10 @@ class MoneyTest {
         assertEquals("0.05", AmountText.of(5, "GEL", ENGLISH_MARKS))
         assertEquals("12500", AmountText.of(12_500, "JPY", ENGLISH_MARKS))
         assertEquals("1,250", AmountText.of(1250, "KWD", DecimalMarks(',', '.')))
-        assertEquals("9999999999.99", AmountText.of(BudgetLimits.MOST_AMOUNT_MINOR, "GEL", ENGLISH_MARKS))
+        assertEquals("9999999999.99", AmountText.of(MOST, "GEL", ENGLISH_MARKS))
         for (code in Currencies.codes) {
-            for (minor in listOf(1L, 99L, 1_000L, 123_456_789L, BudgetLimits.MOST_AMOUNT_MINOR)) {
-                assertEquals("$minor $code", TypedAmount.Amount(minor), AmountText.read(AmountText.of(minor, code, ENGLISH_MARKS), code, ENGLISH_MARKS))
+            for (minor in listOf(1L, 99L, 1_000L, 123_456_789L, MOST)) {
+                assertEquals("$minor $code", TypedAmount.Amount(minor), AmountText.read(AmountText.of(minor, code, ENGLISH_MARKS), code, ENGLISH_MARKS, MOST))
             }
         }
     }
@@ -147,17 +151,17 @@ class MoneyTest {
 
     @Test
     fun anAmountShowsInThePhonesFormatWithExactlyItsDecimalPlacesThenTheCode() {
-        assertEquals("1,240.50 GEL", MoneyFormat.amount(gel(124_050), Locale.US))
+        assertEquals("1,240.50 GEL", MoneyFormat.amount(Money(124_050, "GEL"), Locale.US))
         assertEquals("12,500 JPY", MoneyFormat.amount(Money(12_500, "JPY"), Locale.US))
         assertEquals("1.250 KWD", MoneyFormat.amount(Money(1250, "KWD"), Locale.US))
-        assertEquals("0.05 GEL", MoneyFormat.amount(gel(5), Locale.US))
-        assertEquals("9,999,999,999.99 GEL", MoneyFormat.amount(gel(BudgetLimits.MOST_AMOUNT_MINOR), Locale.US))
-        assertEquals("1.240,50 GEL", MoneyFormat.amount(gel(124_050), Locale.GERMANY))
+        assertEquals("0.05 GEL", MoneyFormat.amount(Money(5, "GEL"), Locale.US))
+        assertEquals("9,999,999,999.99 GEL", MoneyFormat.amount(Money(MOST, "GEL"), Locale.US))
+        assertEquals("1.240,50 GEL", MoneyFormat.amount(Money(124_050, "GEL"), Locale.GERMANY))
     }
 
     @Test
     fun aTotalShowsExactlyAtAnySize() {
-        val total = BigInteger.valueOf(BudgetLimits.MOST_AMOUNT_MINOR).multiply(BigInteger.valueOf(100_000))
+        val total = BigInteger.valueOf(MOST).multiply(BigInteger.valueOf(100_000))
         assertEquals("999,999,999,999,000.00 GEL", MoneyFormat.amount(total, "GEL", Locale.US))
         assertEquals("0.00 GEL", MoneyFormat.amount(BigInteger.ZERO, "GEL", Locale.US))
         assertEquals("92,233,720,368,547,758.08 GEL", MoneyFormat.amount(PAST_64_BITS, "GEL", Locale.US))
@@ -171,9 +175,9 @@ class MoneyTest {
         assertEquals("1.00 Georgian laris", MoneyFormat.spoken(BigInteger.valueOf(100), "GEL", Locale.US).lowercaseName())
         assertEquals("1 Paraguayan guarani", MoneyFormat.spoken(BigInteger.ONE, "PYG", Locale.US).lowercaseName())
         assertEquals("12,500 Japanese yen", MoneyFormat.spoken(BigInteger.valueOf(12_500), "JPY", Locale.US).lowercaseName())
-        // Budget's decimal places, not Android's.
+        // The table's decimal places, not Android's.
         assertEquals("1.250 Iraqi dinars", MoneyFormat.spoken(BigInteger.valueOf(1250), "IQD", Locale.US).lowercaseName())
-        val total = BigInteger.valueOf(BudgetLimits.MOST_AMOUNT_MINOR).multiply(BigInteger.valueOf(100_000))
+        val total = BigInteger.valueOf(MOST).multiply(BigInteger.valueOf(100_000))
         assertTrue(MoneyFormat.spoken(total, "GEL", Locale.US).startsWith("999,999,999,999,000.00 "))
         assertEquals("92,233,720,368,547,758.08 Georgian laris", MoneyFormat.spoken(PAST_64_BITS, "GEL", Locale.US).lowercaseName())
     }
@@ -188,6 +192,7 @@ class MoneyTest {
     fun theSearchKeepsTheCodesAndNamesThatHoldWhatIsTypedWithCaseAndAccentsIgnored() {
         assertTrue(CurrencyNames.matches("gel", "GEL", "Georgian lari"))
         assertTrue(CurrencyNames.matches("LARI", "GEL", "Georgian lari"))
+        assertTrue("Spaces around it do not count", CurrencyNames.matches(" lari ", "GEL", "Georgian lari"))
         assertTrue(CurrencyNames.matches("", "GEL", "Georgian lari"))
         assertTrue(CurrencyNames.matches("cordoba", "NIO", "Nicaraguan córdoba"))
         assertTrue(CurrencyNames.matches("córdoba", "NIO", "Nicaraguan cordoba"))
@@ -195,7 +200,7 @@ class MoneyTest {
         assertFalse(CurrencyNames.matches("lari", "GEL", null))
     }
 
-    private fun read(typed: String, currency: String = "GEL"): TypedAmount = AmountText.read(typed, currency, ENGLISH_MARKS)
+    private fun read(typed: String, currency: String = "GEL"): TypedAmount = AmountText.read(typed, currency, ENGLISH_MARKS, MOST)
 
     /** This text with the currency's name in lower case after the number, as Android's data may give "Georgian Laris". */
     private fun String.lowercaseName(): String = substringBefore(' ') + " " + substringAfter(' ').let { it.first() + it.drop(1).lowercase() }
@@ -213,15 +218,21 @@ class MoneyTest {
         /** One more than the largest 64-bit number: 9,223,372,036,854,775,808 minor units. */
         val PAST_64_BITS: BigInteger = BigInteger.valueOf(Long.MAX_VALUE).add(BigInteger.ONE)
 
+        /** The largest amount of these tests: 9,999,999,999.99 GEL, as in Budget. */
+        const val MOST = 999_999_999_999L
+
+        /** The decimal marks of an English phone: a full stop for decimals, a comma for grouping. */
+        val ENGLISH_MARKS: DecimalMarks = DecimalMarks(decimal = '.', grouping = ',')
+
         /**
-         * The table of data version 1: each code of ISO 4217's list of
-         * current currencies with its decimal places, from A to Z, less
-         * the codes that the spec leaves out ("Money", point 2). It never
-         * changes. A code's decimal places never change once Budget ships
-         * it, and a new code comes with a new data version (point 4) and a
-         * table of its own in [TABLES].
+         * Each code of ISO 4217's list of current currencies with its
+         * decimal places, from A to Z, less the codes that the spec leaves
+         * out ("Money", point 2). No code is ever taken out, and no
+         * decimal places ever change. A new code raises the data version
+         * of each app with money (point 4). The tests of each app tie its
+         * data version to the table that it shipped with.
          */
-        const val DATA_VERSION_1 =
+        const val TABLE =
             "AED:2 AFN:2 ALL:2 AMD:2 AOA:2 ARS:2 AUD:2 AWG:2 AZN:2 BAM:2 BBD:2 " +
             "BDT:2 BHD:3 BIF:0 BMD:2 BND:2 BOB:2 BRL:2 BSD:2 BTN:2 BWP:2 BYN:2 " +
             "BZD:2 CAD:2 CDF:2 CHF:2 CLP:0 CNY:2 COP:2 CRC:2 CUP:2 CVE:2 CZK:2 " +
@@ -237,8 +248,5 @@ class MoneyTest {
             "TRY:2 TTD:2 TWD:2 TZS:2 UAH:2 UGX:0 USD:2 UYU:2 UZS:2 VED:2 VES:2 " +
             "VND:0 VUV:0 WST:2 XAF:0 XCD:2 XCG:2 XOF:0 XPF:0 YER:2 ZAR:2 ZMW:2 " +
             "ZWG:2"
-
-        /** The table of currencies of each data version, as it shipped. */
-        val TABLES: Map<Int, String> = mapOf(1 to DATA_VERSION_1)
     }
 }

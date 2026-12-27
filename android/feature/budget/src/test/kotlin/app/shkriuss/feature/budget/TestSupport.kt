@@ -6,6 +6,8 @@ import androidx.room3.useWriterConnection
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
 import app.shkriuss.core.data.SecureDelete
+import app.shkriuss.core.money.DecimalMarks
+import app.shkriuss.core.money.Money
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
 import app.shkriuss.feature.budget.data.BudgetDatabase

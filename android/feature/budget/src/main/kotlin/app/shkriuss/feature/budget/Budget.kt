@@ -1,5 +1,7 @@
 package app.shkriuss.feature.budget
 
+import app.shkriuss.core.money.CurrencyDialogOpener
+import app.shkriuss.core.money.Money
 import java.time.LocalDate
 
 /**
@@ -28,13 +30,17 @@ enum class Kind(
     }
 }
 
-/** An amount: a whole number of minor units of one currency (ADR 0048). */
-data class Money(
-    /** The amount in minor units, 1 to 999,999,999,999 for a stored value. */
-    val minor: Long,
-    /** The ISO 4217 code of a currency of Budget's table. */
-    val currency: String,
-)
+/** What opened the currency dialog of `core/money`. One opened from the form or the limit dialog closes with it. */
+enum class CurrencyOpener : CurrencyDialogOpener {
+    /** The row **Currency** of the entry form. */
+    FORM,
+
+    /** The row **Currency** of the limit dialog. */
+    LIMIT_DIALOG,
+
+    /** The row **Currency** of Settings. */
+    SETTINGS,
+}
 
 /** One category that the user made, as the screens show it. No category is none of them. */
 data class Category(
@@ -54,7 +60,7 @@ data class Entry(
     val id: String,
     /** Spending or income. */
     val kind: Kind,
-    /** The amount and its currency. */
+    /** The amount and its currency. The amount is 1 to 999,999,999,999 minor units ([BudgetLimits.AMOUNTS]). */
     val money: Money,
     /** The `id` of its category as stored, or [NO_CATEGORY]. It may name a category that is deleted or not stored. */
     val categoryId: String,

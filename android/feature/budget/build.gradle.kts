@@ -25,11 +25,16 @@ dependencies {
     // The screens: the Shk* components, and the Compose runtime that the
     // Compose compiler of this module needs. No navigation library: Budget
     // has three destinations, one open category, a form and its dialogs, as
-    // Tasks has (ADR 0003, point 2). It comes before
-    // core/sync-client, as in the build files of the other features: with
-    // core/sync-client first, Gradle reads the metadata of an old Compose UI
-    // before the Compose BOM settles the version.
-    implementation(project(":core:design"))
+    // Tasks has (ADR 0003, point 2). It is api, as in the Sync app, so that
+    // Gradle meets it before core/money, which is api too, and before
+    // core/sync-client: with one of them first, Gradle reads the metadata of
+    // an old Compose UI before the Compose BOM settles the version. The app
+    // has core/design already.
+    api(project(":core:design"))
+    // Money: the table of currencies, the reading and showing of amounts,
+    // the words under a wrong one, and the currency dialog. An entry and a
+    // limit hold a Money, so the module shows core/money to the app.
+    api(project(":core:money"))
     // The recovery key and the app lock: Settings opens the screens of
     // core/security through SecurityScreens, and shows its dialog for the
     // moment the recovery key is first needed (ADR 0035). It comes after

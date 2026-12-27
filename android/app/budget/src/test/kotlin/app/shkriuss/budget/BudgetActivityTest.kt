@@ -6,7 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.feature.budget.BudgetMessage
 import app.shkriuss.feature.budget.Entry
 import app.shkriuss.feature.budget.Kind
-import app.shkriuss.feature.budget.Money
+import app.shkriuss.core.money.Money
 import app.shkriuss.feature.budget.NO_CATEGORY
 import app.shkriuss.feature.budget.NewEntry
 import kotlinx.coroutines.runBlocking

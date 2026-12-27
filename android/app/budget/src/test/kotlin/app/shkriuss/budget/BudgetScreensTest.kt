@@ -37,6 +37,9 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.money.Money
+import app.shkriuss.core.money.R as MoneyR
 import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
@@ -54,7 +57,6 @@ import app.shkriuss.core.testing.words
 import app.shkriuss.feature.budget.CategoryLine
 import app.shkriuss.feature.budget.CurrencyCard
 import app.shkriuss.feature.budget.Kind
-import app.shkriuss.feature.budget.Money
 import app.shkriuss.feature.budget.Months
 import app.shkriuss.feature.budget.NO_CATEGORY
 import app.shkriuss.feature.budget.NewEntry
@@ -79,7 +81,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import app.shkriuss.core.design.R as DesignR
 
 /**
  * What Budget's screens do and what TalkBack hears
@@ -201,11 +202,11 @@ class BudgetScreensTest {
         compose.tap(R.string.budget_add_entry)
         compose.tap(R.string.budget_save)
 
-        compose.waitFor(hasError(words(R.string.budget_amount_empty)))
+        compose.waitFor(hasError(words(MoneyR.string.money_amount_empty)))
         compose.field(words(R.string.budget_amount)).performTextInput("12.505")
         compose.waitFor(hasError("GEL has 2 decimal places."))
         compose.field(words(R.string.budget_amount)).performTextReplacement("0")
-        compose.waitFor(hasError(words(R.string.budget_amount_zero)))
+        compose.waitFor(hasError(words(MoneyR.string.money_amount_zero)))
         assertTrue(storedEntries().isEmpty())
     }
 
@@ -219,7 +220,7 @@ class BudgetScreensTest {
             compose.field(words(R.string.budget_amount)).assertIsNotDisplayed()
             compose.tap(R.string.budget_save)
 
-            compose.waitFor(hasError(words(R.string.budget_amount_empty)))
+            compose.waitFor(hasError(words(MoneyR.string.money_amount_empty)))
             compose.field(words(R.string.budget_amount)).assertIsDisplayed()
         }
         assertTrue(storedEntries().isEmpty())
@@ -497,13 +498,13 @@ class BudgetScreensTest {
         compose.tap(R.string.budget_add_entry)
         compose.tap(rowMatcher("${words(R.string.budget_currency)}, "))
 
-        compose.waitFor(hasText(words(R.string.budget_in_use)) and isHeading())
-        compose.onNode(hasText(words(R.string.budget_all_currencies)) and isHeading()).assertExists()
-        compose.field(words(R.string.budget_search_currencies)).performTextInput("zzz")
-        compose.waitForText(words(R.string.budget_no_currency_matches))
-        compose.onNodeWithText(words(R.string.budget_no_currency_matches))
+        compose.waitFor(hasText(words(MoneyR.string.money_in_use)) and isHeading())
+        compose.onNode(hasText(words(MoneyR.string.money_all_currencies)) and isHeading()).assertExists()
+        compose.field(words(MoneyR.string.money_search_currencies)).performTextInput("zzz")
+        compose.waitForText(words(MoneyR.string.money_no_currency_matches))
+        compose.onNodeWithText(words(MoneyR.string.money_no_currency_matches))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
-        compose.field(words(R.string.budget_search_currencies)).performTextReplacement("usd")
+        compose.field(words(MoneyR.string.money_search_currencies)).performTextReplacement("usd")
         compose.tap(hasText(format.currencyRow("USD")))
 
         compose.waitFor(readsAs("${words(R.string.budget_currency)}, ${format.currencyRow("USD")}"))
@@ -532,10 +533,10 @@ class BudgetScreensTest {
 
         // Each dialog's Cancel is the one beside its field, over the form's.
         compose.tap(rowMatcher("${words(R.string.budget_currency)}, "))
-        focus(words(R.string.budget_search_currencies))
+        focus(words(MoneyR.string.money_search_currencies))
         assertTheKeyboardDoesNotLearn("the search of currencies")
-        compose.tap(hasText(words(R.string.budget_cancel)) and hasAnyAncestor(hasAnyDescendant(field(words(R.string.budget_search_currencies)))))
-        compose.waitForGone(field(words(R.string.budget_search_currencies)))
+        compose.tap(hasText(words(R.string.budget_cancel)) and hasAnyAncestor(hasAnyDescendant(field(words(MoneyR.string.money_search_currencies)))))
+        compose.waitForGone(field(words(MoneyR.string.money_search_currencies)))
 
         compose.tap(rowMatcher("${words(R.string.budget_category)}, "))
         compose.tap(R.string.budget_new_category)
@@ -633,7 +634,7 @@ class BudgetScreensTest {
         }
         start(ready = "Food")
         destination(R.string.budget_entries)
-        val search = field(words(R.string.budget_search_currencies))
+        val search = field(words(MoneyR.string.money_search_currencies))
         val name = field(words(R.string.budget_name))
 
         compose.tap(readsAs(format.entrySpoken("Food", lunch)))
@@ -661,7 +662,7 @@ class BudgetScreensTest {
         compose.tap(rowMatcher("Food, "))
         compose.tap(rowMatcher("${words(R.string.budget_limit)}, "))
         compose.tap(inDialog(rowMatcher("${words(R.string.budget_currency)}, ")))
-        val search = field(words(R.string.budget_search_currencies))
+        val search = field(words(MoneyR.string.money_search_currencies))
         compose.waitFor(search)
 
         seed { deleteCategory(food.id) }
@@ -706,7 +707,7 @@ class BudgetScreensTest {
         compose.waitFor(readsAs(row))
         compose.onNode(hasText(words(R.string.budget_version))).assertExists()
         compose.tap(readsAs(row))
-        compose.field(words(R.string.budget_search_currencies)).performTextInput("eur")
+        compose.field(words(MoneyR.string.money_search_currencies)).performTextInput("eur")
         compose.tap(hasText(format.currencyRow("EUR")))
 
         compose.waitFor(readsAs("${words(R.string.budget_currency)}, ${format.currencyRow("EUR")}, ${words(R.string.budget_currency_help)}"))
@@ -719,7 +720,7 @@ class BudgetScreensTest {
         destination(R.string.budget_settings)
         refuseWritesTo("settings")
         compose.tap(rowMatcher("${words(R.string.budget_currency)}, "))
-        compose.field(words(R.string.budget_search_currencies)).performTextInput("eur")
+        compose.field(words(MoneyR.string.money_search_currencies)).performTextInput("eur")
         compose.tap(hasText(format.currencyRow("EUR")))
 
         compose.waitForText(words(R.string.budget_currency_not_saved))

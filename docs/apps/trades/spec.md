@@ -882,12 +882,13 @@ As in Water and Budget, and:
 
 | Module | Change |
 |---|---|
-| `core/money`, a new module | Budget's table of currencies, the typing and showing of amounts, the names of currencies and the currency dialog move there from `feature/budget`, as [ADR 0048](../../adr/0048-money-as-whole-minor-units.md), Decision 7, says. Nothing that Budget stores, shows or refuses changes. The move is a pull request of its own, before the part that uses it. The first app after Budget that needs the module makes the move, and Trades only uses it if that was another app. The line in `android/settings.gradle.kts` needs the owner's sentence. |
 | The currency dialog of `core/money` | An optional set of currencies that it may offer, and an optional line above its lists, for [the trade form](#the-trade-form). With neither, it stays as it is. |
 | `core/data` | `RecordWriter.update` gets an optional `at`: the exact time to write, which is another record's, as `markDeleted` and `restore` have it. It must move `updatedAt` forward. With none, every update stays as it is. With tests, and [data.md](../../architecture/data.md#writing-records), point 8. |
 | The APK rules check | Trades' allow list of the two permissions, with the owner's sentence, in the part that builds the app |
 
-The rest exists already: the wipe and `deleteAndWipeAt` of `core/data`,
+The rest exists already: `core/money`, with the table of currencies, the
+typing and showing of amounts, the names of currencies and the currency
+dialog, the wipe and `deleteAndWipeAt` of `core/data`,
 `SyncContent.wipes` of `core/sync-client`, `ShkTopBar`'s `announceTitle`,
 and the app lock screen without the setting for notifications. The code
 for prices, quantities and results lives in `feature/trades`.

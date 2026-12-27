@@ -4,6 +4,12 @@ import android.database.SQLException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.shkriuss.core.data.ignoreReadFailure
+import app.shkriuss.core.money.AmountProblem
+import app.shkriuss.core.money.AmountText
+import app.shkriuss.core.money.Currencies
+import app.shkriuss.core.money.DecimalMarks
+import app.shkriuss.core.money.Money
+import app.shkriuss.core.money.TypedAmount
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -122,7 +128,7 @@ class LimitDialogViewModel(
     fun save() {
         val open = dialog.value ?: return
         if (open.saving || monthHasEnded(open)) return
-        when (val read = AmountText.read(open.amount, open.currency, marks())) {
+        when (val read = AmountText.read(open.amount, open.currency, marks(), BudgetLimits.MOST_AMOUNT_MINOR)) {
             is TypedAmount.Refused -> dialog.value = open.copy(amountProblem = read.problem, saveFailed = false)
             is TypedAmount.Amount -> write(open, Money(read.minor, open.currency))
         }
@@ -176,7 +182,7 @@ class LimitDialogViewModel(
     }
 
     private fun problemOf(text: String, currency: String): AmountProblem? =
-        (AmountText.read(text, currency, marks()) as? TypedAmount.Refused)?.problem
+        (AmountText.read(text, currency, marks(), BudgetLimits.MOST_AMOUNT_MINOR) as? TypedAmount.Refused)?.problem
 
     /**
      * This dialog with **No limit** as [now] says, if [now] was read for
