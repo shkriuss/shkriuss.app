@@ -17,7 +17,7 @@ example `app.shkriuss.catalog`.
 | Repairs | | Planned |
 | Shelf | | Planned |
 | Trades | | Planned |
-| Calendar | With Georgian public holidays and Orthodox feasts, computed on the phone. | Planned |
+| Calendar | Keep your events, once or repeating, beside the Georgian public holidays and the main Orthodox feasts, computed on the phone. | In development |
 | Drive | An encrypted vault for files on the phone, with optional sync. | Planned |
 | Photos | An encrypted vault for photos on the phone, with optional sync. | Planned |
 | Grammar | Grammar checking on the phone, with the Harper engine. | Planned |

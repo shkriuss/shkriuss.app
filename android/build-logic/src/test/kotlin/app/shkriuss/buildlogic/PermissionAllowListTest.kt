@@ -54,6 +54,9 @@ class PermissionAllowListTest {
         "android.permission.HIDE_OVERLAY_WINDOWS",
     )
 
+    /** Calendar's allow list: the same five as Water's (docs/apps/calendar/spec.md, "Permissions"). */
+    private val calendar = water
+
     /** Sync's allow list: the network, and the two that JobScheduler needs (docs/apps/sync/spec.md, "Permissions"). */
     private val sync = listOf(
         "android.permission.INTERNET",
@@ -86,7 +89,7 @@ class PermissionAllowListTest {
     }
 
     @Test
-    fun theCheckKnowsTheAllowListsOfWaterRemindersTasksNotesBudgetMealsAndSyncAndNoOther() {
+    fun theCheckKnowsTheAllowListsOfWaterRemindersTasksNotesBudgetMealsCalendarAndSyncAndNoOther() {
         assertEquals(
             mapOf(
                 "water" to water.toSet(),
@@ -95,6 +98,7 @@ class PermissionAllowListTest {
                 "notes" to notes.toSet(),
                 "budget" to budget.toSet(),
                 "meals" to meals.toSet(),
+                "calendar" to calendar.toSet(),
                 "sync" to sync.toSet(),
             ),
             CheckApkRulesTask.ALLOWED_PERMISSIONS,
@@ -185,6 +189,21 @@ class PermissionAllowListTest {
             assertOneProblem(
                 "$name in the manifest (rule 4: not on the allow list of meals)",
                 CheckApkRulesTask.permissionProblems(requests(*(meals + name).toTypedArray()), "meals"),
+            )
+        }
+    }
+
+    @Test
+    fun calendarsFivePermissionsPass() {
+        assertEquals(emptyList<String>(), CheckApkRulesTask.permissionProblems(requests(*calendar.toTypedArray()), "calendar"))
+    }
+
+    @Test
+    fun theNetworkAndAndroidsOwnCalendarFailInCalendar() {
+        listOf("android.permission.INTERNET", "android.permission.READ_CALENDAR", "android.permission.WRITE_CALENDAR").forEach { name ->
+            assertOneProblem(
+                "$name in the manifest (rule 4: not on the allow list of calendar)",
+                CheckApkRulesTask.permissionProblems(requests(*(calendar + name).toTypedArray()), "calendar"),
             )
         }
     }
