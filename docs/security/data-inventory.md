@@ -3,8 +3,8 @@
 What each app stores on the phone, where, whether it is in a backup, and
 what leaves the phone and how.
 
-- Status: covers Catalog, Water, Reminders, Tasks, Notes, Sync, Budget
-  and Meals. It is
+- Status: covers Catalog, Water, Reminders, Tasks, Notes, Sync, Budget,
+  Meals and Calendar. It is
   written from the code, not from other pages. The file names and keys
   below are the ones in the code.
 - Each later app adds its section before its first release.
@@ -34,7 +34,7 @@ what leaves the phone and how.
    ([data.md](../architecture/data.md)). A deleted record keeps its
    content, except where an app wipes it
    ([ADR 0042](../adr/0042-wiping-the-content-of-deleted-records.md)):
-   Notes, Budget and Meals do.
+   Notes, Budget, Meals and Calendar do.
 7. **A damaged database is kept.** If SQLite finds an app's database
    damaged, the app never deletes it. A database that is empty or gone
    counts as damaged too, if the app had one. The empty file
@@ -1118,3 +1118,61 @@ the clipboard.
   server's Worker, database and bucket in the Cloudflare dashboard
   ([privacy.md](../user/privacy.md#sync-and-your-server), point 6), and clear
   Meals' storage on each phone.
+
+## Calendar (`app.shkriuss.calendar`)
+
+Calendar is in development. Its data and its rules are in place, but its
+screens are not: it shows one line, behind the app lock, and nothing can
+be typed into it yet. It makes no backup, does not sync and shows no
+notification. When it starts, it wipes what is still deleted.
+
+### On the phone
+
+Everything is in Calendar's private storage, except the keys that the
+Android Keystore holds.
+
+| What | Where | What it holds | In a backup |
+|---|---|---|---|
+| The database `calendar.db` | Calendar's database folder | Four record tables ([spec.md](../apps/calendar/spec.md#data)). `calendar`, one row per calendar the user made: **its name**, its colour, and whether it is shown. `event`, one row per event: the random ID of its calendar, **its title, place and note**, its days and times, **the name of its time zone**, such as `Asia/Tbilisi`, its repeat, and when it reminds. `occurrence`, one row for each single date of a repeating event that was changed or deleted alone: the random ID of the event, that date and, if it was changed, **a title, place and note**, days, times, time zone and reminders of its own. `settings`, one row per settings record: whether My calendar, the public holidays and the feasts are shown. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of calendars, and the titles, places and notes of events.** | No backup yet |
+| The preferences file `app.shkriuss.core.security` | Calendar's preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Calendar has no screen that changes them yet. | No |
+| Key files, `shk-keys/` | Calendar's no-backup folder | As in Water. None of them exists before the recovery key is set up, and Calendar has no screen for it yet ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
+| Set-aside key files, `shk-keys-set-aside/` | Calendar's no-backup folder | A copy of a keyset file that could not be read, kept before the file is written again. Still wrapped. | No |
+| Hardware keys | The Android Keystore, in StrongBox where the phone has it | As in Water ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
+
+- Calendar stores no files: it never asks `core/crypto` for a file key.
+- The public holidays, the feasts and Easter are worked out on the phone
+  each time. They are not stored, and nothing is fetched for them.
+- **Deleted events are wiped.** A deleted date, a deleted event with its
+  single dates, or a deleted calendar with its events, keeps its content
+  only while its **Undo** is open. Then its content is cleared in the
+  database. A single date that a save leaves out has no **Undo**, and is
+  wiped in that save. What is left is the deletion marker: the random ID
+  and the times ([spec.md](../apps/calendar/spec.md#the-wiped-form)). A
+  date deleted alone keeps the random ID of its event and that date, and
+  no text. A stop before the wipe is mended at the next start.
+- `calendar.db` is opened with SQLite's `secure_delete` on, so the bytes
+  a write clears are written over. Android's SQLite keeps the write-ahead
+  files `calendar.db-wal` and `calendar.db-shm` next to the database.
+  They can hold rows, titles, places and notes too, until SQLite writes
+  them into `calendar.db`. After a wipe, and at every start, Calendar
+  moves them into `calendar.db` and cuts the write-ahead file to zero.
+- What a wipe cannot reach: old blocks that the flash storage keeps, of
+  `calendar.db` and of its write-ahead file, under Android's file-based
+  encryption.
+
+Android also keeps a picture of Calendar's screen in the recent apps, as
+for Water.
+
+### What leaves the phone, and how
+
+Nothing. Calendar makes no backup and does not sync yet. Its courier
+provider answers no call, and the handover between apps gives nothing,
+since Calendar keeps no recovery key
+([permissions.md](permissions.md#calendar-appshkriusscalendar)). Calendar
+neither reads nor writes Android's own calendar.
+
+### How to delete it
+
+- In Android's Settings, open **Apps**, then **Calendar**, **Storage**,
+  and tap **Clear storage**. Everything above goes, the keys too.
+  Uninstalling Calendar does the same.

@@ -17,10 +17,13 @@ Decisions:
 - [ADR 0055](../../adr/0055-events-keep-their-clock-time-and-time-zone.md):
   events keep their clock time and time zone.
 
-Code, once it is built:
+Code:
 
-- `android/feature/calendar`: the data and logic, the holidays, the
-  reminders, backup and restore, sync, and the screens.
-- `android/app/calendar`: the app.
+- `android/feature/calendar`: the data and logic, with the holidays. The
+  screens, the reminders, backup and restore and sync come next.
+- `android/app/calendar`: the app. Until the screens come, it shows one
+  line.
+- What changed:
+  [CHANGELOG.md](../../../android/app/calendar/CHANGELOG.md).
 - How the modules fit together:
   [modules.md](../../architecture/modules.md).

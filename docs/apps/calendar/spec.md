@@ -1185,10 +1185,9 @@ Choices this page made without a decision by the owner on that point.
 16. The words of every screen, dialog and notification.
 17. A fixed binary content. The type names are the table names.
 18. A changed date that lost against another phone's is deleted and wiped
-    with the time of the one that counts, as ADR 0046 does with a file.
-    The build adds this to the protocol's
-    [Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
-    point 10.
+    with the time of the one that counts, as ADR 0046 does with a file
+    ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
+    point 10).
 
 ## Open
 
@@ -1196,21 +1195,19 @@ Choices this page made without a decision by the owner on that point.
    compares it with Article 30 of
    [the law](https://matsne.gov.ge/ka/document/view/1155567), also that 17
    May counts from 2025 on.
-2. **The published church calendar** for the tests of the feasts is chosen
-   at the build.
-3. **Speed.** Month and the alarms read every repeating event, since any
+2. **Speed.** Month and the alarms read every repeating event, since any
    of them can fall in any month. It is not measured with thousands of
    them, nor is the delete of a large calendar.
-4. **An event of which every date was cancelled**, each on another phone,
+3. **An event of which every date was cancelled**, each on another phone,
    shows nowhere and stays stored.
-5. **Changed dates of an event that comes back.** They return as the event
+4. **Changed dates of an event that comes back.** They return as the event
    has them ([What syncs](#what-syncs), point 5). Their words were wiped,
    so nothing can bring them back.
-6. **One ID in two record types**, as Tasks' open item 6
+5. **One ID in two record types**, as Tasks' open item 6
    ([sync-protocol.md](../../architecture/sync-protocol.md#open-questions),
    question 13).
-7. **Backups made before a wipe** still hold the deleted events. The user
+6. **Backups made before a wipe** still hold the deleted events. The user
    guide says so, as Notes' does.
-8. **Many missed reminders at once**, **"local only" for a watch** and
+7. **Many missed reminders at once**, **"local only" for a watch** and
    **how TalkBack reads the button**, as
    [Reminders' open items](../reminders/spec.md#open).
