@@ -8,6 +8,7 @@ import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.IdSource
+import app.shkriuss.core.data.UndoSnackbars
 import app.shkriuss.core.sync.AndroidSyncApp
 import app.shkriuss.core.sync.CourierAnswers
 import app.shkriuss.core.sync.DataAppSync
@@ -126,17 +127,17 @@ class BudgetServices(
      * but those of an Undo that is still open, and the write-ahead file is
      * checkpointed (spec, "Deleting and the wipe", point 4). If the sweep
      * fails, the next end of an Undo or the next start tries again
-     * ([BudgetSnackbars.sweep]).
+     * ([UndoSnackbars.sweep]).
      */
     fun start() {
         backups.start()
         scope.launch { backups.keys() }
-        scope.launch { snackbars.sweep() }
+        scope.launch { snackbars.sweep(repository::sweep) }
     }
 
     /** After a restore: the sweep, then a poke, so the restored records go (spec, "Sync", pokes). */
     private suspend fun afterRestore() {
-        snackbars.sweep()
+        snackbars.sweep(repository::sweep)
         sync.poke()
     }
 

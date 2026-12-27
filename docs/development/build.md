@@ -350,12 +350,14 @@ second build must write the same mapping file, or the release stops. See
     would not fit, and their text would be squeezed.
 - `core/data` has `RecordWriterTest`, `RecordIdsTest`, `ChangedSinceTest`,
   `ReadFailuresTest`, `ScreenClockTest`, `DatabaseFileTest`,
-  `WriteAheadFileTest` and `SampleMigrationTest`, and `core/testing` has
+  `WriteAheadFileTest`, `UndoSnackbarsTest`, `WipedAfterUndoTest` and
+  `SampleMigrationTest`, and `core/testing` has
   `RecordConventionsTest`, `TestSourcesTest` and `SchemaHistoryTest`.
   They check how records are written, the form of an ID, the "changed
   since" query, reads that fail and are tried again, the clock of the
   screens, a damaged database file, what is left in the files of a
-  database after a wipe, the example
+  database after a wipe, the one snackbar of an app that wipes with the
+  end of its Undo, also what the files hold after it, the example
   migration and the migration test helpers, on the apps' own driver of
   the system SQLite under Robolectric. `DatabaseFileTest` damages the
   bytes of a real file in four ways, and compares all of them after it
@@ -600,7 +602,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 33 test classes with 368 tests
+- `core/security` has 33 test classes with 369 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -647,7 +649,7 @@ second build must write the same mapping file, or the release stops. See
     scrolled then, and that the capture fails when a committed image is
     left over. `WaitUntilDrawnTest` lets Android skip frames on purpose,
     and checks that an image after the wait shows the newest one, also
-    each image of a whole screen.
+    in a dialog over the page and in each image of a whole screen.
     `WaitsAndTapsTest`, `FilePickerTest` and
     `DamagedFileCheckTest` are here for the same reason. They try the
     waits, the taps, the file picker and the check of a damaged file of

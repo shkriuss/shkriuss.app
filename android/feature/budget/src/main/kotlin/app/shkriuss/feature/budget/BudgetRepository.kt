@@ -426,8 +426,11 @@ class BudgetRepository(
      * to the sweep at the next start. Then the write-ahead file is
      * checkpointed. A wipe or a checkpoint that fails is tried again at the
      * next end of an Undo or the next start.
+     *
+     * [whenWiped] runs last in the transaction: from then on no Undo can
+     * bring the records back.
      */
-    suspend fun wipe(undo: Undo) = withContext(NonCancellable) {
+    suspend fun wipe(undo: Undo, whenWiped: () -> Unit = {}) = withContext(NonCancellable) {
         val wiped = database.withWriteTransaction<Int> {
             undo.steps.count { step ->
                 when (step.table) {
@@ -438,7 +441,7 @@ class BudgetRepository(
                     UndoTable.LIMIT ->
                         limits.find(step.id)?.changeNumber == step.changeNumber && limitWriter.wipe(step.id, BudgetRules::wiped) != null
                 }
-            }
+            }.also { whenWiped() }
         }
         // The deletions wait on this phone until they are wiped: now they can go.
         if (wiped > 0) changed()

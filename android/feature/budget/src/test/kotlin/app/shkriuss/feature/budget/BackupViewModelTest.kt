@@ -324,7 +324,7 @@ class BackupViewModelTest {
         giveKeys()
         val lunch = add("Lunch")
         // "Entry deleted" with Undo still shows: the sweep leaves the entry as it is.
-        runBlocking { services.snackbars.offer(services.snackbars.leaveCount()) { repository.deleteEntry(lunch.id)?.let(BudgetMessage::EntryDeleted) } }
+        runBlocking { services.snackbars.offer(services.snackbars.leaveCount(), deleting = lunch.id) { repository.deleteEntry(lunch.id)?.let(BudgetMessage::EntryDeleted) } }
 
         write(document)
 
