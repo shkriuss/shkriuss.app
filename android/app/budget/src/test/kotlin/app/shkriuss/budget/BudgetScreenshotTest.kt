@@ -46,6 +46,7 @@ import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForGone
 import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.budget.BackupViewModel
 import app.shkriuss.feature.budget.BudgetServices
@@ -938,7 +939,7 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
 
     @OptIn(ExperimentalRoborazziApi::class)
     private fun captureWindows(name: String) {
-        compose.waitForIdle()
+        compose.waitUntilDrawn()
         captureScreenRoboImage("src/test/screenshots/${name}_${config.name}.png")
     }
 

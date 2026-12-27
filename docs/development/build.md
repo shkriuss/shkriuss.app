@@ -602,7 +602,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 33 test classes with 368 tests
+- `core/security` has 33 test classes with 369 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -649,7 +649,7 @@ second build must write the same mapping file, or the release stops. See
     scrolled then, and that the capture fails when a committed image is
     left over. `WaitUntilDrawnTest` lets Android skip frames on purpose,
     and checks that an image after the wait shows the newest one, also
-    each image of a whole screen.
+    in a dialog over the page and in each image of a whole screen.
     `WaitsAndTapsTest`, `FilePickerTest` and
     `DamagedFileCheckTest` are here for the same reason. They try the
     waits, the taps, the file picker and the check of a damaged file of
