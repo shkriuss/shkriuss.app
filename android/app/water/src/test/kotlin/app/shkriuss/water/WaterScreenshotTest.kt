@@ -43,6 +43,7 @@ import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForGone
 import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
 import app.shkriuss.core.testing.writeTo
 import app.shkriuss.feature.water.BackupViewModel
@@ -976,7 +977,7 @@ class WaterScreenshotTest(private val config: ScreenshotConfig) {
     /** The whole screen, every window in it: a sheet or a dialog over the screen. Roborazzi marks this as experimental. */
     @OptIn(ExperimentalRoborazziApi::class)
     private fun captureWindows(name: String) {
-        compose.waitForIdle()
+        compose.waitUntilDrawn()
         captureScreenRoboImage("src/test/screenshots/${name}_${config.name}.png")
     }
 
