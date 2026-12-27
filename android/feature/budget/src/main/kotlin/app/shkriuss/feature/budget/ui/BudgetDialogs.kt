@@ -16,23 +16,17 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import app.shkriuss.core.design.ShkDialog
 import app.shkriuss.core.design.ShkDialogAction
-import app.shkriuss.core.design.ShkListItem
-import app.shkriuss.core.design.ShkSectionHeader
 import app.shkriuss.core.design.ShkSpacing
 import app.shkriuss.core.design.ShkText
 import app.shkriuss.core.design.ShkTextField
 import app.shkriuss.core.design.ShkTheme
 import app.shkriuss.feature.budget.BudgetLimits
 import app.shkriuss.feature.budget.CurrencyOpener
-import app.shkriuss.feature.budget.CurrencyRow
 import app.shkriuss.feature.budget.NameProblem
 import app.shkriuss.feature.budget.R
 
@@ -150,56 +144,5 @@ internal fun LimitDialogContent(models: BudgetModels) {
         ShkText(text = stringResource(R.string.budget_limit_counts_from, format.month(open.month)), color = ShkTheme.colors.textSecondary)
         // In the dialog's own window, once the field is in it.
         LaunchedEffect(Unit) { field.requestFocus() }
-    }
-}
-
-/**
- * The currency dialog, "Currency" (docs/apps/budget/spec.md, "The
- * currency dialog"): **Search currencies**, then the currencies under
- * **In use** and **All currencies**, each "Georgian lari (GEL)". A tap on
- * a row chooses it and closes the dialog; **Cancel** is its one button.
- * With no row left by the search: "No currency matches.", which TalkBack
- * announces. The keyboard is asked not to learn the search, and opens
- * only on a tap on the field, so the rows are in view first.
- */
-@Composable
-internal fun CurrencyDialogContent(models: BudgetModels) {
-    val model = models.currencyDialog
-    val dialog by model.state.collectAsState()
-    val open = dialog ?: return
-    val format = rememberBudgetFormat()
-    ShkDialog(
-        title = stringResource(R.string.budget_currency),
-        // The only button is the way out.
-        confirmAction = ShkDialogAction(text = stringResource(R.string.budget_cancel), onClick = {}),
-        onDismissRequest = model::cancel,
-    ) {
-        ShkTextField(
-            value = open.search,
-            onValueChange = model::onSearchChange,
-            label = stringResource(R.string.budget_search_currencies),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            // What is searched is the user's own: the keyboard is asked not to learn it (spec, "The currency dialog", point 1).
-            keyboardLearns = false,
-        )
-        if (open.noMatch) {
-            Spacer(Modifier.height(ShkSpacing.Large))
-            ShkText(
-                text = stringResource(R.string.budget_no_currency_matches),
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
-        CurrencySection(stringResource(R.string.budget_in_use), open.inUse, format, model::choose)
-        CurrencySection(stringResource(R.string.budget_all_currencies), open.all, format, model::choose)
-    }
-}
-
-/** The currencies [rows] under their [heading], or nothing with no row. */
-@Composable
-private fun CurrencySection(heading: String, rows: List<CurrencyRow>, format: BudgetFormat, onChoose: (String) -> Unit) {
-    if (rows.isEmpty()) return
-    ShkSectionHeader(heading)
-    rows.forEach { row ->
-        ShkListItem(headline = format.currencyRow(row.code, row.name), onClick = { onChoose(row.code) })
     }
 }

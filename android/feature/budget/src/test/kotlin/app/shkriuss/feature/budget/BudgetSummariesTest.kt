@@ -1,5 +1,6 @@
 package app.shkriuss.feature.budget
 
+import app.shkriuss.core.money.Money
 import java.math.BigInteger
 import java.util.Locale
 import org.junit.Assert.assertEquals

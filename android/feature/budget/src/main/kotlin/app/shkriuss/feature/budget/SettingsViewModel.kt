@@ -3,6 +3,7 @@ package app.shkriuss.feature.budget
 import android.database.SQLException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.shkriuss.core.money.Currencies
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,7 +25,7 @@ data class MoneySettings(
 
 /**
  * The ViewModel of the section **Money** of Settings. A tap on
- * **Currency** opens the [CurrencyDialogViewModel], and the currency
+ * **Currency** opens the currency dialog of `core/money`, and the currency
  * chosen there is written to the settings record
  * ([BudgetRepository.setCurrency]); the currency in use writes nothing. A
  * write the database refuses changes nothing, and the snackbar says so.

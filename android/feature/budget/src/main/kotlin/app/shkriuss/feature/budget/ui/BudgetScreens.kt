@@ -18,6 +18,7 @@ import app.shkriuss.core.design.ShkNavigationScaffold
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkSnackbarResult
 import app.shkriuss.core.design.rememberShkSnackbarHostState
+import app.shkriuss.core.money.CurrencyDialogContent
 import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
 import app.shkriuss.feature.budget.BudgetMessage
 import app.shkriuss.feature.budget.BudgetSnackbars
@@ -92,7 +93,7 @@ fun BudgetScreens(models: BudgetModels, versionName: String) {
     EntryFormSheet(models)
     LimitDialogContent(models)
     CategoryDialogContent(models)
-    CurrencyDialogContent(models)
+    CurrencyDialogContent(models.currencyDialog)
     BackupFlow(models.backup, models.sync, firstNeed)
 }
 

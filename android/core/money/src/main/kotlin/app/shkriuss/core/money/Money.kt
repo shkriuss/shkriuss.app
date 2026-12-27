@@ -1,4 +1,4 @@
-package app.shkriuss.feature.budget
+package app.shkriuss.core.money
 
 import android.icu.number.NumberFormatter
 import android.icu.number.Precision
@@ -9,19 +9,28 @@ import java.text.Normalizer
 import java.util.Currency
 import java.util.Locale
 
+/** An amount: a whole number of minor units of one currency (ADR 0048). */
+data class Money(
+    /** The amount in minor units. Each app sets the limits of its amounts. */
+    val minor: Long,
+    /** The ISO 4217 code of a currency of the table ([Currencies]). */
+    val currency: String,
+)
+
 /**
- * Budget's table of currencies (ADR 0048, docs/apps/budget/spec.md,
- * "Money", points 2 to 4): each currency of ISO 4217's list of current
- * currencies, with its decimal places as ISO 4217 gives them. It leaves
- * out the funds codes, the precious metals, the units of the bond
- * markets, the units of account XDR, XSU, XUA and XAD, the test code
- * XTS and "no currency", XXX. So every currency in it has 0, 2 or 3
- * decimal places.
+ * The table of currencies of every app with money (ADR 0048,
+ * docs/apps/budget/spec.md, "Money", points 2 to 4): each currency of ISO
+ * 4217's list of current currencies, with its decimal places as ISO 4217
+ * gives them. It leaves out the funds codes, the precious metals, the
+ * units of the bond markets, the units of account XDR, XSU, XUA and XAD,
+ * the test code XTS and "no currency", XXX. So every currency in it has
+ * 0, 2 or 3 decimal places.
  *
  * The decimal places come from here, never from Android. A code is never
- * taken out, and the decimal places of a code never change once Budget
+ * taken out, and the decimal places of a code never change once an app
  * ships it, so a stored amount always means what it meant. Only a new
- * code changes the table, and it raises Budget's data version.
+ * code changes the table, and it raises the data version of every app
+ * that uses it.
  */
 object Currencies {
     /** The codes with no decimal places. */
@@ -55,12 +64,12 @@ object Currencies {
     fun isCode(code: String): Boolean = code in places
 
     /** The decimal places of [code]: 0, 2 or 3. Throws [IllegalArgumentException] for a code that is not in the table. */
-    fun placesOf(code: String): Int = requireNotNull(places[code]) { "Not a currency of Budget's table" }
+    fun placesOf(code: String): Int = requireNotNull(places[code]) { "Not a currency of the table" }
 
     /**
      * The currency of the region of [locale], if the table has it, else
-     * [FALLBACK] (spec, "Table `settings`"): the settings currency while
-     * no settings record is stored.
+     * [FALLBACK] (docs/apps/budget/spec.md, "Table `settings`"): the
+     * currency an app starts in while the user has chosen none.
      */
     fun defaultFor(locale: Locale): String {
         val code = try {
@@ -87,7 +96,7 @@ enum class AmountProblem {
     /** "GEL has 2 decimal places.", or for a currency with none, "JPY has no decimal places." */
     TOO_MANY_PLACES,
 
-    /** "An amount is at most 9,999,999,999.99 GEL." */
+    /** "An amount is at most 9,999,999,999.99 GEL.", with the most that the app takes. */
     TOO_LARGE,
 }
 
@@ -135,9 +144,10 @@ object AmountText {
      * other character. The digits before the mark are whole units, those
      * after it minor units, filled with zeros to the currency's decimal
      * places: in GEL, "12.5" is 1250 and "12" is 1200. A currency with no
-     * decimal places takes no mark at all.
+     * decimal places takes no mark at all. An amount is from 1 to [most]
+     * minor units: each app gives its own limit (ADR 0048, Decision 1).
      */
-    fun read(typed: String, currency: String, marks: DecimalMarks): TypedAmount {
+    fun read(typed: String, currency: String, marks: DecimalMarks, most: Long): TypedAmount {
         if (typed.isEmpty()) return TypedAmount.Refused(AmountProblem.EMPTY)
         var mark = -1
         typed.forEachIndexed { index, char ->
@@ -156,7 +166,7 @@ object AmountText {
             BigInteger(fraction.padEnd(places, '0').ifEmpty { "0" })
         return when {
             minor.signum() == 0 -> TypedAmount.Refused(AmountProblem.ZERO)
-            minor > BigInteger.valueOf(BudgetLimits.MOST_AMOUNT_MINOR) -> TypedAmount.Refused(AmountProblem.TOO_LARGE)
+            minor > BigInteger.valueOf(most) -> TypedAmount.Refused(AmountProblem.TOO_LARGE)
             else -> TypedAmount.Amount(minor.toLong())
         }
     }
@@ -204,7 +214,7 @@ object MoneyFormat {
      * language of [locale]: "1,240.50 Georgian laris"
      * (docs/apps/budget/spec.md, "TalkBack", point 1). When Android has no
      * name, the code stands in its place. The decimal places are still
-     * those of Budget's table, and the number comes from the exact value.
+     * those of the table, and the number comes from the exact value.
      */
     fun spoken(minor: BigInteger, currency: String, locale: Locale): String {
         val places = Currencies.placesOf(currency)
@@ -240,7 +250,7 @@ object CurrencyNames {
 
     /**
      * True if the code or the [name] of [code] holds [typed], with case
-     * and accents ignored (spec, "The currency dialog", point 3). An
+     * and accents ignored (docs/apps/budget/spec.md, "The currency dialog", point 3). An
      * empty search keeps every row.
      */
     fun matches(typed: String, code: String, name: String?): Boolean {

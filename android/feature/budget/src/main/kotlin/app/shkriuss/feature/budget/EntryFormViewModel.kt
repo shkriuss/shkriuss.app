@@ -4,6 +4,12 @@ import android.database.SQLException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.shkriuss.core.data.ignoreReadFailure
+import app.shkriuss.core.money.AmountProblem
+import app.shkriuss.core.money.AmountText
+import app.shkriuss.core.money.Currencies
+import app.shkriuss.core.money.DecimalMarks
+import app.shkriuss.core.money.Money
+import app.shkriuss.core.money.TypedAmount
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
@@ -234,7 +240,7 @@ class EntryFormViewModel(
     fun save() {
         val open = form.value ?: return
         if (open.saving) return
-        val read = AmountText.read(open.amount, open.currency, marks())
+        val read = AmountText.read(open.amount, open.currency, marks(), BudgetLimits.MOST_AMOUNT_MINOR)
         val amountProblem = (read as? TypedAmount.Refused)?.problem
         val checked = open.copy(
             amountProblem = amountProblem,
@@ -378,7 +384,7 @@ class EntryFormViewModel(
     /** True if the edited entry's form [open] differs from what it opened with, in any field. A new entry always has a change. */
     private fun hasChange(open: EntryForm): Boolean {
         val values = open.opened ?: return true
-        val read = AmountText.read(open.amount, open.currency, marks()) as? TypedAmount.Amount ?: return true
+        val read = AmountText.read(open.amount, open.currency, marks(), BudgetLimits.MOST_AMOUNT_MINOR) as? TypedAmount.Amount ?: return true
         return editOf(open, Money(read.minor, open.currency), TextRules.NOTE.clean(open.note), values) != EntryEdit()
     }
 
@@ -389,7 +395,7 @@ class EntryFormViewModel(
     }
 
     private fun problemOf(text: String, currency: String): AmountProblem? =
-        (AmountText.read(text, currency, marks()) as? TypedAmount.Refused)?.problem
+        (AmountText.read(text, currency, marks(), BudgetLimits.MOST_AMOUNT_MINOR) as? TypedAmount.Refused)?.problem
 
     /** Changes the open form by [edit]. While Save writes, the form takes no change. */
     private fun change(edit: (EntryForm) -> EntryForm) {

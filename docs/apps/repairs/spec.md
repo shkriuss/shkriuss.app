@@ -827,20 +827,21 @@ As in Water, Tasks and Meals, and:
 ## Changes to shared modules
 
 Code that two apps need moves into `core`, since features never depend on
-each other. Neither move changes what an app stores, shows or does.
+each other. The move does not change what an app stores, shows or does.
+`core/money` exists already, with the table of currencies, the typing and
+showing of amounts, the names of currencies and the currency dialog.
 
 | Module | Change |
 |---|---|
-| `core/money`, new | From `feature/budget`, as [ADR 0048](../../adr/0048-money-as-whole-minor-units.md), point 7, says: the table of currencies, the typing and showing of amounts, the names of currencies, and the currency dialog. Budget uses it from there. |
 | `core/photos`, new | From `feature/meals` (owner's decision): making the stored photo, the folder of streams, the capture file and the camera provider, the photo picker, reading and the states of a photo, the file key move, **Save a copy** and the photo view. The most photos, the 2 GB and the words are given by the app. The `photo` table stays in each app: Room needs it in the app's database. Meals uses it from there. |
-| `android/settings.gradle.kts` | The include lines of the two modules, with the owner's sentence, in the part of the build that moves them |
+| `android/settings.gradle.kts` | The include line of `core/photos`, with the owner's sentence, in the part of the build that moves it |
 | The APK rules check | Repairs' allow list of the five permissions, with the owner's sentence, in the part that builds the app |
 
-1. Each move is a pull request of its own, before the part that uses it.
-   If another app that needs money or photos is built first, its build
-   makes that move, and Repairs uses the module.
-2. The screenshots of Budget and Meals do not change with the moves, and
-   their tests stay or move with the code.
+1. The move is a pull request of its own, before the part that uses it.
+   If another app that needs photos is built first, its build makes the
+   move, and Repairs uses the module.
+2. The screenshots of Meals do not change with the move, and its tests
+   stay or move with the code.
 3. `core/notify` and `core/design` lack nothing this page needs: a button
    carries a whole number, and the row with an image, the snackbar on a
    sheet and `ShkProgressCircle` exist.
@@ -925,8 +926,8 @@ Choices this page made without a decision by the owner on that point.
 12. An entry that sync brings back after a delete counts from then, and
     the step after a page follows an entry as Tasks' assumptions 13 to 15
     say for a task.
-13. What moves into `core/money` and `core/photos`, and their names. The
-    moves are pull requests of their own.
+13. What moves into `core/photos`, and its name. The move is a pull
+    request of its own.
 14. The words of every screen, dialog and notification.
 15. A fixed binary content. The type names are the table names.
 
