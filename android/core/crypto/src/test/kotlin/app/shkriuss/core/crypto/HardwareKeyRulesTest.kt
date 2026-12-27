@@ -196,6 +196,22 @@ class HardwareKeyRulesTest {
     }
 
     @Test
+    fun rule6AFullPhoneStopsAWriteAndTheOldFileStays() {
+        val app = appWithKeys()
+        val crypto = app.open()
+        val sealed = crypto.records.seal(recordId, "kept".toByteArray())
+        val before = app.snapshot()
+
+        app.fillPhoneFor(KeysetName.RECORD)
+        val answer = TestKeys.answerOf { app.vault.locked { app.vault.wrapAndStore(KeysetName.RECORD, TestKeys.derived(recoveryKey).record, background(1)) } }
+
+        assertEquals("said as every other failure of the keys", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, answer)
+        assertEquals("the old file, and nothing beside it", before, app.snapshot())
+        assertEquals("kept", String(crypto.records.open(recordId, sealed)))
+        assertEquals("kept", String(app.open().records.open(recordId, sealed)))
+    }
+
+    @Test
     fun rule7AKeyIsNotDeletedWhileAKeysetFileThatAndroidCannotLookAtMayNameIt() {
         val app = appWithKeys()
         app.hardware.put(background(5), ByteArray(32))
@@ -274,6 +290,29 @@ class HardwareKeyRulesTest {
     }
 
     @Test
+    fun rule8AStartGoesOnWhenALeftOverFileCannotBeDeletedAndTheNextOneTriesAgain() {
+        val app = appWithKeys()
+        val sealed = app.open().records.seal(recordId, "kept".toByteArray())
+        val before = app.snapshot()
+        // A turn-on of the app lock that stopped before its rename: only the left-over file names the new Lock key.
+        val lockKey = HardwareKeyRef(HardwareKeyKind.LOCK, 1)
+        app.hardware.put(lockKey, ByteArray(32))
+        val leftOver = File(app.folder, "file-key.tmp").apply { writeBytes(WrappedKeyset.prefix(lockKey) + ByteArray(60)) }
+
+        app.cannotDelete = setOf(leftOver.name)
+        val crypto = app.open()
+
+        assertTrue(leftOver.exists())
+        assertEquals("kept", String(crypto.records.open(recordId, sealed)))
+        assertEquals("a left-over file keeps no key, and hides none", setOf("shk.background.1", "shk.unlocked.1"), app.hardware.existing())
+        assertEquals(AppLockState.OFF, crypto.appLock.state())
+
+        app.cannotDelete = emptySet()
+        app.open()
+        assertEquals("the left-over file is gone, and no key file changed", before, app.snapshot())
+    }
+
+    @Test
     fun rule8NothingIsDeletedIfOneKeysetFileCannotBeRead() {
         val app = appWithKeys()
         app.hardware.put(background(5), ByteArray(32))
@@ -315,6 +354,34 @@ class HardwareKeyRulesTest {
         app.open()
         assertFalse("with every file read, the key that no file names goes", "shk.background.5" in app.hardware.existing())
         assertNotNull(app.open().records.seal(recordId, ByteArray(1)))
+    }
+
+    @Test
+    fun rule8NothingIsDeletedIfTheListOfTheFilesStopsHalfWayAndTheOthersCannotBeRead() {
+        val app = appWithKeys()
+        app.hardware.put(background(5), ByteArray(32))
+        val before = app.hardware.existing()
+        val names = app.folder.list()!!.toList()
+        assertEquals(setOf("file-key", "backup", "record"), names.toSet())
+
+        // One start that finds only [shown] in the folder, and can read only [readable].
+        fun start(shown: List<String>, readable: List<String>) {
+            // java.io.File gives the names it got before the reading of the folder stopped, and no error.
+            val folder = object : File(app.folder.path) {
+                override fun listFiles(): Array<File> = super.listFiles()!!.filter { it.name in shown }.toTypedArray()
+            }
+            val files = KeysetFiles(folder, readFile = { if (it.name in readable) it.readBytes() else throw IOException("The read failed") })
+            KeyVault(app.appName, files, app.hardware).start()
+        }
+        (0..names.size).map(names::take).forEach { shown ->
+            (0 until names.size).map(names::take).forEach { readable ->
+                start(shown, readable)
+                assertEquals("shown: $shown, readable: $readable", before, app.hardware.existing())
+            }
+        }
+
+        start(shown = emptyList(), readable = names)
+        assertEquals("every file was read, so only the key that none names goes", before - "shk.background.5", app.hardware.existing())
     }
 
     @Test

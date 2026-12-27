@@ -232,6 +232,23 @@ class SecurityContentTest {
     }
 
     @Test
+    fun aFlowThatCannotTellWhetherTheKeysAreStoredSaysToKeepThePaper() {
+        compose.setContent { ShkTheme { CreateContent(FlowFailed(SecurityProblem.CANNOT_TELL), false, CreateActions()) } }
+        compose.onNodeWithText(text(R.string.sec_unsure_title)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_problem_cannot_tell)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_failed_title)).assertDoesNotExist()
+        assertTrue("Keep the paper" in text(R.string.sec_problem_cannot_tell))
+    }
+
+    @Test
+    fun gettingTheKeysSaysWhenNobodyCanTellWhetherTheyAreStored() {
+        compose.setContent { ShkTheme { GetKeysContent(GetKeysFailed(GetKeysProblem.CANNOT_TELL), "Water", false, GetKeysActions()) } }
+        compose.onNodeWithText(text(R.string.sec_unsure_title)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_get_keys_cannot_tell)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_failed_title)).assertDoesNotExist()
+    }
+
+    @Test
     fun anotherAppThatKeepsTheKeyIsNamedAlsoWhenThisOneCannotTell() {
         compose.setContent { ShkTheme { EnterContent(FlowDone(kept = null, keptIn = listOf("Water")), false, EnterActions()) } }
         compose.onNodeWithText(compose.activity.getString(R.string.sec_kept_in, "Water")).assertExists()

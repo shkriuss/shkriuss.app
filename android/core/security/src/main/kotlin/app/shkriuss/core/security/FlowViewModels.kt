@@ -78,16 +78,10 @@ class CreateViewModel internal constructor(
         }
         show(FlowWorking)
         work {
-            val problem = if (startOver) {
-                problemOf(crypto.setup.startOver(made))
-            } else {
-                crypto.setup.storeDerivedKeys(made).let { result ->
-                    if (result == KeySetupResult.DIFFERENT_RECOVERY_KEY && crypto.status().setupIsUnfinished) {
-                        SecurityProblem.SETUP_UNFINISHED
-                    } else {
-                        problemOf(result)
-                    }
-                }
+            val problem = try {
+                problemOfStoring(made)
+            } catch (failed: BlobException) {
+                problemAfter(failed, made)
             }
             if (problem != null) {
                 show(FlowFailed(problem))
@@ -96,6 +90,14 @@ class CreateViewModel internal constructor(
                 keep(made)
             }
         }
+    }
+
+    /** Stores the keys of the new recovery key [made]. Null: they are stored. */
+    private fun problemOfStoring(made: RecoveryKey): SecurityProblem? {
+        if (startOver) return problemOf(crypto.setup.startOver(made))
+        val result = crypto.setup.storeDerivedKeys(made)
+        val stoppedBefore = result == KeySetupResult.DIFFERENT_RECOVERY_KEY && crypto.status().setupIsUnfinished
+        return if (stoppedBefore) SecurityProblem.SETUP_UNFINISHED else problemOf(result)
     }
 
     override fun dropRecoveryKey() {
@@ -178,7 +180,16 @@ class EnterViewModel internal constructor(
                 return@work
             }
             val lockMayBeOn = crypto.appLockMayBeOn()
-            when (crypto.setup.storeDerivedKeys(key)) {
+            val result = try {
+                crypto.setup.storeDerivedKeys(key)
+            } catch (failed: BlobException) {
+                problemAfter(failed, key)?.let { problem ->
+                    show(FlowFailed(problem))
+                    return@work
+                }
+                KeySetupResult.STORED
+            }
+            when (result) {
                 KeySetupResult.STORED -> {
                     if (lockMayBeOn && crypto.appLockIsSurelyOff()) {
                         appLockWentOff = true
@@ -207,7 +218,11 @@ class EnterViewModel internal constructor(
     }
 
     private suspend fun startOverWith(key: RecoveryKey) {
-        val problem = problemOf(crypto.setup.startOver(key))
+        val problem = try {
+            problemOf(crypto.setup.startOver(key))
+        } catch (failed: BlobException) {
+            problemAfter(failed, key)
+        }
         if (problem != null) show(FlowFailed(problem)) else keep(key)
     }
 

@@ -15,6 +15,13 @@ specification is [docs/apps/sync/spec.md](../../../docs/apps/sync/spec.md).
   it could not reach the server, or, while you join, that the
   certificate is not one this phone trusts. The certificate is refused
   as before.
+- If Android cannot delete what a stopped change of a key file left
+  behind, Sync now opens all the same, and tries again at each start.
+  Before, Sync closed at each start.
+- If Android could not read the key files for a moment while Sync
+  started, Sync could delete one of them, or the keys of the phone that
+  open them. After that, you had to join the server again on this phone.
+  Now Sync leaves them as they are.
 
 ## 1.1.0 (2026-12-26)
 

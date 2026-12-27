@@ -241,20 +241,36 @@ class AppLockViewModel internal constructor(
 
     /** Turns the app lock off, while it is open. The screen asks first. */
     fun onTurnOff() {
-        val settings = screen.value as? AppLockSettingsScreen ?: return
+        if (screen.value !is AppLockSettingsScreen) return
         screen.value = AppLockLoading
         viewModelScope.launch {
             try {
                 withContext(background) { crypto.appLock.turnOff() }
                 watcher.turnedOff()
             } catch (_: BlobException) {
-                screen.value = settings.copy(turnOffFailed = true)
+                showAfterFailedTurnOff()
                 return@launch
             } catch (_: IllegalStateException) {
                 // The app lock is off already. The refresh shows that.
             }
             refresh()
         }
+    }
+
+    /**
+     * A turn-off that failed can have put the new key file in place all the
+     * same: storage can fail right after that. So the keys are read again,
+     * and that one read decides. The app lock shows as on, with the note
+     * that it failed, only if the key file says so. If the app lock is off,
+     * it went off because the user turned it off, and the watcher hears of
+     * it like that. If the keys cannot be read now either, no setting shows.
+     */
+    private fun showAfterFailedTurnOff() = work {
+        val now = keysNow()
+        if (now is AppLockSettingsScreen && now.state == AppLockState.OFF) {
+            withContext(Dispatchers.Main.immediate) { watcher.turnedOff() }
+        }
+        screen.value = if (now is AppLockSettingsScreen && now.state == AppLockState.ON) now.copy(turnOffFailed = true) else now
     }
 
     /** The user chose when the app locks. */
@@ -622,8 +638,11 @@ class TurnOnViewModel internal constructor(
             try {
                 request.step.finish()
             } catch (_: BlobException) {
-                screen.value = TurnOnLocking(note = KeepNote.FAILED)
-                return@work
+                // Storage can fail right after the new key file is in place. Then the app lock is on, and only a new read tells.
+                if (!isOnNow()) {
+                    screen.value = TurnOnLocking(note = KeepNote.FAILED)
+                    return@work
+                }
             }
             proof = null
             // The mark from before the prompt showed. If the app locked after it, also after the prompt was answered, it stays locked.
@@ -632,6 +651,13 @@ class TurnOnViewModel internal constructor(
             withContext(NonCancellable + main) { onTurnedOn(request.askedAt) }
             screen.value = TurnOnDone
         }
+    }
+
+    /** True if the key file says that the app lock is on. False also if it cannot be read now. */
+    private fun isOnNow(): Boolean = try {
+        crypto.appLock.state() == AppLockState.ON
+    } catch (_: BlobException) {
+        false
     }
 
     private fun work(work: suspend () -> Unit) {

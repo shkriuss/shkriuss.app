@@ -173,7 +173,11 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * opens the new blob again to check it, and only then replaces the
      * file of [name].
      */
-    fun wrapAndStore(name: KeysetName, keyset: KeysetHandle, key: HardwareKeyRef) {
+    fun wrapAndStore(name: KeysetName, keyset: KeysetHandle, key: HardwareKeyRef) =
+        replaceFile(name, keyset, wrappedAndChecked(name, keyset, key))
+
+    /** The file of [name] that holds [keyset] wrapped with [key], which needs no prompt. It was opened again to check it. */
+    private fun wrappedAndChecked(name: KeysetName, keyset: KeysetHandle, key: HardwareKeyRef): ByteArray {
         check(!key.kind.needsPrompt && key.kind.mayWrap(name))
         val plain = KeysetCodec.serialize(keyset)
         try {
@@ -183,8 +187,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
             val same = again.contentEquals(plain)
             again.fill(0)
             if (!same) throw BlobException(BlobAnswer.DAMAGED_OR_CHANGED)
-            store.replace(name, WrappedKeyset.prefix(key) + wrapped)
-            changed(name)
+            return WrappedKeyset.prefix(key) + wrapped
         } finally {
             plain.fill(0)
         }
@@ -201,8 +204,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         val plain = KeysetCodec.serialize(keyset)
         try {
             val wrapped = cipher.finish(plain, AssociatedData.forKeyset(key, name))
-            store.replace(name, WrappedKeyset.prefix(key) + wrapped)
-            changed(name)
+            replaceFile(name, keyset, WrappedKeyset.prefix(key) + wrapped)
         } finally {
             plain.fill(0)
         }
@@ -236,25 +238,77 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         }
     }
 
-    /** Removes the file of [name]. */
+    /**
+     * Removes the file of [name]. Throws [BlobException] if it is not sure
+     * that the file is gone.
+     *
+     * The keysets in memory are dropped then too: the file may be gone all
+     * the same. A `file-key` kept in memory would go on sealing the keys of
+     * new files, and after the next start nothing could open them.
+     */
     fun remove(name: KeysetName) {
-        store.delete(name)
-        changed(name)
+        try {
+            store.delete(name)
+            damagedBehindPrompt -= name
+        } finally {
+            dropAfterChangeOf(name)
+        }
     }
 
     /** Copies the file of [name] to the set-aside folder. The file itself stays. */
     fun setAside(name: KeysetName) = store.setAside(name)
 
     /**
+     * Replaces the file of [name] with [blob], which holds [keyset]. The
+     * damaged mark goes with the old file, and the keysets in memory are
+     * dropped.
+     *
+     * They are dropped too when it fails: the new file may be there all the
+     * same. Only a `file-key` in memory that is the very keyset of [blob]
+     * stays then, because it fits the old file and the new one, and can be
+     * the only one left: the one that [keepFilesIfLockKeyIsGone] stores.
+     */
+    private fun replaceFile(name: KeysetName, keyset: KeysetHandle, blob: ByteArray) {
+        try {
+            store.replace(name, blob)
+        } catch (failed: IOException) {
+            if (!isStoredOnASecondTry(name, blob)) {
+                // The new file is there all the same: the damaged one is gone.
+                if (blob.contentEquals(store.read(name))) damagedBehindPrompt -= name
+                if (name != KeysetName.FILE_KEY || fileKey?.equalsKeyset(keyset) != true) dropAfterChangeOf(name)
+                throw failed
+            }
+        }
+        damagedBehindPrompt -= name
+        dropAfterChangeOf(name)
+    }
+
+    /**
+     * A write can fail at its very last step, with [blob] in place as the
+     * file of [name] already, and nobody can say whether it survives a
+     * power loss. If storage failed only for a moment, writing the same
+     * file once more settles that. Then the caller finishes its steps, such
+     * as deleting the old hardware key. Any other failure is no case for a
+     * second try: the old file is still there.
+     */
+    private fun isStoredOnASecondTry(name: KeysetName, blob: ByteArray): Boolean {
+        if (!blob.contentEquals(store.read(name))) return false
+        return try {
+            store.replace(name, blob)
+            true
+        } catch (_: IOException) {
+            false
+        }
+    }
+
+    /**
      * After any change to a keyset file: every keyset in memory is
      * dropped, so that the next use reads the files again. A keyset kept
      * from before a change that failed half way would seal with the wrong
-     * key. The damaged mark of [name] goes with its old file. But
-     * `file-key-kept` is never in memory and seals nothing: it drops
-     * nothing, so that an unlocked app stays unlocked when it goes.
+     * key. But `file-key-kept` is never in memory and seals nothing: it
+     * drops nothing, so that an unlocked app stays unlocked when it goes.
      */
-    private fun changed(name: KeysetName) {
-        damagedBehindPrompt -= name
+    private fun dropAfterChangeOf(name: KeysetName) {
         if (name != KeysetName.FILE_KEY_KEPT) forgetAll()
     }
 
@@ -343,19 +397,20 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      *
      * 1. Removes what a stopped file replacement left behind.
      * 2. Deletes hardware keys of its own that no keyset file names, but
-     *    only if it could list the keyset files and read the first bytes
-     *    of every one the list shows. It deletes only keys the Keystore's
-     *    list shows, so a list that failed deletes nothing.
+     *    only if it could list the keyset files, and read the first bytes
+     *    of each one or knows for certain that it is not there. It deletes
+     *    only keys the Keystore's list shows, so a list that failed
+     *    deletes nothing.
      */
     fun start() = locked {
-        val listed = store.tidy()
-        var everyFileRead = listed != null
+        var everyFileRead = store.tidy() != null
         val named = mutableSetOf<HardwareKeyRef>()
         KeysetName.entries.forEach { name ->
             try {
                 val key = namedKey(name)
-                // A file the list shows and the read did not find could not be read: it may name any key.
-                if (key == null && listed != null && name in listed) everyFileRead = false
+                // A file that the read did not find may be there and name any key. The list cannot tell: when the
+                // folder cannot be read to its end, java.io.File gives the names it got so far, or none, and no error.
+                if (key == null && !store.isMissing(name)) everyFileRead = false
                 key?.let { named += it }
             } catch (_: BlobException) {
                 everyFileRead = false
@@ -394,7 +449,8 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      *
      * With [create], an app that has no `file-key` yet and no recovery key
      * gets one random key, which exists only on this phone: adding files
-     * needs no recovery key.
+     * needs no recovery key. If its file cannot be written, this throws an
+     * [IOException] that is no [BlobException] ([storeFirstFileKey]).
      */
     fun fileKeysets(create: Boolean): FileKeysets = locked {
         keepFilesIfLockKeyIsGone()
@@ -409,11 +465,26 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         is Stored.Missing -> {
             // A random file-key only in an app that Android says for certain has no record yet.
             if (!create || !isMissing(KeysetName.RECORD)) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
-            KeysetCodec.newRandom(KeysetType.SEALING).also {
-                wrapAndStore(KeysetName.FILE_KEY, it, keyFor(HardwareKeyKind.UNLOCKED))
-            }
+            KeysetCodec.newRandom(KeysetType.SEALING).also(::storeFirstFileKey)
         }
         else -> throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+    }
+
+    /**
+     * Stores the random `file-key` [keyset] of an app that had none.
+     *
+     * "Needs keys this app does not have now" would be the wrong answer to
+     * a write that fails here: it sends the user to the recovery key, and
+     * this app has none. The phone may be full, as when the file itself
+     * cannot be written. So the caller gets a plain [IOException] for both.
+     */
+    private fun storeFirstFileKey(keyset: KeysetHandle) {
+        val blob = wrappedAndChecked(KeysetName.FILE_KEY, keyset, keyFor(HardwareKeyKind.UNLOCKED))
+        try {
+            replaceFile(KeysetName.FILE_KEY, keyset, blob)
+        } catch (failed: BlobException) {
+            throw IOException("The first file-key could not be stored", failed)
+        }
     }
 
     /**
@@ -464,7 +535,8 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         } catch (_: CannotMakeHardwareKeyException) {
             // The same.
         } catch (_: BlobException) {
-            // The same: a keyset file that cannot be read now may name the number a new key would get.
+            // The same: the file could not be written now, as on a full phone, or a keyset file that cannot be read now may
+            // name the number a new key would get.
         }
     }
 

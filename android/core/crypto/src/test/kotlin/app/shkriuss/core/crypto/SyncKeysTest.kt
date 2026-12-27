@@ -261,6 +261,24 @@ class SyncKeysTest {
     }
 
     @Test
+    fun aNameKeyThatCannotBeDeletedForCertainIsNotUsedAnyMore() {
+        val signed = signedJoin()
+        val keys = sync()
+        keys.storeNameKey(signed)
+        val device = keys.makeDeviceKey(1).deviceId
+        assertTrue("the name key is in memory", keys.sealName(device, "Phone").isNotEmpty())
+
+        // The file is gone, and storage cannot say that it stays gone.
+        app.flushFails = true
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { keys.deleteNameKey() })
+
+        assertEquals("it left memory too", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { keys.sealName(device, "Phone") })
+        app.flushFails = false
+        app.open()
+        assertFalse("the next start deletes its Background key", "shk.background.1" in hardware.existing())
+    }
+
+    @Test
     fun aDamagedNameKeyIsNeverDeletedWithoutACopyWhenOneReadOfItFails() {
         val signed = signedJoin()
         for (n in 1..4) {

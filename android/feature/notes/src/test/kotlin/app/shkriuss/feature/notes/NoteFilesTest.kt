@@ -14,6 +14,8 @@ import java.io.FileInputStream
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -324,6 +326,24 @@ class NoteFilesTest {
         assertEquals(listOf<AddProblem>(AddProblem.CouldNotRead("ticket.jpg"), AddProblem.CouldNotRead("half.jpg")), problems)
         assertEquals(emptyList<AttachmentEntity>(), files(id))
         assertEquals(emptyList<File>(), phone.store.list())
+    }
+
+    /** The first file of an app with no recovery key also stores the first key file. */
+    @Test
+    fun onAFullPhoneTheFirstFileIsNotAddedAndTheWordsSayThatThePhoneMayBeFull() {
+        val id = phone.note()
+        val keyFolder = File(folder, "shk-keys").apply { mkdirs() }
+        // A write of the key file can be started, and takes no byte.
+        Files.createSymbolicLink(File(keyFolder, "file-key.tmp").toPath(), Path.of("/dev/full"))
+
+        add(id, TestPick(name = "ticket.jpg"))
+
+        assertEquals(listOf<AddProblem>(AddProblem.CouldNotAdd("ticket.jpg")), problems)
+        assertEquals(emptyList<AttachmentEntity>(), files(id))
+        assertEquals(emptyList<File>(), phone.store.list())
+
+        add(id, TestPick(name = "ticket.jpg"))
+        assertEquals("with room again", listOf("ticket.jpg"), files(id).map { it.name })
     }
 
     @Test

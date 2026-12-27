@@ -3,6 +3,8 @@ package app.shkriuss.core.crypto
 import app.shkriuss.core.crypto.fixtures.SoftwareHardwareKeys
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.Path
 
 /** Thrown by [StoppingStore] where a test lets the app stop. */
 internal class Stopped : IOException("The app stopped here")
@@ -94,13 +96,47 @@ internal class TestApp(
         readFails = { it == name && ++reads == n }
     }
 
+    /**
+     * Files in [folder] that storage refuses to delete, by their names. As
+     * [readFails], it counts also for a run that started before it was set.
+     */
+    var cannotDelete: Set<String> = emptySet()
+
+    /**
+     * True for a storage that makes a change in [folder] and then cannot
+     * say that the change would survive a power loss.
+     */
+    var flushFails = false
+
+    /** Makes only the next flush of [folder] fail, as [flushFails]: storage that fails for a moment. */
+    var nextFlushFails = false
+
+    /** Makes the next write of [name] fail as on a full phone: it can be started, and takes no byte. */
+    fun fillPhoneFor(name: KeysetName) {
+        Files.createSymbolicLink(File(folder, "${name.text}.tmp").toPath(), Path.of("/dev/full"))
+    }
+
     /** Starts the app. With [start] it also runs what an app does at start. */
     fun open(start: Boolean = true): ShkCrypto {
-        val files = KeysetFiles(folder, readFile = { file ->
-            val name = KeysetName.entries.firstOrNull { it.text == file.name && file.parentFile?.path == folder.path }
-            if (name != null && readFails?.invoke(name) == true) throw IOException("The read stopped part way")
-            file.readBytes()
-        })
+        val files = KeysetFiles(
+            folder,
+            readFile = { file ->
+                val name = KeysetName.entries.firstOrNull { it.text == file.name && file.parentFile?.path == folder.path }
+                if (name != null && readFails?.invoke(name) == true) throw IOException("The read stopped part way")
+                file.readBytes()
+            },
+            deleteFile = { file ->
+                if (file.name in cannotDelete) throw IOException("The storage refused")
+                Files.deleteIfExists(file.toPath())
+            },
+            flush = { directory ->
+                if ((flushFails || nextFlushFails) && directory.path == folder.path) {
+                    nextFlushFails = false
+                    throw IOException("The folder could not be flushed")
+                }
+                KeysetFiles.flushNames(directory)
+            },
+        )
         store = StoppingStore(files).also {
             it.unreadable = unreadable
             it.listFails = listFails

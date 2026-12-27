@@ -301,6 +301,89 @@ class AppLockViewModelsTest {
         assertNull(watcher.notice)
     }
 
+    /** The app lock screen with its settings, after its prompt. */
+    private fun openedAppLockModel(app: SoftwareKeysApp, watcher: AppLockWatcher = watcherOf(app)): AppLockViewModel {
+        val model = appLockModel(app, watcher)
+        model.onAsk()
+        model.onPromptResult((model.state.value as AppLockAsking).prompt!!, PromptOutcome.SUCCEEDED)
+        assertEquals(AppLockState.ON, (model.state.value as AppLockSettingsScreen).state)
+        return model
+    }
+
+    @Test
+    fun onAFullPhoneTheAppLockStaysOnAndTheScreenSaysSo() {
+        val (app, folder) = newApp()
+        withTheAppLockOn(app)
+        val watcher = watcherOf(app).also { it.refresh() }
+        val model = openedAppLockModel(app, watcher)
+
+        fillPhoneFor("file-key", folder)
+        model.onTurnOff()
+
+        val failed = model.state.value as AppLockSettingsScreen
+        assertEquals(AppLockState.ON, failed.state)
+        assertTrue(failed.turnOffFailed)
+        assertEquals(AppLockState.ON, app.crypto.appLock.state())
+        assertFalse("Android keeps no picture of the app", watcher.allowsRecentsPicture())
+
+        model.onTurnOff()
+        assertEquals(AppLockState.OFF, (model.state.value as AppLockSettingsScreen).state)
+        assertFalse((model.state.value as AppLockSettingsScreen).turnOffFailed)
+    }
+
+    @Test
+    fun aTurnOffThatFailsAfterTheNewKeyFileIsInPlaceShowsTheAppLockAsOff() {
+        val (app, _) = newApp()
+        withTheAppLockOn(app)
+        val watcher = watcherOf(app).also { it.refresh() }
+        val model = openedAppLockModel(app, watcher)
+
+        app.keysetChangeFails = true
+        model.onTurnOff()
+        app.keysetChangeFails = false
+
+        assertEquals(AppLockState.OFF, app.crypto.appLock.state())
+        val screen = model.state.value as AppLockSettingsScreen
+        assertEquals(AppLockState.OFF, screen.state)
+        assertFalse(screen.turnOffFailed)
+        watcher.refresh()
+        assertNull("the user turned it off, not a screen lock that was removed", watcher.notice)
+        assertEquals(AppGate.OPEN, watcher.gate.value)
+    }
+
+    @Test
+    fun afterATurnOffThatFailedAReadThatFailsTooNeverShowsAnotherStateThanTheRealOne() {
+        for (n in 1..12) {
+            for (stillOn in listOf(true, false)) {
+                // Only the nth read of file-key fails, or each one from the nth on.
+                assertShowsNoOtherState("only read $n, still on: $stillOn", stillOn) { it == n }
+                assertShowsNoOtherState("from read $n on, still on: $stillOn", stillOn) { it >= n }
+            }
+        }
+    }
+
+    /**
+     * A turn-off that fails: before the new key file is in place, so that
+     * the app lock is [stillOn], or after. Meanwhile the reads of
+     * `file-key` fail that [readFails] names, counted from 1.
+     */
+    private fun assertShowsNoOtherState(message: String, stillOn: Boolean, readFails: (Int) -> Boolean) {
+        val (app, folder) = newApp()
+        withTheAppLockOn(app)
+        val model = openedAppLockModel(app)
+        var reads = 0
+        app.keysetReadFails = { name -> name == "file-key" && readFails(++reads) }
+        if (stillOn) fillPhoneFor("file-key", folder) else app.keysetChangeFails = true
+
+        model.onTurnOff()
+        app.keysetReadFails = null
+        app.keysetChangeFails = false
+
+        val shown = model.state.value
+        assertFalse("$message: it does not wait for ever", shown == AppLockLoading)
+        if (shown is AppLockSettingsScreen) assertEquals(message, app.crypto.appLock.state(), shown.state)
+    }
+
     @Test
     fun anAppThatShowsNoNotificationsIsOfferedNoChoiceAboutTheirText() {
         val (app, _) = newApp()
@@ -357,6 +440,68 @@ class AppLockViewModelsTest {
         assertEquals(AppLockState.ON, app.crypto.appLock.state())
         assertEquals(1, turnedOn)
         assertFalse("the key is not kept in this flow", app.crypto.setup.keepsRecoveryKey())
+    }
+
+    @Test
+    fun onAFullPhoneTheAppLockIsNotOnAndTheScreenDoesNotSayItIs() {
+        val (app, folder) = newApp()
+        val key = withKeys(app)
+        var turnedOn = 0
+        val model = turnOnModel(app) { turnedOn++ }
+        model.onContinue()
+        enterAll(model, key.words())
+
+        fillPhoneFor("file-key", folder)
+        answer(model, PromptOutcome.SUCCEEDED)
+
+        assertEquals(TurnOnLocking(note = KeepNote.FAILED), model.state.value)
+        assertEquals(AppLockState.OFF, app.crypto.appLock.state())
+        assertEquals(0, turnedOn)
+        model.onLockAgain()
+        answer(model, PromptOutcome.SUCCEEDED)
+        assertEquals(TurnOnDone, model.state.value)
+        assertEquals(AppLockState.ON, app.crypto.appLock.state())
+        assertEquals(1, turnedOn)
+    }
+
+    @Test
+    fun aTurnOnThatFailsAfterTheNewKeyFileIsInPlaceIsOnAndTheAppHearsOfIt() {
+        val (app, _) = newApp()
+        val key = withKeys(app)
+        val watcher = watcherOf(app).also { it.refresh() }
+        val model = TurnOnViewModel(app.crypto, watcher::unlockMark, watcher::turnedOn, background = inline, random = Random(7))
+        model.onContinue()
+        enterAll(model, key.words())
+
+        app.keysetChangeFails = true
+        answer(model, PromptOutcome.SUCCEEDED)
+        app.keysetChangeFails = false
+
+        assertEquals(TurnOnDone, model.state.value)
+        assertEquals(AppLockState.ON, app.crypto.appLock.state())
+        assertFalse("Android keeps no picture of the app", watcher.allowsRecentsPicture())
+        lockNowOf(watcher)
+        assertEquals(AppGate.LOCKED, watcher.gate.value)
+    }
+
+    @Test
+    fun aTurnOnThatFailedIsNotCalledOnWhileTheKeyFileCannotBeReadEither() {
+        val (app, _) = newApp()
+        val key = withKeys(app)
+        val model = turnOnModel(app)
+        model.onContinue()
+        enterAll(model, key.words())
+
+        // The first read is the one before the write. Storage fails after it.
+        var reads = 0
+        app.keysetReadFails = { name -> name == "file-key" && ++reads > 1 }
+        app.keysetChangeFails = true
+        answer(model, PromptOutcome.SUCCEEDED)
+        app.keysetReadFails = null
+        app.keysetChangeFails = false
+
+        assertEquals(TurnOnLocking(note = KeepNote.FAILED), model.state.value)
+        assertEquals("the app lock screen reads it again and asks for the prompt", AppLockAsking(), appLockModel(app).state.value)
     }
 
     @Test

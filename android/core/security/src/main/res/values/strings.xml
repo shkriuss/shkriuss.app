@@ -96,6 +96,8 @@
     <string name="sec_problem_file_keys_damaged">A key file for files is damaged. Give those files up on the security screen first. Then try again.</string>
     <string name="sec_problem_setup_unfinished">Setting up a recovery key stopped half way in this app. Open the security screen to finish it or to start over.</string>
     <string name="sec_problem_already_set_up">This app already has a recovery key.</string>
+    <string name="sec_unsure_title">The app cannot tell now</string>
+    <string name="sec_problem_cannot_tell">Your recovery key may be set up, or not. Keep the paper with your 24 words. The security screen can say in a moment whether this app has its keys.</string>
 
     <!-- Entering the words. -->
     <string name="sec_enter_title">Enter your recovery key</string>
@@ -274,6 +276,7 @@
     <string name="sec_get_keys_different_no_name">%1$s keeps another recovery key than the one this app has its keys from. Nothing was changed.</string>
     <string name="sec_get_keys_key_id_in_use">These keys cannot be used in this app, because their short name is already taken by another key. This is very rare.</string>
     <string name="sec_get_keys_damaged">A key file is damaged, and these keys could not repair it.</string>
+    <string name="sec_get_keys_cannot_tell">This app may have its keys now, or not. The security screen can say so in a moment.</string>
     <string name="sec_get_keys_from">Get the keys from %1$s</string>
     <string name="sec_get_keys_from_with_key">Get the keys from %1$s, recovery key %2$s</string>
 

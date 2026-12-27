@@ -102,9 +102,9 @@ abstract class FlowViewModel<S : Any> internal constructor(
             val step = crypto.setup.beginKeepRecoveryKey(key)
             if (step == null) FlowDone(keptWithNothingToDo(), appLockWentOff) else FlowKeeping(prompt = PromptRequest(++requests, step))
         } catch (_: BlobException) {
-            keepingCannotBegin()
+            keepingFailed()
         } catch (_: CannotMakeHardwareKeyException) {
-            keepingCannotBegin()
+            keepingFailed()
         }
         if (next is FlowDone) keeping = null
         show(flowScreen(next))
@@ -120,14 +120,19 @@ abstract class FlowViewModel<S : Any> internal constructor(
     }
 
     /**
-     * What follows when keeping the key cannot begin now. Only an app that
-     * surely keeps none offers another try, which can end with "This phone
-     * does not keep it." Any other app may still have the copy it kept
-     * before, so its flow is done, and says so, or that nobody can tell,
-     * or which other app keeps the key.
+     * What follows when keeping the key cannot begin now, or could not be
+     * finished. Only an app that surely keeps none offers another try,
+     * which can end with "This phone does not keep it." Any other app may
+     * have the copy it kept before, or the new one: a write can fail at its
+     * last step, when the file is in place. So its flow is done, and says
+     * so, or that nobody can tell, or which other app keeps the key.
      */
-    private fun keepingCannotBegin(): FlowStep = when {
-        crypto.setup.keepsNoRecoveryKey() -> FlowKeeping(note = KeepNote.FAILED)
+    private fun keepingFailed(): FlowStep =
+        endAsStored().let { if (it.kept == Kept.NOT_KEPT) FlowKeeping(note = KeepNote.FAILED) else it }
+
+    /** The end of the flow, with what is stored now: this app keeps the key, or surely not, or nobody can tell. */
+    private fun endAsStored(): FlowDone = when {
+        crypto.setup.keepsNoRecoveryKey() -> FlowDone(Kept.NOT_KEPT, appLockWentOff, otherKeepers)
         crypto.setup.keepsRecoveryKey() -> FlowDone(Kept.KEPT, appLockWentOff)
         else -> FlowDone(kept = null, appLockWentOff, otherKeepers)
     }
@@ -149,11 +154,13 @@ abstract class FlowViewModel<S : Any> internal constructor(
     /**
      * The user does not keep the key here: the paper copy, and the other
      * apps that keep it, if any. Also after **Keep it here too** and a
-     * prompt that was closed or failed.
+     * prompt that was closed or failed. This app can still have a copy from
+     * before that could not be read when it asked, so the end says what is
+     * stored.
      */
     fun onSkipKeeping() {
         keeping = null
-        show(flowScreen(FlowDone(Kept.NOT_KEPT, appLockWentOff, otherKeepers)))
+        work { show(flowScreen(endAsStored())) }
     }
 
     /** How the system prompt of [request] ended. A request that is no longer shown is ignored. */
@@ -182,12 +189,26 @@ abstract class FlowViewModel<S : Any> internal constructor(
                 keeping = null
                 show(flowScreen(FlowDone(Kept.KEPT, appLockWentOff)))
             } catch (_: BlobException) {
-                show(flowScreen(FlowKeeping(note = KeepNote.FAILED)))
+                val next = keepingFailed()
+                if (next is FlowDone) keeping = null
+                show(flowScreen(next))
             } catch (_: IllegalStateException) {
                 // The kept file changed after the step began. Nothing was written.
                 show(flowScreen(FlowKeeping(note = KeepNote.FAILED)))
             }
         }
+    }
+
+    /**
+     * What the screen says after storing the keys of [key] ended with
+     * [failed]. Null: they are stored all the same, because the last step of
+     * a write can fail with its file in place. If nobody can tell, the
+     * screen says that, and to keep the words.
+     */
+    protected fun problemAfter(failed: BlobException, key: RecoveryKey): SecurityProblem? = when (crypto.setup.isStored(key)) {
+        true -> null
+        false -> problemOf(failed)
+        null -> SecurityProblem.CANNOT_TELL
     }
 
     /** What the screen says for a result of storing the keys. Null: they are stored. */

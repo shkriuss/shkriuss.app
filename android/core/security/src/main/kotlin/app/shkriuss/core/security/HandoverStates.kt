@@ -94,9 +94,12 @@ enum class GetKeysProblem {
 
     /** Android could not make a hardware key. */
     CANNOT_MAKE_KEY,
+
+    /** Storing the keys failed, and what is stored cannot be read now: they may be stored. */
+    CANNOT_TELL,
 }
 
-/** No keys were stored, because of [problem]. [keyId] is the short name of this app's own recovery key, for [GetKeysProblem.DIFFERENT_KEY]. */
+/** No keys were stored, because of [problem], or with [GetKeysProblem.CANNOT_TELL] nobody can tell. [keyId] is the short name of this app's own recovery key, for [GetKeysProblem.DIFFERENT_KEY]. */
 data class GetKeysFailed(val problem: GetKeysProblem, val keyId: String? = null) : GetKeysScreen
 
 /** The user did not allow it. The screen closes, and nothing changed. */

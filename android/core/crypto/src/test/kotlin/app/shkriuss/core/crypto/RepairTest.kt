@@ -235,6 +235,8 @@ class RepairTest {
         assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { crypto.setup.beginShowRecoveryKey().finish() })
         assertTrue("the prompt found it", crypto.status().needsRepair)
         assertFalse("a copy that cannot be read is not kept", crypto.status().keepsRecoveryKey)
+        assertFalse(crypto.setup.keepsRecoveryKey())
+        assertTrue(crypto.setup.keepsNoRecoveryKey())
 
         // The words are entered again. The keyset that is kept is replaced.
         assertEquals(KeySetupResult.STORED, crypto.setup.storeDerivedKeys(recoveryKey))
@@ -246,6 +248,28 @@ class RepairTest {
         assertTrue(app.open().setup.beginShowRecoveryKey().finish().sameKeyAs(recoveryKey))
         assertFalse(app.open().status().needsRepair)
         assertTrue("the new copy is kept", crypto.status().keepsRecoveryKey)
+    }
+
+    @Test
+    fun aNewKeptCopyInPlaceOfADamagedOneCountsAlsoWhenStorageFailsAtTheLastStep() {
+        val app = appWithKeys(keep = true).app
+        damage(File(app.folder, "recovery"))
+        val crypto = app.open()
+        assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { crypto.setup.beginShowRecoveryKey().finish() })
+        val keep = crypto.setup.beginKeepRecoveryKey(recoveryKey)!!
+
+        app.fillPhoneFor(KeysetName.RECOVERY)
+        assertEquals("the new copy is not there", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { keep.finish() })
+        assertFalse("the damaged one still is", crypto.setup.keepsRecoveryKey())
+
+        val again = crypto.setup.beginKeepRecoveryKey(recoveryKey)!!
+        app.flushFails = true
+        assertEquals("nobody knows whether it stays", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { again.finish() })
+        app.flushFails = false
+        assertTrue("the new copy is in place", crypto.setup.keepsRecoveryKey())
+        assertFalse(crypto.setup.keepsNoRecoveryKey())
+        assertFalse(crypto.status().needsRepair)
+        assertTrue(crypto.setup.beginShowRecoveryKey().finish().sameKeyAs(recoveryKey))
     }
 
     @Test
@@ -299,7 +323,9 @@ class RepairTest {
         val crypto = app.open()
         assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { crypto.appLock.beginUnlock().finish() })
         assertTrue(crypto.status().needsRepair)
+        assertEquals("not all keys are stored", false, crypto.setup.isStored(recoveryKey))
         assertEquals(KeySetupResult.STORED, crypto.setup.storeDerivedKeys(recoveryKey))
+        assertEquals(true, crypto.setup.isStored(recoveryKey))
 
         assertEquals(listOf("~file-key", "file-key"), app.store.changes)
         assertArrayEquals(damaged, File(app.setAsideFolder, "file-key-1").readBytes())
@@ -381,6 +407,46 @@ class RepairTest {
         assertArrayEquals(damaged, File(app.setAsideFolder, "file-key-1").readBytes())
         assertNotNull("a new file gets a new random key", app.open().files.wrap(fileId, app.open().files.newFileKey()))
         assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+    }
+
+    /**
+     * The file is gone, and storage cannot say that it stays gone. A key
+     * that stayed in memory would seal this run's new files, and the next
+     * run would have another one.
+     */
+    @Test
+    fun aGiveUpThatFailsAfterTheFileIsGoneLeavesNoKeyThatSealsNewFiles() {
+        val app = TestApp(temporary.newFolder())
+        val crypto = app.open()
+        crypto.files.wrap(randomFileId, crypto.files.newFileKey())
+        damage(File(app.folder, "file-key"))
+
+        app.flushFails = true
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.giveUpDamagedFileKeys() })
+        assertNull("no key of a file that may be gone", app.vault.fileKeyInMemory())
+
+        app.flushFails = false
+        val wrapped = crypto.files.wrap(fileId, crypto.files.newFileKey())
+        assertNotNull("a file added after it opens in the next run", app.open().files.unwrap(fileId, wrapped))
+    }
+
+    @Test
+    fun aGiveUpThatCannotRemoveTheFileIsNotDoneAndCanBeTriedAgain() {
+        val app = TestApp(temporary.newFolder())
+        val crypto = app.open()
+        crypto.files.wrap(randomFileId, crypto.files.newFileKey())
+        val damaged = damage(File(app.folder, "file-key"))
+
+        app.cannotDelete = setOf("file-key")
+        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.giveUpDamagedFileKeys() })
+        assertArrayEquals(damaged, File(app.folder, "file-key").readBytes())
+        assertTrue("the screen offers it again", crypto.status().filesCanBeGivenUp)
+        assertEquals("no file is sealed by a key that storage does not hold", BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { crypto.files.wrap(fileId, crypto.files.newFileKey()) })
+
+        app.cannotDelete = emptySet()
+        crypto.setup.giveUpDamagedFileKeys()
+        assertFalse(crypto.status().filesCanBeGivenUp)
+        assertEquals("one copy", listOf("file-key-1"), app.setAsideFolder.list()!!.toList())
     }
 
     @Test

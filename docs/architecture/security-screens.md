@@ -54,13 +54,13 @@ exported, with no permission: it checks the calling app first
 | Screen | What it shows |
 |---|---|
 | `SecurityActivity` | Where the recovery key stands: none, a setup that stopped, or set up with its key ID. With none, it says how to use a key that another app of the suite has: "If another shkriuss app already has your recovery key, tap I have a recovery key and enter the same words." With a keeper on the phone, also **Get the keys from Water**. Whether this phone keeps it, or which app does: "The recovery key is kept in Water", with **Open Water**. While the kept copy cannot be read, it says that it cannot tell, with **Try again**, and still names another app that keeps the key. The app lock: on, off, reset, or that it cannot tell. The screen lock. Each hardware key and where it lives: StrongBox, TEE, secure hardware of an unnamed kind, or software only, and whether one may be missing from the list because it cannot be read. A repair notice, and "Give up these files" when a keyset no words can bring back is damaged. |
-| `CreateRecoveryKeyActivity` | Before the words; the 24 words; four of them to confirm at positions picked at random; storing; keeping the key with the system prompt; done. If only keeping fails, it says that the recovery key is set up, and offers another try. With the start-over extra, the new key starts a stopped setup over. When a damaged key file would stop the new key, it says so before it shows any words. |
-| `EnterRecoveryKeyActivity` | The 24 words, typed one at a time; the check; storing, which also repairs a damaged keyset; keeping, as in the create flow; done. An app that may keep the key already gets no other try when keeping cannot begin: the end says that this phone keeps it, or that the app cannot tell now. Other words in a stopped setup offer to start over. When a damaged key file would stop all words, it says so before the first word. When it would stop only starting over, it says so in place of the offer, and with the start-over extra before the first word. While the words of the stopped setup would still repair a damaged file, other words get neither: the screen says only that they belong to another recovery key. |
+| `CreateRecoveryKeyActivity` | Before the words; the 24 words; four of them to confirm at positions picked at random; storing; keeping the key with the system prompt; done. If storing fails and the keys are in place all the same, the flow goes on. If the app cannot read what is stored, it says that it cannot tell now, and to keep the paper. If only keeping fails, it says that the recovery key is set up, and offers another try. If the kept copy is in place after a failure all the same, the end says that this phone keeps the key, and if it cannot be read, that the app cannot tell now. With the start-over extra, the new key starts a stopped setup over. When a damaged key file would stop the new key, it says so before it shows any words. |
+| `EnterRecoveryKeyActivity` | The 24 words, typed one at a time; the check; storing, which also repairs a damaged keyset, and which can fail as in the create flow; keeping, as in the create flow; done. An app that may keep the key already gets no other try when keeping cannot begin: the end says that this phone keeps it, or that the app cannot tell now. Other words in a stopped setup offer to start over. When a damaged key file would stop all words, it says so before the first word. When it would stop only starting over, it says so in place of the offer, and with the start-over extra before the first word. While the words of the stopped setup would still repair a damaged file, other words get neither: the screen says only that they belong to another recovery key. |
 | `ShowRecoveryKeyActivity` | Before the prompt; the words, once per prompt. It says that this phone does not keep the key only when that is certain. While the keys cannot be read, it offers **Try again**. |
 | `AppLockActivity` | The app lock screen ([The app lock](#the-app-lock)). |
 | `TurnOnAppLockActivity` | Turning the app lock on: the warning, the words, the prompt. In an app that does not keep the key, with a keeper of its key on the phone, also **Check the words in Water**. |
 | `HandoverActivity` | A keeper's handover screen: another app of the suite asks for its own keys, or for four words to be checked. Exported with no permission. It checks the caller first and shows a refused caller nothing ([The handover between apps](#the-handover-between-apps)). |
-| `GetKeysActivity` | Getting this app's keys from a keeper: it opens the keeper's handover screen, stores what comes back and says how it went. |
+| `GetKeysActivity` | Getting this app's keys from a keeper: it opens the keeper's handover screen, stores what comes back and says how it went, or that the app cannot tell now whether it has its keys. |
 
 Why activities and not screens inside the app's own window:
 
@@ -781,6 +781,12 @@ guide says so.
    ignores a tap under another app's window, and speaks only to
    accessibility tools. So no other app can steer a tap
    onto "Turn off" or "Show the text in notifications".
+7. A turn-off can fail after the new key file is in place, when storage
+   fails right then. So after a failure the screen reads the keys again,
+   and shows what that one read says. "The app lock could not be turned
+   off right now" shows only if the key file says that the app lock is
+   still on. If it is off, all goes on as after a turn-off that worked.
+   If the file cannot be read now either, no setting shows.
 
 ### Turning it on
 
@@ -805,7 +811,9 @@ like the recovery key screens.
 4. The check gives a `WordsProof`, which names the key ID of the
    `record` key it was checked against. `beginTurnOn` refuses a proof for
    another key. The prompt of the new Lock key turns the app lock on. A closed prompt leaves it off and can be opened
-   again with the same check. Once the app lock is stored, the watcher
+   again with the same check. If storing the app lock fails, the screen
+   reads the key file again, as after a failed turn-off. Only a file that
+   says "on" counts as on. Once the app lock is stored, the watcher
    is told also if Back closed the screen meanwhile
    (`AppLockWatcher.turnedOn`): the shown notifications lose their
    text, and an app that locked since stays locked.
@@ -857,11 +865,14 @@ file says that.
   stand-in for the Keystore, with the prompt answered, closed and gone.
   This includes start over, repair, giving files up and a phone with no
   screen lock. While no setup is finished, each flow names a key file
-  that would stop its words before it shows or asks for them. A kept
-  copy that cannot be read is never called not kept. A prompt asked for
-  before the show screen stopped shows no words, also when the stop runs
-  before its answer arrives. A flow on its failure screen holds no
-  recovery key.
+  that would stop its words before it shows or asks for them. Keys that
+  are in place although storage failed at the last step are never called
+  not stored, and a flow that cannot tell says so. A kept
+  copy that cannot be read is never called not kept, and neither is one
+  that is in place although storage failed at the last step. A prompt
+  asked for before the show screen stopped shows no words, also when the
+  stop runs before its answer arrives. A flow on its failure screen
+  holds no recovery key.
 - `SecurityActivitiesTest`: every screen blocks screenshots and keeps
   autofill and content capture away. Every screen ignores a covered tap,
   every view of it is marked for accessibility tools only, and it hides
@@ -908,7 +919,8 @@ file says that.
   a keeper that does not keep the key, a Keystore that fails for a
   moment as the screen opens or at **Allow**, keys and the kept key
   dropped when the screen stops, the check of four words, every outcome
-  on the asking app's side, an app lock that was reset, a key file
+  on the asking app's side, also when storage fails at the last step, an
+  app lock that was reset, a key file
   that could not say whether the app lock is on, "keep it here
   too", the check of the words for the app lock, and the security
   screen's keepers.
@@ -924,7 +936,9 @@ file says that.
   recovery key." when it appears, and not the text around it.
 - `SecurityContentTest` and `FirstNeedTest`: the choices to get the keys
   from a keeper, on the security screen and in the dialog, and the
-  screen they open.
+  screen they open. `SecurityContentTest` also covers the text of a flow
+  that cannot tell whether the keys are stored: it says to keep the
+  paper.
 - `WordInputTest`: what a word field accepts and offers, and which
   letters start no word.
 - `WordFieldTest`: select all and copy by keys leaves the clipboard as
@@ -975,7 +989,9 @@ file says that.
   calls permanently invalidated, which leads to the reset notice; while
   the state cannot be read, a prompt with no key that only opens the
   gate, and an app lock screen that shows no setting, also after a
-  lock.
+  lock; turning on and off on a full phone, and when storage fails after
+  the new key file is in place: the screen never shows another state
+  than the real one, also when the next read fails too.
 - `AppLockActivitiesTest`: the app lock screen's labels and touch
   targets.
 - `AppLockCheckTest`: the check that every screen is behind the gate,
