@@ -360,7 +360,17 @@ class GetKeysViewModel internal constructor(
 
     private suspend fun stored(keys: HandedOverKeys): GetKeysScreen {
         val lockMayBeOn = crypto.appLockMayBeOn()
-        return when (crypto.setup.storeHandedOverKeys(keys)) {
+        val result = try {
+            crypto.setup.storeHandedOverKeys(keys)
+        } catch (failed: BlobException) {
+            // The last step of a write can fail with its file in place: what is stored decides, not the failure.
+            when (crypto.setup.isStored(keys)) {
+                true -> KeySetupResult.STORED
+                false -> throw failed
+                null -> return GetKeysFailed(GetKeysProblem.CANNOT_TELL)
+            }
+        }
+        return when (result) {
             KeySetupResult.STORED -> {
                 val off = lockMayBeOn && crypto.appLockIsSurelyOff()
                 if (off) withContext(Dispatchers.Main.immediate) { onAppLockChanged() }

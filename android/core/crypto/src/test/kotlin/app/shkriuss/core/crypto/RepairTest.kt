@@ -299,7 +299,9 @@ class RepairTest {
         val crypto = app.open()
         assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { crypto.appLock.beginUnlock().finish() })
         assertTrue(crypto.status().needsRepair)
+        assertEquals("not all keys are stored", false, crypto.setup.isStored(recoveryKey))
         assertEquals(KeySetupResult.STORED, crypto.setup.storeDerivedKeys(recoveryKey))
+        assertEquals(true, crypto.setup.isStored(recoveryKey))
 
         assertEquals(listOf("~file-key", "file-key"), app.store.changes)
         assertArrayEquals(damaged, File(app.setAsideFolder, "file-key-1").readBytes())

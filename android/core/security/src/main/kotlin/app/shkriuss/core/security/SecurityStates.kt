@@ -26,6 +26,9 @@ enum class SecurityProblem {
 
     /** The app already has its keys from a recovery key. */
     ALREADY_SET_UP,
+
+    /** Storing the keys failed, and what is stored cannot be read now: they may be stored. The user must keep the words. */
+    CANNOT_TELL,
 }
 
 /** Whether the recovery key is kept on this phone at the end of a flow. */
@@ -120,7 +123,10 @@ data class FlowKeepAsk(val keepers: List<String>) : FlowStep
  */
 data class FlowDone(val kept: Kept?, val appLockOff: Boolean = false, val keptIn: List<String> = emptyList()) : FlowStep
 
-/** The flow stopped. Nothing was stored, or what was stored is whole. */
+/**
+ * The flow stopped. Nothing was stored, or what was stored is whole. Only
+ * [SecurityProblem.CANNOT_TELL] leaves open whether the keys are stored.
+ */
 data class FlowFailed(val problem: SecurityProblem) : FlowStep
 
 /** What a recovery key is and how to keep it safe, before the words are shown. */

@@ -148,7 +148,7 @@ fun GetKeysContent(screen: GetKeysScreen, keeper: String, previewBuild: Boolean,
                 }
             }
             is GetKeysFailed -> ShkErrorState(
-                title = stringResource(R.string.sec_failed_title),
+                title = stringResource(if (screen.problem == GetKeysProblem.CANNOT_TELL) R.string.sec_unsure_title else R.string.sec_failed_title),
                 body = problemText(screen, keeper),
                 action = ShkStateAction(stringResource(R.string.sec_done), actions.onDone),
             )
@@ -169,6 +169,7 @@ private fun problemText(failed: GetKeysFailed, keeper: String): String = when (f
     GetKeysProblem.NOT_NOW -> stringResource(R.string.sec_problem_not_now)
     GetKeysProblem.DAMAGED -> stringResource(R.string.sec_get_keys_damaged)
     GetKeysProblem.CANNOT_MAKE_KEY -> stringResource(R.string.sec_problem_cannot_make_key)
+    GetKeysProblem.CANNOT_TELL -> stringResource(R.string.sec_get_keys_cannot_tell)
 }
 
 /** The text of the button that gets this app's keys from [keeper]. With [withKeyId], it also names the keeper's key. */

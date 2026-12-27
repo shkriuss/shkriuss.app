@@ -119,6 +119,38 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      */
     fun storeHandedOverKeys(keys: HandedOverKeys): KeySetupResult = vault.locked { storeKeysets(keys.derived) }
 
+    /**
+     * Whether everything that [storeDerivedKeys] stores for [recoveryKey]
+     * is stored now. A write can fail at its last step, when the file is in
+     * place. So after a failure only this says what the app has, and no
+     * screen may call the keys "not stored" without it: the user could
+     * throw the words away. Null while a keyset file or its hardware key
+     * cannot be read: then nobody can tell. A `file-key` under the app lock
+     * counts as stored, since only the prompt could open it.
+     */
+    fun isStored(recoveryKey: RecoveryKey): Boolean? =
+        vault.locked { isInPlace(RecoveryKeyDeriver.derive(RecoveryKeyDeriver.recoveryKeyset(listOf(recoveryKey), recoveryKey), vault.app)) }
+
+    /** As [isStored], for the [keys] that [storeHandedOverKeys] stores. */
+    fun isStored(keys: HandedOverKeys): Boolean? = vault.locked { isInPlace(keys.derived) }
+
+    private fun isInPlace(derived: DerivedKeysets): Boolean? {
+        val wanted = mapOf(KeysetName.RECORD to derived.record, KeysetName.BACKUP to derived.backup, KeysetName.FILE_KEY to derived.fileKey)
+        val answers = wanted.map { (name, keyset) ->
+            when (val stored = vault.look(name)) {
+                is Stored.Open -> KeysetCodec.holdsAll(stored.keyset, keyset)
+                is Stored.NeedsPrompt -> !vault.isDamagedBehindPrompt(name)
+                is Stored.NotUsableNow -> null
+                is Stored.Missing, is Stored.KeyGone, is Stored.Damaged -> false
+            }
+        }
+        return when {
+            false in answers -> false
+            null in answers -> null
+            else -> true
+        }
+    }
+
     /** The work of [storeDerivedKeys] and [storeHandedOverKeys], once the three keysets are there. */
     private fun storeKeysets(derived: DerivedKeysets): KeySetupResult {
         val record = judged(KeysetName.RECORD)

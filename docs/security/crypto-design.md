@@ -444,6 +444,11 @@ destroying it.
    - If the new file is in place, and only the flush of the folder
      failed, the app first writes the same file once more, with all the
      steps. Storage that failed only for a moment then costs nothing.
+   - If that fails too, the setup of a recovery key reads what is stored
+     before a screen says how it went. The keys are called "not stored"
+     only if that is certain. Otherwise the user could throw the only
+     copy of the words away. If a keyset cannot be read then, the screen
+     says that the app cannot tell, and to keep the paper.
    - A removal gets the same answer, unless Android says that the file is
      gone and the folder is flushed.
    - One write that fails gives another answer: that of the first random
@@ -2440,11 +2445,13 @@ constructor, and the tests pass a software one with the same byte layout.
     the old file is whole, and a second try finishes it. The first random
     `file-key` that cannot be stored is a storage error, not an answer
     about keys. A removal that fails, or that may not survive a power
-    loss, is reported. A left-over `.tmp` file that cannot be deleted
+    loss, is reported. After a setup that failed, the app knows whether
+    all its keys are stored, or that it cannot tell. A left-over `.tmp`
+    file that cannot be deleted
     does not stop the start. A keyset file that Android cannot look at
     for a moment is not deleted at start, and neither is a hardware key.
-    In `KeysetFilesTest`, `HardwareKeyRulesTest`, `FileKeyMoveTest` and
-    `AppLockTest`.
+    In `KeysetFilesTest`, `HardwareKeyRulesTest`, `FileKeyMoveTest`,
+    `KeySetupTest` and `AppLockTest`.
 
 ## Assumptions
 

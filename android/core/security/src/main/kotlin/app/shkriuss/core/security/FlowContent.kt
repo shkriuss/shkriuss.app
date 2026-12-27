@@ -280,7 +280,7 @@ private fun FlowStepContent(step: FlowStep, actions: FlowStepActions) {
             }
         }
         is FlowFailed -> ShkErrorState(
-            title = stringResource(R.string.sec_failed_title),
+            title = stringResource(if (step.problem == SecurityProblem.CANNOT_TELL) R.string.sec_unsure_title else R.string.sec_failed_title),
             body = stringResource(
                 when (step.problem) {
                     SecurityProblem.NOT_NOW -> R.string.sec_problem_not_now
@@ -290,6 +290,7 @@ private fun FlowStepContent(step: FlowStep, actions: FlowStepActions) {
                     SecurityProblem.FILE_KEYS_DAMAGED -> R.string.sec_problem_file_keys_damaged
                     SecurityProblem.SETUP_UNFINISHED -> R.string.sec_problem_setup_unfinished
                     SecurityProblem.ALREADY_SET_UP -> R.string.sec_problem_already_set_up
+                    SecurityProblem.CANNOT_TELL -> R.string.sec_problem_cannot_tell
                 },
             ),
             action = ShkStateAction(stringResource(R.string.sec_done), actions.onDone),
