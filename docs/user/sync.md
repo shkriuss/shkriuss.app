@@ -22,7 +22,7 @@ Sync needs Android 15 or newer.
 
 Sync can join a server only through an app that can allow a join. Of
 the versions out now, Water 1.1.0, Reminders 1.1.0, Tasks 1.1.0, Notes
-1.1.0 and Budget 1.0.0 can. Older versions of the first four cannot:
+1.1.0 and Budget 1.1.0 can. Older versions of the first four cannot:
 update them ([Known problems](#known-problems), point 11).
 
 1. Deploy your own sync server, as the
