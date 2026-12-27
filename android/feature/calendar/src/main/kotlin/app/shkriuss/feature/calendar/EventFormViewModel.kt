@@ -32,6 +32,9 @@ enum class FormNotice {
     /** "This event was changed elsewhere. Check the times and the reminders." */
     CHANGED_ELSEWHERE,
 
+    /** "This repeat has no date to show. Change the dates or the repeat." */
+    NO_DATE_LEFT,
+
     /** "Calendar keeps 20,000 events. Delete some to add more." */
     TOO_MANY_EVENTS,
 
@@ -300,6 +303,7 @@ class EventFormViewModel(
         // Written, or nothing to write, or nothing left to write to.
         Saved.Stored, Saved.NoChange, Saved.Gone -> null
         Saved.TooMany -> open.copy(notice = if (open.target is FormTarget.New) FormNotice.TOO_MANY_EVENTS else FormNotice.TOO_MANY_DATES)
+        Saved.NoDateLeft -> open.copy(notice = FormNotice.NO_DATE_LEFT)
         is Saved.AsksFirst -> open.copy(leavesOut = saved.dates)
         is Saved.ChangedElsewhere -> open.stored?.let { stored ->
             val now = EventFields.of(stored.item, saved.timing, saved.reminders, phoneZone = open.fields.zone)

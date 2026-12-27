@@ -7,8 +7,12 @@ import app.shkriuss.feature.calendar.data.EventEntity
 import app.shkriuss.feature.calendar.data.OccurrenceEntity
 import java.time.DayOfWeek
 import java.time.LocalDate
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -287,6 +291,54 @@ class CalendarRepositoryTest {
     }
 
     @Test
+    fun aNewRepeatWithNoDateLeftIsNotWritten() = test {
+        val id = addStandup()
+        repository.deleteDate(id, NOV_16)
+        fun until(last: LocalDate) = edit(title = "Short", timing = STANDUP.copy(repeat = STANDUP.repeat?.copy(lastDay = last)))
+        assertEquals("Only Monday, which was deleted alone", Saved.NoDateLeft, writesNothing { repository.changeEvent(id, until(NOV_16)) })
+        repository.changeDate(id, nov19, edit(title = "Thursday"))
+        assertEquals("Before it asks about a changed date", Saved.NoDateLeft, writesNothing { repository.changeEvent(id, until(NOV_16)) })
+        assertEquals("A changed date is one that shows", Saved.Stored, repository.changeEvent(id, until(nov19)))
+        assertEquals(listOf("Thursday 19"), november())
+        assertEquals("With no repeat the event shows itself", Saved.Stored, repository.changeEvent(id, edit(timing = STANDUP.copy(repeat = null)), agreed = emptyList()))
+    }
+
+    @Test
+    fun aRepeatThatStartsAfter2100IsNotAdded() = test {
+        val thursdays = Timing(allDay(day("2100-12-31")), EventRepeat(RepeatKind.WEEKLY, weekdays = setOf(DayOfWeek.THURSDAY)))
+        val moved = Repeats.startingOnAChosenDay(thursdays)
+        assertEquals(day("2101-01-06"), moved.span.startDay)
+        assertEquals(Saved.NoDateLeft, writesNothing { repository.addEvent(newEvent("Late", moved)) })
+        assertEquals(Saved.Added(hiddenIn = null), repository.addEvent(newEvent("Last", thursdays.copy(span = allDay(day("2100-12-30"))))))
+    }
+
+    @Test
+    fun theWipeOfADateThatASaveLeavesOutEndsAlsoWhenItsCallerIsGone() = test {
+        var checkpoints = 0
+        val leaving = CalendarRepository(
+            database, clock, TestIdSource(),
+            // As the real one, it can be cancelled while it waits.
+            checkpoint = {
+                yield()
+                checkpoints++
+                true
+            },
+        )
+        val id = addStandup()
+        repository.changeDate(id, nov19, edit(title = "Private"))
+        val noRepeat = edit(timing = STANDUP.copy(repeat = null))
+        val asks = repository.changeEvent(id, noRepeat) as Saved.AsksFirst
+        coroutineScope {
+            launch {
+                cancel()
+                leaving.changeEvent(id, noRepeat, asks.dates)
+            }
+        }
+        assertEquals(CalendarRules.wiped(recordsOfDates().single()), recordsOfDates().single())
+        assertEquals("Its words leave the write-ahead file too", 1, checkpoints)
+    }
+
+    @Test
     fun aSaveOfAnythingButTheTimingAsksNothing() = test {
         val id = addStandup()
         // Another phone changed a date that is none of the event's.
@@ -346,6 +398,17 @@ class CalendarRepositoryTest {
         assertTrue(repository.canBeSaved(EventRef(id, nov19)).first().getOrThrow())
         assertEquals(Saved.Stored, repository.changeDate(id, nov19, edit(title = "Typed")))
         assertEquals(listOf("Standup 16", "Typed 19"), november())
+    }
+
+    @Test
+    fun aSaveOfTheOneDateOfAnEventThatRepeatsNoMoreChangesTheEvent() = test {
+        val id = addStandup()
+        repository.changeEvent(id, edit(timing = STANDUP.copy(repeat = null)))
+        writesNothing { assertEquals(Saved.NoChange, repository.changeDate(id, NOV_16, edit(title = "Standup"))) }
+        assertEquals(Saved.Stored, repository.changeDate(id, NOV_16, edit(title = "Typed", timing = once(timed(NOV_16, "15:00", "16:00")))))
+        assertEquals("Not twice on that day", listOf("Typed 16"), november())
+        assertEquals(once(timed(NOV_16, "15:00", "16:00")), event(id).timing)
+        assertEquals(emptyList<OccurrenceEntity>(), recordsOfDates())
     }
 
     @Test

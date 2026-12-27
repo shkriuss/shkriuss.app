@@ -290,7 +290,9 @@ Rules:
     reminders when all dates are edited.
 11. **One occurrence.** The first Save makes its record, with what the
     form shows, and the parts that did not change as the event has them
-    now. A later Save changes that record. Rule 8 holds for both.
+    now. A later Save changes that record. Rule 8 holds for both. If the
+    event was changed elsewhere to repeat no more, and the occurrence is on
+    its one day, Save changes the event itself.
 12. **Cancel**, Back, a swipe down and a tap outside close the form. With
     a change, the form asks "Discard your changes?", as in
     [Meals](../meals/spec.md#the-meal-form), rule 5. A tap on a
@@ -299,6 +301,10 @@ Rules:
     occurrence of the form is cancelled, the form closes. If the chosen
     calendar is deleted elsewhere, Save still names it, and the event
     shows in My calendar.
+14. **No date left.** If every date of a new repeat was deleted alone, or
+    comes after 31 December 2100, the event would show nowhere. Save then
+    writes nothing, and the form says above its buttons: "This repeat has
+    no date to show. Change the dates or the repeat."
 
 ### The time zone dialog
 

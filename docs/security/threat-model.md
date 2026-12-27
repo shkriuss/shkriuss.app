@@ -244,8 +244,9 @@ What does not:
    ([its spec](../apps/meals/spec.md#deleting-and-the-wipe)). Before a
    backup, Meals too wipes every deleted record first, and makes no
    backup if it cannot. Calendar wipes the same way the content of a
-   deleted date, event or calendar once the **Undo** has ended: the name,
-   the titles, the places and the notes, the days and the times
+   deleted event or calendar once the **Undo** has ended: the name, the
+   titles, the places and the notes, the days and the times. The words of
+   one date that is deleted alone are cleared at once
    ([its spec](../apps/calendar/spec.md#deleting-and-the-wipe)).
    What a wipe cannot reach: a backup made before it, a damaged database
    that **Start empty** put aside, and old blocks that the flash storage

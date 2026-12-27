@@ -232,13 +232,16 @@ class CalendarRepository(
     }.also { if (it != null) changed() }
 
     /**
-     * Adds [event], unless [CalendarLimits.MOST_EVENTS] are kept. Its
+     * Adds [event], unless [CalendarLimits.MOST_EVENTS] are kept or its
+     * repeat has no date to show ([Saved.NoDateLeft]). Its
      * calendar is written as the form chose it, also one that was deleted
      * in that moment: the event then shows in My calendar.
      */
     suspend fun addEvent(event: NewEvent): Saved = writing {
         if (events.liveCount() >= CalendarLimits.MOST_EVENTS) {
             Saved.TooMany
+        } else if (event.timing.repeat != null && Repeats.daysToShow(event.timing).none()) {
+            Saved.NoDateLeft
         } else {
             val added = eventWriter.create { fields, number -> stored(event.toRow(fields, number)) }
             val list = listNow()
@@ -257,7 +260,8 @@ class CalendarRepository(
      * dates to ask about ([Saved.AsksFirst]). With the dates the user
      * agreed to, it deletes and wipes their records in the same
      * transaction, each only if it is as it was when the question was
-     * asked. A cancelled record always stays.
+     * asked. A cancelled record always stays. A new repeat with no date to
+     * show is not written ([Saved.NoDateLeft], rule 14).
      */
     suspend fun changeEvent(id: String, edit: EventEdit, agreed: List<LeftOutDate>? = null): Saved {
         val saved = writing<Saved> {
@@ -265,7 +269,9 @@ class CalendarRepository(
             if (edit.changedElsewhere(before.timing.span)) return@writing Saved.ChangedElsewhere(before.timing, before.toItem().reminders)
             val after = stored(before.edited(edit))
             if (after == before) return@writing Saved.NoChange
-            val leftOut = if (after.timing == before.timing) emptyList() else leftOutBy(after)
+            val newTiming = after.timing != before.timing
+            if (newTiming && !hasADateToShow(after)) return@writing Saved.NoDateLeft
+            val leftOut = if (newTiming) leftOutBy(after) else emptyList()
             if (leftOut.isNotEmpty() && agreed == null) return@writing Saved.AsksFirst(leftOut)
             eventWriter.update(id) { after }
             deleteForGood(leftOut, agreed.orEmpty())
@@ -273,7 +279,7 @@ class CalendarRepository(
         }
         if (saved == Saved.Stored) {
             changed()
-            if (!agreed.isNullOrEmpty()) writeAhead.checkpointOrRetry()
+            if (!agreed.isNullOrEmpty()) checkpoint()
         }
         return saved
     }
@@ -282,9 +288,10 @@ class CalendarRepository(
      * **Save** of one occurrence, the one of the event [eventId] whose
      * original day is [day] (spec, "The event form", rule 11). If the
      * record that counts is a changed one, it changes that, as
-     * [changeEvent] does. Otherwise it makes a record with what the event
-     * has now and [edit], unless [CalendarLimits.MOST_SINGLE_DATES] are
-     * kept.
+     * [changeEvent] does. If the event does not repeat any more and [day]
+     * is its one day, it changes the event: a record beside it would show
+     * that day twice. Otherwise it makes a record with what the event has
+     * now and [edit], unless [CalendarLimits.MOST_SINGLE_DATES] are kept.
      */
     suspend fun changeDate(eventId: String, day: LocalDate, edit: EventEdit): Saved = writing<Saved> {
         val counting = countingRecord(eventId, day)
@@ -292,6 +299,7 @@ class CalendarRepository(
         val event = liveEvent(eventId)
         if (counting != null || event == null) return@writing Saved.Gone
         if (edit.changedElsewhere(event.timing.span)) return@writing Saved.ChangedElsewhere(Timing(event.spanOn(day), null), event.toItem().reminders)
+        if (event.repeat == CalendarRules.ONCE && event.timing.span.startDay == day) return@writing changeRecord(event, edit)
         // With the fields of any record: only the content is compared.
         val asItIs = cancelledRecord(event.record, 0, eventId, day).asOccurrenceOf(event)
         when {
@@ -310,6 +318,13 @@ class CalendarRepository(
         val after = stored(before.edited(edit))
         if (after == before) return Saved.NoChange
         occurrenceWriter.update(before.record.id) { after }
+        return Saved.Stored
+    }
+
+    private suspend fun changeRecord(before: EventEntity, edit: EventEdit): Saved {
+        val after = stored(before.edited(edit))
+        if (after == before) return Saved.NoChange
+        eventWriter.update(before.record.id) { after }
         return Saved.Stored
     }
 
@@ -373,7 +388,14 @@ class CalendarRepository(
         if (timing.repeat == null) return isChanged
         val records = occurrences.liveOf(event.record.id).groupBy { StoredDays.dateOf(it.originalDay) }
         return records.any { (day, ofOneDay) -> day != without && CalendarRules.theOneThatCounts(ofOneDay)?.cancelled == 0 } ||
-            Repeats.originalDays(timing, timing.span.startDay).takeWhile { it <= ShownDays.LAST }.any { it != without && it !in records }
+            Repeats.daysToShow(timing).any { it != without && it !in records }
+    }
+
+    /** True if [event], or a changed occurrence on one of its original days, shows on some day. Only the cancelled ones do not. */
+    private suspend fun hasADateToShow(event: EventEntity): Boolean {
+        if (event.repeat == CalendarRules.ONCE) return true
+        val records = occurrences.liveOf(event.record.id).groupBy { StoredDays.dateOf(it.originalDay) }
+        return Repeats.daysToShow(event.timing).any { CalendarRules.theOneThatCounts(records[it].orEmpty())?.cancelled != 1 }
     }
 
     /**

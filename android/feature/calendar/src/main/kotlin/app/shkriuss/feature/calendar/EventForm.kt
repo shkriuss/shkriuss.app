@@ -158,7 +158,7 @@ data class EventFields(
     val firstDates: FirstDates
         get() {
             val valid = timing?.takeIf { it.repeat != null && endProblem == null } ?: return FirstDates()
-            val days = Repeats.originalDays(valid, valid.span.startDay).takeWhile { it <= ShownDays.LAST }.take(DATES_SHOWN + 1).toList()
+            val days = Repeats.daysToShow(valid).take(DATES_SHOWN + 1).toList()
             return FirstDates(days.take(DATES_SHOWN), hasMore = days.size > DATES_SHOWN)
         }
 

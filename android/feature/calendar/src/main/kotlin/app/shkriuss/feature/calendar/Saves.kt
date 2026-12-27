@@ -88,6 +88,14 @@ sealed interface Saved {
     /** 20,000 events, or 20,000 single dates, are kept: nothing was written. */
     data object TooMany : Saved
 
+    /**
+     * The new repeat has no date to show: each was deleted alone, or comes
+     * after 31 December 2100. Nothing was written, since the event would
+     * show nowhere and could not be opened again (spec, "The event form",
+     * rule 14).
+     */
+    data object NoDateLeft : Saved
+
     /** Nothing was written yet: the new timing leaves out [dates], and Save asks first (rule 9). */
     class AsksFirst(val dates: List<LeftOutDate>) : Saved
 

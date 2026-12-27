@@ -38,6 +38,9 @@ object Repeats {
         return days.dropWhile { it < first }.takeWhile { it <= last }
     }
 
+    /** The original days of [timing] that Calendar can show: all but those after 31 December 2100. */
+    fun daysToShow(timing: Timing): Sequence<LocalDate> = originalDays(timing, timing.span.startDay).takeWhile { it <= ShownDays.LAST }
+
     /** True if the repeat of [timing] starts an occurrence on [day]. For an event that does not repeat, only on its start. */
     fun isOriginalDay(timing: Timing, day: LocalDate): Boolean = originalDays(timing, day).firstOrNull() == day
 

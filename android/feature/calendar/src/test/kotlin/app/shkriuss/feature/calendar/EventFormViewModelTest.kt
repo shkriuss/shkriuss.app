@@ -339,6 +339,19 @@ class EventFormViewModelTest {
     }
 
     @Test
+    fun aRepeatWithNoDateLeftKeepsTheFormAndSaysSo() {
+        val id = parts.addStandup()
+        elsewhere { deleteDate(id, NOV_16) }
+        edit(id)
+        form.onLastDayChange(NOV_16)
+        form.save()
+        val open = formOnce { it.notice != null }
+        assertEquals(FormNotice.NO_DATE_LEFT, open.notice)
+        assertEquals("What was typed stays", NOV_16, open.fields.lastDay)
+        assertNull("Nothing was written", parts.event(id)?.timing?.repeat?.lastDay)
+    }
+
+    @Test
     fun with20000EventsAddAnEventOpensNoForm() {
         val id = parts.addStandup()
         parts.database.fill("event", id, CalendarLimits.MOST_EVENTS - 1)

@@ -1142,14 +1142,16 @@ Android Keystore holds.
 - Calendar stores no files: it never asks `core/crypto` for a file key.
 - The public holidays, the feasts and Easter are worked out on the phone
   each time. They are not stored, and nothing is fetched for them.
-- **Deleted events are wiped.** A deleted date, a deleted event with its
-  single dates, or a deleted calendar with its events, keeps its content
-  only while its **Undo** is open. Then its content is cleared in the
-  database. A single date that a save leaves out has no **Undo**, and is
-  wiped in that save. What is left is the deletion marker: the random ID
-  and the times ([spec.md](../apps/calendar/spec.md#the-wiped-form)). A
-  date deleted alone keeps the random ID of its event and that date, and
-  no text. A stop before the wipe is mended at the next start.
+- **Deleted events are wiped.** A deleted event with its single dates, or
+  a deleted calendar with its events, keeps its content only while its
+  **Undo** is open. Then its content is cleared in the database. A single
+  date that a save leaves out has no **Undo**, and is wiped in that save.
+  What is left is the deletion marker: the random ID and the times
+  ([spec.md](../apps/calendar/spec.md#the-wiped-form)). When one date of a
+  repeating event is deleted alone, its own title, place and note are
+  cleared at once. Calendar keeps them in memory while the **Undo** is
+  open. The random ID of the event and that date stay stored, so that the
+  date stays away. A stop before a wipe is mended at the next start.
 - `calendar.db` is opened with SQLite's `secure_delete` on, so the bytes
   a write clears are written over. Android's SQLite keeps the write-ahead
   files `calendar.db-wal` and `calendar.db-shm` next to the database.

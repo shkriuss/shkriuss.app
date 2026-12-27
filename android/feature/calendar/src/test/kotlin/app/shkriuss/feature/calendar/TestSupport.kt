@@ -8,11 +8,13 @@ import app.shkriuss.core.data.BEFORE_FIRST_CHANGE
 import app.shkriuss.core.data.Record
 import app.shkriuss.core.data.RecordDao
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.SecureDelete
+import app.shkriuss.core.data.SyncTake
 import app.shkriuss.core.testing.TestClock
+import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.inMemoryTestDatabaseBuilder
 import app.shkriuss.feature.calendar.data.CalendarDatabase
-import app.shkriuss.feature.calendar.data.CalendarEntity
 import app.shkriuss.feature.calendar.data.EventEntity
 import app.shkriuss.feature.calendar.data.OccurrenceEntity
 import java.time.DayOfWeek
@@ -109,21 +111,9 @@ internal fun CalendarDatabase.sql(vararg statements: String) = runBlocking {
 
 /** Stores [row] as another phone's page of sync or a restore would, with its own times, under the next change number. */
 internal fun CalendarDatabase.put(row: OccurrenceEntity): OccurrenceEntity = runBlocking {
-    row.copy(changeNumber = nextNumber()).also { occurrences().rawInsert(it) }
-}
-
-/** Stores [row], as [put] does with an occurrence. */
-internal fun CalendarDatabase.put(row: EventEntity): EventEntity = runBlocking { row.copy(changeNumber = nextNumber()).also { events().rawInsert(it) } }
-
-/** Stores [row], as [put] does with an occurrence. */
-internal fun CalendarDatabase.put(row: CalendarEntity): CalendarEntity = runBlocking { row.copy(changeNumber = nextNumber()).also { calendars().rawInsert(it) } }
-
-private suspend fun CalendarDatabase.nextNumber(): Long = useWriterConnection { connection ->
-    connection.executeSQL("INSERT INTO change_counter (id, lastNumber) VALUES (1, 1) ON CONFLICT (id) DO UPDATE SET lastNumber = lastNumber + 1")
-    connection.usePrepared("SELECT lastNumber FROM change_counter") { statement ->
-        check(statement.step())
-        statement.getLong(0)
-    }
+    val taken = RecordWriter(this@put, occurrences(), TestClock(), TestIdSource()).takeFromSync(row) { _, _ -> error("An occurrence with this ID is stored") }
+    check(taken.answer == SyncTake.TAKEN) { "A newer occurrence with this ID is stored" }
+    row.copy(changeNumber = taken.changeNumber)
 }
 
 /** Waits up to five seconds for a state that [condition] accepts, and returns it. */
