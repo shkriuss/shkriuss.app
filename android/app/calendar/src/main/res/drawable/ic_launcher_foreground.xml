@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon foreground: a calendar leaf with two rings and one marked day, inside the safe zone of an adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M43,33 L48,33 L48,38 L60,38 L60,33 L65,33 L65,38 L68,38 C71.3,38 74,40.7 74,44 L74,69 C74,72.3 71.3,75 68,75 L40,75 C36.7,75 34,72.3 34,69 L34,44 C34,40.7 36.7,38 40,38 L43,38 Z M39,51 L39,69 C39,69.6 39.4,70 40,70 L68,70 C68.6,70 69,69.6 69,69 L69,51 Z M56,57 L64,57 L64,65 L56,65 Z" />
+</vector>

@@ -685,6 +685,15 @@ abstract class CheckApkRulesTask : DefaultTask() {
                 "android.permission.USE_BIOMETRIC",
                 "android.permission.HIDE_OVERLAY_WINDOWS",
             ),
+            // The same five as Water: the three of core/notify and the two of core/security
+            // (docs/apps/calendar/spec.md, "Permissions"). Owner's request.
+            "calendar" to setOf(
+                "android.permission.POST_NOTIFICATIONS",
+                "android.permission.USE_EXACT_ALARM",
+                "android.permission.RECEIVE_BOOT_COMPLETED",
+                "android.permission.USE_BIOMETRIC",
+                "android.permission.HIDE_OVERLAY_WINDOWS",
+            ),
             // The only app with the network (hard rule 4, ADR 0005), and the two that JobScheduler needs to wait
             // for a network and to keep its work after a restart (docs/apps/sync/spec.md, "Permissions").
             // Owner's request.
