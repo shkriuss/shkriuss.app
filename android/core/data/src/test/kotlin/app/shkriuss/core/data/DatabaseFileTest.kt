@@ -422,6 +422,34 @@ class DatabaseFileTest {
         assertFalse("the note is still there", openedNote.exists())
     }
 
+    /** A look at the note that fails: it may be there, and what the user added stays. */
+    @Test
+    fun aStartEmptyIsCalledOffIfTheNoteCannotBeLookedAt() {
+        startEmptyIsMissed()
+        assertTrue(openedNote.delete())
+        cannotBeRead(openedNote)
+
+        assertTrue("the app asks again", file().isDamaged.value)
+
+        assertTrue("moved aside", path.exists())
+        assertTrue(runBlocking { file().tryAgain() })
+        assertEquals(NOTES + 2, notesOf(opened(file())))
+    }
+
+    /** One start cannot call it off. The note must outlast that start, or the next one moves what the user added. */
+    @Test
+    fun theNoteStaysUntilTheStartEmptyIsCalledOff() = UnreadableFolder().use { unreadable ->
+        startEmptyIsMissed()
+        val wanted = checkNotNull(aside.listFiles()).single { it.name.endsWith(".wanted") }
+        unreadable.standInForAWhile(wanted) { assertTrue(file().isDamaged.value) }
+
+        assertTrue("the app asks again", file().isDamaged.value)
+
+        assertTrue("moved aside", path.exists())
+        assertTrue(runBlocking { file().tryAgain() })
+        assertEquals(NOTES + 2, notesOf(opened(file())))
+    }
+
     /** The user was asked again, and wants to start empty all the same. */
     @Test
     fun startEmptyCountsAgainAfterItWasMissedAndCalledOff() {
