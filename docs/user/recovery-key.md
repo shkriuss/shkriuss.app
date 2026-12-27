@@ -284,7 +284,9 @@ had, not for a new recovery key.
 ## If a key file is damaged or missing
 
 The security screen says when a key file of the app is damaged or
-missing.
+missing. An older version of an app may not notice a missing file, or say
+that the app has no recovery key yet. Update the app then, before you
+create a new recovery key.
 
 1. Tap **Enter the words to repair**, or **Enter the words** if the file
    is missing, and enter your 24 words. If they are the right ones, the

@@ -7,6 +7,15 @@ month against the limits you plan. Its specification is
 
 ## Unreleased
 
+- If key files of Budget go missing, for example after a fault of the
+  phone's storage, the security screen now always has a button for your
+  24 words, and they bring everything back. Before, the button was not
+  there if the phone kept the recovery key, and Budget could offer to
+  create a new recovery key as in a new app.
+- If the phone cannot open or make a file of the database, for example
+  because it is full, Budget now says that it could not open your
+  budget. Before, Budget could close without a message.
+
 ## 1.1.1 (2026-12-27)
 
 Released as `budget-v1.1.1`.
