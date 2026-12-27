@@ -297,6 +297,8 @@ class RemindersNotificationsTest {
         compose.field(words(R.string.reminders_title)).performTextInput("Pills")
         compose.tap(R.string.reminders_save)
 
+        // The words after a save come once its alarm is set, so no part of the save runs on into the next test.
+        compose.waitForText(words(R.string.reminders_saved, "Mon, Nov 16, 10:00"))
         compose.waitForText("Pills")
         nothingShows(words(R.string.reminders_question_text))
     }
