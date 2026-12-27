@@ -592,6 +592,14 @@ Other:
     character after the half can change when Budget saves the text. If
     more emoji follow the half directly, they all change, and so does the
     character after them.
+20. A fault of older versions could, very rarely, delete the key that
+    locks your backups. **Make a backup** then says "No backup was made"
+    each time. Your budget itself is not touched. Entering your 24
+    recovery words mends it, but the security screen does not say so. It
+    has the button **Enter the words to keep it here** only if this phone
+    does not keep your recovery key.
+21. If the phone's storage fails just as Budget opens its file, Budget
+    can close without a message. Open it again.
 
 Not in version 1.1.1:
 
