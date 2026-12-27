@@ -32,7 +32,7 @@ import app.shkriuss.feature.budget.BudgetServices
 import app.shkriuss.feature.budget.Category
 import app.shkriuss.feature.budget.Entry
 import app.shkriuss.feature.budget.Kind
-import app.shkriuss.feature.budget.Money
+import app.shkriuss.core.money.Money
 import app.shkriuss.feature.budget.MonthLimit
 import app.shkriuss.feature.budget.Months
 import app.shkriuss.feature.budget.NO_CATEGORY

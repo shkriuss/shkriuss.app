@@ -2,13 +2,13 @@ package app.shkriuss.feature.budget.ui
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
-import app.shkriuss.feature.budget.AmountProblem
+import app.shkriuss.core.money.AmountProblem
 import app.shkriuss.feature.budget.CategoryLine
 import app.shkriuss.feature.budget.CurrencyCard
 import app.shkriuss.feature.budget.Entry
 import app.shkriuss.feature.budget.Kind
 import app.shkriuss.feature.budget.LimitRow
-import app.shkriuss.feature.budget.Money
+import app.shkriuss.core.money.Money
 import app.shkriuss.feature.budget.Months
 import app.shkriuss.feature.budget.NO_CATEGORY
 import app.shkriuss.feature.budget.Progress
@@ -54,7 +54,7 @@ class BudgetFormatTest {
         assertSpoken("1,240.50 Georgian laris", format.spoken(BigInteger.valueOf(124_050), "GEL"))
         assertSpoken("Georgian lari (GEL)", format.currencyRow("GEL"))
         // Android has no name for a code, and the code stands in its place.
-        assertEquals("ZZZ", format.currencyRow("ZZZ", name = null))
+        assertEquals("ZZZ", format.currencyRow("ZZZ"))
     }
 
     @Test

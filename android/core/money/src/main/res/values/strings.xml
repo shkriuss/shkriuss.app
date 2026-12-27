@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The words about money that apps share: the currency dialog, a
+    currency's row, and what stands under a wrong amount in a field called
+    Amount (docs/apps/budget/spec.md, "The currency dialog" and "The entry
+    form"). No word names an app.
+-->
+<resources>
+    <!-- The currency dialog: its title, its field, its two headings and its one button. -->
+    <string name="money_currency">Currency</string>
+    <string name="money_search_currencies">Search currencies</string>
+    <string name="money_in_use">In use</string>
+    <string name="money_all_currencies">All currencies</string>
+    <string name="money_no_currency_matches">No currency matches.</string>
+    <string name="money_cancel">Cancel</string>
+    <!-- A currency's name and its code: "Georgian lari (GEL)". -->
+    <string name="money_currency_name">%1$s (%2$s)</string>
+
+    <!-- The words under the field of an amount. The example is in the currency's decimal places and the phone's decimal mark: "12.50". -->
+    <string name="money_amount_empty">Enter an amount.</string>
+    <string name="money_amount_not_digits">Enter the amount in digits, such as %1$s.</string>
+    <string name="money_amount_zero">Enter an amount above zero.</string>
+    <!-- The currency's code and its number of decimal places: "GEL has 2 decimal places." -->
+    <plurals name="money_amount_places">
+        <item quantity="one">%1$s has %2$s decimal place.</item>
+        <item quantity="other">%1$s has %2$s decimal places.</item>
+    </plurals>
+    <string name="money_amount_no_places">%1$s has no decimal places.</string>
+    <!-- %1$s is the largest amount: "9,999,999,999.99 GEL". -->
+    <string name="money_amount_too_large">An amount is at most %1$s.</string>
+</resources>

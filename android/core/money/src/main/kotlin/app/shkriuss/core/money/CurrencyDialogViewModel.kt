@@ -1,4 +1,4 @@
-package app.shkriuss.feature.budget
+package app.shkriuss.core.money
 
 import android.database.SQLException
 import androidx.lifecycle.ViewModel
@@ -7,6 +7,7 @@ import java.text.Collator
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,7 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 
-/** One row of the currency dialog: "Georgian lari (GEL)", or the code alone when Android has no name ("Money", point 8). */
+/** One row of the currency dialog: "Georgian lari (GEL)", or the code alone when Android has no name (docs/apps/budget/spec.md, "Money", point 8). */
 data class CurrencyRow(
     /** The currency's code. */
     val code: String,
@@ -38,30 +39,27 @@ data class CurrencyDialog(
         get() = inUse.isEmpty() && all.isEmpty()
 }
 
-/** What opened the currency dialog. One opened from the form or the limit dialog closes with it. */
-enum class CurrencyOpener {
-    /** The row **Currency** of the entry form. */
-    FORM,
-
-    /** The row **Currency** of the limit dialog. */
-    LIMIT_DIALOG,
-
-    /** The row **Currency** of Settings. */
-    SETTINGS,
-}
+/**
+ * What opened the currency dialog. Each app names its own, such as the
+ * constants of an enum. A dialog that a form or another dialog opened
+ * closes with it ([CurrencyDialogViewModel.closeIfOpenedBy]).
+ */
+interface CurrencyDialogOpener
 
 /**
- * The currency dialog, which the form, the limit dialog and Settings
- * open. **In use** holds the settings currency and the currency of each
- * entry and limit that is not deleted, read when it opens; **All
- * currencies** every currency of Budget's table. Each list is by name in
- * the phone's language order, the order of [locale] at each reading of
- * [now]. A tap on a row chooses it, hands it to what opened the dialog,
- * and closes the dialog.
+ * The currency dialog, which every form and setting of an app with a
+ * currency opens. **In use** holds the currencies that [currenciesInUse]
+ * gives, read when it opens; it may throw a [SQLException] when the
+ * database cannot be read. **All currencies** holds every currency of the
+ * table ([Currencies]). Each list is by name in the phone's language
+ * order, the order of [locale], which is read again at each value of
+ * [readAgain]: a flow that has a value from the start, such as the clock
+ * of the app's screens. A tap on a row chooses it, hands it to what
+ * opened the dialog, and closes the dialog.
  */
 class CurrencyDialogViewModel(
-    private val repository: BudgetRepository,
-    now: BudgetNow,
+    private val currenciesInUse: suspend () -> Set<String>,
+    readAgain: Flow<*>,
     private val work: CoroutineContext = EmptyCoroutineContext,
     private val locale: () -> Locale = Locale::getDefault,
 ) : ViewModel() {
@@ -72,31 +70,31 @@ class CurrencyDialogViewModel(
     private var chosen: ((String) -> Unit)? = null
 
     /** What opened the open dialog. */
-    private var openedBy: CurrencyOpener? = null
+    private var openedBy: CurrencyDialogOpener? = null
 
     /** Counts the times the dialog opened, so a read for an earlier one changes nothing. */
     private var openings = 0L
 
     /** The dialog, while it is open. */
-    val state: StateFlow<CurrencyDialog?> = combine(open, now.reading) { opened, _ ->
+    val state: StateFlow<CurrencyDialog?> = combine(open, readAgain) { opened, _ ->
         opened?.let { dialogOf(it, locale()) }
     }.stateIn(viewModelScope + work, SharingStarted.Eagerly, null)
 
     /**
      * A tap on a row **Currency** of [opener]: the dialog opens with an
-     * empty search, and [then] gets the currency chosen. A read of the
-     * currencies in use that the database refuses leaves **In use** with
-     * the settings currency only, [settingsCurrency], so a currency can
-     * still be chosen.
+     * empty search, and [then] gets the currency chosen. **In use** starts
+     * with [first], such as the settings currency, until the currencies in
+     * use are read. A read that the database refuses leaves it with
+     * [first] only, so a currency can still be chosen.
      */
-    fun open(opener: CurrencyOpener, settingsCurrency: String, then: (String) -> Unit) {
+    fun open(opener: CurrencyDialogOpener, first: String, then: (String) -> Unit) {
         chosen = then
         openedBy = opener
         val number = ++openings
-        open.value = Opened(number, search = "", inUse = setOf(settingsCurrency))
+        open.value = Opened(number, search = "", inUse = setOf(first))
         viewModelScope.launch(work) {
             val inUse = try {
-                repository.currenciesInUse()
+                currenciesInUse()
             } catch (_: SQLException) {
                 return@launch
             }
@@ -122,11 +120,11 @@ class CurrencyDialogViewModel(
     fun cancel() = close()
 
     /**
-     * [opener] closed, as when its entry or category is deleted elsewhere.
+     * [opener] closed, as when the record it edits is deleted elsewhere.
      * A dialog it opened closes and nothing is chosen, since there is
      * nothing left to take the choice.
      */
-    fun closeIfOpenedBy(opener: CurrencyOpener) {
+    fun closeIfOpenedBy(opener: CurrencyDialogOpener) {
         if (open.value != null && openedBy == opener) close()
     }
 

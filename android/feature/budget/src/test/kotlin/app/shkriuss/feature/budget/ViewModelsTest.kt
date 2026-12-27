@@ -1,6 +1,10 @@
 package app.shkriuss.feature.budget
 
 import app.shkriuss.core.data.RecordWriter
+import app.shkriuss.core.money.AmountProblem
+import app.shkriuss.core.money.Currencies
+import app.shkriuss.core.money.CurrencyDialogViewModel
+import app.shkriuss.core.money.Money
 import app.shkriuss.core.testing.StartedModels
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
@@ -78,7 +82,7 @@ class ViewModelsTest {
 
     private fun limitDialog() = models.started(LimitDialogViewModel(repository, snackbars, now, work) { ENGLISH_MARKS })
 
-    private fun currencyDialog() = models.started(CurrencyDialogViewModel(repository, now, work) { Locale.ENGLISH })
+    private fun currencyDialog() = models.started(CurrencyDialogViewModel(repository::currenciesInUse, now.reading, work) { Locale.ENGLISH })
 
     private fun form(work: CoroutineContext = this.work) = models.started(EntryFormViewModel(repository, snackbars, now, work, { ENGLISH_MARKS }) { Locale.ENGLISH })
 
@@ -541,6 +545,25 @@ class ViewModelsTest {
         stays { runBlocking { database.limits().every() }.isEmpty() }
     }
 
+    /** The reading of an amount is shared (`core/money`), and Budget gives it Budget's own largest amount ("Money", point 6). */
+    @Test
+    fun aLimitIsAtMostTheLargestAmount() {
+        val food = addCategory("Food")
+        val dialog = limitDialog()
+        dialog.open(food, DECEMBER, null, "GEL")
+        dialog.onAmountChange("10000000000")
+        dialog.save()
+        assertEquals(AmountProblem.TOO_LARGE, dialog.state.value?.amountProblem)
+        // The shown problem follows what is typed.
+        dialog.onAmountChange("10000000000.00")
+        assertEquals(AmountProblem.TOO_LARGE, dialog.state.value?.amountProblem)
+        dialog.onAmountChange("9999999999.99")
+        assertNull(dialog.state.value?.amountProblem)
+        dialog.save()
+        dialog.state.await { it == null }
+        assertEquals(gel(999_999_999_999), recordsBecome { it.limits.isNotEmpty() }.limits.single().money)
+    }
+
     @Test
     fun aSaveAfterTheDialogsMonthEndedWritesNothingAndSaysSo() {
         val food = addCategory("Food")
@@ -649,6 +672,28 @@ class ViewModelsTest {
         assertEquals(TextProblem.TOO_LONG, shown.noteProblem)
         form.onCurrencyChange("GEL")
         form.state.await { it.form?.currency == "GEL" && it.form.amountProblem == null }
+    }
+
+    @Test
+    fun anEntryIsAtMostTheLargestAmount() {
+        val form = form()
+        form.openNew(NewEntryStart(Kind.SPENDING, NO_CATEGORY, null, "GEL"))
+        form.onAmountChange("10000000000")
+        form.save()
+        form.state.await { it.form?.amountProblem == AmountProblem.TOO_LARGE }
+        // The shown problem follows what is typed.
+        form.onAmountChange("10000000000.00")
+        assertEquals(AmountProblem.TOO_LARGE, form.state.await { it.form?.amount == "10000000000.00" }.form?.amountProblem)
+        form.onAmountChange("9999999999.99")
+        form.state.await { it.form?.amount == "9999999999.99" && it.form.amountProblem == null }
+        form.save()
+        form.state.await { it.form == null }
+        val entry = recordsBecome { it.entries.isNotEmpty() }.entries.single()
+        assertEquals(gel(999_999_999_999), entry.money)
+
+        // Its form opens with no change in it.
+        form.openEdit(EntryRow(entry, null))
+        assertTrue(form.state.await { it.form != null }.canAddAgain)
     }
 
     @Test

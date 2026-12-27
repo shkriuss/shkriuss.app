@@ -21,6 +21,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.money.Money
+import app.shkriuss.core.money.R as MoneyR
 import app.shkriuss.core.security.R as SecurityR
 import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.sync.SyncAppAnswer
@@ -51,7 +53,6 @@ import app.shkriuss.core.testing.words
 import app.shkriuss.feature.budget.BackupViewModel
 import app.shkriuss.feature.budget.BudgetServices
 import app.shkriuss.feature.budget.Kind
-import app.shkriuss.feature.budget.Money
 import app.shkriuss.feature.budget.Months
 import app.shkriuss.feature.budget.R
 import app.shkriuss.feature.budget.data.BudgetDatabase
@@ -499,7 +500,7 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         start(ready = "Food")
         compose.tap(R.string.budget_add_entry)
         compose.tap(rowMatcher("${words(R.string.budget_currency)}, "))
-        compose.waitFor(hasText(words(R.string.budget_all_currencies)) and isHeading())
+        compose.waitFor(hasText(words(MoneyR.string.money_all_currencies)) and isHeading())
         captureWindows("CurrencyDialog")
     }
 
@@ -510,8 +511,8 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         start()
         compose.tap(R.string.budget_add_entry)
         compose.tap(rowMatcher("${words(R.string.budget_currency)}, "))
-        compose.onNode(field(words(R.string.budget_search_currencies))).performTextInput("zzz")
-        compose.waitForText(words(R.string.budget_no_currency_matches))
+        compose.onNode(field(words(MoneyR.string.money_search_currencies))).performTextInput("zzz")
+        compose.waitForText(words(MoneyR.string.money_no_currency_matches))
         captureWindows("CurrencyNoMatch")
     }
 
@@ -909,7 +910,7 @@ class BudgetScreenshotTest(private val config: ScreenshotConfig) {
         openSettings()
         refuseWritesTo(SettingsEntity.TABLE)
         compose.tap(rowMatcher("${words(R.string.budget_currency)}, "))
-        compose.onNode(field(words(R.string.budget_search_currencies))).performTextInput("eur")
+        compose.onNode(field(words(MoneyR.string.money_search_currencies))).performTextInput("eur")
         compose.tap(hasText(BudgetFormat(RuntimeEnvironment.getApplication().resources, Locale.getDefault()).currencyRow("EUR")))
         compose.waitForText(words(R.string.budget_currency_not_saved))
         captureWindows("CurrencyNotSavedSnackbar")

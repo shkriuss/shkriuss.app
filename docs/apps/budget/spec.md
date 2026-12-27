@@ -849,8 +849,7 @@ Choices this page made without a decision by the owner on that point.
 12. A shown month that is this month follows the clock across midnight
     on the 1st.
 13. The form is a bottom sheet at every width, as in Tasks.
-14. The code for money lives in `feature/budget` until another app
-    needs it.
+14. The code for money lives in `core/money`, for every app with money.
 15. The words of every screen and dialog.
 16. A fixed binary content. The type names are the table names.
 
@@ -864,7 +863,3 @@ Choices this page made without a decision by the owner on that point.
    some codes in some languages. The code then stands in its place.
 3. **A month that starts on payday**, such as the 25th, is left out. It
    would change every total, and the settings record.
-4. **The code for money.** It moves into a shared module when the first
-   other app that needs it is built, as
-   [ADR 0048](../../adr/0048-money-as-whole-minor-units.md), Decision 7,
-   says. Nothing that Budget stores changes.

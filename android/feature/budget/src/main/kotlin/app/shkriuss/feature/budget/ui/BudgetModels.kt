@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.shkriuss.core.data.DatabaseFile
+import app.shkriuss.core.money.CurrencyDialogViewModel
 import app.shkriuss.core.sync.SyncSectionViewModel
 import app.shkriuss.feature.budget.BackupViewModel
 import app.shkriuss.feature.budget.BudgetNow
@@ -12,7 +13,6 @@ import app.shkriuss.feature.budget.BudgetServices
 import app.shkriuss.feature.budget.BudgetSnackbars
 import app.shkriuss.feature.budget.CategoryDialogViewModel
 import app.shkriuss.feature.budget.CategoryViewModel
-import app.shkriuss.feature.budget.CurrencyDialogViewModel
 import app.shkriuss.feature.budget.CurrencyOpener
 import app.shkriuss.feature.budget.EntriesViewModel
 import app.shkriuss.feature.budget.EntryFormViewModel
@@ -47,7 +47,7 @@ class BudgetModels(owner: ViewModelStoreOwner, services: BudgetServices) {
             initializer { EntryFormViewModel(services.repository, services.snackbars, services.now) }
             initializer { CategoryDialogViewModel(services.repository) }
             initializer { LimitDialogViewModel(services.repository, services.snackbars, services.now) }
-            initializer { CurrencyDialogViewModel(services.repository, services.now) }
+            initializer { CurrencyDialogViewModel(services.repository::currenciesInUse, services.now.reading) }
             initializer { SettingsViewModel(services.repository, services.snackbars) }
             initializer { BackupViewModel(services.backups) }
             initializer { SyncSectionViewModel(services.sync) }

@@ -78,20 +78,8 @@
     <string name="budget_note">Note</string>
     <string name="budget_save">Save</string>
     <string name="budget_add_again">Add again</string>
-    <!-- A currency's name and its code: "Georgian lari (GEL)". -->
-    <string name="budget_currency_name">%1$s (%2$s)</string>
     <!-- A field of the form, or a setting, as TalkBack reads it: its name, then its value. -->
     <string name="budget_field_spoken">%1$s, %2$s</string>
-    <!-- The words under Amount. The example is in the currency's decimal places and the phone's decimal mark: "12.50". -->
-    <string name="budget_amount_empty">Enter an amount.</string>
-    <string name="budget_amount_not_digits">Enter the amount in digits, such as %1$s.</string>
-    <string name="budget_amount_zero">Enter an amount above zero.</string>
-    <plurals name="budget_amount_places">
-        <item quantity="one">%1$s has %2$s decimal place.</item>
-        <item quantity="other">%1$s has %2$s decimal places.</item>
-    </plurals>
-    <string name="budget_amount_no_places">%1$s has no decimal places.</string>
-    <string name="budget_amount_too_large">An amount is at most %1$s.</string>
     <plurals name="budget_note_too_long">
         <item quantity="one">A note has at most %1$s character.</item>
         <item quantity="other">A note has at most %1$s characters.</item>
@@ -120,12 +108,6 @@
     <string name="budget_limit_for">Limit for %1$s</string>
     <string name="budget_limit_counts_from">The limit counts from %1$s. Earlier months keep theirs.</string>
     <string name="budget_limit_not_saved">Could not save the limit. Try again.</string>
-
-    <!-- The currency dialog. -->
-    <string name="budget_search_currencies">Search currencies</string>
-    <string name="budget_in_use">In use</string>
-    <string name="budget_all_currencies">All currencies</string>
-    <string name="budget_no_currency_matches">No currency matches.</string>
 
     <!-- Settings. -->
     <string name="budget_section_money">Money</string>
