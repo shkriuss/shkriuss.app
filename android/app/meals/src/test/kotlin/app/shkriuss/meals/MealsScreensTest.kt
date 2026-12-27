@@ -16,6 +16,8 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -38,6 +41,7 @@ import app.shkriuss.core.sync.SyncAppAnswer
 import app.shkriuss.core.sync.SyncAppState
 import app.shkriuss.core.sync.SyncStop
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.hasError
 import app.shkriuss.core.testing.pickedAnswer
 import app.shkriuss.core.testing.pickerDocuments
 import app.shkriuss.core.testing.readsAs
@@ -232,6 +236,76 @@ class MealsScreensTest {
         compose.onNode(readsAs("${words(R.string.meals_time)}, 13:05")).assertExists()
     }
 
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysARefusedSaveScrollsToTheNameAndItsWords() {
+        start()
+        compose.tap(R.string.meals_add_meal)
+        compose.waitForText(words(R.string.meals_new_meal))
+        saveATooLongNameTwice()
+    }
+
+    @Test
+    fun underALongNoteARefusedSaveScrollsToTheNameAndItsWords() {
+        start()
+        compose.tap(R.string.meals_add_meal)
+        compose.waitForText(words(R.string.meals_new_meal))
+        compose.onNode(field(words(R.string.meals_note))).performTextReplacement("Egg\n".repeat(40) + "Tea")
+        saveATooLongNameTwice()
+    }
+
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysARefusedSaveScrollsToTheTimeAndItsWords() {
+        compose.openAMealWithATimeThatHasNotComeYet(photos = listOf(newPhoto()), ::start)
+        val time = readsAs("${words(R.string.meals_time)}, 20:00")
+        repeat(2) {
+            scrollToSave()
+            compose.onNode(time).assertIsNotDisplayed()
+            compose.tap(R.string.meals_save)
+
+            compose.waitForText(words(R.string.meals_time_later))
+            assertShowsWhole(time)
+            assertShowsWhole(hasText(words(R.string.meals_time_later)))
+        }
+    }
+
+    /** The words of the note stand next to Save: nothing has to scroll. */
+    @Test
+    @Config(qualifiers = SIDEWAYS_PHONE)
+    fun onAPhoneHeldSidewaysTheWordsOfATooLongNoteShowNextToSave() {
+        start()
+        compose.tap(R.string.meals_add_meal)
+        compose.waitForText(words(R.string.meals_new_meal))
+        compose.onNode(field(words(R.string.meals_note))).performTextReplacement("n".repeat(501))
+        scrollToSave()
+        compose.tap(R.string.meals_save)
+
+        compose.waitFor(hasError("A note has at most 500 characters."))
+        val note = compose.onNode(hasError("A note has at most 500 characters.")).assertIsDisplayed().fetchSemanticsNode()
+        val bottom = note.positionInRoot.y + note.size.height
+        assertEquals("The words under the note show", bottom, note.boundsInRoot.bottom, 1f)
+    }
+
+    /** The clock is far off: the form opens on the nearest day Meals keeps, its date picker works, and Today shows the saved meal. */
+    @Test
+    fun aMealIsSavedWithAClockFarOff() {
+        start()
+        val nearest = listOf(1960 to "Thu, Jan 1, 1970", 2101 to "Fri, Dec 16, 2101", 12_000 to "Fri, Dec 31, 9999")
+        nearest.forEach { (year, day) ->
+            testApp.test.clock.nowMillis = THE_TIME.withYear(year).toInstant(ZoneOffset.UTC).toEpochMilli()
+            testApp.test.services.today.check()
+            compose.tap(R.string.meals_add_meal)
+            compose.waitForText(words(R.string.meals_new_meal))
+            compose.onNode(field(words(R.string.meals_what_you_ate))).performTextInput("Lobio $year")
+            compose.tap(rowMatcher("${words(R.string.meals_date)}, "))
+            compose.tap(DesignR.string.shk_ok)
+            compose.waitFor(readsAs("${words(R.string.meals_date)}, $day"))
+            compose.tap(R.string.meals_save)
+            compose.waitFor(rowMatcher("Lobio $year"))
+        }
+    }
+
     /** Today can move while the form is open: the date picker takes the day of the press, not the one Meals read up to a minute before. */
     @Test
     fun theDatePickerOffersTheDayItIsWhenItOpens() {
@@ -341,21 +415,7 @@ class MealsScreensTest {
     /** Android stops Meals in the background while the form is open, and brings it back later with its saved state alone. */
     @Test
     fun aFormThatComesBackAfterAStopSaysThatItsNewPhotosWereNotKept() {
-        val state = Bundle()
-        Robolectric.buildActivity(MealsActivity::class.java).setup().use { first ->
-            compose.tap(R.string.meals_add_meal)
-            compose.waitForText(words(R.string.meals_new_meal))
-            compose.onNode(field(words(R.string.meals_what_you_ate))).performTextInput("Khachapuri")
-            compose.tap(R.string.meals_choose_photos)
-            val opened = shadowOf(first.get()).nextStartedActivityForResult
-            shadowOf(first.get()).receiveResult(opened.intent, Activity.RESULT_OK, pickedAnswer(document("plate.jpg", plate(Color.RED))))
-            compose.waitFor(readsAs(words(R.string.meals_photo_of, "1", "1")))
-            assertNoText(words(R.string.meals_photos_lost))
-            compose.waitForTheWork()
-            first.saveInstanceState(state)
-        }
-
-        Robolectric.buildActivity(MealsActivity::class.java).setup(state).use {
+        compose.afterAStopWithANewPhotoInTheForm {
             compose.waitForText(words(R.string.meals_photos_lost))
             compose.onNode(field(words(R.string.meals_what_you_ate))).assert(hasText("Khachapuri"))
             compose.onAllNodes(readsAs(words(R.string.meals_photo_of, "1", "1"))).assertCountEquals(0)
@@ -608,6 +668,30 @@ class MealsScreensTest {
         compose.waitForSettings()
     }
 
+    /** Types a name that is too long, and presses Save twice from the end of the form. Each time the name and its words come into sight. */
+    private fun saveATooLongNameTwice() {
+        compose.onNode(field(words(R.string.meals_what_you_ate))).performTextReplacement("a".repeat(101))
+        repeat(2) {
+            scrollToSave()
+            compose.onNode(field(words(R.string.meals_what_you_ate))).assertIsNotDisplayed()
+            compose.tap(R.string.meals_save)
+
+            compose.waitFor(hasError("A name has at most 100 characters."))
+            assertShowsWhole(hasError("A name has at most 100 characters."))
+        }
+    }
+
+    /** Scrolls the open form to its end, where Save is. */
+    private fun scrollToSave() {
+        compose.onNode(hasText(words(R.string.meals_save)) and hasClickAction()).performScrollTo()
+    }
+
+    /** What [matcher] finds is on the screen from its top to its bottom. */
+    private fun assertShowsWhole(matcher: SemanticsMatcher) {
+        val node = compose.onNode(matcher).assertIsDisplayed().fetchSemanticsNode()
+        assertEquals("Its height on the screen", node.size.height.toFloat(), node.boundsInRoot.height, 1f)
+    }
+
     /** Opens the date picker of a new meal. It does not take the next day yet. */
     private fun openTheDatePicker() {
         compose.tap(R.string.meals_add_meal)
@@ -710,3 +794,6 @@ private const val DRAW_MILLIS = 5_000L
 
 /** A phone, close to the Pixel 9 Pro, as in the screenshots. */
 private const val PHONE = "w411dp-h914dp-normal-long-notround-port-420dpi"
+
+/** A phone held sideways: medium width and little height. */
+private const val SIDEWAYS_PHONE = "w800dp-h360dp-normal-long-notround-land-420dpi"

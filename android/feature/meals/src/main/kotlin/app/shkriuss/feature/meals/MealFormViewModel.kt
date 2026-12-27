@@ -79,6 +79,8 @@ data class MealForm(
     val noteProblem: TextProblem? = null,
     /** After a Save with a changed date and time later than the current minute: "That time has not come yet." */
     val timeLater: Boolean = false,
+    /** Counts the Saves refused for a wrong field. At each one the screen shows the first wrong field, which may be out of sight. */
+    val refusals: Int = 0,
     /** After a Save that the database refused: "Could not save the meal. Try again.", above the buttons. */
     val saveFailed: Boolean = false,
     /** True while Save writes. Another Save does nothing then, and the form takes no change. */
@@ -457,7 +459,7 @@ class MealFormViewModel(
             saveFailed = false,
         )
         if (checked.nameProblem != null || checked.noteProblem != null || checked.timeLater) {
-            form.value = checked
+            form.value = checked.copy(refusals = open.refusals + 1)
             return
         }
         val name = MealText.savedName(open.name)

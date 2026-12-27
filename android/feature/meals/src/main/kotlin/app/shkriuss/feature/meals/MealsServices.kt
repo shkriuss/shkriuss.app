@@ -29,6 +29,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 
@@ -74,8 +76,13 @@ class MealsServices(
      */
     val scope: CoroutineScope = CoroutineScope(SupervisorJob() + work)
 
-    /** True while a screen of Meals is on the screen, from its start to its stop. */
-    private val shown = MutableStateFlow(false)
+    /**
+     * How many screens of Meals are started. Another app can open a second
+     * one over the first. Android then starts the screen that comes before
+     * it stops the one that goes, also on Back, so one yes or no would end
+     * at no with a screen still there.
+     */
+    private val startedScreens = MutableStateFlow(0)
 
     /**
      * True while Meals is on the screen and the gate of the app lock is
@@ -85,7 +92,7 @@ class MealsServices(
      * with the app lock off (docs/security/crypto-design.md, "Keys in
      * memory", point 5).
      */
-    val fileKeysUsable: Flow<Boolean> = combine(shown, gateOpen) { onScreen, open -> onScreen && open }
+    val fileKeysUsable: Flow<Boolean> = combine(startedScreens, gateOpen) { started, open -> started > 0 && open }.distinctUntilChanged()
 
     /**
      * Held by each photo being made from its key to its stream, and by the
@@ -256,9 +263,13 @@ class MealsServices(
         }
     }
 
-    /** Call from the activity's `onStart` with true and its `onStop` with false. Photos are made only while it is true. */
+    /**
+     * Call from the `onStart` of each activity with true and from its
+     * `onStop` with false. Meals is on the screen while any of them is
+     * started, and photos are made only then.
+     */
     fun onScreen(isShown: Boolean) {
-        shown.value = isShown
+        startedScreens.update { if (isShown) it + 1 else it - 1 }
     }
 
     /** True if a keyset file that seals file keys, or one the words repair, is damaged: no photo opens until it is put right. */

@@ -455,6 +455,26 @@ class BackupViewModelTest {
         assertArrayEquals(other.read(other.photosOf(lunch).single()), phone.read(phone.photosOf(lunch).single()))
     }
 
+    /** The times of a record are held to what a backup can hold, so no backup is made that a restore refuses. */
+    @Test
+    fun aMealSavedWithAClockFarOffComesBackFromItsBackup() {
+        val key = giveKeys()
+        val other = anotherPhone(key)
+        val names = listOf(1960, 2101, 12_000).map { year ->
+            other.clock.setTo(THE_TIME.withYear(year))
+            "Soup of $year".also { other.meal(it, jpeg()) }
+        }
+        assertEquals(BackupStep.Written(3, 3, 0), runBlocking { other.services.backups.write(document) {} })
+        phone.clock.setTo(THE_TIME)
+
+        look(document)
+        restore()
+
+        assertEquals(BackupStep.Restored, state.step)
+        assertEquals(names, phone.meals().map { it.name }.sortedBy { names.indexOf(it) })
+        phone.meals().forEach { meal -> assertEquals(meal.name, PhotoState.READY, phone.stateOf(phone.photosOf(meal.record.id).single())) }
+    }
+
     @Test
     fun aRestoreThatTheDatabaseRefusesChangesNothingAndSaysThereIsNoRoom() {
         val key = giveKeys()
