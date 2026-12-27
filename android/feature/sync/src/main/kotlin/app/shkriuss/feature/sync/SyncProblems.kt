@@ -22,6 +22,9 @@ enum class SyncProblem {
     FAULT,
     DAY_LIMIT,
     FULL,
+
+    /** The third failed run, as [CANNOT_REACH], and Android refused the server's certificate for its dates. */
+    CERTIFICATE_DATES,
     CANNOT_REACH,
     PUT_BACK,
 }
@@ -45,7 +48,7 @@ fun problemOf(state: SyncState, now: Long): SyncProblem? {
         state.fault -> SyncProblem.FAULT
         state.dayWait == DayWait.EVERYTHING && until != null && now < until && until - now <= SyncRun.DAY_MILLIS -> SyncProblem.DAY_LIMIT
         state.full -> SyncProblem.FULL
-        state.failedRuns >= SyncState.MOST_FAILED_RUNS -> SyncProblem.CANNOT_REACH
+        state.failedRuns >= SyncState.MOST_FAILED_RUNS -> if (state.certificateDates) SyncProblem.CERTIFICATE_DATES else SyncProblem.CANNOT_REACH
         state.putBack -> SyncProblem.PUT_BACK
         else -> null
     }
@@ -65,7 +68,8 @@ fun appStateOf(state: SyncState, app: String, now: Long, metered: Boolean): Sync
         SyncProblem.FAULT -> SyncStop.FAULT
         SyncProblem.DAY_LIMIT -> SyncStop.DAY_LIMIT
         SyncProblem.FULL -> SyncStop.FULL
-        SyncProblem.CANNOT_REACH -> SyncStop.CANNOT_REACH
+        // `state` has no value for the dates: the clock's needs the offset, which nobody knows without an answer.
+        SyncProblem.CERTIFICATE_DATES, SyncProblem.CANNOT_REACH -> SyncStop.CANNOT_REACH
         SyncProblem.PUT_BACK, null -> if (state.stage == Stage.JOINED) SyncStop.NONE else SyncStop.NOT_JOINED
     }
     val value = when (stop) {
@@ -170,9 +174,13 @@ class ProblemWriter(private val store: SyncStateStore, private val keys: SyncKey
                 is Reason.ClockOff -> it.copy(clockOff = reason.serverTime - now)
                 Reason.Full -> it.copy(full = true, fullAt = now)
                 is Reason.Wait -> it.withDayWait(reason.kind, now)
-                Reason.Unreachable -> if (failedRunsBefore != null) {
+                is Reason.Unreachable -> if (failedRunsBefore != null) {
                     val failed = minOf(failedRunsBefore + 1, SyncState.MOST_FAILED_RUNS)
-                    it.copy(failedRuns = failed, retryAt = if (failed == SyncState.MOST_FAILED_RUNS) now + SyncRun.RETRY_WAIT_MILLIS else null)
+                    it.copy(
+                        failedRuns = failed,
+                        retryAt = if (failed == SyncState.MOST_FAILED_RUNS) now + SyncRun.RETRY_WAIT_MILLIS else null,
+                        certificateDates = reason.certificateDates,
+                    )
                 } else {
                     it
                 }

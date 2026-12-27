@@ -96,6 +96,8 @@ class SyncJoinTest {
         server.unreachable = false
         server.answerNext("/v1/info", HttpResult.Untrusted)
         assertEquals(AddressStep.Untrusted, join.enterAddress("sync.example.workers.dev"))
+        server.answerNext("/v1/info", HttpResult.CertificateDates)
+        assertEquals(AddressStep.CertificateDates, join.enterAddress("sync.example.workers.dev"))
         server.answerNext("/v1/info", HttpResult.Answer(200, byteArrayOf(0, 1)))
         assertEquals(AddressStep.NotASyncServer, join.enterAddress("sync.example.workers.dev"))
         server.answerNext("/v1/info", HttpResult.Answer(301, ByteArray(0)))
@@ -528,6 +530,22 @@ class SyncJoinTest {
         assertEquals(EnrolStep.Line(AddressStep.NotASyncServer), join.checkSentEnrol())
         server.unreachable = true
         assertEquals("only no answer at all is no connection", EnrolStep.Unreachable, join.checkSentEnrol())
+    }
+
+    @Test
+    fun aCertificateRefusedForItsDatesAtStep7KeepsTheJoinAndSaysSo() {
+        join.enterAddress("sync.example.workers.dev")
+        join.chooseCode(CodeKind.DEVICE_CODE)
+        val request = requestFor()
+        val signed = keys.sign(request, clock.nowMillis)
+        val line = EnrolStep.Line(AddressStep.CertificateDates)
+        server.answerNext("/v1/enrol", HttpResult.CertificateDates)
+        assertEquals(line, join.takeSignedJoin(signed, request, "ABCD2345"))
+        assertEquals("the join waits for the next try", Stage.ENROL_SENT, store.now().stage)
+        server.answerNext("/v1/heads", HttpResult.CertificateDates)
+        assertEquals("also at the check of a start", line, join.checkSentEnrol())
+        assertEquals(Stage.ENROL_SENT, store.now().stage)
+        assertEquals(EnrolStep.Joined(showedSetupCode = false), join.enrolAgain(signed, "ABCD2345"))
     }
 
     @Test

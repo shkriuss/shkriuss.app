@@ -43,6 +43,7 @@ fun ComposeTestRule.captureWholeScreen(
     folder: File = SCREENSHOTS,
     capture: (path: String) -> Unit,
 ) {
+    waitUntilDrawn()
     val image = { part: Int -> folder.resolve(imageName(name, config, part)) }
     capture(image(1).path)
     val targets = if (scroller == null) partsThatScrollDown() else listOf(onNode(scroller))
@@ -68,7 +69,7 @@ fun ComposeTestRule.captureWholeWindows(
     folder: File = SCREENSHOTS,
     capture: (path: String) -> Unit,
 ) {
-    waitForIdle()
+    waitUntilDrawn()
     val image = { part: Int -> folder.resolve(imageName(name, config, part)) }
     capture(image(1).path)
     val chosen = onNode(scroller).fetchSemanticsNode()
@@ -108,7 +109,7 @@ private fun ComposeTestRule.captureDownToTheEnd(
             if (range.value() >= range.maxValue()) break
             val step = node.size.height - with(density) { OVERLAP.toPx() }
             target.performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy -> scrollBy(0f, step) }
-            waitForIdle()
+            waitUntilDrawn()
             part++
             check(part <= MAX_PARTS) { "$what is more than $MAX_PARTS windows long" }
             capture(image(part).path)

@@ -991,6 +991,7 @@ class SyncScreensTest {
             joined.copy(dayWait = DayWait.EVERYTHING, dayWaitUntil = now + 60 * 60_000L) to null,
             joined.copy(full = true) to R.string.sync_try_again,
             joined.copy(failedRuns = 3) to R.string.sync_try_again,
+            joined.copy(failedRuns = 3, certificateDates = true) to R.string.sync_try_again,
             joined.copy(putBack = true) to R.string.sync_devices,
         )
         for ((state, button) in cases) {

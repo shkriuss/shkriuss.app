@@ -25,6 +25,7 @@ import app.shkriuss.core.sync.SyncStatus
 import app.shkriuss.core.testing.ScreenshotConfig
 import app.shkriuss.core.testing.hasError
 import app.shkriuss.core.testing.waitFor
+import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.sync.CourierAnswer
 import app.shkriuss.feature.sync.DayWait
@@ -90,7 +91,7 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
 
     @OptIn(ExperimentalRoborazziApi::class)
     private fun captureWindows(name: String) {
-        compose.waitForIdle()
+        compose.waitUntilDrawn()
         captureScreenRoboImage("src/test/screenshots/${name}_${config.name}.png")
     }
 
@@ -115,6 +116,18 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         compose.tap(R.string.sync_next)
         compose.waitFor(hasError(words(R.string.sync_clock_off_join, "7 minutes")))
         compose.captureWholeScreen("JoinAddress", config)
+    }
+
+    /** Step 2 after **Next**, with the line for a certificate that Android refuses for its dates, as with a clock that is far off. */
+    @Test
+    fun step2WithACertificateRefusedForItsDates() {
+        test.server.certificateDates = true
+        start()
+        compose.tap(R.string.sync_join_a_server)
+        compose.type("sync.example.workers.dev")
+        compose.tap(R.string.sync_next)
+        compose.waitFor(hasError(words(R.string.sync_certificate_dates_join)))
+        compose.captureWholeScreen("JoinAddressCertificateDates", config)
     }
 
     private fun toStep3() {
@@ -261,6 +274,18 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("JoinJoining", config)
     }
 
+    /** Step 7 with the line of step 2 for a certificate that Android refuses for its dates, and **Try again**. */
+    @Test
+    fun step7WithACertificateRefusedForItsDates() {
+        test.parts.answer = { request -> app.shkriuss.core.security.SignDeviceAnswer.Signed(test.sign(request)) }
+        toStep5()
+        compose.tap(R.string.sync_continue)
+        test.server.certificateDates = true
+        compose.tap(R.string.sync_continue_in, "Water")
+        compose.waitForText(R.string.sync_certificate_dates_join)
+        compose.captureWholeScreen("JoinJoiningCertificateDates", config)
+    }
+
     /** Step 7 after `enrol` was answered `04` twice: "Try again later.", with no button. */
     @Test
     fun step7WhenTheServerRefused() {
@@ -343,6 +368,18 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         compose.waitForText(R.string.sync_problem_cannot_reach_since, "14:05")
         waitForTheFiveAnswers()
         compose.captureWholeScreen("AppsCannotReach", config)
+    }
+
+    /** The same after runs that ended because Android refused the server's certificate for its dates: the line names the phone's clock. */
+    @Test
+    fun appsWhenTheCertificateIsRefusedForItsDates() {
+        test.joined()
+        test.store.update { it.copy(failedRuns = 3, retryAt = THE_TIME + 3_600_000, certificateDates = true) }
+        fiveApps()
+        start()
+        compose.waitForText(R.string.sync_problem_certificate_dates)
+        waitForTheFiveAnswers()
+        compose.captureWholeScreen("AppsCertificateDates", config)
     }
 
     /** Apps while a run fetches Water's files: "Syncing", and Water's row with how far it got and its bar. */

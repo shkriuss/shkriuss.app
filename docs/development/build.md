@@ -379,7 +379,7 @@ second build must write the same mapping file, or the release stops. See
   `core/testing`, checks the names of the four screenshot
   configurations, and the screen that each one sets up
   ([Screenshot tests](#screenshot-tests)).
-- `core/crypto` has 29 test classes with 310 tests. They are the items 1
+- `core/crypto` has 30 test classes with 316 tests. They are the items 1
   to 8 and 10 to 13 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
   the rules for hardware keys, and the example file of the backup format
@@ -434,11 +434,18 @@ second build must write the same mapping file, or the release stops. See
     made, stored or deleted, and no key counts as lost. The Keystore
     itself is tested on an emulator
     ([emulator-tests.md](emulator-tests.md#the-tests-of-the-hardware-keys)).
-  - Five of the classes are in `src/sharedTest/`, with the helpers they
+  - `RefusedCertificatesTest` checks the reasons the system gives when it
+    refuses a server's certificate, on certificates made for the test:
+    expired, not valid yet, with an authority that has expired, or of an
+    unknown authority, also when that is only a second way beside a
+    trusted one. The Sync app picks its words by them. The test is
+    here because a check of a certificate is cryptography.
+  - Six of the classes are in `src/sharedTest/`, with the helpers they
     use: `DesignVectorsTest`, `PublishedVectorsTest`, `RecoveryWordsTest`,
-    `KeysetFilesTest` and `SyncVectorsTest`. They run here on the JVM, and a second time on
-    the emulator, where Tink takes its Android path. The stand-in they
-    use comes from the test fixtures on both.
+    `KeysetFilesTest`, `SyncVectorsTest` and `RefusedCertificatesTest`.
+    They run here on the JVM, and a second time on the emulator, where
+    Tink takes its Android path and Android checks the certificates. The
+    stand-in they use comes from the test fixtures on both.
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
@@ -593,7 +600,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 32 test classes with 361 tests
+- `core/security` has 33 test classes with 368 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -638,7 +645,10 @@ second build must write the same mapping file, or the release stops. See
     screens. It is here because `core/testing` itself has no Compose. It
     makes no image. It checks the path of each one, how far each part had
     scrolled then, and that the capture fails when a committed image is
-    left over. `WaitsAndTapsTest`, `FilePickerTest` and
+    left over. `WaitUntilDrawnTest` lets Android skip frames on purpose,
+    and checks that an image after the wait shows the newest one, also
+    each image of a whole screen.
+    `WaitsAndTapsTest`, `FilePickerTest` and
     `DamagedFileCheckTest` are here for the same reason. They try the
     waits, the taps, the file picker and the check of a damaged file of
     `core/testing` ([Shared test helpers](#shared-test-helpers)), also
@@ -1001,7 +1011,8 @@ second build must write the same mapping file, or the release stops. See
   (`NotesRepositoryTest`); the adds of files, reading them back, the
   state of each row, **Save a copy**, which never deletes its document,
   so that nothing logs its name, the type of a picked file read without
-  `getType`, when the file keys may be used, the limit of 1 GB and the
+  `getType`, when the file keys may be used, also with a second screen
+  of Notes over the first, the limit of 1 GB and the
   move of the file keys to the recovery key, with software keys on the
   real code of `core/crypto` (`NoteFilesTest`); the images decoded from their
   streams, scaled down, and the intents of the file picker
@@ -1141,7 +1152,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 407 tests. They use real keys
+- `feature/sync` has 16 test classes with 419 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -1160,7 +1171,8 @@ second build must write the same mapping file, or the release stops. See
     and `info` only when its clock is within 5 minutes, a run with no
     limits, which reads `info` first, a stored time later than now, which
     counts as long ago, and waits too far ahead, which are over, three
-    failed runs and the 4-hour wait, a run once it is over, and a request
+    failed runs and the 4-hour wait, also when the certificate was
+    refused for its dates, a run once it is over, and a request
     that passes, also in a run that Android stops, which ends both, but
     not the count of a run that then fails, a
     removed phone, which deletes its device key and the name key, halving for CPU
@@ -1213,9 +1225,9 @@ second build must write the same mapping file, or the release stops. See
     run, also when Android starts a job again under the same ID.
   - `SyncServerTest`: every refusal with its own layout, broken answers,
     the headers of a signed request, a `04` sent once more, Cloudflare's
-    answers, a certificate for another name, times and versions outside
-    their limits, a page, cut or whole, which ends at its last record, or
-    at Since when it holds none,
+    answers, a certificate for another name or refused for its dates,
+    times and versions outside their limits, a page, cut or whole, which
+    ends at its last record, or at Since when it holds none,
     the head after a batch, the devices, also their times, the file
     calls, and the deadline that cuts a request that takes too long.
   - `SyncJoinTest`, `SyncDevicesTest` and `SyncServicesTest`: each join
@@ -1427,14 +1439,15 @@ second build must write the same mapping file, or the release stops. See
       Apps shows.
   - `SyncScreenshotTest`: the screens in the four standard
     configurations.
-    - Each join step, step 3 after a restart that could not reach the
-      server, step 5 after a wrong setup code and with eight codes
-      waiting, step 6 with no app that has keys, and step 7 while it
-      joins and after the server refused twice.
-    - Apps with its rows and with two problems, the day's limit and a
-      put-back server, a run that fetches files, held at its request,
-      the dialog of an app, and the question before **Compare
-      everything**.
+    - Each join step, step 2 after a certificate refused for its dates,
+      step 3 after a restart that could not reach the server, step 5
+      after a wrong setup code and with eight codes waiting, step 6 with
+      no app that has keys, and step 7 while it joins, after the server
+      refused twice and after a certificate refused for its dates.
+    - Apps with its rows and with three problems, the day's limit, a
+      put-back server and a certificate refused for its dates, a run
+      that fetches files, held at its request, the dialog of an app, and
+      the question before **Compare everything**.
     - Devices, also while its list is read, after a read that failed and
       with a list kept after a second read failed, and the dialog of each
       kind of row, also once sync stopped.
@@ -1854,13 +1867,14 @@ every app's screens, backup and sync repeat.
 
 `WaitsAndTaps.kt` waits for something to show or to go, and taps. `tap`
 taps the one thing that shows a text or has it as its label for
-TalkBack, once it shows. It leaves out what can be typed in. In the tests
-of Water and Sync only a shown text counts: each has a `tap` of its own
-on top of the shared one. `FilePicker.kt` sets up the documents of the
-system file picker, reads which screen an app opened for a result, and
-gives the answer. `FakeSyncApp` is a Sync app that a test controls. It
-counts its pokes. `OtherBackups.kt` writes a backup as another phone,
-another app, other recovery words or a newer version would.
+TalkBack, once it shows and is enabled. It leaves out what can be typed
+in. In the tests of Water and Sync only a shown text counts: each has a
+`tap` of its own on top of the shared one. `FilePicker.kt` sets up the
+documents of the system file picker, reads which screen an app opened
+for a result, and gives the answer. `FakeSyncApp` is a Sync app that a
+test controls. It counts its pokes. `OtherBackups.kt` writes a backup as
+another phone, another app, other recovery words or a newer version
+would.
 
 `FailedReads.kt` makes a database that cannot be read for a moment, for
 the `FailedReadsTest` of an app. `rename` gives a table or a column
@@ -2018,6 +2032,16 @@ The test starts the real activity, so the images show the window theme and
 the system bars' space too. Starting the activity through the Compose test
 rule waits until drawing is done. A test that draws the screen on its own
 can capture an empty image under heavy load.
+
+An image is not drawn anew. It shows the last frame that the window drew.
+Android skips a frame that comes less than about two milliseconds after
+the one before it. A phone draws it a moment later, Robolectric does not.
+On a fast machine an image can then lack what came last, and the test
+fails by chance. So a test calls `waitUntilDrawn` (`WaitUntilDrawn.kt` in
+`core/testing`) right before an image, not only `waitForIdle`. It lets
+every window draw once more, and again if Android skipped that frame too.
+After five seconds it fails and says so. `captureWholeScreen` and
+`captureWholeWindows` call it before each of their images.
 
 At font scale 2.0 the title grows by about 1.5 times, not 2 times. Android
 scales large text less than small text. That is correct.

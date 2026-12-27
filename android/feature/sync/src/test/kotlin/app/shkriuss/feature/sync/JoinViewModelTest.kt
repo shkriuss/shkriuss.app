@@ -848,6 +848,14 @@ class JoinViewModelTest {
         assertEquals(JoinLine.OfAddress(AddressStep.UpdateSync), model.screen.line)
         assertTrue(model.back())
         sync.idle()
+        // A certificate refused for its dates: the line of step 2, with "Try again" for a clock set right.
+        sync.server.answerNext("/v1/enrol", HttpResult.CertificateDates)
+        model.signedByWater()
+        assertEquals(JoinStep.JOINING, model.screen.step)
+        assertEquals(JoinLine.OfAddress(AddressStep.CertificateDates), model.screen.line)
+        assertTrue(model.screen.canTryAgain)
+        assertTrue(model.back())
+        sync.idle()
         // `06`: the join is cancelled, and step 2 says the server was closed.
         sync.server.refuseNext("/v1/enrol", 0x06)
         model.signedByWater()
