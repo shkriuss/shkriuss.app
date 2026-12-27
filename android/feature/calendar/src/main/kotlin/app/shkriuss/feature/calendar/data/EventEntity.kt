@@ -105,6 +105,21 @@ interface EventDao : RecordDao<EventEntity> {
     )
     suspend fun liveRepeatingBetween(first: Int, last: Int): List<EventEntity>
 
+    /**
+     * The events that are not deleted, have a reminder, and can still take
+     * place on [from] or later, in no order: a reminder is on the first day
+     * of its occurrence or before.
+     */
+    @Query(
+        "SELECT * FROM event WHERE deletedAt IS NULL AND remind1 IS NOT NULL AND " +
+            "((repeat = 0 AND startDay >= :from) OR (repeat != 0 AND (lastDay IS NULL OR lastDay >= :from)))",
+    )
+    suspend fun liveRemindingFrom(from: Int): List<EventEntity>
+
+    /** Those of [ids] that are not deleted and have a reminder, in no order. At most 500 at a time. */
+    @Query("SELECT * FROM event WHERE deletedAt IS NULL AND remind1 IS NOT NULL AND id IN (:ids)")
+    suspend fun liveRemindingOf(ids: List<String>): List<EventEntity>
+
     /** The events of the calendar [calendarId] that are not deleted: what **Delete** of the calendar deletes too. */
     @Query("SELECT id FROM event WHERE deletedAt IS NULL AND calendarId = :calendarId")
     suspend fun liveIdsOf(calendarId: String): List<String>

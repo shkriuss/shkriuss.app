@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import java.time.LocalDateTime
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
-import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +38,7 @@ data class TimeZoneScreen(
  */
 class TimeZoneViewModel(
     now: CalendarNow,
-    work: CoroutineContext = EmptyCoroutineContext,
+    work: CoroutineContext = Dispatchers.Default,
     locale: () -> Locale = Locale::getDefault,
     zonesOf: (Locale) -> TimeZones = TimeZones::ofThePhone,
 ) : ViewModel() {

@@ -26,6 +26,9 @@ dependencies {
     // The seven sync_ tables of calendar.db, there from the first version
     // (ADR 0044).
     implementation(project(":core:sync-client"))
+    // The alarms and the notifications of the events.
+    implementation(project(":core:notify"))
 
     testImplementation(project(":core:testing"))
+    testImplementation(testFixtures(project(":core:notify")))
 }

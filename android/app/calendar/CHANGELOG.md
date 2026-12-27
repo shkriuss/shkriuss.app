@@ -1,8 +1,8 @@
 # Calendar changelog
 
 Calendar (`app.shkriuss.calendar`) keeps your events, once or repeating,
-in calendars you name, beside the Georgian public holidays and the main
-Orthodox feasts. Its specification is
+in calendars you name, with reminders, beside the Georgian public holidays
+and the main Orthodox feasts. Its specification is
 [docs/apps/calendar/spec.md](../../../docs/apps/calendar/spec.md).
 
 ## Unreleased
@@ -30,12 +30,28 @@ Not released yet.
 - Deleting one date, an event or a calendar offers **Undo**. When the
   Undo ends, what was deleted is wiped. At every start Calendar wipes
   what a stop left.
+- The reminders of events work behind the screens that come next. Until
+  then no event can be typed in, so none shows.
+  - An event has up to three reminders, and Calendar shows each at its
+    minute, as a notification with the title, the time and the place, and
+    the button **Snooze 10 min**.
+  - A reminder that could not show in time, because the phone was off,
+    shows as soon as it can: the latest one, once.
+  - Reminders follow summer time, a new time zone and a clock that is set
+    anew. They are set again after a restart of the phone and after an
+    update.
+  - A date that you changed alone has reminders of its own, and one that
+    you deleted alone reminds no more.
+  - While the app lock is on, a notification shows nothing of the event,
+    unless **Show the text in notifications** is on.
+  - If a reminder cannot be shown, a notice says so in its place.
 - Every screen of Calendar is behind the app lock, and a test checks it
   for every screen, from now on.
-- Permissions: the two of the app lock's screens
+- Permissions: the three for reminders and the two of the app lock's
+  screens
   ([permissions.md](../../../docs/security/permissions.md#calendar-appshkriusscalendar)).
-  The three for reminders come with the reminders. No network, no
-  contacts, no place, no storage, and never Android's own calendar.
+  No network, no contacts, no place, no storage, and never Android's own
+  calendar.
 - No other app can reach any part of Calendar but its screen, the two
   parts of the handover between apps and the courier provider of sync.
   The handover gives nothing, since Calendar keeps no recovery key yet,

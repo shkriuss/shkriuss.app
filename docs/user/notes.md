@@ -347,6 +347,14 @@ cannot allow a phone to join a server: update Notes first. It works as
   to get back the files that are damaged ([Files](#files)). After that,
   remove those that still say "This file is damaged" or "This file can
   no longer be opened".
+- Set up the recovery key early if you attach files you need. Without
+  it, only the key on this phone opens them, and you can make no backup.
+  If a fault of the phone's storage takes that key away, they never open
+  again.
+- Update Notes if you have 1.1.0 or 1.0.0. In very rare cases, these
+  versions could delete a key themselves, when the phone's storage
+  failed for a moment while Notes started
+  ([If Notes cannot use its keys](#if-notes-cannot-use-its-keys)).
 - **App lock** makes Notes ask for your fingerprint, or your phone's
   PIN, pattern or password, before it shows anything
   ([The app lock](app-lock.md)). It needs the recovery key. Notes shows
@@ -401,9 +409,63 @@ this phone." **Start empty** then leaves nothing to delete in Settings.
 
 Notes knows that it had the file from a small mark in its own storage.
 If a fault takes that mark away too, Notes cannot tell this from its
-first start, and starts empty. Notes 1.0.0 makes no such mark. Notes
-1.1.0 makes it at its first start, so it does not notice a file that was
-lost before that.
+first start, and starts empty. Notes 1.0.0 makes no such mark. A newer
+version makes it at its first start, so it does not notice a file that
+was lost before that.
+
+## If Notes cannot use its keys
+
+Notes keeps its keys in a few small files on this phone. A fault of the
+phone's storage can take them away, and in very rare cases Notes 1.1.0
+and 1.0.0 could delete one themselves. The text of your notes needs none
+of these keys. You notice it when:
+
+- each file says "Notes cannot open its files now. Open Recovery key in
+  Settings.", or
+- **Make a backup** ends with "No backup was made" and "Notes cannot use
+  its keys now."
+
+First restart the phone and open Notes again. If the fault passed,
+everything works as usual.
+
+If you had no recovery key before that, the files you had attached never
+open again. Create a recovery key now. The old files then say "This file
+can no longer be opened". Remove them, and add them again from their
+originals. New files open as usual.
+
+If you had a recovery key, your 24 words bring the keys back. Only files
+whose keys Notes was still moving to it can stay closed
+([The recovery key and the app lock](#the-recovery-key-and-the-app-lock)).
+
+1. In **Settings**, tap **Recovery key**. If the screen has one of these
+   buttons, tap it and type your words: **Enter the words to keep it
+   here**, **Enter the words to repair**, **Enter the words to finish**
+   or **I have a recovery key**. If it has **Get the keys from** another
+   app, that works too, with no words to type. Do not tap **Create a
+   recovery key**: a new key does not open your old files. After the
+   words, your files open again, and you are done. If the app lock is
+   off, turn it on again.
+2. If the screen has only **Show the recovery key**, version 1.1.1 does
+   not take the words there. Tap that button, and check that the 24
+   words on your paper are the same. If the paper is lost, write them
+   down again. The next steps need them.
+3. Make a backup. Go on with step 4 only if all of this is so: Notes
+   says "Backup written", it names no file that is not in the backup,
+   and Settings has no section **Damaged file**. If not, go to step 5.
+4. Clear Notes' storage ([Your data](#your-data)), and restore that
+   backup as on a new phone
+   ([Back up and restore](#back-up-and-restore)). Then turn on sync and
+   the app lock again if you used them. You are done.
+5. Do not clear Notes' storage. Your notes and files stay on the phone.
+   One last way is left: remove the phone's screen lock in Android's
+   settings, and set it again. **Enter the words to keep it here** then
+   shows: do step 1. This has a price. The app lock of all our apps is
+   off then, and none of them keeps the recovery key any more
+   ([The app lock](app-lock.md#if-the-screen-lock-was-removed)). Android
+   removes your fingerprints, and some other apps, such as banking, may
+   ask you to set them up again.
+
+We tried steps 4 and 5 only in tests, not on a real phone.
 
 ## TalkBack
 
@@ -485,7 +547,7 @@ backup, and that no photo in Meals says "Not on this phone".
 
 ## Known problems
 
-Version 1.1.0 has these known problems and limits.
+Version 1.1.1 has these known problems and limits.
 
 Not known yet:
 
@@ -569,8 +631,12 @@ Other:
     character after the half can change when Notes saves the text. If
     more emoji follow the half directly, they all change, and so does the
     character after them.
+22. If the keys of Notes are gone from this phone, but the phone still
+    keeps your recovery key, the screen behind **Recovery key** has no
+    button to enter your 24 words. There is another way
+    ([If Notes cannot use its keys](#if-notes-cannot-use-its-keys)).
 
-Not in version 1.1.0:
+Not in version 1.1.1:
 
 - Folders, tags, colours, an order you choose, and a grid.
 - Links, tables, code, quotes, nested lists, more heading levels,

@@ -123,6 +123,8 @@ class EventFormViewModel(
     private val now: CalendarNow,
     private val work: CoroutineContext = EmptyCoroutineContext,
     private val locale: () -> Locale = Locale::getDefault,
+    /** Called after a Save that wrote and left the event with a reminder: [RemindersViewModel.ask]. */
+    private val savedWithAReminder: () -> Unit = {},
 ) : ViewModel() {
     private val form = MutableStateFlow<EventForm?>(null)
 
@@ -285,6 +287,7 @@ class EventFormViewModel(
                     is FormTarget.Event -> repository.changeEvent(target.id, editOf(open, timing), agreed)
                     is FormTarget.Date -> repository.changeDate(target.eventId, target.originalDay, editOf(open, timing))
                 }
+                if ((saved is Saved.Added || saved == Saved.Stored) && open.fields.reminders.isNotEmpty()) savedWithAReminder()
                 after(saved, open)
             } catch (_: SQLException) {
                 // Nothing changed. The form stays with what was typed, and says so.

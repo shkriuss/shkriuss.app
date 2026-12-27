@@ -14,15 +14,11 @@ import org.w3c.dom.Element
 /**
  * What the merged manifest of each variant, debug, preview and release,
  * holds (docs/security/permissions.md, "Calendar"): the two permissions of
- * core/security and no other yet, and none that Calendar defines; no
- * receiver; its one screen and the eight of core/security; and nothing that
- * another app can reach but its screen, the two parts of the handover
- * between apps (ADR 0041) and the courier provider of core/sync-client,
- * which each check their caller.
- *
- * The APK rules check already allows Calendar the three permissions of
- * core/notify, which come with the reminders. Until then this test keeps
- * them out.
+ * core/security, the three of core/notify and no other, and none that
+ * Calendar defines; the three receivers of core/notify; its one screen and
+ * the eight of core/security; and nothing that another app can reach but
+ * its screen, the two parts of the handover between apps (ADR 0041) and the
+ * courier provider of core/sync-client, which each check their caller.
  */
 @RunWith(Parameterized::class)
 class CalendarManifestTest(private val variant: String) {
@@ -52,13 +48,18 @@ class CalendarManifestTest(private val variant: String) {
     }
 
     @Test
-    fun onlyTheTwoPermissionsOfCoreSecurityAreAskedForAndNoneIsDefined() {
-        assertEquals(listOf("android.permission.HIDE_OVERLAY_WINDOWS", "android.permission.USE_BIOMETRIC"), names("uses-permission").sorted())
+    fun onlyTheFivePermissionsOfTheSuiteAreAskedForAndNoneIsDefined() {
+        val five = listOf("HIDE_OVERLAY_WINDOWS", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "USE_BIOMETRIC", "USE_EXACT_ALARM")
+        assertEquals(five.map { "android.permission.$it" }, names("uses-permission").sorted())
         listOf("uses-permission-sdk-23", "permission", "permission-group", "permission-tree").forEach { assertEquals(it, emptyList<String>(), names(it)) }
     }
 
     @Test
-    fun thereIsNoReceiver() = assertEquals(emptyList<String>(), names("receiver"))
+    fun theReceiversAreTheThreeOfTheRemindersAndNoOtherAppReachesThem() {
+        val three = listOf("AlarmReceiver", "ButtonReceiver", "SystemEventReceiver").map { "app.shkriuss.core.notify.$it" }
+        assertEquals(three, names("receiver").sorted())
+        assertEquals(listOf("false", "false", "false"), manifest.parts("receiver").map { it.android("exported") })
+    }
 
     @Test
     fun theScreensAreItsOwnAndTheEightOfCoreSecurity() {

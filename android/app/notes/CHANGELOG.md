@@ -7,23 +7,29 @@ again with search. Its specification is
 
 ## Unreleased
 
-- If another app opens a second screen of Notes over the first, both
-  now work as usual. Before, on the second screen or once you were back
-  on the first, files that you added could wait, and a note that you
-  opened could show none of its attached files, until you left Notes
-  and came back.
-- If the phone has no room left while you set up the recovery key, or
-  turn the app lock on or off, Notes now says that it did not work, and
-  you can try again. Before, Notes closed.
-- If Android cannot delete what a stopped change of a key file left
-  behind, Notes now opens all the same, and tries again at each start.
-  Before, Notes closed at each start.
+## 1.1.1 (2026-12-28)
+
+Released as `notes-v1.1.1`.
+
+Update Notes soon. In very rare cases, an older version could lose the
+keys of your attached files. Without a recovery key, the files then
+never open again. The phone's storage had to fail for a moment, just
+while Notes started. We know of no such case. The text of your notes
+needs none of these keys. If you have no recovery key yet, set one up
+after the update, and make a backup: your 24 words then open your files
+again, also if the keys on this phone are ever lost.
+
 - If Android could not read the key files for a moment while Notes
   started, Notes could delete one of them, or the keys of the phone that
-  open them. After that, the app lock could be off, or Notes asked for
-  your 24 recovery words again. Without a recovery key, the files you
-  had attached could never be opened again. Now Notes leaves them as
-  they are.
+  open them. Without a recovery key, the files you had attached could
+  then never be opened again. The same goes for files whose keys were
+  still moving to a recovery key you had just set up. With a recovery
+  key, your 24 words bring the keys back. Until then, your files could
+  stay closed, Notes could make no backup or no longer keep your
+  recovery key, and the app lock could be off without a word. Now Notes
+  leaves the keys as they are. If your files or your backups stopped
+  working like this, the guide says what to do
+  ([If Notes cannot use its keys](../../../docs/user/notes.md#if-notes-cannot-use-its-keys)).
 - If you tapped **Start empty** before you had a recovery key, Notes keeps
   the only keys to the attached files that it put aside. If the phone could
   not read a folder for a moment, Notes could delete those keys. Now it
@@ -32,6 +38,19 @@ again with search. Its specification is
   for a moment, Notes could open your notes all the same, and put them
   aside at a later start, with what you added since. Now Notes asks again
   first.
+- If the phone has no room left while you set up the recovery key, or
+  turn the app lock on or off, Notes now says that it did not work, and
+  you can try again. If it cannot tell whether your recovery key is
+  stored, it says that, and to keep the paper with your words. Before,
+  Notes closed.
+- If Android cannot delete what a stopped change of a key file left
+  behind, Notes now opens all the same, and tries again at each start.
+  Before, Notes closed at each start.
+- If another app opens a second screen of Notes over the first, both
+  now work as usual. Before, on the second screen or once you were back
+  on the first, files that you added could wait, and a note that you
+  opened could show none of its attached files, until you left Notes
+  and came back.
 
 ## 1.1.0 (2026-12-26)
 

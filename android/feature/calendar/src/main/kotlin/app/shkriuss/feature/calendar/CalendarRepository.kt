@@ -39,8 +39,9 @@ import kotlinx.coroutines.withContext
  * (spec, "A write fails").
  *
  * After each write of Calendar's own that wrote, outside its transaction,
- * it calls [changed], so that the Sync app can be poked (spec, "Settings,
- * pokes and the courier provider", point 2).
+ * the reminders follow it ([ReminderFollower]). Then it calls [changed], so
+ * that the Sync app can be poked (spec, "Settings, pokes and the courier
+ * provider", point 2).
  */
 class CalendarRepository(
     private val database: CalendarDatabase,
@@ -50,6 +51,8 @@ class CalendarRepository(
     background: CoroutineScope? = null,
     checkpoint: suspend () -> Boolean = { database.checkpoint() },
     wait: suspend (Long) -> Unit = { delay(it) },
+    /** Follows each write of events and of single dates, before [changed] and before a checkpoint. */
+    private val reminders: ReminderFollower = ReminderFollower.None,
     /** Called after each write of Calendar's own that wrote, outside its transaction. */
     private val changed: () -> Unit = {},
 ) {
@@ -221,7 +224,7 @@ class CalendarRepository(
      * in My calendar. Their content stays until the Undo ends. Null if the
      * calendar was deleted or not stored.
      */
-    suspend fun deleteCalendar(id: String, counted: Set<String>): Undo? = writing {
+    suspend fun deleteCalendar(id: String, counted: Set<String>): Undo? = writingItems({ it != null }) {
         calendarWriter.markDeleted(id)?.let { calendar ->
             Undo(
                 Undo.Action.CALENDAR_DELETED,
@@ -237,7 +240,7 @@ class CalendarRepository(
      * calendar is written as the form chose it, also one that was deleted
      * in that moment: the event then shows in My calendar.
      */
-    suspend fun addEvent(event: NewEvent): Saved = writing {
+    suspend fun addEvent(event: NewEvent): Saved = writingItems<Saved>({ it is Saved.Added }) {
         if (events.liveCount() >= CalendarLimits.MOST_EVENTS) {
             Saved.TooMany
         } else if (event.timing.repeat != null && Repeats.daysToShow(event.timing).none()) {
@@ -264,15 +267,15 @@ class CalendarRepository(
      * show is not written ([Saved.NoDateLeft], rule 14).
      */
     suspend fun changeEvent(id: String, edit: EventEdit, agreed: List<LeftOutDate>? = null): Saved {
-        val saved = writing<Saved> {
-            val before = liveEvent(id) ?: return@writing Saved.Gone
-            if (edit.changedElsewhere(before.timing.span)) return@writing Saved.ChangedElsewhere(before.timing, before.toItem().reminders)
+        val saved = writingItems<Saved>({ it == Saved.Stored }) {
+            val before = liveEvent(id) ?: return@writingItems Saved.Gone
+            if (edit.changedElsewhere(before.timing.span)) return@writingItems Saved.ChangedElsewhere(before.timing, before.toItem().reminders)
             val after = stored(before.edited(edit))
-            if (after == before) return@writing Saved.NoChange
+            if (after == before) return@writingItems Saved.NoChange
             val newTiming = after.timing != before.timing
-            if (newTiming && !hasADateToShow(after)) return@writing Saved.NoDateLeft
+            if (newTiming && !hasADateToShow(after)) return@writingItems Saved.NoDateLeft
             val leftOut = if (newTiming) leftOutBy(after) else emptyList()
-            if (leftOut.isNotEmpty() && agreed == null) return@writing Saved.AsksFirst(leftOut)
+            if (leftOut.isNotEmpty() && agreed == null) return@writingItems Saved.AsksFirst(leftOut)
             eventWriter.update(id) { after }
             deleteForGood(leftOut, agreed.orEmpty())
             Saved.Stored
@@ -293,13 +296,13 @@ class CalendarRepository(
      * that day twice. Otherwise it makes a record with what the event has
      * now and [edit], unless [CalendarLimits.MOST_SINGLE_DATES] are kept.
      */
-    suspend fun changeDate(eventId: String, day: LocalDate, edit: EventEdit): Saved = writing<Saved> {
+    suspend fun changeDate(eventId: String, day: LocalDate, edit: EventEdit): Saved = writingItems<Saved>({ it == Saved.Stored }) {
         val counting = countingRecord(eventId, day)
-        if (counting != null && counting.cancelled == 0) return@writing changeRecord(counting, edit)
+        if (counting != null && counting.cancelled == 0) return@writingItems changeRecord(counting, edit)
         val event = liveEvent(eventId)
-        if (counting != null || event == null) return@writing Saved.Gone
-        if (edit.changedElsewhere(event.timing.span)) return@writing Saved.ChangedElsewhere(Timing(event.spanOn(day), null), event.toItem().reminders)
-        if (event.repeat == CalendarRules.ONCE && event.timing.span.startDay == day) return@writing changeRecord(event, edit)
+        if (counting != null || event == null) return@writingItems Saved.Gone
+        if (edit.changedElsewhere(event.timing.span)) return@writingItems Saved.ChangedElsewhere(Timing(event.spanOn(day), null), event.toItem().reminders)
+        if (event.repeat == CalendarRules.ONCE && event.timing.span.startDay == day) return@writingItems changeRecord(event, edit)
         // With the fields of any record: only the content is compared.
         val asItIs = cancelledRecord(event.record, 0, eventId, day).asOccurrenceOf(event)
         when {
@@ -336,7 +339,7 @@ class CalendarRepository(
      * away (spec, "One occurrence alone", point 5). Their content stays
      * until the Undo ends. Null if it was deleted or not stored.
      */
-    suspend fun deleteEvent(id: String): Undo? = writing {
+    suspend fun deleteEvent(id: String): Undo? = writingItems({ it != null }) {
         deleteWithChangedDates(id).takeIf { it.isNotEmpty() }?.let { Undo(Undo.Action.EVENT_DELETED, it) }
     }.also { if (it != null) changed() }
 
@@ -352,7 +355,7 @@ class CalendarRepository(
      *   the same write, or a cancelled record is made, "Date deleted". What
      *   the record held is only in the [Undo] then, in memory.
      */
-    suspend fun deleteDate(eventId: String, day: LocalDate): DateDelete = writing {
+    suspend fun deleteDate(eventId: String, day: LocalDate): DateDelete = writingItems<DateDelete>({ it is DateDelete.Deleted }) {
         val counting = countingRecord(eventId, day)
         val changedOne = counting?.takeIf { it.cancelled == 0 }
         val event = liveEvent(eventId)
@@ -404,8 +407,11 @@ class CalendarRepository(
      * comes back, a cancelled occurrence gets back what it held, and a
      * cancelled record that the delete made is deleted and wiped. Undo may
      * bring a count past its limit. True if it wrote anything.
+     *
+     * What comes back reminds from now on. That is written first (spec,
+     * "Stopped between two writes").
      */
-    suspend fun undo(undo: Undo): Boolean = writing {
+    suspend fun undo(undo: Undo): Boolean = writingItems({ it }, comingBack = { comingBackWith(undo) }) {
         undo.steps.count { step ->
             when (step) {
                 is UndoStep.Deleted -> step.comesBack && isAsTheActionLeftIt(step) && restore(step)
@@ -491,8 +497,27 @@ class CalendarRepository(
 
     private suspend fun checkpoint(): Boolean = withContext(NonCancellable) { writeAhead.checkpointOrRetry() }
 
+    /** The items that [undo] brings back, as they are then. For an event of which only one date comes back, not the event. */
+    private suspend fun comingBackWith(undo: Undo): List<Item> = database.withReadTransaction {
+        undo.steps.filter { isAsTheActionLeftIt(it) }.mapNotNull { step ->
+            when (step) {
+                is UndoStep.Deleted -> when {
+                    !step.comesBack || step.table == UndoTable.CALENDAR -> null
+                    step.table == UndoTable.EVENT -> events.find(step.id)?.toItem()
+                    else -> occurrences.find(step.id)?.toItem(eventCalendarId = null)
+                }
+                is UndoStep.Cancelled -> step.before.toItem(eventCalendarId = null)
+                is UndoStep.Made -> null
+            }
+        }
+    }
+
     /** Runs [write] in one write transaction, to its end also when the caller is cancelled. */
     private suspend fun <T> writing(write: suspend () -> T): T = withContext(NonCancellable) { database.withWriteTransaction<T> { write() } }
+
+    /** As [writing], for a write of events or of single dates: the reminders follow it once it is done ([ReminderFollower.following]). */
+    private suspend fun <T> writingItems(wrote: (T) -> Boolean, comingBack: suspend () -> List<Item> = { emptyList() }, write: suspend () -> T): T =
+        withContext(NonCancellable) { reminders.following(wrote, comingBack) { writing(write) } }
 
     private suspend fun listNow(): CalendarList =
         CalendarList(calendars.live().map { it.toCalendar() }, CalendarRules.settingsInUse(settings.live()).groups())

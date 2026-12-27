@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    A reminder of an event, in Android's notifications: a sheet of a
+    calendar with two rings, a line under its head and a day. Drawn for the
+    suite on the 24 dp grid; not taken from an icon set. Android replaces
+    the colour by its own.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M6,5H18A2,2 0,0 1,20 7V18A2,2 0,0 1,18 20H6A2,2 0,0 1,4 18V7A2,2 0,0 1,6 5ZM4,10H20M8,3V7M16,3V7"
+        android:strokeWidth="2"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M13,13H17V17H13Z" />
+</vector>
