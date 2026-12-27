@@ -42,6 +42,7 @@ import app.shkriuss.core.testing.waitFor
 import app.shkriuss.core.testing.waitForGone
 import app.shkriuss.core.testing.waitForOpened
 import app.shkriuss.core.testing.waitForText
+import app.shkriuss.core.testing.waitUntilDrawn
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.reminders.BackupViewModel
 import app.shkriuss.feature.reminders.R
@@ -667,7 +668,7 @@ class RemindersScreenshotTest(private val config: ScreenshotConfig) {
     /** Every window once, as they are: a sheet, a dialog or a snackbar over the screen. Roborazzi marks this as experimental. */
     @OptIn(ExperimentalRoborazziApi::class)
     private fun captureWindows(name: String) {
-        compose.waitForIdle()
+        compose.waitUntilDrawn()
         captureScreenRoboImage("src/test/screenshots/${name}_${config.name}.png")
     }
 
