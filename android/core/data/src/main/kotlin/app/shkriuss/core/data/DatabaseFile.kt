@@ -139,7 +139,7 @@ class DatabaseFile(
      * once: then the app may start again, and opens as usual.
      */
     suspend fun tryAgain(): Boolean = withContext(work) {
-        (isFine() && callOffStartEmpty()).also { fine -> if (fine) mark.delete() }
+        isFine() && callOffStartEmpty() && deleteIfThere(mark)
     }
 
     /**

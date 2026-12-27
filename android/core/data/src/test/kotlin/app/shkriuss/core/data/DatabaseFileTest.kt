@@ -1000,6 +1000,19 @@ class DatabaseFileTest {
         assertTrue(runBlocking { file.tryAgain() })
     }
 
+    /** The app would start again, only to ask the same. */
+    @Test
+    fun tryAgainWaitsUntilTheMarkIsGone() {
+        // The mark cannot be deleted: a folder that is not empty stands in its place.
+        val inIt = File(aside, "damaged/in it").apply { mkdirs() }
+        val file = file()
+        assertFalse(runBlocking { file.tryAgain() })
+
+        assertTrue(inIt.delete())
+        assertTrue(runBlocking { file.tryAgain() })
+        assertFalse(file().isDamaged.value)
+    }
+
     /** What the user asked to put aside may be in it. */
     @Test
     fun tryAgainRemovesNoFolderWhoseNamesCannotBeRead() = UnreadableFolder().use { unreadable ->
