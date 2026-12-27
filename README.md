@@ -16,7 +16,7 @@ Every app has an ID of the form `app.shkriuss.<name>`.
   through a server in your own Cloudflare account. It is the only app
   with network access. Water, Reminders, Tasks and Notes, above, and
   Budget, below, can sync.
-- Budget 1.1.0 keeps what you spend and what you receive, each in a
+- Budget 1.1.1 keeps what you spend and what you receive, each in a
   category and in its own currency, and shows each month against the
   limits you plan.
 - Catalog 0.3.0 is a gallery of the design components and shared screens

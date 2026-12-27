@@ -316,9 +316,9 @@ title.
 ## Sync and your server
 
 Water, Reminders, Tasks, Notes, Budget and Meals sync through the Sync
-app, each only while you turn sync on in its Settings. Water 1.1.0,
-Reminders 1.1.0, Tasks 1.1.0, Notes 1.1.0 and Budget 1.1.0 can sync.
-Meals is not released yet.
+app, each only while you turn sync on in its Settings. Water, Reminders,
+Tasks and Notes can sync from version 1.1.0 on, and Budget in every
+version. Meals is not released yet.
 
 1. Only the Sync app uses the network. The data apps hand it their data
    already locked, and it cannot open it. A data app hands it only to
