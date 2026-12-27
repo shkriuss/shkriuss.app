@@ -12,23 +12,24 @@ again with search. Its specification is
 Released as `notes-v1.1.1`.
 
 Update Notes soon. In very rare cases, an older version could lose the
-keys of your attached files, and without them the files never open
-again. The phone's storage had to fail for a moment, just while Notes
-started. We know of no such case. The text of your notes needs none of
-these keys. If you have no recovery key yet, set one up after the
-update, and make a backup: your 24 words then open your files again,
-also if the keys on this phone are ever lost.
+keys of your attached files. Without a recovery key, the files then
+never open again. The phone's storage had to fail for a moment, just
+while Notes started. We know of no such case. The text of your notes
+needs none of these keys. If you have no recovery key yet, set one up
+after the update, and make a backup: your 24 words then open your files
+again, also if the keys on this phone are ever lost.
 
 - If Android could not read the key files for a moment while Notes
   started, Notes could delete one of them, or the keys of the phone that
   open them. Without a recovery key, the files you had attached could
   then never be opened again. The same goes for files whose keys were
   still moving to a recovery key you had just set up. With a recovery
-  key, your 24 words open the files again, but the app lock could be
-  off without a word. Now Notes leaves the keys as they are. If your
-  files say "Notes cannot open its files now", the guide says how to
-  open them again ([Known problems](../../../docs/user/notes.md#known-problems),
-  point 22).
+  key, your 24 words bring the keys back. Until then, your files could
+  stay closed, Notes could make no backup or no longer keep your
+  recovery key, and the app lock could be off without a word. Now Notes
+  leaves the keys as they are. If your files or your backups stopped
+  working like this, the guide says what to do
+  ([If Notes cannot use its keys](../../../docs/user/notes.md#if-notes-cannot-use-its-keys)).
 - If you tapped **Start empty** before you had a recovery key, Notes keeps
   the only keys to the attached files that it put aside. If the phone could
   not read a folder for a moment, Notes could delete those keys. Now it
