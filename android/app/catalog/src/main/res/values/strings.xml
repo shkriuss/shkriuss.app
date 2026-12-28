@@ -604,6 +604,7 @@
     <string name="sample_security_unfinished_keeper">Security screen, setup stopped, another app keeps the key</string>
     <string name="sample_security_repair_keeper">Security screen, damaged key file, another app keeps a key</string>
     <string name="sample_security_missing_kept">Security screen, a key file is missing, the key is kept</string>
+    <string name="sample_security_missing_start_over">Security screen, a key file is missing, the key is not kept</string>
     <string name="sample_security_unfinished_kept">Security screen, key files went missing, the key is kept</string>
     <string name="sample_security_unfinished_app_lock">Security screen, key files went missing, app lock on</string>
     <string name="sample_security_app_lock_reset_keeper">Security screen, app lock reset, another app keeps the key</string>

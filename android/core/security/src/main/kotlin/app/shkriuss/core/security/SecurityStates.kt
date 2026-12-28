@@ -165,7 +165,8 @@ data object EnterOlderKey : EnterScreen
 data class EnterDifferentKey(val keyId: String?) : EnterScreen
 
 /**
- * The words do not finish an unfinished setup. They can start it over.
+ * The words do not finish an unfinished setup, or bring back what a
+ * finished one lost. The user can start over with them.
  * [losesFiles] is true if files of the app that do not open now can then
  * never be opened again.
  */
@@ -196,7 +197,7 @@ enum class RecoveryKeyState {
 
     /**
      * A setup stopped half way, or key files went missing, `record` among
-     * them ("Starting over after a setup that stopped" in crypto-design.md).
+     * them ("Unfinished, or a new app" in crypto-design.md).
      */
     UNFINISHED,
 
@@ -219,7 +220,11 @@ data class SecurityState(
     val keys: List<KeyRow> = emptyList(),
     /** True if [keys] may lack a key that the app cannot read now. An empty list then does not mean that there is none. */
     val keysUnsure: Boolean = false,
-    /** True if an unfinished setup can be started over: nothing on this phone brings its keys back. */
+    /**
+     * True if the user can start over with a new recovery key: a setup is
+     * unfinished, or key files or hardware keys of a finished one are gone,
+     * and nothing on this phone brings them back.
+     */
     val canStartOver: Boolean = false,
     /** True if files of the app that do not open now can never be opened again after that. */
     val startingOverLosesFiles: Boolean = false,

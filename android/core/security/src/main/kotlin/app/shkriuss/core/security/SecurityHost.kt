@@ -52,7 +52,7 @@ object SecurityScreens {
     internal fun getKeysIntent(context: Context, keeper: String): Intent =
         Intent(context, GetKeysActivity::class.java).putExtra(EXTRA_KEEPER, keeper)
 
-    /** Start a setup that stopped over: with a new key ([create]) or with other words. */
+    /** Start over in an app that lacks keys: with a new key ([create]) or with other words. */
     internal fun startOverIntent(context: Context, create: Boolean): Intent =
         (if (create) createIntent(context) else enterIntent(context)).putExtra(EXTRA_START_OVER, true)
 }

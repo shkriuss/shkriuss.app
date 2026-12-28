@@ -5,6 +5,10 @@ development.
 
 ## Unreleased
 
+- **Recovery key screens** show the security screen of an app that lost a
+  key file and does not keep the recovery key, with the button for a user
+  who does not have the words, and the same button after a reset of the
+  app lock.
 - **Recovery key screens** show the security screen of an app that
   cannot tell whether its phone keeps the recovery key, whether its app
   lock is on, and which keys it has, the screen that shows the words

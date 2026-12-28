@@ -13,6 +13,13 @@ again with search. Its specification is
   there if the phone kept the recovery key, and Notes could offer to
   create a new recovery key as in a new app. A new key closed the files
   you had attached for good.
+- If key files of Notes went missing, or the phone's screen lock was
+  removed while the app lock was on, and you no longer have your 24
+  words, Notes can now go on with a new recovery key. The security
+  screen then has the button **I do not have those words**, and warns
+  first. What you typed stays. Files that do not open now then stay
+  closed for good. Before, a new recovery key needed clearing Notes'
+  storage.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Notes now says that it could not open your notes.
   Before, Notes could close without a message, also at its very first

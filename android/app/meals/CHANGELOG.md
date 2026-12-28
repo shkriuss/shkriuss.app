@@ -13,6 +13,13 @@ Its specification is
   there if the phone kept the recovery key, and Meals could offer to
   create a new recovery key as in a new app. A new key closed your
   photos for good.
+- If key files of Meals went missing, or the phone's screen lock was
+  removed while the app lock was on, and you no longer have your 24
+  words, Meals can now go on with a new recovery key. The security
+  screen then has the button **I do not have those words**, and warns
+  first. What you typed stays. Photos that do not open now then stay
+  closed for good. Before, a new recovery key needed clearing Meals'
+  storage.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Meals now says that it could not open your meals.
   Before, Meals could close without a message.

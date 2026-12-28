@@ -21,8 +21,8 @@ import kotlinx.coroutines.withContext
 /**
  * Creating a recovery key: the words, four of them to confirm, then the
  * keys are stored and the key is kept ("Creating it" in crypto-design.md).
- * With [startOver], the keys of an unfinished setup are replaced by those
- * of the new key ([app.shkriuss.core.crypto.KeySetup.startOver]).
+ * With [startOver], an app that lacks keys goes on with those of the new
+ * key ([app.shkriuss.core.crypto.KeySetup.startOver]).
  */
 class CreateViewModel internal constructor(
     crypto: ShkCrypto,
@@ -42,7 +42,7 @@ class CreateViewModel internal constructor(
             show(
                 // The new key could not be stored, and the user would read that only after writing down 24 words.
                 when {
-                    status.hasDerivedKeys -> FlowFailed(SecurityProblem.ALREADY_SET_UP)
+                    status.hasDerivedKeys && !(startOver && status.canStartOver) -> FlowFailed(SecurityProblem.ALREADY_SET_UP)
                     status.setupIsUnfinished && !(startOver && status.canStartOver) -> FlowFailed(SecurityProblem.SETUP_UNFINISHED)
                     status.filesCanBeGivenUp -> FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED)
                     else -> CreateIntro
@@ -119,7 +119,8 @@ class CreateViewModel internal constructor(
  * Entering the 24 words of a recovery key ("Entering it" in
  * crypto-design.md): one word at a time, then the check, then the keys
  * are stored, a damaged or missing keyset is stored again, and the key is
- * kept. With [startOver], the words start an unfinished setup over.
+ * kept. With [startOver], an app that lacks keys goes on with those of
+ * other words.
  */
 class EnterViewModel internal constructor(
     crypto: ShkCrypto,
@@ -138,8 +139,8 @@ class EnterViewModel internal constructor(
             val status = crypto.statusForSetup()
             when {
                 status.filesStopEveryKey || (startOver && status.filesCanBeGivenUp) -> show(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED))
-                startOver && status.hasDerivedKeys -> show(FlowFailed(SecurityProblem.ALREADY_SET_UP))
-                startOver && !status.canStartOver -> show(FlowFailed(SecurityProblem.SETUP_UNFINISHED))
+                startOver && !status.canStartOver ->
+                    show(FlowFailed(if (status.hasDerivedKeys) SecurityProblem.ALREADY_SET_UP else SecurityProblem.SETUP_UNFINISHED))
             }
         }
     }
@@ -200,11 +201,10 @@ class EnterViewModel internal constructor(
                 KeySetupResult.DIFFERENT_RECOVERY_KEY -> {
                     val status = crypto.status()
                     when {
-                        !status.setupIsUnfinished -> show(EnterDifferentKey(status.keyId?.toString()))
-                        // The phone may still keep the right words, or the app lock is on.
-                        !status.canStartOver -> show(EnterDifferentKey(null))
-                        // The words of that setup still repair a damaged file: nobody is told to give up what they bring back.
-                        status.needsRepair && status.filesCanBeGivenUp -> show(EnterDifferentKey(null))
+                        // The app lacks nothing, or the phone may still keep the right words, or the app lock is on.
+                        !status.canStartOver -> show(EnterDifferentKey(status.keyId?.toString()))
+                        // The right words still repair or bring back a file: nobody is told to give up what they bring back.
+                        status.filesCanBeGivenUp && (status.needsRepair || status.hasDerivedKeys) -> show(EnterDifferentKey(status.keyId?.toString()))
                         // Starting over would stop on the damaged file, and its offer says that the files stay.
                         status.filesCanBeGivenUp -> show(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED))
                         else -> {
@@ -232,7 +232,7 @@ class EnterViewModel internal constructor(
         }
     }
 
-    /** The words do not finish the unfinished setup: start it over with them. */
+    /** The words do not bring back what the app lacks: start over with them. */
     fun onStartOverWithThese() {
         val key = entered ?: return
         entered = null

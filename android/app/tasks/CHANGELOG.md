@@ -26,6 +26,12 @@ specification is
   24 words, and they bring everything back. Before, the button was not
   there if the phone kept the recovery key, and Tasks could offer to
   create a new recovery key as in a new app.
+- If key files of Tasks went missing, or the phone's screen lock was
+  removed while the app lock was on, and you no longer have your 24
+  words, Tasks can now go on with a new recovery key. The security
+  screen then has the button **I do not have those words**, and warns
+  first. What you typed stays. Before, a new recovery key needed
+  clearing Tasks' storage.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Tasks now says that it could not open your tasks.
   Before, Tasks could close without a message.

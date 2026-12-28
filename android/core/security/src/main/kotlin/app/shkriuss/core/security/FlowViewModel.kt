@@ -236,7 +236,7 @@ abstract class FlowViewModel<S : Any> internal constructor(
     /** What the screen says for a result of starting over. Null: the keys are stored. */
     protected fun problemOf(result: StartOverResult): SecurityProblem? = when (result) {
         StartOverResult.STORED -> null
-        StartOverResult.NOT_UNFINISHED -> SecurityProblem.ALREADY_SET_UP
+        StartOverResult.NOT_OFFERED -> SecurityProblem.ALREADY_SET_UP
         StartOverResult.KEY_ID_IN_USE -> SecurityProblem.KEY_ID_IN_USE
         StartOverResult.FILE_KEYS_DAMAGED -> SecurityProblem.FILE_KEYS_DAMAGED
     }

@@ -75,13 +75,13 @@ class StartOverTest {
     @Test
     fun startOverIsRefusedWhenTheSetupIsNotUnfinished() {
         val nothing = TestApp(temporary.newFolder())
-        assertEquals(StartOverResult.NOT_UNFINISHED, nothing.open().setup.startOver(fresh))
+        assertEquals(StartOverResult.NOT_OFFERED, nothing.open().setup.startOver(fresh))
         assertEquals(emptyMap<String, String>(), nothing.snapshot())
 
         val randomOnly = TestApp(temporary.newFolder())
         addFile(randomOnly.open(), Files(), fileId(1))
         val before = randomOnly.snapshot()
-        assertEquals(StartOverResult.NOT_UNFINISHED, randomOnly.open().setup.startOver(fresh))
+        assertEquals(StartOverResult.NOT_OFFERED, randomOnly.open().setup.startOver(fresh))
         assertEquals(before, randomOnly.snapshot())
 
         val finished = TestApp(temporary.newFolder())
@@ -89,7 +89,7 @@ class StartOverTest {
         finished.open().setup.beginKeepRecoveryKey(lost)!!.finish()
         val kept = finished.snapshot()
         assertFalse(finished.open().status().setupIsUnfinished)
-        assertEquals(StartOverResult.NOT_UNFINISHED, finished.open().setup.startOver(fresh))
+        assertEquals(StartOverResult.NOT_OFFERED, finished.open().setup.startOver(fresh))
         assertEquals(kept, finished.snapshot())
     }
 
@@ -107,7 +107,7 @@ class StartOverTest {
         val crypto = app.open()
         assertEquals("no screen offers a new recovery key", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.status() })
         assertFalse("Start over is not offered", crypto.setup.canStartOver())
-        assertEquals(StartOverResult.NOT_UNFINISHED, crypto.setup.startOver(fresh))
+        assertEquals(StartOverResult.NOT_OFFERED, crypto.setup.startOver(fresh))
         assertEquals("nothing is written", emptyList<String>(), app.store.changes)
         assertEquals(before, app.snapshot())
 
@@ -227,7 +227,7 @@ class StartOverTest {
         val crypto = app.open()
         assertTrue(crypto.status().setupIsUnfinished)
         assertFalse("Start over is not offered", crypto.status().canStartOver)
-        assertEquals(StartOverResult.NOT_UNFINISHED, crypto.setup.startOver(fresh))
+        assertEquals(StartOverResult.NOT_OFFERED, crypto.setup.startOver(fresh))
         assertEquals("nothing is written", emptyList<String>(), app.store.changes)
         assertEquals(before, app.snapshot())
     }
