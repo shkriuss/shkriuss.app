@@ -41,7 +41,7 @@ import kotlinx.coroutines.runBlocking
 internal val NOW: Long = millisOf(THE_TIME)
 
 /** The app's context, with a no-backup files folder of its own in [folder]: one phone's streams, keys and staging. */
-private class PhoneContext(base: Context, private val folder: File) : ContextWrapper(base) {
+internal class PhoneContext(base: Context, private val folder: File) : ContextWrapper(base) {
     override fun getNoBackupFilesDir(): File = folder.apply { mkdirs() }
 }
 

@@ -34,7 +34,7 @@ class StreamReaderTest {
     private val folder by lazy { temporary.newFolder() }
     private val keysFolder by lazy { File(folder, "shk-keys") }
     private val keys by lazy { SoftwareKeysApp(keysFolder, AppName.of("test")) }
-    private val records by lazy { TestRecords(StreamStore(File(folder, "files"))) }
+    private val records by lazy { TestRecords() }
     private val usable = MutableStateFlow(true)
     private val reader by lazy { StreamReader(records, keys.crypto, usable, Dispatchers.IO) }
 
