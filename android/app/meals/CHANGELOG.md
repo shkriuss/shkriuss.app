@@ -7,7 +7,22 @@ Its specification is
 
 ## Unreleased
 
-Not released yet.
+- If key files of Meals go missing, for example after a fault of the
+  phone's storage, the security screen now always has a button for your
+  24 words, and they bring everything back. Before, the button was not
+  there if the phone kept the recovery key, and Meals could offer to
+  create a new recovery key as in a new app. A new key closed your
+  photos for good.
+- If the phone cannot open or make a file of the database, for example
+  because it is full, Meals now says that it could not open your meals.
+  Before, Meals could close without a message.
+
+## 1.0.0 (2026-12-28)
+
+Released as `meals-v1.0.0`.
+
+The first release of Meals. How to use it:
+[Meals](../../../docs/user/meals.md).
 
 - Three places: Today, History and Settings. Today lists today's
   meals by time, each with its first photo, its kind, time and number
@@ -28,11 +43,11 @@ Not released yet.
   says so in place of its screens, with **Try again** and **Start
   empty**. **Start empty** puts the file aside with your photos.
   Settings then has the section **Damaged file**, where you delete it
-  once you no longer need it. If you set up the recovery key after
-  that, Meals keeps the old key of those photos until then. Meals does
-  the same if that file is empty
-  or gone, and says what is left: your photos, the file with your
-  latest changes, or nothing.
+  once you no longer need it. If you had no recovery key yet and set
+  one up after that, Meals keeps the old key of those photos until you
+  delete them there. Meals does the same if that file is empty or gone,
+  and says what is left: your photos, the file with your latest
+  changes, or nothing.
 - **Take a photo** starts the camera app, which writes the photo into
   one private file through Meals' own camera provider. A photo that it
   wrote is added also when the camera app crashes before it comes back,
@@ -56,8 +71,9 @@ Not released yet.
   many.
 - **Recovery key** and **App lock**, as in the other apps. A backup, a
   restore, the app lock or turning on sync asks you to set up the
-  recovery key first, if it is not set up yet. A backup first moves the keys of the photos
-  made before the recovery key to it, so another phone can open them.
+  recovery key first, if it is not set up yet. A backup first moves the
+  keys of the photos made before the recovery key to it, so another
+  phone can open them.
 - **Licences** lists the open-source parts that ship in Meals, each
   with its licence.
 - Meals stores meals and the records of their photos in one database
@@ -66,8 +82,8 @@ Not released yet.
 - A photo is stored shrunk, as a JPEG at most 2,048 pixels on its long
   side, with nothing of the original but its pixels: no place, time or
   camera details, and not the second image, the gain map, that an
-  "Ultra HDR" photo holds. An image of more than 200 million pixels is refused
-  before it is read. At most 2 GB of photos in all.
+  "Ultra HDR" photo holds. An image of more than 200 million pixels is
+  refused before it is read. At most 2 GB of photos in all.
 - Before the recovery key, the keys of photos come from a key on this
   phone only. Once the recovery key is set up, they move to it, one
   photo at a time, while Meals is open.
@@ -99,4 +115,3 @@ Not released yet.
   photo keys ask the Sync app to run. The line under the switch says
   where sync stands, also "Files wait for Wi-Fi.", and **Open Sync**
   opens the Sync app.
-- The user guide, [meals.md](../../../docs/user/meals.md).

@@ -429,31 +429,42 @@ First restart the phone and open Notes again. If the fault passed,
 everything works as usual.
 
 If you had no recovery key before that, the files you had attached never
-open again. Create a recovery key now. The old files then say "This file
-can no longer be opened". Remove them, and add them again from their
-originals. New files open as usual.
+open again. Set up your recovery key now. If another app of ours has
+one, use the same 24 words
+([One key for every app](recovery-key.md#one-key-for-every-app)). The
+old files then say "This file can no longer be opened". Remove them, and
+add them again from their originals. New files open as usual.
 
 If you had a recovery key, your 24 words bring the keys back. Only files
 whose keys Notes was still moving to it can stay closed
 ([The recovery key and the app lock](#the-recovery-key-and-the-app-lock)).
 
-1. In **Settings**, tap **Recovery key**. If the screen has one of these
-   buttons, tap it and type your words: **Enter the words to keep it
-   here**, **Enter the words to repair**, **Enter the words to finish**,
-   **I have a recovery key** or, from the next version on, **Enter the
-   words**. If it has **Get the keys from** another
-   app, that works too, with no words to type. Do not tap **Create a
-   recovery key**: a new key does not open your old files. After the
-   words, your files open again, and you are done. If the app lock is
-   off, turn it on again.
+**First have your 24 words in front of you.** If you do not find them,
+an app of ours that keeps the same recovery key can show them
+([See the words again](recovery-key.md#see-the-words-again)). If no app
+can, stop here, and do not clear Notes' storage: no backup opens without
+the words, so you would lose everything.
+
+1. If the phone has no screen lock, set one: without it, the button for
+   the words can be missing. In **Settings**, tap **Recovery key**. If
+   the screen has one of these buttons, tap it and type your words:
+   **Enter the words to keep it here**, **Enter the words to repair**,
+   **Enter the words to finish**, **I have a recovery key** or, from the
+   next version on, **Enter the words**. If it has **Get the keys from**
+   another app, that works too, with no words to type. Do not tap
+   **Create a recovery key**: a new key does not open your old files.
+   After the words, your files open again, and you are done. If the app
+   lock is off, turn it on again.
 2. If the screen has only **Show the recovery key**, version 1.1.1 does
    not take the words there. The next version does: if there is one,
    update Notes and do step 1. If not, tap that button, and check that
    the 24 words on your paper are the same. If the paper is lost, write
    them down again. The next steps need them.
 3. Make a backup. Go on with step 4 only if all of this is so: Notes
-   says "Backup written", it names no file that is not in the backup,
-   and Settings has no section **Damaged file**. If not, go to step 5.
+   says "The backup is written and checked.", it names no file that is
+   not in the backup, and Settings has no section **Damaged file**. If
+   Notes says "Backup written, not checked", save the backup in another
+   place and try again. If any of this still is not so, go to step 5.
 4. Clear Notes' storage ([Your data](#your-data)), and restore that
    backup as on a new phone
    ([Back up and restore](#back-up-and-restore)). Then turn on sync and
@@ -463,9 +474,11 @@ whose keys Notes was still moving to it can stay closed
    settings, and set it again. **Enter the words to keep it here** then
    shows: do step 1. This has a price. The app lock of all our apps is
    off then, and none of them keeps the recovery key any more
-   ([The app lock](app-lock.md#if-the-screen-lock-was-removed)). Android
-   removes your fingerprints, and some other apps, such as banking, may
-   ask you to set them up again.
+   ([The app lock](app-lock.md#if-the-screen-lock-was-removed)). If the
+   app lock of Meals was on, its photos stay closed until you enter its
+   24 words there: check first that you have them. Android removes your
+   fingerprints, and some other apps, such as banking, may ask you to
+   set them up again.
 
 We tried steps 4 and 5 only in tests, not on a real phone.
 
