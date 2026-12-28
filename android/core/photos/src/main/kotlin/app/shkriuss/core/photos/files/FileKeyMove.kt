@@ -151,16 +151,16 @@ class FileKeyMove(
         val found = ArrayList<String>()
         // A page of keys is looked at before the next is read, so only a few are in memory. Nothing is written meanwhile.
         var after = ""
-        do {
+        while (true) {
             if (!mayLoadKeys()) return null
             val page = records.fileKeysAfter(after, KEYS_AT_A_TIME)
+            // Only an empty page is the end. A short one is not: a key that is missed here can never be opened once the old keys go.
+            after = page.lastOrNull()?.id ?: return found
             for (file in page) {
                 if (!mayLoadKeys()) return null
                 if (needsNewSeal(file.wrappedKey)) found += file.id
             }
-            page.lastOrNull()?.let { after = it.id }
-        } while (page.size == KEYS_AT_A_TIME)
-        return found
+        }
     }
 
     /** True if the app may load the file keys now. If not, the move waits until it may. */

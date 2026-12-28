@@ -43,7 +43,9 @@ interface FileRecords {
     /**
      * Up to [limit] files that hold a wrapped key, deleted ones whose
      * content is not wiped too, each with its key: those whose `id` comes
-     * after [afterId], in the order of their `id`s.
+     * after [afterId], in the order of their `id`s. An empty list says that
+     * no such file is left: [FileKeyMove] ends there, and the old keys go. A
+     * list shorter than [limit] says nothing of the files after it.
      */
     suspend fun fileKeysAfter(afterId: String, limit: Int): List<StoredFileKey>
 

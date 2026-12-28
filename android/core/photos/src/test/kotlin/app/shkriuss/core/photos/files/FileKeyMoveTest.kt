@@ -99,23 +99,23 @@ class FileKeyMoveTest {
         assertEquals("The new seals are stored before the old keys go", listOf(true), records.flushes)
         assertFalse(crypto.setup.fileKeyMoveIsPending())
         assertFalse("No damaged database needs the old keys", File(folder, "shk-keys/file-key-kept").exists())
-        // Once to seal them, and once more before the end.
-        assertEquals(List(2) { listOf("", ids[499], ids[999]) }.flatten(), pages)
+        // Once to seal them, and once more before the end. The last page of each is empty.
+        assertEquals(List(2) { listOf("", ids[499], ids[999], ids[1_000]) }.flatten(), pages)
         assertEquals(1, ended.get())
     }
 
-    /** A page that is exactly full is not the last one for certain. */
+    /** An app may leave a row out of what its table gave for a page: the files after it are not forgotten. */
     @Test
-    fun aFullPageIsFollowedByAnother() = runBlocking {
-        val ids = saveFiles(500)
+    fun aShortPageIsNotTakenForTheLastOne() = runBlocking {
+        val ids = saveFiles(1_100)
         getRecoveryKey()
-        val pages = mutableListOf<String>()
-        records.beforePage = { pages += it }
+        // A row whose content is wiped has no key, and takes a place in the page all the same.
+        records.wiped += listOf(ids[3], ids[700], ids[1_050])
 
         assertTrue(move().run())
 
-        assertEquals(List(2) { listOf("", ids[499]) }.flatten(), pages)
-        assertEquals(ids.toSet(), sealedAgain())
+        assertEquals("Files whose key was forgotten", 0, (ids.toSet() - records.wiped - sealedAgain()).size)
+        assertFalse(crypto.setup.fileKeyMoveIsPending())
     }
 
     @Test
@@ -152,7 +152,7 @@ class FileKeyMoveTest {
         assertTrue(records.flushes.isEmpty())
     }
 
-    /** One look at the start. Then, twice, one before the page and one before each key of it, and in between two for each file. */
+    /** One look at the start. Then, twice, one before each page, also the empty last one, and one before each key, and in between two for each file. */
     @Test
     fun theAppIsAskedBeforeEachPageAndEachKey() = runBlocking {
         val ids = saveFiles(2)
@@ -160,7 +160,7 @@ class FileKeyMoveTest {
 
         assertTrue(move(noAt(0)).run())
 
-        assertEquals(1 + 3 + 2 * 2 + 3, looks.get())
+        assertEquals(1 + 4 + 2 * 2 + 4, looks.get())
         assertEquals(ids.toSet(), sealedAgain())
     }
 
@@ -172,17 +172,17 @@ class FileKeyMoveTest {
         saveFiles(2)
         getRecoveryKey()
 
-        // The looks of [theAppIsAskedBeforeEachPageAndEachKey]: the sixth is in the turn of the first file.
-        listOf(1 to 0, 2 to 0, 4 to 0, 5 to 0, 6 to 0, 8 to 1).forEach { (no, sealed) ->
+        // The looks of [theAppIsAskedBeforeEachPageAndEachKey]: the seventh is in the turn of the first file.
+        listOf(1 to 0, 2 to 0, 4 to 0, 5 to 0, 6 to 0, 7 to 0, 9 to 1).forEach { (no, sealed) ->
             looks.set(0)
             assertFalse("No at look $no", move(noAt(no)).run())
             assertEquals("No at look $no", no, looks.get())
             assertEquals("No at look $no", sealed, sealedAgain().size)
             assertTrue(crypto.setup.fileKeyMoveIsPending())
         }
-        // One file is left: start, page, two keys, two for the file, then the page of the second look.
+        // One file is left: start, page, two keys, last page, two for the file, then the page of the second look.
         looks.set(0)
-        assertFalse(move(noAt(7)).run())
+        assertFalse(move(noAt(8)).run())
         assertEquals("Both are sealed, but that was not seen", 2, sealedAgain().size)
         assertTrue(crypto.setup.fileKeyMoveIsPending())
         assertTrue(records.flushes.isEmpty())

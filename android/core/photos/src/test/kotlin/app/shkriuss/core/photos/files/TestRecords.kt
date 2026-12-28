@@ -29,6 +29,9 @@ internal class TestRecords(override val store: StreamStore) : FileRecords {
     /** Whether a flush can be done now. */
     var canFlush: Boolean = true
 
+    /** The files that are left out of a page once it is read, so the page is shorter than was asked for. */
+    val wiped = mutableSetOf<String>()
+
     /** Runs before a page of keys is read, with the `id` it starts after. */
     var beforePage: (afterId: String) -> Unit = {}
 
@@ -55,7 +58,7 @@ internal class TestRecords(override val store: StreamStore) : FileRecords {
 
     override suspend fun fileKeysAfter(afterId: String, limit: Int): List<StoredFileKey> {
         beforePage(afterId)
-        return saved.toSortedMap().filterKeys { it > afterId }.map { (id, key) -> StoredFileKey(id, key) }.take(limit)
+        return saved.toSortedMap().filterKeys { it > afterId }.map { (id, key) -> StoredFileKey(id, key) }.take(limit).filter { it.id !in wiped }
     }
 
     override suspend fun sealAgain(
