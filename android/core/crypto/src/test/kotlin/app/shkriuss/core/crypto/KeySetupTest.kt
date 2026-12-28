@@ -305,6 +305,7 @@ class KeySetupTest {
         // Another key under the same alias: the blob is refused.
         app.hardware.put(guard, ByteArray(32) { 1 })
 
-        assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { app.open().setup.beginShowRecoveryKey().finish() })
+        val later = app.open().setup
+        assertEquals(TestKeys.DAMAGED_THE_SECOND_TIME, TestKeys.answersOfTwo { later.beginShowRecoveryKey().finish() })
     }
 }

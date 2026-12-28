@@ -1,5 +1,6 @@
 package app.shkriuss.feature.budget
 
+import androidx.lifecycle.viewModelScope
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.money.AmountProblem
 import app.shkriuss.core.money.Currencies
@@ -16,6 +17,7 @@ import java.time.ZoneOffset
 import java.util.Collections
 import java.util.Locale
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -98,6 +100,14 @@ class ViewModelsTest {
     /** Waits until the month's records are as [condition] says. A write starts and returns at once, so a test waits for it. */
     private fun recordsBecome(condition: (MonthRecords) -> Boolean): MonthRecords = runBlocking {
         withTimeout(5_000) { repository.month(DECEMBER).map { it.getOrThrow() }.first(condition) }
+    }
+
+    /** Runs [press] while another action with Undo is written, so that a delete that it starts waits for its turn. */
+    private fun whileAnotherTurnRuns(press: () -> Unit) {
+        val ends = CompletableDeferred<Unit>()
+        scope.launch { snackbars.inTurn { ends.await() } }
+        press()
+        ends.complete(Unit)
     }
 
     /** Moves the clock to [time] and lets the clock of the screens read it, as at a whole minute. */
@@ -282,6 +292,23 @@ class ViewModelsTest {
         gate.open()
         eventually { runBlocking { database.categories().find(food.id) }?.name == "" }
         assertNull(snackbars.current.value)
+    }
+
+    @Test
+    fun deleteCategoryIsWrittenAlsoWhenTheScreenGoesWhileItWaitsForItsTurn() {
+        val food = addCategory("Food")
+        val viewModel = category()
+        viewModel.open(CategoryKey(food.id, Kind.SPENDING))
+        viewModel.state.await { it.category != null }
+        viewModel.askDelete()
+        viewModel.state.await { it.question != null }
+
+        whileAnotherTurnRuns {
+            viewModel.confirmDelete()
+            viewModel.viewModelScope.cancel()
+        }
+
+        eventually { runBlocking { repository.findCategory(food.id) } == null }
     }
 
     @Test
@@ -790,6 +817,38 @@ class ViewModelsTest {
         gate.open()
         eventually { runBlocking { database.entries().find(entry.id) }?.note == "" }
         assertNull(snackbars.current.value)
+    }
+
+    @Test
+    fun deleteIsWrittenAlsoWhenTheScreenGoesWhileItWaitsForItsTurn() {
+        val entry = addEntry(gel(1250), note = "Bread")
+        val form = form()
+        form.openEdit(EntryRow(entry, null))
+        form.state.await { it.form != null }
+
+        whileAnotherTurnRuns {
+            form.delete()
+            form.viewModelScope.cancel()
+        }
+
+        eventually { findEntry(entry.id) == null }
+    }
+
+    @Test
+    fun aDeleteRefusedAfterTheScreenWentStillSaysSo() {
+        val entry = addEntry(gel(1250), note = "Bread")
+        val form = form()
+        form.openEdit(EntryRow(entry, null))
+        form.state.await { it.form != null }
+        database.refuseWritesTo("entry")
+
+        whileAnotherTurnRuns {
+            form.delete()
+            form.viewModelScope.cancel()
+        }
+
+        eventually { snackbars.current.value == BudgetMessage.CouldNotChange }
+        assertEquals("Bread", findEntry(entry.id)?.note)
     }
 
     @Test

@@ -5,8 +5,10 @@ import java.io.IOException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Rule
@@ -223,6 +225,88 @@ class RepairTest {
         assertFalse(after.backups.mayMakeBackup())
     }
 
+    /** The prompt succeeded, and the Keystore failed without a word about the tag: the file can be as good as ever. */
+    @Test
+    fun aPromptThatFailsWithoutAWrongTagMarksNoFileAsDamaged() {
+        val app = appWithKeys(keep = true).app
+        app.open().appLock.beginTurnOn(app.open().setup.checkAllWords(recoveryKey)!!).finish()
+        val crypto = app.open()
+        val aliases = listOf(KeysetName.RECOVERY, KeysetName.FILE_KEY).map { app.keyOf(it)!!.alias }
+
+        app.hardware.failsAtFinish += aliases
+        val attempts = listOf(crypto.setup.beginShowRecoveryKey(), crypto.appLock.beginUnlock())
+        attempts.forEach { assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { it.finish() }) }
+        app.hardware.failsAtFinish.clear()
+
+        val status = crypto.status()
+        assertFalse(status.needsRepair || status.canStartOver || status.filesCanBeGivenUp)
+        assertTrue("still kept", status.keepsRecoveryKey)
+        assertEquals("still on", AppLockState.ON, status.appLock)
+        crypto.appLock.beginUnlock().finish()
+        assertEquals(recoveryKey.words(), crypto.setup.beginShowRecoveryKey().finish().words())
+    }
+
+    /**
+     * One refusal can come from one wrong read of the file, or from one
+     * wrong answer of the Keystore. The app must not call the file damaged
+     * then: the start over that follows would move a good kept key aside.
+     */
+    @Test
+    fun onlyTheSecondPromptInARowThatCannotOpenAFileMarksItAsDamaged() {
+        val app = appWithKeys(keep = true).app
+        app.open().appLock.beginTurnOn(app.open().setup.checkAllWords(recoveryKey)!!).finish()
+        val files = listOf(KeysetName.RECOVERY, KeysetName.FILE_KEY)
+        val aliases = files.map { app.keyOf(it)!!.alias }
+        val good = files.map { File(app.folder, it.text) }.associateWith { it.readBytes() }
+        val wrong = mapOf<String, Pair<() -> Unit, () -> Unit>>(
+            "the Keystore refuses" to Pair({ app.hardware.refusesAtFinish += aliases }, { app.hardware.refusesAtFinish.clear() }),
+            "storage gives wrong bytes" to Pair({ good.keys.forEach { damage(it) } }, { good.forEach { (file, bytes) -> file.writeBytes(bytes) } }),
+        )
+        for ((what, fault) in wrong) {
+            val (starts, ends) = fault
+            val crypto = app.open()
+            val prompts = listOf({ crypto.setup.beginShowRecoveryKey().finish() }, { crypto.appLock.beginUnlock().finish() })
+
+            repeat(2) { time ->
+                starts()
+                prompts.forEach { assertEquals("$what, time $time", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { it() }) }
+                val status = crypto.status()
+                assertFalse(what, status.needsRepair || status.canStartOver || crypto.setup.keepsNoRecoveryKey())
+                assertTrue(what, status.keepsRecoveryKey && crypto.setup.isStored(recoveryKey) == true)
+                ends()
+                // A file that opens in between starts the count again.
+                prompts.forEach { assertNull(what, TestKeys.answerOf { it() }) }
+            }
+            starts()
+            prompts.forEach { assertEquals(what, TestKeys.DAMAGED_THE_SECOND_TIME, TestKeys.answersOfTwo { it() }) }
+            assertTrue(what, crypto.status().needsRepair && crypto.setup.keepsNoRecoveryKey())
+            assertEquals(what, false, crypto.setup.isStored(recoveryKey))
+            ends()
+        }
+    }
+
+    /** The verdict is about the bytes that were refused, not about whatever the file holds later. */
+    @Test
+    fun aFileThatReadsDifferentlyAfterItWasRefusedIsNotDamaged() {
+        val app = appWithKeys(keep = true).app
+        val file = File(app.folder, "recovery")
+        val good = file.readBytes()
+        val crypto = app.open()
+        damage(file)
+        assertEquals(TestKeys.DAMAGED_THE_SECOND_TIME, TestKeys.answersOfTwo { crypto.setup.beginShowRecoveryKey().finish() })
+        assertTrue(crypto.status().needsRepair)
+
+        file.writeBytes(good.copyOf().also { it[it.size - 2] = (it[it.size - 2] + 1).toByte() })
+        assertEquals("other bytes, refused once", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.beginShowRecoveryKey().finish() })
+        assertTrue(crypto.status().keepsRecoveryKey)
+
+        damage(file)
+        assertEquals(TestKeys.DAMAGED_THE_SECOND_TIME, TestKeys.answersOfTwo { crypto.setup.beginShowRecoveryKey().finish() })
+        file.writeBytes(good)
+        assertTrue(crypto.status().let { it.keepsRecoveryKey && !it.needsRepair })
+        assertEquals(recoveryKey.words(), crypto.setup.beginShowRecoveryKey().finish().words())
+    }
+
     @Test
     fun aKeptRecoveryKeyThatAPromptFoundDamagedIsReplacedWithTheWords() {
         val fixture = appWithKeys(keep = true)
@@ -232,7 +316,7 @@ class RepairTest {
         val crypto = app.open()
         assertFalse("look() cannot see it without a prompt", crypto.status().needsRepair)
         assertTrue(crypto.status().keepsRecoveryKey)
-        assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { crypto.setup.beginShowRecoveryKey().finish() })
+        assertEquals(TestKeys.DAMAGED_THE_SECOND_TIME, TestKeys.answersOfTwo { crypto.setup.beginShowRecoveryKey().finish() })
         assertTrue("the prompt found it", crypto.status().needsRepair)
         assertFalse("a copy that cannot be read is not kept", crypto.status().keepsRecoveryKey)
         assertFalse(crypto.setup.keepsRecoveryKey())
@@ -255,7 +339,7 @@ class RepairTest {
         val app = appWithKeys(keep = true).app
         damage(File(app.folder, "recovery"))
         val crypto = app.open()
-        assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { crypto.setup.beginShowRecoveryKey().finish() })
+        assertEquals(TestKeys.DAMAGED_THE_SECOND_TIME, TestKeys.answersOfTwo { crypto.setup.beginShowRecoveryKey().finish() })
         val keep = crypto.setup.beginKeepRecoveryKey(recoveryKey)!!
 
         app.fillPhoneFor(KeysetName.RECOVERY)
@@ -321,7 +405,7 @@ class RepairTest {
         assertEquals(emptyList<String>(), app.store.changes)
 
         val crypto = app.open()
-        assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { crypto.appLock.beginUnlock().finish() })
+        assertEquals(TestKeys.DAMAGED_THE_SECOND_TIME, TestKeys.answersOfTwo { crypto.appLock.beginUnlock().finish() })
         assertTrue(crypto.status().needsRepair)
         assertEquals("not all keys are stored", false, crypto.setup.isStored(recoveryKey))
         assertEquals(KeySetupResult.STORED, crypto.setup.storeDerivedKeys(recoveryKey))
@@ -427,6 +511,79 @@ class RepairTest {
             assertTrue(how, after.backups.mayMakeBackup() && after.appLock.canTurnOn())
             assertNotNull(how, after.files.unwrap(randomFileId, newer))
         }
+    }
+
+    /**
+     * An app whose `file-key-old` is under another Unlocked key than the
+     * rest: a turn-on of the app lock that was closed left two such keys,
+     * and then came a start over. Returns it with a file that only
+     * `file-key-old` opens.
+     */
+    private fun appWithTwoUnlockedKeys(): Pair<TestApp, ByteArray> {
+        val app = TestApp(temporary.newFolder())
+        assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+        val crypto = app.open()
+        val wrapped = crypto.files.wrap(fileId, crypto.files.newFileKey())
+        crypto.appLock.beginTurnOn(crypto.setup.checkAllWords(recoveryKey)!!).cancel()
+        assertTrue(File(app.folder, "record").delete())
+        assertEquals(StartOverResult.STORED, app.open().setup.startOver(other))
+        assertNotEquals(app.keyOf(KeysetName.FILE_KEY), app.keyOf(KeysetName.FILE_KEY_OLD))
+        return app to wrapped
+    }
+
+    /** The words or a start over come first, whichever of the three is missing. */
+    @Test
+    fun aFileKeyOldWhoseHardwareKeyIsGoneIsNotGivenUpBeforeTheOtherKeysAreBack() {
+        for (missing in listOf(KeysetName.RECORD, KeysetName.BACKUP, KeysetName.FILE_KEY)) {
+            val (app, _) = appWithTwoUnlockedKeys()
+            app.hardware.lose(app.keyOf(KeysetName.FILE_KEY_OLD)!!)
+            assertTrue(app.open().status().filesCanBeGivenUp)
+            assertTrue(File(app.folder, missing.text).delete())
+            val before = app.snapshot()
+
+            assertFalse("without $missing", app.open().status().filesCanBeGivenUp)
+            assertThrows(IllegalStateException::class.java) { app.open().setup.giveUpDamagedFileKeys() }
+
+            assertEquals("without $missing", before, app.snapshot())
+        }
+    }
+
+    /** What is in memory opens its files and can be stored again. Only a new run can tell that it is lost. */
+    @Test
+    fun aFileKeyOldThatIsStillInMemoryIsNeverGivenUp() {
+        val hurts = mapOf<String, (TestApp) -> Unit>(
+            "its hardware key is gone, and the phone is full" to { app ->
+                app.hardware.lose(app.keyOf(KeysetName.FILE_KEY_OLD)!!)
+                app.fillPhoneFor(KeysetName.FILE_KEY_OLD)
+            },
+            "its file is damaged" to { app -> damage(File(app.folder, "file-key-old")) },
+        )
+        for ((what, hurt) in hurts) {
+            val (app, wrapped) = appWithTwoUnlockedKeys()
+            val crypto = app.open()
+            assertNotNull(crypto.files.unwrap(fileId, wrapped))
+            hurt(app)
+
+            assertFalse(what, crypto.status().filesCanBeGivenUp)
+            if (what.endsWith("full")) app.fillPhoneFor(KeysetName.FILE_KEY_OLD)
+            assertThrows(what, IllegalStateException::class.java) { crypto.setup.giveUpDamagedFileKeys() }
+
+            assertNotNull(what, crypto.files.unwrap(fileId, wrapped))
+            if (what.endsWith("full")) assertNotNull("there is room again", app.open().files.unwrap(fileId, wrapped))
+        }
+    }
+
+    /** The screen can show an offer that is out of date: the app may have stored the keys again since. */
+    @Test
+    fun givingUpStoresWhatIsOnlyInMemoryFirst() {
+        val (app, wrapped) = appWithTwoUnlockedKeys()
+        val crypto = app.open()
+        assertNotNull(crypto.files.unwrap(fileId, wrapped))
+        app.hardware.lose(app.keyOf(KeysetName.FILE_KEY_OLD)!!)
+
+        assertThrows(IllegalStateException::class.java) { crypto.setup.giveUpDamagedFileKeys() }
+
+        assertNotNull(app.open().files.unwrap(fileId, wrapped))
     }
 
     @Test

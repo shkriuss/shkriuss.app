@@ -221,7 +221,7 @@
     | The user taps **Do not allow**, or leaves the keeper's screen | Cancelled, no reason | Closes. Nothing changed. |
     | The prompt is closed or fails after **Allow** | Nothing yet: the keeper's screen stays, with **Allow** and **Do not allow** | Waits. |
     | A wrong word in the check of point 19 | Nothing yet: the keeper asks again | Waits. |
-    | The keeper keeps no key now: the guard went with the screen lock, or the kept copy is gone or damaged when the prompt runs | Cancelled, `NOT_KEEPER` | "Water does not keep the recovery key now. Enter the words instead." |
+    | The keeper keeps no key now: the guard went with the screen lock, or the kept copy is gone, damaged or another recovery key when the prompt runs | Cancelled, `NOT_KEEPER` | "Water does not keep the recovery key now. Enter the words instead." |
     | The request is newer than the keeper knows | Cancelled, `UPDATE` | "Update both apps." |
     | The caller fails point 9 | Cancelled, `REFUSED` | "Water cannot give this app its keys. Update both apps." |
     | The keys cannot be read: no version 1, or keysets that do not belong together | `RESULT_OK` | "Update both apps." Nothing is stored. |

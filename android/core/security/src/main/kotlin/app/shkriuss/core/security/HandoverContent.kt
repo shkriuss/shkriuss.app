@@ -104,6 +104,11 @@ fun HandoverContent(
                 },
                 action = ShkStateAction(stringResource(R.string.sec_handover_close), actions.onClose),
             )
+            HandoverKeepsOtherKey -> ShkErrorState(
+                title = stringResource(R.string.sec_failed_title),
+                body = stringResource(R.string.sec_handover_keeps_other, keeper),
+                action = ShkStateAction(stringResource(R.string.sec_handover_close), actions.onClose),
+            )
             is HandoverFailed -> ShkErrorState(
                 title = stringResource(R.string.sec_failed_title),
                 body = when {

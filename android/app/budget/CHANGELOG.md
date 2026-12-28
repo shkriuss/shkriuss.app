@@ -18,6 +18,20 @@ month against the limits you plan. Its specification is
   screen then has the button **I do not have those words**, and warns
   first. What you typed stays. Before, a new recovery key needed
   clearing Budget's storage.
+- If Budget locked while its app lock screen was open, that screen now
+  asks for the system prompt again when you come back. Before, it stayed
+  without a prompt and without its settings until you closed it and opened
+  it again.
+- If the phone keeps another recovery key than the one Budget uses, **Show
+  the recovery key** now says that these are not the words of this app.
+  You can then enter the words of this app, and the phone keeps those.
+  Budget no longer uses the other one for another app. This can happen
+  only after key files went missing. Before, Budget showed those words as
+  its own.
+- If the phone fails once to open the recovery key that it keeps, or the
+  key file of the app lock, Budget now asks you to try again. Only when
+  that fails too does it say that the file is damaged. Before, Budget
+  said so at once.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Budget now says that it could not open your
   budget. Before, Budget could close without a message.
@@ -27,6 +41,15 @@ month against the limits you plan. Its specification is
   uses. Nobody could see it in Budget, and it was in no backup and never
   synced. The first start after the update clears what older versions
   left.
+- When another phone set or changed a limit of a category before you
+  deleted the category here, Budget now deletes that limit too, the next
+  time it starts, also if it came with a restore. Before, it stayed: no
+  screen showed it, but its currency stayed under **In use**, and it went
+  into every backup and to your other phones. The first start after the
+  update deletes such limits that older versions left. If the other phone
+  changed the limit after your deletion, that newer change still stays.
+- A **Delete** no longer gets lost without a word when its screen closes
+  while Budget is still writing another change.
 
 ## 1.1.1 (2026-12-27)
 

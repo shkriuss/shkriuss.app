@@ -612,7 +612,7 @@ class AppLockTest {
         app.hardware.put(lockKey, ByteArray(32) { 1 })
 
         val locked = app.open()
-        assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { locked.appLock.beginUnlock().finish() })
+        assertEquals(TestKeys.DAMAGED_THE_SECOND_TIME, TestKeys.answersOfTwo { locked.appLock.beginUnlock().finish() })
         assertTrue(locked.appLock.isLocked())
     }
 

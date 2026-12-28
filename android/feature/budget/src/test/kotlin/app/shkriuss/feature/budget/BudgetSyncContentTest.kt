@@ -135,6 +135,9 @@ class BudgetSyncContentTest {
         suspend fun nothingToSend(): Boolean =
             client.export(call, ExportRequest(comparison = false, mostRecords = 100, mostBytes = 524_288)) == ExportResult.NothingToSend
 
+        /** The number of the last change on this phone: it moves with each record written, also one from sync. */
+        suspend fun lastChange(): Long = content.changesSince(0, Int.MAX_VALUE).last().changeNumber
+
         /** What Month shows of [month] on this phone now. */
         suspend fun month(month: Int = DECEMBER): MonthRecords = repository.month(month).first().getOrThrow()
     }
@@ -158,6 +161,18 @@ class BudgetSyncContentTest {
         val batch = phone.client.export(phone.call, ExportRequest(comparison = false, mostRecords = 100, mostBytes = 524_288))
         assertTrue(batch is ExportResult.Batch)
         return (batch as ExportResult.Batch).bytes
+    }
+
+    /**
+     * What each phone has to send goes to the other, [first] sending first,
+     * a few times. No server confirms a batch here, so it goes again; a
+     * record that the other phone has already writes nothing there.
+     */
+    private suspend fun exchange(first: Phone, second: Phone) = repeat(3) {
+        for ((from, to) in listOf(first to second, second to first)) {
+            val sent = from.client.export(from.call, ExportRequest(comparison = false, mostRecords = 100, mostBytes = 524_288))
+            if (sent is ExportResult.Batch) to.take(sent.bytes)
+        }
     }
 
     /** The `id` of each record in [batch], in its order. */
@@ -286,6 +301,153 @@ class BudgetSyncContentTest {
         assertEquals("the entry is not changed: it shows under No category, and keeps its category", listOf(lunch), month.entries)
         assertTrue(tablet.database.categories().every().single().let { it == BudgetRules.wiped(it) })
         assertTrue(tablet.database.limits().every().single().let { it == BudgetRules.wiped(it) })
+    }
+
+    @Test
+    fun aLimitSetElsewhereBeforeTheDeletionOfItsCategoryGoesAtTheNextStartOfEachPhone() = runBlocking<Unit> {
+        for (deletionFirst in listOf(true, false)) {
+            val phone = syncingPhone()
+            val tablet = syncingPhone()
+            val food = phone.food()
+            val rent = checkNotNull(phone.repository.addCategory("Rent", Kind.SPENDING))
+            phone.repository.setLimit(rent.id, DECEMBER, gel(90_000))
+            exchange(phone, tablet)
+
+            // The tablet sets a limit, then the phone deletes the category before the two meet again.
+            clock.advanceBy(60_000)
+            assertEquals(Written.WRITTEN, tablet.repository.setLimit(food.id, DECEMBER, usd(70_000)))
+            clock.advanceBy(60_000)
+            phone.repository.wipe(checkNotNull(phone.repository.deleteCategory(food.id)))
+            if (deletionFirst) exchange(phone, tablet) else exchange(tablet, phone)
+            assertEquals("until a sweep, a new name of the category could still come", 2, phone.database.limits().live().size)
+            assertEquals("deletion first: $deletionFirst", phone.records(), tablet.records())
+            clock.advanceBy(60_000)
+
+            phone.repository.sweep()
+            tablet.repository.sweep()
+
+            assertEquals("each phone writes the very same record", phone.records(), tablet.records())
+            assertEquals("only the limit of the other category is left", rent.id, phone.database.limits().live().single().categoryId)
+            val deletion = checkNotNull(phone.database.categories().find(food.id)).record.updatedAt
+            for (on in listOf(phone, tablet)) {
+                val gone = on.database.limits().every().single { it.record.deletedAt != null }
+                assertEquals("it goes with the category's time", deletion to deletion, gone.record.updatedAt to gone.record.deletedAt)
+                assertEquals("and holds no content", BudgetRules.wiped(gone), gone)
+                assertEquals("its currency is not in use any more", setOf("GEL"), on.repository.currenciesInUse())
+            }
+            assertTrue("the deletion goes to the server", phone.database.limits().every().single { it.record.deletedAt != null }.record.id in phone.sendsNow())
+            val changes = phone.lastChange() to tablet.lastChange()
+            exchange(phone, tablet)
+            assertEquals("and nothing goes back and forth", changes, phone.lastChange() to tablet.lastChange())
+        }
+    }
+
+    @Test
+    fun aCategoryRenamedElsewhereAfterItsDeletionComesBackWithTheLimitThatWasSetThere() = runBlocking<Unit> {
+        for (inOnePage in listOf(true, false)) {
+            val phone = syncingPhone()
+            val tablet = syncingPhone()
+            val food = phone.food()
+            exchange(phone, tablet)
+            // The tablet does not sync for a while: a limit and a new name there, and between them the deletion here.
+            clock.advanceBy(60_000)
+            tablet.repository.setLimit(food.id, DECEMBER, usd(70_000))
+            val limit = batchOf(tablet)
+            clock.advanceBy(60_000)
+            phone.repository.wipe(checkNotNull(phone.repository.deleteCategory(food.id)))
+            phone.repository.sweep()
+            clock.advanceBy(60_000)
+            tablet.repository.renameCategory(food.id, "Groceries")
+
+            // The limit comes first, as it was written first.
+            if (!inOnePage) phone.take(limit)
+            exchange(tablet, phone)
+            phone.repository.sweep()
+            tablet.repository.sweep()
+            exchange(tablet, phone)
+
+            assertEquals("In one page: $inOnePage", phone.records(), tablet.records())
+            assertEquals("Groceries", phone.database.categories().live().single().name)
+            assertEquals("In one page: $inOnePage", usd(70_000).minor, phone.database.limits().live().single().amountMinor)
+        }
+    }
+
+    @Test
+    fun aLimitSetElsewhereAfterTheDeletionOfItsCategoryStaysAndShowsNowhere() = runBlocking<Unit> {
+        for (known in listOf(true, false)) {
+            val phone = syncingPhone()
+            val tablet = syncingPhone()
+            val food = phone.food()
+            if (known) phone.repository.setLimit(food.id, DECEMBER, gel(50_000))
+            exchange(phone, tablet)
+            clock.advanceBy(60_000)
+            phone.repository.wipe(checkNotNull(phone.repository.deleteCategory(food.id)))
+            clock.advanceBy(60_000)
+            tablet.repository.setLimit(food.id, DECEMBER, usd(70_000))
+            exchange(phone, tablet)
+            phone.repository.sweep()
+            tablet.repository.sweep()
+            val changes = phone.lastChange() to tablet.lastChange()
+            exchange(phone, tablet)
+
+            assertEquals("known before: $known", phone.records(), tablet.records())
+            assertEquals("a newer change always wins in sync", usd(70_000).minor, phone.database.limits().live().single().amountMinor)
+            assertEquals(emptyList<CategoryRow>(), BudgetSummaries.sections(phone.month(), Locale.UK).spending)
+            assertEquals("and nothing goes back and forth", changes, phone.lastChange() to tablet.lastChange())
+        }
+    }
+
+    /** The known limit of the specification ("A limit of a deleted category", point 6): a sweep between the two can decide, but the phones never end apart. */
+    @Test
+    fun aSweepOnAnyPhoneBetweenAnOlderLimitAndTheNewNameOfItsCategoryTakesTheLimitFromEveryPhone() = runBlocking<Unit> {
+        for (sweepsWhereItWasDeleted in listOf(true, false)) {
+            val phone = syncingPhone()
+            val tablet = syncingPhone()
+            val old = syncingPhone()
+            val food = phone.food()
+            exchange(phone, tablet)
+            exchange(phone, old)
+            clock.advanceBy(60_000)
+            old.repository.setLimit(food.id, DECEMBER, usd(70_000))
+            clock.advanceBy(60_000)
+            phone.repository.wipe(checkNotNull(phone.repository.deleteCategory(food.id)))
+            exchange(phone, old)
+            (if (sweepsWhereItWasDeleted) phone else old).repository.sweep()
+            clock.advanceBy(60_000)
+            tablet.repository.renameCategory(food.id, "Groceries")
+
+            // Each phone sends only what it wrote itself, so every two phones meet.
+            repeat(2) {
+                exchange(tablet, phone)
+                exchange(tablet, old)
+                exchange(phone, old)
+            }
+
+            for (on in listOf(phone, tablet, old)) {
+                assertEquals("Where it was deleted: $sweepsWhereItWasDeleted", phone.records(), on.records())
+                assertEquals("Groceries", on.database.categories().live().single().name)
+                assertEquals(emptyList<MonthLimitEntity>(), on.database.limits().live())
+            }
+        }
+    }
+
+    @Test
+    fun aLimitThatComesWhileTheUndoOfItsCategoryIsOpenComesBackWithTheCategory() = runBlocking<Unit> {
+        val phone = syncingPhone()
+        val tablet = syncingPhone()
+        val food = phone.food()
+        exchange(phone, tablet)
+        clock.advanceBy(60_000)
+        tablet.repository.setLimit(food.id, DECEMBER, usd(70_000))
+        clock.advanceBy(60_000)
+        val undo = checkNotNull(phone.repository.deleteCategory(food.id))
+        phone.take(batchOf(tablet))
+        assertTrue(phone.repository.undo(undo))
+        phone.repository.wipe(undo)
+
+        val row = BudgetSummaries.sections(phone.month(), Locale.UK).spending.single()
+        assertEquals(food, row.category)
+        assertTrue("the limit of the tablet counts", row.line is CategoryLine.AgainstLimit)
     }
 
     @Test

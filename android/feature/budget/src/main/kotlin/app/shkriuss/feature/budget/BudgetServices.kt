@@ -124,10 +124,11 @@ class BudgetServices(
      * of the file keys, which Budget may do because it stores no files
      * (docs/apps/budget/spec.md, "As in Water, Tasks and Notes", files),
      * and it sweeps: every deleted record that is not wiped yet is wiped,
-     * but those of an Undo that is still open, and the write-ahead file is
-     * checkpointed (spec, "Deleting and the wipe", point 4). If the sweep
-     * fails, the next end of an Undo or the next start tries again
-     * ([UndoSnackbars.sweep]).
+     * but those of an Undo that is still open, each limit that is older
+     * than its deleted category goes with it, and the write-ahead file is
+     * checkpointed (spec, "Deleting and the wipe", point 4, and "A limit of
+     * a deleted category"). If the sweep fails, the next end of an Undo or
+     * the next start tries again ([UndoSnackbars.sweep]).
      */
     fun start() {
         backups.start()

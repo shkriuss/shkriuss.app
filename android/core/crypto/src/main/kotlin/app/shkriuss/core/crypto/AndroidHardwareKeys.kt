@@ -13,7 +13,6 @@ import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.Signature
 import java.security.interfaces.ECPublicKey
-import javax.crypto.BadPaddingException
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
@@ -190,15 +189,16 @@ internal class AndroidHardwareKeys(private val context: Context) : HardwareKeys 
     private inline fun <T> use(key: HardwareKeyRef, operation: () -> T): T {
         try {
             return operation()
-        } catch (_: BadPaddingException) {
-            throw HardwareBlobRefused()
-        } catch (_: KeyPermanentlyInvalidatedException) {
-            throw HardwareKeyGone()
-        } catch (_: GeneralSecurityException) {
-            throw if (exists(key)) HardwareKeyNotUsable() else HardwareKeyGone()
-        } catch (_: RuntimeException) {
-            throw if (exists(key)) HardwareKeyNotUsable() else HardwareKeyGone()
+        } catch (failed: GeneralSecurityException) {
+            throw sorted(key, failed)
+        } catch (failed: RuntimeException) {
+            throw sorted(key, failed)
         }
+    }
+
+    private fun sorted(key: HardwareKeyRef, failed: Exception): HardwareKeyFailure {
+        val failure = HardwareKeyFailure.of(failed)
+        return if (failure is HardwareKeyNotUsable && !exists(key)) HardwareKeyGone() else failure
     }
 
     /**

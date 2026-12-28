@@ -1,8 +1,11 @@
 package app.shkriuss.feature.budget
 
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
+import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.budget.data.BudgetDatabase
+import app.shkriuss.feature.budget.data.MonthLimitEntity
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -48,6 +51,23 @@ class BudgetServicesTest {
         services.start()
 
         eventually { noteOf(bread) == "" }
+    }
+
+    @Test
+    fun aStartDeletesALimitThatAnOlderVersionLeftWithoutItsCategory() {
+        // A limit that another phone set before it knew that its category was deleted here.
+        val earlier = BudgetRepository(database, clock, ids, checkpoint = { true }, defaultCurrency = { "GEL" })
+        val food = runBlocking { checkNotNull(earlier.addCategory("Food", Kind.SPENDING)) }
+        clock.advanceBy(60_000)
+        runBlocking {
+            earlier.wipe(checkNotNull(earlier.deleteCategory(food.id)))
+            val came = MonthLimitEntity(RecordFields(TestIdSource.idNumber(900), 1, clock.nowMillis - 1, null), 0, food.id, DECEMBER, 70_000, "USD")
+            RecordWriter(database, database.limits(), clock, ids).takeFromBackup(came)
+        }
+
+        services.start()
+
+        eventually { runBlocking { database.limits().live() }.isEmpty() }
     }
 
     @Test
