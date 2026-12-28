@@ -17,3 +17,15 @@ Decisions:
   the wipe of a deleted record's content.
 - [ADR 0046](../../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md):
   a photo of a deleted item goes with the item's time.
+
+Code:
+
+- `android/feature/shelf`: the data and logic. The screens, backup and
+  restore and sync come next.
+- `android/app/shelf`: the app. Until the screens come, it shows one
+  line.
+- `android/core/photos`: the code for photos, shared with Meals.
+- What changed:
+  [CHANGELOG.md](../../../android/app/shelf/CHANGELOG.md).
+- How the modules fit together:
+  [modules.md](../../architecture/modules.md).

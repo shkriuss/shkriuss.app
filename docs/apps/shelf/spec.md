@@ -630,12 +630,9 @@ As in Water and Meals, and:
 
 ## Changes to shared modules
 
-`core/photos` exists already, with the code for photos that Meals uses.
-Shelf uses it as it is.
-
-| Module | Change |
-|---|---|
-| The APK rules check | Shelf's allow list of the two permissions, with the owner's sentence, in the part that builds the app |
+None. `core/photos` exists already, with the code for photos that Meals
+uses, and Shelf uses it as it is. Shelf's allow list of the two
+permissions in the APK rules check exists too.
 
 What `core/photos` holds, and what stays in each app:
 

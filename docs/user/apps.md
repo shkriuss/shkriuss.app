@@ -15,7 +15,7 @@ example `app.shkriuss.catalog`.
 | [Budget](budget.md) | Keep what you spend and what you receive, each in a category and in its own currency, and see each month against the limits you plan. | Released: 1.1.1 |
 | [Meals](meals.md) | Keep a log of what you eat, meal by meal, with photos if you want them, encrypted on your phone. | Released: 1.0.0 |
 | Repairs | | Planned |
-| Shelf | | Planned |
+| Shelf | Keep a list of the things you own and where each one is, with photos if you want them, encrypted on your phone, and find them with search. | In development |
 | Trades | Keep a journal of your trades: what you bought and sold at the prices and fees you type, why, the result, and what you learned. It looks up no prices. | In development |
 | Calendar | Keep your events, once or repeating, beside the Georgian public holidays and the main Orthodox feasts, computed on the phone. | In development |
 | Drive | An encrypted vault for files on the phone, with optional sync. | Planned |

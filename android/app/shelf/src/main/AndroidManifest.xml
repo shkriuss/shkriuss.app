@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Shelf (app.shkriuss.shelf). Its permissions are listed in
+    docs/security/permissions.md: the two of core/security, which that module
+    adds with its eight screens and its status provider, for the system prompt
+    (ADR 0031) and for hiding other apps' windows (ADR 0033). It declares none
+    of its own, and its allow list in the APK rules check has no other: no
+    network, no notifications, no alarms and no storage
+    (docs/apps/shelf/spec.md, "Permissions").
+
+    It must never declare the camera permission. Android refuses the system
+    camera to an app that declares that permission without holding it. The
+    camera app has its own, and writes the photo through the camera provider
+    below.
+
+    Shelf backs up only into the backup file of the suite, so Android backup
+    and device-to-device transfer are off.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+        androidx.core adds this permission for Android 12 and older only,
+        below the minimum. Removed for good, as in Water.
+    -->
+    <permission
+        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        tools:node="remove" />
+    <uses-permission
+        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        tools:node="remove" />
+
+    <application
+        android:name=".ShelfApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Shk">
+
+        <!--
+            The one screen of Shelf's own, and the only exported part declared
+            here. All of its content is in AppLockGate, and it takes nothing
+            from another app. Three more exported parts come from the manifests
+            of the shared modules: the handover screen and the status provider
+            of core/security (ADR 0041), and the courier provider of
+            core/sync-client, which answers only the Sync app. Each checks its
+            caller. ShelfManifestTest checks that there are only these four.
+        -->
+        <activity
+            android:name=".ShelfActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            The camera provider of core/photos, whose own manifest declares
+            nothing (docs/apps/meals/spec.md, "Taking a photo", point 2). It is
+            not exported: only the camera app that the item form starts reaches
+            it, through a grant of the one address of the capture file, which
+            Shelf revokes when the camera returns. It opens that file alone,
+            only to write, and only while this run of Shelf waits for the
+            camera.
+        -->
+        <provider
+            android:name="app.shkriuss.core.photos.CameraProvider"
+            android:authorities="${applicationId}.camera"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+
+        <!--
+            androidx.profileinstaller adds this receiver, exported to the
+            system and the developer shell. Removed, as in Water: the start-up
+            profile is still installed when the app starts.
+
+            Lint cannot see this class: the library comes in only at run time.
+            ShelfManifestTest checks the removal in the merged manifest, so
+            MissingClass is ignored here only.
+        -->
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:ignore="MissingClass"
+            tools:node="remove" />
+
+        <!--
+            Emoji support would look for a font from a system font provider,
+            on most phones Google Play services, which the suite never uses.
+            Android ships its own. Removed, as in Water.
+
+            Lint cannot see this provider class, which Compose uses only at run
+            time (androidx.startup), so MissingClass is ignored here only.
+        -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:ignore="MissingClass"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.emoji2.text.EmojiCompatInitializer"
+                tools:node="remove" />
+        </provider>
+    </application>
+</manifest>
