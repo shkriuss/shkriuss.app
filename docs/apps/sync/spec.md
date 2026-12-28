@@ -432,7 +432,7 @@ fixes what a run does, in which order. Here is the rest.
 
 | What | Where | Limits |
 |---|---|---|
-| The device key | Sync's Android Keystore, alias `shk.device.<number>` ([crypto-design.md](../../security/crypto-design.md#the-device-key)) | At most one. From join step 6 until the phone leaves, is removed, or starts another join. |
+| The device key | Sync's Android Keystore, alias `shk.device.<number>` ([crypto-design.md](../../security/crypto-design.md#the-device-key)) | At most one, but for one that a start left because it could not read the state file ([Decided by the owner](#decided-by-the-owner), point 10). From join step 6 until the phone leaves, is removed, or starts another join. |
 | The name key | `shk-keys/record`, wrapped by Sync's Background key ([The name key](../../security/crypto-design.md#the-name-key)) | From the keeper's answer until the phone leaves, stops for good, or starts another join. A stop for a version keeps it. |
 | JobScheduler's jobs | Android's own storage of jobs | The two jobs, their conditions and whether the user asked for the run. No ID, name or address. |
 | State | One preferences file, `app.shkriuss.sync`, in Sync's private storage | The table below |

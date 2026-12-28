@@ -579,6 +579,18 @@ class SyncDevicesTest {
         assertTrue("the close ended: its dialog shows until OK", store.now().closing)
     }
 
+    /** A start read the state while the close waited, and the Cancel came before the start sent it again. */
+    @Test
+    fun aCancelBetweenTheLookOfAStartAndItsRequestLetsNoCloseGo() {
+        joined()
+        store.update { it.copy(closing = true) }
+        val seenByTheStart = store.now()
+        assertTrue(devices.cancelClose(seenByTheStart))
+        devices.closeAgain(seenByTheStart)
+        assertFalse("/v1/account/delete" in server.paths())
+        assertEquals(ServerState.IN_USE, server.serverState)
+    }
+
     @Test
     fun aCancelIsOnlyForTheJoinWhoseCloseShowed() {
         joined()

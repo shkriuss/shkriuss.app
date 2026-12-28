@@ -922,10 +922,7 @@ class SyncRunTest {
     fun aLackOfCpuTimeOnAFileRequestHalvesOnceAndTheFilesWaitForTheNextRun() {
         joined()
         run()
-        val bytes = ByteArray(10) { 3 }
-        val fileId = id(0x71)
-        water.stored[hex(fileId)] = bytes
-        water.streams = listOf(ListedStream(StreamWork.SEND, uuid(fileId), sha256(bytes), 10, 0, 0))
+        water.hasTwoFilesToSend()
         store.update { state -> state.withApp("water") { it.copy(poked = true) } }
         server.answerNext("/v1/files/send", HttpResult.Answer(SyncServer.CPU_TIME_STATUS, ByteArray(0)))
         server.requests.clear()
@@ -934,7 +931,7 @@ class SyncRunTest {
         assertEquals(1, store.now().halved)
         store.update { state -> state.withApp("water") { it.copy(poked = true) } }
         run()
-        assertEquals(listOf(hex(fileId) to true), water.sent)
+        assertEquals(listOf(hex(id(0x71)) to true, hex(id(0x72)) to true), water.sent)
     }
 
     @Test
@@ -1457,10 +1454,7 @@ class SyncRunTest {
     fun aFileRequestOutOfCpuTimeHalvesItsItemsAlsoWhenOneRecordIsTheLimit() {
         joined()
         run()
-        val bytes = ByteArray(10) { 9 }
-        val fileId = id(0x48)
-        water.stored[hex(fileId)] = bytes
-        water.streams = listOf(ListedStream(StreamWork.SEND, uuid(fileId), sha256(bytes), 10, 0, 0))
+        water.hasTwoFilesToSend()
         store.update { state -> state.copy(limits = Limits(1, 524_288, 256)).withApp("water") { it.copy(poked = true) } }
         server.answerNext("/v1/files/have", HttpResult.Answer(SyncServer.CPU_TIME_STATUS, ByteArray(0)))
         run()
@@ -1472,10 +1466,7 @@ class SyncRunTest {
     fun anEighthHalvingTakesAFileRequestOf256ItemsDownToOne() {
         joined()
         run()
-        val bytes = ByteArray(10) { 9 }
-        val fileId = id(0x4a)
-        water.stored[hex(fileId)] = bytes
-        water.streams = listOf(ListedStream(StreamWork.SEND, uuid(fileId), sha256(bytes), 10, 0, 0))
+        water.hasTwoFilesToSend()
         store.update { state ->
             state.copy(limits = Limits(1, 524_288, 256), halved = 7, halvedAt = clock.nowMillis).withApp("water") { it.copy(poked = true) }
         }
@@ -1569,10 +1560,7 @@ class SyncRunTest {
     fun aFileRequestRefusedAsTooMuchHalvesItsItemsWhenOnlyTheRecordLimitFell() {
         joined()
         run()
-        val bytes = ByteArray(10) { 9 }
-        val fileId = id(0x49)
-        water.stored[hex(fileId)] = bytes
-        water.streams = listOf(ListedStream(StreamWork.SEND, uuid(fileId), sha256(bytes), 10, 0, 0))
+        water.hasTwoFilesToSend()
         store.update { state -> state.withApp("water") { it.copy(poked = true) } }
         server.refuseNext("/v1/files/have", 0x0c)
         server.limits = Triple(10L, 524_288L, 256L)
@@ -1940,6 +1928,15 @@ class SyncRunTest {
         assertFalse("none of its chunks go", "/v1/files/send" in server.paths())
     }
 
+    /** Two small files to send, which go in one request. */
+    private fun FakeDataApp.hasTwoFilesToSend() {
+        val bytes = ByteArray(10) { 9 }
+        streams = listOf(id(0x71), id(0x72)).map { file ->
+            stored[hex(file)] = bytes
+            ListedStream(StreamWork.SEND, uuid(file), sha256(bytes), 10, 0, 0)
+        }
+    }
+
     /** Notes has a large record that no request of its own size passes, then a small one. Water has a small one. */
     private fun aRecordOfNotesTheServerCannotTake() {
         notes.toSend += id(2) to blob(server.keyId, 2, size = 500_000)
@@ -2004,6 +2001,27 @@ class SyncRunTest {
         assertEquals(emptyList<Pair<String, Boolean>>(), notes.sent)
         assertNull(store.now().app("notes").goodAt)
         assertEquals(0, store.now().failedRuns)
+    }
+
+    /** A full part always goes alone, whatever the limit of items. A half of it is no smaller request. */
+    @Test
+    fun aFilePartThatGoesAloneLeavesItsAppAtOnceAndHalvesNothing() {
+        for (refused in listOf(false, true)) {
+            joined()
+            val bytes = ByteArray(10) { 5 }
+            listOf(notes, water).forEach { app ->
+                app.stored[hex(id(0x51))] = bytes
+                app.streams = listOf(ListedStream(StreamWork.SEND, uuid(id(0x51)), sha256(bytes), 10, 0, 0))
+                app.sent.clear()
+            }
+            if (refused) server.refuseNext("/v1/files/send", 0x0c) else server.answerNext("/v1/files/send", HttpResult.Answer(SyncServer.CPU_TIME_STATUS, ByteArray(0)))
+            assertEquals(RunEnd.WORKED, run())
+            assertEquals("the app after it still sends its files", listOf(hex(id(0x51)) to true), water.sent)
+            assertEquals(emptyList<Pair<String, Boolean>>(), notes.sent)
+            assertEquals("its line shows from this run on", 1, store.now().app("notes").failed)
+            assertNull(store.now().app("notes").goodAt)
+            assertEquals(0, store.now().halved)
+        }
     }
 
     @Test

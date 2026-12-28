@@ -610,7 +610,7 @@ class SyncRun(
                 checkStop()
                 if (filesStopped) return
                 val files = group.map { it.fileIdBytes to it.deletedNumber }
-                val results = fileValue(server.filesDelete(session, app.name.value, files)) ?: return
+                val results = fileValue(server.filesDelete(session, app.name.value, files), files.size) ?: return
                 passed()
                 group.zip(results).forEach { (stream, result) ->
                     // After NOT_NOW the next run asks again. With no answer from the app, it is left for this run.
@@ -642,7 +642,7 @@ class SyncRun(
                 val have = mutableListOf<Long>()
                 for (group in streams.chunked(fileItems())) {
                     checkStop()
-                    have += fileValue(server.filesHave(session, app.name.value, group.map { StreamRef(it.fileIdBytes, it.hash) })) ?: return false
+                    have += fileValue(server.filesHave(session, app.name.value, group.map { StreamRef(it.fileIdBytes, it.hash) }), group.size) ?: return false
                     // Each request that passes clears the fault and the clock, also one that a device action found while the run went.
                     passed()
                 }
@@ -790,7 +790,7 @@ class SyncRun(
                 progress.value = RunProgress(app.name.value, RunStep.SENDING_FILES, done, total)
                 val chunks = pending.toList()
                 pending.clear()
-                val stored = fileValue(server.filesSend(session, app.name.value, chunks.map { it.second })) ?: run {
+                val stored = fileValue(server.filesSend(session, app.name.value, chunks.map { it.second }), chunks.size) ?: run {
                     // A full server: this sender stops reading chunks too.
                     if (sendingStopped) stopped = true
                     return
@@ -862,7 +862,7 @@ class SyncRun(
                                 number++
                             }
                             progress.value = RunProgress(app.name.value, RunStep.FETCHING_FILES, done, total)
-                            val fetched = fileValue(server.filesFetch(session, app.name.value, refs)) ?: return false
+                            val fetched = fileValue(server.filesFetch(session, app.name.value, refs), refs.size) ?: return false
                             passed()
                             for ((ref, chunk) in refs.zip(fetched)) {
                                 // A chunk the server lacks: another device must send it first. The app still wants the stream.
@@ -911,16 +911,18 @@ class SyncRun(
         }
 
         /**
-         * The value of a file request's [answer]. After a lack of CPU time
-         * or a `0C` the request is not made again as it was: what one
-         * request carries is halved, or `info` read again, and the files
-         * wait for the next run (null). One that carried one item leaves the
-         * app for this run. Any other answer ends the run.
+         * The value of the [answer] to a file request that carried [items].
+         * After a lack of CPU time or a `0C` the request is not made again
+         * as it was: what one request carries is halved, or `info` read
+         * again, and the files wait for the next run (null). One that
+         * carried one item cannot get smaller, whatever the limit is: it
+         * halves nothing and leaves the app for this run. Any other answer
+         * ends the run.
          */
-        private fun <T> fileValue(answer: ServerAnswer<T>): T? = when (answer) {
+        private fun <T> fileValue(answer: ServerAnswer<T>, items: Int): T? = when (answer) {
             is ServerAnswer.Done -> answer.value
-            ServerAnswer.OutOfCpuTime -> if (halve(files = true)) null.also { filesStopped = true } else throw OneItemFailed()
-            ServerAnswer.TooMuch -> if (lessAfterTooMuch(files = true)) null.also { filesStopped = true } else throw OneItemFailed()
+            ServerAnswer.OutOfCpuTime -> if (items > 1 && halve(files = true)) null.also { filesStopped = true } else throw OneItemFailed()
+            ServerAnswer.TooMuch -> if (items > 1 && lessAfterTooMuch(files = true)) null.also { filesStopped = true } else throw OneItemFailed()
             // A full server takes no more chunks, and fetching goes on (spec, Problems).
             ServerAnswer.Full -> null.also { serverFull() }
             else -> fail(answer)
