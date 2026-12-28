@@ -67,6 +67,9 @@ class StreamsTest : SyncTest() {
     /** A restore of a backup that holds [version] of a file's record, and not the file's bytes. */
     private suspend fun TestDevice.restoreWithoutBytes(version: AttachmentEntity) = attachments.takeFromBackup(version.copy(changeNumber = 0))
 
+    /** The app reads the streams here that are not the ones their records name, and finds each of them damaged. */
+    private suspend fun TestDevice.findsThemDamaged() = assertTrue(client.lookAtStreams { false })
+
     private suspend fun TestDevice.isDeleted(id: String): Boolean = database.attachments().find(id)?.record?.deletedAt != null
 
     /** While [block] runs, every look at the stored stream of [id] fails, and never says that it is not there, as when a read of the storage fails. */
@@ -275,6 +278,8 @@ class StreamsTest : SyncTest() {
         phone.sendAll(comparison = false)
         assertTrue("no bytes went", server.streams.isEmpty())
         assertTrue("and no record whose file is missing", server.ids(LISTS.value).isEmpty())
+        assertEquals("it waits for the app", emptyList<ListedStream>(), listed(phone))
+        phone.findsThemDamaged()
         assertEquals("the app wants it fetched", StreamWork.FETCH, listed(phone).single().work)
     }
 
@@ -959,6 +964,8 @@ class StreamsTest : SyncTest() {
         tablet.client.lookAgainAfterRestore()
 
         assertFalse("the tablet keeps its version", tablet.isDeleted(id))
+        assertEquals("until the app has read it", emptyList<ListedStream>(), listed(tablet))
+        tablet.findsThemDamaged()
         assertEquals(StreamWork.FETCH, listed(tablet).single().work)
     }
 
@@ -994,6 +1001,7 @@ class StreamsTest : SyncTest() {
         listed(phone)
         phone.content.streamFile(id).writeBytes(ByteArray(bytes.size) { 1 })
         phone.moveStreams()
+        phone.findsThemDamaged()
         assertEquals("damaged, so the app wants it fetched", StreamWork.FETCH, listed(phone).single().work)
 
         // A restore of another file: this one is still damaged.
@@ -1015,6 +1023,7 @@ class StreamsTest : SyncTest() {
         tablet.moveStreams()
         tablet.content.streamFile(id).writeBytes(ByteArray(bytes.size))
         tablet.database.useWriterConnection { it.executeSQL("UPDATE sync_stream SET here = 0, doesNotFit = 1") }
+        tablet.findsThemDamaged()
         assertEquals(StreamWork.FETCH, listed(tablet).single().work)
 
         tablet.content.streamFile(id).writeBytes(bytes)
@@ -1035,9 +1044,10 @@ class StreamsTest : SyncTest() {
         phone.runUntilQuiet()
 
         // The tablet's copy of the bytes is damaged, with its length kept: the Sync app finds that it does not fit its
-        // hash. So the tablet cannot send it either.
+        // hash, and Lists that it is damaged. So the tablet cannot send it either.
         tablet.content.streamFile(id).writeBytes(ByteArray(bytes.size))
         tablet.client.streamSent(tablet.call(), id, MessageDigest.getInstance("SHA-256").digest(bytes), fits = false)
+        tablet.findsThemDamaged()
 
         clock.advanceBy(10)
         tablet.deleteFile(id)

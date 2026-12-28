@@ -124,8 +124,13 @@ class SyncStreamRow(
     val here: Boolean,
     /** Whether the file's record was deleted when sync last looked, with nothing left to do for it. */
     val recordDeleted: Boolean,
-    /** Whether the stored stream on this phone was found not to fit its hash. It is then fetched. */
-    val doesNotFit: Boolean,
+    /**
+     * 0 while nothing says that the stored stream on this phone is another
+     * one than its hash names, 1 when it is, or when that could not be
+     * told, and a number below 0 when the app read it with the file's key
+     * and found it damaged: the mark of those bytes ([StreamState.damaged]).
+     */
+    val doesNotFit: Long,
     /** Whether the server is to delete its chunks. */
     val toDelete: Boolean,
     /** The number under which this phone's batch stored the file's deleted record. */

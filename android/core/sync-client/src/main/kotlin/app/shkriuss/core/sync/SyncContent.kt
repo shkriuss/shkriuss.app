@@ -108,10 +108,23 @@ interface SyncContent {
      * record still live. The app's own writes go on beside sync, so the
      * app moves the stream in only if its record is still live when it
      * holds the lock that its own writes of streams take, and else
-     * deletes [fetched]. True if it moved the stream in: sync then counts
-     * the stream as here, and else wants it again once the record is live.
+     * deletes [fetched]. A stream with the length of the record that is
+     * here by then stays too, as one that a restore moved in: it may be
+     * the good one. True if it moved the stream in: sync then counts the
+     * stream as here, and else wants it again once the record is live and
+     * its stream is not here.
      */
     suspend fun moveStreamIn(fileId: String, fetched: File): Boolean
+
+    /**
+     * As [moveStreamIn], for a file whose stream here the app read with its
+     * key and found damaged ([SyncClient.lookAtStreams]). [isTheDamagedOne]
+     * hashes the bytes here again: the app asks it while it holds the lock
+     * that its writes of streams take, and replaces a stream with the
+     * length of the record only on a yes. An app with files answers this.
+     * One that does not keeps the damaged stream.
+     */
+    suspend fun replaceStream(fileId: String, fetched: File, isTheDamagedOne: () -> Boolean): Boolean = moveStreamIn(fileId, fetched)
 
     /**
      * Removes this phone's copy of the stream of the file [fileId], whose

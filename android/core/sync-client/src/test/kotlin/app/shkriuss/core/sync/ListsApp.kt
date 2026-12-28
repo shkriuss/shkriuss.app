@@ -233,9 +233,13 @@ class ListsContent(
         }
     }
 
-    override suspend fun moveStreamIn(fileId: String, fetched: File): Boolean {
+    override suspend fun moveStreamIn(fileId: String, fetched: File): Boolean = replaceStream(fileId, fetched) { false }
+
+    override suspend fun replaceStream(fileId: String, fetched: File, isTheDamagedOne: () -> Boolean): Boolean {
         beforeMove(fileId)
-        if (database.attachments().find(fileId)?.record?.deletedAt != null) {
+        val file = database.attachments().find(fileId)
+        val isHere = file != null && file.record.deletedAt == null && mayHaveStream(fileId, checkNotNull(syncRecordOf(file).streamLength))
+        if (file?.record?.deletedAt != null || (isHere && !isTheDamagedOne())) {
             fetched.delete()
             return false
         }

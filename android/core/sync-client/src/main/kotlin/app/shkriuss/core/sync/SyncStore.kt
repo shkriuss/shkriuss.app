@@ -72,13 +72,28 @@ internal data class StreamState(
     val hash: String?,
     val onServer: Boolean,
     val here: Boolean,
+    /**
+     * Whether the stream here is another one than [hash] names, or may be.
+     * It is kept, and sync neither sends nor replaces it, until the app has
+     * read it with the file's key (`SyncClient.lookAtStreams`).
+     */
     val doesNotFit: Boolean,
+    /**
+     * With [doesNotFit]: the mark ([markOf]) of the bytes here that the app
+     * read with the file's key and found damaged. A stream that sync
+     * fetches replaces those bytes, and no others. Null while the app has
+     * not read them, or could not tell.
+     */
+    val damaged: Long?,
     val toDelete: Boolean,
     val deletedNumber: Long?,
     val wrongAt: Long?,
     val toRemove: Boolean,
     val recordDeleted: Boolean,
 ) {
+    /** True while the bytes here, if any, are not the ones that [hash] names, or may not be, and the app has not found them damaged. */
+    val waitsForALook: Boolean get() = doesNotFit && damaged == null
+
     override fun toString(): String = "StreamState($length, on the server $onServer, here $here, to delete $toDelete)"
 
     /** A stream sync knows nothing more of. */
@@ -90,12 +105,18 @@ internal data class StreamState(
             onServer = false,
             here = here,
             doesNotFit = false,
+            damaged = null,
             toDelete = false,
             deletedNumber = null,
             wrongAt = null,
             toRemove = false,
             recordDeleted = false,
         )
+
+        /** The mark of bytes whose SHA-256 is [hash], 64 hex digits: its first 8 bytes, made a number below 0. */
+        fun markOf(hash: String): Long = hash.take(MARK_DIGITS).toULong(radix = 16).toLong() or Long.MIN_VALUE
+
+        private const val MARK_DIGITS = 16
     }
 }
 
@@ -174,7 +195,7 @@ internal object SyncSql {
      * a live record and not known to be both here and there.
      */
     private const val MAY_HAVE_WORK =
-        "((toDelete = 1 AND deletedNumber IS NOT NULL) OR (recordDeleted = 0 AND (onServer = 0 OR here = 0 OR doesNotFit = 1)))"
+        "((toDelete = 1 AND deletedNumber IS NOT NULL) OR (recordDeleted = 0 AND (onServer = 0 OR here = 0 OR doesNotFit <> 0)))"
     const val STREAM_PAGE = "SELECT $STREAM_COLUMNS FROM $STREAM WHERE $MAY_HAVE_WORK AND fileId > ? ORDER BY fileId LIMIT ?"
     const val STREAMS_TO_REMOVE = "SELECT $STREAM_COLUMNS FROM $STREAM WHERE toRemove = 1 ORDER BY fileId"
     const val REMOVE_STREAM = "DELETE FROM $STREAM WHERE fileId = ?"
@@ -354,7 +375,7 @@ internal class SyncStore(private val connection: PooledConnection) {
         it.bindTextOrNull(3, stream.hash)
         it.bindLong(4, if (stream.onServer) 1 else 0)
         it.bindLong(5, if (stream.here) 1 else 0)
-        it.bindLong(6, if (stream.doesNotFit) 1 else 0)
+        it.bindLong(6, if (stream.doesNotFit) stream.damaged ?: 1 else 0)
         it.bindLong(7, if (stream.toDelete) 1 else 0)
         it.bindLongOrNull(8, stream.deletedNumber)
         it.bindLongOrNull(9, stream.wrongAt)
@@ -392,6 +413,7 @@ internal class SyncStore(private val connection: PooledConnection) {
         onServer = getLong(3) != 0L,
         here = getLong(4) != 0L,
         doesNotFit = getLong(5) != 0L,
+        damaged = getLong(5).takeIf { it < 0 },
         toDelete = getLong(6) != 0L,
         deletedNumber = longOrNull(7),
         wrongAt = longOrNull(8),
