@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -351,11 +352,8 @@ class FlowViewModelsTest {
         val key = withTheAppLockOn(app)
         app.crypto.appLock.lock()
         damage(File(folder, "file-key"))
-        try {
-            app.crypto.appLock.beginUnlock().finish()
-        } catch (_: BlobException) {
-            // The prompt found the key file damaged. Only the words repair it.
-        }
+        // The second prompt in a row finds the key file damaged. Only the words repair it.
+        repeat(2) { assertThrows(BlobException::class.java) { app.crypto.appLock.beginUnlock().finish() } }
         var told = 0
         val model = EnterViewModel(app.crypto, startOver = false, background = inline, onAppLockChanged = { told++ })
 
@@ -775,11 +773,15 @@ class FlowViewModelsTest {
         damage(File(folder, "recovery"))
         val model = ShowViewModel(app.crypto, inline)
 
-        model.onShow()
-        model.onPromptResult((model.state.value as ShowIntro).prompt!!, PromptOutcome.SUCCEEDED)
+        // One prompt can go wrong by chance: the screen first asks to try again, and nothing else changes.
+        listOf(ShowNotNow to false, ShowDamaged to true).forEach { (screen, damaged) ->
+            model.onShow()
+            model.onPromptResult((model.state.value as ShowIntro).prompt!!, PromptOutcome.SUCCEEDED)
 
-        assertEquals(ShowDamaged, model.state.value)
-        assertTrue(app.crypto.status().needsRepair)
+            assertEquals(screen, model.state.value)
+            assertEquals(damaged, app.crypto.status().needsRepair)
+            assertEquals(!damaged, app.crypto.status().keepsRecoveryKey)
+        }
     }
 
     @Test

@@ -198,7 +198,8 @@ as at every start of Notes. A file with the deletion's time or a later
 one stays: it shows nowhere, but stays stored and goes into later
 backups, until a later version of its note comes
 ([Your data](notes.md#your-data)). Meals does the same with the photos
-of a deleted meal ([Your data](meals.md#your-data)).
+of a deleted meal ([Your data](meals.md#your-data)), and Budget with the
+limits of a deleted category ([Your data](budget.md#your-data)).
 
 ## What a restore does
 

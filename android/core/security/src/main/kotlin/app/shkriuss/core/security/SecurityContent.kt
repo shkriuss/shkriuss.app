@@ -126,10 +126,13 @@ private fun RecoveryKeySection(state: SecurityState, actions: SecurityActions) {
             when {
                 state.kept == Kept.KEPT -> Paragraph(stringResource(R.string.sec_words_kept_here))
                 state.kept == null -> Paragraph(stringResource(R.string.sec_kept_unsure))
-                !state.keysAreInAnotherApp && state.appLock == AppLockState.ON -> Paragraph(stringResource(R.string.sec_unfinished_app_lock))
+                state.keepsNoUnseenWords && !state.keysAreInAnotherApp && state.appLock == AppLockState.ON ->
+                    Paragraph(stringResource(R.string.sec_unfinished_app_lock))
             }
+            if (state.otherKey != OtherKeptKey.NONE) Paragraph(stringResource(R.string.sec_keeps_other))
             Buttons {
                 ShkFilledButton(stringResource(R.string.sec_finish), actions.onEnter)
+                if (state.otherKey != OtherKeptKey.NONE) ShkTonalButton(stringResource(R.string.sec_show_other), actions.onShow)
                 when {
                     state.kept == Kept.KEPT -> ShkTonalButton(stringResource(R.string.sec_show), actions.onShow)
                     state.kept == null -> ShkTonalButton(stringResource(R.string.sec_try_again), actions.onRetry)
@@ -152,9 +155,12 @@ private fun RecoveryKeySection(state: SecurityState, actions: SecurityActions) {
                 Kept.NOT_KEPT -> {
                     val keepers = state.ownKeepers
                     if (keepers.isEmpty()) Paragraph(stringResource(R.string.sec_not_kept)) else KeptIn(keepers)
+                    if (state.otherKey != OtherKeptKey.NONE) Paragraph(stringResource(R.string.sec_keeps_other))
                     Buttons {
+                        if (state.otherKey != OtherKeptKey.NONE) ShkFilledButton(stringResource(R.string.sec_show_other), actions.onShow)
                         OpenKeeperButtons(keepers, actions.onOpenKeeper)
-                        ShkTonalButton(stringResource(R.string.sec_keep_here), actions.onEnter)
+                        // Until the words of the other key showed, the app's own key cannot take its place.
+                        if (state.otherKey != OtherKeptKey.NOT_SHOWN) ShkTonalButton(stringResource(R.string.sec_keep_here), actions.onEnter)
                     }
                 }
                 Kept.NO_SCREEN_LOCK -> Paragraph(stringResource(R.string.sec_not_kept_no_lock))
@@ -195,7 +201,7 @@ private fun RepairSection(state: SecurityState, actions: SecurityActions) {
         Paragraph(stringResource(if (state.needsRepair) R.string.sec_repair else R.string.sec_missing))
         // An unfinished setup says these two in its own section.
         if (isSetUp && state.kept == Kept.KEPT) Paragraph(stringResource(R.string.sec_words_kept_here))
-        val startsOverOnceTheLockIsOff = isSetUp && !state.needsRepair && state.kept != null && state.kept != Kept.KEPT && !state.keysAreInAnotherApp
+        val startsOverOnceTheLockIsOff = isSetUp && !state.needsRepair && state.keepsNoUnseenWords && !state.keysAreInAnotherApp
         if (startsOverOnceTheLockIsOff && state.appLock == AppLockState.ON) Paragraph(stringResource(R.string.sec_unfinished_app_lock))
         Buttons {
             ShkFilledButton(stringResource(if (state.needsRepair) R.string.sec_repair_button else R.string.sec_show_enter), actions.onEnter)

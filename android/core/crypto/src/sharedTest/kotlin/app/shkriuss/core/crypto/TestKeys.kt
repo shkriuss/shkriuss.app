@@ -75,6 +75,12 @@ internal object TestKeys {
     fun decryptFile(key: FileKey, fileId: String, blob: ByteArray): ByteArray =
         key.decryptingStream(fileId, ByteArrayInputStream(blob)).use { it.readBytes() }
 
+    /** What two prompts in a row say about a damaged file: the first refusal can be chance, and only asks to try again. */
+    val DAMAGED_THE_SECOND_TIME: List<BlobAnswer?> = listOf(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, BlobAnswer.DAMAGED_OR_CHANGED)
+
+    /** The answers when a failing [block] runs twice, as [answerOf] gives them. */
+    fun answersOfTwo(block: () -> Unit): List<BlobAnswer?> = List(2) { answerOf(block) }
+
     /** The answer a failing [block] gives, or null if it does not fail with a [BlobException]. */
     fun answerOf(block: () -> Unit): BlobAnswer? = try {
         block()

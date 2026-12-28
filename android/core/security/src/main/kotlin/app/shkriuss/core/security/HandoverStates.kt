@@ -41,6 +41,13 @@ data class HandoverFourWords(val positions: List<Int>, val answers: List<String>
 /** This app does not keep the recovery key now. Nothing can be handed over. */
 data object HandoverNotKept : HandoverScreen
 
+/**
+ * The recovery key that this app keeps is not the one it has its keys
+ * from. Nothing is handed over or signed. Showing it tells the user more
+ * ([ShowWords.otherKeyId]).
+ */
+data object HandoverKeepsOtherKey : HandoverScreen
+
 /** In [HandoverMode.SIGN_DEVICE]: this app has no keys of any recovery key, so it cannot sign. */
 data object HandoverNoKeys : HandoverScreen
 

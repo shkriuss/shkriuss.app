@@ -302,17 +302,23 @@ class ShowViewModel internal constructor(
         }
         work {
             val key = request.step.finish() as RecoveryKey
+            val otherKeyId = if (crypto.setup.isOfAnotherKey(key)) key.keyId.toString() else null
             // The stop runs on the main thread. So does this, and no stop can come between the check and the words.
-            withContext(Dispatchers.Main.immediate) {
-                if (request.askedAt == stops) {
-                    screen.value = ShowWords(key.words())
-                } else if ((screen.value as? ShowIntro)?.prompt?.id == request.id) {
-                    // The screen stopped since the prompt was asked for: nothing shows, and the key is dropped. The
-                    // prompt of a newer request stays.
-                    screen.value = ShowIntro()
-                }
-            }
+            val shows = withContext(Dispatchers.Main.immediate) { showUnlessStopped(request, ShowWords(key.words(), otherKeyId)) }
+            // Only now: until the user has seen them, these words must not be replaced.
+            if (shows && otherKeyId != null) crypto.setup.otherKeyWasShown(key)
         }
+    }
+
+    /** Shows [words], the answer to [request]. False if the screen stopped since the prompt was asked for: then nothing shows. */
+    private fun showUnlessStopped(request: PromptRequest, words: ShowWords): Boolean {
+        if (request.askedAt == stops) {
+            screen.value = words
+            return true
+        }
+        // The key is dropped. The prompt of a newer request stays.
+        if ((screen.value as? ShowIntro)?.prompt?.id == request.id) screen.value = ShowIntro()
+        return false
     }
 
     /**
@@ -334,7 +340,7 @@ class ShowViewModel internal constructor(
                     // "Not kept" only when that is certain. Storage or a Keystore that cannot say now asks to try again.
                     screen.value = when {
                         failed.answer == BlobAnswer.DAMAGED_OR_CHANGED -> ShowDamaged
-                        crypto.setup.keepsNoRecoveryKey() -> ShowNotKept
+                        crypto.setup.keepsNoRecoveryKey() && !crypto.setup.keepsOtherKey() -> ShowNotKept
                         else -> ShowNotNow
                     }
                 }
@@ -401,8 +407,13 @@ class SecurityViewModel internal constructor(
         kept = when {
             status.keepsRecoveryKey -> Kept.KEPT
             !status.hasScreenLock -> Kept.NO_SCREEN_LOCK
-            crypto.setup.keepsNoRecoveryKey() -> Kept.NOT_KEPT
+            status.keepsOtherKey || crypto.setup.keepsNoRecoveryKey() -> Kept.NOT_KEPT
             else -> null
+        },
+        otherKey = when {
+            !status.keepsOtherKey -> OtherKeptKey.NONE
+            crypto.setup.keepsNoRecoveryKey() -> OtherKeptKey.SHOWN
+            else -> OtherKeptKey.NOT_SHOWN
         },
         hasScreenLock = status.hasScreenLock,
         keys = status.hardwareKeys.map { KeyRow(it.kind, it.level) },

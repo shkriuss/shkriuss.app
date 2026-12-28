@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
+import kotlinx.coroutines.withContext
 
 /**
  * Which category is open: a category's `id`, or [NO_CATEGORY] with the
@@ -212,7 +214,8 @@ class CategoryViewModel(
      * so a second does nothing. The category and all its limits are marked
      * deleted, the category closes, and the snackbar "Category deleted"
      * offers Undo. Its entries are not changed. A write the database
-     * refuses changes nothing, and the snackbar says so.
+     * refuses changes nothing, and the snackbar says so. A pressed delete is
+     * written also when the screen goes while it waits for its turn.
      */
     fun confirmDelete() {
         val asked = question.value ?: return
@@ -220,11 +223,13 @@ class CategoryViewModel(
         // Read where the press arrives: a leave while the delete waits for other work ends its Undo.
         val pressed = snackbars.leaveCount()
         viewModelScope.launch(work) {
-            try {
-                snackbars.offer(pressed, deleting = asked.category.id) { repository.deleteCategory(asked.category.id)?.let(BudgetMessage::CategoryDeleted) }
-                closeIfOpen(CategoryKey(asked.category.id, asked.category.kind))
-            } catch (_: SQLException) {
-                snackbars.show(BudgetMessage.CouldNotChange)
+            withContext(NonCancellable) {
+                try {
+                    snackbars.offer(pressed, deleting = asked.category.id) { repository.deleteCategory(asked.category.id)?.let(BudgetMessage::CategoryDeleted) }
+                    closeIfOpen(CategoryKey(asked.category.id, asked.category.kind))
+                } catch (_: SQLException) {
+                    snackbars.show(BudgetMessage.CouldNotChange)
+                }
             }
         }
     }

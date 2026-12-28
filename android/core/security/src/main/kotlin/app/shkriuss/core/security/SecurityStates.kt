@@ -178,17 +178,35 @@ sealed interface ShowScreen
 /** Before the prompt. [prompt] is set while the system prompt is open. */
 data class ShowIntro(val prompt: PromptRequest? = null, val note: KeepNote? = null) : ShowScreen
 
-/** The 24 words, shown once after one prompt. */
-data class ShowWords(val words: List<String>) : ShowScreen
+/**
+ * The 24 words, shown once after one prompt. [otherKeyId] is the short name
+ * of their recovery key if it is not the one this app has its keys from:
+ * the screen then says so, and offers to enter the app's own words.
+ */
+data class ShowWords(val words: List<String>, val otherKeyId: String? = null) : ShowScreen
 
 /** This app does not keep the recovery key, or its Recovery guard is gone. */
 data object ShowNotKept : ShowScreen
 
-/** The kept recovery key is damaged. The words repair it. */
+/** The kept recovery key is damaged: two prompts in a row could not open it. The words repair it. */
 data object ShowDamaged : ShowScreen
 
-/** The keys cannot be read now, so nobody can tell whether the recovery key is kept. The user tries again. */
+/**
+ * The keys cannot be read now, so nobody can tell whether the recovery key
+ * is kept, or one prompt could not open the kept key. The user tries again.
+ */
 data object ShowNotNow : ShowScreen
+
+/** A kept recovery key that is not the one this app has its keys from, as a prompt found out since the app started. */
+enum class OtherKeptKey {
+    NONE,
+
+    /** Its words did not show yet. Until then nothing takes its place, so the screen offers only to show them. */
+    NOT_SHOWN,
+
+    /** Its words showed. They can show again, and the app's own recovery key can take its place. */
+    SHOWN,
+}
 
 /** Where the recovery key of this app stands. */
 enum class RecoveryKeyState {
@@ -216,6 +234,8 @@ data class SecurityState(
     val keyId: String? = null,
     /** Whether this app keeps the recovery key. Null while the kept copy cannot be read: then nobody can tell. */
     val kept: Kept? = Kept.NOT_KEPT,
+    /** Whether this phone keeps another recovery key than the app's instead. [kept] is then [Kept.NOT_KEPT]. */
+    val otherKey: OtherKeptKey = OtherKeptKey.NONE,
     val hasScreenLock: Boolean = true,
     val keys: List<KeyRow> = emptyList(),
     /** True if [keys] may lack a key that the app cannot read now. An empty list then does not mean that there is none. */
@@ -254,6 +274,13 @@ data class SecurityState(
      * damaged. Storing refuses the keys of another recovery key anyway.
      */
     val getKeysKeepers: List<KeeperApp> get() = if (keyId != null) ownKeepers else keepers
+
+    /**
+     * True if this phone certainly keeps no words that the user has not
+     * seen. Only then does a user without the words of this app need to
+     * start over: kept words may bring everything back.
+     */
+    val keepsNoUnseenWords: Boolean get() = kept != null && kept != Kept.KEPT && otherKey != OtherKeptKey.NOT_SHOWN
 
     /** True if any key is not protected by hardware. */
     val softwareOnly: Boolean get() = keys.any { it.level == SecurityLevel.SOFTWARE }

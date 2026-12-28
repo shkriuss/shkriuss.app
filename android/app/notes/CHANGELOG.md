@@ -25,6 +25,20 @@ again with search. Its specification is
   files again. For the others, the security screen offers **Give up these
   files**: nothing can open them any more. Before, no file opened, also
   after you entered the words.
+- If Notes locked while its app lock screen was open, that screen now asks
+  for the system prompt again when you come back. Before, it stayed
+  without a prompt and without its settings until you closed it and opened
+  it again.
+- If the phone keeps another recovery key than the one Notes uses, **Show
+  the recovery key** now says that these are not the words of this app.
+  You can then enter the words of this app, and the phone keeps those.
+  Notes no longer uses the other one for another app. This can happen only
+  after key files went missing. Before, Notes showed those words as its
+  own.
+- If the phone fails once to open the recovery key that it keeps, or the
+  key file of the app lock, Notes now asks you to try again. Only when
+  that fails too does it say that the file is damaged. Before, Notes
+  said so at once.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Notes now says that it could not open your notes.
   Before, Notes could close without a message, also at its very first

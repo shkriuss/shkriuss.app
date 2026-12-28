@@ -87,7 +87,7 @@ class SignDeviceTest {
         assertEquals(otherKey.keyId, app.open().setup.beginSignDevice(request).finish().keyId)
         val unknown = DeviceJoinRequest.of(serverId, address, device.publicKey, KeyId(0x01020304))!!
         assertFalse(app.open().setup.hasKeysOf(unknown.keyId!!))
-        assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { app.open().setup.beginSignDevice(unknown).finish() })
+        assertEquals(BlobAnswer.NEEDS_ANOTHER_RECOVERY_KEY, TestKeys.answerOf { app.open().setup.beginSignDevice(unknown).finish() })
     }
 
     /** Keeps [recovery] in [app] behind a new Recovery guard, as a keeper keeps its copy. */
@@ -107,7 +107,7 @@ class SignDeviceTest {
 
         // A kept copy without that key signs with no other one.
         keep(app, RecoveryKeyDeriver.recoveryKeyset(listOf(key), key))
-        assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { app.open().setup.beginSignDevice(request).finish() })
+        assertEquals(BlobAnswer.NEEDS_ANOTHER_RECOVERY_KEY, TestKeys.answerOf { app.open().setup.beginSignDevice(request).finish() })
     }
 
     @Test

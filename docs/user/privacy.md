@@ -74,6 +74,8 @@ Reminders is released ([Apps](apps.md)). On your phone, it stores:
 - for each reminder, times only: when it was last dealt with, the end of
   a snooze, and the times of its alarm and its notification;
 - the settings of its app lock;
+- whether sync is on, and where it stands: numbers and record IDs, no
+  title;
 - its keys, kept as Water's are.
 
 The titles are text you write. Reminders keeps them in its own storage,
@@ -100,6 +102,8 @@ On your phone, Tasks stores:
   reminder was last dealt with, the end of a snooze, and the times of
   its alarm and its notification;
 - the settings of its app lock;
+- whether sync is on, and where it stands: numbers and record IDs, no
+  title and no name of a list;
 - its keys, kept as Water's are.
 
 The titles and the names of lists are text you write. Tasks keeps them
@@ -185,12 +189,18 @@ On your phone, Budget stores:
   amount, name or note;
 - its keys, kept as Water's are.
 
-The names and the notes are text you write. A deleted entry or category
-is deleted for good once its **Undo** ends: its content is cleared.
-What stays is a marked row with no content. A backup you made before
-that still holds it: delete such a backup where you put it. Budget
-stores no name of yours, no location, no bank data and no data from
-other apps. It has no exchange rates.
+The names and the notes are text you write. A deleted entry, or a
+deleted category with its limits, is deleted for good once its **Undo**
+ends: its content is cleared. What stays is a marked row with no content.
+A backup you made before that still holds it: delete such a backup where
+you put it. A limit can still come after its category was deleted,
+through sync or a restore. If it is older than that deletion, it is
+deleted for good too, the next time Budget starts. One exception: if it is
+as new as that deletion or newer, it stays on the phone, shows nowhere
+and goes into later backups, and with sync on, it is on your server too,
+locked ([Your data](budget.md#your-data)). Budget stores no name of
+yours, no location, no bank data and no data from other apps. It has no
+exchange rates.
 
 Your keyboard sees what you type into an amount, a note, a name or a
 search, as in any app. Budget asks it not to learn them. A keyboard can

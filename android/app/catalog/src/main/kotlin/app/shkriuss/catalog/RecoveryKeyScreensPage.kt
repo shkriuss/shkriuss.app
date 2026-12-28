@@ -42,6 +42,7 @@ import app.shkriuss.core.security.HandoverAsk
 import app.shkriuss.core.security.HandoverContent
 import app.shkriuss.core.security.HandoverFailed
 import app.shkriuss.core.security.HandoverFourWords
+import app.shkriuss.core.security.HandoverKeepsOtherKey
 import app.shkriuss.core.security.HandoverMode
 import app.shkriuss.core.security.HandoverNoKeys
 import app.shkriuss.core.security.HandoverNotKept
@@ -50,6 +51,7 @@ import app.shkriuss.core.security.KeeperApp
 import app.shkriuss.core.security.KeepNote
 import app.shkriuss.core.security.Kept
 import app.shkriuss.core.security.KeyRow
+import app.shkriuss.core.security.OtherKeptKey
 import app.shkriuss.core.security.RecoveryKeyState
 import app.shkriuss.core.security.SecurityActions
 import app.shkriuss.core.security.SecurityContent
@@ -109,6 +111,9 @@ enum class SecuritySample(@param:StringRes val title: Int) {
     SecurityUnfinishedKept(R.string.sample_security_unfinished_kept),
     SecurityUnfinishedAppLock(R.string.sample_security_unfinished_app_lock),
     EnterStartOverFiles(R.string.sample_enter_start_over_files),
+    ShowOtherWords(R.string.sample_show_other_words),
+    HandoverOtherKept(R.string.sample_handover_other_kept),
+    SecurityOtherKept(R.string.sample_security_other_kept),
 }
 
 /**
@@ -481,6 +486,23 @@ private fun Sample(sample: SecuritySample, onBack: () -> Unit, modifier: Modifie
         )
         SecuritySample.EnterStartOverFiles ->
             EnterContent(EnterStartOverOffer(losesFiles = true), false, EnterActions(onBack = onBack), modifier)
+        SecuritySample.ShowOtherWords ->
+            ShowContent(ShowWords(sampleWords, otherKeyId = "5e6f7a8b"), false, ShowActions(onBack = onBack), modifier)
+        SecuritySample.HandoverOtherKept ->
+            HandoverContent(HandoverKeepsOtherKey, SAMPLE_ASKER, SAMPLE_KEEPER, false, HandoverActions(onDeny = onBack), modifier)
+        SecuritySample.SecurityOtherKept -> SecurityContent(
+            SecurityState(
+                loaded = true,
+                recoveryKey = RecoveryKeyState.SET_UP,
+                keyId = SAMPLE_KEY_ID,
+                kept = Kept.NOT_KEPT,
+                otherKey = OtherKeptKey.SHOWN,
+                keys = listOf(KeyRow(HardwareKeyKind.RECOVERY_GUARD, SecurityLevel.TEE)),
+            ),
+            false,
+            security,
+            modifier,
+        )
     }
 }
 

@@ -311,6 +311,22 @@ class BudgetBackupContentTest {
     }
 
     @Test
+    fun aLimitOfABackupThatIsOlderThanTheDeletionOfItsCategoryHereGoesAfterTheRestore() = runBlocking {
+        // The backup of another phone, which set a limit before the category was deleted here.
+        restore(content, listOf(BudgetBackupCodec.encode(categoryRow(name = "", kind = 0, fields = RecordFields(FOOD, 1_000, 5_000, 5_000)))))
+        val older = limitRow(fields = fields(1, updatedAt = 4_999))
+        val newer = limitRow(fields = fields(2, updatedAt = 5_001))
+        val sweeping = BudgetBackupContent(database, clock, ids) { repository.sweep() }
+
+        restore(sweeping, listOf(BudgetBackupCodec.encode(categoryRow()), BudgetBackupCodec.encode(older), BudgetBackupCodec.encode(newer)))
+
+        assertEquals("only the one that is newer than the deletion stays", listOf(newer.record), database.limits().live().map { it.record })
+        val gone = checkNotNull(database.limits().find(older.record.id))
+        assertEquals(BudgetRules.wiped(gone), gone)
+        assertEquals("deleted with the category's time", 5_000L, gone.record.deletedAt)
+    }
+
+    @Test
     fun afterTheTransactionTheSweepRunsOnceAndAfterARefusedRestoreNever() {
         var sweeps = 0
         val sweeping = BudgetBackupContent(database, clock, ids) { sweeps++ }

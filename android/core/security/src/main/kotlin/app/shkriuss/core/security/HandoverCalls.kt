@@ -71,13 +71,13 @@ internal fun refusalResult(refusal: HandoverRefusal?): Intent? = refusal?.let { 
 /**
  * Why the keeper's handover screen gives no keys when the user taps
  * **Close** on [screen] (ADR 0041, point 16): `NOT_KEEPER` when it keeps
- * no key now, also when the kept copy turned out damaged, so that the
- * asking app offers the 24 words. `OTHER_KEY` when it has no keys of the
- * recovery key the Sync app named. None otherwise: the asking app changes
- * nothing.
+ * no key now, also when the kept copy turned out damaged or to be another
+ * recovery key, so that the asking app offers the 24 words. `OTHER_KEY`
+ * when it has no keys of the recovery key the Sync app named. None
+ * otherwise: the asking app changes nothing.
  */
 internal fun closingRefusal(screen: HandoverScreen): HandoverRefusal? = when (screen) {
-    HandoverNotKept, HandoverNoKeys -> HandoverRefusal.NOT_KEEPER
+    HandoverNotKept, HandoverNoKeys, HandoverKeepsOtherKey -> HandoverRefusal.NOT_KEEPER
     is HandoverOtherKey -> HandoverRefusal.OTHER_KEY
     is HandoverFailed -> if (screen.damaged) HandoverRefusal.NOT_KEEPER else null
     else -> null

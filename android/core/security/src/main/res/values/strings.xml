@@ -31,6 +31,8 @@
     <string name="sec_show">Show the recovery key</string>
     <string name="sec_not_kept">This phone does not keep the recovery key. Your paper copy is the only copy. To keep it here, enter the words once.</string>
     <string name="sec_keep_here">Enter the words to keep it here</string>
+    <string name="sec_keeps_other">This phone keeps another recovery key, not the one of this app. Other apps on this phone and old backups may need its words, so show them and write them down first. The next recovery key that this phone keeps takes its place.</string>
+    <string name="sec_show_other">Show the words of the other key</string>
     <string name="sec_kept_unsure">This app cannot tell now whether it keeps the recovery key. Try again in a moment.</string>
     <string name="sec_not_kept_no_lock">This phone cannot keep the recovery key, because it has no screen lock. Your paper copy is the only copy.</string>
     <string name="sec_section_screen_lock">Screen lock</string>
@@ -126,6 +128,10 @@
     <string name="sec_show_intro">The words show after you confirm that it is you. Make sure nobody can see your screen. If TalkBack is on, it reads the words aloud.</string>
     <string name="sec_prompt_show">Show the recovery key</string>
     <string name="sec_show_words_intro">Your 24 words, in order. They leave the screen when you close it or switch to another app.</string>
+    <!-- The phone kept a recovery key that is not the one this app has its keys from. -->
+    <string name="sec_show_other_key">These are not the words of this app. They belong to another recovery key, whose short name is %1$s.</string>
+    <string name="sec_show_other_words_intro">Write these 24 words down before you do anything else: other apps on this phone and old backups may need them. They leave the screen when you close it or switch to another app. Then enter the words of this app, so that this phone keeps those instead.</string>
+    <string name="sec_show_enter_own">Enter the words of this app</string>
     <string name="sec_show_not_kept">This phone does not keep the recovery key any more. Maybe the screen lock was removed. Enter the words once to keep it here again.</string>
     <string name="sec_show_damaged">The recovery key kept on this phone is damaged. Enter your 24 words to repair it.</string>
     <string name="sec_show_enter">Enter the words</string>
@@ -208,7 +214,7 @@
     <string name="sec_prompt_check_words">Check your recovery words</string>
     <string name="sec_turn_on_mismatch">A word does not match. Check your paper and try again. If your paper is wrong, show the recovery key on the security screen and write it down again.</string>
     <string name="sec_turn_on_not_this_app">These are not the words of this app\'s recovery key. Check each word on your paper.</string>
-    <string name="sec_turn_on_kept_unreadable">This phone could not read the recovery key it keeps. Enter all 24 words from your paper instead.</string>
+    <string name="sec_turn_on_kept_unreadable">This phone cannot check your words with the recovery key it keeps. Enter all 24 words from your paper instead.</string>
     <string name="sec_turn_on_locking">Confirm that it is you once more. This makes the key of the app lock.</string>
     <string name="sec_prompt_turn_on">Turn on the app lock</string>
     <string name="sec_turn_on_cancelled">The app lock is still off.</string>
@@ -253,6 +259,7 @@
     <string name="sec_handover_not_kept">%1$s does not keep the recovery key on this phone now, so it cannot give %2$s its keys. Maybe the screen lock was removed. Enter the words in %2$s instead.</string>
     <string name="sec_handover_failed">The keys could not be made now. Try again in a moment.</string>
     <string name="sec_handover_damaged">The recovery key kept in %1$s is damaged. Enter your 24 words in %1$s to repair it.</string>
+    <string name="sec_handover_keeps_other">The recovery key kept in %1$s is not the one that %1$s uses, so it cannot help here. Open %1$s, show the words of the key it keeps and write them down. If the app that asks needs exactly those words, enter them there.</string>
     <string name="sec_handover_close">Close</string>
     <string name="sec_prompt_handover">Give %1$s its keys</string>
     <string name="sec_prompt_handover_check">Check your recovery words for %1$s</string>

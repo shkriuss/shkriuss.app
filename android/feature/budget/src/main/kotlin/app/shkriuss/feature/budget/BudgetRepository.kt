@@ -452,7 +452,11 @@ class BudgetRepository(
 
     /**
      * Wipes every deleted record that is not wiped yet, but those of an
-     * Undo that is still open, [openUndo], in one transaction, then
+     * Undo that is still open, [openUndo]. Then it deletes and wipes, with
+     * the category's time (`RecordWriter.deleteAndWipeAt`, ADR 0046), each
+     * limit that is older than its deleted and wiped category (spec, "A
+     * limit of a deleted category"; a category whose Undo is open is not
+     * wiped, so its limits stay). All of it is one transaction, and then it
      * checkpoints the write-ahead file (spec, "Deleting and the wipe",
      * points 4 and 5). It runs at every start, before a backup lists its
      * records and after a restore, so a stop before a wipe or its
@@ -465,7 +469,8 @@ class BudgetRepository(
             database.withWriteTransaction<Int> {
                 categories.deletedNotWipedIds().filter { it !in openUndo }.count { categoryWriter.wipe(it, BudgetRules::wiped) != null } +
                     entries.deletedNotWipedIds().filter { it !in openUndo }.count { entryWriter.wipe(it, BudgetRules::wiped) != null } +
-                    limits.deletedNotWipedIds().filter { it !in openUndo }.count { limitWriter.wipe(it, BudgetRules::wiped) != null }
+                    limits.deletedNotWipedIds().filter { it !in openUndo }.count { limitWriter.wipe(it, BudgetRules::wiped) != null } +
+                    limits.olderThanTheirWipedCategory().count { limitWriter.deleteAndWipeAt(it.id, it.categoryUpdatedAt, BudgetRules::wiped) != null }
             }
         } catch (refused: SQLException) {
             // The content of an earlier wipe may still be in the write-ahead file.

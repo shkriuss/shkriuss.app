@@ -141,12 +141,15 @@ class AppLockViewModelsTest {
         val watcher = watcherOf(app).also { it.refresh() }
         val model = unlockModel(app, watcher)
 
-        model.onUnlock()
-        model.onPromptResult(model.state.value.prompt!!, PromptOutcome.SUCCEEDED)
+        // One prompt can go wrong by chance, so the screen first asks to try again.
+        listOf(LockNote.NOT_NOW, LockNote.DAMAGED).forEach { note ->
+            model.onUnlock()
+            model.onPromptResult(model.state.value.prompt!!, PromptOutcome.SUCCEEDED)
 
-        assertEquals(LockNote.DAMAGED, model.state.value.note)
-        assertEquals(AppGate.LOCKED, watcher.gate.value)
-        assertTrue(app.crypto.appLock.isLocked())
+            assertEquals(note, model.state.value.note)
+            assertEquals(AppGate.LOCKED, watcher.gate.value)
+            assertTrue(app.crypto.appLock.isLocked())
+        }
     }
 
     // The app lock screen.
@@ -841,6 +844,9 @@ class AppLockViewModelsTest {
         val model = turnOnModel(app)
         model.onContinue()
 
+        answer(model, PromptOutcome.SUCCEEDED)
+        assertEquals("the first time the user tries again", TurnOnReading(note = KeepNote.FAILED), model.state.value)
+        model.onRead()
         answer(model, PromptOutcome.SUCCEEDED)
 
         assertTrue((model.state.value as TurnOnAllWords).keptUnreadable)
