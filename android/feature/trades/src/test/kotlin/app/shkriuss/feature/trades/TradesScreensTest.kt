@@ -9,6 +9,7 @@ import app.shkriuss.core.testing.writeTo
 import java.math.BigInteger
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -143,8 +144,10 @@ class TradesScreensTest {
         val screen = parts.trade()
         screen.opened(id)
         screen.asks()
-        // The main thread, which closes the trade, comes to it only once the trade is back.
+        parts.work.hold()
         screen.confirmDelete()
+        // Off the main thread: a delete that ends on it would close the trade before the Undo. So the main thread comes to it only once the trade is back.
+        thread { parts.work.release() }.join()
         withoutTheMainThread { parts.snackbars.current.value != null && screen.state.value == null }
         parts.snackbars.undo()
         withoutTheMainThread { screen.state.value?.trade != null }

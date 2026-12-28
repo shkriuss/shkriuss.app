@@ -253,12 +253,15 @@ class TradesRepositoryTest {
             assertNull(runBlocking { repository.deleteFill(TestIdSource.idNumber(99)) })
         }
         runBlocking { repository.deleteTrade(id) }
+        // Sync brings a buy that the other phone added before it heard of the delete.
+        database.take(foreignFill(90, id, updatedAt = 5))
         writesNothing {
             assertEquals("Its trade counts first", Written.TRADE_IS_GONE, runBlocking { repository.changeFill(first, FillEdit(feeMinor = 5)) })
             assertEquals(Written.TRADE_IS_GONE, runBlocking { repository.addFill(repository.newFillId(), id, SOLD) })
             assertEquals(Written.TRADE_IS_GONE, runBlocking { repository.addFill(repository.newFillId(), TestIdSource.idNumber(99), SOLD) })
             assertEquals(Written.TRADE_IS_GONE, runBlocking { repository.changeTrade(id, TradeEdit(asset = "MSFT")) })
             assertNull(runBlocking { repository.deleteFill(first) })
+            assertNull("Its trade is deleted", runBlocking { repository.deleteFill(TestIdSource.idNumber(90)) })
             assertNull(runBlocking { repository.deleteTrade(id) })
             assertNull(runBlocking { repository.deleteTrade(TestIdSource.idNumber(99)) })
         }

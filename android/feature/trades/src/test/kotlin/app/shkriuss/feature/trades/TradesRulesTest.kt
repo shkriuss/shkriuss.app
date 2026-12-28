@@ -105,7 +105,9 @@ class TradesRulesTest {
 
     @Test
     fun aDeletedRecordIsTakenWithItsContentOrExactlyWiped() {
-        val gone = trade.copy(record = deleted)
+        val gone = trade.copy(record = deleted, lesson = "Wait longer")
+        // Written out, because the other tests compare with `wiped` itself.
+        assertEquals(TradeEntity(deleted, 1, asset = "", currency = "", reason = "", lesson = "", fillChanges = 0), TradesRules.wiped(gone))
         assertTrue(TradesRules.mayBeTaken(gone))
         assertTrue(TradesRules.mayBeTaken(TradesRules.wiped(gone)))
         assertFalse("Not deleted, but wiped", TradesRules.mayBeTaken(TradesRules.wiped(trade)))
@@ -114,9 +116,9 @@ class TradesRulesTest {
 
         val goneFill = fill.copy(record = deleted)
         val wipedFill = TradesRules.wiped(goneFill)
+        assertEquals(FillEntity(deleted, 1, fill.tradeId, side = 0, day = 0, minuteOfDay = 0, quantity = 0, price = 0, feeMinor = 0), wipedFill)
         assertTrue(TradesRules.mayBeTaken(goneFill))
         assertTrue(TradesRules.mayBeTaken(wipedFill))
-        assertEquals("It still names its trade", fill.tradeId, wipedFill.tradeId)
         assertFalse(TradesRules.mayBeTaken(TradesRules.wiped(fill)))
         assertFalse(TradesRules.mayBeTaken(wipedFill.copy(tradeId = "")))
         assertFalse(TradesRules.mayBeTaken(wipedFill.copy(feeMinor = 1)))
@@ -132,8 +134,10 @@ class TradesRulesTest {
 
     @Test
     fun theNewestSettingsCountThenTheLargerId() {
-        fun row(id: Long, updatedAt: Long, currency: String) = SettingsEntity(fields.copy(id = TestIdSource.idNumber(id), updatedAt = updatedAt), id, currency)
-        val rows = listOf(row(1, 5, "USD"), row(3, 7, "EUR"), row(2, 7, "GEL"))
+        fun row(id: Long, createdAt: Long, updatedAt: Long, currency: String) =
+            SettingsEntity(RecordFields(TestIdSource.idNumber(id), createdAt, updatedAt, deletedAt = null), id, currency)
+        // The one that was made last is not the newest.
+        val rows = listOf(row(1, 5, 5, "USD"), row(3, 1, 7, "EUR"), row(2, 2, 7, "GEL"))
         assertEquals("EUR", TradesRules.settingsInUse(rows)?.currency)
         assertEquals("EUR", TradesRules.settingsInUse(rows.reversed())?.currency)
         assertNull(TradesRules.settingsInUse(emptyList()))
