@@ -1586,7 +1586,7 @@ Rules that keep every device ending the same:
    deleted record that is not wiped yet is held back. Otherwise
    another device could wipe it while **Undo** is still open on the
    first device, and **Undo** would bring back an empty record. Today
-   Notes, Budget, Meals, Calendar and Trades wipe.
+   Notes, Budget, Meals, Calendar, Trades and Shelf wipe.
 10. An app writes to a record only for the user's own action on that
     record, to wipe it, to seal its file key again, to delete it with
     the time of the record it belongs to, as below, or to repair a time
@@ -1610,7 +1610,9 @@ Rules that keep every device ending the same:
     Meals does the same for a photo of a meal
     ([Meals' spec](../apps/meals/spec.md#sync), point 3), and Trades for
     a buy or sell of a trade
-    ([Trades' spec](../apps/trades/spec.md#what-syncs), point 5).
+    ([Trades' spec](../apps/trades/spec.md#what-syncs), point 5). Shelf
+    does it for a photo of an item
+    ([Shelf's spec](../apps/shelf/spec.md#deleting-and-the-wipe)).
     Calendar does it with two records of one kind: when two phones each
     changed the same date of a repeating event, the changed record that
     is older is deleted and wiped with the `updatedAt` of the one that

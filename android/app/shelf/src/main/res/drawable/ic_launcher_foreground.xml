@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon foreground: three boxes of different sizes on a shelf, inside the safe zone of an adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M37,48 L49,48 L49,62 L37,62 Z M52,38 L60,38 L60,62 L52,62 Z M63,54 L71,54 L71,62 L63,62 Z M34,65 L74,65 L74,70 L34,70 Z" />
+</vector>

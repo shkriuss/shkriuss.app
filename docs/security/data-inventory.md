@@ -4,7 +4,7 @@ What each app stores on the phone, where, whether it is in a backup, and
 what leaves the phone and how.
 
 - Status: covers Catalog, Water, Reminders, Tasks, Notes, Sync, Budget,
-  Meals, Calendar and Trades. It is
+  Meals, Calendar, Trades and Shelf. It is
   written from the code, not from other pages. The file names and keys
   below are the ones in the code.
 - Each later app adds its section before its first release.
@@ -27,14 +27,15 @@ what leaves the phone and how.
    ([build.md](../development/build.md#logging-check)).
 5. **No storage permission.** A file enters or leaves only through
    Android's file picker, to or from the place the user picks. A photo
-   may also come from Android's camera, which writes it into Meals'
-   own capture file through Meals' camera provider.
+   may also come from Android's camera, which writes it into the app's
+   own capture file through the app's camera provider (Meals and
+   Shelf).
 6. **Records are marked deleted, not removed.** Every record has `id`,
    `createdAt`, `updatedAt`, `deletedAt` and a local `changeNumber`
    ([data.md](../architecture/data.md)). A deleted record keeps its
    content, except where an app wipes it
    ([ADR 0042](../adr/0042-wiping-the-content-of-deleted-records.md)):
-   Notes, Budget, Meals, Calendar and Trades do.
+   Notes, Budget, Meals, Calendar, Trades and Shelf do.
 7. **A damaged database is kept.** If SQLite finds an app's database
    damaged, the app never deletes it. A database that is empty or gone
    counts as damaged too, if the app had one. The empty file
@@ -46,7 +47,7 @@ what leaves the phone and how.
    goes at the next start that can read that folder.
    **Start empty** moves what there is into `shk-damaged/` in the
    app's no-backup folder: the database, its write-ahead file, and in
-   Notes and Meals the folder of the encrypted files.
+   Notes, Meals and Shelf the folder of the encrypted files.
    It holds what was left of the database, not encrypted by the app, and
    is in no backup and never leaves the phone. It stays until the user
    deletes it in Settings or clears the app's storage. The empty file
@@ -55,8 +56,8 @@ what leaves the phone and how.
 
 ### The database file after a wipe
 
-This is for the five apps that wipe: Notes, Budget, Meals, Calendar and
-Trades.
+This is for the six apps that wipe: Notes, Budget, Meals, Calendar,
+Trades and Shelf.
 
 1. When rows grow and move, SQLite can leave an old copy of a row in the
    unused part of a page, also of a row that is wiped later. So after a
@@ -1325,3 +1326,64 @@ looks up a price.
 - In Android's Settings, open **Apps**, then **Trades**, **Storage**, and
   tap **Clear storage**. Everything above goes, the keys too. Uninstalling
   Trades does the same.
+
+## Shelf (`app.shkriuss.shelf`)
+
+Shelf is in development. Its data and its rules are in place, but its
+screens are not: it shows one line, behind the app lock, and nothing can
+be typed and no photo added yet. It makes no backup and does not sync.
+When it starts, it sweeps: it wipes what is still deleted and removes the
+streams that no photo needs.
+
+### On the phone
+
+Everything is in Shelf's private storage, except the keys that the
+Android Keystore holds.
+
+| What | Where | What it holds | In a backup |
+|---|---|---|---|
+| The database `shelf.db` | Shelf's database folder | Three record tables ([spec.md](../apps/shelf/spec.md#data)). `place`, one row per place: **its name**. `item`, one row per item: **its name**, the random ID of its place, **the exact spot in it**, how many there are, **its note**, and how many times a photo of it was added, removed or brought back. `photo`, one row per photo: the random ID of its item, its place among the new photos of the Save that added it, its size, and its file key, wrapped by the `file-key` keyset. Each row also has its random ID, its times and its deletion marker. The table `change_counter` holds one number. The seven `sync_` tables hold the state of sync on this phone, as in Water: numbers, times and random IDs only. **Text: the names of places, and the names, spots and notes of items.** | No backup yet |
+| The streams of the photos, `photos/` | Shelf's no-backup folder | As in Meals: one file per photo, named by the random ID of its record, **encrypted** with its own random key ([crypto-design.md](crypto-design.md#file-keys)). While a photo is made, `<id>.part`, deleted at every start. The folder is made with the first photo. | No backup yet |
+| The camera's file, `camera/capture.jpg` | Shelf's no-backup folder | Where the camera app writes the photo it takes, **not encrypted**, through Shelf's camera provider ([permissions.md](permissions.md#shelf-appshkriussshelf)). Made empty when the camera is to start, which no screen of Shelf does yet. Cut to zero and removed once Shelf has made the stored photo from it, when the camera returns with none, when the form closes, and, if one is left, at every start. | No |
+| The preferences file `app.shkriuss.core.security` | Shelf's preferences folder | The settings of the app lock, as in Water ([ADR 0032](../adr/0032-app-lock-settings-in-android-preferences.md)). Shelf has no screen that changes them yet. | No |
+| Key files, `shk-keys/` | Shelf's no-backup folder | As in Meals. Before the recovery key: `file-key`, one random key that exists only on this phone, made at the first photo. Shelf has no screen for the recovery key yet, so none of the others exists ([crypto-design.md](crypto-design.md#where-keys-are-stored)). | No |
+| The note of the recovery key, the file `shk-keys-recovery-key-id` | Shelf's no-backup folder | The short name of the recovery key, 4 bytes, not encrypted. It is not secret and opens nothing. The app writes it when it gets its keys, and asks for the same 24 words by it if key files go missing ([crypto-design.md](crypto-design.md#unfinished-or-a-new-app)). | No |
+| Set-aside key files, `shk-keys-set-aside/` | Shelf's no-backup folder | A copy of a keyset file, kept before the file is written again: one that could not be read, or the `record` or `backup` that a start over replaces. Still wrapped. | No |
+| Hardware keys | The Android Keystore, in StrongBox where the phone has it | As in Water ([crypto-design.md](crypto-design.md#hardware-keys)). | No |
+
+- **Deleted items, photos and places are wiped.** A deleted item with its
+  photos, or a deleted place, keeps its content only while its **Undo** is
+  open. Then the names, the place and spot, the number, the note, and the
+  place, size and wrapped key of each photo are cleared in the database,
+  and the streams of the photos are removed. A photo removed in the form
+  is wiped the same way, right after the save. What is left is the
+  deletion marker: the random ID and the times, and of a photo also the
+  random ID of its item ([spec.md](../apps/shelf/spec.md#the-wiped-form)).
+  A stop before a wipe is mended at the next start.
+- `shelf.db` is opened with SQLite's `secure_delete` on, so the bytes a
+  write clears are written over. After a wipe, SQLite also
+  [writes the whole file anew](#the-database-file-after-a-wipe), so that
+  no old copy of a cleared row stays in it. Android's SQLite keeps the
+  write-ahead files `shelf.db-wal` and `shelf.db-shm` next to the
+  database. They can hold rows and texts too, until SQLite writes them
+  into `shelf.db`. After a wipe, and at every start, Shelf moves them into
+  `shelf.db` and cuts the write-ahead file to zero.
+- What a wipe cannot reach: old blocks that the flash storage keeps, of
+  the streams, of `shelf.db` and of its write-ahead file, under Android's
+  file-based encryption.
+
+Android also keeps a picture of Shelf's screen in the recent apps, as for
+Water.
+
+### What leaves the phone, and how
+
+Nothing. Shelf makes no backup and does not sync yet, and no screen of it
+saves a copy of a photo yet. Its courier provider answers no call, and
+the handover between apps gives nothing, since Shelf keeps no recovery
+key ([permissions.md](permissions.md#shelf-appshkriussshelf)).
+
+### How to delete it
+
+- In Android's Settings, open **Apps**, then **Shelf**, **Storage**, and
+  tap **Clear storage**. Everything above goes, the keys too. Uninstalling
+  Shelf does the same.
