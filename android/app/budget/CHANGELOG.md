@@ -28,15 +28,14 @@ month against the limits you plan. Its specification is
   synced. The first start after the update clears what older versions
   left.
 - When another phone set or changed a limit of a category before you
-  deleted the category here, Budget now deletes that limit too, also if
-  it comes with a restore. Before, it stayed: no screen showed it, but
-  its currency stayed under **In use**, and it went into every backup and
-  to your other phones. The first start after the update deletes such
-  limits that older versions left. If the other phone changed the limit
-  after your deletion, that newer change still stays.
-- A **Delete** is now always written once you tap it. Before, it could
-  get lost without a word if you swiped Budget away in the moment in
-  which it was still writing another change.
+  deleted the category here, Budget now deletes that limit too, the next
+  time it starts, also if it came with a restore. Before, it stayed: no
+  screen showed it, but its currency stayed under **In use**, and it went
+  into every backup and to your other phones. The first start after the
+  update deletes such limits that older versions left. If the other phone
+  changed the limit after your deletion, that newer change still stays.
+- A **Delete** no longer gets lost without a word when its screen closes
+  while Budget is still writing another change.
 
 ## 1.1.1 (2026-12-27)
 

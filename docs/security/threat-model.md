@@ -587,8 +587,10 @@ What does not:
    server can use this race when it happens, but cannot cause it, and
    it touches only such a file. The owner kept it as a known limit
    ([ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
-   The same holds for a photo of a meal in Meals, and for a limit of a
-   category in Budget, where a new name of the category is the edit.
+   The same holds for a photo of a meal in Meals. In Budget it can
+   happen to a limit of a deleted category that is renamed on another
+   phone, but only if the server holds the new name back until Budget
+   has started again.
 6. Handing out an old deletion of a file in Notes, or of a photo in
    Meals. A phone that does
    not hold the file's bytes takes the deletion over its own later

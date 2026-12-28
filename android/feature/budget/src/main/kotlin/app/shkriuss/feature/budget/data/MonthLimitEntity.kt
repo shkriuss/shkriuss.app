@@ -53,11 +53,6 @@ data class LimitOfWipedCategory(
     val categoryUpdatedAt: Long,
 )
 
-/** What the two reads of [LimitOfWipedCategory] share. A deleted category with no name is wiped: `BudgetRules` lets none be partly wiped. */
-private const val OLDER_THAN_THEIR_WIPED_CATEGORY =
-    "SELECT month_limit.id AS id, category.updatedAt AS categoryUpdatedAt FROM month_limit JOIN category ON category.id = month_limit.categoryId " +
-        "WHERE month_limit.deletedAt IS NULL AND category.deletedAt IS NOT NULL AND category.name = '' AND month_limit.updatedAt < category.updatedAt"
-
 /** Reads of the limits. Only `RecordWriter` writes them (docs/architecture/data.md). */
 @Dao
 interface MonthLimitDao : RecordDao<MonthLimitEntity> {
@@ -90,12 +85,14 @@ interface MonthLimitDao : RecordDao<MonthLimitEntity> {
      * Each limit that is not deleted, of a category that is deleted and
      * wiped, and whose `updatedAt` is before the category's
      * (docs/apps/budget/spec.md, "A limit of a deleted category"). One with
-     * the category's time or a later one is not in it.
+     * the category's time or a later one is not in it. A deleted category
+     * with no name is wiped: `BudgetRules` lets none be partly wiped.
      */
-    @Query(OLDER_THAN_THEIR_WIPED_CATEGORY)
+    @Query(
+        "SELECT month_limit.id AS id, category.updatedAt AS categoryUpdatedAt " +
+            "FROM month_limit JOIN category ON category.id = month_limit.categoryId " +
+            "WHERE month_limit.deletedAt IS NULL AND category.deletedAt IS NOT NULL AND category.name = '' " +
+            "AND month_limit.updatedAt < category.updatedAt",
+    )
     suspend fun olderThanTheirWipedCategory(): List<LimitOfWipedCategory>
-
-    /** What [olderThanTheirWipedCategory] gives, of the category [categoryId] only. */
-    @Query("$OLDER_THAN_THEIR_WIPED_CATEGORY AND category.id = :categoryId")
-    suspend fun olderThanTheirWipedCategory(categoryId: String): List<LimitOfWipedCategory>
 }

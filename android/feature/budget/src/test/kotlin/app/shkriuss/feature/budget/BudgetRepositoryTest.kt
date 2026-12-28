@@ -423,13 +423,12 @@ class BudgetRepositoryTest {
             assertEquals("The Undo can still bring the category back", 1, database.limits().liveOf(food.id).size)
 
             if (undone) repository.undo(undo)
-            repository.wipe(undo)
+            // The one sweep wipes the category that is not wiped yet, and then takes its limit too.
+            repository.sweep()
 
             assertEquals("Undone: $undone", if (undone) Money(70_000, "EUR") else null, limitIn(food.id, DECEMBER))
             assertEquals("Undone: $undone", if (undone) 1 else 0, database.limits().liveOf(food.id).size)
-            if (undone) repository.wipe(checkNotNull(repository.deleteCategory(food.id)))
         }
-        assertEquals(emptyList<MonthLimitEntity>(), database.limits().live())
     }
 
     @Test

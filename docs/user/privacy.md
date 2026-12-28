@@ -193,13 +193,14 @@ The names and the notes are text you write. A deleted entry, or a
 deleted category with its limits, is deleted for good once its **Undo**
 ends: its content is cleared. What stays is a marked row with no content.
 A backup you made before that still holds it: delete such a backup where
-you put it. One exception: a limit that comes after its category was
-deleted, through sync or a restore, and is as new as that deletion or
-newer. It stays on the phone, shows nowhere and goes into later backups,
-and with sync on, it is on your server too, locked
-([Your data](budget.md#your-data)). Budget stores no name of yours, no
-location, no bank data and no data from other apps. It has no exchange
-rates.
+you put it. A limit can still come after its category was deleted,
+through sync or a restore. If it is older than that deletion, it is
+deleted for good too, the next time Budget starts. One exception: if it is
+as new as that deletion or newer, it stays on the phone, shows nowhere
+and goes into later backups, and with sync on, it is on your server too,
+locked ([Your data](budget.md#your-data)). Budget stores no name of
+yours, no location, no bank data and no data from other apps. It has no
+exchange rates.
 
 Your keyboard sees what you type into an amount, a note, a name or a
 search, as in any app. Budget asks it not to learn them. A keyboard can

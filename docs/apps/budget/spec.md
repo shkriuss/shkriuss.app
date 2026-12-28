@@ -506,25 +506,24 @@ category is gone, so nobody could remove it.
    later version of its category comes. Until then it stays stored,
    syncs, goes into backups, and its currency stays under **In use**
    ([The currency dialog](#the-currency-dialog)).
-4. Budget does it at every start, before a backup lists its records and
-   after a restore, as it wipes (point 4 above), when the **Undo** of a
-   deleted category ends, and in the transaction of each page of sync
-   that takes a deleted category or a limit of one. Never while an
+4. Budget does it in the sweep only: at every start, before a backup
+   lists its records and after a restore (point 4 above). Not in the
+   page of sync that brings the limit: a new name of the category, which
+   brings the category back, can still come behind it. Never while an
    **Undo** may still bring the category back: such a category is not
    wiped yet. Then the write-ahead file is checkpointed, as after every
    wipe.
 5. A limit whose category is not stored stays: the category can still
    come.
-6. **A known limit**, kept by the owner, as for
-   [a file of a deleted note](../notes/spec.md#a-file-of-a-deleted-note),
-   point 6: the end can depend on the order in which records arrive. A
-   limit is set on phone A, then phone B deletes its category before it
-   sees the limit, then phone C, which has not seen the deletion, renames
-   the category, so the category comes back everywhere. If the limit
-   reaches B before the new name, it goes on every phone, as the limits
-   that B deleted with the category do. If the new name comes first, the
-   limit stays. All phones always end the same. A sync server that
-   changes the order of records can use this race when it happens, but
+6. **A known limit**, kept by the owner: a start can come between a limit
+   and the new name of its category. Phone A sets a limit, and phone B
+   deletes the category before it sees that limit. Then the category is
+   renamed on A, or on another phone, before that phone sees the
+   deletion. So the category comes back everywhere, and the limit with
+   it. But if Budget starts on B after the limit came and before the new
+   name comes, the limit goes on every phone, as the limits that B
+   deleted with the category do. All phones always end the same. A sync
+   server that holds the new name back can use this when it happens, but
    cannot cause it, and it touches only such a limit.
 
 ## When things go wrong
@@ -570,7 +569,7 @@ database.
 |---|---|
 | **Save**, **Delete** or **Add again** twice in the form, or **Save** twice in a dialog | Each takes one press at a time and closes after it. One entry is saved or deleted, or one new form opens. |
 | A dialog's **Delete** twice | One delete. The dialog closes at the first. |
-| **Delete** in the form or in a dialog, and Budget's screen closes while the delete waits for another change that is being written | It is still written. Its **Undo** has ended, so it is wiped too. |
+| **Delete** in the form or in a dialog, and Budget's screen closes while the delete waits for another change that is being written | It is still written. Its **Undo** has ended, so it is wiped too. If Android ends Budget before that, nothing is deleted. |
 | **Undo** twice | Once. The snackbar goes at the first. |
 | **Undo** after the records changed again | As in [Tasks](../tasks/spec.md#a-press-twice-or-late): it acts only on the records of its own snackbar whose `changeNumber` is still the one the delete gave them. |
 | **Previous month** or **Next month** pressed fast | Each press moves one month. At either end the button is off. |
@@ -706,8 +705,8 @@ Sync is off at first.
    come yet, or is deleted, shows under No category
    ([Table `entry`](#table-entry), point 2), and goes back when the
    category comes. A limit whose category has not come shows nowhere.
-   One whose category is deleted goes if it is older than the deletion,
-   and else shows nowhere
+   One whose category is deleted shows nowhere either, and goes at the
+   next start if it is older than the deletion
    ([A limit of a deleted category](#a-limit-of-a-deleted-category)).
    So a category deleted on one phone while an entry is added to it on
    another leaves that entry under No category on every phone.
@@ -875,9 +874,10 @@ point; currencies; no network price data
    wins in sync, and [the privacy page](../../user/privacy.md#budget)
    and [the user guide](../../user/budget.md#your-data) name that
    exception. It is the one case in which Budget writes a record because
-   another one is deleted. In one rare case the order in which records
-   arrive decides whether such a limit goes or stays; the owner keeps
-   that as a known limit, as in Notes
+   another one is deleted. It does so at its next start, not during
+   sync, so that a category that comes back with a new name from another
+   phone keeps such a limit. A start in between can still take it, and
+   the owner keeps that as a known limit
    ([A limit of a deleted category](#a-limit-of-a-deleted-category)).
 
 ## Assumptions

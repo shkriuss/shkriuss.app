@@ -373,15 +373,16 @@ your own and the Sync app of shkriuss.app. It works as
   on one phone while you add an entry to it on another, that entry
   stays under **No category** on every phone.
 - If another phone set or changed a limit of a category before you
-  deleted the category here, and had not sent it yet, the limit goes
-  too, once the category is deleted for good. If it did so after your
-  deletion, before it saw it, that newer change stays, but the limit
-  shows nowhere ([Your data](#your-data)).
+  deleted the category here, and had not sent it yet, the limit shows
+  nowhere when it comes, and goes too the next time Budget starts. If it
+  did so after your deletion, before it saw it, that newer change stays,
+  but the limit shows nowhere ([Your data](#your-data)).
 - If another phone renamed a category after you deleted it here, before
   it saw the deletion, the category comes back, without the limits you
-  deleted with it. A limit that a phone set before your deletion, and
-  sent later, comes back with it only if the new name reached your phone
-  first. All your phones end the same either way.
+  deleted with it. A limit that another phone set before your deletion,
+  and sent later, comes back with it, unless Budget started on your phone
+  after the limit came and before the new name did. All your phones end
+  the same either way.
 - Sync can bring more than 100 categories or 100,000 entries. Budget
   keeps them all, and makes no new one until you delete some.
 - A later version of Budget can know a currency that an older one does
@@ -510,8 +511,9 @@ copy of a few words can stay in Budget's own storage
 that still holds it. Delete such a backup where you put it. A limit of a
 deleted category that comes, through sync or a restore, with the time of
 the category's deletion, or a later one, is not removed. That happens
-when another phone set or changed it before it knew of the deletion. It
-shows nowhere, but stays stored, syncs and goes into later backups, and
+when another phone set or changed it before it knew of the deletion. An
+older one goes the next time Budget starts. The one that stays shows
+nowhere, but stays stored, syncs and goes into later backups, and
 its currency stays under **In use**, until a later version of its
 category comes and brings both back.
 

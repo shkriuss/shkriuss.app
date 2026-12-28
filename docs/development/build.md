@@ -1537,7 +1537,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 15 test classes with 263 tests: the schema,
+- `feature/budget` has 15 test classes with 262 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1547,9 +1547,8 @@ second build must write the same mapping file, or the release stops. See
   months and the clock of the screens (`BudgetTimeTest`); the
   repository, with Undo, which keeps the limit that counts, the wipe,
   the sweep at start, which checkpoints also when the database refuses
-  it, a limit that is older than the deletion of its category, which
-  goes with the category's time at a sweep and at the end of an Undo, the
-  counts, which a deleted record leaves and Undo can pass, and
+  it, and which deletes a limit that is older than the deletion of its
+  category with the category's time, the counts, which a deleted record leaves and Undo can pass, and
   the poke of each write (`BudgetRepositoryTest`); the cards, sections, lines and days of the
   screens (`BudgetSummariesTest`); the one snackbar, the end of its
   Undo, also for a delete that waited for its turn while Budget left
@@ -1585,7 +1584,8 @@ second build must write the same mapping file, or the release stops. See
   (`BudgetFormatTest`); backup and restore and the licences
   (`BudgetBackupContentTest`, `BackupViewModelTest`, `LicencesTest`);
   and sync, also between two phones of which one deletes a category
-  while the other sets a limit of it (`BudgetSyncContentTest`).
+  while the other sets a limit of it, or renames it too
+  (`BudgetSyncContentTest`).
   The
   tests of the repository, the snackbar, the sweep and the ViewModels
   use a database in memory. Each test waits for the
