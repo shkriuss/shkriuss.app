@@ -19,6 +19,10 @@ import org.w3c.dom.Document
  * the three permissions of core/notify for Water, and in step 2.5 for the
  * two of core/security, and for Sync, with the network and the two
  * permissions that JobScheduler needs.
+ *
+ * Also shows that no app gets the permissions of another one through a
+ * shared user ID ([CheckApkRulesTask.sharedUserProblems]). The owner asked
+ * for that rule too.
  */
 class PermissionAllowListTest {
     /** Water's allow list. Written out here, so a longer list in the check fails a test. */
@@ -71,10 +75,13 @@ class PermissionAllowListTest {
     )
 
     /** A merged manifest with one element per entry of [tags]: the tag and its `android:name`. */
-    private fun manifest(vararg tags: Pair<String, String>): Document {
+    private fun manifest(vararg tags: Pair<String, String>): Document = manifestWith("", *tags)
+
+    /** The same, with [attributes] on `<manifest>`. */
+    private fun manifestWith(attributes: String, vararg tags: Pair<String, String>): Document {
         val body = tags.joinToString("\n") { (tag, name) -> """    <$tag android:name="$name" />""" }
         val xml = """
-            <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.shkriuss.test">
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.shkriuss.test" $attributes>
             $body
                 <application />
             </manifest>
@@ -320,5 +327,41 @@ class PermissionAllowListTest {
         )
         // An allowed permission with a prefix is still allowed.
         assertEquals(emptyList<String>(), CheckApkRulesTask.permissionProblems(manifest(requested to notes.first()), "notes"))
+    }
+
+    @Test
+    fun aSharedUserIdFailsAlsoWhereEveryPermissionIsAllowed() {
+        // Through the list of rules the task runs on every merged manifest, not the rule alone.
+        val shared = manifestWith("android:sharedUserId=\"app.shkriuss.suite\"", *notes.map { "uses-permission" to it }.toTypedArray())
+        assertEquals(emptyList<String>(), CheckApkRulesTask.permissionProblems(shared, "notes"))
+        assertOneProblem(
+            "android:sharedUserId in the manifest (rule 4: an app shares its files and permissions with no other app)",
+            CheckApkRulesTask.manifestRuleProblems(shared, "notes"),
+        )
+    }
+
+    @Test
+    fun aSharedUserIdFailsHoweverItIsWritten() {
+        mapOf(
+            "android:sharedUserId=\"\"" to listOf("sharedUserId"),
+            // Android gives such an app the shared user on versions up to that one.
+            "android:sharedUserId=\"app.shkriuss.suite\" android:sharedUserMaxSdkVersion=\"32\"" to
+                listOf("sharedUserId", "sharedUserMaxSdkVersion"),
+            "android:sharedUserMaxSdkVersion=\"32\"" to listOf("sharedUserMaxSdkVersion"),
+            // The same attributes under another prefix, and in aapt2's namespace for private resources.
+            "xmlns:x=\"http://schemas.android.com/apk/res/android\" x:sharedUserId=\"app.shkriuss.suite\"" to listOf("sharedUserId"),
+            "xmlns:x=\"http://schemas.android.com/apk/prv/res/android\" x:sharedUserId=\"app.shkriuss.suite\"" to listOf("sharedUserId"),
+        ).forEach { (attributes, names) ->
+            val found = CheckApkRulesTask.sharedUserProblems(manifestWith(attributes))
+            assertEquals(attributes, names.map { "android:$it" }, found.map { it.substringBefore(' ') })
+        }
+    }
+
+    @Test
+    fun aManifestWithNoSharedUserIdPasses() {
+        // Other attributes of <manifest>, and an entry whose name only looks like one, do not count.
+        val plain = manifestWith("android:versionCode=\"1\" android:installLocation=\"internalOnly\"", "meta-data" to "sharedUserId")
+        assertEquals(emptyList<String>(), CheckApkRulesTask.sharedUserProblems(plain))
+        assertEquals(emptyList<String>(), CheckApkRulesTask.manifestRuleProblems(plain, "notes"))
     }
 }

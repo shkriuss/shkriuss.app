@@ -19,7 +19,6 @@ import app.shkriuss.core.photos.files.FileWritten
 import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.photos.files.NewFileWriter
 import app.shkriuss.core.photos.files.StreamReader
-import app.shkriuss.core.photos.files.StreamStore
 import app.shkriuss.core.photos.files.TestRecords
 import app.shkriuss.core.testing.jpeg
 import app.shkriuss.core.testing.readsAs
@@ -72,7 +71,7 @@ class PhotoViewTest {
 
     private val folder by lazy { temporary.newFolder() }
     private val crypto by lazy { SoftwareKeysApp(File(folder, "shk-keys"), AppName.of("test")).crypto }
-    private val records by lazy { TestRecords(StreamStore(File(folder, "photos"))) }
+    private val records by lazy { TestRecords() }
     private val usable = MutableStateFlow(true)
 
     private fun stored(): NewFile = runBlocking {

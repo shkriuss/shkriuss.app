@@ -3,7 +3,6 @@ package app.shkriuss.core.photos
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.photos.files.StreamReader
-import app.shkriuss.core.photos.files.StreamStore
 import app.shkriuss.core.photos.files.TestRecords
 import app.shkriuss.core.testing.TestSource
 import java.io.File
@@ -32,7 +31,7 @@ class PhotoAddsTest {
 
     private val folder by lazy { temporary.newFolder() }
     private val crypto by lazy { SoftwareKeysApp(File(folder, "shk-keys"), AppName.of("test")).crypto }
-    private val records by lazy { TestRecords(StreamStore(File(folder, "photos"))) }
+    private val records by lazy { TestRecords() }
 
     private val adds by lazy {
         PhotoAdds(records, crypto.files, MutableStateFlow(true), Mutex(), Dispatchers.IO, mostBytes = 1_000) { Made.Photo(JPEG) }

@@ -88,6 +88,11 @@ class MealsServicesTest {
         assertTrue(capture.exists())
     }
 
+    /** An update that named another folder would find none of the photos on the phone (docs/apps/meals/spec.md, "On this phone only"). */
+    @Test
+    fun thePhotosAreInTheFolderWhereEveryVersionKeepsThem() =
+        assertEquals(File(context.noBackupFilesDir, "photos"), services.repository.store.folder)
+
     /** `core/photos` takes both from the app: another number or another address would show only on a phone. */
     @Test
     fun mealsAddsNoPhotoAt2GbAndItsCaptureFileHasTheAddressOfItsProvider() {

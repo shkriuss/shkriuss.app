@@ -2,7 +2,7 @@ package app.shkriuss.meals
 
 import android.app.Application
 import app.shkriuss.core.crypto.AppName
-import app.shkriuss.core.data.DatabaseFile
+import app.shkriuss.core.data.DatabaseWithFiles
 import app.shkriuss.core.data.SecureDelete
 import app.shkriuss.core.photos.CameraHost
 import app.shkriuss.core.photos.PhotoCamera
@@ -57,7 +57,7 @@ class TestMeals(
     /** The Sync app on the phone of the test. Not installed, unless the test says otherwise. */
     val syncApp: FakeSyncApp = FakeSyncApp(),
     /** The file of [database], when the test keeps one, and of the question about a damaged file. */
-    databaseFile: DatabaseFile = MealsDatabase.file(app),
+    databaseFile: DatabaseWithFiles = MealsDatabase.file(app),
 ) {
     private val host = app as SecurityHost
 

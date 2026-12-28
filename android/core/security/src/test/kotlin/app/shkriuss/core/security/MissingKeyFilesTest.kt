@@ -236,7 +236,7 @@ class MissingKeyFilesTest {
     /** The Lock key went with the phone's screen lock, and so did a recovery key that was kept. */
     @Test
     fun afterAResetOfTheAppLockWhoeverLostTheWordsCanStartOverToo() {
-        for (missing in listOf(emptyList(), listOf("backup"))) {
+        for (missing in listOf(emptyList(), listOf("backup"), listOf("record"), listOf("record", "backup"))) {
             val phone = Phone(missing, kept = true, locked = true)
             phone.app.screenLock = false
             val state = phone.look()
@@ -284,6 +284,10 @@ class MissingKeyFilesTest {
         model.onCheck()
         assertEquals("$phone", EnterDifferentKey(state.keyId), model.state.value)
         assertEquals("$phone: nothing changed", state, phone.look(keepers))
+
+        // One app that can help is enough, also beside one that keeps another recovery key.
+        val another = KeeperApp("app.shkriuss.tasks", "Tasks", phone.app.crypto.setup.createRecoveryKey().keyId.toString())
+        assertFalse("$phone", phone.look(listOf(another) + keepers).canStartOver || isThere(R.string.sec_start_over))
     }
 
     /** Its keys would be refused here, so it brings nothing back. */
@@ -307,6 +311,28 @@ class MissingKeyFilesTest {
             assertFalse(damaged, state.canStartOver || isThere(R.string.sec_start_over))
             assertEquals(damaged, FlowFailed(SecurityProblem.ALREADY_SET_UP), CreateViewModel(phone.app.crypto, startOver = true, inline).state.value)
         }
+    }
+
+    /** Its files could be given up, but the right words still bring back the backup's key. Nobody is told to give up either. */
+    @Test
+    fun besideADamagedOldKeyOfFilesOtherWordsOnlyBelongToAnotherRecoveryKey() {
+        val folder = File(temporary.newFolder(), "shk-keys")
+        val app = softwareApp(folder)
+        // A file from before the recovery key: its key is still under `file-key-old`.
+        app.crypto.files.wrap(FILE_ID, app.crypto.files.newFileKey())
+        val key = app.crypto.setup.createRecoveryKey()
+        app.crypto.setup.storeDerivedKeys(key)
+        assertTrue(File(folder, "backup").delete())
+        val old = File(folder, "file-key-old")
+        old.writeBytes(old.readBytes().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
+        app.crypto.onScreenOff()
+        assertTrue(app.crypto.status().let { it.canStartOver && it.filesCanBeGivenUp })
+
+        val model = EnterViewModel(app.crypto, startOver = false, background = inline)
+        app.crypto.setup.createRecoveryKey().words().forEach(model::onWord)
+        model.onCheck()
+
+        assertEquals(EnterDifferentKey(key.keyId.toString()), model.state.value)
     }
 
     @Test

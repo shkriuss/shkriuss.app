@@ -26,6 +26,10 @@ permission updates this page and has its own decision record
   none, and no app may
   declare a permission of its own. The check is described in
   [build.md](../development/build.md#apk-rules-check).
+- No app has a shared user ID (`android:sharedUserId`). Apps of the suite
+  that named the same one would have each other's permissions and files.
+  The same check fails the build of an app with one
+  ([build.md](../development/build.md#the-shared-user-rule)).
 
 ## Apps
 

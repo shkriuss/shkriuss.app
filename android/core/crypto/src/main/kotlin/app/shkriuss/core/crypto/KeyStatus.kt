@@ -62,8 +62,9 @@ class KeyStatus internal constructor(
      */
     val keysAreMissing: Boolean,
     /**
-     * True if a keyset that seals file keys is damaged and no words can
-     * bring it back. The user can give those files up
+     * True if a keyset that seals file keys is damaged, or its hardware
+     * key is gone, and no words can bring it back. The user can give those
+     * files up
      * ([KeySetup.giveUpDamagedFileKeys]). They can then never be opened,
      * on any device.
      */

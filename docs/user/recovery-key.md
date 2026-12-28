@@ -282,9 +282,9 @@ create a new recovery key.
 
 1. Tap **Enter the words to repair**, or **Enter the words** if the file
    is missing, and enter your 24 words. If they are the right ones, the
-   app makes the file again and nothing is lost. It keeps a damaged file
-   too. It never deletes it. If this phone keeps the words, you can look
-   at them first with **Show the recovery key**.
+   app makes the file again, and everything that they can open is back.
+   It keeps a damaged file too. It never deletes it. If this phone keeps
+   the words, you can look at them first with **Show the recovery key**.
 2. If you no longer have the words and a key file is missing, tap **I do
    not have those words**
    ([If you no longer have the words](#if-you-no-longer-have-the-words)).
@@ -294,7 +294,7 @@ create a new recovery key.
    backup. Only clearing the app's storage in Android's settings lets you
    set up a new recovery key then. That deletes everything in the app, so
    look for the words first.
-4. Some key files cannot be brought back by any words, for example the
+4. Some keys cannot be brought back by any words, for example the
    key of files you added before you had a recovery key. Then the
    security screen offers **Give up these files**. Those files can then
    never be opened again, on any device. Backup and sync work again.

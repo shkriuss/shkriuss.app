@@ -92,8 +92,9 @@ fun SecurityContent(state: SecurityState, previewBuild: Boolean, actions: Securi
                 }
                 Buttons {
                     ShkTonalButton(stringResource(R.string.sec_app_lock_button), actions.onAppLock)
-                    // With key files missing too, the section on them has the button.
-                    if (state.appLock == AppLockState.RESET && !state.keysAreMissing) StartOverButton(state, actions)
+                    // With key files missing too, the section on them has the button. In an unfinished setup, the first section has it.
+                    val isOnlyReset = state.appLock == AppLockState.RESET && state.recoveryKey == RecoveryKeyState.SET_UP && !state.keysAreMissing
+                    if (isOnlyReset) StartOverButton(state, actions)
                 }
                 ShkSectionHeader(stringResource(R.string.sec_section_screen_lock))
                 Paragraph(stringResource(if (state.hasScreenLock) R.string.sec_screen_lock_on else R.string.sec_screen_lock_off))

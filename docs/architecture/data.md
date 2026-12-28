@@ -605,6 +605,13 @@ its folder `shk-damaged/`:
   Notes and Meals do. Beside an empty database, the sweep at the start of
   the app would delete them as files that no record needs. There is no
   default: an app that stores no files says so with an empty list.
+- An app that keeps its files with `core/photos`, as Meals does, makes one
+  `DatabaseWithFiles`. That is a `DatabaseFile` that names the folder
+  once. The app gives the same one to its database and to `StreamStore`,
+  which takes its folder from it, and from nowhere else. The function that
+  opens the database takes a `DatabaseWithFiles` too, as
+  `MealsDatabase.open` does. So an app that gives its database a file that
+  names no folder does not compile.
 - For SQLite, a file of 0 bytes is a new database, and so is a file that
   is gone. SQLite even deletes a `-wal` file that is left beside it. But
   if that folder still holds a file, or the `-wal` file holds something,
@@ -883,6 +890,7 @@ a wrong migration and a missing step fail.
 | `RecordIdsTest` | `core/data` | Every ID that an app makes has the form of a record's ID, and no other text has it: upper case, another version or variant of a UUID, a character more or less, a digit of another script. |
 | `ScreenClockTest` | `core/data` | The clock of the screens reads after each wait while a screen watches, and at once when a screen asks; a second screen starts no second wait; with no screen it waits for nothing; and how long it is to the next whole minute, also before 1970. |
 | `DatabaseFileTest` | `core/data` | A real file, damaged in different ways: it stays byte for byte, but for the counter in its header that SQLite raises when an app opens it; the app is told, and every later use fails without touching it; **Try again** on a file that is fine and on one that is not; the move at the next start, with its folders and after a stop half way; what is put aside, and its deletion; a file that is empty or gone, by what is left of it, and first starts, which must not look like that; a folder that cannot be listed, or whose names cannot be read, which never counts as empty and is never removed; and a **Start empty** that a start could not see, which never takes what the user added since. |
+| `DatabaseWithFilesTest` | `core/data` | The folder where an app keeps its files is the one that goes aside with a damaged database, and that says that a database is lost. `StreamStoreTest` of `core/photos` checks the same with its streams, and that `StreamStore` takes no other folder. |
 | `WriteAheadFileTest` | `core/data` | With `SecureDelete` and the cut of the write-ahead file alone, neither the database file nor its write-ahead file holds what was wiped, and without `SecureDelete` it does; a read that stays open keeps the checkpoint from finishing, and nothing is cut then. For the retries: when each comes, that they end with the first that finishes, that the caller does not wait for them, that a refusal of the database counts as not finished, that any other failure goes to the caller, and that a second checkpoint waits for the first. |
 | `RewriteTest` | `core/data` | An old copy of a wiped row, which `SecureDelete` leaves in the database file, is gone after the checkpoint, or after the one at the next start; every record is as it was. Which writes ask for a new file, also none that rolls back, and that it is written anew once for each time. Where it does not begin or fails, nothing is lost and it is tried again: when SQLite refuses it, when the storage is full or has too little room, on a file that is too large or damaged, and after three tries that the app did not outlive. A wipe while the file is written anew asks for one more; a read that is open sees its records to its end; a database in memory is left alone. |
 | `SystemSqliteTest` | `core/data` | The records are in the file, with write-ahead logging and no lock file; the database opens where no lock file can be made; storage that takes no file is refused with an `SQLException`, and works in the same run once it does; six instances in one process that open a new file at the same moment make one database and lose no record. |

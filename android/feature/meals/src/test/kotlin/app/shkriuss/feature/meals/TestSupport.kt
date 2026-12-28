@@ -117,7 +117,7 @@ internal fun ShkCrypto.getRecoveryKey() {
 internal class Phone(folder: File, val database: MealsDatabase = memoryDatabase()) : AutoCloseable {
     val clock = clockAt()
     val ids = TestIdSource()
-    val store = StreamStore(File(folder, "photos"))
+    val store = StreamStore(MealsDatabase.file(PhoneContext(context, folder)))
     val camera = PhotoCamera(File(folder, "camera"), authority = "app.shkriuss.meals.camera")
     val repository = MealsRepository(database, clock, ids, store, checkpoint = { true })
 

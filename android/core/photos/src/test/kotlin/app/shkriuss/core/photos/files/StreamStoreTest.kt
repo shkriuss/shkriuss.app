@@ -1,8 +1,12 @@
 package app.shkriuss.core.photos.files
 
 import app.shkriuss.core.crypto.StreamLength
+import app.shkriuss.core.data.DatabaseWithFiles
+import app.shkriuss.core.testing.TestClock
+import app.shkriuss.core.testing.writeDamaged
 import java.io.File
 import java.io.IOException
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,14 +16,40 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /** The folder of the encrypted files of an app (docs/apps/meals/spec.md, "On this phone only"). */
+@RunWith(RobolectricTestRunner::class)
 class StreamStoreTest {
     @get:Rule
     val temporary = TemporaryFolder()
 
     private val folder by lazy { temporary.newFolder() }
-    private val store by lazy { StreamStore(File(folder, "photos")) }
+    private val clock = TestClock()
+    private val databaseFile by lazy { testDatabaseFile(clock) }
+    private val store by lazy { StreamStore(databaseFile) }
+
+    /** What stays behind, the next start deletes: no record in the empty database needs it (docs/architecture/data.md, "A damaged file"). */
+    @Test
+    fun theStreamsGoAsideWithADamagedDatabase() {
+        store.moveIn("file-1") { target -> target.writeBytes(byteArrayOf(1, 2, 3)) }
+        writeDamaged(databaseFile)
+        assertTrue(runBlocking { databaseFile.startEmpty() })
+
+        val next = StreamStore(testDatabaseFile(clock))
+
+        assertEquals(emptyList<File>(), next.list())
+        val aside = File(databaseFile.context.noBackupFilesDir, "shk-damaged/${clock.nowMillis}/${next.folder.name}")
+        assertArrayEquals(byteArrayOf(1, 2, 3), File(aside, "file-1").readBytes())
+    }
+
+    /** A store that took a folder by itself could be given one that the database file does not know (ADR 0054). */
+    @Test
+    fun theFolderComesFromTheDatabaseFileAndFromNowhereElse() {
+        assertEquals(databaseFile.filesFolder, store.folder)
+        assertEquals(listOf(listOf(DatabaseWithFiles::class.java)), StreamStore::class.java.constructors.map { it.parameterTypes.toList() })
+    }
 
     @Test
     fun aStreamIsWrittenAsAPartAndRenamedWhenItIsFinished() {

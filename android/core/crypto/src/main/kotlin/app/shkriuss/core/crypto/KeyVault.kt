@@ -314,7 +314,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * They are dropped too when it fails: the new file may be there all the
      * same. Only a `file-key` in memory that is the very keyset of [blob]
      * stays then, because it fits the old file and the new one, and can be
-     * the only one left: the one that [keepFileKeyInMemory] stores.
+     * the only one left: the one that [keepFileKeysInMemory] stores.
      */
     private fun replaceFile(name: KeysetName, keyset: KeysetHandle, blob: ByteArray) {
         try {
@@ -355,9 +355,16 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * from before a change that failed half way would seal with the wrong
      * key. But `file-key-kept` is never in memory and seals nothing: it
      * drops nothing, so that an unlocked app stays unlocked when it goes.
+     * Nor does the change of one file drop another keyset that is only in
+     * memory: [keepFileKeysInMemory] stores it at the next use.
      */
     private fun dropAfterChangeOf(name: KeysetName) {
-        if (name != KeysetName.FILE_KEY_KEPT) forgetAll()
+        if (name == KeysetName.FILE_KEY_KEPT) return
+        val current = fileKey?.takeIf { name != KeysetName.FILE_KEY && isOnlyInMemory(KeysetName.FILE_KEY) }
+        val old = fileKeyOld?.takeIf { name != KeysetName.FILE_KEY_OLD && isOnlyInMemory(KeysetName.FILE_KEY_OLD) }
+        forgetAll()
+        fileKey = current
+        fileKeyOld = old
     }
 
     /**
@@ -517,7 +524,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * [IOException] that is no [BlobException] ([storeFirstFileKey]).
      */
     fun fileKeysets(create: Boolean): FileKeysets = locked {
-        keepFileKeyInMemory()
+        keepFileKeysInMemory()
         val current = fileKey ?: loadFileKey(create).also { fileKey = it }
         val old = fileKeyOld ?: loadFileKeyOld().also { fileKeyOld = it }
         FileKeysets(current, old)
@@ -553,12 +560,13 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     }
 
     /**
-     * A damaged `file-key-old` counts as absent here, so that the files
-     * that `file-key` sealed still open. The files it sealed never open
-     * again. The user can give them up ([KeySetup.giveUpDamagedFileKeys]).
+     * A `file-key-old` that is damaged, or whose hardware key is gone,
+     * counts as absent here, so that the files that `file-key` sealed still
+     * open. The files it sealed never open again. The user can give them up
+     * ([KeySetup.giveUpDamagedFileKeys]).
      */
     private fun loadFileKeyOld(): KeysetHandle? = when (val stored = look(KeysetName.FILE_KEY_OLD)) {
-        is Stored.Missing, is Stored.Damaged -> null
+        is Stored.Missing, is Stored.Damaged, is Stored.KeyGone -> null
         is Stored.Open -> stored.keyset
         else -> throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
     }
@@ -585,27 +593,55 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     }
 
     /**
-     * If the `file-key` keyset is in memory and nowhere else, because its
-     * Lock key is gone or its file went missing while the app runs, the
-     * keyset is stored under a key that needs no prompt at once. Then the
-     * files stay open and no recovery words are needed.
+     * If a `file-key` or `file-key-old` keyset is in memory and nowhere
+     * else, because its hardware key is gone or its file went missing while
+     * the app runs, it is stored under a key that needs no prompt at once.
+     * Then the files stay open and no recovery words are needed.
+     *
+     * False if such a keyset could not be stored now. It stays in memory,
+     * and the next use tries again. Whoever is about to write another
+     * keyset into its file stops then: that would drop the only copy.
      */
-    fun keepFileKeyInMemory() {
-        val keyset = fileKey ?: return
-        val key = namedKeyOrNull(KeysetName.FILE_KEY)
-        val isOnlyInMemory = if (key == null) isMissing(KeysetName.FILE_KEY) else key.kind == HardwareKeyKind.LOCK && isGone(key)
-        if (!isOnlyInMemory) return
-        try {
-            wrapAndStore(KeysetName.FILE_KEY, keyset, keyFor(HardwareKeyKind.UNLOCKED))
-        } catch (_: HardwareKeyFailure) {
-            // The keyset stays in memory. The next use tries again.
-        } catch (_: CannotMakeHardwareKeyException) {
-            // The same.
-        } catch (_: BlobException) {
-            // The same: the file could not be written now, as on a full phone, or a keyset file that cannot be read now may
-            // name the number a new key would get.
-        }
+    fun keepFileKeysInMemory(): Boolean {
+        val current = fileKey
+        val old = fileKeyOld
+        // The old one first: no words bring it back if the app stops between the two.
+        if (old != null && isOnlyInMemory(KeysetName.FILE_KEY_OLD)) storeFromMemory(KeysetName.FILE_KEY_OLD, old)
+        if (current != null && isOnlyInMemory(KeysetName.FILE_KEY)) storeFromMemory(KeysetName.FILE_KEY, current)
+        // Each write dropped both. They are the very keysets of the two files, whether the write failed or not.
+        fileKey = current
+        fileKeyOld = old
+        return (current == null || !isOnlyInMemory(KeysetName.FILE_KEY)) && (old == null || !isOnlyInMemory(KeysetName.FILE_KEY_OLD))
     }
+
+    /** True if nothing stored can open the keyset [name] any more, for certain. */
+    private fun isOnlyInMemory(name: KeysetName): Boolean = namedKeyOrNull(name)?.let { isGone(it) } ?: isMissing(name)
+
+    /** If this fails, the keyset stays in memory, and the next use tries again. */
+    private fun storeFromMemory(name: KeysetName, keyset: KeysetHandle) {
+        val key = try {
+            keyFor(HardwareKeyKind.UNLOCKED)
+        } catch (_: HardwareKeyFailure) {
+            return
+        } catch (_: CannotMakeHardwareKeyException) {
+            return
+        } catch (_: BlobException) {
+            // A keyset file that cannot be read now may name the number a new key would get.
+            return
+        }
+        try {
+            wrapAndStore(name, keyset, key)
+        } catch (_: HardwareKeyFailure) {
+            // The Keystore refuses its use now.
+        } catch (_: BlobException) {
+            // The file cannot be written now, as on a full phone.
+        }
+        // If no file names it now, each further try would leave one more behind.
+        deleteIfUnnamed(key)
+    }
+
+    /** True if file keys are, or may be, still sealed by a `file-key-old`: its file may be there, or it is in memory. */
+    fun hasFileKeyOld(): Boolean = fileKeyOld != null || !isMissing(KeysetName.FILE_KEY_OLD)
 
     /**
      * True if file keys may leave the phone: the app has its
@@ -613,9 +649,9 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * that exists only on this phone. A `file-key-old` that Android cannot
      * look at now still counts: only Android's certain answer makes it
      * missing (rule 3 of "Rules for making, replacing and losing a
-     * hardware key").
+     * hardware key"). So does one that is only in memory.
      */
-    fun mayShareFileKeys(): Boolean = isStored(KeysetName.RECORD) && isMissing(KeysetName.FILE_KEY_OLD)
+    fun mayShareFileKeys(): Boolean = isStored(KeysetName.RECORD) && !hasFileKeyOld()
 
     private companion object {
         /** A key ID ([KeyId.toBytes]). */
