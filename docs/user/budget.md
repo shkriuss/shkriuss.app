@@ -380,9 +380,10 @@ your own and the Sync app of shkriuss.app. It works as
 - If another phone renamed a category after you deleted it here, before
   it saw the deletion, the category comes back, without the limits you
   deleted with it. A limit that another phone set before your deletion,
-  and sent later, comes back with it, unless Budget started on your phone
-  after the limit came and before the new name did. All your phones end
-  the same either way.
+  and sent later, comes back with it if it reaches your phones together
+  with the new name. If it comes in an earlier sync, it can be gone by
+  then, because Sync starts Budget too. All your phones end the same
+  either way.
 - Sync can bring more than 100 categories or 100,000 entries. Budget
   keeps them all, and makes no new one until you delete some.
 - A later version of Budget can know a currency that an older one does

@@ -515,16 +515,23 @@ category is gone, so nobody could remove it.
    wipe.
 5. A limit whose category is not stored stays: the category can still
    come.
-6. **A known limit**, kept by the owner: a start can come between a limit
+6. **A known limit**, kept by the owner: a sweep can come between a limit
    and the new name of its category. Phone A sets a limit, and phone B
    deletes the category before it sees that limit. Then the category is
    renamed on A, or on another phone, before that phone sees the
    deletion. So the category comes back everywhere, and the limit with
-   it. But if Budget starts on B after the limit came and before the new
-   name comes, the limit goes on every phone, as the limits that B
-   deleted with the category do. All phones always end the same. A sync
-   server that holds the new name back can use this when it happens, but
-   cannot cause it, and it touches only such a limit.
+   it. But if any phone sweeps while it has the deletion and the limit,
+   and not yet the new name, the limit goes on every phone, as the limits
+   that B deleted with the category do.
+   - Nobody has to open Budget for that. A run of sync starts Budget if
+     it is not running
+     ([What a data app answers](../../architecture/sync-protocol.md#what-a-data-app-answers),
+     point 5), and a backup and a restore sweep too. So the limit can go
+     whenever it and the new name come in two different runs of sync. If
+     both come in one run, it stays.
+   - All phones always end the same. A sync server that holds the new
+     name back can use this when it happens, but cannot cause it, and it
+     touches only such a limit.
 
 ## When things go wrong
 

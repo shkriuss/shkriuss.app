@@ -397,28 +397,38 @@ class BudgetSyncContentTest {
         }
     }
 
-    /** The known limit of the specification ("A limit of a deleted category", point 6): a start between the two can decide, but the phones never end apart. */
+    /** The known limit of the specification ("A limit of a deleted category", point 6): a sweep between the two can decide, but the phones never end apart. */
     @Test
-    fun aStartBetweenAnOlderLimitAndTheNewNameOfItsCategoryTakesTheLimitFromEveryPhone() = runBlocking<Unit> {
-        val phone = syncingPhone()
-        val tablet = syncingPhone()
-        val food = phone.food()
-        exchange(phone, tablet)
-        clock.advanceBy(60_000)
-        tablet.repository.setLimit(food.id, DECEMBER, usd(70_000))
-        val limit = batchOf(tablet)
-        clock.advanceBy(60_000)
-        phone.repository.wipe(checkNotNull(phone.repository.deleteCategory(food.id)))
-        phone.take(limit)
-        phone.repository.sweep()
-        clock.advanceBy(60_000)
-        tablet.repository.renameCategory(food.id, "Groceries")
+    fun aSweepOnAnyPhoneBetweenAnOlderLimitAndTheNewNameOfItsCategoryTakesTheLimitFromEveryPhone() = runBlocking<Unit> {
+        for (sweepsWhereItWasDeleted in listOf(true, false)) {
+            val phone = syncingPhone()
+            val tablet = syncingPhone()
+            val old = syncingPhone()
+            val food = phone.food()
+            exchange(phone, tablet)
+            exchange(phone, old)
+            clock.advanceBy(60_000)
+            old.repository.setLimit(food.id, DECEMBER, usd(70_000))
+            clock.advanceBy(60_000)
+            phone.repository.wipe(checkNotNull(phone.repository.deleteCategory(food.id)))
+            exchange(phone, old)
+            (if (sweepsWhereItWasDeleted) phone else old).repository.sweep()
+            clock.advanceBy(60_000)
+            tablet.repository.renameCategory(food.id, "Groceries")
 
-        exchange(tablet, phone)
+            // Each phone sends only what it wrote itself, so every two phones meet.
+            repeat(2) {
+                exchange(tablet, phone)
+                exchange(tablet, old)
+                exchange(phone, old)
+            }
 
-        assertEquals(phone.records(), tablet.records())
-        assertEquals("Groceries", phone.database.categories().live().single().name)
-        assertEquals(emptyList<MonthLimitEntity>(), phone.database.limits().live())
+            for (on in listOf(phone, tablet, old)) {
+                assertEquals("Where it was deleted: $sweepsWhereItWasDeleted", phone.records(), on.records())
+                assertEquals("Groceries", on.database.categories().live().single().name)
+                assertEquals(emptyList<MonthLimitEntity>(), on.database.limits().live())
+            }
+        }
     }
 
     @Test
