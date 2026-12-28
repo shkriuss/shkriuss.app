@@ -21,14 +21,14 @@ Sync needs Android 15 or newer.
 ## Before you start
 
 Sync can join a server only through an app that can allow a join. Water,
-Reminders, Tasks and Notes can from version 1.1.0 on, and Budget in
-every version. Older versions of the first four cannot: update them
-([Known problems](#known-problems), point 11).
+Reminders, Tasks and Notes can from version 1.1.0 on, and Budget and
+Meals in every version. Older versions of the first four cannot: update
+them ([Known problems](#known-problems), point 11).
 
 1. Deploy your own sync server, as the
    [self-hosting guide](../self-hosting/guide.md) says.
 2. Set up your recovery key in an app of shkriuss.app that can allow
-   the join, such as Water, Reminders, Tasks, Notes or Budget
+   the join, such as Water, Reminders, Tasks, Notes, Budget or Meals
    ([Your recovery key](recovery-key.md)). Use the same 24 words in
    every app that syncs.
 
@@ -400,9 +400,9 @@ Limits:
     answer. Update Notes, or open it once, then try again." **Try
     again**, opening the app, and setting up its recovery key again do
     not help. If none of Water 1.1.0, Reminders 1.1.0, Tasks 1.1.0,
-    Notes 1.1.0 and Budget on the phone has a recovery key, step 5 also
-    says "Install an app of shkriuss.app and set up its recovery key
-    first."
+    Notes 1.1.0, Budget and Meals on the phone has a recovery key, step
+    5 also says "Install an app of shkriuss.app and set up its recovery
+    key first."
 12. If the phone's clock is very far off, for example by a year, Sync
     cannot say by how much: Android checks the certificate's dates
     against the phone's clock, and ends the connection before the server

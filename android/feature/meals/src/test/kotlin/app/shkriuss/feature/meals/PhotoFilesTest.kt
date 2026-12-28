@@ -14,6 +14,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.SequenceInputStream
+import java.nio.file.Files
+import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -194,6 +196,21 @@ class PhotoFilesTest {
         assertEquals(PhotoProblem.AllFull, (past as PhotoAdded.Refused).problem)
         assertEquals(emptyList<File>(), phone.store.list())
         assertFalse(repository.hasNewPhotos())
+    }
+
+    /** The first photo of an app with no recovery key also stores the first key file. */
+    @Test
+    fun onAFullPhoneTheFirstPhotoIsNotAddedAndTheWordsSayThatThePhoneMayBeFull() {
+        val keyFolder = File(folder, "shk-keys").apply { mkdirs() }
+        // A write of the key file can be started, and takes no byte.
+        Files.createSymbolicLink(File(keyFolder, "file-key.tmp").toPath(), Path.of("/dev/full"))
+
+        val refused = make()
+
+        assertEquals(PhotoProblem.CouldNotAdd, (refused as PhotoAdded.Refused).problem)
+        assertEquals(emptyList<File>(), phone.store.list())
+        assertFalse(repository.hasNewPhotos())
+        assertTrue("with room again", make() is PhotoAdded.Kept)
     }
 
     @Test
