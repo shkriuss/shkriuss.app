@@ -56,9 +56,9 @@ internal data class PhotosOfForm(
     /** How many removals of what a form or the camera left still run. */
     val clearing: Int = 0,
 ) {
-    /** The photos that the form shows: the stored ones, then the new ones. */
+    /** The photos that the form shows: the stored ones, then the new ones. While a Save ends, a photo can be both already, and shows once. */
     val shown: List<Photo>
-        get() = stored.orEmpty().filter { it.id !in removed } + new.map { Photo(it.id, it.size) }
+        get() = (stored.orEmpty().filter { it.id !in removed } + new.map { Photo(it.id, it.size) }).distinctBy { it.id }
 
     /** How many more photos the item takes. None until the stored ones are read. */
     val freePlaces: Int

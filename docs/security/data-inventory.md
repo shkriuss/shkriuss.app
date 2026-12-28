@@ -27,8 +27,9 @@ what leaves the phone and how.
    ([build.md](../development/build.md#logging-check)).
 5. **No storage permission.** A file enters or leaves only through
    Android's file picker, to or from the place the user picks. A photo
-   may also come from Android's camera, which writes it into Meals'
-   own capture file through Meals' camera provider.
+   may also come from Android's camera, which writes it into the app's
+   own capture file through the app's camera provider (Meals and
+   Shelf).
 6. **Records are marked deleted, not removed.** Every record has `id`,
    `createdAt`, `updatedAt`, `deletedAt` and a local `changeNumber`
    ([data.md](../architecture/data.md)). A deleted record keeps its

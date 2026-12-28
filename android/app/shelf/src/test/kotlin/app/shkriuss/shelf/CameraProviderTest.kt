@@ -14,8 +14,9 @@ import org.robolectric.annotation.Config
 /**
  * Shelf's camera provider, as the camera app reaches it through Android
  * (docs/apps/meals/spec.md, "Taking a photo", point 2): the capture file
- * alone, only while Shelf waits for the camera, and only to write. What
- * else the provider refuses is tested with Meals: the code is the same.
+ * alone, only while Shelf waits for the camera, and only to write or to
+ * read and write. What else the provider refuses is tested with Meals:
+ * the code is the same.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = UnlockedShelfApp::class)

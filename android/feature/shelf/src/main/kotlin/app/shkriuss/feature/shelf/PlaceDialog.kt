@@ -129,7 +129,7 @@ class PlaceDialog internal constructor(
         PlaceProblem.NOT_SAVED
     }
 
-    /** **Cancel**, Back or a tap outside: the dialog closes, and nothing is written. While Save writes, it closes when the write ends. */
+    /** **Cancel**, Back or a tap outside, or the end of the form under it: the dialog closes, and nothing is written. While Save writes, the answer of the write decides. */
     fun cancel() = dialog.update { open -> open?.takeIf { it.isSaving } }
 
     private fun problemOf(name: String): PlaceProblem? = when (ShelfText.PLACE_NAME.problemOf(name)) {

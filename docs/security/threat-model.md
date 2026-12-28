@@ -366,8 +366,8 @@ What stops it:
    four answers a query. No provider shares a stored file: there is no
    `FileProvider` and no deep link.
 5. Files enter and leave only through the system pickers. A photo may
-   also come from the system camera, through Meals' camera provider. No
-   app of the suite has a storage permission
+   also come from the system camera, through the app's camera provider
+   (Meals and Shelf). No app of the suite has a storage permission
    ([permissions.md](permissions.md#rules)).
 6. The screens that show or take the words block screenshots, screen
    recording and the recent-apps picture. They turn off autofill and

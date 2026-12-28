@@ -10,6 +10,7 @@ import app.shkriuss.core.photos.PhotoProblem
 import app.shkriuss.core.photos.PhotoSource
 import app.shkriuss.core.photos.files.CopyResult
 import app.shkriuss.core.photos.files.FileState
+import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.testing.TestIdSource.Companion.idNumber
 import app.shkriuss.core.testing.TestSource
 import app.shkriuss.core.testing.TestTarget
@@ -449,6 +450,15 @@ class ItemFormPhotosTest {
         form.save()
         form.awaitClosed()
         assertEquals(listOf(other.id), database.photos().all().map { it.record.id })
+    }
+
+    /** The item is read again between the write of a Save and the end of the form. */
+    @Test
+    fun aNewPhotoThatIsStoredAlreadyShowsOnce() {
+        val stored = listOf(Photo(idNumber(1), 10), Photo(idNumber(2), 20))
+        val photos = PhotosOfForm(opening = 1, stored = stored, new = listOf(NewFile(idNumber(2), 20, wrappedKey = byteArrayOf(1))))
+        assertEquals(stored, photos.shown)
+        assertEquals(2, photos.freePlaces)
     }
 
     @Test

@@ -1943,7 +1943,7 @@ second build must write the same mapping file, or the release stops. See
     stop left deleted, and nothing else.
   - `TradesPlaceholderScreenshotTest`: the screenshots of the one line
     that Trades shows until its screens come.
-- `feature/shelf` has 9 test classes with 231 tests: the schema,
+- `feature/shelf` has 9 test classes with 232 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped item, place or photo stays in any
   file of the database (`ShelfDatabaseTest`); the limits of every
@@ -1971,8 +1971,8 @@ second build must write the same mapping file, or the release stops. See
     screen; and the phone's language is right when Shelf comes back.
   - `CameraProviderTest`: the camera provider of `core/photos`, as
     Shelf's manifest and app class connect it: it opens the capture file
-    only while Shelf waits for the camera, only to write, and no other
-    file.
+    only while Shelf waits for the camera, only to write or to read and
+    write, and no other file.
   - `ShelfManifestTest` names everything Shelf's merged manifest lets
     another app reach: two permissions and none that it defines, no
     receiver, Shelf's screen, with the launcher's intent filter and no
