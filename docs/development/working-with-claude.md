@@ -64,12 +64,15 @@ In the repository itself:
 The plan accepts these, with these limits:
 
 - It can push branches, including workflow files. Those workflows then run
-  without secrets.
+  without secrets. Such a workflow can give its own token write rights.
+  The rulesets hold that token back from `main` and from the tags.
 - It can start workflows on `main`. A release run it starts, or re-runs,
   fails at once: only the owner may start or re-run a release
   ([release.md](release.md#run-a-release)).
-- It can create draft releases. The owner publishes only the draft that the
-  release workflow just made.
+- It can create draft releases, and change a draft until the owner
+  publishes it. The owner publishes only the draft that the release
+  workflow just made, after comparing its APK and its commit with the
+  run ([release.md](release.md#check-and-publish-the-draft)).
 
 A file that is not signed with the suite key fails the fingerprint check and
 cannot update an installed app.

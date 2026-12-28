@@ -126,19 +126,36 @@ It runs no project code. It checks that:
    `PROJECT` and a committed `.ok` marker, the wrapper would run a Gradle
    from the repository, with no download and no checksum. The step first
    checks itself on samples that must fail.
-3. `android/gradle.properties` does not set `systemProp.gradle.user.home`.
-   The wrapper reads the `systemProp.` lines of that file before it picks
-   its home folder, and the file is not owner-only. So that line would
-   move `GRADLE_USER_HOME`, and with it the folder of point 2, into the
-   repository. A short Java program reads the file with Java's
-   `Properties`, as the wrapper does, so a key written with an escape is
-   found too. It first checks itself on samples that must fail.
-4. `distributionUrl` is a `-bin.zip` release on `services.gradle.org`.
-5. That release is in Gradle's list of releases
+3. No `gradle.properties` file moves Gradle's home folder or chooses
+   another Java. These files are not owner-only.
+   - `systemProp.gradle.user.home` in `android/gradle.properties` would
+     move `GRADLE_USER_HOME`, and with it the folder of point 2, into the
+     repository. The wrapper reads that line before it picks its home
+     folder. With `systemProp.user.home`, Gradle would run the start-up
+     scripts of another home folder.
+   - With `org.gradle.java.installations.paths`, Gradle runs the `java`
+     program of any folder, also one in the repository. With
+     `org.gradle.java.installations.auto-download=true`, it can fetch a
+     Java that nothing checks. As a `systemProp.` line that wins over the
+     plain line.
+   - So no key and no value may name `user.home` or `org.gradle.java`.
+     The one exception is the line
+     `org.gradle.java.installations.auto-download=false`, which
+     `android/gradle.properties` must have.
+   - A short Java program reads each file with Java's `Properties`, as
+     Gradle does, so a key written with an escape is found too. It first
+     checks itself on samples that must fail.
+4. `android/gradle/gradle-daemon-jvm.properties` is exactly the one line
+   `toolchainVersion=21`. It says which Java runs the build, and is not
+   owner-only. It could also hold addresses to download a Java from, and
+   has no place for a checksum. A change of the JDK version changes this
+   check too.
+5. `distributionUrl` is a `-bin.zip` release on `services.gradle.org`.
+6. That release is in Gradle's list of releases
    (`https://services.gradle.org/versions/all`), final and not broken.
-6. `distributionUrl` and `distributionSha256Sum` are the address and the
+7. `distributionUrl` and `distributionSha256Sum` are the address and the
    checksum that list gives for that release.
-7. The SHA-256 of the wrapper jar is the one that list gives for that
+8. The SHA-256 of the wrapper jar is the one that list gives for that
    release's wrapper.
 
 Gradle's own `wrapper-validation` action does a similar check, but it is not
@@ -193,9 +210,10 @@ Which build check runs where:
   (`:build-logic:test`).
 - By name, the two release checks below. The APK rules check reads the
   release APK: rules 1 to 6, rule 10 (the screens of `core/security`
-  with both permissions, on every Android version and phone) and rule 11
-  (no key sets for updates) for every APK, and rules 7 to 9 (WebView and code
-  loading) for the APKs that ship.
+  with both permissions, on every Android version and phone), rule 11
+  (no key sets for updates) and rule 12 (no shared user ID) for every
+  APK, and rules 7 to 9 (WebView and code loading) for the APKs that
+  ship.
 - In every Gradle command: the refusal of the bundled SQLite driver, and
   the refusal of `core/testing` outside tests.
 
@@ -303,8 +321,8 @@ It does not cover the build itself. A build file or a convention plugin
 can turn verification off with `disableDependencyVerification()`.
 `android/gradlew` could pass `--dependency-verification=off` to Gradle,
 and it also chooses which Gradle runs: it could pass another home
-folder (`-g`, `-Dgradle.user.home`) or start another program. Neither
-is owner-only (Open).
+folder (`-g`, `-Dgradle.user.home`) or start another program, such as
+another Java. Neither is owner-only (Open).
 
 The job takes about half an hour. Some runs take longer. The job's limit
 is 90 minutes, so a slow run still finishes.
@@ -771,10 +789,17 @@ Not used, and why:
    CODEOWNERS and the protected-paths flag make such a change visible. The
    flag tells you only after that run has started
    ([protected-paths.md](../security/protected-paths.md)).
-2. Build code from the pull request runs on GitHub's runner, with a
-   read-only token and no secrets. It cannot push, cannot change the cache
-   of `main`, and cannot reach the release key. The two jobs that may write
-   (comments and a label) run none of that code.
+2. With the workflows as they are on `main`, build code from the pull
+   request runs on GitHub's runner with a read-only token and no secrets.
+   It cannot push, cannot change the cache of `main`, and cannot reach the
+   release key. The two jobs that may write (comments and a label) run
+   none of that code. A pull request from a branch of this repository,
+   which only an account with write access can push, can also change the
+   workflow itself, and give its own token write rights. That token still
+   gets no secret, and the rulesets hold it back from `main` and from the
+   tags. It can change a draft release, so the owner compares each draft
+   with its run
+   ([release.md](release.md#check-and-publish-the-draft)).
 3. Release has no pull request trigger. A pull request can change its own
    copy of `release.yml`, and the **Run workflow** form can pick any
    branch. But every job stops unless the branch is `main` and the owner

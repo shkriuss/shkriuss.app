@@ -34,7 +34,8 @@ jobs:
           persist-credentials: false
 
       # Runs no project code. Compares the wrapper with what Gradle published
-      # for the version named in gradle-wrapper.properties.
+      # for the version named in gradle-wrapper.properties. Also checks that
+      # no setting moves Gradle's home folder or chooses another Java.
       - name: Check the wrapper against Gradle's published checksums
         run: |
           set -u
@@ -165,57 +166,115 @@ jobs:
           #    systemProp. lines of android/gradle.properties, which is not
           #    owner-only. systemProp.gradle.user.home there would move
           #    GRADLE_USER_HOME, and with it the folder of step 2, into the
-          #    repository. Java's own Properties reads the file, as the
-          #    wrapper does, so a key written with an escape is found too.
+          #    repository. With systemProp.user.home, Gradle would look for
+          #    its own home, and run the start-up scripts of that home, in
+          #    another folder. The same file can also choose the Java that
+          #    runs the build: org.gradle.java.installations.paths makes
+          #    Gradle run the java program of any folder, and auto-download
+          #    lets it fetch a Java that nothing checks. A systemProp. line
+          #    wins over a plain one.
+          #    So no gradle.properties file may name user.home or
+          #    org.gradle.java, in a key or in a value, but for the one line
+          #    that turns the download off, and android/gradle.properties
+          #    must have that line. Java's own Properties reads each file,
+          #    as Gradle does, so a key written with an escape is found too.
           if [ -z "${JAVA_HOME_21_X64:-}" ]; then
             echo "::error::This runner has no JDK 21."
             exit 1
           fi
-          home_check="$RUNNER_TEMP/wrapper-home"
-          mkdir -p "$home_check"
-          cat > "$home_check/WrapperHome.java" <<'JAVA'
+          settings_check="$RUNNER_TEMP/gradle-settings"
+          mkdir -p "$settings_check"
+          cat > "$settings_check/GradleSettings.java" <<'JAVA'
           import java.io.InputStream;
           import java.nio.file.Files;
           import java.nio.file.Path;
+          import java.util.Locale;
           import java.util.Properties;
 
-          /** Exits with 1 if the gradle.properties file named first sets systemProp.gradle.user.home. */
-          public class WrapperHome {
+          /**
+           * Exits with 1 if the gradle.properties file named first chooses another home folder or another Java,
+           * or if "main" follows the name and the file does not turn the download of a Java off.
+           */
+          public class GradleSettings {
+              static final String DOWNLOAD = "org.gradle.java.installations.auto-download";
+
               public static void main(String[] arguments) throws Exception {
                   Properties properties = new Properties();
                   try (InputStream input = Files.newInputStream(Path.of(arguments[0]))) {
                       properties.load(input);
                   }
-                  if (properties.getProperty("systemProp.gradle.user.home") != null) {
+                  for (String key : properties.stringPropertyNames()) {
+                      String value = properties.getProperty(key);
+                      String entry = (key + "=" + value).toLowerCase(Locale.ROOT);
+                      boolean allowed = key.equals(DOWNLOAD) && value.equals("false");
+                      if (!allowed && (entry.contains("user.home") || entry.contains("org.gradle.java"))) {
+                          System.exit(1);
+                      }
+                  }
+                  if (arguments.length > 1 && !"false".equals(properties.getProperty(DOWNLOAD))) {
                       System.exit(1);
                   }
               }
           }
           JAVA
-          keeps_home() { "$JAVA_HOME_21_X64/bin/java" "$home_check/WrapperHome.java" "$1"; }
-          gradle_properties=android/gradle.properties
-          # The samples are one line each, so they do not depend on the real file.
-          home_sample() { printf '%s\n' "$2" > "$home_check/$1"; }
-          home_sample plain 'systemProp.gradle.user.home=tools/home'
-          home_sample escaped 'systemProp.gradle.user\u002ehome=tools/home'
-          home_sample indented '   systemProp.gradle.user.home : tools/home'
-          home_sample other 'systemProp.example.setting=1'
-          for name in plain escaped indented; do
-            if keeps_home "$home_check/$name"; then
+          "$JAVA_HOME_21_X64/bin/javac" -d "$settings_check" "$settings_check/GradleSettings.java"
+          settings_pass() { "$JAVA_HOME_21_X64/bin/java" -cp "$settings_check" GradleSettings "$@"; }
+          # The samples are a line or two each, so they do not depend on the
+          # real file. Every one but the last two must fail.
+          download_off='org.gradle.java.installations.auto-download=false'
+          settings_sample() { printf '%s\n' "${@:2}" > "$settings_check/$1"; }
+          settings_sample plain 'systemProp.gradle.user.home=tools/home'
+          settings_sample escaped 'systemProp.gradle.user\u002ehome=tools/home'
+          settings_sample indented '   systemProp.gradle.user.home : tools/home'
+          settings_sample java-user-home 'systemProp.user.home=tools/home'
+          settings_sample jvm-argument 'org.gradle.jvmargs=-Xmx1g -Duser.home=tools/home'
+          settings_sample download-on 'org.gradle.java.installations.auto-download=true'
+          settings_sample download-on-again "$download_off" 'org.gradle.java.installations.auto-download=true'
+          settings_sample download-on-by-system-property "$download_off" 'systemProp.org.gradle.java.installations.auto-download=true'
+          settings_sample other-java 'org.gradle.java.installations.paths=tools/jdk'
+          settings_sample other-java-escaped 'org.gradle.\u006aava.installations.paths=tools/jdk'
+          settings_sample other-java-home 'org.gradle.java.home=tools/jdk'
+          settings_sample download-off "$download_off"
+          settings_sample other 'systemProp.example.setting=1'
+          for name in plain escaped indented java-user-home jvm-argument download-on download-on-again \
+                      download-on-by-system-property other-java other-java-escaped other-java-home; do
+            if settings_pass "$settings_check/$name"; then
               echo "::error::The self-test of this step fails: the sample \"$name\" passes."
               exit 1
             fi
           done
-          if grep -qF 'systemProp.gradle.user.home' "$home_check/escaped" || ! keeps_home "$home_check/other"; then
-            echo "::error::The self-test of this step is wrong: the sample \"escaped\" has no escape, or the sample \"other\" fails."
+          if grep -qF 'user.home' "$settings_check/escaped" || grep -qF 'java' "$settings_check/other-java-escaped"; then
+            echo "::error::The self-test of this step is wrong: a sample with an escape holds the key as plain text."
             exit 1
           fi
-          if ! keeps_home "$gradle_properties"; then
-            echo "::error file=$gradle_properties::This file sets systemProp.gradle.user.home. The wrapper would then keep, and run, Gradle in another folder than the one step 2 checks."
+          if ! settings_pass "$settings_check/other" || ! settings_pass "$settings_check/download-off" main ||
+             settings_pass "$settings_check/other" main; then
+            echo "::error::The self-test of this step is wrong: a file with no such setting fails, or a main file that does not turn the download off passes."
+            exit 1
+          fi
+          mapfile -d '' settings_files < <(git ls-files -z -- ':(glob)**/gradle.properties')
+          for file in "${settings_files[@]}"; do
+            if ! settings_pass "$file"; then
+              printf 'Found in: %q\n' "$file"
+              echo "::error::A gradle.properties file names a home folder (user.home) or a Java (org.gradle.java). The build would then run with a Gradle home or a Java that nothing checks."
+              exit 1
+            fi
+          done
+          if ! settings_pass android/gradle.properties main; then
+            echo "::error file=android/gradle.properties::This file must hold the line $download_off. Without it, Gradle can download a Java that nothing checks."
             exit 1
           fi
 
-          # 4. Read the download address and its checksum. Each must appear
+          # 4. This file says which Java runs the build, and can hold
+          #    addresses to download one from, with no checksum. It must be
+          #    the one line that asks for Java 21, which the runner has.
+          jvm=android/gradle/gradle-daemon-jvm.properties
+          if ! cmp -- "$jvm" <(printf 'toolchainVersion=21\n'); then
+            echo "::error file=$jvm::This file must be exactly the line toolchainVersion=21. Any other line can choose another Java for the build. After a change of the JDK, change this step too."
+            exit 1
+          fi
+
+          # 5. Read the download address and its checksum. Each must appear
           #    exactly once and have the expected form.
           read_property() {
             local values
@@ -242,7 +301,7 @@ jobs:
             exit 1
           fi
 
-          # 5. Gradle's list of releases holds the official checksums of
+          # 6. Gradle's list of releases holds the official checksums of
           #    every release and its wrapper jar.
           list="$RUNNER_TEMP/gradle-versions.json"
           curl -fsSL --retry 3 --max-time 120 -o "$list" https://services.gradle.org/versions/all
@@ -255,7 +314,7 @@ jobs:
             exit 1
           fi
 
-          # 6. Compare all three.
+          # 7. Compare all three.
           if [ "$url" != "${official[0]}" ]; then
             echo "::error file=$props::distributionUrl is not Gradle's address for $version."
             exit 1

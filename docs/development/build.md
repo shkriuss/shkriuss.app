@@ -176,7 +176,7 @@ on every pull request, either inside `check` or by name.
 | [Logging](#logging-check) (hard rule 10) | `checkNoLogging` | Yes | Inside `check` | The main code and test fixtures of every Android module but `core/testing` |
 | [Tests of the build checks](#tests-of-the-build-checks) | `:build-logic:test` | Yes | Inside `check` | `build-logic` |
 | [Every screen is behind the app lock](#shared-test-helpers) | A unit test of each app, `EveryScreenIsBehindTheAppLockTest` | Yes | Inside `check` | The app's merged manifest, debug |
-| [APK rules](#apk-rules-check) 1 to 6, 10 and 11: permissions, native code, emoji loader, Play services, test fixtures, backup, security screens, key sets | `check<Variant>ApkRules` | No | By name, `:app:<name>:checkReleaseApkRules`, and CI checks its report | Every APK that is built: release, preview and debug |
+| [APK rules](#apk-rules-check) 1 to 6 and 10 to 12: permissions, native code, emoji loader, Play services, test fixtures, backup, security screens, key sets, shared user ID | `check<Variant>ApkRules` | No | By name, `:app:<name>:checkReleaseApkRules`, and CI checks its report | Every APK that is built: release, preview and debug |
 | [APK rules](#apk-rules-check) 7 to 9: WebView and code loading | The same task | No | The same | Only the APKs that ship: release and preview |
 | [Graphics path](#the-graphics-path-check) | `check<Variant>GraphicsPathUse` | Debug only | By name, `:app:<name>:checkReleaseGraphicsPathUse`, and CI checks its report | Every class an app runs |
 
@@ -189,7 +189,7 @@ Two more rules are no task. They fail any Gradle command:
   ([Logging check](#logging-check)).
 
 The APK rules check also runs before every `assemble` task. So the PR
-preview workflow, which builds the preview APK, runs rules 1 to 11 on it
+preview workflow, which builds the preview APK, runs rules 1 to 12 on it
 too.
 
 ## Repositories
@@ -2493,7 +2493,7 @@ What it catches:
 
 The logging check, the rule that keeps `core/testing` in tests, the
 reader of binary resources, APK rules 3 (its manifest part) and 6 to
-11, the allow list of rule 2, how the DAO rules check reads SQL and
+12, the allow list of rule 2, how the DAO rules check reads SQL and
 the instrumented test suite check have unit tests. They show that a
 check fails on a sample that breaks its rule, and passes on one that
 does not. The owner asked for them.
@@ -2523,7 +2523,7 @@ does not. The owner asked for them.
 | `BackupRulesTest` | Catalog's settings pass. Each way to turn backup or transfer on fails and is named: `allowBackup` true, missing or from a resource, a backup agent, no rules, a rules file that is missing, an `<include>`, each of the nine domains missing in each section, `<cross-platform-transfer>`, a missing or doubled section, a wrong root, and a wrong second copy. |
 | `WebViewAndCodeLoadingRulesTest` | Each WebView class and each class loader fails as a class and as text. Each of the four calls fails. What today's APKs hold passes: `MimeTypeMap`, `URLUtil`, `loadLibrary`, D8's stub. Every dex file of an APK is read. An APK without a dex file, or with one the reader cannot read, fails. In a compiled XML file, an element named `WebView` or after each WebView class fails, so does a `class` attribute with such a name, and an `android:name` with one. A layout without them passes. Every compiled XML file of an APK is found by its content, also under a short name, and one the reader cannot read fails. Each WebView class as a value in `resources.arsc` fails, and so does a `<fragment>` that names `android.webkit.WebViewFragment` through a string resource. Values without one pass. A resource table the reader cannot read fails. |
 | `DaoRulesSqlTest` | The DAO rules check reads comments and quoted text in one pass. A marked purge whose `OR` hides behind `--` or `/*` inside `'...'`, `"..."`, `` `...` `` or `[...]` fails, and so does one behind a quote inside a comment, or behind an escaped quote. A `DELETE` behind `'--'` in a read fails. A purge of deleted rows passes, with quoted names, comments and text. |
-| `PermissionAllowListTest` | Rule 2 of the APK rules check, the per-app allow list (owner's request). The five permissions of Water, of Reminders, of Tasks and of Calendar pass, the two of Notes, of Budget, of Meals and of Trades, and the three of Sync. `INTERNET` fails in all eight data apps, the three of `core/notify` fail in Notes, Budget, Meals and Trades, `CAMERA` fails in Meals, `READ_CALENDAR` and `WRITE_CALENDAR` fail in Calendar, the permissions of the data apps, `WAKE_LOCK` and `FOREGROUND_SERVICE` fail in Sync, any other permission fails in Water, and every permission fails in an app with no list. An allowed name fails when it is declared, or requested through `<uses-permission-sdk-23>`. A tag with a namespace prefix counts as that tag. The list is written out in the test. |
+| `PermissionAllowListTest` | Rule 2 of the APK rules check, the per-app allow list (owner's request). The five permissions of Water, of Reminders, of Tasks and of Calendar pass, the two of Notes, of Budget, of Meals and of Trades, and the three of Sync. `INTERNET` fails in all eight data apps, the three of `core/notify` fail in Notes, Budget, Meals and Trades, `CAMERA` fails in Meals, `READ_CALENDAR` and `WRITE_CALENDAR` fail in Calendar, the permissions of the data apps, `WAKE_LOCK` and `FOREGROUND_SERVICE` fail in Sync, any other permission fails in Water, and every permission fails in an app with no list. An allowed name fails when it is declared, or requested through `<uses-permission-sdk-23>`. A tag with a namespace prefix counts as that tag. The list is written out in the test. Also rule 12 (owner's request): a shared user ID fails in an app whose permissions are all allowed, with an empty value, with a last Android version, under another prefix and in aapt2's private namespace. Other attributes of `<manifest>` pass. |
 | `SecurityScreensRuleTest` | Rule 10 of the APK rules check (owner's request). The eight screens of `core/security` with both permissions pass. An app with no screen needs neither. The screens without one permission fail and name it and ADR 0033; without both they fail once for each. Each of the eight screens alone needs both, and so does a new screen of the module: the rule matches every screen by the start of its name. A permission that is declared, or requested any other way, does not count, and neither does one with `android:maxSdkVersion` (at 35, 36 or 37), `minSdkVersion`, `requiredFeature` or `requiredNotFeature`, or with a `<required-feature>` or `<required-not-feature>` inside, unless a full request is there too. A screen or a permission with a namespace prefix counts as Android counts it. A screen of another package with a like name does not count. The names of the screens and of the permissions are written out in the test. |
 | `UpgradeKeySetRuleTest` | Rule 11 of the APK rules check (owner's request). A manifest with Notes' kind of parts and no key set passes, also with a `meta-data` entry whose name and value look like the elements. A manifest that names an upgrade key fails once for each of `<key-sets>`, `<key-set>`, `<public-key>` and `<upgrade-key-set>`; each alone fails, and so does one in another namespace. The names of the elements are written out in the test. |
 | `InstrumentedTestSuiteCheckTest` | The instrumented test suite check. A suite that lists every test class, in `src/androidTest` and `src/sharedTest`, passes. A module with no tests and no suite fails, and so does one whose suite lists nothing; a `@Test` in a comment does not count. A suite in `src/sharedTest`, tests without a suite, a test class the suite does not list, and a listed class without tests each fail. The source folders are an input with their full paths. |
@@ -2797,14 +2797,17 @@ runs one (owner's decision).
   `Properties` reads the same way as the check, with each key once. Only
   the keys the wrapper task writes are allowed, and Gradle must stay in
   Gradle's own home folder (`GRADLE_USER_HOME`, `wrapper/dists`), which
-  `android/gradle.properties` may not move with
-  `systemProp.gradle.user.home`. No folder may be named like a `.jar`
+  no `gradle.properties` file may move. No folder may be named like a `.jar`
   file, and no `.class` file may be committed. `android/gradlew` can
   still choose another Gradle; that is Open
   ([ci.md](ci.md#verification-settings)). The jar must be the one of the
   version named in `distributionUrl`. The wrapper task writes the jar of
   the Gradle that runs it, so after changing the version, run the wrapper
   task a second time.
+- The same job checks which Java runs the build: JDK 21, from the runner,
+  never from a download or a folder that the project names. A change of
+  the JDK version changes that check in `ci.yml` too, which is
+  owner-only.
 
 ## Reproducible builds
 
@@ -2883,7 +2886,10 @@ and fails the build if:
     ([The security screens rule](#the-security-screens-rule)),
 11. its manifest declares key sets for the app's updates: `<key-sets>`,
     `<key-set>`, `<public-key>` or `<upgrade-key-set>`
-    ([The key sets rule](#the-key-sets-rule)).
+    ([The key sets rule](#the-key-sets-rule)),
+12. its manifest asks for a shared user ID: `android:sharedUserId` or
+    `android:sharedUserMaxSdkVersion`
+    ([The shared user rule](#the-shared-user-rule)).
 
 The rules that read the manifest find each element by its name in any
 namespace. aapt2 keeps an element's name apart from its namespace, and
@@ -2951,6 +2957,26 @@ The owner asked for rule 11.
 4. The preview workflow also refuses `<key-sets>` and `<upgrade-key-set>`
    in a preview APK
    ([ci.md](ci.md#pr-preview)).
+
+### The shared user rule
+
+The owner asked for rule 12.
+
+1. Apps signed with the same key that name the same
+   `android:sharedUserId` run as one Linux user. They can read each
+   other's files, and each has the permissions of all of them.
+2. One key signs the whole suite. So a data app that shared a user with
+   Sync would have the network, with no permission in its own manifest
+   for rule 2 to find.
+3. The rule fails on `android:sharedUserId` and on
+   `android:sharedUserMaxSdkVersion`, whatever their value, on the
+   merged manifest of every APK: release, preview and debug. One problem
+   is reported for each.
+4. It finds the two by their name in any namespace. aapt2 writes the same
+   Android attribute for `http://schemas.android.com/apk/res/android` and
+   for `http://schemas.android.com/apk/prv/res/android`.
+5. The preview workflow also refuses a shared user ID in a preview APK
+   ([ci.md](ci.md#job-sign-the-previews)).
 
 ### The Play services class rule
 
