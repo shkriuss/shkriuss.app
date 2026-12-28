@@ -885,7 +885,7 @@ class NoteFilesTest {
             val movedIn = syncReader.streamsMovedIn.value
             flushFails = true
 
-            val failure = runCatching { phone.repository.moveFetchedStreamIn(file.id, fetched) }.exceptionOrNull()
+            val failure = runCatching { phone.repository.moveFetchedStreamIn(file.id, fetched) { true } }.exceptionOrNull()
 
             assertTrue("sync is told that the move failed", failure is IOException)
             assertEquals("the stream sync fetched is there", FileState.READY, syncReader.stateOf(file))

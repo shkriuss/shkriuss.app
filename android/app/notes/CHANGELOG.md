@@ -68,6 +68,13 @@ again with search. Its specification is
 - Notes now makes sure that files you added are in the phone's storage
   for good before their rows stop saying "Adding". Before, they could be
   gone if the phone lost its power shortly after.
+- If two of your phones hold different copies of an attached file,
+  because the storage of one of them damaged it, sync no longer
+  replaces the copy on this phone before Notes has read it. A good
+  copy stays. A damaged one is replaced by the one on your server once
+  Notes is open and unlocked. Before, a damaged copy could replace the
+  good one, if both phones were restored from the same backup. Update
+  Notes on all your phones: an older version still replaces its copy.
 
 ## 1.1.1 (2026-12-28)
 

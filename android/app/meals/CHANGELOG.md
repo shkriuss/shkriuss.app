@@ -60,6 +60,13 @@ Its specification is
 - Meals now makes sure that new photos are in the phone's storage for
   good when you save a meal. Before, they could be gone if the phone lost
   its power shortly after.
+- If two of your phones hold different copies of a photo, because the
+  storage of one of them damaged it, sync no longer replaces the copy
+  on this phone before Meals has read it. A good copy stays. A damaged
+  one is replaced by the one on your server once Meals is open and
+  unlocked. Before, a damaged copy could replace the good one, if both
+  phones were restored from the same backup. Update Meals on all your
+  phones: an older version still replaces its copy.
 
 ## 1.0.0 (2026-12-28)
 

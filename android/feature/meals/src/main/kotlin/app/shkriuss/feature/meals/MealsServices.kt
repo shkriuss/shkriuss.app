@@ -31,9 +31,12 @@ import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
@@ -248,8 +251,12 @@ class MealsServices(
      * photo go too. The old file keys that were kept for a damaged database
      * go, once none is put aside. Then it goes on with a pending move of
      * the file keys. What fails is tried again at the next start.
+     *
+     * Returns the job that looks at the streams that sync cannot place
+     * ([lookAtStreams]). Unlike the rest it has no end: a test that waits
+     * for the work of the start leaves it out.
      */
-    fun start() {
+    fun start(): Job {
         backups.start(scope)
         scope.launch {
             camera.removeLeftCapture()
@@ -257,17 +264,43 @@ class MealsServices(
             deleteUnneededFileKeys(databaseFile, crypto)
             keyMove.run()
         }
+        return scope.launch { lookAtStreams() }
+    }
+
+    /**
+     * While Meals may use its file keys: reads each stream here that is
+     * another one than sync knows for its photo, and says whether it is
+     * whole, so that sync replaces only a damaged one (docs/apps/meals/spec.md,
+     * "Sync"). It starts when the keys may be used again, and each time
+     * sync asks, and stops when that ends. After a look that gave sync
+     * something to do, a poke.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun lookAtStreams() = fileKeysUsable.collectLatest { usable ->
+        if (!usable) return@collectLatest
+        syncClient.streamsToLookAt.collect {
+            try {
+                if (syncClient.lookAtStreams(::isWhole)) sync.poke()
+            } catch (_: SQLException) {
+                // Tried again the next time.
+            }
+        }
+    }
+
+    private suspend fun isWhole(fileId: String): Boolean? {
+        val size = database.photos().find(fileId)?.size ?: return null
+        return filesLook.isWholeCopy(fileId, size) { filesLook.open(fileId) }
     }
 
     /**
      * After a restore: the sweep. Then sync looks again at the streams that
-     * did not fit, because the restore may have replaced a damaged one. Then
-     * a poke, so the restored records and photos go.
+     * did not fit, and at those of [movedIn], because the restore may have
+     * replaced a damaged one. Then a poke, so the restored records and photos go.
      */
-    private suspend fun afterRestore() {
+    private suspend fun afterRestore(movedIn: Set<String>) {
         sweep()
         try {
-            syncClient.lookAgainAfterRestore()
+            syncClient.lookAgainAfterRestore(movedIn)
         } catch (_: SQLException) {
             // The restore is done. Restoring the same backup again looks at them again.
         }

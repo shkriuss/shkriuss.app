@@ -646,12 +646,12 @@ class NotesRepository(
      * if it moved in. Once the rename is done, [streamMovedIn] is called,
      * also when the flush of the folder after it throws.
      */
-    internal suspend fun moveFetchedStreamIn(fileId: String, fetched: File): Boolean = withContext(NonCancellable) {
+    internal suspend fun moveFetchedStreamIn(fileId: String, fetched: File, mayReplace: () -> Boolean = { false }): Boolean = withContext(NonCancellable) {
         var renamed = false
         try {
             streams.withLock {
                 val live = attachments.find(fileId)?.takeIf { !it.record.isDeleted }
-                if (live == null) {
+                if (live == null || (store.mayBeWhole(fileId, live.size) && !mayReplace())) {
                     fetched.delete()
                     return@withLock false
                 }

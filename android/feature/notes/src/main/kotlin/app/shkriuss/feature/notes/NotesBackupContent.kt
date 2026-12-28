@@ -78,7 +78,7 @@ class NotesBackupContent(
     clock: Clock,
     ids: IdSource,
     private val look: FilesLook,
-    private val afterRestore: suspend () -> Unit = {},
+    private val afterRestore: suspend (movedIn: Set<String>) -> Unit = {},
 ) : BackupContent {
     // takeFromBackup keeps the record fields it is given; the clock and the ID source are never used for it.
     private val notes = RecordWriter(database, database.notes(), clock, ids)
@@ -130,14 +130,16 @@ class NotesBackupContent(
 
     override suspend fun restore(from: CheckedBackup) {
         val checks = NotesBackupChecks(from.dataVersion)
+        var comes = emptySet<String>()
         val notMovedIn = try {
             // The streams that will move in are named inside the transaction: whoever sees the records sees that too.
             val moveIn = database.withWriteTransaction { takeRecords(from, checks).also { store.movingIn = needTheirStream(it) } }
+            comes = store.movingIn
             moveStreamsIn(from, moveIn)
         } finally {
             store.movingIn = emptySet()
         }
-        afterRestore()
+        afterRestore(comes)
         // A file that the sweep deleted with its note needs no stream, and a second restore would bring none.
         if (notMovedIn.any { needsItsStream(it) }) throw FilesNotMovedInException()
     }

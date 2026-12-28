@@ -141,8 +141,8 @@ abstract class FaultyNotesApp : UnlockedAppForTests(NotesServices.APP_NAME), Not
         val before = jobs.children.toSet()
         // Held until the jobs of the start are known: a job that they start, such as a later try of a checkpoint, is not waited for.
         test.work.hold()
-        test.services.start()
-        val ofTheStart = jobs.children.toSet() - before
+        val withoutEnd = test.services.start()
+        val ofTheStart = jobs.children.toSet() - before - withoutEnd
         check(ofTheStart.isNotEmpty()) { "The start has no work" }
         test.work.letGo()
         runBlocking { withTimeout(START_MILLIS) { ofTheStart.joinAll() } }

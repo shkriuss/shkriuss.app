@@ -39,7 +39,10 @@ import java.security.MessageDigest
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -82,8 +85,8 @@ class MealsSyncContentTest {
     }
 
     /** One phone with Meals and sync, its keys from the test's one recovery key. */
-    private inner class SyncPhone(val pokes: FakeSyncApp = FakeSyncApp()) {
-        val meals = MealsPhone(temporary.newFolder(), syncApp = pokes).also { phones += it }
+    private inner class SyncPhone(val pokes: FakeSyncApp = FakeSyncApp(), gateOpen: Flow<Boolean> = flowOf(true)) {
+        val meals = MealsPhone(temporary.newFolder(), syncApp = pokes, gateOpen = gateOpen).also { phones += it }
         val client get() = meals.services.syncClient
         val content get() = meals.services.syncContent
         val repository get() = meals.repository
@@ -395,7 +398,7 @@ class MealsSyncContentTest {
         assertEquals("its good stream goes to the server", listOf(photo.record.id to StreamWork.SEND), tablet.streamWork())
     }
 
-    /** The Sync app found that a damaged stream does not fit its hash, so it waits for a fetch. A restore brings one that fits. */
+    /** The Sync app found that a damaged stream does not fit its hash, so it waits. A restore brings one that fits. */
     @Test
     fun aDamagedPhotoThatARestoreReplacedIsSentWithoutAFetch() = runBlocking<Unit> {
         pickerDocumentsIn(temporary.newFolder())
@@ -406,7 +409,7 @@ class MealsSyncContentTest {
         phone.sendStreams(photo.record.id)
         val question = phone.backedUpAndThenDamaged(backup, photo)
         phone.client.streamSent(phone.call, photo.record.id, good, fits = false)
-        assertEquals(listOf(photo.record.id to StreamWork.FETCH), phone.streamWork())
+        assertEquals(emptyList<Pair<String, StreamWork>>(), phone.streamWork())
 
         assertEquals(BackupStep.Restored, phone.meals.services.backups.restore(backup, question) {})
 
@@ -441,6 +444,117 @@ class MealsSyncContentTest {
 
         assertEquals(BackupStep.Restored, restore.await())
         assertEquals(listOf(photo.record.id to StreamWork.SEND), tablet.streamWork())
+    }
+
+    /** The stream of [photo] here gets another byte, as a fault of the storage changes one. Returns the bytes from before. */
+    private fun SyncPhone.damage(photo: PhotoEntity): ByteArray {
+        val stream = meals.store.stream(photo.record.id)
+        val good = stream.readBytes()
+        stream.writeBytes(good.copyOf().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() })
+        return good
+    }
+
+    /** Two phones were restored from one backup, and the storage of one damaged the photo before it synced first. */
+    @Test
+    fun aGoodPhotoStaysWhenTheDamagedOneOfAnotherPhoneComesAndGoesOnceMealsReadIt() = runBlocking<Unit> {
+        pickerDocumentsIn(temporary.newFolder())
+        val backup = TestDocuments.uri("meals.shkbackup")
+        val phone = syncingPhone()
+        val (_, photo) = mealWithPhoto(phone)
+        assertEquals(BackupStep.Written(meals = 1, photos = 1, leftOut = 0), phone.meals.services.backups.write(backup) {})
+        val gate = MutableStateFlow(false)
+        val pokes = FakeSyncApp()
+        val tablet = SyncPhone(pokes, gate)
+        gate.value = true
+        val backups = tablet.meals.services.backups
+        assertEquals(BackupStep.Restored, backups.restore(backup, backups.look(backup) {} as BackupStep.Question) {})
+        gate.value = false
+        tablet.client.setOn(true)
+        tablet.client.status(tablet.call)
+
+        val good = phone.damage(photo)
+        phone.sendStreams(photo.record.id)
+        tablet.take(phone.batch())
+        tablet.meals.services.start()
+        val before = pokes.pokes.get()
+
+        assertEquals("while Meals is locked, nothing is fetched or sent", emptyList<Pair<String, StreamWork>>(), tablet.streamWork())
+        assertArrayEquals(good, tablet.meals.store.stream(photo.record.id).readBytes())
+        assertEquals("nor was sync poked", before, pokes.pokes.get())
+
+        gate.value = true
+        eventually { runBlocking { tablet.streamWork() } == listOf(photo.record.id to StreamWork.SEND) }
+        eventually { pokes.pokes.get() > before }
+        assertArrayEquals("the good one stays", good, tablet.meals.store.stream(photo.record.id).readBytes())
+        assertEquals(FileState.READY, tablet.meals.stateOf(photo))
+        assertTrue("and opens", runCatching { tablet.meals.read(photo) }.isSuccess)
+    }
+
+    @Test
+    fun aDamagedPhotoIsReplacedOnlyOnceMealsFoundItDamagedItself() = runBlocking<Unit> {
+        val phone = syncingPhone()
+        val (_, photo) = mealWithPhoto(phone)
+        phone.sendStreams(photo.record.id)
+        val gate = MutableStateFlow(false)
+        val pokes = FakeSyncApp()
+        val tablet = SyncPhone(pokes, gate)
+        tablet.client.setOn(true)
+        tablet.client.status(tablet.call)
+        tablet.take(phone.batch())
+        assertEquals(StreamFinish.STORED, tablet.fetchStream(photo.record.id, phone))
+        val good = tablet.damage(photo)
+        tablet.meals.services.start()
+        // The Sync app finds it, before it sends the stream to a new server.
+        tablet.client.streamSent(tablet.call, photo.record.id, sha256(phone.meals.store.stream(photo.record.id)), fits = false)
+        val before = pokes.pokes.get()
+        assertEquals("while Meals is locked, it waits", emptyList<Pair<String, StreamWork>>(), tablet.streamWork())
+
+        gate.value = true
+        eventually { runBlocking { tablet.streamWork() } == listOf(photo.record.id to StreamWork.FETCH) }
+        eventually { pokes.pokes.get() > before }
+        assertEquals(StreamFinish.STORED, tablet.fetchStream(photo.record.id, phone))
+        assertArrayEquals(good, tablet.meals.store.stream(photo.record.id).readBytes())
+        assertTrue(runCatching { tablet.meals.read(photo) }.isSuccess)
+    }
+
+    /** Sync knows only the hash of the damaged bytes, which went to the server as the photo. The restore says which streams it brought. */
+    @Test
+    fun aPhotoThatWasDamagedBeforeItSyncedGoesAgainOnceARestoreMendedIt() = runBlocking<Unit> {
+        pickerDocumentsIn(temporary.newFolder())
+        val backup = TestDocuments.uri("meals.shkbackup")
+        val phone = syncingPhone()
+        val (_, photo) = mealWithPhoto(phone)
+        val question = phone.backedUpAndThenDamaged(backup, photo)
+        phone.sendStreams(photo.record.id)
+        assertEquals("the damaged one is on the server", emptyList<Pair<String, StreamWork>>(), phone.streamWork())
+        phone.meals.services.start()
+
+        assertEquals(BackupStep.Restored, phone.meals.services.backups.restore(backup, question) {})
+
+        eventually { runBlocking { phone.streamWork() } == listOf(photo.record.id to StreamWork.SEND) }
+        assertTrue(runCatching { phone.meals.read(photo) }.isSuccess)
+    }
+
+    /** Another stream can come between the end of a fetch and its move, as from a restore. */
+    @Test
+    fun aFetchedStreamReplacesOneOfTheRightLengthOnlyIfItIsStillTheDamagedOne() = runBlocking<Unit> {
+        val phone = syncingPhone()
+        val (_, photo) = mealWithPhoto(phone)
+        val content = phone.meals.services.syncContent
+        val stream = phone.meals.store.stream(photo.record.id)
+        val good = phone.damage(photo)
+        val damaged = stream.readBytes()
+        val fetched = { temporary.newFile().apply { writeBytes(good) } }
+
+        assertFalse(content.moveStreamIn(photo.record.id, fetched()))
+        assertFalse(content.replaceStream(photo.record.id, fetched()) { false })
+        assertArrayEquals("it stays", damaged, stream.readBytes())
+
+        assertTrue(content.replaceStream(photo.record.id, fetched()) { true })
+        assertArrayEquals(good, stream.readBytes())
+        assertTrue(stream.delete())
+        assertTrue("one that is missing needs no yes", content.replaceStream(photo.record.id, fetched()) { false })
+        assertArrayEquals(good, stream.readBytes())
     }
 
     /** What sync has to do with each stream on this phone, by its photo's `id`. */
