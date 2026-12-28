@@ -498,7 +498,9 @@ What stops it:
    Meals, Calendar and Trades are allowed any: the same five each for the
    first three and Calendar, the two of `core/security` for Notes, Budget,
    Meals and Trades, none of them a network permission
-   ([permissions.md](permissions.md#rules)). So a data app sends nothing.
+   ([permissions.md](permissions.md#rules)). The check also fails an app
+   with a shared user ID, through which it would have the permissions of
+   another app. So a data app sends nothing.
 2. Only the Sync app will talk to the network. It will move only sealed
    records and encrypted files, which it cannot open
    ([ADR 0009](../adr/0009-sync-protocol-and-server.md)). A blob that is
@@ -638,7 +640,9 @@ What stops it:
 2. Only Google's Maven repository and Maven Central. No module may add a
    repository ([build.md](../development/build.md#repositories)).
 3. The Gradle wrapper is pinned by checksum, and CI checks the wrapper
-   jar ([ci.md](../development/ci.md#job-gradle-wrapper)).
+   jar. CI also refuses a setting that gives the build another Java than
+   the runner's JDK 21, or Gradle another home folder
+   ([ci.md](../development/ci.md#job-gradle-wrapper)).
 4. Workflows use only GitHub's own actions, pinned to full commit SHAs.
    Tokens are read-only by default
    ([ci.md](../development/ci.md#rules-every-workflow-follows)).
@@ -700,8 +704,10 @@ What does not:
 8. Build code that is not owner-only can still turn verification off or
    choose which Gradle runs. A build file or a convention plugin can call
    `disableDependencyVerification()`, and `android/gradlew` can pass
-   `--dependency-verification=off` or another home folder to Gradle. Only
-   a review of the pull request catches that. Open
+   `--dependency-verification=off` or another home folder to Gradle, or
+   start another Java. `android/gradle.properties` can name a Java agent
+   or another `aapt2` for the build to run. Only a review of the pull
+   request catches that. Open
    ([ci.md](../development/ci.md#verification-settings)).
 
 ### Takeover of GitHub, Cloudflare or the domain
@@ -871,14 +877,23 @@ What stops it:
    run. A release run that this account starts fails
    ([release.md](../development/release.md#run-a-release)).
 4. The owner publishes only the draft that a release run of their own
-   just made ([release.md](../development/release.md#check-and-publish-the-draft)).
+   just made. Before that, the owner compares the SHA-256 that GitHub
+   computed from the APK in the draft, and the commit the tag will point
+   at, with the summary of that run, which no account can change
+   ([release.md](../development/release.md#check-and-publish-the-draft)).
 
 What does not:
 
 1. It can push branches with workflow files, which then run without
-   secrets
+   secrets, but with a token that can write if the file asks for it
    ([working-with-claude.md](../development/working-with-claude.md#what-the-machine-account-can-still-do)).
-2. It can start workflows on `main` and create draft releases.
+2. It can start workflows on `main`, create draft releases, and change a
+   draft until the owner publishes it. A change in the moment between
+   the owner's comparison and the tap on **Publish release** is not
+   noticed. Such an APK is signed with another key, or is one that was
+   released before. No phone takes either as an update. A new user
+   notices another key only by checking the fingerprint
+   ([verify.md](../user/verify.md)).
 3. It can remove the protected-paths label, and edit or delete its
    comment ([protected-paths.md](protected-paths.md#what-it-does-not-protect-against)).
 4. Preview APKs are built from code that nobody has reviewed. The safety
@@ -993,7 +1008,9 @@ What stops it:
    - The APK rules check and the graphics-path check: hard rules 1, 2,
      3 and 4, Android's own backup and device transfer off, the
      permissions of the security screens on every Android version and
-     phone, and no key sets that would let another key sign an update.
+     phone, no key sets that would let another key sign an update, and
+     no shared user ID that would give an app the files and permissions
+     of another.
    - The logging check: hard rule 10.
    - The schema and DAO checks: the record rules.
    - The suite check: that every instrumented test runs.

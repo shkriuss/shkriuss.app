@@ -104,8 +104,9 @@ required check.
    dependency also changes `verification-metadata.xml`, which is flagged.
 4. **It does not stop what runs before you look.** CI and PR preview run
    the pull request's own copy of their workflow files. A pull request that
-   changes one of them runs its changed version at once. Those runs have a
-   read-only token and no secrets
+   changes one of them runs its changed version at once. Those runs have
+   no secrets. From a fork, their token is read-only. On a branch of this
+   repository, the changed version can give its own token write rights
    ([ci.md](../development/ci.md#what-a-pull-request-can-do-in-these-workflows)).
    The flag only tells you about it.
 5. **Later changes may not notify you.** GitHub notifies you when the

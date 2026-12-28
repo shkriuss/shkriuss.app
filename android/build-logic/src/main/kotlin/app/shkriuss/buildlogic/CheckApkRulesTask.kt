@@ -31,7 +31,9 @@ import org.w3c.dom.Element
  *   under `com.google.android.gms` in the APK's dex files.
  * - Rule 4, and no permission an app is not allowed: an app requests only
  *   the permissions on its own allow list ([ALLOWED_PERMISSIONS]), and no
- *   app declares one ([permissionProblems]).
+ *   app declares one ([permissionProblems]). Nor does an app share its
+ *   Linux user, and so its files and permissions, with another app
+ *   ([sharedUserProblems]).
  * - ADR 0033, point 5: an app whose merged manifest declares a screen of
  *   `core/security` requests both `USE_BIOMETRIC` and
  *   `HIDE_OVERLAY_WINDOWS`, on every Android version and phone, with
@@ -119,7 +121,7 @@ abstract class CheckApkRulesTask : DefaultTask() {
         report.get().asFile.writeText(
             (if (allowed.isEmpty()) "No permissions" else "No permissions but the allowed ones: ${allowed.sorted().joinToString()}") +
                 ", no native libraries, no emoji font loader, no Play services classes, no key sets for updates, " +
-                "no test fixtures of core/crypto or core/notify. Android backup and device transfer are off. " +
+                "no shared user ID, no test fixtures of core/crypto or core/notify. Android backup and device transfer are off. " +
                 if (shipped.get()) {
                     "No WebView in the code, in a compiled XML file or in the resource table, no class loader that reads code, " +
                         "no call that loads or runs code from a file path.\n"
@@ -247,12 +249,13 @@ abstract class CheckApkRulesTask : DefaultTask() {
         /**
          * Every rule that reads the merged manifest [document] of the app
          * [app], as the task runs them: rules 2 to 4 (permissions), 3 (the
-         * emoji loader), 10 (the security screens) and 11 (key sets). The
-         * tests call this too, so a rule that is left out here fails a test.
+         * emoji loader), 10 (the security screens), 11 (key sets) and 12
+         * (the shared user ID). The tests call this too, so a rule that is
+         * left out here fails a test.
          */
         fun manifestRuleProblems(document: Document, app: String): List<String> =
             permissionProblems(document, app) + securityScreenProblems(document) +
-                upgradeKeyProblems(document) + emojiLoaderProblems(document)
+                upgradeKeyProblems(document) + sharedUserProblems(document) + emojiLoaderProblems(document)
 
         /** How a dex file starts the name of every class of Google Play services. */
         const val PLAY_SERVICES_DESCRIPTOR = "Lcom/google/android/gms/"
@@ -824,6 +827,33 @@ abstract class CheckApkRulesTask : DefaultTask() {
             UPGRADE_KEY_ELEMENTS.filter { document.getElementsByTagNameNS("*", it).length > 0 }.map { tag ->
                 "<$tag> in the manifest (no key sets: only the suite key, never a key the manifest names, signs an update)"
             }
+
+        /** The attributes of `<manifest>` with which an app asks for a shared user ID, as aapt2 knows them. */
+        val SHARED_USER_ATTRIBUTES = listOf("sharedUserId", "sharedUserMaxSdkVersion")
+
+        /**
+         * The rule on the shared user ID, for the merged manifest
+         * [document]: `<manifest>` has none of [SHARED_USER_ATTRIBUTES],
+         * whatever its value. One problem for each.
+         *
+         * Why: apps signed with the same key that name the same
+         * `android:sharedUserId` run as one Linux user. They read each
+         * other's files, and each has the permissions of all of them. One
+         * key signs the whole suite, so a data app that shared a user with
+         * Sync would have the network without a permission in its own
+         * manifest, which is all that [permissionProblems] reads.
+         *
+         * The names count in any namespace. aapt2 knows Android's
+         * attributes by more than one, such as `.../apk/prv/res/android`.
+         * The owner asked for this rule.
+         */
+        fun sharedUserProblems(document: Document): List<String> {
+            val attributes = document.documentElement.attributes
+            val names = List(attributes.length) { attributes.item(it).localName }
+            return SHARED_USER_ATTRIBUTES.filter { it in names }.map { name ->
+                "android:$name in the manifest (rule 4: an app shares its files and permissions with no other app)"
+            }
+        }
 
         /** The `android:name` of every element [tag] of [document]. */
         private fun namesOf(document: Document, tag: String): List<String> =

@@ -930,7 +930,11 @@ jobs:
             echo "1. Open the [Releases page]($repo_url/releases) and tap the draft **$TAG**."
             echo "2. Check that the certificate SHA-256 is \`$cert\`, the same as in docs/security/fingerprints.md."
             echo "3. Check that it has three files: \`$TAG.apk\`, \`$TAG-mapping.txt\` and \`SHA256SUMS\`."
-            echo "4. Tap the pencil, then **Publish release**. That creates the tag."
+            echo "4. Check the \`sha256:\` value that GitHub shows beside \`$TAG.apk\`. It must be this one: \`sha256:$APK_SHA256\`. GitHub cuts off the end, so compare all that it shows. Compare it with this page, not with the notes of the draft."
+            echo "5. Tap the pencil. Check that the target is this commit: \`$GITHUB_SHA\`. If GitHub shortens it, compare what it shows."
+            echo "6. Tap **Publish release**. That creates the tag."
+            echo
+            echo "If one of these does not match, or is not shown, do not publish the draft. Tell Claude in a session."
             echo
             echo "All steps: [docs/development/release.md]($repo_url/blob/main/docs/development/release.md)."
           } >> "$GITHUB_STEP_SUMMARY"

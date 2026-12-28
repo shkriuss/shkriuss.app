@@ -154,11 +154,18 @@ Then:
    `release` and tap **Approve and deploy**. To stop the release here, tap
    **Reject** instead. A job that is not approved within 30 days fails.
 8. Wait for **Sign** and **Draft release** to finish. The run's summary
-   ends with the section "Draft release" and what to check.
+   ends with the section "Draft release": what to check, with the values
+   to compare. Keep this page open.
 
 ## Check and publish the draft
 
-1. Open `github.com/shkriuss/shkriuss.app/releases`. Only you see drafts.
+Until you publish it, a draft can be changed by every account with write
+access: yours and Claude's machine account. Nobody can change the summary
+of your run. So take the values to compare from the page of the run you
+started, never from the notes of the draft or through a link in them.
+
+1. Open `github.com/shkriuss/shkriuss.app/releases` in another tab.
+   Drafts show only to accounts with write access.
 2. Find the draft named `<app>-v<version>`, for example `catalog-v0.1.0`.
 3. Check:
    - The notes link to a workflow run. It is the run you just started, and
@@ -167,12 +174,22 @@ Then:
      [fingerprints.md](../security/fingerprints.md).
    - It has three files: `<app>-v<version>.apk`,
      `<app>-v<version>-mapping.txt` and `SHA256SUMS`.
+   - The `sha256:` value that GitHub shows beside `<app>-v<version>.apk`
+     is the one in the run's summary. GitHub computes it from the file
+     itself, so it changes with the file. GitHub cuts off the end of the
+     value. It is enough if all that it shows is the same. To compare the
+     whole value, tap the copy button beside it and search for it on the
+     run's page.
    - It says "Pre-release" only if the version has a hyphen.
 4. Tap the pencil next to the draft.
-5. Do not change the tag or the target. The tag is new and points at the
-   commit that was built.
+5. Check that the target is the commit in the run's summary. If GitHub
+   shortens it, compare what it shows. Do not change the tag or the
+   target. The tag is new and points at the commit that was built.
 6. Tap **Publish release**. This creates the tag. From now on the files and
    the tag cannot be changed.
+
+If a value does not match, or GitHub does not show it, do not publish.
+Leave the draft as it is and tell Claude in a session.
 
 Publish only a draft that this workflow made in a run you started. The
 machine account can create drafts too, so a draft alone proves nothing
