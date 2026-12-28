@@ -210,9 +210,13 @@ fun ShowContent(screen: ShowScreen, previewBuild: Boolean, actions: ShowActions,
                 }
             }
             is ShowWords -> {
-                Paragraph(stringResource(R.string.sec_show_words_intro))
+                screen.otherKeyId?.let { Paragraph(stringResource(R.string.sec_show_other_key, it), error = true, announce = true) }
+                Paragraph(stringResource(if (screen.otherKeyId == null) R.string.sec_show_words_intro else R.string.sec_show_other_words_intro))
                 WordsGrid(screen.words)
-                Buttons { ShkFilledButton(stringResource(R.string.sec_done), actions.onBack) }
+                Buttons {
+                    ShkFilledButton(stringResource(R.string.sec_done), actions.onBack)
+                    if (screen.otherKeyId != null) ShkTonalButton(stringResource(R.string.sec_show_enter_own), actions.onEnterWords)
+                }
             }
             ShowNotKept -> ShkErrorState(
                 title = stringResource(R.string.sec_failed_title),

@@ -3,7 +3,7 @@ package app.shkriuss.core.crypto
 import android.hardware.biometrics.BiometricPrompt
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import java.security.GeneralSecurityException
-import javax.crypto.BadPaddingException
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 
 /**
@@ -102,7 +102,22 @@ internal interface HardwareKeys {
 }
 
 /** Why an operation with a hardware key failed. The three cases are handled differently, never mixed up. */
-internal sealed class HardwareKeyFailure(message: String) : Exception(message)
+internal sealed class HardwareKeyFailure(message: String) : Exception(message) {
+    companion object {
+        /**
+         * What [failed], the answer of a cipher, means. Only a wrong tag
+         * says that a blob is damaged. Android gives that answer a class of
+         * its own. Its parent, `BadPaddingException`, is also the answer to
+         * a call that the Keystore took for a wrong one, and says nothing
+         * about the blob.
+         */
+        fun of(failed: Exception): HardwareKeyFailure = when (failed) {
+            is AEADBadTagException -> HardwareBlobRefused()
+            is KeyPermanentlyInvalidatedException -> HardwareKeyGone()
+            else -> HardwareKeyNotUsable()
+        }
+    }
+}
 
 /** The alias does not exist, or Android says the key is permanently invalidated. */
 internal class HardwareKeyGone : HardwareKeyFailure("The hardware key is gone")
@@ -149,14 +164,10 @@ internal class PromptCipher(private val cipher: Cipher, private val encrypts: Bo
             val iv = cipher.iv
             if (iv == null || iv.size != WrappedKeyset.IV_SIZE) throw HardwareKeyNotUsable()
             return iv + output
-        } catch (_: BadPaddingException) {
-            throw HardwareBlobRefused()
-        } catch (_: KeyPermanentlyInvalidatedException) {
-            throw HardwareKeyGone()
-        } catch (_: GeneralSecurityException) {
-            throw HardwareKeyNotUsable()
-        } catch (_: RuntimeException) {
-            throw HardwareKeyNotUsable()
+        } catch (failed: GeneralSecurityException) {
+            throw HardwareKeyFailure.of(failed)
+        } catch (failed: RuntimeException) {
+            throw HardwareKeyFailure.of(failed)
         }
     }
 }

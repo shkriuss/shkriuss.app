@@ -136,7 +136,7 @@ class HandoverViewModel internal constructor(
             val step = try {
                 when (mode) {
                     HandoverMode.KEYS -> crypto.setup.beginHandOver(asker)
-                    HandoverMode.CHECK_WORDS -> crypto.setup.beginShowRecoveryKey()
+                    HandoverMode.CHECK_WORDS -> crypto.setup.beginReadOwnRecoveryKey()
                     HandoverMode.SIGN_DEVICE -> crypto.setup.beginSignDevice(checkNotNull(join))
                 }
             } catch (failed: BlobException) {
@@ -166,10 +166,10 @@ class HandoverViewModel internal constructor(
             val result = try {
                 request.step.finish()
             } catch (failed: BlobException) {
-                screen.value = if (failed.answer == BlobAnswer.DAMAGED_OR_CHANGED) {
-                    HandoverFailed(damaged = true)
-                } else {
-                    ask.copy(prompt = null, note = KeepNote.FAILED)
+                screen.value = when (failed.answer) {
+                    BlobAnswer.DAMAGED_OR_CHANGED -> HandoverFailed(damaged = true)
+                    BlobAnswer.NEEDS_ANOTHER_RECOVERY_KEY -> HandoverKeepsOtherKey
+                    else -> ask.copy(prompt = null, note = KeepNote.FAILED)
                 }
                 return@work
             }

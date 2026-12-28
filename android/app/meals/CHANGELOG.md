@@ -25,6 +25,16 @@ Its specification is
   photos again. For the others, the security screen offers **Give up
   these files**: nothing can open them any more. Before, no photo opened,
   also after you entered the words.
+- If Meals locked while its app lock screen was open, that screen now asks
+  for the system prompt again when you come back. Before, it stayed
+  without a prompt and without its settings until you closed it and opened
+  it again.
+- If the phone keeps another recovery key than the one Meals uses, **Show
+  the recovery key** now says that these are not the words of this app.
+  You can then enter the words of this app, and the phone keeps those.
+  Meals no longer uses the other one for another app. This can happen only
+  after key files went missing. Before, Meals showed those words as its
+  own.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Meals now says that it could not open your meals.
   Before, Meals could close without a message.

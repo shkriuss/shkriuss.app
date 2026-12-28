@@ -178,8 +178,12 @@ sealed interface ShowScreen
 /** Before the prompt. [prompt] is set while the system prompt is open. */
 data class ShowIntro(val prompt: PromptRequest? = null, val note: KeepNote? = null) : ShowScreen
 
-/** The 24 words, shown once after one prompt. */
-data class ShowWords(val words: List<String>) : ShowScreen
+/**
+ * The 24 words, shown once after one prompt. [otherKeyId] is the short name
+ * of their recovery key if it is not the one this app has its keys from:
+ * the screen then says so, and offers to enter the app's own words.
+ */
+data class ShowWords(val words: List<String>, val otherKeyId: String? = null) : ShowScreen
 
 /** This app does not keep the recovery key, or its Recovery guard is gone. */
 data object ShowNotKept : ShowScreen

@@ -17,7 +17,8 @@ class KeyStatus internal constructor(
     /**
      * True if this app keeps the recovery key on the phone and can show it
      * again. A kept copy that a prompt of this run of the app found
-     * damaged does not count: the words repair it.
+     * damaged does not count, nor one that the user saw to be another
+     * recovery key: the words put the app's own in its place.
      */
     val keepsRecoveryKey: Boolean,
     /** The state of the app lock. */

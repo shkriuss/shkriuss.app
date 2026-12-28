@@ -234,9 +234,11 @@ class AppLockActivity : ComponentActivity(), ShieldedScreen {
                 // The watcher locks in Android's callback before this screen starts again. Its state is read here
                 // directly, so the first frame after a lock shows nothing of the settings.
                 val screen = if (watcher.gateNow == AppGate.LOCKED && state is AppLockSettingsScreen) AppLockAsking() else state
-                LaunchedEffect(screen) {
-                    when (screen) {
-                        is AppLockAsking -> if (screen.prompt == null) model.onAsk()
+                // It follows what the ViewModel says, not what is drawn: after a lock the screen above asks before the keys
+                // are read again, and looks no different once they are.
+                LaunchedEffect(state) {
+                    when (val now = state) {
+                        is AppLockAsking -> if (now.prompt == null) model.onAsk()
                         AppLockClosed -> finish()
                         else -> Unit
                     }

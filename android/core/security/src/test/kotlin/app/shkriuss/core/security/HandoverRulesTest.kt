@@ -144,10 +144,11 @@ class HandoverRulesTest {
     }
 
     @Test
-    fun closingTheKeepersScreenSaysNotKeeperWhenTheKeptCopyIsGoneOrDamaged() {
+    fun closingTheKeepersScreenSaysNotKeeperWhenTheKeptCopyIsGoneDamagedOrOfAnotherKey() {
         // ADR 0041, point 16: then the asking app offers the 24 words.
         assertEquals(HandoverRefusal.NOT_KEEPER, closingRefusal(HandoverNotKept))
         assertEquals(HandoverRefusal.NOT_KEEPER, closingRefusal(HandoverFailed(damaged = true)))
+        assertEquals(HandoverRefusal.NOT_KEEPER, closingRefusal(HandoverKeepsOtherKey))
         assertNull("the keys could not be read now: nothing changes", closingRefusal(HandoverFailed(damaged = false)))
         assertNull(closingRefusal(HandoverWorking))
     }

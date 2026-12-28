@@ -32,6 +32,16 @@ get reminders during the hours you choose. Its specification is
   screen then has the button **I do not have those words**, and warns
   first. What you typed stays. Before, a new recovery key needed
   clearing Water's storage.
+- If Water locked while its app lock screen was open, that screen now asks
+  for the system prompt again when you come back. Before, it stayed
+  without a prompt and without its settings until you closed it and opened
+  it again.
+- If the phone keeps another recovery key than the one Water uses, **Show
+  the recovery key** now says that these are not the words of this app.
+  You can then enter the words of this app, and the phone keeps those.
+  Water no longer uses the other one for another app. This can happen only
+  after key files went missing. Before, Water showed those words as its
+  own.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Water now says that it could not open your drinks.
   Before, Water could close without a message.

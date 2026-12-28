@@ -400,8 +400,8 @@ second build must write the same mapping file, or the release stops. See
   `core/testing`, checks the names of the four screenshot
   configurations, and the screen that each one sets up
   ([Screenshot tests](#screenshot-tests)).
-- `core/crypto` has 31 test classes with 368 tests. They are the items 1
-  to 8 and 10 to 15 of "What the tests must cover" in
+- `core/crypto` has 32 test classes with 406 tests. They are the items 1
+  to 8 and 10 to 16 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
   the rules for hardware keys, and the example file of the backup format
   (`BackupExampleFileTest`, see `core/backup` below).
@@ -417,13 +417,15 @@ second build must write the same mapping file, or the release stops. See
   the Sync app's device key and its numbers, signed requests, the name
   key, sealed names and setup codes. `SignDeviceTest` checks a join
   signed by a keeper and with the 24 words, and the request and the
-  result as they travel between the apps.
+  result as they travel between the apps. `OtherKeptKeyTest` checks an
+  app whose kept recovery key is not its own.
   - No Android Keystore exists on the JVM. So the tests pass a software
     stand-in for the hardware keys, `SoftwareHardwareKeys`, with the same
     byte layout. It can act like a phone that is locked, a Keystore that
     fails for a moment, a key that is gone and a screen lock that was
     removed. `StoppingStore` lets a test stop the app before any change
-    to a keyset file, and start it again. `TestApp` can also act like a
+    to a keyset file, and start it again, or lets one single look at a
+    keyset file fail. `TestApp` can also act like a
     full phone, and like storage that refuses to delete a file or to
     flush the folder. The stand-in is in the
     module's [test fixtures](#test-fixtures), so that the tests of other
@@ -626,7 +628,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 34 test classes with 399 tests
+- `core/security` has 36 test classes with 411 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks
@@ -661,6 +663,10 @@ second build must write the same mapping file, or the release stops. See
     work back, so that a test can stop the screen while the prompt still
     reads the kept key. `AppLockActivitiesTest` starts the app lock
     screen and checks its labels and touch targets.
+  - `AppLockAsksAgainTest` starts the app lock screen, locks the app
+    while its settings show, and comes back. It holds back every read of
+    a key file on a background thread, so that the first frame is always
+    drawn before the keys are read.
   - `AppLockCheckTest` tries the app lock check of `core/testing` on
     sample screens, which it adds to Robolectric's package manager. A
     library has no merged manifest of an app, so each test names the

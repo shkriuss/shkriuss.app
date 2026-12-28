@@ -1,8 +1,15 @@
 package app.shkriuss.core.crypto
 
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import app.shkriuss.core.crypto.fixtures.SoftwareHardwareKeys
 import java.io.File
 import java.io.IOException
+import java.security.GeneralSecurityException
+import java.security.InvalidKeyException
+import java.security.ProviderException
+import javax.crypto.AEADBadTagException
+import javax.crypto.BadPaddingException
+import javax.crypto.IllegalBlockSizeException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,6 +54,25 @@ class HardwareKeyRulesTest {
         }
         listOf("shk.lock.0", "shk.lock.03", "shk.lock.", "shk.other.1", "lock.1", "shk.lock.1.2", "shk.lock.99999999999")
             .forEach { assertEquals(it, null, HardwareKeyRef.ofAlias(it)) }
+    }
+
+    /**
+     * Android's Keystore answers a wrong tag with an exception of its own.
+     * The parent of that exception is also the answer to a call that it
+     * took for a wrong one, and then the blob can be as good as ever.
+     */
+    @Test
+    fun onlyAWrongTagMeansThatABlobIsDamaged() {
+        assertTrue(HardwareKeyFailure.of(AEADBadTagException()) is HardwareBlobRefused)
+        assertTrue(HardwareKeyFailure.of(KeyPermanentlyInvalidatedException()) is HardwareKeyGone)
+        listOf(
+            BadPaddingException(),
+            IllegalBlockSizeException(),
+            InvalidKeyException(),
+            GeneralSecurityException(),
+            ProviderException(),
+            IllegalStateException(),
+        ).forEach { assertTrue("$it", HardwareKeyFailure.of(it) is HardwareKeyNotUsable) }
     }
 
     @Test

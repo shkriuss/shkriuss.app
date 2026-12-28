@@ -201,6 +201,13 @@ Only a phone that keeps the recovery key can show it.
 If the phone says it does not keep the key any more, the screen lock may
 have been removed. Enter the words once to keep it again.
 
+If a line in red says that these are not the words of this app, the phone
+kept the recovery key that the app had before. That can happen after key
+files of the app went missing. A backup from before then may still need
+these words, so write them down. Then tap **Enter the words of this app**
+and enter the words of the key that the app uses now. Its short name is
+on the security screen. From then on the phone keeps those words.
+
 ## The security screen
 
 It shows:

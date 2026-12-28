@@ -479,7 +479,7 @@ class TurnOnViewModel internal constructor(
         screen.value = TurnOnWorking
         work {
             val step = try {
-                crypto.setup.beginShowRecoveryKey()
+                crypto.setup.beginReadOwnRecoveryKey()
             } catch (_: BlobException) {
                 // The kept copy is gone or damaged. All 24 words are the proof instead.
                 screen.value = TurnOnAllWords(WordEntry.empty(), keptUnreadable = true)
@@ -512,10 +512,11 @@ class TurnOnViewModel internal constructor(
             try {
                 read = request.step.finish() as RecoveryKey
             } catch (failed: BlobException) {
-                screen.value = if (failed.answer == BlobAnswer.DAMAGED_OR_CHANGED) {
-                    TurnOnAllWords(WordEntry.empty(), keptUnreadable = true)
-                } else {
-                    TurnOnReading(note = KeepNote.FAILED)
+                screen.value = when (failed.answer) {
+                    // Of no use for the check: damaged, or not this app's recovery key. All 24 words are the proof instead.
+                    BlobAnswer.DAMAGED_OR_CHANGED, BlobAnswer.NEEDS_ANOTHER_RECOVERY_KEY ->
+                        TurnOnAllWords(WordEntry.empty(), keptUnreadable = true)
+                    else -> TurnOnReading(note = KeepNote.FAILED)
                 }
             } finally {
                 // No key came, so a stop has nothing to drop. A key that came is kept, or not, on the main thread below.

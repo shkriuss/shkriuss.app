@@ -590,6 +590,7 @@
     <string name="sample_enter_start_over">Enter: words that could start over</string>
     <string name="sample_enter_start_over_files">Enter: words that could start over, but lose the files</string>
     <string name="sample_show_words">Show: the words again</string>
+    <string name="sample_show_other_words">Show: the words of another recovery key</string>
     <string name="sample_show_not_now">Show: the keys cannot be read now</string>
     <string name="sample_security_keepers">Security screen, no recovery key, two other apps keep one</string>
     <string name="sample_security_kept_elsewhere">Security screen, set up from another app that keeps the key</string>
@@ -611,6 +612,7 @@
     <string name="sample_security_app_lock_reset_keeper">Security screen, app lock reset, another app keeps the key</string>
     <string name="sample_get_keys_done_app_lock_off">Get the keys: done, and the app lock turned off</string>
     <string name="sample_handover_damaged">Handover: the kept key is damaged</string>
+    <string name="sample_handover_other_kept">Handover: the kept key is another one</string>
     <string name="sample_handover_cancelled">Handover: the prompt was closed</string>
     <string name="sample_sign_device_keeper">Handover: Sync asks to add this phone</string>
     <string name="sample_sign_device_words">Handover: Sync asks, in an app that does not keep the key</string>

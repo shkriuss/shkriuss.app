@@ -56,7 +56,7 @@ exported, with no permission: it checks the calling app first
 | `SecurityActivity` | Where the recovery key stands: none, unfinished, or set up with its key ID. Unfinished means that a setup stopped, or that key files with `record` among them went missing ([Unfinished, or a new app](../security/crypto-design.md#unfinished-or-a-new-app)). Then the screen asks for the same words, and has a button that shows them if this phone still keeps them. "I do not have those words" is there only when the user can start over, never while another app on the phone keeps the same key, and its dialog says plainly if the files of the app are then lost. With the app lock on, the screen says to turn it off first. With none, it says how to use a key that another app of the suite has: "If another shkriuss app already has your recovery key, tap I have a recovery key and enter the same words." With a keeper on the phone, also **Get the keys from Water**. Whether this phone keeps it, or which app does: "The recovery key is kept in Water", with **Open Water**. While the kept copy cannot be read, it says that it cannot tell, with **Try again**, and still names another app that keeps the key. The app lock: on, off, reset, or that it cannot tell. The screen lock. Each hardware key and where it lives: StrongBox, TEE, secure hardware of an unnamed kind, or software only, and whether one may be missing from the list because it cannot be read. A repair notice, or "Missing key files" when a key file is missing beside a `record`: both ask for the words, also while this phone keeps them. "I do not have those words" is there too, under "Missing key files" and after a reset of the app lock, only when the user can start over. "Give up these files" when a keyset no words can bring back is damaged or gone ([A damaged keyset file](../security/crypto-design.md#a-damaged-keyset-file)). |
 | `CreateRecoveryKeyActivity` | Before the words; the 24 words; four of them to confirm at positions picked at random; storing; keeping the key with the system prompt; done. If storing fails and the keys are in place all the same, the flow goes on. If the app cannot read what is stored, it says that it cannot tell now, and to keep the paper. If only keeping fails, it says that the recovery key is set up, and offers another try. If the kept copy is in place after a failure all the same, the end says that this phone keeps the key, and if it cannot be read, that the app cannot tell now. With the start-over extra, the new key starts the app over. While starting over is not offered, and in an unfinished setup without the extra, the flow stops and says why before any words show. When a damaged key file would stop the new key, it says so before it shows any words. |
 | `EnterRecoveryKeyActivity` | The 24 words, typed one at a time; the check; storing, which also makes a missing keyset again and repairs a damaged one, and which can fail as in the create flow; keeping, as in the create flow; done. An app that may keep the key already gets no other try when keeping cannot begin: the end says that this phone keeps it, or that the app cannot tell now. Other words offer to start over, where the security screen offers it too. When a damaged key file would stop all words, it says so before the first word. When it would stop only starting over, it says so in place of the offer, and with the start-over extra before the first word. While the right words would still repair a damaged file, or bring back what a finished setup lost beside one, other words get neither: the screen says only that they belong to another recovery key. |
-| `ShowRecoveryKeyActivity` | Before the prompt; the words, once per prompt. It says that this phone does not keep the key only when that is certain. While the keys cannot be read, it offers **Try again**. |
+| `ShowRecoveryKeyActivity` | Before the prompt; the words, once per prompt. If they are the words of another recovery key than the app's, a line says so, with that key's short name, and **Enter the words of this app** opens the enter flow ([A kept key that is another recovery key](../security/crypto-design.md#a-kept-key-that-is-another-recovery-key)). It says that this phone does not keep the key only when that is certain. While the keys cannot be read, it offers **Try again**. |
 | `AppLockActivity` | The app lock screen ([The app lock](#the-app-lock)). |
 | `TurnOnAppLockActivity` | Turning the app lock on: the warning, the words, the prompt. In an app that does not keep the key, with a keeper of its key on the phone, also **Check the words in Water**. |
 | `HandoverActivity` | A keeper's handover screen: another app of the suite asks for its own keys, or for four words to be checked. Exported with no permission. It checks the caller first and shows a refused caller nothing ([The handover between apps](#the-handover-between-apps)). |
@@ -190,9 +190,13 @@ The keeper's side, `HandoverActivity` and `HandoverViewModel`:
    as it shows, so Back gives it too. The asking app then says so: "Get
    the keys" tells the user to enter the words instead, and the check of
    the words for the app lock asks for all 24.
+   A kept key that turns out not to be the keeper's own gives
+   `NOT_KEEPER` too (`HandoverKeepsOtherKey`). The screen names that
+   problem and sends the user to the keeper's own screens.
    "Does not keep the key" needs certainty
    (`KeySetup.keepsNoRecoveryKey`): Android says there is no kept copy,
-   its Recovery guard is gone, or the copy is damaged. When Android or
+   its Recovery guard is gone, or the copy is damaged or was shown to be
+   another recovery key. When Android or
    the Keystore cannot say, as the screen opens or at **Allow**, the
    screen says "try again in a moment" and gives no reason.
 7. **Do not allow**, or leaving the screen, gives a cancelled result
@@ -222,7 +226,8 @@ The same screen in the mode "Sign a device", for the Sync app only
    whose kept copy cannot be read now says "try again in a moment".
 5. An app with no keys says so (`HandoverNoKeys`) and gives
    `NOT_KEEPER`. So does a keeper whose kept key is gone when **Allow**
-   is tapped, with the advice to enter the words in that app. When the
+   is tapped, with the advice to enter the words in that app, and one
+   whose kept key is not the one that signs. When the
    request names a key ID that the app has no keys of, the screen says
    so at once (`HandoverOtherKey`) and gives `OTHER_KEY`. Keys that
    cannot be read now, on the first screen, at **Allow** or after the
@@ -765,7 +770,9 @@ guide says so.
    nothing of the settings shows, and the screen asks again.
 3. If the app locks while the screen is away, it asks again. It reads
    the watcher's state on the main thread, so the first frame after the
-   lock shows nothing of the settings.
+   lock shows nothing of the settings. The question follows the
+   ViewModel's state, not what is drawn: the screen draws nothing while
+   it is away, and can miss a state that comes and goes there.
 4. It shows:
    - the state: on, off, or reset;
    - why the app lock cannot be turned on: no screen lock, no recovery
@@ -799,8 +806,9 @@ like the recovery key screens.
    lost, the files of this app on this phone can never be opened again.
 2. A keeper app: one prompt of the Recovery guard reads the kept key,
    then four words at positions picked at random. A wrong word is named;
-   the words are never shown. If the kept copy cannot be read, the app
-   asks for all 24 words instead. If the screen stops while the key is
+   the words are never shown. If the kept copy cannot be read, or is
+   another recovery key than the app's, the app asks for all 24 words
+   instead. If the screen stops while the key is
    in memory (the phone's screen turns off, or another app comes to the
    front), the key leaves memory, as on the screen that shows the words.
    A turn of the phone does not count. The prompt asks again on the way
@@ -894,6 +902,11 @@ file says that.
   one. A paste never lands. The keyboard gets a password field with no
   suggestions and no learning. Every button has a label and a 48 dp
   target.
+- `OtherKeptKeyScreensTest`: an app whose kept recovery key is not its
+  own. The show screen says so beside the words and opens the enter flow,
+  after which the phone keeps the app's own key. A handover gives nothing
+  and says why, for the keys, the check of the words and a join. The app
+  lock asks for all 24 words.
 - `ConfirmWordsTest`: the four fields that confirm a new key name letters
   that start no word, each under its own field.
 - `DamagedFileGateTest`: the question about a damaged file in place of
@@ -988,6 +1001,9 @@ file says that.
   prompt opens the screen.
   `AppLockGateWithoutAWatcherTest`: the gate fails when the
   watcher was not started.
+- `AppLockAsksAgainTest`: the app lock screen shows its settings, the app
+  locks behind it, twice, and the reading of the keys comes late. The
+  screen asks for the prompt each time.
 - `AppLockViewModelsTest`: the lock screen's prompt, once per lock; the
   app lock screen's prompt each time it opens, closed, gone and after a
   lock; why it cannot be turned on; the settings kept; turning off;

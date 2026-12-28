@@ -514,8 +514,9 @@ phone's time zone and format.
    and the app lock ("file keys still moving").
 5. A key that cannot be sealed again keeps the move pending. Notes never
    ends it by itself:
-   - A damaged `file-key-old` counts as absent, so none of the keys it
-     sealed open. The security screen offers **Give up the files**, with
+   - A damaged `file-key-old`, or one whose hardware key is gone, counts
+     as absent, so none of the keys it sealed open. Once the app has its
+     other keys, the security screen offers **Give up the files**, with
      its warning
      ([crypto-design.md](../../security/crypto-design.md#a-damaged-keyset-file)).
      After that, those files show "This file can no longer be opened".

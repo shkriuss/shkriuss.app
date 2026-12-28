@@ -76,6 +76,14 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     private val damagedBehindPrompt = mutableSetOf<KeysetName>()
 
     /**
+     * True once this run of the app opened the kept recovery key, and it
+     * was another one than the app has its keys from ([KeySetup.otherKeyWasShown]).
+     * Only memory holds it. It goes when the file is replaced or removed.
+     */
+    var keepsOtherKey = false
+        private set
+
+    /**
      * Runs [action] alone, after the provider check. A hardware key that
      * is gone or not usable now becomes the answer "needs keys this app
      * does not have now", a refused blob "damaged or changed".
@@ -154,14 +162,32 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * [BlobException] if only a `backup` or a `file-key-old` could show it
      * and Android cannot read that now: then nobody can tell.
      */
-    fun setupIsUnfinished(): Boolean = isMissing(KeysetName.RECORD) && (
+    fun setupIsUnfinished(): Boolean = isMissing(KeysetName.RECORD) && hadRecoveryKey()
+
+    /**
+     * For an app that Android just said has no `record`: true if something
+     * shows that it has, or had, a recovery key, as [setupIsUnfinished]
+     * lists it. A caller that knows about `record` already asks this. A
+     * second look at `record` could fail and turn the answer around.
+     */
+    fun hadRecoveryKey(): Boolean =
         !store.isNoteMissing() || !isMissing(KeysetName.RECOVERY) || !isMissing(KeysetName.FILE_KEY_KEPT) ||
             namedKeyOrNull(KeysetName.FILE_KEY)?.kind == HardwareKeyKind.LOCK ||
             blobIfReadable(KeysetName.BACKUP) != null || blobIfReadable(KeysetName.FILE_KEY_OLD) != null
-        )
 
     /** True if a prompt in this run found the file of [name] damaged. */
     fun isDamagedBehindPrompt(name: KeysetName): Boolean = name in damagedBehindPrompt
+
+    /** From now on in this run, the kept recovery key counts as another one than this app's ([keepsOtherKey]). */
+    fun markOtherKey() {
+        keepsOtherKey = true
+    }
+
+    /** The file of [name] is another one now, or gone: what a prompt found out about the old one says nothing any more. */
+    private fun forgetMarks(name: KeysetName) {
+        damagedBehindPrompt -= name
+        if (name == KeysetName.RECOVERY) keepsOtherKey = false
+    }
 
     /** The hardware key the stored file of [name] names, or null if there is no file. Throws [BlobException]. */
     fun namedKey(name: KeysetName): HardwareKeyRef? = store.read(name)?.let { WrappedKeyset.keyOf(it, name) }
@@ -297,7 +323,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     fun remove(name: KeysetName) {
         try {
             store.delete(name)
-            damagedBehindPrompt -= name
+            forgetMarks(name)
         } finally {
             dropAfterChangeOf(name)
         }
@@ -308,8 +334,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
 
     /**
      * Replaces the file of [name] with [blob], which holds [keyset]. The
-     * damaged mark goes with the old file, and the keysets in memory are
-     * dropped.
+     * marks go with the old file, and the keysets in memory are dropped.
      *
      * They are dropped too when it fails: the new file may be there all the
      * same. Only a `file-key` in memory that is the very keyset of [blob]
@@ -322,12 +347,12 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         } catch (failed: IOException) {
             if (!isStoredOnASecondTry(name, blob)) {
                 // The new file is there all the same: the damaged one is gone.
-                if (blob.contentEquals(store.read(name))) damagedBehindPrompt -= name
+                if (blob.contentEquals(store.read(name))) forgetMarks(name)
                 if (name != KeysetName.FILE_KEY || fileKey?.equalsKeyset(keyset) != true) dropAfterChangeOf(name)
                 throw failed
             }
         }
-        damagedBehindPrompt -= name
+        forgetMarks(name)
         dropAfterChangeOf(name)
     }
 
@@ -355,16 +380,31 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * from before a change that failed half way would seal with the wrong
      * key. But `file-key-kept` is never in memory and seals nothing: it
      * drops nothing, so that an unlocked app stays unlocked when it goes.
-     * Nor does the change of one file drop another keyset that is only in
-     * memory: [keepFileKeysInMemory] stores it at the next use.
+     * Nor does the change of one file drop another keyset that is, or may
+     * be, only in memory: [keepFileKeysInMemory] stores it at the next use.
      */
     private fun dropAfterChangeOf(name: KeysetName) {
         if (name == KeysetName.FILE_KEY_KEPT) return
-        val current = fileKey?.takeIf { name != KeysetName.FILE_KEY && isOnlyInMemory(KeysetName.FILE_KEY) }
-        val old = fileKeyOld?.takeIf { name != KeysetName.FILE_KEY_OLD && isOnlyInMemory(KeysetName.FILE_KEY_OLD) }
+        val current = fileKey?.takeIf { name != KeysetName.FILE_KEY && mayBeOnlyInMemory(KeysetName.FILE_KEY) }
+        val old = fileKeyOld?.takeIf { name != KeysetName.FILE_KEY_OLD && mayBeOnlyInMemory(KeysetName.FILE_KEY_OLD) }
         forgetAll()
         fileKey = current
         fileKeyOld = old
+    }
+
+    /**
+     * False only if Android says that the keyset [name] can be read again:
+     * its file is there, and so is the hardware key that it names. One read
+     * that fails must not cost the only copy, and to keep a keyset that is
+     * stored after all does no harm: it is the very keyset of its file.
+     */
+    private fun mayBeOnlyInMemory(name: KeysetName): Boolean = try {
+        val key = namedKeyIfReadable(name)
+        key == null || key in invalidated || !hardware.exists(key)
+    } catch (_: BlobException) {
+        true
+    } catch (_: HardwareKeyFailure) {
+        true
     }
 
     /**
@@ -536,7 +576,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         is Stored.Missing -> {
             // A random file-key only in an app that Android says for certain has no record yet, and that never had one:
             // the words bring back the file-key that went missing.
-            if (!create || !isMissing(KeysetName.RECORD) || setupIsUnfinished()) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+            if (!create || !isMissing(KeysetName.RECORD) || hadRecoveryKey()) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
             KeysetCodec.newRandom(KeysetType.SEALING).also(::storeFirstFileKey)
         }
         else -> throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
@@ -641,7 +681,10 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     }
 
     /** True if file keys are, or may be, still sealed by a `file-key-old`: its file may be there, or it is in memory. */
-    fun hasFileKeyOld(): Boolean = fileKeyOld != null || !isMissing(KeysetName.FILE_KEY_OLD)
+    fun hasFileKeyOld(): Boolean = holdsFileKeyOld() || !isMissing(KeysetName.FILE_KEY_OLD)
+
+    /** True if `file-key-old` is in memory: what it sealed still opens, whatever happened to its file. */
+    fun holdsFileKeyOld(): Boolean = fileKeyOld != null
 
     /**
      * True if file keys may leave the phone: the app has its
