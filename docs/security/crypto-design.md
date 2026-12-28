@@ -1791,11 +1791,15 @@ Only a prompt opens the file, so only a prompt can tell.
 3. Everything else needs the app's own key: the keys for another app, the
    four words before the app lock, and signing for the Sync app, which
    needs the very key that the request or `record` names. With another
-   one nothing is given, and the app says which key it keeps.
+   one nothing is given: the handover screen says that the kept key is
+   not the one that the app uses, and the app lock asks for all 24 words.
 4. Once such words were on the screen, the app counts as one that does
    not keep its recovery key, for as long as it runs. So when the user
    enters the app's own words and keeps them, they take the place of the
-   other key. The file is copied to the set-aside folder first.
+   other key. The file is copied to the set-aside folder first, but the
+   hardware key that opens it is deleted. Until then the security screen
+   says that the phone keeps another key, can show its words again, and
+   says to write them down.
 5. Until a prompt has opened the file in this run of the app, the app
    takes it for its own. So the security screen says that this phone
    keeps the recovery key, and so does the end of entering the words.
@@ -2004,7 +2008,9 @@ a finished one lost. A user who cannot give them can start over:
 
    It is not offered:
    - while the phone keeps a recovery key that it can use, or may keep
-     one. A kept key brings everything back;
+     one. A kept key brings everything back. One that the user saw to be
+     [another recovery key](#a-kept-key-that-is-another-recovery-key)
+     does not count;
    - while another app of the suite on the phone keeps the recovery key.
      Its keys bring everything back too, with no words to type
      ([Setting up a second app on the same phone](#setting-up-a-second-app-on-the-same-phone)).
@@ -2714,7 +2720,8 @@ constructor, and the tests pass a software one with the same byte layout.
     In `KeysetFilesTest`, `HardwareKeyRulesTest`, `FileKeyMoveTest`,
     `KeySetupTest` and `AppLockTest`.
 16. A kept recovery key that is not the app's own. Its words show, and
-    the app can tell whose they are, by `record`, `backup` or the note; it
+    the app can tell whose they are, by `record`, `backup` or the note;
+    they can show again until the app's own key takes their place; it
     gives no keys, no proof and no signature; the app's own key takes its
     place once the words were shown; while nobody can tell, nothing goes
     out. A start over moves a kept key that is of no use aside as its
@@ -2908,7 +2915,7 @@ and [notifications.md](../architecture/notifications.md#while-the-app-lock-is-on
 | Checking the words in an app that does not keep the recovery key (open question 1) | All 24 words, on the screen of "Entering it". Words that give this app's own `record` key are the proof. No four words on top, and the key is not kept. A keeper asks for four words, as before. A keeper of the same key can also check four words for it ([ADR 0041](../adr/0041-the-handover-between-apps.md), point 19). |
 | Proving the check in code | `AppLock.beginTurnOn` takes a `WordsProof`. Only `KeySetup.checkFourWords`, `KeySetup.checkAllWords` and `KeySetup.checkWordsAtKeeper` make one. It names the key ID of the `record` key it was checked against, and `beginTurnOn` refuses a proof for another key. |
 | A keeper app that cannot read its kept recovery key | It asks for all 24 words instead: the same check as an app that does not keep the key. |
-| A kept recovery key that is not the app's own | It is checked at each use. Its words show, with a line that they are not this app's. Nothing else is done with it, and a start over moves an unusable one aside ([A kept key that is another recovery key](#a-kept-key-that-is-another-recovery-key)). |
+| A kept recovery key that is not the app's own | It is checked at each use. Its words show, with a line that they are not this app's, and can show again as long as the phone keeps it. It is never used as the app's own. Once its words were shown, the app's own key takes its place when the user enters and keeps the app's words, and a start over moves it aside ([A kept key that is another recovery key](#a-kept-key-that-is-another-recovery-key)). |
 | Which answer of the Keystore says that a key file is damaged | Only the one for a wrong tag. After any other error the app says to try again (rule 1). |
 | The kept recovery key during the four words | It leaves memory when the screen stops, as on the screen that shows the words, and when an error ends the turn-on. A turn of the phone does not count. The prompt asks again on the way back. |
 | When the app locks | When it leaves the screen (the default), or after 1, 5 or 15 minutes or 1 hour away. Time away is counted with a clock the user cannot change. The app always locks when the screen turns off with the app on it, and after Android stopped it. |

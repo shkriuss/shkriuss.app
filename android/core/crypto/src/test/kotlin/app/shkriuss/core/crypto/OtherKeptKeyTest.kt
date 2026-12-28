@@ -87,12 +87,13 @@ class OtherKeptKeyTest {
         val guard = app.keyOf(KeysetName.RECOVERY)!!
         val crypto = app.open()
         assertNull("before that, the kept copy could be the only one", crypto.setup.beginKeepRecoveryKey(own))
-        assertTrue(crypto.status().keepsRecoveryKey)
+        assertTrue(crypto.status().let { it.keepsRecoveryKey && !it.keepsOtherKey })
 
         crypto.setup.otherKeyWasShown(crypto.setup.beginShowRecoveryKey().finish())
 
         assertTrue(crypto.setup.keepsNoRecoveryKey())
         assertFalse(crypto.status().let { it.keepsRecoveryKey || it.needsRepair || it.canStartOver })
+        assertTrue("a screen can offer to show its words again", crypto.status().keepsOtherKey)
         assertEquals("they can be shown once more", old.words(), crypto.setup.beginShowRecoveryKey().finish().words())
         assertTrue("another run has not shown them", app.open().status().keepsRecoveryKey)
 
@@ -101,7 +102,7 @@ class OtherKeptKeyTest {
         assertArrayEquals(before, File(app.setAsideFolder, "recovery-1").readBytes())
         assertFalse(guard.alias in app.hardware.existing())
         listOf(crypto, app.open()).forEach {
-            assertTrue(it.status().keepsRecoveryKey)
+            assertTrue(it.status().let { status -> status.keepsRecoveryKey && !status.keepsOtherKey })
             assertFalse(it.setup.keepsNoRecoveryKey())
             val shown = it.setup.beginShowRecoveryKey().finish()
             assertEquals(own.words(), shown.words())

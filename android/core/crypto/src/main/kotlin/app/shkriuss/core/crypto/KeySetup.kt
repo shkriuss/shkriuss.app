@@ -606,6 +606,14 @@ class KeySetup internal constructor(private val vault: KeyVault) {
     }
 
     /**
+     * True if this app keeps a recovery key that the user saw to be another
+     * one than the app's ([otherKeyWasShown]). An old backup may need its
+     * words, so a screen offers to show them again
+     * ([beginShowRecoveryKey]).
+     */
+    fun keepsOtherKey(): Boolean = vault.locked { vault.keepsOtherKey && vault.look(KeysetName.RECOVERY) is Stored.NeedsPrompt }
+
+    /**
      * True if a prompt of this run opened the kept copy and found that it
      * is damaged, or the user saw that it is another recovery key than this
      * app's ([otherKeyWasShown]).

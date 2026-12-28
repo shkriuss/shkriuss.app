@@ -220,6 +220,8 @@ data class SecurityState(
     val keyId: String? = null,
     /** Whether this app keeps the recovery key. Null while the kept copy cannot be read: then nobody can tell. */
     val kept: Kept? = Kept.NOT_KEPT,
+    /** True if this phone keeps another recovery key than the app's instead, and the user saw that. Its words can show again. */
+    val keepsOtherKey: Boolean = false,
     val hasScreenLock: Boolean = true,
     val keys: List<KeyRow> = emptyList(),
     /** True if [keys] may lack a key that the app cannot read now. An empty list then does not mean that there is none. */

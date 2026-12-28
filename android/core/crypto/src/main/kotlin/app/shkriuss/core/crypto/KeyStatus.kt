@@ -21,6 +21,12 @@ class KeyStatus internal constructor(
      * recovery key: the words put the app's own in its place.
      */
     val keepsRecoveryKey: Boolean,
+    /**
+     * True if this phone keeps another recovery key than the app's in its
+     * place, and the user saw that in this run of the app. The app can show
+     * its words again until the app's own take their place.
+     */
+    val keepsOtherKey: Boolean,
     /** The state of the app lock. */
     val appLock: AppLockState,
     /** False if nobody can tell the state of the app lock ([AppLock.isStateCertain]): [appLock] then says off, though it may be on. */

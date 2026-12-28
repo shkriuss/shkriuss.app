@@ -2,6 +2,9 @@ package app.shkriuss.core.security
 
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -102,6 +105,32 @@ class SecurityContentTest {
         assertEquals("only the keeper of this app's key", listOf(water), opened)
         compose.onNodeWithText(compose.activity.getString(R.string.sec_open_keeper, "Meals")).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.sec_keep_here)).assertExists()
+    }
+
+    /** An old backup may need those words, and the app's own words replace them. */
+    @Test
+    fun anotherKeptKeyCanShowItsWordsAgainBesideTheWayToKeepTheAppsOwn() {
+        var shows = 0
+        var enters = 0
+        var state by mutableStateOf(SecurityState(loaded = true, kept = Kept.NOT_KEPT, keepsOtherKey = true))
+        val actions = SecurityActions(onShow = { shows++ }, onEnter = { enters++ })
+        compose.setContent { ShkTheme { SecurityContent(state, previewBuild = false, actions = actions) } }
+
+        listOf(RecoveryKeyState.SET_UP to R.string.sec_keep_here, RecoveryKeyState.UNFINISHED to R.string.sec_finish).forEach { (recoveryKey, ownWords) ->
+            state = state.copy(recoveryKey = recoveryKey, keepsOtherKey = true)
+            compose.waitForIdle()
+            shows = 0
+            enters = 0
+            compose.onNodeWithText(text(R.string.sec_keeps_other)).assertExists()
+            tap(text(R.string.sec_show_other))
+            tap(text(ownWords))
+            assertEquals("$recoveryKey", listOf(1, 1), listOf(shows, enters))
+
+            state = state.copy(keepsOtherKey = false)
+            compose.waitForIdle()
+            compose.onNodeWithText(text(R.string.sec_keeps_other)).assertDoesNotExist()
+            compose.onNodeWithText(text(R.string.sec_show_other)).assertDoesNotExist()
+        }
     }
 
     @Test

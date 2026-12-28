@@ -340,7 +340,7 @@ class ShowViewModel internal constructor(
                     // "Not kept" only when that is certain. Storage or a Keystore that cannot say now asks to try again.
                     screen.value = when {
                         failed.answer == BlobAnswer.DAMAGED_OR_CHANGED -> ShowDamaged
-                        crypto.setup.keepsNoRecoveryKey() -> ShowNotKept
+                        crypto.setup.keepsNoRecoveryKey() && !crypto.setup.keepsOtherKey() -> ShowNotKept
                         else -> ShowNotNow
                     }
                 }
@@ -410,6 +410,7 @@ class SecurityViewModel internal constructor(
             crypto.setup.keepsNoRecoveryKey() -> Kept.NOT_KEPT
             else -> null
         },
+        keepsOtherKey = status.keepsOtherKey,
         hasScreenLock = status.hasScreenLock,
         keys = status.hardwareKeys.map { KeyRow(it.kind, it.level) },
         keysUnsure = !status.hardwareKeysAreCertain,

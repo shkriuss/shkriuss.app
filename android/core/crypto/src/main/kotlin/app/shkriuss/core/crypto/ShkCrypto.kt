@@ -63,6 +63,7 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
             keyId = (vault.look(KeysetName.RECORD) as? Stored.Open)?.let { KeysetCodec.primaryId(it.keyset) },
             // A kept copy that a prompt of this run found to be of no use is not kept.
             keepsRecoveryKey = setup.keepsRecoveryKey(),
+            keepsOtherKey = setup.keepsOtherKey(),
             appLock = lock.state,
             appLockIsCertain = lock.isCertain,
             hasScreenLock = vault.hardware.hasScreenLock(),

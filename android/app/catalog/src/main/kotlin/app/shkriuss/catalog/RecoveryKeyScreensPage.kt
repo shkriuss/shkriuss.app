@@ -112,6 +112,7 @@ enum class SecuritySample(@param:StringRes val title: Int) {
     EnterStartOverFiles(R.string.sample_enter_start_over_files),
     ShowOtherWords(R.string.sample_show_other_words),
     HandoverOtherKept(R.string.sample_handover_other_kept),
+    SecurityOtherKept(R.string.sample_security_other_kept),
 }
 
 /**
@@ -488,6 +489,19 @@ private fun Sample(sample: SecuritySample, onBack: () -> Unit, modifier: Modifie
             ShowContent(ShowWords(sampleWords, otherKeyId = "5e6f7a8b"), false, ShowActions(onBack = onBack), modifier)
         SecuritySample.HandoverOtherKept ->
             HandoverContent(HandoverKeepsOtherKey, SAMPLE_ASKER, SAMPLE_KEEPER, false, HandoverActions(onDeny = onBack), modifier)
+        SecuritySample.SecurityOtherKept -> SecurityContent(
+            SecurityState(
+                loaded = true,
+                recoveryKey = RecoveryKeyState.SET_UP,
+                keyId = SAMPLE_KEY_ID,
+                kept = Kept.NOT_KEPT,
+                keepsOtherKey = true,
+                keys = listOf(KeyRow(HardwareKeyKind.RECOVERY_GUARD, SecurityLevel.TEE)),
+            ),
+            false,
+            security,
+            modifier,
+        )
     }
 }
 

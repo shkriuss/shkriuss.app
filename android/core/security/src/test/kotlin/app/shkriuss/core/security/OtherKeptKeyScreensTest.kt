@@ -77,6 +77,33 @@ class OtherKeptKeyScreensTest {
         assertEquals("no line about another key", ShowWords(phone.own.words()), show(phone).state.value)
     }
 
+    /** The user may have closed the screen before they wrote the words down. */
+    @Test
+    fun itsWordsCanShowAgainUntilTheAppsOwnTakeTheirPlace() {
+        val phone = phone()
+        val security = SecurityViewModel(phone.app.crypto, inline)
+        security.refresh()
+        assertEquals("nobody opened the file yet", Pair(Kept.KEPT, false), security.state.value.let { Pair(it.kept, it.keepsOtherKey) })
+
+        repeat(2) { time ->
+            show(phone).onStop()
+
+            security.refresh()
+            assertEquals("time $time", Pair(Kept.NOT_KEPT, true), security.state.value.let { Pair(it.kept, it.keepsOtherKey) })
+        }
+        assertEquals(ShowWords(phone.other.words(), phone.other.keyId.toString()), show(phone).state.value)
+
+        // A Keystore that fails for a moment is no reason to say that nothing is kept.
+        phone.app.keystoreFails = true
+        val model = ShowViewModel(phone.app.crypto, inline).also { it.onShow() }
+        assertEquals(ShowNotNow, model.state.value)
+        phone.app.keystoreFails = false
+
+        phone.app.crypto.setup.beginKeepRecoveryKey(phone.own)!!.finish()
+        security.refresh()
+        assertEquals(Pair(Kept.KEPT, false), security.state.value.let { Pair(it.kept, it.keepsOtherKey) })
+    }
+
     /** Until the user has seen the words, they may be the only copy. */
     @Test
     fun wordsThatTheScreenStoppedBeforeTheyShowedAreNotReplaced() {

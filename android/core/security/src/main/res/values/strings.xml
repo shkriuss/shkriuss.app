@@ -31,6 +31,8 @@
     <string name="sec_show">Show the recovery key</string>
     <string name="sec_not_kept">This phone does not keep the recovery key. Your paper copy is the only copy. To keep it here, enter the words once.</string>
     <string name="sec_keep_here">Enter the words to keep it here</string>
+    <string name="sec_keeps_other">This phone keeps another recovery key, not the one of this app. An old backup may need its words, so write them down. The next recovery key that this phone keeps takes its place.</string>
+    <string name="sec_show_other">Show the words of the other key</string>
     <string name="sec_kept_unsure">This app cannot tell now whether it keeps the recovery key. Try again in a moment.</string>
     <string name="sec_not_kept_no_lock">This phone cannot keep the recovery key, because it has no screen lock. Your paper copy is the only copy.</string>
     <string name="sec_section_screen_lock">Screen lock</string>
@@ -212,7 +214,7 @@
     <string name="sec_prompt_check_words">Check your recovery words</string>
     <string name="sec_turn_on_mismatch">A word does not match. Check your paper and try again. If your paper is wrong, show the recovery key on the security screen and write it down again.</string>
     <string name="sec_turn_on_not_this_app">These are not the words of this app\'s recovery key. Check each word on your paper.</string>
-    <string name="sec_turn_on_kept_unreadable">This phone could not read the recovery key it keeps. Enter all 24 words from your paper instead.</string>
+    <string name="sec_turn_on_kept_unreadable">This phone cannot check your words with the recovery key it keeps. Enter all 24 words from your paper instead.</string>
     <string name="sec_turn_on_locking">Confirm that it is you once more. This makes the key of the app lock.</string>
     <string name="sec_prompt_turn_on">Turn on the app lock</string>
     <string name="sec_turn_on_cancelled">The app lock is still off.</string>
