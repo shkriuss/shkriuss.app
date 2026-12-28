@@ -57,6 +57,12 @@ class PermissionAllowListTest {
     /** Calendar's allow list: the same five as Water's (docs/apps/calendar/spec.md, "Permissions"). */
     private val calendar = water
 
+    /** Trades' allow list: the two of core/security only (docs/apps/trades/spec.md, "Permissions"). */
+    private val trades = listOf(
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.HIDE_OVERLAY_WINDOWS",
+    )
+
     /** Sync's allow list: the network, and the two that JobScheduler needs (docs/apps/sync/spec.md, "Permissions"). */
     private val sync = listOf(
         "android.permission.INTERNET",
@@ -89,7 +95,7 @@ class PermissionAllowListTest {
     }
 
     @Test
-    fun theCheckKnowsTheAllowListsOfWaterRemindersTasksNotesBudgetMealsCalendarAndSyncAndNoOther() {
+    fun theCheckKnowsTheAllowListsOfWaterRemindersTasksNotesBudgetMealsCalendarTradesAndSyncAndNoOther() {
         assertEquals(
             mapOf(
                 "water" to water.toSet(),
@@ -99,6 +105,7 @@ class PermissionAllowListTest {
                 "budget" to budget.toSet(),
                 "meals" to meals.toSet(),
                 "calendar" to calendar.toSet(),
+                "trades" to trades.toSet(),
                 "sync" to sync.toSet(),
             ),
             CheckApkRulesTask.ALLOWED_PERMISSIONS,
@@ -204,6 +211,26 @@ class PermissionAllowListTest {
             assertOneProblem(
                 "$name in the manifest (rule 4: not on the allow list of calendar)",
                 CheckApkRulesTask.permissionProblems(requests(*(calendar + name).toTypedArray()), "calendar"),
+            )
+        }
+    }
+
+    @Test
+    fun tradesTwoPermissionsPass() {
+        assertEquals(emptyList<String>(), CheckApkRulesTask.permissionProblems(requests(*trades.toTypedArray()), "trades"))
+    }
+
+    @Test
+    fun thePermissionsOfRemindersAndTheNetworkFailInTrades() {
+        listOf(
+            "android.permission.POST_NOTIFICATIONS",
+            "android.permission.USE_EXACT_ALARM",
+            "android.permission.RECEIVE_BOOT_COMPLETED",
+            "android.permission.INTERNET",
+        ).forEach { name ->
+            assertOneProblem(
+                "$name in the manifest (rule 4: not on the allow list of trades)",
+                CheckApkRulesTask.permissionProblems(requests(*(trades + name).toTypedArray()), "trades"),
             )
         }
     }

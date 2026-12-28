@@ -1580,7 +1580,7 @@ Rules that keep every device ending the same:
    deleted record that is not wiped yet is held back. Otherwise
    another device could wipe it while **Undo** is still open on the
    first device, and **Undo** would bring back an empty record. Today
-   Notes, Budget, Meals and Calendar wipe.
+   Notes, Budget, Meals, Calendar and Trades wipe.
 10. An app writes to a record only for the user's own action on that
     record, to wipe it, to seal its file key again, to delete it with
     the time of the record it belongs to, as below, or to repair a time
@@ -1602,7 +1602,9 @@ Rules that keep every device ending the same:
     2.1, and devices would send it back and forth
     ([Notes' spec](../apps/notes/spec.md#a-file-of-a-deleted-note)).
     Meals does the same for a photo of a meal
-    ([Meals' spec](../apps/meals/spec.md#sync), point 3).
+    ([Meals' spec](../apps/meals/spec.md#sync), point 3), and Trades for
+    a buy or sell of a trade
+    ([Trades' spec](../apps/trades/spec.md#what-syncs), point 5).
     Calendar does it with two records of one kind: when two phones each
     changed the same date of a repeating event, the changed record that
     is older is deleted and wiped with the `updatedAt` of the one that

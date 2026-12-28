@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher icon foreground: two bars of a price chart, the second one higher, inside the safe zone of an adaptive icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M43,41 L47,41 L47,48 L52,48 L52,66 L47,66 L47,73 L43,73 L43,66 L38,66 L38,48 L43,48 Z M61,35 L65,35 L65,42 L70,42 L70,60 L65,60 L65,67 L61,67 L61,60 L56,60 L56,42 L61,42 Z" />
+</vector>
