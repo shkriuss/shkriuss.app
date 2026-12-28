@@ -17,10 +17,20 @@ Decisions:
 - [ADR 0048](../../adr/0048-money-as-whole-minor-units.md): money as
   whole minor units. Repairs is the second app that follows it.
 
-Code, once it is built:
+- [ADR 0042](../../adr/0042-wiping-the-content-of-deleted-records.md):
+  the wipe of a deleted record's content.
+- [ADR 0046](../../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md):
+  a photo of a deleted entry goes with the entry's time.
 
-- `android/feature/repairs`: the data and logic, the reminders, backup
-  and restore, sync, and the screens.
-- `android/app/repairs`: the app.
+Code:
+
+- `android/feature/repairs`: the data and logic. The reminders, the
+  screens, backup and restore and sync come next.
+- `android/app/repairs`: the app. Until the screens come, it shows one
+  line.
+- `android/core/money` and `android/core/photos`: the code for money and
+  for photos, shared with other apps.
+- What changed:
+  [CHANGELOG.md](../../../android/app/repairs/CHANGELOG.md).
 - How the modules fit together:
   [modules.md](../../architecture/modules.md).

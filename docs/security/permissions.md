@@ -12,14 +12,14 @@ permission updates this page and has its own decision record
 - No storage permissions. Files come and go only through the system
   pickers. A photo may also come from the system camera, which writes it
   into a private file through the app's own camera provider, not
-  exported (Meals and Shelf).
+  exported (Meals, Shelf and Repairs).
 - Every APK build fails if the app's final manifest declares or requests a
   permission it is not allowed. Each app has an allow list in the APK
   rules check. Only the owner changes it, after the app's ADR and its
   entry on this page. The sentence the owner uses for it is in
   [PROMPTS.md](../development/PROMPTS.md#2-build). Today Water,
-  Reminders, Tasks and Calendar are allowed the same five: the three of
-  `core/notify` and the two of `core/security`. Notes, Budget, Meals,
+  Reminders, Tasks, Calendar and Repairs are allowed the same five: the
+  three of `core/notify` and the two of `core/security`. Notes, Budget, Meals,
   Trades and Shelf are allowed the two of `core/security` only. Sync is allowed the network
   and the two that
   JobScheduler needs. An app that is not on the list may request
@@ -783,6 +783,87 @@ no-backup files folder. Its backup is to be the backup file of the suite
 only ([spec.md](../apps/shelf/spec.md#backup-contents)), so Android backup
 and device-to-device transfer are turned off.
 
+### Repairs (`app.shkriuss.repairs`)
+
+Two permissions, from `core/security`, for the recovery key screens and
+the app lock. No network and no storage permission. As in Meals, photos
+are to come in through the system camera and the photo picker, so Repairs
+has no camera permission, and must never declare it: Android refuses the
+system camera to an app that declares that permission without holding it
+([spec.md](../apps/repairs/spec.md#permissions)).
+
+| Permission | From | Why |
+|---|---|---|
+| `android.permission.USE_BIOMETRIC` | `core/security` | To show Android's system prompt: for the recovery key that the phone keeps, and for the app lock ([ADR 0031](../adr/0031-use-biometric-for-the-system-prompt.md)). Granted at install. |
+| `android.permission.HIDE_OVERLAY_WINDOWS` | `core/security` | To hide other apps' windows while a screen of the recovery key or the lock screen shows ([ADR 0033](../adr/0033-hide-overlay-windows-for-the-security-screens.md)). Granted at install. |
+
+- Repairs' allow list in the APK rules check holds five: these two, and
+  the three of `core/notify`, `POST_NOTIFICATIONS`, `USE_EXACT_ALARM` and
+  `RECEIVE_BOOT_COMPLETED`, which come with the reminders. The owner
+  asked for all five. Until Repairs has reminders it does not request
+  the three, and `RepairsManifestTest` fails if it does. A build of
+  Repairs with any other permission fails, the camera permission too.
+- What they allow and do not allow is under
+  [Apps that use core/security](#apps-that-use-coresecurity).
+- Repairs asks the user for neither of the two. Android grants both at
+  install.
+
+Repairs' manifest removes one permission that a library asks for:
+
+| Permission | Added by | What happens to it |
+|---|---|---|
+| `app.shkriuss.repairs.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | `androidx.core` | Removed in Repairs' manifest, for good, as in Water. `androidx.core` uses it only on Android 12 and older. |
+
+Repairs' camera provider, `app.shkriuss.core.photos.CameraProvider`,
+authority `app.shkriuss.repairs.camera`, is not exported and has
+`grantUriPermissions`. It is the one of
+[Meals](#meals-appshkriussmeals), with the same code: it opens nothing
+but Repairs' capture file, only for the camera app that Repairs started,
+and only while this run of Repairs waits for it. No screen of Repairs
+starts the camera yet, so it opens nothing today. `RepairsManifestTest`
+checks that it is not exported, grants addresses, and has no intent filter
+and no permission. `CameraProviderTest` checks what it opens and refuses.
+
+Other components that libraries add, none of them a permission:
+
+- The eight screens of `core/security` ([Screens](#screens)). No screen
+  of Repairs opens them yet. The handover screen is exported with no
+  permission, as in Water. A screen of the module needs both permissions,
+  and the APK rules check fails a build of Repairs without them.
+  `RepairsManifestTest` checks that Repairs' screens are its own and these
+  eight, and that none but its own and the handover screen has an intent
+  filter.
+- The status provider of `core/security`, authority
+  `app.shkriuss.repairs.keeper`, exported with no permission, as in Water.
+- The courier provider of `core/sync-client`, authority
+  `app.shkriuss.repairs.courier`, exported with no permission, as in
+  Water. It answers only the Sync app
+  ([Apps that use `core/sync-client`](#apps-that-use-coresync-client)),
+  and answers nothing while Repairs does not sync yet.
+- `androidx.room3.MultiInstanceInvalidationService`: added by Room, not
+  exported. Repairs does not use multi-instance invalidation.
+- `androidx.startup.InitializationProvider`: not exported. The emoji font
+  loader is removed from it, as in Water.
+- `androidx.profileinstaller.ProfileInstallReceiver`: removed in Repairs'
+  manifest, as in Water. `RepairsManifestTest` checks that Repairs has no
+  receiver.
+- The app lock's screen-off receiver, registered while the app runs, not
+  exported ([A receiver registered at runtime](#a-receiver-registered-at-runtime)).
+  Repairs starts its `AppLockWatcher`.
+- `<queries>` for the action `app.shkriuss.action.HANDOVER`, and for the
+  authorities `app.shkriuss.sync.courier` and
+  `app.shkriuss.sync.preview.courier`, as in Water.
+- `RepairsManifestTest` fails unless `RepairsActivity`, the handover
+  screen, the status provider and the courier provider are the only
+  exported parts of Repairs' merged manifest, and unless the three parts
+  of the suite have no permission. `RepairsActivity` has no intent filter
+  but the launcher's.
+
+Repairs stores its data in its own database and its photos in its
+no-backup files folder. Its backup is to be the backup file of the suite
+only ([spec.md](../apps/repairs/spec.md#backup-contents)), so Android
+backup and device-to-device transfer are turned off.
+
 ### Sync (`app.shkriuss.sync`)
 
 The only app with the network. Three permissions: `INTERNET`, and two
@@ -949,14 +1030,16 @@ the app lock ([security-screens.md](../architecture/security-screens.md)).
 Its manifest declares two permissions, eight screens, one status
 provider and one `<queries>` entry. It defines no permission. Every app
 that uses the module gets them when the app is built. Water,
-Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades and Shelf have them
+Reminders, Tasks, Notes, Budget, Meals, Calendar, Trades, Shelf and Repairs
+have them
 ([Water](#water-appshkriusswater),
 [Reminders](#reminders-appshkriussreminders),
 [Tasks](#tasks-appshkriusstasks), [Notes](#notes-appshkriussnotes),
 [Budget](#budget-appshkriussbudget), [Meals](#meals-appshkriussmeals),
 [Calendar](#calendar-appshkriusscalendar),
 [Trades](#trades-appshkriusstrades),
-[Shelf](#shelf-appshkriussshelf)).
+[Shelf](#shelf-appshkriussshelf),
+[Repairs](#repairs-appshkriussrepairs)).
 Catalog removes them for good.
 
 An app does not get the permissions unnoticed. The APK rules check fails
