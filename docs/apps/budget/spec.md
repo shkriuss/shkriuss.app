@@ -519,11 +519,13 @@ category is gone, so nobody could remove it.
    [a file of a deleted note](../notes/spec.md#a-file-of-a-deleted-note),
    point 6: the end can depend on the order in which records arrive. A
    limit is set on phone A, then phone B deletes its category before it
-   sees the limit, then A, which has not seen the deletion, renames the
-   category, so the category comes back everywhere. If the limit reaches
-   B before the new name, it goes on every phone, as the limits that B
-   deleted with the category do. If the new name comes first, the limit
-   stays. Both phones always end the same.
+   sees the limit, then phone C, which has not seen the deletion, renames
+   the category, so the category comes back everywhere. If the limit
+   reaches B before the new name, it goes on every phone, as the limits
+   that B deleted with the category do. If the new name comes first, the
+   limit stays. All phones always end the same. A sync server that
+   changes the order of records can use this race when it happens, but
+   cannot cause it, and it touches only such a limit.
 
 ## When things go wrong
 

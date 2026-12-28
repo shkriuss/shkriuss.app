@@ -403,6 +403,39 @@ class BudgetSyncContentTest {
         }
     }
 
+    /** The known limit of the specification ("A limit of a deleted category", point 6): the order can decide, but the phones never end apart. */
+    @Test
+    fun whenACategoryComesBackWithANewNameAnOlderLimitGoesOrStaysByTheOrderButTheSameOnEveryPhone() = runBlocking<Unit> {
+        for (limitFirst in listOf(true, false)) {
+            val phone = syncingPhone()
+            val tablet = syncingPhone()
+            val old = syncingPhone()
+            val food = phone.food()
+            exchange(phone, tablet)
+            exchange(phone, old)
+            clock.advanceBy(60_000)
+            old.repository.setLimit(food.id, DECEMBER, usd(70_000))
+            clock.advanceBy(60_000)
+            phone.repository.wipe(checkNotNull(phone.repository.deleteCategory(food.id)))
+            clock.advanceBy(60_000)
+            tablet.repository.renameCategory(food.id, "Groceries")
+            val limit = batchOf(old)
+            val newName = batchOf(tablet)
+            for (batch in if (limitFirst) listOf(limit, newName) else listOf(newName, limit)) phone.take(batch)
+            // Each phone sends only what it wrote itself, so every two phones meet.
+            repeat(2) {
+                exchange(phone, tablet)
+                exchange(phone, old)
+                exchange(tablet, old)
+            }
+
+            assertEquals("limit first: $limitFirst", phone.records(), tablet.records())
+            assertEquals("limit first: $limitFirst", phone.records(), old.records())
+            assertEquals("Groceries", phone.database.categories().live().single().name)
+            assertEquals("limit first: $limitFirst", if (limitFirst) 0 else 1, phone.database.limits().live().size)
+        }
+    }
+
     @Test
     fun aLimitThatComesWhileTheUndoOfItsCategoryIsOpenComesBackWithTheCategory() = runBlocking<Unit> {
         val phone = syncingPhone()

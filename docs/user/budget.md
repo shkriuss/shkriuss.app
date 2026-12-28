@@ -376,10 +376,12 @@ your own and the Sync app of shkriuss.app. It works as
   deleted the category here, and had not sent it yet, the limit goes
   too, once the category is deleted for good. If it did so after your
   deletion, before it saw it, that newer change stays, but the limit
-  shows nowhere ([Your data](#your-data)). If it renamed the category
-  after your deletion, the category comes back. Whether a limit set
-  before your deletion comes back with it depends on which of the two
-  reached your phone first; all your phones end the same either way.
+  shows nowhere ([Your data](#your-data)).
+- If another phone renamed a category after you deleted it here, before
+  it saw the deletion, the category comes back, without the limits you
+  deleted with it. A limit that a phone set before your deletion, and
+  sent later, comes back with it only if the new name reached your phone
+  first. All your phones end the same either way.
 - Sync can bring more than 100 categories or 100,000 entries. Budget
   keeps them all, and makes no new one until you delete some.
 - A later version of Budget can know a currency that an older one does
