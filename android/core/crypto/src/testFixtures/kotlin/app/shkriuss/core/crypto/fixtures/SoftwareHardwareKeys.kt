@@ -76,6 +76,12 @@ internal class SoftwareHardwareKeys : HardwareKeys {
      */
     val failsAtFinish = mutableSetOf<String>()
 
+    /**
+     * Aliases whose cipher starts, and then, when the prompt has
+     * succeeded, says "wrong tag" of a blob that is as good as ever.
+     */
+    val refusesAtFinish = mutableSetOf<String>()
+
     /** Android cannot make keys. */
     var cannotMake = false
 
@@ -170,6 +176,7 @@ internal class SoftwareHardwareKeys : HardwareKeys {
         if (key.alias in invalidated) throw HardwareKeyGone()
         if (key.alias in invalidatedAtFinish) return FailsAtFinish.cipher(FailsAtFinish.INVALIDATED)
         if (key.alias in failsAtFinish) return FailsAtFinish.cipher(FailsAtFinish.BAD_PADDING)
+        if (key.alias in refusesAtFinish) return FailsAtFinish.cipher(FailsAtFinish.WRONG_TAG)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         if (iv == null) {
             cipher.init(Cipher.ENCRYPT_MODE, secret)
@@ -249,9 +256,13 @@ internal object FailsAtFinish : Provider("ShkFailsAtFinish", 1.0, "Ciphers that 
     /** The Keystore fails with a `BadPaddingException` that is no `AEADBadTagException`. */
     const val BAD_PADDING = "ShkBadPaddingAtFinish"
 
+    /** The Keystore says that the tag is wrong. */
+    const val WRONG_TAG = "ShkWrongTagAtFinish"
+
     init {
         put("Cipher.$INVALIDATED", Invalidated::class.java.name)
         put("Cipher.$BAD_PADDING", BadPadding::class.java.name)
+        put("Cipher.$WRONG_TAG", WrongTag::class.java.name)
     }
 
     /** A started cipher that fails as [name] says. */
@@ -262,6 +273,9 @@ internal object FailsAtFinish : Provider("ShkFailsAtFinish", 1.0, "Ciphers that 
 
     /** What the cipher [BAD_PADDING] does. */
     class BadPadding : Spi({ BadPaddingException() })
+
+    /** What the cipher [WRONG_TAG] does. */
+    class WrongTag : Spi({ AEADBadTagException() })
 
     /** Everything but the finish works. It throws [failure]. */
     abstract class Spi(private val failure: () -> GeneralSecurityException) : CipherSpi() {

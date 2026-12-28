@@ -407,10 +407,14 @@ class SecurityViewModel internal constructor(
         kept = when {
             status.keepsRecoveryKey -> Kept.KEPT
             !status.hasScreenLock -> Kept.NO_SCREEN_LOCK
-            crypto.setup.keepsNoRecoveryKey() -> Kept.NOT_KEPT
+            status.keepsOtherKey || crypto.setup.keepsNoRecoveryKey() -> Kept.NOT_KEPT
             else -> null
         },
-        keepsOtherKey = status.keepsOtherKey,
+        otherKey = when {
+            !status.keepsOtherKey -> OtherKeptKey.NONE
+            crypto.setup.keepsNoRecoveryKey() -> OtherKeptKey.SHOWN
+            else -> OtherKeptKey.NOT_SHOWN
+        },
         hasScreenLock = status.hasScreenLock,
         keys = status.hardwareKeys.map { KeyRow(it.kind, it.level) },
         keysUnsure = !status.hardwareKeysAreCertain,

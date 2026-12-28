@@ -85,9 +85,7 @@ class HandoverViewModel internal constructor(
                 val id = status.keyId?.toString()
                 when {
                     status.keepsRecoveryKey && id != null -> HandoverAsk(mode, id)
-                    // "Not kept" only when that is certain. A Keystore that cannot say now asks to try again.
-                    crypto.setup.keepsNoRecoveryKey() -> HandoverNotKept
-                    else -> HandoverFailed(damaged = false)
+                    else -> withoutTheKey()
                 }
             } else {
                 signingScreen(status, join)
@@ -100,9 +98,9 @@ class HandoverViewModel internal constructor(
     /**
      * The first screen of [HandoverMode.SIGN_DEVICE]: no keys, keys that
      * cannot be read now, keys that are damaged or missing, keys of another
-     * recovery key, or what to sign. Only an app that certainly keeps no
-     * recovery key asks for the 24 words; a kept copy that cannot be read
-     * now asks to try again.
+     * recovery key, or what to sign. Only an app that certainly does not
+     * keep its recovery key asks for the 24 words; a kept copy that cannot
+     * be read now asks to try again.
      */
     private fun signingScreen(status: KeyStatus, join: DeviceJoinRequest): HandoverScreen {
         val own = status.keyId ?: return when {
@@ -114,10 +112,21 @@ class HandoverViewModel internal constructor(
         if (!crypto.setup.hasKeysOf(signer)) return HandoverOtherKey(signer.toString())
         val withWords = when {
             status.keepsRecoveryKey -> false
-            crypto.setup.keepsNoRecoveryKey() -> true
+            status.keepsOtherKey || crypto.setup.keepsNoRecoveryKey() -> true
             else -> return HandoverFailed(damaged = false)
         }
         return HandoverAsk(mode, signer.toString(), server = join.host, withWords = withWords)
+    }
+
+    /**
+     * What an app shows that cannot use its kept recovery key: that it keeps
+     * another one, or none. "Not kept" only when that is certain. A Keystore
+     * that cannot say now asks to try again.
+     */
+    private fun withoutTheKey(): HandoverScreen = when {
+        crypto.setup.keepsOtherKey() -> HandoverKeepsOtherKey
+        crypto.setup.keepsNoRecoveryKey() -> HandoverNotKept
+        else -> HandoverFailed(damaged = false)
     }
 
     /** The user allows it: the system prompt of the Recovery guard, or all 24 words in an app that does not keep the key. */
@@ -140,12 +149,7 @@ class HandoverViewModel internal constructor(
                     HandoverMode.SIGN_DEVICE -> crypto.setup.beginSignDevice(checkNotNull(join))
                 }
             } catch (failed: BlobException) {
-                // "Not kept" only when the kept copy is gone for certain. A Keystore that cannot say now asks to try again.
-                screen.value = when {
-                    failed.answer == BlobAnswer.DAMAGED_OR_CHANGED -> HandoverFailed(damaged = true)
-                    crypto.setup.keepsNoRecoveryKey() -> HandoverNotKept
-                    else -> HandoverFailed(damaged = false)
-                }
+                screen.value = if (failed.answer == BlobAnswer.DAMAGED_OR_CHANGED) HandoverFailed(damaged = true) else withoutTheKey()
                 return@work
             }
             screen.value = ask.copy(prompt = PromptRequest(++requests, step, asked), note = null)

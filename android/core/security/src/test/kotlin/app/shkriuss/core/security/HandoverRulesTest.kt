@@ -184,7 +184,9 @@ class HandoverRulesTest {
         damage(File(host.filesDir, "shk-keys/recovery"))
         assertEquals("only a prompt can see it", key.keyId.toString(), KeeperStatus.keyIdOf(KeeperStatusProvider.statusFor("app.shkriuss.reminders", suite, host)!!))
 
-        // The prompt of "Show the words" finds the copy damaged.
+        // The second prompt of "Show the words" in a row finds the copy damaged.
+        assertThrows(BlobException::class.java) { keeper.setup.beginShowRecoveryKey().finish() }
+        assertEquals("one can be chance", key.keyId.toString(), KeeperStatus.keyIdOf(KeeperStatusProvider.statusFor("app.shkriuss.reminders", suite, host)!!))
         assertThrows(BlobException::class.java) { keeper.setup.beginShowRecoveryKey().finish() }
 
         // So Reminders does not count on it (security-screens.md, the keeper's status provider, point 2).

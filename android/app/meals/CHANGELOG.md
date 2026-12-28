@@ -35,6 +35,10 @@ Its specification is
   Meals no longer uses the other one for another app. This can happen only
   after key files went missing. Before, Meals showed those words as its
   own.
+- If the phone fails once to open the recovery key that it keeps, or the
+  key file of the app lock, Meals now asks you to try again. Only when
+  that fails too does it say that the file is damaged. Before, Meals
+  said so at once.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Meals now says that it could not open your meals.
   Before, Meals could close without a message.

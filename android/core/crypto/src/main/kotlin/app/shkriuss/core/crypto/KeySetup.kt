@@ -151,7 +151,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
         val answers = wanted.map { (name, keyset) ->
             when (val stored = vault.look(name)) {
                 is Stored.Open -> KeysetCodec.holdsAll(stored.keyset, keyset)
-                is Stored.NeedsPrompt -> !vault.isDamagedBehindPrompt(name)
+                is Stored.NeedsPrompt -> !vault.isDamagedBehindPrompt(name, stored)
                 is Stored.NotUsableNow -> null
                 is Stored.Missing, is Stored.KeyGone, is Stored.Damaged -> false
             }
@@ -251,7 +251,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
         val noted = vault.notedKeyId()
         if (backup is Stored.Open) return false
         if (noted != null) return noted !in KeysetCodec.keyIds(derived.record)
-        val canTell = fileKey is Stored.NeedsPrompt && !vault.isDamagedBehindPrompt(KeysetName.FILE_KEY)
+        val canTell = fileKey is Stored.NeedsPrompt && !vault.isDamagedBehindPrompt(KeysetName.FILE_KEY, fileKey)
         if (!canTell) return false
         val unlocked = vault.fileKeyInMemory() ?: throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         return !KeysetCodec.holdsAll(unlocked, derived.fileKey)
@@ -260,10 +260,14 @@ class KeySetup internal constructor(private val vault: KeyVault) {
     /**
      * The last step of a setup, with the hardware key [key]. The note comes
      * first, so that a `record` that goes missing later always left one.
+     * If the phone keeps this very recovery key, which was another one
+     * until now, it is the app's own from here on.
      */
     private fun storeRecord(derived: DerivedKeysets, key: HardwareKeyRef = vault.keyFor(HardwareKeyKind.BACKGROUND)) {
-        vault.noteKeyId(KeysetCodec.primaryId(derived.record))
+        val keyId = KeysetCodec.primaryId(derived.record)
+        vault.noteKeyId(keyId)
         vault.wrapAndStore(KeysetName.RECORD, derived.record, key)
+        vault.keptKeyIsOwnNow(keyId)
     }
 
     /**
@@ -281,7 +285,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * without harm. A `file-key` that is gone stays gone: the files it
      * sealed then never open again ([startingOverLosesFiles]). A kept
      * recovery key that is of no use any more goes last
-     * ([moveKeptKeyAside]).
+     * ([moveKeptKeyAside]). One that is [recoveryKey] itself stays.
      *
      * Throws [BlobException] if a stored keyset cannot be judged now, or
      * its file cannot be written now. The same words then finish it.
@@ -331,7 +335,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
             vault.wrapAndStore(KeysetName.BACKUP, derived.backup, vault.keyFor(HardwareKeyKind.UNLOCKED))
         }
         storeRecord(derived, background)
-        moveKeptKeyAside()
+        if (!keepsRecoveryKey()) moveKeptKeyAside()
         vault.forgetAll()
         return StartOverResult.STORED
     }
@@ -339,12 +343,12 @@ class KeySetup internal constructor(private val vault: KeyVault) {
     /**
      * The end of a start over: a `recovery` file that is there is one that
      * the app cannot use ([keepsNoRecoveryKey]), or that holds another
-     * recovery key. Often only this run knows that. So the file is copied
-     * to the set-aside folder and removed, and no later run takes it for
-     * the new recovery key. It goes last, because without `record` it shows
-     * that the app had a recovery key. The app has its new keys by now: if
-     * the file cannot go, it stays, and every use of it is checked
-     * ([differsFromOwn]).
+     * recovery key than the new one. Often only this run knows that. So the
+     * file is copied to the set-aside folder and removed, and no later run
+     * takes it for the new recovery key. It goes last, because without
+     * `record` it shows that the app had a recovery key. The app has its
+     * new keys by now: if the file cannot go, it stays, and every use of it
+     * is checked ([differsFromOwn]).
      */
     private fun moveKeptKeyAside() {
         if (vault.isMissing(KeysetName.RECOVERY)) return
@@ -534,7 +538,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
         val looks = looksOfDerived()
         val recovery = vault.look(KeysetName.RECOVERY)
         val damaged = damagedAmong(looks).isNotEmpty() || recovery is Stored.Damaged ||
-            (recovery is Stored.NeedsPrompt && vault.isDamagedBehindPrompt(KeysetName.RECOVERY))
+            (recovery is Stored.NeedsPrompt && vault.isDamagedBehindPrompt(KeysetName.RECOVERY, recovery))
         return damaged && looks.values.any { it is Stored.Open }
     }
 
@@ -550,7 +554,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
 
     /** The keysets among [looks] that are damaged, as `look()` sees it or as a prompt found it. */
     private fun damagedAmong(looks: Map<KeysetName, Stored>): List<KeysetName> = looks.filter { (name, stored) ->
-        stored is Stored.Damaged || (stored is Stored.NeedsPrompt && vault.isDamagedBehindPrompt(name))
+        stored is Stored.Damaged || (stored is Stored.NeedsPrompt && vault.isDamagedBehindPrompt(name, stored))
     }.keys.toList()
 
     /**
@@ -581,44 +585,52 @@ class KeySetup internal constructor(private val vault: KeyVault) {
 
     /**
      * True if this app keeps the recovery key on the phone, so it can show
-     * it again. Such an app is a keeper. A kept copy that a prompt of this
-     * run found to be of no use does not count ([keptCopyIsOfNoUse]).
+     * it again. Such an app is a keeper. A kept copy that prompts of this
+     * run found to be damaged, or another recovery key than this app's,
+     * does not count.
      */
     fun keepsRecoveryKey(): Boolean = vault.locked {
-        vault.look(KeysetName.RECOVERY) is Stored.NeedsPrompt && !keptCopyIsOfNoUse()
+        val stored = vault.look(KeysetName.RECOVERY)
+        stored is Stored.NeedsPrompt && !vault.isDamagedBehindPrompt(KeysetName.RECOVERY, stored) && vault.otherKey == null
     }
 
     /**
      * True only if it is certain that this app keeps no recovery key it can
      * use now: Android says that no kept copy is stored, its Recovery guard
-     * is gone, or the kept copy is of no use ([keptCopyIsOfNoUse]). False
-     * when it keeps one, and when Android or the Keystore cannot say now,
-     * so that a handover screen asks to try again instead of saying that
-     * the key is not kept.
+     * is gone, or the kept copy is of no use ([isOfNoUse]). False when it
+     * keeps one, also another one that the user did not see yet, and when
+     * Android or the Keystore cannot say now, so that a handover screen
+     * asks to try again instead of saying that the key is not kept.
      */
     fun keepsNoRecoveryKey(): Boolean = vault.locked {
-        when (vault.look(KeysetName.RECOVERY)) {
+        when (val stored = vault.look(KeysetName.RECOVERY)) {
             is Stored.Missing -> true
             is Stored.KeyGone, is Stored.Damaged -> true
-            is Stored.NeedsPrompt -> keptCopyIsOfNoUse()
+            is Stored.NeedsPrompt -> isOfNoUse(stored)
             else -> false
         }
     }
 
     /**
-     * True if this app keeps a recovery key that the user saw to be another
-     * one than the app's ([otherKeyWasShown]). An old backup may need its
-     * words, so a screen offers to show them again
-     * ([beginShowRecoveryKey]).
+     * True if this app keeps another recovery key than its own, as a prompt
+     * of this run found out. Other apps and old backups may need its words,
+     * so a screen offers to show them ([beginShowRecoveryKey]). Until the
+     * user saw them ([otherKeyWasShown]), nothing may take the place of
+     * that key, and [keepsNoRecoveryKey] stays false.
      */
-    fun keepsOtherKey(): Boolean = vault.locked { vault.keepsOtherKey && vault.look(KeysetName.RECOVERY) is Stored.NeedsPrompt }
+    fun keepsOtherKey(): Boolean = vault.locked {
+        val stored = vault.look(KeysetName.RECOVERY)
+        stored is Stored.NeedsPrompt && !vault.isDamagedBehindPrompt(KeysetName.RECOVERY, stored) && vault.otherKey != null
+    }
 
     /**
-     * True if a prompt of this run opened the kept copy and found that it
-     * is damaged, or the user saw that it is another recovery key than this
-     * app's ([otherKeyWasShown]).
+     * True if the app can do without the kept copy [stored], and another
+     * may take its place: two prompts of this run found it damaged, or the
+     * user saw the words of a recovery key that is not this app's
+     * ([otherKeyWasShown]).
      */
-    private fun keptCopyIsOfNoUse(): Boolean = vault.isDamagedBehindPrompt(KeysetName.RECOVERY) || vault.keepsOtherKey
+    private fun isOfNoUse(stored: Stored.NeedsPrompt): Boolean =
+        vault.isDamagedBehindPrompt(KeysetName.RECOVERY, stored) || vault.otherKeyWasShown
 
     /**
      * Starts keeping [recoveryKey] on the phone: makes a Recovery guard,
@@ -643,7 +655,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
         val recovery = RecoveryKeyDeriver.recoveryKeyset(listOf(recoveryKey), recoveryKey)
         require(givesOwnRecord(judged(KeysetName.RECORD), recovery)) { "The app has no keys from this recovery key" }
         val stored = judged(KeysetName.RECOVERY)
-        val replacing = stored is Stored.Damaged || (stored is Stored.NeedsPrompt && keptCopyIsOfNoUse())
+        val replacing = stored is Stored.Damaged || (stored is Stored.NeedsPrompt && isOfNoUse(stored))
         if (stored is Stored.NeedsPrompt && !replacing) return@locked null
         val judgedBlob = if (replacing) vault.storedBlob(KeysetName.RECOVERY) else null
         val oldGuard = (stored as? Stored.NeedsPrompt)?.key
@@ -678,8 +690,10 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * another recovery key than this app's: say so beside the words
      * ([isOfAnotherKey]). Throws [BlobException] if this app does not keep
      * the key, or its Recovery guard is gone because the screen lock was
-     * removed, or the kept key is damaged. A damaged kept key is replaced
-     * by entering the words and keeping them again.
+     * removed, or the kept key is damaged: `finish()` says that only the
+     * second time in a row, and first that the key is not here now. A
+     * damaged kept key is replaced by entering the words and keeping them
+     * again.
      */
     fun beginShowRecoveryKey(): PromptStep<RecoveryKey> = vault.locked { beginOpenKept { RecoveryKeyDeriver.recoveryKeys(it).first() } }
 
@@ -728,7 +742,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * before the words showed: they can be the only copy.
      */
     fun otherKeyWasShown(kept: RecoveryKey) = vault.locked {
-        if (isOfAnotherKey(kept)) vault.markOtherKey()
+        if (isOfAnotherKey(kept)) vault.markOtherKey(kept.keyId, wordsShown = true)
     }
 
     /**
@@ -747,10 +761,17 @@ class KeySetup internal constructor(private val vault: KeyVault) {
         return noted !in KeysetCodec.keyIds(derived.record)
     }
 
-    /** The kept keyset [recovery], if nothing shows that it is another recovery key than this app's. Else throws [BlobException]. */
+    /**
+     * The kept keyset [recovery], if nothing shows that it is another
+     * recovery key than this app's. Else throws [BlobException], and from
+     * then on in this run the app says that it keeps another key
+     * ([keepsOtherKey]).
+     */
     private fun requireOwn(recovery: KeysetHandle): KeysetHandle {
-        if (differsFromOwn(recovery)) throw BlobException(BlobAnswer.NEEDS_ANOTHER_RECOVERY_KEY, KeysetCodec.primaryId(recovery))
-        return recovery
+        if (!differsFromOwn(recovery)) return recovery
+        val keyId = KeysetCodec.primaryId(recovery)
+        vault.markOtherKey(keyId, wordsShown = false)
+        throw BlobException(BlobAnswer.NEEDS_ANOTHER_RECOVERY_KEY, keyId)
     }
 
     /**
@@ -854,7 +875,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
             beginOpenKept { recovery ->
                 val wanted = request.keyId ?: currentRecordKeyId()
                 val signer = RecoveryKeyDeriver.recoveryKeys(recovery).firstOrNull { it.keyId == wanted }
-                    ?: throw BlobException(BlobAnswer.NEEDS_ANOTHER_RECOVERY_KEY, KeysetCodec.primaryId(recovery))
+                    ?: throw BlobException(BlobAnswer.NEEDS_ANOTHER_RECOVERY_KEY, KeysetCodec.primaryId(requireOwn(recovery)))
                 SignedJoin.sign(signer, request, clock())
             }
         }

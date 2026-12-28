@@ -67,20 +67,25 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     private var fileKeyOld: KeysetHandle? = null
 
     /**
-     * Keysets behind a key that needs the prompt whose file this run of
-     * the app found damaged: the prompt succeeded, and the Keystore or
-     * Tink refused what it opened. `look()` cannot see this without a
-     * prompt. Only memory holds it. The mark goes when the file is
-     * replaced or removed.
+     * Files behind a key that needs the prompt that this run of the app
+     * could not open: the prompt succeeded, and the Keystore or Tink
+     * refused the bytes. `look()` cannot see this without a prompt. Only
+     * memory holds it. It goes when the file opens, or is replaced or
+     * removed.
      */
-    private val damagedBehindPrompt = mutableSetOf<KeysetName>()
+    private val refusedBehindPrompt = mutableMapOf<KeysetName, RefusedFile>()
 
     /**
-     * True once this run of the app opened the kept recovery key, and it
-     * was another one than the app has its keys from ([KeySetup.otherKeyWasShown]).
-     * Only memory holds it. It goes when the file is replaced or removed.
+     * The key ID of the kept recovery key, once this run of the app opened
+     * it and it was another one than the app has its keys from. Only memory
+     * holds it. It goes when the file is replaced or removed, or when the
+     * app has its keys from that recovery key ([keptKeyIsOwnNow]).
      */
-    var keepsOtherKey = false
+    var otherKey: KeyId? = null
+        private set
+
+    /** True once the user saw the words of [otherKey] ([KeySetup.otherKeyWasShown]). */
+    var otherKeyWasShown = false
         private set
 
     /**
@@ -175,18 +180,47 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
             namedKeyOrNull(KeysetName.FILE_KEY)?.kind == HardwareKeyKind.LOCK ||
             blobIfReadable(KeysetName.BACKUP) != null || blobIfReadable(KeysetName.FILE_KEY_OLD) != null
 
-    /** True if a prompt in this run found the file of [name] damaged. */
-    fun isDamagedBehindPrompt(name: KeysetName): Boolean = name in damagedBehindPrompt
+    /**
+     * True if two prompts in a row could not open [stored], the file of
+     * [name]. A single refusal can come from one wrong read or one wrong
+     * answer of the Keystore, and the user can lose a good key by what
+     * follows from "damaged". So the first one only asks to try again.
+     */
+    fun isDamagedBehindPrompt(name: KeysetName, stored: Stored.NeedsPrompt): Boolean = refusalsOf(name, stored) >= REFUSALS_OF_A_DAMAGED_FILE
 
-    /** From now on in this run, the kept recovery key counts as another one than this app's ([keepsOtherKey]). */
-    fun markOtherKey() {
-        keepsOtherKey = true
+    private fun refusalsOf(name: KeysetName, stored: Stored.NeedsPrompt): Int =
+        refusedBehindPrompt[name]?.takeIf { it.blob.contentEquals(stored.blob) }?.times ?: 0
+
+    /** Counts that a prompt could not open [stored]. True if that makes the file count as damaged. */
+    private fun countRefusal(name: KeysetName, stored: Stored.NeedsPrompt): Boolean {
+        refusedBehindPrompt[name] = RefusedFile(stored.blob, refusalsOf(name, stored) + 1)
+        return isDamagedBehindPrompt(name, stored)
+    }
+
+    /**
+     * From now on in this run, the kept recovery key counts as another one
+     * than this app's: its key ID is [keyId]. [wordsShown] says whether the
+     * user saw its words. What was shown once stays so.
+     */
+    fun markOtherKey(keyId: KeyId, wordsShown: Boolean) {
+        otherKeyWasShown = wordsShown || (otherKeyWasShown && otherKey == keyId)
+        otherKey = keyId
+    }
+
+    /** The app has its keys from [keyId] now. If the kept recovery key is that one, it is the app's own again. */
+    fun keptKeyIsOwnNow(keyId: KeyId) {
+        if (otherKey == keyId) forgetOtherKey()
+    }
+
+    private fun forgetOtherKey() {
+        otherKey = null
+        otherKeyWasShown = false
     }
 
     /** The file of [name] is another one now, or gone: what a prompt found out about the old one says nothing any more. */
     private fun forgetMarks(name: KeysetName) {
-        damagedBehindPrompt -= name
-        if (name == KeysetName.RECOVERY) keepsOtherKey = false
+        refusedBehindPrompt -= name
+        if (name == KeysetName.RECOVERY) forgetOtherKey()
     }
 
     /** The hardware key the stored file of [name] names, or null if there is no file. Throws [BlobException]. */
@@ -287,26 +321,25 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     /**
      * Opens what [stored] holds with the started [cipher], after the prompt
      * succeeded. If the Keystore refuses the blob, or what it opens is not
-     * a keyset, the file is marked as damaged for this run of the app. If
-     * Android says the key is permanently invalidated, the key is gone
-     * from then on ([isGone]).
+     * a keyset, this says "damaged" only the second time in a row
+     * ([isDamagedBehindPrompt]). The first time it says that the keys are
+     * not here now, so that the user tries again. If Android says the key
+     * is permanently invalidated, the key is gone from then on ([isGone]).
      */
     fun openWithPrompt(name: KeysetName, stored: Stored.NeedsPrompt, cipher: PromptCipher): KeysetHandle {
         val plain = try {
             cipher.finish(WrappedKeyset.afterIv(stored.blob), AssociatedData.forKeyset(stored.key, name))
         } catch (refused: HardwareBlobRefused) {
-            damagedBehindPrompt += name
-            throw refused
+            throw if (countRefusal(name, stored)) refused else HardwareKeyNotUsable()
         } catch (gone: HardwareKeyGone) {
             // The cipher said that its key is permanently invalidated when it finished: gone from then on, as at its start.
             invalidated += stored.key
             throw gone
         }
         try {
-            return KeysetCodec.parse(plain, name.type)
+            return KeysetCodec.parse(plain, name.type).also { refusedBehindPrompt -= name }
         } catch (damaged: BlobException) {
-            damagedBehindPrompt += name
-            throw damaged
+            throw if (countRefusal(name, stored)) damaged else HardwareKeyNotUsable()
         } finally {
             plain.fill(0)
         }
@@ -696,8 +729,14 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      */
     fun mayShareFileKeys(): Boolean = isStored(KeysetName.RECORD) && !hasFileKeyOld()
 
+    /** The bytes of a keyset file that a prompt could not open, and how often in a row that was so. */
+    private class RefusedFile(val blob: ByteArray, val times: Int)
+
     private companion object {
         /** A key ID ([KeyId.toBytes]). */
         const val NOTE_BYTES = 4
+
+        /** One prompt can go wrong by chance. A second one that ends the same way shows that the file is damaged. */
+        const val REFUSALS_OF_A_DAMAGED_FILE = 2
     }
 }

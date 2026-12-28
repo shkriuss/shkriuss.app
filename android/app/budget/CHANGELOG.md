@@ -28,6 +28,10 @@ month against the limits you plan. Its specification is
   Budget no longer uses the other one for another app. This can happen
   only after key files went missing. Before, Budget showed those words as
   its own.
+- If the phone fails once to open the recovery key that it keeps, or the
+  key file of the app lock, Budget now asks you to try again. Only when
+  that fails too does it say that the file is damaged. Before, Budget
+  said so at once.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Budget now says that it could not open your
   budget. Before, Budget could close without a message.

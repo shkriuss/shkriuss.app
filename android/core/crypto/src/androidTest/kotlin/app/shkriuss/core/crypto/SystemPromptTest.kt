@@ -108,10 +108,13 @@ class SystemPromptTest {
         bytes[bytes.size - 1] = (bytes[bytes.size - 1].toInt() xor 1).toByte()
         file.writeBytes(bytes)
 
-        val show = app.open().setup.beginShowRecoveryKey()
-        SystemPrompt.answer(show.cryptoObject)
-
-        assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { show.finish() })
+        // One refusal only asks to try again. The second in a row says that the file is damaged.
+        val setup = app.open().setup
+        listOf(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, BlobAnswer.DAMAGED_OR_CHANGED).forEach { answer ->
+            val show = setup.beginShowRecoveryKey()
+            SystemPrompt.answer(show.cryptoObject)
+            assertEquals(answer, TestKeys.answerOf { show.finish() })
+        }
         // The Recovery guard is not gone, so the file is never written over.
         assertTrue(app.hardware.exists(checkNotNull(app.keyOf(KeysetName.RECOVERY))))
     }

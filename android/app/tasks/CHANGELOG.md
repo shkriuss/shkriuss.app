@@ -42,6 +42,10 @@ specification is
   Tasks no longer uses the other one for another app. This can happen only
   after key files went missing. Before, Tasks showed those words as its
   own.
+- If the phone fails once to open the recovery key that it keeps, or the
+  key file of the app lock, Tasks now asks you to try again. Only when
+  that fails too does it say that the file is damaged. Before, Tasks
+  said so at once.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Tasks now says that it could not open your tasks.
   Before, Tasks could close without a message.

@@ -80,6 +80,55 @@ class OtherKeptKeyTest {
         assertEquals("nothing changed", before, app.snapshot())
     }
 
+    /** Other apps then do not take it for a keeper any more. But nobody has seen the words, and they can be the only copy. */
+    @Test
+    fun aRefusedUseSaysThatTheAppKeepsAnotherKeyAndAllowsNothing() {
+        val uses = mapOf<String, (KeySetup) -> PromptStep<*>>(
+            "keys for another app" to { it.beginHandOver(asker) },
+            "a check of the words" to { it.beginReadOwnRecoveryKey() },
+            "a join" to { it.beginSignDevice(joinRequest()) },
+        )
+        for ((what, use) in uses) {
+            val app = appThatKeepsAnotherKey()
+            val crypto = app.open()
+            assertTrue(what, crypto.status().let { it.keepsRecoveryKey && !it.keepsOtherKey })
+
+            assertIsAnotherKey(what, use(crypto.setup))
+
+            assertTrue(what, crypto.status().let { !it.keepsRecoveryKey && it.keepsOtherKey })
+            assertFalse("$what: nothing may take its place", crypto.setup.keepsNoRecoveryKey())
+            assertNull(what, crypto.setup.beginKeepRecoveryKey(own))
+            delete(app, KeysetName.BACKUP)
+            assertFalse(what, crypto.status().canStartOver)
+            assertEquals(what, StartOverResult.NOT_OFFERED, crypto.setup.startOver(own))
+
+            crypto.setup.otherKeyWasShown(crypto.setup.beginShowRecoveryKey().finish())
+            assertIsAnotherKey("$what, again", use(crypto.setup))
+
+            assertTrue("$what: what was shown stays so", crypto.setup.keepsNoRecoveryKey() && crypto.status().canStartOver)
+        }
+    }
+
+    /** The user has only the words that the phone itself keeps, enters them and starts over: the phone goes on keeping them. */
+    @Test
+    fun aStartOverWithTheKeptWordsLeavesThemWhereTheyAre() {
+        val app = appThatKeepsAnotherKey()
+        delete(app, KeysetName.BACKUP)
+        val before = recoveryFile(app).readBytes()
+        val crypto = app.open()
+        crypto.setup.otherKeyWasShown(crypto.setup.beginShowRecoveryKey().finish())
+
+        assertEquals(StartOverResult.STORED, crypto.setup.startOver(old))
+
+        assertArrayEquals(before, recoveryFile(app).readBytes())
+        assertFalse(File(app.setAsideFolder, "recovery-1").exists())
+        listOf(crypto, app.open()).forEach {
+            assertTrue(it.status().let { status -> status.keepsRecoveryKey && !status.keepsOtherKey && !status.needsRepair })
+            assertNull("nothing to do", it.setup.beginKeepRecoveryKey(old))
+            assertNotNull(it.setup.beginHandOver(asker).finish())
+        }
+    }
+
     @Test
     fun onceItsWordsWereShownTheAppsOwnKeyTakesItsPlace() {
         val app = appThatKeepsAnotherKey()
@@ -173,12 +222,11 @@ class OtherKeptKeyTest {
 
     /** What makes a kept key useless, so that starting over is offered. */
     private val useless = mapOf<String, (TestApp, ShkCrypto) -> Unit>(
-        "a prompt found it damaged" to { app, crypto ->
-            val good = recoveryFile(app).readBytes()
-            recoveryFile(app).writeBytes(good.copyOf().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
-            assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, TestKeys.answerOf { crypto.setup.beginShowRecoveryKey().finish() })
-            // Storage gave wrong bytes only once: a later run would show the old words as the new ones.
-            recoveryFile(app).writeBytes(good)
+        // The Keystore was wrong twice: a later run would show the old words as the new ones.
+        "two prompts found it damaged" to { app, crypto ->
+            app.hardware.refusesAtFinish += app.keyOf(KeysetName.RECOVERY)!!.alias
+            assertEquals(TestKeys.DAMAGED_THE_SECOND_TIME, TestKeys.answersOfTwo { crypto.setup.beginShowRecoveryKey().finish() })
+            app.hardware.refusesAtFinish.clear()
         },
         "its first bytes are damaged" to { app, _ -> recoveryFile(app).writeBytes(byteArrayOf(1, 2, 3)) },
         "its Recovery guard is gone" to { app, _ -> app.hardware.lose(app.keyOf(KeysetName.RECOVERY)!!) },

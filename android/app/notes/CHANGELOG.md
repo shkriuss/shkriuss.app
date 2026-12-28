@@ -35,6 +35,10 @@ again with search. Its specification is
   Notes no longer uses the other one for another app. This can happen only
   after key files went missing. Before, Notes showed those words as its
   own.
+- If the phone fails once to open the recovery key that it keeps, or the
+  key file of the app lock, Notes now asks you to try again. Only when
+  that fails too does it say that the file is damaged. Before, Notes
+  said so at once.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Notes now says that it could not open your notes.
   Before, Notes could close without a message, also at its very first

@@ -51,6 +51,7 @@ import app.shkriuss.core.security.KeeperApp
 import app.shkriuss.core.security.KeepNote
 import app.shkriuss.core.security.Kept
 import app.shkriuss.core.security.KeyRow
+import app.shkriuss.core.security.OtherKeptKey
 import app.shkriuss.core.security.RecoveryKeyState
 import app.shkriuss.core.security.SecurityActions
 import app.shkriuss.core.security.SecurityContent
@@ -495,7 +496,7 @@ private fun Sample(sample: SecuritySample, onBack: () -> Unit, modifier: Modifie
                 recoveryKey = RecoveryKeyState.SET_UP,
                 keyId = SAMPLE_KEY_ID,
                 kept = Kept.NOT_KEPT,
-                keepsOtherKey = true,
+                otherKey = OtherKeptKey.SHOWN,
                 keys = listOf(KeyRow(HardwareKeyKind.RECOVERY_GUARD, SecurityLevel.TEE)),
             ),
             false,

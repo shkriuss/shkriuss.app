@@ -298,13 +298,9 @@ class HandoverTest {
     fun aKeeperWhoseKeptCopyIsDamagedHandsOverNothing() {
         val keeper = keeper()
         damage(File(keeper.folder, "recovery"))
-        try {
-            keeper.open().setup.beginHandOver(reminders).finish()
-            fail("a damaged kept copy handed over keys")
-        } catch (failed: BlobException) {
-            // The keeper's screen then says so, and its result is NOT_KEEPER (ADR 0041, point 16).
-            assertEquals(BlobAnswer.DAMAGED_OR_CHANGED, failed.answer)
-        }
+        val setup = keeper.open().setup
+        // The keeper's screen asks to try again. Then it says so, and its result is NOT_KEEPER (ADR 0041, point 16).
+        assertEquals(TestKeys.DAMAGED_THE_SECOND_TIME, TestKeys.answersOfTwo { setup.beginHandOver(reminders).finish() })
     }
 
     @Test

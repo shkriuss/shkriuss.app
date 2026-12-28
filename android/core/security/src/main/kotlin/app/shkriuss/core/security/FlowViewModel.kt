@@ -133,7 +133,7 @@ abstract class FlowViewModel<S : Any> internal constructor(
     private fun keptWithNothingToDo(): Kept = when {
         !crypto.hasScreenLock() -> Kept.NO_SCREEN_LOCK
         // The screen lock was set up a moment too late.
-        crypto.setup.keepsNoRecoveryKey() -> Kept.NOT_KEPT
+        doesNotKeepItsKey() -> Kept.NOT_KEPT
         // Also a kept copy that cannot be read just now: it is still kept.
         else -> Kept.KEPT
     }
@@ -151,10 +151,13 @@ abstract class FlowViewModel<S : Any> internal constructor(
 
     /** The end of the flow, with what is stored now: this app keeps the key, or surely not, or nobody can tell. */
     private fun endAsStored(): FlowDone = when {
-        crypto.setup.keepsNoRecoveryKey() -> FlowDone(Kept.NOT_KEPT, appLockWentOff, otherKeepers)
+        doesNotKeepItsKey() -> FlowDone(Kept.NOT_KEPT, appLockWentOff, otherKeepers)
         crypto.setup.keepsRecoveryKey() -> FlowDone(Kept.KEPT, appLockWentOff)
         else -> FlowDone(kept = null, appLockWentOff, otherKeepers)
     }
+
+    /** True if this app surely does not keep its own recovery key: it keeps none, or another one. */
+    private fun doesNotKeepItsKey(): Boolean = crypto.setup.keepsNoRecoveryKey() || crypto.setup.keepsOtherKey()
 
     /** The user asks for the system prompt again, after closing it. */
     fun onKeepAgain() {
