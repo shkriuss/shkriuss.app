@@ -15,6 +15,9 @@ import androidx.sqlite.execSQL
  * On the system SQLite every write runs on the one connection that the
  * pragma reaches, so every page a write frees or changes is written over.
  * The tests of each app that wipes check it on that connection.
+ *
+ * It does not reach an old copy that SQLite leaves in the unused part of a
+ * page when it moves rows. [checkpoint] takes those out ([oweRewrite]).
  */
 object SecureDelete : RoomDatabase.Callback() {
     override suspend fun onOpen(connection: SQLiteConnection) {

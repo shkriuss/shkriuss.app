@@ -2,6 +2,8 @@ package app.shkriuss.core.data
 
 import android.database.SQLException
 import androidx.room3.RoomDatabase
+import androidx.room3.executeSQL
+import androidx.room3.useWriterConnection
 import androidx.room3.withReadTransaction
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
@@ -16,6 +18,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -57,7 +61,7 @@ class WriteAheadFileTest {
     // The files.
 
     @Test
-    fun afterAWipeAndACheckpointNoFileHoldsTheContent() = runBlocking {
+    fun afterAWipeTheContentIsWrittenOverAndCut() = runBlocking {
         val database = opened(SecureDeleteOff, SecureDelete)
         val id = secretNote(database)
         assertTrue("The write went into the write-ahead file", holdsTheSecret(writeAhead))
@@ -65,14 +69,14 @@ class WriteAheadFileTest {
         assertTrue("The checkpoint moved it into the database file", holdsTheSecret(path))
 
         wipe(database, id)
-        assertTrue(database.checkpoint())
+        cut(database)
 
         assertFalse(holdsTheSecret(path))
         assertEquals(0L, writeAhead.length())
         assertEquals("", database.notes().find(id)?.title)
     }
 
-    /** Shows that the test above would notice a database without `secure_delete`. */
+    /** Shows that the test above would notice a database without `secure_delete`. A file that is written anew holds nothing either way ([RewriteTest]). */
     @Test
     fun withoutSecureDeleteTheContentStaysInTheFile() = runBlocking {
         val database = opened(SecureDeleteOff)
@@ -80,7 +84,7 @@ class WriteAheadFileTest {
         assertTrue(database.checkpoint())
 
         wipe(database, id)
-        assertTrue(database.checkpoint())
+        cut(database)
 
         assertTrue(holdsTheSecret(path))
     }
@@ -179,6 +183,28 @@ class WriteAheadFileTest {
         assertEquals(emptyList<Long>(), pauses)
     }
 
+    /** Two that write the database file anew at once could each take the end of the other for its own. */
+    @Test
+    fun aSecondCheckpointWaitsForTheFirst() = runBlocking {
+        val first = CompletableDeferred<Unit>()
+        var running = 0
+        val file = WriteAheadFile(
+            scope,
+            checkpoint = {
+                assertEquals("One at a time", 1, ++running)
+                first.await()
+                running--
+                true
+            },
+        )
+
+        val both = List(2) { scope.async { file.tryCheckpoint() } }
+        assertEquals(1, running)
+        first.complete(Unit)
+
+        assertEquals(listOf(true, true), both.awaitAll())
+    }
+
     /** A fault of the app is no refusal of the database, and must not look like one. */
     @Test
     fun anotherFailureGoesToTheCaller() {
@@ -206,6 +232,9 @@ class WriteAheadFileTest {
         writer.markDeleted(id)
         writer.wipe(id) { it.copy(title = "") }
     }
+
+    /** Cuts the write-ahead file, and does not write the database file anew as [checkpoint] does. */
+    private suspend fun cut(database: SampleDatabase) = database.useWriterConnection { it.executeSQL("PRAGMA wal_checkpoint(TRUNCATE)") }
 
     private fun writer(database: SampleDatabase) = RecordWriter(database, database.notes(), TestClock(), TestIdSource())
 

@@ -10,6 +10,7 @@ import app.shkriuss.core.data.UndoTurns
 import app.shkriuss.core.data.WriteAheadFile
 import app.shkriuss.core.data.checkpoint
 import app.shkriuss.core.data.isDeleted
+import app.shkriuss.core.data.oweRewrite
 import app.shkriuss.core.data.readEach
 import app.shkriuss.core.data.startedAgain
 import app.shkriuss.feature.notes.data.AttachmentEntity
@@ -347,6 +348,8 @@ class NotesRepository(
             // A file can hold the last time a record can: then the note takes that time too.
             val after = shown.maxOfOrNull { minOf(it.record.updatedAt + 1, RecordTimes.LAST_MILLIS) } ?: RecordWriter.NO_TIME
             val note = noteWriter.markDeleted(id, notBefore = after) ?: return@withWriteTransaction null
+            // Emptied by hand: its wipe will find nothing to clear, but an old copy of its words can stay in the file.
+            if (NoteRules.isWiped(note)) database.oweRewrite()
             val files = shown.mapNotNull { fileWriter.markDeleted(it.record.id, at = note.record.updatedAt) }
             Undo(Undo.Action.NOTE_DELETED, UndoStep(id, note.changeNumber), files.map { UndoStep(it.record.id, it.changeNumber) })
         }?.also { changed() }
@@ -457,6 +460,8 @@ class NotesRepository(
             } else {
                 noteWriter.markDeleted(id)
                 noteWriter.wipe(id, NoteRules::wiped)
+                // As in deleteNote: words that were taken out by hand can still be in the file.
+                database.oweRewrite()
                 true
             }
         }

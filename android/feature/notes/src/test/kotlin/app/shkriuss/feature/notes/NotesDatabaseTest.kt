@@ -141,6 +141,49 @@ class NotesDatabaseTest {
     }
 
     /**
+     * A wipe finds nothing to clear in a note whose words were taken out by
+     * hand, so it does not ask for the file to be written anew. The delete
+     * has to: an old copy of the words can stay in the file (ADR 0042,
+     * point 6).
+     */
+    @Test
+    fun theFileIsWrittenAnewAfterANoteThatWasEmptiedByHandIsDeleted() = runBlocking {
+        val database = NotesDatabase.open(NotesDatabase.file(context))
+        try {
+            val repository = NotesRepository(database, TestClock(THE_TIME), TestIdSource(), NoteFileStore(File(context.filesDir, "attachments")))
+            suspend fun emptied() = repository.reserveNoteId().also {
+                repository.save(it, "", "Passport")
+                repository.save(it, "", "")
+            }
+            suspend fun timesWrittenAnew(work: suspend () -> Unit): Long {
+                val before = database.timesWrittenAnew()
+                work()
+                return database.timesWrittenAnew() - before
+            }
+            val closed = emptied()
+            val deleted = emptied()
+            val deletedBeforeAStop = emptied()
+            repository.sweep(NoUndo)
+            assertEquals("Nothing was cleared since", 0L, timesWrittenAnew { repository.sweep(NoUndo) })
+
+            assertEquals("Notes deletes it as it closes", 1L, timesWrittenAnew { assertTrue(repository.deleteIfEmpty(closed)) })
+            assertEquals("The user deletes it", 1L, timesWrittenAnew { repository.wipe(checkNotNull(repository.deleteNote(deleted))) })
+            repository.deleteNote(deletedBeforeAStop)
+            assertEquals("Notes stopped before the Undo ended", 1L, timesWrittenAnew { repository.sweep(NoUndo) })
+        } finally {
+            database.close()
+        }
+    }
+
+    /** SQLite raises this number each time it writes the whole file anew. */
+    private suspend fun NotesDatabase.timesWrittenAnew(): Long = useWriterConnection { connection ->
+        connection.usePrepared("PRAGMA schema_version") { statement ->
+            check(statement.step())
+            statement.getLong(0)
+        }
+    }
+
+    /**
      * A note with a file, and a deleted, wiped note with its deleted, wiped
      * file, as version 1 stored them, and the counter after their writes.
      * The file's wrapped key is cut to its header here: the migration

@@ -760,14 +760,16 @@ As in [Budget](../budget/spec.md#deleting-and-the-wipe), and:
    was deleted alone, it deletes and wipes the record that the delete
    made, or writes back what the record held. Until the **Undo** ends,
    Calendar keeps those words in memory only. When it ends, Calendar
-   checkpoints as after a wipe, so that the old words leave the
-   write-ahead file too.
+   checkpoints as after a wipe, so that the old words leave the files of
+   the database too.
 3. When the **Undo** ends, Calendar wipes the records of that action that
    are still deleted. Records that a Save deleted have no **Undo**, and
    are wiped right after it.
 4. The sweep at every start, before a backup and after a restore,
    `secure_delete`, the checkpoint, and what a wipe cannot reach: a backup
-   made before it, and old blocks of the flash storage.
+   made before it, and old blocks of the flash storage. The exception for
+   an old copy in the database file is as in
+   [Notes](../notes/spec.md#removing-a-file-and-the-wipe), point 5.
 5. Calendar never writes a record because another one is deleted or
    missing ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
    point 10).

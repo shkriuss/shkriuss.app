@@ -91,6 +91,21 @@ class CalendarDatabaseTest {
         assertFalse(holds("Datezebra"))
     }
 
+    /** No wipe notes that these words were cleared, so the delete has to: an old copy of them can stay in the database file (ADR 0042, point 6). */
+    @Test
+    fun theFileIsWrittenAnewAfterADateWasCancelled() = withTheFile { database, repository ->
+        repository.addEvent(newEvent("Standup", STANDUP))
+        val event = TestIdSource.idNumber(1)
+        repository.changeDate(event, day("2026-11-19"), EventEdit(wasAllDay = false, title = "Datezebra"))
+        assertTrue(repository.sweep())
+        val before = database.timesWrittenAnew()
+        assertTrue(repository.sweep())
+        assertEquals("Nothing was cleared since", before, database.timesWrittenAnew())
+        val deleted = repository.deleteDate(event, day("2026-11-19")) as DateDelete.Deleted
+        repository.wipe(deleted.undo)
+        assertEquals(before + 1, database.timesWrittenAnew())
+    }
+
     @Test
     fun theDatesThatASaveDeletesLeaveTheFilesRightAfterIt() = withTheFile { _, repository ->
         repository.addEvent(newEvent("Standup", STANDUP))
@@ -107,6 +122,14 @@ class CalendarDatabaseTest {
         val calendar = checkNotNull(repository.addCalendar("Namezebra", CalendarColour.BLUE))
         repository.wipe(checkNotNull(repository.deleteCalendar(calendar.id, emptySet())))
         assertFalse(holds("Namezebra"))
+    }
+
+    /** SQLite raises this number each time it writes the whole file anew. */
+    private suspend fun CalendarDatabase.timesWrittenAnew(): Long = useWriterConnection { connection ->
+        connection.usePrepared("PRAGMA schema_version") { statement ->
+            check(statement.step())
+            statement.getLong(0)
+        }
     }
 
     private fun withTheFile(test: suspend (CalendarDatabase, CalendarRepository) -> Unit) = runBlocking {

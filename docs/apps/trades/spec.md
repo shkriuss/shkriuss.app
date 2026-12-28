@@ -562,7 +562,8 @@ files, with "trade" for "note" and "buy or sell" for "file":
    cuts it to zero.
 7. What a wipe cannot reach is as in Notes: a backup made before it, and
    old blocks that the flash storage may keep, under Android's file-based
-   encryption.
+   encryption. The exception for an old copy in the database file is the
+   same ([Notes](../notes/spec.md#removing-a-file-and-the-wipe), point 5).
 
 ## When things go wrong
 

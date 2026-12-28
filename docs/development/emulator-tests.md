@@ -5,8 +5,8 @@ are called instrumented tests. Seven modules have them: `core/crypto`,
 for the hardware keys, `core/notify`, for alarms and notifications,
 `core/sync-client`, for the courier interface between two processes,
 `core/photos`, for the stored photo, `feature/notes`, for Notes at its
-limits on a real Android heap, and the apps Sync and Water, for the
-courier interface between two apps.
+limits on a real Android heap and for the words of a wiped note, and the
+apps Sync and Water, for the courier interface between two apps.
 
 Emulator tests run only in GitHub Actions. The cloud environment has no
 KVM, so it cannot run an emulator ([cloud-environment.md](cloud-environment.md)).
@@ -405,6 +405,27 @@ nothing.
 The first two tests write a `NOTE` with the heap and the room of the
 emulator, and one with what they store. The third writes one with the
 heap. Each writes one with the seconds of each step.
+
+## The test of wiped words
+
+`WipedWordsTest` in `feature/notes` checks two things that depend on the
+SQLite of the phone. Each Android version has its own, and the unit tests
+run on Robolectric's.
+
+1. **No word of a wiped note stays in the files of the database**
+   ([ADR 0042](../adr/0042-wiping-the-content-of-deleted-records.md#the-file-is-written-anew)).
+   The test writes, edits and wipes notes in an order that leaves an old
+   copy of a wiped text in the database file. Then Notes' own sweep runs.
+   After it, no file of the database holds the word, and every other note
+   is as it was. The run's output says whether this Android's SQLite left
+   the old copy: if a later one does not, the test still passes.
+2. **SQLite keeps what is temporary in memory.** So the file that is
+   written anew leaves no words in another file on the way. Android builds
+   SQLite with `TEMP_STORE=3`, but also so that it does not tell its
+   options. So the test fills a large temporary table and looks at the
+   files that the app has open: a temporary file would be among them.
+
+It covers every app that wipes, because the code is in `core/data`.
 
 ## The tests of the stored photo
 
