@@ -161,10 +161,17 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * Writes [keyId] down as the recovery key of this app, if the note does
      * not say so already. Call it just before `record` is stored from that
      * key: a stop between the two leaves a setup that the same words
-     * finish. Throws [BlobException] if the note cannot be written now.
+     * finish. A note that Android cannot read is written over: the app
+     * knows its recovery key without it then. Throws [BlobException] if the
+     * note cannot be written now.
      */
     fun noteKeyId(keyId: KeyId) {
-        if (notedKeyId() != keyId) store.replaceNote(keyId.toBytes())
+        val noted = try {
+            notedKeyId()
+        } catch (_: BlobException) {
+            null
+        }
+        if (noted != keyId) store.replaceNote(keyId.toBytes())
     }
 
     /**
@@ -752,7 +759,9 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         is Stored.Damaged -> isStoredAgain(name, keyset)
         // The file may be damaged. The words can bring back only a file-key, and check it themselves.
         is Stored.NotUsableNow -> name == KeysetName.FILE_KEY
-        else -> true
+        // The keyset is only in memory, and the look before this one could not see it.
+        is Stored.Missing, is Stored.KeyGone -> false
+        is Stored.Open, is Stored.NeedsPrompt -> true
     }
 
     private fun isStoredAgain(name: KeysetName, keyset: KeysetHandle): Boolean {
@@ -766,8 +775,15 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         return look(name) is Stored.Open
     }
 
-    /** True if nothing stored can open the keyset [name] any more, for certain. */
-    private fun isOnlyInMemory(name: KeysetName): Boolean = namedKeyOrNull(name)?.let { isGone(it) } ?: isMissing(name)
+    /**
+     * True if nothing stored can open the keyset [name] any more, for
+     * certain. Two looks must say so: one wrong read can name a hardware
+     * key that was never made, and storing the keyset again would turn an
+     * app lock off.
+     */
+    private fun isOnlyInMemory(name: KeysetName): Boolean = isGoneFromStorage(name) && isGoneFromStorage(name)
+
+    private fun isGoneFromStorage(name: KeysetName): Boolean = namedKeyOrNull(name)?.let { isGone(it) } ?: isMissing(name)
 
     /** If this fails, the keyset stays in memory, and the next use tries again. */
     private fun storeFromMemory(name: KeysetName, keyset: KeysetHandle) {

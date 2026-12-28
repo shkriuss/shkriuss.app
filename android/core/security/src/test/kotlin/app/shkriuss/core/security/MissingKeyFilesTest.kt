@@ -100,6 +100,9 @@ class MissingKeyFilesTest {
         /** Breaks the storage under the key file [name]. */
         fun breakStorage(name: String) = breakStorageUnder(File(folder, name))
 
+        /** Breaks the storage under the note of the recovery key. */
+        fun breakStorageUnderTheNote() = breakStorageUnder(File("${folder.path}-recovery-key-id"))
+
         /** Damages the key file [name]. */
         fun damage(name: String) = File(folder, name).let { file ->
             file.writeBytes(file.readBytes().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
@@ -355,6 +358,28 @@ class MissingKeyFilesTest {
             assertFalse(state.canStartOver || isThere(R.string.sec_start_over) || isThere(R.string.sec_unfinished_app_lock))
             enterTheWords(phone)
             assertFalse(phone.look().wordsRepair)
+        }
+    }
+
+    /** `backup` and the note of the recovery key each say whose words the app had. One of them is enough for the words, not for starting over. */
+    @Test
+    fun withoutARecordOneOfBackupAndTheNoteIsEnoughForTheWords() {
+        val breaks = mapOf<String, (Phone) -> Unit>("the note" to { it.breakStorageUnderTheNote() }, "backup" to { it.breakStorage("backup") })
+        for ((what, breakIt) in breaks) for (kept in listOf(true, false)) for (locked in listOf(true, false)) {
+            val phone = Phone(listOf("record"), kept, locked).also(breakIt)
+            val case = "$what, kept $kept, locked $locked"
+            val state = phone.look()
+            assertEquals(case, RecoveryKeyState.UNFINISHED, state.recoveryKey)
+            assertTrue(case, state.canWriteUnreadableAgain && isThere(R.string.sec_section_unreadable) && isThere(R.string.sec_try_again))
+            assertFalse("$case: nobody starts over", state.canStartOver || isThere(R.string.sec_start_over))
+            assertFalse("$case: turning the app lock off helps nothing", isThere(R.string.sec_unfinished_app_lock))
+
+            enterTheWords(phone)
+
+            val after = phone.look()
+            assertEquals(case, phone.key.keyId.toString(), after.keyId)
+            assertFalse(case, after.wordsRepair || isThere(R.string.sec_section_unreadable))
+            assertTrue(case, phone.fileOpens())
         }
     }
 

@@ -405,7 +405,7 @@ second build must write the same mapping file, or the release stops. See
   `core/testing`, checks the names of the four screenshot
   configurations, and the screen that each one sets up
   ([Screenshot tests](#screenshot-tests)).
-- `core/crypto` has 34 test classes with 450 tests. They are the items 1
+- `core/crypto` has 35 test classes with 456 tests. They are the items 1
   to 8 and 10 to 18 of "What the tests must cover" in
   [crypto-design.md](../security/crypto-design.md#what-the-tests-must-cover),
   the rules for hardware keys, and the example file of the backup format
@@ -414,7 +414,8 @@ second build must write the same mapping file, or the release stops. See
   combination, and starting over without the words then.
   `StartOverTest` and
   `RepairTest` check starting over after a setup that stopped, a damaged
-  keyset file, and giving file keys up. `WordsProofTest` checks the
+  keyset file, and giving file keys up. `StoppedStartOverTest` checks
+  what a start over that stopped leaves behind. `WordsProofTest` checks the
   recovery words before the app lock is turned on. `StreamLengthTest`
   compares the length that an app expects of an encrypted file with the
   streams that Tink writes, and `WrappedFileKeyTest` reads which key
@@ -636,7 +637,7 @@ second build must write the same mapping file, or the release stops. See
     imports `android.app.*` or `androidx.core.app.*` with a star, or
     names `ALARM_SERVICE` or `NOTIFICATION_SERVICE`. It has the limits
     of `CryptoBoundaryTest` above.
-- `core/security` has 36 test classes with 419 tests
+- `core/security` has 36 test classes with 420 tests
   ([security-screens.md](../architecture/security-screens.md#tests)).
   `CourierPeersTest` checks how the Sync app finds the data apps and
   checks a caller of its courier provider, and how a data app checks

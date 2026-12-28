@@ -136,6 +136,30 @@ class RepairFromMemoryTest {
         }
     }
 
+    /**
+     * The file or its hardware key is gone, and two looks in a row cannot
+     * say so: then nobody saw that the keyset is only in memory. The words
+     * must not write over its file. The next try stores it again first.
+     */
+    @Test
+    fun aKeyThatIsOnlyInMemoryStaysAlsoWhenTwoLooksInARowFail() {
+        for (n in 1..12) {
+            val run = running()
+            assertTrue(File(run.app.folder, "file-key").delete())
+            var looks = 0
+            run.app.store.lookFails = { it == KeysetName.FILE_KEY && ++looks in n..n + 1 }
+            try {
+                run.crypto.setup.storeDerivedKeys(recoveryKey)
+            } catch (failed: BlobException) {
+                assertEquals("look $n", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, failed.answer)
+            }
+            run.app.store.lookFails = null
+            assertNotNull("look $n: the file still opens", run.crypto.files.unwrap(fileId, run.wrapped))
+            assertEquals("look $n", KeySetupResult.STORED, run.crypto.setup.storeDerivedKeys(recoveryKey))
+            assertNotNull("look $n: and in the next run", run.app.open().files.unwrap(fileId, run.wrapped))
+        }
+    }
+
     /** So does the end of the move of the file keys, for a damaged database that is put aside. */
     @Test
     fun theEndOfTheMoveKeepsAKeyInMemoryWhoseFileIsDamaged() {
@@ -207,6 +231,39 @@ class RepairFromMemoryTest {
     }
 
     /** Once the Lock key is gone and the key is stored without a prompt, a damage after that is repaired from memory too. */
+    /** One wrong read can name a Lock key that was never made. That is no reset of the app lock, so it stays on. */
+    @Test
+    fun oneWrongReadNeverTurnsTheAppLockOff() {
+        val uses = mapOf<String, (ShkCrypto, ByteArray) -> Any?>(
+            "a file opens" to { crypto, wrapped -> crypto.files.unwrap(fileId, wrapped) },
+            "a new file" to { crypto, _ -> crypto.files.newFileKey() },
+            "the state of the app lock" to { crypto, _ -> crypto.appLock.state() },
+            "the security screen" to { crypto, _ -> crypto.status() },
+            "the screen turns off" to { crypto, _ -> crypto.onScreenOff() },
+        )
+        for ((use, run) in uses) for (n in 1..8) {
+            val app = TestApp(temporary.newFolder())
+            app.open().setup.storeDerivedKeys(recoveryKey)
+            val wrapped = app.open().files.wrap(fileId, app.open().files.newFileKey())
+            val crypto = app.open()
+            crypto.appLock.beginTurnOn(crypto.setup.checkAllWords(recoveryKey)!!).finish()
+            crypto.appLock.beginUnlock().finish()
+            val lockKey = app.keyOf(KeysetName.FILE_KEY)
+            assertEquals(HardwareKeyKind.LOCK, lockKey?.kind)
+
+            app.misreadOnce(KeysetName.FILE_KEY, n, TestApp::namesAnotherHardwareKey)
+            try {
+                run(crypto, wrapped)
+            } catch (failed: BlobException) {
+                assertEquals("$use, read $n", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, failed.answer)
+            }
+            app.readsWrong = null
+
+            assertEquals("$use, read $n: the same Lock key", lockKey, app.keyOf(KeysetName.FILE_KEY))
+            assertEquals("$use, read $n", AppLockState.ON, app.open().appLock.state())
+        }
+    }
+
     @Test
     fun afterAResetOfTheAppLockTheKeyNeedsNoPromptAnyMore() {
         val app = TestApp(temporary.newFolder())

@@ -4,6 +4,7 @@ import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -167,7 +168,7 @@ class UnreadableKeysetsTest {
     }
 
     /** The answer of [work], or null if it was refused. */
-    private fun resultOf(work: () -> KeySetupResult): KeySetupResult? = try {
+    private fun <T> resultOf(work: () -> T): T? = try {
         work()
     } catch (_: BlobException) {
         null
@@ -350,11 +351,44 @@ class UnreadableKeysetsTest {
         app.breakStorageUnder(KeysetName.BACKUP)
         val before = app.snapshot()
         assertTrue(app.open().statusForSetup().let { it.setupIsUnfinished && it.canWriteUnreadableAgain && !it.canStartOver })
-        assertEquals(StartOverResult.NOT_OFFERED, app.open().setup.startOver(other))
+        assertEquals("it may pass", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { app.open().setup.startOver(other) })
         assertEquals(before, app.snapshot())
 
         assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
         assertEverythingWorks("unfinished", fixture)
+    }
+
+    /**
+     * The note of the recovery key can break too. A `backup` that opens
+     * then says whose words they are, whatever became of `record`, and the
+     * right ones write the note again.
+     */
+    @Test
+    fun aNoteThatCanNeverBeReadDoesNotStopTheWordsThatBackupProves() {
+        val losses = mapOf<String, (TestApp) -> Unit>(
+            "missing" to { assertTrue(File(it.folder, "record").delete()) },
+            "damaged" to { damage(File(it.folder, "record")) },
+            "unreadable" to { it.breakStorageUnder(KeysetName.RECORD) },
+            "without its hardware key" to { it.hardware.lose(it.keyOf(KeysetName.RECORD)!!) },
+        )
+        for ((loss, lose) in losses) {
+            val fixture = appWithKeys()
+            val app = fixture.app
+            lose(app)
+            app.breakStorageUnderNote()
+            val before = app.snapshot()
+
+            val status = app.open().statusForSetup()
+            assertTrue("$loss: the screen takes the words", status.needsRepair || status.keysAreMissing || status.canWriteUnreadableAgain)
+            assertFalse("$loss: starting over needs the note", status.canStartOver)
+            assertNotEquals(loss, StartOverResult.STORED, resultOf { app.open().setup.startOver(other) })
+            assertEquals("$loss: other words", KeySetupResult.DIFFERENT_RECOVERY_KEY, app.open().setup.storeDerivedKeys(other))
+            assertEquals("$loss: nothing is written", before, app.snapshot())
+
+            assertEquals(loss, KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+            assertArrayEquals("$loss: the note can be read again", recoveryKey.keyId.toBytes(), app.note.readBytes())
+            assertEverythingWorks(loss, fixture)
+        }
     }
 
     /** Only a file counts that cannot be read. A Keystore that is busy says nothing about the file. */

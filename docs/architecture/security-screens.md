@@ -897,9 +897,9 @@ file says that.
   makes the app whole again after every such loss and after a reset of
   the app lock, that no screen offers it beside a damaged file or while
   another app keeps the same recovery key, and that a new app still gets
-  its first recovery key. A file that cannot be read is tried again
-  first, then the words write it again, and nobody is offered to start
-  over beside it.
+  its first recovery key. A file that cannot be read, the note of the
+  recovery key too, is tried again first, then the words write it again,
+  and nobody is offered to start over beside it.
 - `SecurityActivitiesTest`: every screen blocks screenshots and keeps
   autofill and content capture away. Every screen ignores a covered tap,
   every view of it is marked for accessibility tools only, and it hides

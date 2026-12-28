@@ -126,7 +126,8 @@ private fun RecoveryKeySection(state: SecurityState, actions: SecurityActions) {
             when {
                 state.kept == Kept.KEPT -> Paragraph(stringResource(R.string.sec_words_kept_here))
                 state.kept == null -> Paragraph(stringResource(R.string.sec_kept_unsure))
-                state.keepsNoUnseenWords && !state.keysAreInAnotherApp && state.appLock == AppLockState.ON ->
+                // Beside a file that cannot be read, turning the app lock off would not lead there.
+                state.keepsNoUnseenWords && !state.keysAreInAnotherApp && !state.canWriteUnreadableAgain && state.appLock == AppLockState.ON ->
                     Paragraph(stringResource(R.string.sec_unfinished_app_lock))
             }
             if (state.otherKey != OtherKeptKey.NONE) Paragraph(stringResource(R.string.sec_keeps_other))

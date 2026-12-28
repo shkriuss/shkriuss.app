@@ -130,13 +130,18 @@ internal class TestApp(
         readFails = { it == name && ++reads == n }
     }
 
-    /** As [readFails], for a read that gives wrong first bytes and no error. */
-    var readsWrong: ((KeysetName) -> Boolean)? = null
+    /** As [readFails], for a read that gives wrong bytes and no error: says what it gives for the bytes of a file. */
+    var readsWrong: ((KeysetName, ByteArray) -> ByteArray)? = null
 
-    /** Makes only the [n]th read of [name] from now on give wrong bytes, counting from 1 ([readsWrong]). */
-    fun misreadOnce(name: KeysetName, n: Int) {
+    /** Makes only the [n]th read of [name] from now on give wrong bytes, counting from 1 ([readsWrong]): only zeros, or what [wrong] makes of them. */
+    fun misreadOnce(name: KeysetName, n: Int, wrong: (ByteArray) -> ByteArray = { ByteArray(it.size) }) {
         var reads = 0
-        readsWrong = { it == name && ++reads == n }
+        readsWrong = { read, bytes -> if (read == name && ++reads == n) wrong(bytes) else bytes }
+    }
+
+    companion object {
+        /** The bytes of a keyset file as a wrong read gives them that names a hardware key which was never made. Its number has four bytes, after the header and the kind. */
+        fun namesAnotherHardwareKey(file: ByteArray): ByteArray = file.copyOf().also { it[Header.SIZE + 4] = (it[Header.SIZE + 4].toInt() xor 0x40).toByte() }
     }
 
     /**
@@ -169,9 +174,19 @@ internal class TestApp(
         val file = File(folder, name.text).toPath()
         val whole = File("${folder.path}-$name").toPath()
         Files.move(file, whole)
-        // Linux answers a read at the start of this file with "Input/output error", as for a broken block.
-        Files.createSymbolicLink(file, Path.of("/proc/self/mem"))
+        breakStorageAt(file)
         return { Files.move(whole, file, StandardCopyOption.REPLACE_EXISTING) }
+    }
+
+    /** As [breakStorageUnder], for good, for the note of the recovery key. */
+    fun breakStorageUnderNote() {
+        Files.delete(note.toPath())
+        breakStorageAt(note.toPath())
+    }
+
+    /** Linux answers a read at the start of this file with "Input/output error", as for a broken block. */
+    private fun breakStorageAt(file: Path) {
+        Files.createSymbolicLink(file, Path.of("/proc/self/mem"))
     }
 
     /** Starts the app. With [start] it also runs what an app does at start. */
@@ -182,7 +197,8 @@ internal class TestApp(
                 val name = KeysetName.entries.firstOrNull { it.text == file.name && file.parentFile?.path == folder.path }
                 if (name != null && readFails?.invoke(name) == true) throw IOException("The read stopped part way")
                 val bytes = file.readBytes()
-                if (name != null && readsWrong?.invoke(name) == true) ByteArray(bytes.size) else bytes
+                val wrong = readsWrong
+                if (name != null && wrong != null) wrong(name, bytes) else bytes
             },
             deleteFile = { file ->
                 if (file.name in cannotDelete) throw IOException("The storage refused")

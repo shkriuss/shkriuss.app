@@ -354,7 +354,7 @@ class MissingKeysetsTest {
         assertFalse(phone.app.open().status().startingOverLosesFiles)
 
         phone.app.noteIsUnreadable = true
-        assertTrue("the note", phone.app.open().status().startingOverLosesFiles)
+        assertFalse("the note: nothing is offered", phone.app.open().status().canStartOver)
         phone.app.noteIsUnreadable = false
         val crypto = phone.app.open()
         phone.app.hardware.keystoreFails = true
