@@ -1862,7 +1862,7 @@ second build must write the same mapping file, or the release stops. See
     for the Sync app's courier.
   - `CalendarPlaceholderScreenshotTest`: the screenshots of the one line
     that Calendar shows until its screens come.
-- `feature/trades` has 11 test classes with 173 tests: the schema,
+- `feature/trades` has 11 test classes with 176 tests: the schema,
   `secure_delete` on the connection that writes, and that nothing of a
   wiped trade, buy or sell stays in any file of the database
   (`TradesDatabaseTest`); prices and quantities, typed and shown, in every

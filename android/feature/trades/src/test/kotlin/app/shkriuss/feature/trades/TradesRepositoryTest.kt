@@ -608,9 +608,11 @@ class TradesRepositoryTest {
         assertEquals(ShownCounts(0, 0), repository.counts())
         val id = parts.add("AAPL", BOUGHT, SOLD, SOLD)
         repository.deleteFill(parts.fillIds(id).last())
-        repository.deleteTrade(parts.add("MSFT", BOUGHT))
+        val deleted = parts.add("MSFT", BOUGHT)
+        repository.deleteTrade(deleted)
         database.take(foreignFill(90, TestIdSource.idNumber(80), updatedAt = 7))
-        assertEquals("Not the one whose trade is not here", ShownCounts(trades = 1, fills = 2), repository.counts())
+        database.take(foreignFill(91, deleted, updatedAt = 7))
+        assertEquals("Not the ones whose trade is deleted or not here", ShownCounts(trades = 1, fills = 2), repository.counts())
     }
 
     @Test

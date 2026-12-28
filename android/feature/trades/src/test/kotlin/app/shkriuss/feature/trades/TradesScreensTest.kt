@@ -138,6 +138,30 @@ class TradesScreensTest {
     }
 
     @Test
+    fun aDeletedTradeClosesAlsoIfItsUndoComesBeforeTheScreenSawItGo() {
+        val id = parts.add("AAPL", BOUGHT)
+        val screen = parts.trade()
+        screen.opened(id)
+        screen.asks()
+        // The main thread, which closes the trade, comes to it only once the trade is back.
+        screen.confirmDelete()
+        withoutTheMainThread { parts.snackbars.current.value != null && screen.state.value == null }
+        parts.snackbars.undo()
+        withoutTheMainThread { screen.state.value?.trade != null }
+        screen.state.await { it == null }
+        assertEquals("AAPL", parts.find(id)?.asset)
+    }
+
+    /** Waits up to five seconds for [condition], while nothing runs on the main thread. */
+    private fun withoutTheMainThread(condition: () -> Boolean) {
+        val end = System.nanoTime() + 5_000_000_000
+        while (!condition()) {
+            check(System.nanoTime() < end) { "It did not happen" }
+            Thread.sleep(2)
+        }
+    }
+
+    @Test
     fun ifTradesIsLeftBeforeADeleteOfATradeIsWrittenItsUndoIsOver() {
         val id = parts.add("AAPL", BOUGHT)
         val screen = parts.trade()
@@ -304,6 +328,18 @@ class TradesScreensTest {
         val again = screen.state.await { it?.trade != null }
         assertEquals(2 to false, again?.trade?.fills?.size to again?.asksDelete)
         results.state.await { it.results.cards.size == 1 }
+    }
+
+    @Test
+    fun settingsSaySoWhileTheCurrencyCannotBeRead() {
+        runBlocking { parts.repository.setCurrency("EUR") }
+        val settings = parts.settings()
+        settings.state.await { it.currency == "EUR" }
+        database.refuseReadsOfShown("settings")
+        database.writeTo("settings")
+        assertEquals(CurrencySetting(Loading.FAILED), settings.state.await { it.loading == Loading.FAILED })
+        database.acceptReadsOfShown("settings")
+        assertEquals(CurrencySetting(Loading.DONE, "EUR"), settings.state.await { it.loading == Loading.DONE })
     }
 
     @Test

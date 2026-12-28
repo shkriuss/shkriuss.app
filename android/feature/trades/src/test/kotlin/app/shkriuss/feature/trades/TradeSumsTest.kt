@@ -100,6 +100,13 @@ class TradeSumsTest {
     }
 
     @Test
+    fun aTradeAddsUpInTheDecimalPlacesOfItsCurrency() {
+        fun of(currency: String, vararg fills: FillContent) = sums(*fills, currency = currency).let { listOf(it.boughtMinor, it.soldMinor, it.feesMinor, it.resultMinor) }
+        assertEquals("None", listOf(big(1_001), big(1_505), big(80), big(424)), of("JPY", buy("10", "100.05", feeMinor = 50), sell("10", "150.5", feeMinor = 30)))
+        assertEquals("Three", listOf(big(12_346), big(15_001), big(375), big(2_280)), of("KWD", buy("10", "1.23455", feeMinor = 250), sell("10", "1.50005", feeMinor = 125)))
+    }
+
+    @Test
     fun theFeesOfBothSidesLowerTheResult() {
         assertEquals(big(-300), sums(buy("1", "1", feeMinor = 100), sell("1", "1", feeMinor = 200)).resultMinor)
         assertEquals(Outcome.LOST, Outcome.of(big(-1)))

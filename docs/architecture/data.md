@@ -146,8 +146,9 @@ no `change_counter` table.
 
 ## Writing records
 
-All writes go through one `RecordWriter` per table. It takes the database,
-the table's DAO, a `Clock` and an `IdSource` through its constructor.
+All writes go through a `RecordWriter`, one per table, but for the one
+second writer that point 8 names. It takes the database, the table's DAO,
+a `Clock` and an `IdSource` through its constructor.
 
 1. `create { fields, changeNumber -> ... }` gives the record a new ID from
    the `IdSource`, and sets `createdAt` and `updatedAt` to now.
@@ -186,6 +187,11 @@ the table's DAO, a `Clock` and an `IdSource` through its constructor.
    back and when a note is deleted, so that the note is never the older
    of the two
    ([ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
+   Trades writes a trade first, then its buy or sell with the trade's
+   time. `update` has no `at`, so for a changed buy or sell Trades makes a
+   second `RecordWriter` for that table, whose clock shows the trade's
+   time. It always writes that very time: the trade was written with a
+   `notBefore` later than the last `updatedAt` of the buy or sell.
 9. `takeFromBackup(record)` takes one record of a backup, and
    `takeFromSync(record, yields, tie)` one record that came through sync. They
    are the writes that keep the record fields they are given, because
