@@ -142,6 +142,31 @@ class ShelfRepositoryTest {
         assertEquals("", shelf.find(id)?.content?.note)
     }
 
+    /** A write alone can still be lost with the power, and then the next start would remove the streams. */
+    @Test
+    fun newPhotosAreFlushedToStorageBeforeTheirSaveEnds() {
+        val whenFlushed = mutableListOf<Int>()
+        shelf.beforeCut = { whenFlushed += database.photos().all().count { !it.record.isDeleted } }
+        val id = shelf.add(photos = listOf(shelf.newPhoto(), shelf.newPhoto()))
+        assertEquals("A new item", listOf(2), whenFlushed)
+        val edit = ItemEdit(photos = PhotoEdit(new = listOf(shelf.newPhoto()), removed = emptySet()))
+        assertEquals(Written.WRITTEN, change(id, edit))
+        assertEquals("An edited item", listOf(2, 3), whenFlushed)
+
+        shelf.add()
+        change(id, ItemEdit(pieces = 4))
+        assertEquals("Without a new photo, nothing waits for storage", listOf(2, 3), whenFlushed)
+    }
+
+    @Test
+    fun aSaveIsWrittenAlsoWhenItCannotBeFlushedNow() {
+        shelf.beforeCut = { throw SQLException("full") }
+        val id = shelf.add(photos = listOf(shelf.newPhoto()))
+        assertEquals(Written.WRITTEN, change(id, ItemEdit(photos = PhotoEdit(new = listOf(shelf.newPhoto()), removed = emptySet()))))
+        assertEquals(2, shelf.find(id)?.photos?.size)
+        assertFalse(repository.files.hasNewFiles())
+    }
+
     // Changing
 
     @Test
@@ -458,6 +483,25 @@ class ShelfRepositoryTest {
         assertEquals(setOf(photos[0].id), shelf.streams())
         undo(undo)
         assertEquals(listOf(photos[0].id), shelf.find(open)?.photos?.map { it.id })
+    }
+
+    /** Its item can still come back, and then the photo shows with it. Until then it counts nowhere. */
+    @Test
+    fun aLatePhotoWaitsWithItsItemForTheEndOfTheUndo() {
+        val stored = shelf.newPhoto(5_000)
+        val id = shelf.add(photos = listOf(stored))
+        val row = database.photo(stored.id)
+        val undo = deleteItem(id)
+        val late = idNumber(600)
+        database.take(row.copy(record = row.record.copy(id = late), position = 1))
+        assertEquals(PhotoTotals(0, 0), following(repository.photoTotals()).awaitValue { true })
+        assertEquals(0L, runBlocking { repository.photoBytes(emptySet()) })
+
+        assertTrue(runBlocking { repository.sweep(undo.ids) })
+
+        assertFalse(database.photo(late).record.isDeleted)
+        undo(undo)
+        assertEquals(listOf(stored.id, late), shelf.find(id)?.photos?.map { it.id })
     }
 
     @Test

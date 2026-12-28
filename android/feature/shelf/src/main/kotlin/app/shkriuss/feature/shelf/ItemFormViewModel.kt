@@ -319,8 +319,11 @@ class ItemFormViewModel(
 
     /** Closes [open] without a Save: its new photos go. False if it changed or closed meanwhile. */
     private fun close(open: ItemForm): Boolean {
-        if (!replace(open, null)) return false
-        photos.close(open.opening)
+        // As in [show]: a form that opens now waits until the photos of this one are on their way out.
+        synchronized(photos) {
+            if (!replace(open, null)) return false
+            photos.close(open.opening)
+        }
         placeDialog.cancel()
         return true
     }

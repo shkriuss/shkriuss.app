@@ -1969,16 +1969,17 @@ second build must write the same mapping file, or the release stops. See
     stop left deleted, and nothing else.
   - `TradesPlaceholderScreenshotTest`: the screenshots of the one line
     that Trades shows until its screens come.
-- `feature/shelf` has 9 test classes with 232 tests: the schema,
+- `feature/shelf` has 9 test classes with 240 tests: the schema,
   `secure_delete` on the connection that writes, the folder of the
   photos, and that nothing of a wiped item, place or photo stays in any
   file of the database (`ShelfDatabaseTest`); the limits of every
   column, the texts and the wiped forms (`ShelfRulesTest`); the rows of
   the lists and the search (`ListsTest`); the repository, with the time
-  that a photo shares with its item, Undo, the wipe, the sweep, and
-  writes that the database refuses (`ShelfRepositoryTest`); photos that
-  are really made and encrypted, and the move of the file keys
-  (`PhotoFilesTest`); what every start does, the one snackbar with its
+  that a photo shares with its item, new photos flushed to storage
+  before their Save ends, Undo, the wipe, the sweep, and writes that the
+  database refuses (`ShelfRepositoryTest`); photos that are really made
+  and encrypted, those that a backup holds, and the move of the file
+  keys (`PhotoFilesTest`); what every start does, the one snackbar with its
   Undo, and when the file keys may be used (`ShelfServicesTest`); Items,
   Places, an open place, the place dialog and Settings, also while the
   database cannot be read for a moment (`ShelfScreensTest`); the fields

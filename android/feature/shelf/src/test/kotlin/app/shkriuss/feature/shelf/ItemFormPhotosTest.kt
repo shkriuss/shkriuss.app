@@ -21,6 +21,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -692,6 +693,63 @@ class ItemFormPhotosTest {
         back.pick(*pickedPhotos(1))
         back.awaitShown(1)
         assertFalse("Added again", back.photos.areLost)
+    }
+
+    @Test
+    fun aPhotoStillBeingMadeIsLostTooAndASecondStopForgetsNothing() {
+        val pause = pauseTheMaking()
+        val saved = SavedStateHandle()
+        val form = newItem(saved)
+        form.pick(*pickedPhotos(1))
+        pause.awaitStart()
+        saved.awaitKept("areLost", true)
+        val again = saved.afterAStop()
+        pause.end()
+        val back = parts.form(again)
+        back.awaitPhotos { it.areLost }
+        back.onNameChange("Table")
+        eventually { again.get<Bundle>("itemForm")?.getBundle("fields")?.getString("name") == "Table" }
+        parts.form(again.afterAStop()).awaitPhotos { it.areLost }
+    }
+
+    @Test
+    fun aFormThatComesBackTakesNoPhotoBeforeItsStoredOnesAreRead() {
+        val id = itemWithPhotos(3)
+        val saved = SavedStateHandle()
+        val form = parts.form(saved)
+        form.openEdit(id)
+        form.awaitShown(3)
+        eventually { saved.keys().isNotEmpty() }
+        database.refuseReadsOfShown("photo")
+        val back = parts.form(saved.afterAStop())
+        back.state.await { it.form != null && it.couldNotRead }
+        stays { !back.photos.canAdd }
+        assertNull(back.choosePhotos())
+        database.acceptReadsOfShown("photo")
+        database.writeTo("photo")
+        back.awaitShown(3)
+        assertEquals(1, back.awaitPhotos { it.canAdd }.freePlaces)
+    }
+
+    /** Else the new photos of the closed form would stay on the phone until the next start. */
+    @Test
+    fun aFormThatOpensInTheMomentAnotherClosesLeavesItsPhotosAlone() {
+        val other = itemWithPhotos(1)
+        val id = itemWithPhotos(1)
+        val form = edit(id)
+        form.pick(*pickedPhotos(1))
+        form.awaitShown(2)
+        val opens = CoroutineScope(Dispatchers.Unconfined).launch {
+            form.state.first { it.form == null }
+            form.openEdit(other)
+            // Here, on the thread that closes the form: the other one gets all the time it needs.
+            val end = System.nanoTime() + 300_000_000
+            while (form.state.value.form == null && System.nanoTime() < end) Thread.sleep(2)
+        }
+        runBlocking { repository.deleteItem(id) }
+        eventually { opens.isCompleted && form.state.value.form?.itemId == other }
+        eventually { !repository.files.hasNewFiles() }
+        assertEquals(1, form.awaitShown(1).size)
     }
 
     /** Else its Save would add the same photo again, and say that it was lost. */

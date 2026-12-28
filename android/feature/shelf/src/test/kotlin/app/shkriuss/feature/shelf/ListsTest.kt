@@ -1,6 +1,7 @@
 package app.shkriuss.feature.shelf
 
 import app.shkriuss.feature.shelf.data.ItemHead
+import app.shkriuss.feature.shelf.data.PhotoHead
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,6 +48,14 @@ class ListsTest {
         assertEquals(listOf("chair"), shelf.found("room").ids())
         assertEquals("“No place” is no name", emptyList<String>(), shelf.found("no place").ids())
         assertEquals(emptyList<String>(), shelf.found("hammer").ids())
+    }
+
+    @Test
+    fun photosComeByTheirTimeThenTheirPositionThenTheirId() {
+        fun photo(id: String, createdAt: Long, position: Int) = PhotoHead(id, "chair", position, size = 5, createdAt)
+        val inOrder = listOf(photo("d", 1, 3), photo("c", 2, 0), photo("a", 2, 1), photo("b", 2, 1))
+        assertEquals(inOrder, inOrder.reversed().sortedWith(Photo.ORDER))
+        assertEquals(inOrder, inOrder.sortedBy { it.id }.sortedWith(Photo.ORDER))
     }
 
     @Test

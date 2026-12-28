@@ -184,7 +184,21 @@ internal class TestShelf {
 
     /** How often it was to be cut. */
     var cuts = 0
-    val repository = ShelfRepository(database, clock, TestIdSource(), store, checkpoint = { isCut.also { cuts++ } }, changed = { changes++ })
+
+    /** Runs each time before it is cut. */
+    var beforeCut: () -> Unit = {}
+    val repository = ShelfRepository(
+        database,
+        clock,
+        TestIdSource(),
+        store,
+        checkpoint = {
+            cuts++
+            beforeCut()
+            isCut
+        },
+        changed = { changes++ },
+    )
 
     /** Stores an item with [photos], and returns its `id`. */
     fun add(content: ItemContent = content(), photos: List<NewFile> = emptyList()): String = runBlocking {

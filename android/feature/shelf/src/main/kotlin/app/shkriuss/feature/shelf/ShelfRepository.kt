@@ -173,8 +173,21 @@ class ShelfRepository(
         if (isAdded) {
             files.recordsWritten(new)
             changed()
+            if (new.isNotEmpty()) flushNewPhotos()
         }
         return isAdded
+    }
+
+    /**
+     * Flushes the records of new photos to storage before their Save ends,
+     * with a checkpoint: the user may delete the originals next. Until then
+     * a write is only in the write-ahead file, so a power loss could take
+     * the records, and the next start would remove the streams. A flush
+     * that cannot finish now is tried again in the background: the Save is
+     * written all the same.
+     */
+    private suspend fun flushNewPhotos() {
+        writeAhead.checkpointOrRetry()
     }
 
     /**
@@ -202,6 +215,9 @@ class ShelfRepository(
             changed()
             files.removeStreamsOf(wiped)
             writeAhead.checkpointOrRetry()
+        } else if (written == Written.WRITTEN && edit.photos.new.isNotEmpty()) {
+            // The checkpoint after a wipe flushes them too.
+            flushNewPhotos()
         }
         written
     }
