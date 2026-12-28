@@ -546,4 +546,22 @@ class BackupViewModelTest {
         waitForTheEnd()
         assertTrue(state.step is BackupStep.Written)
     }
+
+    @Test
+    fun aBackupStartsWithTheLookThroughThePhotosWhichWaitsWhileMealsIsAway() {
+        giveKeys()
+        phone.meal("Khachapuri", jpeg())
+        phone.services.onScreen(false)
+
+        model.write(document)
+
+        assertTrue("from the first moment", state.step is BackupStep.CheckingPhotos)
+        waitFor { it == BackupStep.CheckingPhotos(0) }
+        model.close()
+        assertEquals("a dialog with no button cannot be closed", BackupStep.CheckingPhotos(0), state.step)
+        assertFalse("the document was not opened", TestDocuments.file(checkNotNull(document.lastPathSegment)).exists())
+        phone.services.onScreen(true)
+        waitForTheEnd()
+        assertEquals(BackupStep.Written(meals = 1, photos = 1, leftOut = 0), state.step)
+    }
 }

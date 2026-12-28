@@ -475,6 +475,7 @@ class BackupViewModelTest {
         waitForTheEnd()
         assertTrue(state.step is BackupStep.Written)
     }
+
     @Test
     fun aBackupStartsWithTheLookThroughTheFilesWhichWaitsWhileNotesIsAway() {
         giveKeys()

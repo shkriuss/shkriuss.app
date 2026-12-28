@@ -629,6 +629,28 @@ class MealsScreenshotTest(private val config: ScreenshotConfig) {
         captureWindows("FirstNeedBackup")
     }
 
+    /** With the bar and the percent, before a backup is written. */
+    @Test
+    fun theProgressDialogWhileThePhotosAreChecked() {
+        seedTwoMeals()
+        startInSettings(ready = "Khachapuri")
+        // As if Meals were away: the look through the photos waits before its first one.
+        val services = testApp.test.services
+        services.onScreen(false)
+        try {
+            pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+            compose.waitFor(
+                hasContentDescription(words(R.string.meals_backup_checking_photos)) and
+                    SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "0%"),
+            )
+            captureWindows("BackupCheckingPhotos")
+        } finally {
+            services.onScreen(true)
+        }
+        // The backup ends before the test does.
+        compose.waitForText(words(R.string.meals_backup_written_title))
+    }
+
     @Test
     fun theProgressDialogWhileABackupIsWritten() {
         startInSettings()

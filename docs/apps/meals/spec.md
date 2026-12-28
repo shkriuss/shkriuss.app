@@ -44,7 +44,7 @@ phone, with no account and no network, and encrypts every photo.
 |---|---|
 | [Navigation](../water/spec.md#navigation) | The activity is `MealsActivity`. Three destinations: **Today** (the start), **History** and **Settings**. Back from an open day goes to History. |
 | [Settings screen](../water/spec.md#settings-screen) | The section [Photos](#settings), then Backup, Sync, Security and About, as in Notes. While Meals cannot read how the recovery key stands, its row keeps what it showed, or says "Could not be read now" if it showed nothing yet. |
-| [Backup and restore screens](../water/spec.md#backup-and-restore-screens) | "Water" becomes "Meals": "It holds 420 meals and 310 photos." The file: `meals-2026-12-19.shkbackup`. A progress bar, as in [Notes](../notes/spec.md#writing). |
+| [Backup and restore screens](../water/spec.md#backup-and-restore-screens) | "Water" becomes "Meals": "It holds 420 meals and 310 photos." The file: `meals-2026-12-19.shkbackup`. "Checking your photos" first, and a progress bar, as in [Notes](../notes/spec.md#writing). |
 | [Licences](../water/spec.md#licences), [Every screen](../water/spec.md#every-screen) | Nothing. Meals keeps its own list and texts, as Tasks does. |
 | [The database](../water/spec.md#the-database) | `meals.db`, version 1, the tables [`meal`](#table-meal), [`photo`](#table-photo), `change_counter` and the seven `sync_` tables of `core/sync-client` from the start ([ADR 0044](../../adr/0044-sync-tables-in-each-data-app.md)). No repair of record times: no version of Meals stamped a time outside the limits. |
 | [A damaged file](../water/spec.md#a-damaged-file) | The same, for `meals.db`. "Water" becomes "Meals", "drinks" becomes "meals", with no words about reminders. The folder of the [streams](#photos) goes aside with `meals.db`, as in [Notes](../notes/spec.md#as-in-water-and-tasks): "Meals starts with no meals and no photos", "The damaged file and your photos stay on this phone until you delete them in Settings." and "It holds the meals and the photos you had until ...". `meals.db` also counts as damaged if it is empty or gone while a stream is still on the phone, as in Notes: "The file with your meals is empty or gone", "Your photos are still on this phone. Meals deleted nothing.", "Your photos stay on this phone until you delete them in Settings." and "It holds the photos you had until 22 December 2026, and can also hold your latest meals. Meals cannot open them. ...". With no stream on the phone, it is as in Water. |
@@ -269,7 +269,11 @@ the shown photos.
    encrypts the JPEG into `photos/<id>.part`. It closes and flushes the
    file, renames it to `photos/<id>` and flushes the folder. The image
    and the JPEG in memory are dropped. The photo is a new photo of the
-   form: Save writes its record.
+   form: Save writes its record. A Save with new photos then checkpoints
+   the write-ahead file, because the user may delete the originals next:
+   only then are their records flushed to storage. A checkpoint that
+   cannot finish is tried again in the background, and the Save does not
+   wait for it.
 5. A file key is made only while Meals is on the screen and its gate is
    open, as in [Notes](../notes/spec.md#adding-a-file), point 5. Once
    made, the stream is finished also if Meals locks.
@@ -447,12 +451,12 @@ that no record names, and the next start removes it.
 | Action | Writes, in order | If Meals stops in between |
 |---|---|---|
 | Add a photo | The capture file (camera only); the part; the rename | Not added. The next start removes what is left. A form that Android brings back has its fields, of a name or note over 10,000 characters only the start, no new photo, and says: "Meals was stopped, so the new photos were not kept. Add them again." |
-| Save | One transaction; then the wipe of removed photos, their streams, the checkpoint | After the transaction it is saved. Android does not bring back a form whose Save made a meal or a photo. The next start does the rest. |
+| Save | One transaction; then the wipe of removed photos, their streams; with new or removed photos, the checkpoint | After the transaction it is saved. Only a power loss before the checkpoint can take it. Android does not bring back a form whose Save made a meal or a photo. The next start does the rest. |
 | Delete, **Undo** | One transaction | Done. After a delete, **Undo** is gone, and the next start wipes. |
 | The wipe | One transaction; the streams; the checkpoint | The next start removes the streams and checkpoints. |
 | The file key move | One transaction per photo | The next start goes on. |
 | Save a copy | The document only | A copy cut short stays where you chose. |
-| A restore | One transaction; the streams move in; the sweep | A photo whose stream did not move shows "Not on this phone". Restoring the same backup again brings it. |
+| A restore | One transaction; the streams move in; the sweep | A photo whose stream did not move shows "Not on this phone", or keeps its damaged stream. Restoring the same backup again brings it. |
 
 ### A write fails
 
@@ -463,7 +467,7 @@ that no record names, and the next start removes it.
 | Adding a photo | The part or the stream is deleted at once: "Could not add the photo. The phone may be full." |
 | Delete, **Undo** | Nothing changes: "Could not change your meals. Try again." A failed **Undo** keeps its **Undo**, as in Notes. |
 | The wipe, removing a stream or the capture file, the checkpoint | Tried again at the next start. Before a backup, the backup stops. A capture file that cannot be deleted was cut to zero first. |
-| Reading a stream | A photo that is damaged or not here says its [state](#photos-that-cannot-be-opened). A read that only failed, as while the storage has a fault, says nothing of the photo: the photo view says "Could not open this photo.", with **Try again**, and a row or a square shows no image. |
+| Reading a stream | A photo that is damaged or not here says its [state](#photos-that-cannot-be-opened). A read that only failed, as while the storage has a fault, says nothing of the photo: the photo view says "Could not open this photo.", with **Try again**, and a row or a square shows no image. Before a backup, a photo that cannot be read twice is left out ([Backup contents](#backup-contents), point 1). |
 | Writing a copy | As in [Notes](../notes/spec.md#a-write-fails): the document is never deleted. |
 | Reading the database for a screen | `ShkErrorState`: "Could not open your meals." |
 | Counting the meals for **Add a meal** | No form opens: "Could not change your meals. Try again." |
@@ -546,11 +550,18 @@ Wiped: `00 00000000 0000 00000000 0000 0000`, and
 
 1. Writing is as in [Notes](../notes/spec.md#writing): the wipe first,
    and if it fails, no backup: "Meals could not finish deleting some
-   meals first. Try again." One read gives every record and the list of
-   photos. The stream of a photo that is not deleted is left out, and
-   counted, when it is not on the phone or has the wrong length: "2
-   photos are not on this phone or are damaged, and are not in this
-   backup." Its record still goes in. A photo whose meal is not on this
+   meals first. Try again." Then Meals reads every photo that is not
+   deleted and is on the phone to its end, and checks its content with
+   its key, before the document is opened: "Checking your photos · 40%".
+   A photo that is damaged or could not be read is read once more after
+   the others, and all of it only while Meals is on the screen and
+   unlocked, as Notes does with its files.
+   One read gives every record and the list of photos. The stream of a
+   photo that is not deleted is left out, and counted, when it is not on
+   the phone, has the wrong length, is damaged, or could not be read: "2
+   photos are missing or damaged on this phone, or cannot be read, and
+   are not in this backup. Keep your older backups: they may still hold
+   them." Its record still goes in. A photo whose meal is not on this
    phone is left out, record and stream. New photos have no record
    and are not in it.
 2. The restore takes the records in one transaction, through
@@ -565,8 +576,9 @@ Wiped: `00 00000000 0000 00000000 0000 0000`, and
    `photo` of the backup, is a wiped one's, comes twice, or whose length
    is not that of a stream of its `size`.
 3. Then the streams move in and Meals sweeps, as in
-   [Notes](../notes/spec.md#after-a-restore). A form whose meal the
-   restore deleted closes.
+   [Notes](../notes/spec.md#after-a-restore): also in the place of a
+   photo that Meals found damaged since it started. A form whose meal
+   the restore deleted closes.
 4. A meal with a name of 10 bytes and a note of 40 takes 39 + 4 + 65 =
    108 bytes. A photo's record takes about 240, and its File entry 25
    bytes and the stream: the JPEG, 45, and 16 for each segment. 2 GB of
@@ -748,5 +760,5 @@ Choices this page made without a decision by the owner on that point.
    about 0.5 MB. History with thousands of photos is not measured. A
    stored thumbnail would change this page and the data.
 6. **Wide colours** are lost when a photo is made in sRGB.
-7. **A damaged stream of the right length**, **a new recovery key** and
-   **a backup that Android stops**, as Notes' open items 7, 9 and 3.
+7. **A damaged wrapped key**, **a new recovery key** and **a backup that
+   Android stops**, as Notes' open items 7, 9 and 3.

@@ -152,8 +152,9 @@ class MealsSyncContent(
         true
     }
 
+    // A damaged stream that a restore replaces now does not count: what sync knows of it is not about the one that comes.
     override fun hasStream(fileId: String, length: Long): Boolean =
-        RecordIds.allows(fileId) && store.stream(fileId).let { it.isFile && it.length() == length }
+        RecordIds.allows(fileId) && fileId !in store.movingIn && store.stream(fileId).let { it.isFile && it.length() == length }
 
     // The restore is asked first: when it no longer names the stream, the move has ended, and the look sees what it left.
     override fun mayHaveStream(fileId: String, length: Long): Boolean =

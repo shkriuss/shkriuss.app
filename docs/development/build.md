@@ -726,7 +726,7 @@ second build must write the same mapping file, or the release stops. See
   phone's language changed (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
-- `core/photos` has 15 test classes with 102 tests. The file part: the
+- `core/photos` has 16 test classes with 109 tests. The file part: the
   folder of streams, which comes only from the app's database file and
   goes aside with it, its parts, what a sweep takes and what it could not
   remove, a stream that moves in, and a folder that cannot be read
@@ -735,7 +735,11 @@ second build must write the same mapping file, or the release stops. See
   nothing stays, and one whose caller goes, which is finished
   (`NewFileWriterTest`); the states of a file, also while a keyset file
   is damaged, and a copy that is saved, that damage stops, or that fails
-  (`StreamReaderTest`); the document of a copy, with a storage app that
+  (`StreamReaderTest`); the look through every file before a backup,
+  with a file that fails once or twice, one that gets a new stream
+  meanwhile, a key that does not open, nothing kept open while the keys
+  may not be used, and whether a copy in a backup is whole
+  (`FilesLookTest`); the document of a copy, with a storage app that
   answers in its own way (`ChosenDocumentTest`); the move of the file
   keys, with an app that locks at each step, a locked phone, an open
   Undo, a file being made, a new file with no record, a damaged key, a
@@ -1699,7 +1703,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 14 test classes with 311 tests: the schema,
+- `feature/meals` has 15 test classes with 336 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1713,8 +1717,8 @@ second build must write the same mapping file, or the release stops. See
   a read that opens no key while Meals is away, and the move of the file
   keys to the recovery key
   (`PhotoFilesTest`); the repository, with Undo, the wipe, the sweep,
-  the checkpoint after a wipe also when the read before it fails, the
-  photos of a deleted meal with its time, the pokes and the keys to
+  the checkpoint after a wipe also when the read before it fails, and
+  after a Save with new photos, the photos of a deleted meal with its time, the pokes and the keys to
   seal again (`MealsRepositoryTest`); the one snackbar, the end of its
   Undo, a pressed Undo that takes its snackbar at once, and the messages
   about photos (`MealsSnackbarsTest`); the capture file and the sweep
@@ -1740,7 +1744,7 @@ second build must write the same mapping file, or the release stops. See
   what TalkBack reads of a row (`MealsFormatTest`); the words of each
   snackbar and of a photo that cannot be opened (`MealsMessagesTest`);
   backup and restore and the licences (`MealsBackupContentTest`,
-  `BackupViewModelTest`, `LicencesTest`); and sync
+  `PhotosLookTest`, `BackupViewModelTest`, `LicencesTest`); and sync
   (`MealsSyncContentTest`). The tests of the repository, the snackbar,
   the sweep and the ViewModels use a database in memory. Each test waits
   for the state it expects. A trigger that aborts every write to a table
@@ -1764,6 +1768,7 @@ second build must write the same mapping file, or the release stops. See
     after the rename fails, the sweep after a restore, the progress, and
     the keys of photos made before the recovery key, which a backup moves
     first so that another phone opens them.
+  - `PhotosLookTest`, a copy of Notes' `FilesLookTest` for photos.
   - `BackupViewModelTest`: the rows of Settings, going on after the
     recovery key with the move of the file keys done first, a backup
     and what stops one before it is written, also a wipe that the
@@ -1785,7 +1790,8 @@ second build must write the same mapping file, or the release stops. See
     is not fetched. The older photos of a meal deleted elsewhere go
     with the meal's time, and a later photo brings the meal back. A
     fetched stream moves in only for a photo that is not deleted, and
-    makes a photo that a read found damaged ready again. Streams are
+    makes a photo that a read found damaged ready again. A damaged photo
+    that a restore replaces goes to the other phones. Streams are
     fetched only within the 2 GB, counted with the fetches that
     stopped and the new photos of an open form, and checked again
     before each fetch's first byte, so that a list of many cannot pass
@@ -1806,7 +1812,8 @@ second build must write the same mapping file, or the release stops. See
   - `MealsBackupScreensTest`, a copy of Budget's
     `BudgetBackupScreensTest`: the rows of Backup and Security and what
     each opens, the order of the sections, the first-need dialog, a
-    backup with a photo left out and a restore on the screen, which
+    backup with a photo left out, the check of the photos before
+    anything is written, and a restore on the screen, which
     pokes the Sync app while sync is on, a wipe that the database
     refuses, and the Licences screen, where a notice beside the list
     opens at its top.
@@ -2059,7 +2066,8 @@ another phone, another app, other recovery words or a newer version
 would. `TestPhotos.kt` makes images, and a photo as the camera or the
 picker gives it, also one that cannot be read. `TestTarget` is a place
 for a copy, also one that is full. Both are for `core/photos` and the
-apps with photos.
+apps with photos. `FaultyStorage` reads the streams of files for an app,
+fails or damages the reads that a test names, and counts what is open.
 
 `FailedReads.kt` makes a database that cannot be read for a moment, for
 the `FailedReadsTest` of an app. `rename` gives a table or a column

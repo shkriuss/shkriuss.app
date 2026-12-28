@@ -141,7 +141,10 @@ row then shows no image.
 Before you remove a damaged photo, try to get it back:
 
 1. Restore a backup that holds it, if you have one. That can bring the
-   photo back.
+   photo back. From the next version on, a restore replaces the damaged
+   copy while the photo says "This photo is damaged". After Meals was
+   closed, tap the photo in the form once first, so that Meals finds the
+   damage again.
 2. If it still says so and sync is on, open the photo on your other
    phones. It may be whole there. Tap **Save a copy** there.
 3. Then tap **Remove** here, and add the photo again.
@@ -210,7 +213,11 @@ Make a backup:
    and enter the same 24 words. Otherwise tap **Create a recovery key**.
 3. Android's file picker opens, with a name such as
    `meals-2026-12-16.shkbackup`. Pick a place and tap **Save**.
-4. Meals writes the file, reads it again and checks it, with a bar and
+4. From the next version on, Meals first reads every photo and checks
+   that it is whole: "Checking your photos". If you leave Meals or it
+   locks meanwhile, it waits, and goes on when you are back and have
+   unlocked it.
+5. Meals writes the backup, reads it again and checks it, with a bar and
    the percent. The screen stays on meanwhile. It says "Backup written",
    and how many meals and photos the backup holds.
 
@@ -221,8 +228,13 @@ Make a backup:
   length, is left out of the backup. The meal keeps it, and the dialog
   says how many photos are not in the backup. A photo that sync brought
   before its meal is in neither the backup nor that count until its
-  meal is here. A photo damaged in another way goes into the backup as
-  it is, and stays damaged after a restore.
+  meal is here.
+- From the next version on, a photo that is damaged in another way, or
+  that the phone cannot read, is left out and counted too. If you see
+  that count, keep your older backups: they may still hold the photo.
+  Save the new backup beside them, not over one of them.
+- In version 1.0.0, a photo damaged in another way goes into the backup
+  as it is, and a photo that the phone cannot read stops every backup.
 - A backup holds all your photos, so it is about as large as they are:
   2 GB of photos makes a backup of about 2 GB. Keep Meals open until it
   is done. If Android stops Meals meanwhile, no backup was made: make
@@ -623,9 +635,10 @@ Limits of backups:
 14. If Android stops Meals while it writes a large backup in the
     background, no backup was made, and Meals shows nothing about it.
     Make it again, with Meals on the screen.
-15. A photo that is damaged but has the right length stays damaged
-    after a restore of a good copy of it. Go on with the next step for
-    a damaged photo ([Photos](#photos)).
+15. In version 1.0.0, a photo that is damaged but has the right length
+    stays damaged after a restore of a good copy of it. The next version
+    replaces it ([Photos](#photos)): keep the photo and the backup until
+    then, or go on with the next step for a damaged photo.
 
 Limits of deleting:
 

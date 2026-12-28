@@ -20,6 +20,12 @@ interface FileRecords {
     suspend fun wrappedKeyOf(id: String): ByteArray?
 
     /**
+     * Every file whose stream a backup holds: those with a record that is
+     * not deleted. [FilesLook] reads each before a backup.
+     */
+    suspend fun filesOfABackup(): List<FileSize>
+
+    /**
      * The `id` of a file being made, reserved until [releaseFileId], or
      * until its record is written or the app drops the file: its stream is
      * written under it first. While it is reserved, no sweep removes its
@@ -85,6 +91,14 @@ class NewFile(
     val size: Long,
     /** Its file key, wrapped. Only `core/crypto` opens it. */
     val wrappedKey: ByteArray,
+)
+
+/** The size of one file, which gives the length of its stream. */
+class FileSize(
+    /** The `id` of its record, which also names its stream. */
+    val id: String,
+    /** Its length in bytes, before encryption. */
+    val size: Long,
 )
 
 /** The wrapped key in the record of the file [id], as the move of the file keys reads it. */

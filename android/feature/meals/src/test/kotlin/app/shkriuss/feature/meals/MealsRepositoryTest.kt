@@ -138,6 +138,39 @@ class MealsRepositoryTest {
         assertTrue("The form drops its new photos itself", repository.hasNewFiles())
     }
 
+    /**
+     * A commit alone is not flushed: a power loss could take the records,
+     * and the next start would remove the streams.
+     */
+    @Test
+    fun aSaveWithNewPhotosIsFlushedToStorageBeforeItEnds() = runBlocking {
+        val photosWhenFlushed = mutableListOf<Int>()
+        val flushing = MealsRepository(phone.database, phone.clock, phone.ids, phone.store, checkpoint = {
+            photosWhenFlushed += phone.database.photos().every().size
+            true
+        })
+
+        val id = flushing.addMeal(NewMeal(MealKind.LUNCH, "Soup", DayTime(DEC_16, FIVE_PAST_ONE), "", listOf(phone.newPhoto(repository = flushing), phone.newPhoto(repository = flushing))))
+        assertEquals("a new meal", listOf(2), photosWhenFlushed)
+        flushing.saveMeal(id, MealChanges(newPhotos = listOf(phone.newPhoto(repository = flushing))))
+        assertEquals("an edited meal", listOf(2, 3), photosWhenFlushed)
+
+        flushing.saveMeal(id, MealChanges(name = "Bean soup"))
+        flushing.addMeal(NewMeal(MealKind.LUNCH, "Tea", DayTime(DEC_16, FIVE_PAST_ONE), "", emptyList()))
+        assertEquals("a Save without new photos does not wait for it", listOf(2, 3), photosWhenFlushed)
+    }
+
+    /** A flush that cannot finish must not make a Save that is written look failed. */
+    @Test
+    fun aSaveIsWrittenAlsoWhenItCannotBeFlushedNow() = runBlocking {
+        val failing = MealsRepository(phone.database, phone.clock, phone.ids, phone.store, checkpoint = { throw SQLException("The disk is full") })
+
+        val id = failing.addMeal(NewMeal(MealKind.LUNCH, "Soup", DayTime(DEC_16, FIVE_PAST_ONE), "", listOf(phone.newPhoto(repository = failing))))
+        assertEquals(Saved.WRITTEN, failing.saveMeal(id, MealChanges(newPhotos = listOf(phone.newPhoto(repository = failing)))))
+
+        assertEquals(2, phone.database.photos().every().size)
+    }
+
     @Test
     fun aWrittenSaveIsWrittenAlsoWhenTheReadBeforeItsStreamsGoFails() = runBlocking {
         val removed = phone.newPhoto()

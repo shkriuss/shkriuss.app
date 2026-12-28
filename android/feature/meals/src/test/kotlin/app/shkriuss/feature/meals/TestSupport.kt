@@ -130,7 +130,7 @@ internal class Phone(folder: File, val database: MealsDatabase = memoryDatabase(
      * key of the right shape, but no real encryption: for the tests of the
      * records, which never open a photo.
      */
-    fun newPhoto(size: Long = 2_400): NewFile {
+    fun newPhoto(size: Long = 2_400, repository: MealsRepository = this.repository): NewFile {
         val id = repository.reserveFileId()
         store.folder.mkdirs()
         store.stream(id).writeBytes(ByteArray(StreamLength.of(size).toInt()))

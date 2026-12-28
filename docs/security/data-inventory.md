@@ -1030,7 +1030,10 @@ Android Keystore holds.
   write-ahead file, under Android's file-based encryption.
 - Nothing Meals decrypts is written anywhere but into a copy the user
   saves: a photo is decoded in memory only, at the size it shows at,
-  and goes when its row, its square or the photo view goes.
+  and goes when its row, its square or the photo view goes. Before a
+  backup, every photo is decrypted once to check it, in memory only and
+  a small piece at a time. Which photos a read found damaged stays in
+  memory, by their random IDs, until Meals stops.
 
 Android also keeps some things for Meals, outside Meals' folders:
 
@@ -1084,7 +1087,8 @@ only, and takes it back when the camera returns.
      for byte as stored, still encrypted with its own key.
    - Not in it: the keysets, the recovery key, the preferences file,
      change numbers, the photos of a form that is not saved yet, and
-     the streams of photos that are not on the phone or are damaged.
+     the streams of photos that are not on the phone, are damaged or
+     cannot be read.
    - Its size shows roughly how many meals and photos it holds, and how
      large the photos are. The date is in the suggested name.
 2. **A restore** reads one file that you pick. It writes nothing outside

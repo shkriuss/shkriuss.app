@@ -33,6 +33,17 @@ Its specification is
   could stay in a part of the file that Meals no longer uses. Nobody could
   see it in Meals, and it was in no backup and never synced. The first
   start after the update clears what older versions left.
+- Before it writes a backup, Meals now reads every photo and checks that
+  it is whole: "Checking your photos". A photo that is damaged, or that
+  the phone cannot read, is left out and counted, and the backup says to
+  keep your older ones. Before, one photo that the phone could not read
+  stopped every backup, and an older backup that you saved over was lost.
+  A damaged photo went into the backup as a good one.
+- A restore now replaces a photo that Meals found damaged with the whole
+  one of the backup. Before, the photo stayed damaged.
+- Meals now makes sure that new photos are in the phone's storage for
+  good when you save a meal. Before, they could be gone if the phone lost
+  its power shortly after.
 
 ## 1.0.0 (2026-12-28)
 
