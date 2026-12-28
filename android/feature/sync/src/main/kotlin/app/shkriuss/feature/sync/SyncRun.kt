@@ -187,6 +187,9 @@ class SyncRun(
         /** A courier call of the app being served failed: it is left for this run, and nothing records it as served well. */
         private var appLeft = false
 
+        /** True once a part of a file of the app being served went to the server or came from it. */
+        private var filePartMoved = false
+
         /** The apps that a request with one item failed for: this run does not serve them again. */
         private val leftForOneItem = mutableSetOf<String>()
 
@@ -361,14 +364,17 @@ class SyncRun(
          * The server could not do a request that carried one item of [app]:
          * only this app is left, and the run goes on with the next one. Its
          * row says so. The next run tries again, and after three such runs
-         * in a row one every 4 hours, as after three failed runs.
+         * in a row one every 4 hours, as after three failed runs. A run that
+         * moved a part of a file got further, so the count starts again: with
+         * many files, a part that fails by chance now and then would else
+         * cost 4 hours each time.
          */
         private fun leaveForOneItem(app: String) {
             leftForOneItem += app
             val now = clock.nowMillis()
             write { state ->
                 state.withApp(app) {
-                    val failed = minOf(it.failed + 1, SyncState.MOST_FAILED_RUNS)
+                    val failed = if (filePartMoved) 1 else minOf(it.failed + 1, SyncState.MOST_FAILED_RUNS)
                     it.copy(work = true, failed = failed, retryAt = if (failed == SyncState.MOST_FAILED_RUNS) now + RETRY_WAIT_MILLIS else null)
                 }
             }
@@ -379,6 +385,7 @@ class SyncRun(
             // The poke becomes work: if no status comes, or the job stops, the next run serves the app again.
             write { state -> state.withApp(name) { it.copy(poked = false, work = it.work || it.poked) } }
             appLeft = false
+            filePartMoved = false
             val context = courierContext()
             val status = statusOf(app, context) ?: return
             // Nothing of a status of another epoch is kept.
@@ -392,7 +399,14 @@ class SyncRun(
                 status.comparison == ComparisonState.FETCHING || status.wantsFetch
             if (needsFetch && !fetchAll(app, context, status)) return
             if (!sendBatches(app, context, comparison = false)) return
-            val streamsSent = moveStreams(app, context) ?: return
+            val streamsSent = try {
+                moveStreams(app, context) ?: return
+            } catch (failed: OneItemFailed) {
+                // The records of the app do not wait for a file that the server cannot take or give: not those of the files
+                // that went just now, and not those of a comparison, which at a first sync are all of them.
+                if (sendBatches(app, context, comparison = false)) sendBatches(app, context, comparison = true)
+                throw failed
+            }
             if (streamsSent && !sendBatches(app, context, comparison = false)) return
             if (!sendBatches(app, context, comparison = true)) return
             val after = statusOf(app, context) ?: return
@@ -802,6 +816,7 @@ class SyncRun(
                         failed += key
                         return@forEach
                     }
+                    filePartMoved = true
                     done += chunk.bytes.size
                     val remaining = (left[key] ?: 0) - 1
                     left[key] = remaining
@@ -869,6 +884,7 @@ class SyncRun(
                                 chunk ?: return false
                                 val skip = (here - ref.number.toLong() * CHUNK_BYTES).coerceAtLeast(0).toInt()
                                 writeAll(it, chunk, skip)
+                                filePartMoved = true
                                 done += chunk.size - skip
                                 here += chunk.size - skip
                             }

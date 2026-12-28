@@ -1928,6 +1928,21 @@ class SyncRunTest {
         assertFalse("none of its chunks go", "/v1/files/send" in server.paths())
     }
 
+    /** Two files to move, each alone in its request. The server takes or gives the first, and never the second. */
+    private fun FakeDataApp.hasAFileThatMovesAndOneThatFails(work: StreamWork) {
+        store.update { it.copy(limits = Limits(100, 524_288, 1)) }
+        val bytes = listOf(ByteArray(10) { 1 }, ByteArray(10) { 2 })
+        val files = listOf(id(0x73), id(0x74))
+        files.zip(bytes).forEach { (file, content) ->
+            if (work == StreamWork.SEND) stored[hex(file)] = content else server.chunks["$name/${hex(file)}/${hex(sha256(content))}/0"] = content
+        }
+        streams = files.zip(bytes).map { (file, content) -> ListedStream(work, uuid(file), sha256(content), 10, 0, 0) }
+        server.outOfCpuTime = { request ->
+            val path = if (work == StreamWork.SEND) "/v1/files/send" else "/v1/files/fetch"
+            path in request.url && hex(files[1]) in hex(request.body ?: ByteArray(0))
+        }
+    }
+
     /** Two small files to send, which go in one request. */
     private fun FakeDataApp.hasTwoFilesToSend() {
         val bytes = ByteArray(10) { 9 }
@@ -2021,6 +2036,41 @@ class SyncRunTest {
             assertEquals("its line shows from this run on", 1, store.now().app("notes").failed)
             assertNull(store.now().app("notes").goodAt)
             assertEquals(0, store.now().halved)
+        }
+    }
+
+    /** At a first sync every record waits in the comparison, which goes after the files. */
+    @Test
+    fun aFilePartTheServerCannotTakeOrGiveHoldsBackNoRecordOfItsApp() {
+        for (work in listOf(StreamWork.SEND, StreamWork.FETCH)) {
+            joined()
+            notes.hasAFileThatMovesAndOneThatFails(work)
+            repeat(3) { notes.comparisonToSend += id(0x20 + it) to blob(server.keyId, 2) }
+            // The record of a file goes once its stream is on the server.
+            server.onRequest = { path -> if (path == "/v1/files/send" && notes.toSend.isEmpty()) notes.toSend += id(0x1f) to blob(server.keyId, 1) }
+            assertEquals(RunEnd.WORKED, run())
+            assertEquals("$work: the records do not wait", 0, notes.comparisonToSend.size)
+            assertEquals("$work: nor does that of the file that went", 0, notes.toSend.size)
+            assertEquals("$work: the app is left all the same", 1, store.now().app("notes").failed)
+            assertNull(store.now().app("notes").goodAt)
+        }
+    }
+
+    /** Parts can also fail by chance. While others go through, the app needs many runs, and 4 hours between them would take days. */
+    @Test
+    fun aRunThatMovedAPartOfAFileStartsTheCountOfFailedRunsAgain() {
+        for (work in listOf(StreamWork.SEND, StreamWork.FETCH)) {
+            joined()
+            notes.hasAFileThatMovesAndOneThatFails(work)
+            store.update { state -> state.withApp("notes") { it.copy(failed = 2) } }
+            run()
+            assertEquals("$work: a part went through", 1, store.now().app("notes").failed)
+            assertNull(store.now().app("notes").retryAt)
+            // Now only the one that fails is left.
+            notes.streams = notes.streams.drop(1)
+            repeat(2) { run() }
+            assertEquals("$work: none went through", 3, store.now().app("notes").failed)
+            assertNotNull(store.now().app("notes").retryAt)
         }
     }
 

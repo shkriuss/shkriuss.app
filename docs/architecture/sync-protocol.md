@@ -900,7 +900,8 @@ something is down.
    grows again after a day. A request for one app that cannot get
    smaller and still fails, also after a `0C`, holds one item. The Sync
    app then leaves out only that app for this run, says so at the app,
-   and goes on with the others.
+   and goes on with the others. If the item is a file or a part of one,
+   it sends the app's records first.
 3. Anything else: the next periodic run tries again. After three
    failed runs in a row, the Sync app tries only every 4 hours, until
    any request to the server passes, also one outside a run, such as a

@@ -356,7 +356,8 @@ The device line on Apps shows the first that applies, as the protocol's
    request that cannot get smaller still fails, such as one with a
    single record or one part of a file, Sync leaves out only that app
    for this run and goes on with the next one. The app's row says so,
-   until a run serves the app to its end.
+   until a run serves the app to its end. If the item is a file, the
+   app's records still go: only the record of that file waits for it.
 2. Android refuses a certificate by the phone's own clock, before the
    server can say what time it is. So a clock by which the certificate
    is not valid never gets a `05`. Sync cannot tell such a clock from a
@@ -414,6 +415,8 @@ fixes what a run does, in which order. Here is the rest.
    follow **Files on mobile data**.
    An app that three runs in a row left out for one item has a 4-hour
    wait of its own, by the same rules. The other apps sync meanwhile.
+   A run that moved a part of a file of that app starts the count
+   again.
 6. `info` is read when the phone joins, after `0C`, in the first run of
    a day, and at `stop` 4 or 6 at every start of Sync (also the first
    after an update) and on **Try again**. When it names version 1, the
@@ -495,7 +498,7 @@ fixes what a run does, in which order. Here is the rest.
 | The list of devices | At most 1,000. A longer answer is a fault. |
 | Removed devices remembered | Every one, up to 10,000 with the ones still being removed. A server that shows more counts as a fault, so no removed device is ever forgotten. |
 | Records and bytes in one request | `info`'s limits, halved for each lack of CPU time, down to one record. One halving is undone a day later. |
-| Retries | After three failed runs, every 4 hours. For one app, the same after three runs that left it out for one item. |
+| Retries | After three failed runs, every 4 hours. For one app, the same after three runs in a row that left it out for one item and moved no part of a file. |
 | Files on mobile data | Off |
 
 ### Units
