@@ -5,7 +5,6 @@ import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.migration.Migration
 import app.shkriuss.core.data.ChangeCounter
-import app.shkriuss.core.data.DatabaseFile
 import app.shkriuss.core.data.DatabaseWithFiles
 import app.shkriuss.core.data.SecureDelete
 import app.shkriuss.core.data.systemSqliteDatabaseBuilder
@@ -68,7 +67,7 @@ abstract class MealsDatabase : RoomDatabase() {
         fun file(context: Context): DatabaseWithFiles = DatabaseWithFiles(context, FILE_NAME, MealsServices.PHOTOS_FOLDER)
 
         /** Opens [file], `meals.db`, with every migration and `secure_delete` on. Room stops if a step is missing; nothing is ever deleted. */
-        fun open(file: DatabaseFile): MealsDatabase =
+        fun open(file: DatabaseWithFiles): MealsDatabase =
             systemSqliteDatabaseBuilder<MealsDatabase>(file)
                 .addMigrations(*MealsMigrations.All.toTypedArray())
                 .addCallback(SecureDelete)

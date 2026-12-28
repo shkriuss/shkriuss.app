@@ -11,11 +11,13 @@ import kotlinx.coroutines.Dispatchers
  * where the app keeps them, and the same folder goes aside with a damaged
  * database.
  *
- * The store of `core/photos` takes its folder only from here. So an app
- * whose [DatabaseFile] does not know the folder of its files does not
- * compile. It would otherwise lose them: beside the empty database that
- * **Start empty** leaves, the next start deletes them as files that no
- * record needs (docs/architecture/data.md, "A damaged file").
+ * An app makes one, and gives it to its database and to the store of
+ * `core/photos`, which takes its folder only from here. The app's function
+ * that opens the database takes this type too, and no [DatabaseFile]: then
+ * an app that names no folder does not compile. It would otherwise lose
+ * its files: beside the empty database that **Start empty** leaves, the
+ * next start deletes them as files that no record needs
+ * (docs/architecture/data.md, "A damaged file").
  */
 class DatabaseWithFiles(
     context: Context,

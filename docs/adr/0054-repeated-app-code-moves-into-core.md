@@ -344,9 +344,11 @@ adds files. And each app with files must do this, with no default:
    leaves the files beside an empty database, and the next start deletes
    them ([data.md](../architecture/data.md#a-damaged-file)). So the app
    names that folder once, in the `DatabaseWithFiles` of `core/data`, and
-   the file part takes its folder only from there. An app whose
-   `DatabaseFile` does not know the folder does not compile. The app
-   checks nothing at its start: such a check could only close it.
+   the file part takes its folder only from there. The app makes one, and
+   gives it to its database and to the file part. Its function that opens
+   the database takes a `DatabaseWithFiles` too, as `MealsDatabase.open`
+   does. Then an app that names no folder does not compile. The app checks
+   nothing at its start: such a check could only close it.
 2. Say whether there is a new file with no record yet. The move of the
    file keys ends only when there is none. Else that file could never be
    opened.

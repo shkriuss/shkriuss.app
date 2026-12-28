@@ -605,11 +605,13 @@ its folder `shk-damaged/`:
   Notes and Meals do. Beside an empty database, the sweep at the start of
   the app would delete them as files that no record needs. There is no
   default: an app that stores no files says so with an empty list.
-- An app that keeps its files with `core/photos`, as Meals does, makes a
+- An app that keeps its files with `core/photos`, as Meals does, makes one
   `DatabaseWithFiles`. That is a `DatabaseFile` that names the folder
-  once: `StreamStore` takes its folder from it, and from nowhere else. So
-  no such app can keep its files in a folder that its database file does
-  not know.
+  once. The app gives the same one to its database and to `StreamStore`,
+  which takes its folder from it, and from nowhere else. The function that
+  opens the database takes a `DatabaseWithFiles` too, as
+  `MealsDatabase.open` does. So an app that gives its database a file that
+  names no folder does not compile.
 - For SQLite, a file of 0 bytes is a new database, and so is a file that
   is gone. SQLite even deletes a `-wal` file that is left beside it. But
   if that folder still holds a file, or the `-wal` file holds something,
