@@ -53,6 +53,30 @@ what leaves the phone and how.
    `damaged` in the same folder marks the damage until then
    ([data.md](../architecture/data.md#a-damaged-file)).
 
+### The database file after a wipe
+
+This is for the five apps that wipe: Notes, Budget, Meals, Calendar and
+Trades.
+
+1. When rows grow and move, SQLite can leave an old copy of a row in the
+   unused part of a page, also of a row that is wiped later. So after a
+   wipe, SQLite writes the whole database file anew, with only the rows as
+   they are now
+   ([ADR 0042](../adr/0042-wiping-the-content-of-deleted-records.md#the-file-is-written-anew)).
+2. The new file is made in the app's memory, not in another file. Then it
+   goes through the write-ahead file into the database file, and the
+   write-ahead file is cut to zero.
+3. One number in the first page of the database file, SQLite's
+   `application_id`, says whether this is still to be done. It says
+   nothing about the content, and is in no backup.
+4. An old copy of a wiped row can stay in the database file, under
+   Android's file-based encryption, while the file cannot be written
+   anew: when it is larger than 100 MB, when the phone has less free
+   storage than twice the file, and when SQLite finds a fault in it. It
+   is tried again after the next wipe and at the next start.
+5. An edit is not a wipe. An earlier version of a text that is not deleted
+   can stay in the database file until the next wipe.
+
 ## Catalog (`app.shkriuss.catalog`)
 
 Catalog stores nothing of its own.
@@ -604,7 +628,10 @@ Android Keystore holds.
   deleted record that is not wiped yet, and makes no backup if it
   cannot, so a backup never holds deleted content.
 - `notes.db` is opened with SQLite's `secure_delete` on, so the bytes a
-  write clears are written over. Android's SQLite keeps the write-ahead
+  write clears are written over. After a wipe, SQLite also
+  [writes the whole file anew](#the-database-file-after-a-wipe), so that
+  no old copy of a cleared row stays in it. Android's SQLite keeps the
+  write-ahead
   files `notes.db-wal` and `notes.db-shm` next to the database. They can
   hold rows, titles, texts and names too, until SQLite writes them into
   `notes.db`. After a wipe, and at every start, Notes moves them into
@@ -830,7 +857,9 @@ Android Keystore holds.
   wipe is mended at the next start. Before a backup, Budget wipes too,
   and makes no backup if it cannot. A restore wipes what it brings.
 - `budget.db` is opened with SQLite's `secure_delete` on, so the bytes
-  a write clears are written over. Android's SQLite keeps the
+  a write clears are written over. After a wipe, SQLite also
+  [writes the whole file anew](#the-database-file-after-a-wipe), so that
+  no old copy of a cleared row stays in it. Android's SQLite keeps the
   write-ahead files `budget.db-wal` and `budget.db-shm` next to the
   database. They can hold rows, amounts, names and notes too, until
   SQLite writes them into `budget.db`. After a wipe, and at every
@@ -984,7 +1013,10 @@ Android Keystore holds.
   deleted record that is not wiped yet, and makes no backup if it
   cannot, so a backup never holds deleted content.
 - `meals.db` is opened with SQLite's `secure_delete` on, so the bytes a
-  write clears are written over. Android's SQLite keeps the write-ahead
+  write clears are written over. After a wipe, SQLite also
+  [writes the whole file anew](#the-database-file-after-a-wipe), so that
+  no old copy of a cleared row stays in it. Android's SQLite keeps the
+  write-ahead
   files `meals.db-wal` and `meals.db-shm` next to the database. They
   can hold rows, names and notes too, until SQLite writes them into
   `meals.db`. After a wipe, and at every start, Meals moves them into
@@ -1165,7 +1197,10 @@ Android Keystore holds.
   open. The random ID of the event and that date stay stored, so that the
   date stays away. A stop before a wipe is mended at the next start.
 - `calendar.db` is opened with SQLite's `secure_delete` on, so the bytes
-  a write clears are written over. Android's SQLite keeps the write-ahead
+  a write clears are written over. After a wipe, SQLite also
+  [writes the whole file anew](#the-database-file-after-a-wipe), so that
+  no old copy of a cleared row stays in it. Android's SQLite keeps the
+  write-ahead
   files `calendar.db-wal` and `calendar.db-shm` next to the database.
   They can hold rows, titles, places and notes too, until SQLite writes
   them into `calendar.db`. After a wipe, and at every start, Calendar
@@ -1253,7 +1288,10 @@ Android Keystore holds.
   ([spec.md](../apps/trades/spec.md#the-wiped-form)). A stop before a wipe
   is mended at the next start.
 - `trades.db` is opened with SQLite's `secure_delete` on, so the bytes a
-  write clears are written over. Android's SQLite keeps the write-ahead
+  write clears are written over. After a wipe, SQLite also
+  [writes the whole file anew](#the-database-file-after-a-wipe), so that
+  no old copy of a cleared row stays in it. Android's SQLite keeps the
+  write-ahead
   files `trades.db-wal` and `trades.db-shm` next to the database. They can
   hold rows and texts too, until SQLite writes them into `trades.db`.
   After a wipe, and at every start, Trades moves them into `trades.db` and

@@ -760,8 +760,8 @@ As in [Budget](../budget/spec.md#deleting-and-the-wipe), and:
    was deleted alone, it deletes and wipes the record that the delete
    made, or writes back what the record held. Until the **Undo** ends,
    Calendar keeps those words in memory only. When it ends, Calendar
-   checkpoints as after a wipe, so that the old words leave the
-   write-ahead file too.
+   checkpoints as after a wipe, so that the old words leave the files of
+   the database too.
 3. When the **Undo** ends, Calendar wipes the records of that action that
    are still deleted. Records that a Save deleted have no **Undo**, and
    are wiped right after it.

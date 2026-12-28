@@ -289,6 +289,11 @@ class RecordWriter<T : Record<T>>(
      * brought back with [restore]: the app wipes only once **Undo** has
      * ended.
      *
+     * The wipe also marks the database file, so that the next [checkpoint]
+     * writes it anew ([oweRewrite]). So does every other write here that
+     * replaces the content of a stored record with that of a deleted one:
+     * [deleteAndWipeAt], [takeFromBackup] and [takeFromSync].
+     *
      * Returns the wiped record, or null if there is no record with [id], it
      * is not deleted, or it is wiped already: [wiped] gave it back as it
      * was, and nothing was written.
@@ -298,6 +303,7 @@ class RecordWriter<T : Record<T>>(
         if (current == null || !current.record.isDeleted) return@withWriteTransaction null
         val changed = wiped(current).withRecord(current.record, current.changeNumber)
         if (changed == current) return@withWriteTransaction null
+        oweRewrite()
         write(changed.withRecord(current.record, nextChangeNumber()))
     }
 
@@ -331,6 +337,7 @@ class RecordWriter<T : Record<T>>(
             val current = dao.find(id)
             if (current == null || current.record.isDeleted || current.record.updatedAt >= at) return@withWriteTransaction null
             val fields = current.record.copy(updatedAt = at, deletedAt = at)
+            oweRewrite()
             write(wiped(current).withRecord(fields, nextChangeNumber()))
         }
     }
@@ -434,6 +441,7 @@ class RecordWriter<T : Record<T>>(
                 BackupTake.TAKEN
             }
             stored.record.updatedAt < record.record.updatedAt -> {
+                if (record.record.isDeleted) oweRewrite()
                 write(record.withRecord(record.record, nextChangeNumber()))
                 BackupTake.TAKEN
             }
@@ -491,7 +499,10 @@ class RecordWriter<T : Record<T>>(
                 dao.rawInsert(written)
                 SyncTaken(SyncTake.TAKEN, written.changeNumber)
             }
-            else -> SyncTaken(SyncTake.TAKEN, write(record.withRecord(record.record, nextChangeNumber())).changeNumber)
+            else -> {
+                if (record.record.isDeleted) oweRewrite()
+                SyncTaken(SyncTake.TAKEN, write(record.withRecord(record.record, nextChangeNumber())).changeNumber)
+            }
         }
     }
 

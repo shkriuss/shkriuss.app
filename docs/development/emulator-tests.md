@@ -4,7 +4,8 @@ Tests that need a real Android run on an emulator in GitHub Actions. They
 are called instrumented tests. Seven modules have them: `core/crypto`,
 for the hardware keys, `core/notify`, for alarms and notifications,
 `core/sync-client`, for the courier interface between two processes,
-`feature/notes`, for Notes at its limits on a real Android heap,
+`feature/notes`, for Notes at its limits on a real Android heap, and
+for the words of a wiped note,
 `feature/meals`, for the stored photo of Meals, and the apps Sync and
 Water, for the courier interface between two apps.
 
@@ -405,6 +406,24 @@ nothing.
 The first two tests write a `NOTE` with the heap and the room of the
 emulator, and one with what they store. The third writes one with the
 heap. Each writes one with the seconds of each step.
+
+## The test of wiped words
+
+`WipedWordsTest` in `feature/notes` checks two things that depend on the
+SQLite of the phone. Each Android version has its own, and the unit tests
+run on Robolectric's.
+
+1. **No word of a wiped note stays in the files of the database**
+   ([ADR 0042](../adr/0042-wiping-the-content-of-deleted-records.md#the-file-is-written-anew)).
+   The test writes, edits and wipes notes in an order that leaves an old
+   copy of a wiped text in the database file. Then Notes' own sweep runs.
+   After it, no file of the database holds the word, and every other note
+   is as it was. The run's output says whether this Android's SQLite left
+   the old copy: if a later one does not, the test still passes.
+2. **SQLite keeps what is temporary in memory** (`TEMP_STORE=3`). So the
+   file that is written anew leaves no words in another file on the way.
+
+It covers every app that wipes, because the code is in `core/data`.
 
 ## The tests of the stored photo of Meals
 

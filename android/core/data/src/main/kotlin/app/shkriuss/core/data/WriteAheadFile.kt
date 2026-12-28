@@ -6,19 +6,31 @@ import androidx.room3.useWriterConnection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
- * Moves every frame of the write-ahead file into the database file and
- * cuts it to zero (ADR 0042, point 6). It waits for open reads as long as
- * SQLite's busy time allows. Returns false if a read stayed open, so the
- * checkpoint could not finish. Cutting the file does not write over its
- * old frames, which stay in the phone's storage under Android's
- * file-based encryption.
+ * Takes what was wiped out of the files of the database (ADR 0042, point
+ * 6). If words were cleared since the last time, SQLite first writes the
+ * database file anew ([rewriteIfOwed]). Then every frame of the
+ * write-ahead file moves into the database file, and that file is cut to
+ * zero.
+ *
+ * It waits for open reads as long as SQLite's busy time allows. Returns
+ * false if a read stayed open, so the checkpoint could not finish. A
+ * database file that could not be written anew does not count here: that
+ * is tried again at the next call, and until then an old copy of what was
+ * wiped can stay in it. Cutting the file does not write over its old
+ * frames, which stay in the phone's storage under Android's file-based
+ * encryption.
  */
-suspend fun RoomDatabase.checkpoint(): Boolean = useWriterConnection { connection ->
-    connection.usePrepared("PRAGMA wal_checkpoint(TRUNCATE)") { statement ->
-        // One row: busy (1 if it could not finish), the frames in the file, the frames moved.
-        !statement.step() || statement.getLong(0) == 0L
+suspend fun RoomDatabase.checkpoint(): Boolean {
+    rewriteIfOwed()
+    return useWriterConnection { connection ->
+        connection.usePrepared("PRAGMA wal_checkpoint(TRUNCATE)") { statement ->
+            // One row: busy (1 if it could not finish), the frames in the file, the frames moved.
+            !statement.step() || statement.getLong(0) == 0L
+        }
     }
 }
 
@@ -42,6 +54,9 @@ class WriteAheadFile(
     private val checkpoint: suspend () -> Boolean,
     private val wait: suspend (millis: Long) -> Unit = { delay(it) },
 ) {
+    /** One checkpoint at a time: of two that write the database file anew, one could take the end of the other for its own. */
+    private val turn = Mutex()
+
     /**
      * Cuts the file. If that cannot finish, because a read stays open past
      * SQLite's busy time, or if the database refuses it, it is tried again
@@ -61,7 +76,7 @@ class WriteAheadFile(
 
     /** Cuts the file, once. False if it could not finish or the database refused it: the next wipe or start tries again. */
     suspend fun tryCheckpoint(): Boolean = try {
-        checkpoint()
+        turn.withLock { checkpoint() }
     } catch (_: SQLException) {
         false
     }

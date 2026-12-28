@@ -55,16 +55,79 @@
    the wipe still holds both.
 6. An app that wipes opens its database with SQLite's `secure_delete` on,
    so the cleared bytes are written over in the database file. After a
-   wipe, and at every start whether or not anything was wiped, it
-   checkpoints the write-ahead file and cuts it to zero, also after a
-   stop between the wipe and the checkpoint. Cutting the write-ahead
-   file does not write over its old frames.
+   wipe, SQLite also writes the database file anew, with `VACUUM`
+   ([The file is written anew](#the-file-is-written-anew)). Then, and at
+   every start whether or not anything was wiped, the app checkpoints the
+   write-ahead file and cuts it to zero, also after a stop between the
+   wipe and the checkpoint. Cutting the write-ahead file does not write
+   over its old frames.
 7. Each app decides whether and when it wipes. Notes is the first: when
    the **Undo** of a delete ends, at every start, before a backup lists
    its records, and after a restore.
 
+### The file is written anew
+
+`secure_delete` alone does not clear every copy. When a row grows, SQLite
+divides its page or moves its rows to another one. An old copy of a row
+can then stay in the unused part of a page, and nothing writes over it
+later: the row is wiped, the write-ahead file is cut, and the words are
+still in the database file. After random edits and wipes this was so in 3
+to 10 of 100 files, depending on the app, on the SQLite of Android 15, 16
+and 17.
+
+1. A write that clears words marks the database file as owed a rewrite, in
+   the same transaction. So the mark is there when the wipe is, also after
+   a stop, and it is not there when the wipe rolled back.
+   - `RecordWriter` does so for a wipe, and when a deletion from a backup
+     or from sync replaces a stored record.
+   - An app that clears words with another write calls `oweRewrite`.
+     Calendar does, when one date of an event is deleted alone.
+2. The mark is SQLite's `application_id`, a number in the first page of
+   the file that SQLite leaves to the app. It needs no table, so no app's
+   schema changes. It goes into no backup and no sync. A file from an
+   older version has the number 0, which means owed: so each app's file
+   is written anew once after the update.
+3. The checkpoint after a wipe, and the one at each start, first look at
+   that mark. Only when it is owed, SQLite runs `VACUUM`: it makes the
+   whole file anew from the rows, in one transaction that goes through
+   the write-ahead file. Then the checkpoint moves the new pages into the
+   database file, cuts it to its new length and cuts the write-ahead
+   file.
+4. No record can be lost by it. Until SQLite commits, the old file is as
+   it was. A stop or a loss of power at any moment leaves the old file or
+   the new one, both with every record. If it fails, as on full storage,
+   the mark stays, and it is tried again after the next wipe or at the
+   next start.
+5. It does not begin, and the mark stays,
+   - on a file larger than 100 MB. Android's SQLite keeps what is
+     temporary in memory, so the words go into no other file. But the new
+     file then takes as much memory as it is large, and the other writes
+     of the app wait for a second or a few;
+   - with less free storage than twice the file;
+   - on a file in which SQLite's own check finds anything wrong. A new
+     file would hold only what SQLite can still reach
+     ([0051](0051-a-damaged-database-is-kept.md));
+   - after three tries in a row that the app did not outlive. The next
+     wipe asks again.
+6. A failed `VACUUM` stops nothing: the checkpoint still runs, and a
+   backup is still made.
+
 ## Options rejected
 
+- **`secure_delete` alone, with a sentence in the docs.** The words of a
+  deleted note would stay on the phone for as long as the app is
+  installed, and nobody could see it.
+- **Writing over the unused parts of the pages ourselves.** A fault in
+  that code would damage the only copy of the records. A second handle on
+  the file also breaks SQLite's locks.
+- **A new file that takes the place of the old one** (`VACUUM INTO`, or a
+  copy). Every connection must be closed first, and a stop between the
+  steps can lose what the write-ahead file still holds.
+- **Copying the rows into new tables.** Our own code would have to make
+  Room's tables and indexes again, in every app, and a fault in it could
+  lose records. SQLite does the same for the whole file by itself.
+- **`VACUUM` at every start.** It writes the whole file for nothing on
+  most days.
 - **Keep the content until a purge**, as Tasks does. The owner rejected
   it for Notes: deleted private text and files would stay on the phone
   and in every later backup.
@@ -87,6 +150,16 @@
   content, and the phone's flash storage may keep old blocks, under
   Android's file-based encryption. The user guide of each app that wipes
   says so.
+- While the database file is not written anew, an old copy of a wiped
+  row can stay in it: in a file larger than 100 MB, on storage without
+  room, and in a damaged file. It is in the app's private storage, under
+  Android's file-based encryption, and goes into no backup and no sync.
+- An edit is not a wipe. An earlier version of a text that is not
+  deleted can stay in the unused part of a page until the next wipe.
+- A wipe writes the whole file twice, first into the write-ahead file,
+  then into the database file. That takes about a tenth of a second for a
+  file of 12 MB, and a second or two for one of 100 MB, on the machine of
+  the build. It runs in the background, and reads go on beside it.
 - The sync design must carry wipes, and end a wiped and an unwiped
   marker with the same `updatedAt` as wiped on every device.
 - Tasks and later apps may use the wipe. Each decides in its own spec.

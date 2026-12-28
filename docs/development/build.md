@@ -364,8 +364,9 @@ second build must write the same mapping file, or the release stops. See
     would not fit, and their text would be squeezed.
 - `core/data` has `RecordWriterTest`, `RecordIdsTest`, `ChangedSinceTest`,
   `ReadFailuresTest`, `ScreenClockTest`, `DatabaseFileTest`,
-  `WriteAheadFileTest`, `SystemSqliteTest`, `UndoSnackbarsTest`,
-  `WipedAfterUndoTest` and `SampleMigrationTest`, and `core/testing` has
+  `WriteAheadFileTest`, `RewriteTest`, `SystemSqliteTest`,
+  `UndoSnackbarsTest`, `WipedAfterUndoTest` and `SampleMigrationTest`,
+  and `core/testing` has
   `RecordConventionsTest`, `TestSourcesTest` and `SchemaHistoryTest`.
   They check how records are written, the form of an ID, the "changed
   since" query, reads that fail and are tried again, the clock of the

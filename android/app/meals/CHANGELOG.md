@@ -16,6 +16,11 @@ Its specification is
 - If the phone cannot open or make a file of the database, for example
   because it is full, Meals now says that it could not open your meals.
   Before, Meals could close without a message.
+- The name and the note of a deleted meal now leave the database file for
+  good once the **Undo** has ended. Before, an old copy of a few of them
+  could stay in a part of the file that Meals no longer uses. Nobody could
+  see it in Meals, and it was in no backup and never synced. The first
+  start after the update clears what older versions left.
 
 ## 1.0.0 (2026-12-28)
 
