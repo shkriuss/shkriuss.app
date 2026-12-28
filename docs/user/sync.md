@@ -154,6 +154,7 @@ tablet, or a phone on its side, the bar is a rail along the side.
   | "Update Water." | Another phone sent data of a newer Water. |
   | "Enter the new recovery key in Water.", "Water waits for the server to take its new recovery key." or "The server names an older recovery key than Water's." | The recovery key changed ([Known problems](#known-problems)), or Water has other words than your server ([Water](water.md#sync)). |
   | "Fetching changes", "Sending changes", "Comparing everything", "Sending files: 120 MB of 1.2 GB" or "Fetching files: 20 MB of 75 MB" | Sync is serving Water now. |
+  | "The server could not handle one item of Water. Sync tries again later." | One item or file of Water was too much work for the server. Your other apps sync all the same, and nothing is lost. Sync tries again at the next runs, and after three times every 4 hours. **Sync now** tries at once. If the line stays, look at the [known limits of the server](../self-hosting/guide.md#known-limits). |
   | "Files wait for Wi-Fi." | Turn on **Files on mobile data** to move them now ([Settings](#settings)). It also shows when only deleted files wait to be taken off the server, which happens on any network ([Known problems](#known-problems)). |
   | "Comparing everything. It goes on at 04:00." | The server's share of the day for comparing is used. |
   | "Comparing everything." | Water checks each of its items against the server. |
@@ -231,8 +232,12 @@ Server:
   delete the Worker, its database and its bucket in the Cloudflare
   dashboard. That removes your data from the server."
   ([Delete everything](../self-hosting/guide.md#delete-everything)).
-  If the server did not answer, Sync sends the close again each time it
-  starts, until the server answers. Until then, sync goes on.
+  If the server did not answer, Settings says "Waits for the server."
+  under **Close the server**. Sync then sends the close again each time
+  it starts, until the server answers. Until then, sync goes on. If you
+  want to keep the server, tap **Cancel** there. That cannot help if the
+  first request did arrive: the server is closed then, and Apps says so
+  at the next run.
 
 About:
 
@@ -302,6 +307,7 @@ Nothing is lost while sync stops. The changes wait in your apps.
   your recovery key", is read when it shows.
 - Each **Done** beside a setup code line says its address, such as
   "Done for sync.example.workers.dev".
+- **Cancel** beside a close that waits says "Cancel closing the server".
 
 ## Permissions
 

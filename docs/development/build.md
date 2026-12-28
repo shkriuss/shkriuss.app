@@ -533,7 +533,7 @@ second build must write the same mapping file, or the release stops. See
   - `RoundTripTest` also checks the counts of records that are not
     deleted, per type name: the same when a backup is written and when
     it is checked.
-- `core/sync-client` has 19 test classes with 183 tests. They are the
+- `core/sync-client` has 19 test classes with 187 tests. They are the
   items for `core/sync-client` of "What the tests must cover" in
   [sync-protocol.md](../architecture/sync-protocol.md#what-the-tests-must-cover),
   the layouts that the Sync app reads from a data app and a data app
@@ -562,7 +562,9 @@ second build must write the same mapping file, or the release stops. See
     answers that break them.
   - `SendRulesTest`, `ComparisonTest`, `SkipsTest`, `StreamsTest` and
     `NewRecoveryKeyTest` take the rules one by one, also a whole stream
-    that a restore put in the place of a damaged one. One case of
+    that a restore put in the place of a damaged one, and a stream that
+    cannot be opened or read now, which holds up nothing else of the app.
+    One case of
     `NewRecoveryKeyTest` syncs through the app's own `record` keyset
     with both recovery keys in it, and `SyncKeys.ofSealer`, as the apps
     do. The others hold the keys of each recovery key apart. `CallsTest` checks
@@ -1252,7 +1254,7 @@ second build must write the same mapping file, or the release stops. See
     services of the test's app do their work in `HoldableWork`, which a
     test can hold: so the image view is captured while its image is
     still decoded.
-- `feature/sync` has 16 test classes with 419 tests. They use real keys
+- `feature/sync` has 16 test classes with 446 tests. They use real keys
   from `SoftwareKeysApp`, also for a data app that signs a join with its
   own words, a server in memory behind Sync's `Transport`
   (`FakeServer`), and data apps in memory behind `Couriers`
@@ -1306,8 +1308,12 @@ second build must write the same mapping file, or the release stops. See
     nothing, as one that cannot sync does, an app whose transfer failed
     and is served at the next run, an app whose courier call fails,
     which is left and not recorded as served, and gets no more chunks
-    sent, a stream that could not be read, or ended early, also on its second read, which is not called
-    damaged, a stream longer than listed, whose check reads one byte
+    sent, a stream that ended early, also on its second read, which is not
+    called damaged and holds up no other file, one that got no answer or
+    whose pipe was closed, which leaves its app, one item that the server
+    cannot do, as a record, a page or a file, which leaves only its app
+    for the run, also when it poked, that app's own 4-hour wait and what
+    ends it, a stream longer than listed, whose check reads one byte
     past its length, or longer than its chunks can be numbered, a stream
     that changed after its check, also in a chunk the server has, or
     grew, which sends no chunk and does not fit, a pipe that fails while
@@ -1365,7 +1371,8 @@ second build must write the same mapping file, or the release stops. See
     cancel of the jobs of a phone that is not joined, a
     close that got no answer, which goes again until the server answers,
     and goes with its server at a Leave or a new address, a Leave while a
-    close is on its way, which waits for it, a cancel of the join, which
+    close is on its way, which waits for it, as a Cancel of the close
+    does, which is only for the join whose close showed, a cancel of the join, which
     goes once and is forgotten before its answer comes, the periodic
     work, asked for only while the phone is still joined as the start
     read it,
@@ -1385,11 +1392,13 @@ second build must write the same mapping file, or the release stops. See
     of a second Leave, which write nothing. Also a keeper's answer older
     than 10 minutes, which is not sent, `info` again for step 3, which
     writes nothing, a poke at the moment of a stop, whose job the stop
-    cancels, and a close that a version stop cut, which goes again when
-    the stop ends.
+    cancels, a close that a version stop cut, which goes again when
+    the stop ends, and a start that cannot read the state file, which
+    deletes no key and cancels no job.
   - `SyncStateStoreTest` and `ServerAddressTest`: every stored value and
     its limits, one write for one step, a write that fails after Android
-    took it into its map, and the address rules.
+    took it into its map, a file that is there and gives no value, and
+    the address rules.
   - `SyncAndroidPartsTest`, under Robolectric: the courier provider's
     check of its caller, JobScheduler's two jobs, courier calls as
     bundles and pipes, a stop of the job between two reads of a pipe,
@@ -1398,8 +1407,10 @@ second build must write the same mapping file, or the release stops. See
     closed, no second call to an app while one still hangs, a stop of
     the job while a call hangs, the watch that closes a pipe whose read
     blocks, after its limit or at a stop of the job, a courier
-    authority that another app holds, and **Open Water** for another app
-    under Water's name, which is not opened.
+    authority that another app holds, **Open Water** for another app
+    under Water's name, which is not opened, and Android's own
+    preferences file: missing, damaged, unreadable, or only under the
+    name Android keeps while it writes.
   - `JoinViewModelTest`, under Robolectric, on the same server and data
     apps in memory: the join steps.
     - Each step and its lines, and **Try again** at steps 3, 5, 6 and 7.
@@ -1478,7 +1489,10 @@ second build must write the same mapping file, or the release stops. See
       the first write ends.
     - **Close the server**. A stopped phone does not send it. It goes
       only in the join it was confirmed in, also when the screen is left
-      at once.
+      at once. One that got no answer shows that it waits, also while a
+      version stop holds, but not while its request goes. **Cancel** ends
+      the wait, or says that it could not be stored, and cannot
+      undo a close that arrived.
   - `SyncFormatTest`: times in the phone's zone, today, yesterday or the
     day, dates of devices, also the day last seen in words, a clock that
     is off, also by what rounds up to 2 hours, sizes in steps of 1,000
@@ -1535,6 +1549,8 @@ second build must write the same mapping file, or the release stops. See
       the check of its certificate, which offers no **Open**.
     - The snackbars of Apps, Devices and Settings, which stay until they
       go by themselves.
+    - The line of a close that waits, read politely, and its **Cancel**,
+      which TalkBack names in full.
     - Shown times, which move with a new time zone and at midnight while
       Apps shows.
   - `SyncScreenshotTest`: the screens in the four standard
@@ -1544,8 +1560,8 @@ second build must write the same mapping file, or the release stops. See
       after a wrong setup code and with eight codes waiting, step 6 with
       no app that has keys, and step 7 while it joins, after the server
       refused twice and after a certificate refused for its dates.
-    - Apps with its rows and with three problems, the day's limit, a
-      put-back server and a certificate refused for its dates, a run
+    - Apps with its rows, with an app that one item left out, and with
+      three problems, the day's limit, a put-back server and a certificate refused for its dates, a run
       that fetches files, held at its request, the dialog of an app, and
       the question before **Compare everything**.
     - Devices, also while its list is read, after a read that failed and
@@ -1555,7 +1571,8 @@ second build must write the same mapping file, or the release stops. See
       before a code, Remove and Leave, **Leave anyway**, also with a
       removal that waits, and the code while it is asked for, shown,
       ended and not got.
-    - Settings, the question and the dialog of a close, and Licences with
+    - Settings, also while a close waits, the question and the dialog of
+      a close, and Licences with
       the notice of a part. On a tablet, each pane is captured to its end.
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it

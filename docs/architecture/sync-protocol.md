@@ -670,7 +670,7 @@ The calls of a data app:
 | `exported` | `TOKEN` (Long, the batch's bytes 9 to 16), `ANSWER` (bytes, the server's whole answer to the batch) | `RESULT`: `TAKEN` or `IGNORED` |
 | `import` | `PAGE`: the read end of a pipe that gives the [page](#a-page) as the server answered it | `RESULT` `TAKEN`, with `RECORDS` (Int, how many it took) and `CURSOR` (Long, its cursor now); or `RESULT` `DROPPED` |
 | `streams` | None | `DESCRIPTOR`: the read end of a pipe that gives the [list](#what-streams-gives) |
-| `readStream` | `FILE_ID` (16 bytes) | `DESCRIPTOR`: the read end that gives the stored stream; none when the app has no stream for it |
+| `readStream` | `FILE_ID` (16 bytes) | `DESCRIPTOR`: the read end that gives the stored stream; none when the app has no stream for it, or cannot open it now |
 | `streamSent` | `FILE_ID`, `HASH` (32 bytes, as `streams` named it), `FITS` (Boolean: true when every chunk is on the server, false when the stream did not fit its hash) | Empty |
 | `writeStream` | `FILE_ID`, `BYTES_HERE` (Long, as `streams` listed it) | `DESCRIPTOR`: the write end that takes the rest of the stream; none when the app does not want it |
 | `finishStream` | `FILE_ID` | `RESULT`: `STORED`, `WRONG` or `NOT_WANTED` |
@@ -897,7 +897,10 @@ something is down.
 1. The day's requests are used: the Sync app waits until 00:00 UTC.
 2. Out of CPU time: the Sync app halves what it puts into one request
    or asks for in one page, down to one record, and tries again. It
-   grows again after a day.
+   grows again after a day. A request for one app that cannot get
+   smaller and still fails, also after a `0C`, holds one item. The Sync
+   app then leaves out only that app for this run, says so at the app,
+   and goes on with the others.
 3. Anything else: the next periodic run tries again. After three
    failed runs in a row, the Sync app tries only every 4 hours, until
    any request to the server passes, also one outside a run, such as a
@@ -1406,7 +1409,8 @@ the records it stands for can never be apart
    record is taken out of **To send**. A version of it that comes
    names the hash. If the stored deletion wins against it, the
    deletion goes into **To send** again
-   ([Conflict rules](#conflict-rules)).
+   ([Conflict rules](#conflict-rules)). While its stream may be on this
+   phone, and only cannot be read now, the record is held back instead.
 5. A record whose blob would be over the 524,288 bytes of the format
    is taken out of **To send**, and counted.
 6. While the app has stopped sending, `export` gives nothing.
@@ -1549,7 +1553,9 @@ Which record wins, but for point 14:
       [The sealed record](#the-sealed-record), as this app writes
       them in its own data version, compared byte by byte as unsigned
       numbers. If one is the start of the other, the longer one is
-      larger.
+      larger. A stored stream whose hash this phone does not know, as it
+      was never hashed and is not here or cannot be read now, counts as
+      one with a hash of 32 zero bytes.
 3. This order belongs to version `01` of the plaintext. A change to
    it is a format change.
 
@@ -1733,7 +1739,10 @@ cursor still moves past it.
    the server under the name of the good stream. If that hash fits, or
    if the file is deleted or cannot be read now, nothing changes: the
    Sync app gets no bytes of a file that the user removes meanwhile, and
-   **Undo** can bring that file back.
+   **Undo** can bring that file back. Bytes that end before the length
+   that `streams` named prove nothing, as when the phone's storage cannot
+   read the file: the Sync app sends nothing more of that stream and says
+   nothing about it. In each of these cases the app's other files go on.
    A restore can put a whole stream in the place of a damaged one
    ([backup-format.md](backup-format.md#the-restore-rule), point 5). So
    after a restore, an app that does this hashes again each stream that
@@ -1982,7 +1991,10 @@ What that means:
    It asks every data app for its `status` at least once a day. So a
    poke that was lost, or work that a full day stopped, is found
    again. A data app that gives no answer is left for this run
-   ([What a data app answers](#what-a-data-app-answers), point 5).
+   ([What a data app answers](#what-a-data-app-answers), point 5). So is
+   one with an item that the server cannot handle ([Answers](#answers)).
+   After three such runs in a row, the app is served once every 4
+   hours, and whenever the user asks for a run.
    Once a day it also reads the list of devices
    ([`heads`](#heads), point 5).
 3. In a run, for every app in turn: the fetch and the ordinary
