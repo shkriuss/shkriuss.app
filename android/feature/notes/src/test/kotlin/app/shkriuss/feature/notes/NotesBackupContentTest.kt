@@ -337,7 +337,7 @@ class NotesBackupContentTest {
         val phone = phone().also { it.giveKeys() }
         val trip = phone.note("Trip", "Passport")
         runBlocking { phone.repository.deleteNote(trip) }
-        val content = NotesBackupContent(phone.database, phone.repository, clock, app.shkriuss.core.data.IdSource.RandomUuid)
+        val content = NotesBackupContent(phone.database, phone.repository, clock, IdSource.RandomUuid, phone.services.filesLook)
 
         val listed = runCatching { runBlocking { content.list(NoSink) } }
 
@@ -662,13 +662,7 @@ class NotesBackupContentTest {
 
             override suspend fun forEachFile(action: suspend (CheckedFile) -> Unit) = action(file)
         }
-        val content = NotesBackupContent(
-            phone.database,
-            phone.repository,
-            phone.clock,
-            IdSource.RandomUuid,
-            streamMovedIn = phone.services.reader::streamMovedIn,
-        )
+        val content = NotesBackupContent(phone.database, phone.repository, phone.clock, IdSource.RandomUuid, phone.services.filesLook)
 
         runBlocking { content.restore(backup) }
 
@@ -766,9 +760,9 @@ class NotesBackupContentTest {
         assertEquals(BackupStep.Written(notes = 1, files = 2, leftOut = 0), written)
         assertEquals(BackupStep.Restored, restored)
         val percents = writing.filterIsInstance<BackupStep.Writing>().map { it.percent }
-        assertEquals("writing starts at 0 once the files are counted", 0, percents.first())
+        assertEquals("writing starts at 0 once the files are counted", listOf(null, 0), percents.take(2))
         assertEquals(100, percents.last())
-        assertTrue("it only goes up", percents.zipWithNext().all { (before, after) -> after!! >= before!! })
+        assertTrue("it only goes up", percents.filterNotNull().zipWithNext().all { (before, after) -> after >= before })
         assertEquals("then the check, up to 100", 100, writing.filterIsInstance<BackupStep.Checking>().last().percent)
         assertEquals(100, restoring.filterIsInstance<BackupStep.Checking>().last().percent)
         assertEquals(100, restoring.filterIsInstance<BackupStep.Restoring>().last().percent)

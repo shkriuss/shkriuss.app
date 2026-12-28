@@ -6,6 +6,7 @@ import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.WriteAheadFile
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.photos.files.FileRecords
+import app.shkriuss.core.photos.files.FileSize
 import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.photos.files.StoredFileKey
 import app.shkriuss.core.photos.files.StreamStore
@@ -47,6 +48,9 @@ class PhotoFiles internal constructor(
 
     override suspend fun wrappedKeyOf(id: String): ByteArray? =
         photos.find(id)?.takeUnless { it.record.isDeleted }?.wrappedKey ?: held.value[id]?.wrappedKey
+
+    /** Every photo that is not deleted and whose item is stored. */
+    override suspend fun filesOfABackup(): List<FileSize> = photos.sizesOfStoredItems().map { FileSize(it.id, it.size) }
 
     override fun reserveFileId(): String = writer.reserveId()
 

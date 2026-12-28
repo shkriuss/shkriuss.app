@@ -79,6 +79,14 @@ data class PhotoOfWipedItem(
     val itemUpdatedAt: Long,
 )
 
+/** The size of one photo. */
+data class PhotoSize(
+    /** The record's `id`, which names its stream. */
+    val id: String,
+    /** The JPEG's length in bytes, before encryption. */
+    val size: Long,
+)
+
 /** The wrapped key of one photo. */
 class PhotoKey(
     /** The record's `id`. */
@@ -130,6 +138,14 @@ interface PhotoDao : RecordDao<PhotoEntity> {
             "WHERE photo.deletedAt IS NULL AND item.deletedAt IS NULL",
     )
     suspend fun shownTotals(): PhotoTotals
+
+    /**
+     * The `id` and the size of every photo that is not deleted and whose
+     * item is stored, in the order of the change numbers: a backup holds
+     * the streams of these (docs/apps/shelf/spec.md, "Backup contents").
+     */
+    @Query("SELECT id, size FROM photo WHERE deletedAt IS NULL AND itemId IN (SELECT id FROM item) ORDER BY changeNumber")
+    suspend fun sizesOfStoredItems(): List<PhotoSize>
 
     /** The `id`s of the deleted photos that are not in the wiped form yet. */
     @Query("SELECT id FROM photo WHERE deletedAt IS NOT NULL AND $HAS_CONTENT")

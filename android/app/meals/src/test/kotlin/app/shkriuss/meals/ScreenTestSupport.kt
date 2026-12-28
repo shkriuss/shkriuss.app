@@ -266,10 +266,20 @@ fun ComposeTestRule.waitForSettings() {
 /** The backup file of the tests, as Meals suggests its name on the day of [THE_TIME]. */
 const val BACKUP_NAME = "meals-2026-12-16.shkbackup"
 
-/** Writes a backup of what the test's app holds now into the document [name], past the screens, and checks it. */
+/**
+ * Writes a backup of what the test's app holds now into the document
+ * [name], past the screens, and checks it. The photos are read only while
+ * Meals is on the screen, so for that time it counts as shown.
+ */
 fun writeABackup(name: String = BACKUP_NAME): Uri {
     val document = TestDocuments.uri(name)
-    val ended = runBlocking { testApp.test.services.backups.write(document) {} }
+    val services = testApp.test.services
+    services.onScreen(true)
+    val ended = try {
+        runBlocking { services.backups.write(document) {} }
+    } finally {
+        services.onScreen(false)
+    }
     check(ended is BackupStep.Written) { "The backup of the test was not written: $ended" }
     return document
 }

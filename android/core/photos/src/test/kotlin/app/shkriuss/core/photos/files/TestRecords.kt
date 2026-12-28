@@ -22,6 +22,9 @@ internal class TestRecords(override val store: StreamStore = StreamStore(testDat
     /** The records: each file with its wrapped key. */
     val saved = ConcurrentHashMap<String, ByteArray>()
 
+    /** The size of each file that has a record. */
+    val sizes = ConcurrentHashMap<String, Long>()
+
     /** The new files that no record holds yet. */
     val held = ConcurrentHashMap<String, NewFile>()
 
@@ -46,9 +49,12 @@ internal class TestRecords(override val store: StreamStore = StreamStore(testDat
     /** Writes the record of [file], as an app's Save does. */
     fun save(file: NewFile) {
         saved[file.id] = file.wrappedKey
+        sizes[file.id] = file.size
         held -= file.id
         reserved -= file.id
     }
+
+    override suspend fun filesOfABackup(): List<FileSize> = sizes.toSortedMap().map { (id, size) -> FileSize(id, size) }
 
     override suspend fun wrappedKeyOf(id: String): ByteArray? = saved[id] ?: held[id]?.wrappedKey
 

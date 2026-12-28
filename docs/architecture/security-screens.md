@@ -740,8 +740,9 @@ guide says so.
    result launchers, so a result that arrives while the screen is not
    composed waits in Android's registry and arrives after the prompt
    (`AppLockGateTest`).
-4. Work that needs a file key, such as adding the picked file, finds the
-   file keys locked: `FileCrypto` refuses. The rule for apps: keep the
+4. Work that needs a file key, such as adding the picked file or checking
+   the files before a backup, finds the file keys locked: `FileCrypto`
+   refuses. The rule for apps: keep the
    picked item in the ViewModel, and go on when `AppLockWatcher.gate` is
    `OPEN` again.
 5. Work that needs no file key and that the user started before leaving,

@@ -131,6 +131,19 @@ class PhotoFilesTest {
         assertEquals(FileState.READY, stateOf(photo))
     }
 
+    /** Of these, a backup reads and holds the streams. */
+    @Test
+    fun aBackupHasThePhotosOfStoredItemsThatAreNotDeleted() = runBlocking {
+        val photos = List(2) { shelf.newPhoto(size = 3_000L + it) }
+        shelf.add(photos = photos)
+        val deleted = shelf.add(photos = listOf(shelf.newPhoto()))
+        repository.deleteItem(deleted)
+        shelf.newPhoto()
+        val row = database.photo(photos[0].id)
+        database.take(row.copy(record = row.record.copy(id = idNumber(500)), itemId = idNumber(501)))
+        assertEquals(photos.map { it.id to it.size }, files.filesOfABackup().map { it.id to it.size })
+    }
+
     @Test
     fun theMoveSealsEveryPhotoAgainAndChangesNoTime() {
         val (_, shown) = saved()

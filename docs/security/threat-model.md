@@ -2039,7 +2039,7 @@ The first app that stores files, Notes:
    ([Notes' spec](../apps/notes/spec.md#files-that-cannot-be-opened);
    [crypto-design.md](crypto-design.md#open-questions), question 13).
 8. Done: one snapshot of records and files in a backup
-   ([Notes' spec](../apps/notes/spec.md#writing), point 2;
+   ([Notes' spec](../apps/notes/spec.md#writing), point 3;
    [backup-format.md](../architecture/backup-format.md#open-questions),
    question 4).
 

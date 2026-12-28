@@ -159,6 +159,8 @@ class MealsSyncContent(
     override fun mayHaveStream(fileId: String, length: Long): Boolean =
         RecordIds.allows(fileId) && (fileId in store.movingIn || mayBeStored(store.stream(fileId), length))
 
+    override fun isMovingIn(fileId: String): Boolean = fileId in store.movingIn
+
     override fun openStream(fileId: String): InputStream = FileInputStream(store.stream(fileId))
 
     override suspend fun moveStreamIn(fileId: String, fetched: File): Boolean = repository.moveFetchedStreamIn(fileId, fetched)

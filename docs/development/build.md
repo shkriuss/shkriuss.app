@@ -538,7 +538,7 @@ second build must write the same mapping file, or the release stops. See
   - `RoundTripTest` also checks the counts of records that are not
     deleted, per type name: the same when a backup is written and when
     it is checked.
-- `core/sync-client` has 19 test classes with 179 tests. They are the
+- `core/sync-client` has 19 test classes with 183 tests. They are the
   items for `core/sync-client` of "What the tests must cover" in
   [sync-protocol.md](../architecture/sync-protocol.md#what-the-tests-must-cover),
   the layouts that the Sync app reads from a data app and a data app
@@ -566,7 +566,8 @@ second build must write the same mapping file, or the release stops. See
     other. `LayoutsTest` checks the byte layouts, and refuses pages and
     answers that break them.
   - `SendRulesTest`, `ComparisonTest`, `SkipsTest`, `StreamsTest` and
-    `NewRecoveryKeyTest` take the rules one by one. One case of
+    `NewRecoveryKeyTest` take the rules one by one, also a whole stream
+    that a restore put in the place of a damaged one. One case of
     `NewRecoveryKeyTest` syncs through the app's own `record` keyset
     with both recovery keys in it, and `SyncKeys.ofSealer`, as the apps
     do. The others hold the keys of each recovery key apart. `CallsTest` checks
@@ -730,7 +731,7 @@ second build must write the same mapping file, or the release stops. See
   phone's language changed (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
-- `core/photos` has 15 test classes with 102 tests. The file part: the
+- `core/photos` has 16 test classes with 111 tests. The file part: the
   folder of streams, which comes only from the app's database file and
   goes aside with it, its parts, what a sweep takes and what it could not
   remove, a stream that moves in, and a folder that cannot be read
@@ -739,7 +740,12 @@ second build must write the same mapping file, or the release stops. See
   nothing stays, and one whose caller goes, which is finished
   (`NewFileWriterTest`); the states of a file, also while a keyset file
   is damaged, and a copy that is saved, that damage stops, or that fails
-  (`StreamReaderTest`); the document of a copy, with a storage app that
+  (`StreamReaderTest`); the look through every file before a backup,
+  with a file that fails once or twice, one that gets a new stream
+  meanwhile, one that cannot be looked at afterwards, a key that does not
+  open, nothing kept open while the keys may not be used, a lock and an
+  unlock that the look is not told of, and whether a copy in a backup is
+  whole (`FilesLookTest`); the document of a copy, with a storage app that
   answers in its own way (`ChosenDocumentTest`); the move of the file
   keys, with an app that locks at each step, a locked phone, an open
   Undo, a file being made, a new file with no record, a damaged key, a
@@ -1073,7 +1079,7 @@ second build must write the same mapping file, or the release stops. See
   - `TasksScreenshotTest`: the screenshots of every screen, sheet,
     dialog and menu. The date picker shows June 2100, because
     Material's picker marks the real today in the month it shows.
-- `feature/notes` has 18 test classes with 375 tests: the limits of every
+- `feature/notes` has 19 test classes with 412 tests: the limits of every
   column, the wiped form, and how a title, a text, a file name and a
   type are kept (`NoteLimitsTest`), the marks of the text, the
   formatting bar, Enter and a tap on a box (`NoteFormattingTest`),
@@ -1092,7 +1098,10 @@ second build must write the same mapping file, or the release stops. See
   (`NotesRepositoryTest`); the adds of files, reading them back, the
   state of each row, **Save a copy**, which never deletes its document,
   so that nothing logs its name, the type of a picked file read without
-  `getType`, when the file keys may be used, also with a second screen
+  `getType`, a file that came incomplete, the added files flushed to
+  storage before their last row goes, a look at the storage that failed
+  once and calls no file missing, the folder of the streams, when the
+  file keys may be used, also with a second screen
   of Notes over the first, the limit of 1 GB, the first file on a full
   phone and the move of the file keys to the recovery key, with software
   keys on the real code of `core/crypto` (`NoteFilesTest`); the images decoded from their
@@ -1121,7 +1130,8 @@ second build must write the same mapping file, or the release stops. See
   lets an image be dragged (`PanLimitsTest`); how the screens write
   times, dates, sizes and percents, and what TalkBack reads for them
   (`NotesFormatTest`); backup and restore and the licences
-  (`NotesBackupContentTest`, `BackupViewModelTest`, `LicencesTest`);
+  (`NotesBackupContentTest`, `FilesLookTest`, `BackupViewModelTest`,
+  `LicencesTest`);
   and sync (`NotesSyncContentTest`).
   The work runs off the test's thread, and
   each test waits for the state it expects. The pauses before a search
@@ -1164,6 +1174,16 @@ second build must write the same mapping file, or the release stops. See
     left is deleted off the thread that starts Notes, and what every
     start does: the wipe of what a stop left, the streams and parts no
     record needs, and the move of the file keys.
+  - `FilesLookTest`: the look through every file before a backup, and
+    what a restore replaces, with streams whose storage the test lets
+    fail (`FaultyStorage`): files that cannot be read or are damaged,
+    which are left out and named, an older backup in the document, whole
+    until every file was read, a fault that passes, which leaves no file
+    out and marks none, a file whose key cannot be used, which is not
+    judged, a cut file that cannot be looked at while the backup is
+    written, a lock and a leave during the look, with nothing read or
+    kept open until the user is back, a damaged file, which only a whole
+    copy replaces, and a database that cannot be read during that.
   - `BackupViewModelTest`: the rows of Settings, going on after the
     recovery key with the move of the file keys done first, a backup and
     what stops one before it is written, a backup that holds something
@@ -1184,7 +1204,9 @@ second build must write the same mapping file, or the release stops. See
     empty note, whose deletion waits for the end of its Undo, that a file
     that is not on the phone and that Undo brought back gives way to its
     deletion from another phone, and goes to the other phones once a
-    restore brings its stream, that a file
+    restore brings its stream, that a damaged file that a restore
+    replaces goes to the other phones too, that a stream fetched again
+    counts once in the 1 GB, that a file
     whose note has not come is left out of a backup, where a fetched
     stream may move in, and what a restore would refuse.
 - `app/notes` has six test classes:
@@ -1201,7 +1223,8 @@ second build must write the same mapping file, or the release stops. See
     the rows of Backup and Security and what each opens, the first-need
     dialog, a backup and a restore on the screen, with sync on the
     restore's poke, the files a backup
-    left out, the progress bar of a restore and the screen kept on,
+    left out, the check of the files before anything is written, the
+    progress bar of a restore and the screen kept on,
     and the Licences screen, where a notice beside the list opens at its
     top. A restore is held at its end by holding the lock of the
     streams.
@@ -1687,7 +1710,7 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 14 test classes with 311 tests: the schema,
+- `feature/meals` has 15 test classes with 342 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
@@ -1701,8 +1724,8 @@ second build must write the same mapping file, or the release stops. See
   a read that opens no key while Meals is away, and the move of the file
   keys to the recovery key
   (`PhotoFilesTest`); the repository, with Undo, the wipe, the sweep,
-  the checkpoint after a wipe also when the read before it fails, the
-  photos of a deleted meal with its time, the pokes and the keys to
+  the checkpoint after a wipe also when the read before it fails, and
+  after a Save with new photos, the photos of a deleted meal with its time, the pokes and the keys to
   seal again (`MealsRepositoryTest`); the one snackbar, the end of its
   Undo, a pressed Undo that takes its snackbar at once, and the messages
   about photos (`MealsSnackbarsTest`); the capture file and the sweep
@@ -1728,7 +1751,7 @@ second build must write the same mapping file, or the release stops. See
   what TalkBack reads of a row (`MealsFormatTest`); the words of each
   snackbar and of a photo that cannot be opened (`MealsMessagesTest`);
   backup and restore and the licences (`MealsBackupContentTest`,
-  `BackupViewModelTest`, `LicencesTest`); and sync
+  `PhotosLookTest`, `BackupViewModelTest`, `LicencesTest`); and sync
   (`MealsSyncContentTest`). The tests of the repository, the snackbar,
   the sweep and the ViewModels use a database in memory. Each test waits
   for the state it expects. A trigger that aborts every write to a table
@@ -1752,6 +1775,7 @@ second build must write the same mapping file, or the release stops. See
     after the rename fails, the sweep after a restore, the progress, and
     the keys of photos made before the recovery key, which a backup moves
     first so that another phone opens them.
+  - `PhotosLookTest`, a copy of Notes' `FilesLookTest` for photos.
   - `BackupViewModelTest`: the rows of Settings, going on after the
     recovery key with the move of the file keys done first, a backup
     and what stops one before it is written, also a wipe that the
@@ -1773,7 +1797,8 @@ second build must write the same mapping file, or the release stops. See
     is not fetched. The older photos of a meal deleted elsewhere go
     with the meal's time, and a later photo brings the meal back. A
     fetched stream moves in only for a photo that is not deleted, and
-    makes a photo that a read found damaged ready again. Streams are
+    makes a photo that a read found damaged ready again. A damaged photo
+    that a restore replaces goes to the other phones. Streams are
     fetched only within the 2 GB, counted with the fetches that
     stopped and the new photos of an open form, and checked again
     before each fetch's first byte, so that a list of many cannot pass
@@ -1794,7 +1819,8 @@ second build must write the same mapping file, or the release stops. See
   - `MealsBackupScreensTest`, a copy of Budget's
     `BudgetBackupScreensTest`: the rows of Backup and Security and what
     each opens, the order of the sections, the first-need dialog, a
-    backup with a photo left out and a restore on the screen, which
+    backup with a photo left out, the check of the photos before
+    anything is written, and a restore on the screen, which
     pokes the Sync app while sync is on, a wipe that the database
     refuses, and the Licences screen, where a notice beside the list
     opens at its top.
@@ -2090,7 +2116,8 @@ another phone, another app, other recovery words or a newer version
 would. `TestPhotos.kt` makes images, and a photo as the camera or the
 picker gives it, also one that cannot be read. `TestTarget` is a place
 for a copy, also one that is full. Both are for `core/photos` and the
-apps with photos.
+apps with photos. `FaultyStorage` reads the streams of files for an app,
+fails or damages the reads that a test names, and counts what is open.
 
 `FailedReads.kt` makes a database that cannot be read for a moment, for
 the `FailedReadsTest` of an app. `rename` gives a table or a column

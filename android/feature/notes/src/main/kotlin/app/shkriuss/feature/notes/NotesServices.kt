@@ -19,6 +19,8 @@ import app.shkriuss.core.sync.SyncClient
 import app.shkriuss.core.sync.SyncKeys
 import app.shkriuss.feature.notes.data.NotesDatabase
 import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
 import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
@@ -47,7 +49,8 @@ import kotlinx.coroutines.sync.Mutex
  * the app lock is open; with [onScreen] it makes [fileKeysUsable].
  * [work] runs the reads and writes and the calls of the Sync app off the
  * main thread, and [zone] is the phone's time zone for the screens.
- * [syncApp] is the Sync app on this phone. Tests pass their own.
+ * [syncApp] is the Sync app on this phone. Tests pass their own, and an
+ * `openStream` whose reads fail.
  */
 class NotesServices(
     context: Context,
@@ -63,6 +66,8 @@ class NotesServices(
     work: CoroutineContext = Dispatchers.IO,
     zone: () -> ZoneId = ZoneId::systemDefault,
     syncApp: SyncApp = AndroidSyncApp(context),
+    /** Opens the stream of a file for reading. */
+    openStream: (File) -> InputStream = ::FileInputStream,
 ) {
     /**
      * The scope of the work that outlives a screen, such as the save when
@@ -105,7 +110,7 @@ class NotesServices(
         database,
         clock,
         ids,
-        NoteFileStore(File(context.noBackupFilesDir, ATTACHMENTS_FOLDER)),
+        NoteFileStore(File(context.noBackupFilesDir, ATTACHMENTS_FOLDER), openStream = openStream),
         background = scope,
         changed = { sync.poke() },
         streamMovedIn = { reader.streamMovedIn(it) },
@@ -148,6 +153,9 @@ class NotesServices(
     /** The state of each file, the images and **Save a copy**. */
     val reader: FileReader = FileReader(repository, crypto.files, ::aKeysetIsDamaged, work)
 
+    /** The look through every file before a backup, and what was found of each stream. */
+    internal val filesLook: FilesLook = FilesLook(repository, reader, fileKeysUsable, work)
+
     /** The images of files, decoded in memory for the screens. */
     val images: NoteImages = NoteImages(reader, work)
 
@@ -168,8 +176,8 @@ class NotesServices(
                 repository,
                 clock,
                 ids,
+                filesLook,
                 afterRestore = ::afterRestore,
-                streamMovedIn = { reader.streamMovedIn(it) },
             ),
             // In the no-backup files folder, next to the keys and the streams, and not in the cache folder, which
             // Android may empty at any time. On the same file system as the streams, so a stream moves in by a rename
@@ -182,6 +190,7 @@ class NotesServices(
         repository,
         snackbars,
         keyMove,
+        filesLook,
         clock,
         zone,
         work,
@@ -244,9 +253,18 @@ class NotesServices(
         }
     }
 
-    /** After a restore: the sweep, then a poke, so the restored records go. */
+    /**
+     * After a restore: the sweep. Then sync looks again at the streams that
+     * did not fit, because the restore may have replaced a damaged one. Then
+     * a poke, so the restored records and files go.
+     */
     private suspend fun afterRestore() {
         sweep()
+        try {
+            syncClient.lookAgainAfterRestore()
+        } catch (_: SQLException) {
+            // The restore is done. Restoring the same backup again looks at them again.
+        }
         sync.poke()
     }
 

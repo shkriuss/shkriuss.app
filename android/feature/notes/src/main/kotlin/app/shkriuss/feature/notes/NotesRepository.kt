@@ -16,6 +16,7 @@ import app.shkriuss.core.data.startedAgain
 import app.shkriuss.feature.notes.data.AttachmentEntity
 import app.shkriuss.feature.notes.data.FileName
 import app.shkriuss.feature.notes.data.FileOfWipedNote
+import app.shkriuss.feature.notes.data.FileSize
 import app.shkriuss.feature.notes.data.FileTotals
 import app.shkriuss.feature.notes.data.NoteEntity
 import app.shkriuss.feature.notes.data.NoteMark
@@ -242,6 +243,9 @@ class NotesRepository(
 
     /** The bytes of all files that are not deleted: **Add a file** adds none past [NoteLimits.MOST_ALL_FILE_BYTES]. */
     suspend fun shownBytes(): Long = attachments.shownBytes()
+
+    /** Every file that is not deleted, with its size: what the look before a backup reads ([FilesLook]). */
+    internal suspend fun shownFileSizes(): List<FileSize> = attachments.shownSizes()
 
     /** The wrapped key of the shown file [id], or null if it is deleted or not stored. Only `core/crypto` opens it. */
     internal suspend fun wrappedKeyOf(id: String): ByteArray? = attachments.find(id)?.takeUnless { it.record.isDeleted }?.wrappedKey
@@ -711,6 +715,13 @@ class NotesRepository(
      * could not be done now.
      */
     internal suspend fun flushWrites(): Boolean = writeAhead.tryCheckpoint()
+
+    /**
+     * As [flushWrites], for the files of a pick ([FileAdds]): what cannot be
+     * done now is tried again in the background, so that the next file does
+     * not wait for it.
+     */
+    internal suspend fun flushOrRetry(): Boolean = writeAhead.checkpointOrRetry()
 
     /**
      * Removes every stream that no unwiped file names, and every part of

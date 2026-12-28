@@ -36,6 +36,22 @@ again with search. Its specification is
   the update clears what older versions left. A database of more than
   100 MB is left as it is: that takes several hundred notes of the
   greatest length.
+- Before it writes a backup, Notes now reads every attached file and
+  checks that it is whole: "Checking your files". A file that is damaged,
+  or that the phone cannot read, is left out and counted, and the backup
+  says to keep your older ones. Before, one file that the phone could not
+  read stopped every backup, and an older backup that you saved over was
+  lost. A damaged file went into the backup as a good one.
+- A restore now replaces an attached file that Notes found damaged with
+  the whole one of the backup. Before, the file stayed damaged.
+- If the app that you pick a file in hands over fewer bytes than it
+  announced, Notes no longer adds the file: "Could not read ticket.jpg.
+  Pick it again." Before, Notes kept the incomplete file without a word.
+- If the phone could not look at a stored file for a moment, Notes no
+  longer calls it missing or damaged.
+- Notes now makes sure that files you added are in the phone's storage
+  for good before their rows stop saying "Adding". Before, they could be
+  gone if the phone lost its power shortly after.
 
 ## 1.1.1 (2026-12-28)
 
