@@ -143,7 +143,10 @@ class HandoverViewModelsTest {
         // The copy is damaged while the screen shows, before the prompt reads it.
         damage(File(folder, "recovery"))
         model.onAllow()
-        (model.state.value as? HandoverAsk)?.let { answer(model, PromptOutcome.SUCCEEDED) }
+        answer(model, PromptOutcome.SUCCEEDED)
+        assertEquals("the first time the user tries again", KeepNote.FAILED, (model.state.value as HandoverAsk).note)
+        model.onAllow()
+        answer(model, PromptOutcome.SUCCEEDED)
         assertEquals(HandoverFailed(damaged = true), model.state.value)
         assertNull(model.takeKeys())
         // The asking app then offers the 24 words, not a "declined" (ADR 0041, point 16).

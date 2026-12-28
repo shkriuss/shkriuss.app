@@ -27,6 +27,15 @@ internal class StoppingStore(private val files: KeysetStore) : KeysetStore {
     /** Keysets whose files a read does not find, though the list shows them: as when Android cannot look at a file. */
     var unreadable: Set<KeysetName> = emptySet()
 
+    /** Says for each look whether a file is missing that Android cannot tell then. Null: it always can. */
+    var lookFails: ((KeysetName) -> Boolean)? = null
+
+    /** Makes only the [n]th look whether [name] is missing fail from now on, counting from 1 ([lookFails]). */
+    fun failOnlyLook(name: KeysetName, n: Int) {
+        var looks = 0
+        lookFails = { it == name && ++looks == n }
+    }
+
     /** True to make the list of the files fail, as when Android cannot list the folder. */
     var listFails = false
 
@@ -35,7 +44,7 @@ internal class StoppingStore(private val files: KeysetStore) : KeysetStore {
 
     override fun read(name: KeysetName): ByteArray? = if (name in unreadable) null else files.read(name)
 
-    override fun isMissing(name: KeysetName): Boolean = name !in unreadable && files.isMissing(name)
+    override fun isMissing(name: KeysetName): Boolean = name !in unreadable && lookFails?.invoke(name) != true && files.isMissing(name)
 
     override fun replace(name: KeysetName, blob: ByteArray) {
         stopIfDue()

@@ -14,6 +14,9 @@ development.
   lock is on, and which keys it has, the screen that shows the words
   again while the keys cannot be read, and the end of a flow that cannot
   tell whether the phone keeps the key.
+- **Recovery key screens** show the words of a kept recovery key that is
+  not the app's own, with the line that says so, and what another app
+  reads when it asks such an app for its keys.
 - **Empty, loading and error states** shows an error state with two
   buttons, as an app whose file is damaged has.
 - **Progress bars** shows the progress circle, a turning circle for

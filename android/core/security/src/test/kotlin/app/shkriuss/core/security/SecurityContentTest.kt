@@ -2,6 +2,9 @@ package app.shkriuss.core.security
 
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -102,6 +105,55 @@ class SecurityContentTest {
         assertEquals("only the keeper of this app's key", listOf(water), opened)
         compose.onNodeWithText(compose.activity.getString(R.string.sec_open_keeper, "Meals")).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.sec_keep_here)).assertExists()
+    }
+
+    /** Other apps and old backups may need those words, and the app's own words replace them. */
+    @Test
+    fun anotherKeptKeyCanShowItsWordsAgainBesideTheWayToKeepTheAppsOwn() {
+        var shows = 0
+        var enters = 0
+        var state by mutableStateOf(SecurityState(loaded = true, kept = Kept.NOT_KEPT, otherKey = OtherKeptKey.SHOWN))
+        val actions = SecurityActions(onShow = { shows++ }, onEnter = { enters++ })
+        compose.setContent { ShkTheme { SecurityContent(state, previewBuild = false, actions = actions) } }
+
+        listOf(RecoveryKeyState.SET_UP to R.string.sec_keep_here, RecoveryKeyState.UNFINISHED to R.string.sec_finish).forEach { (recoveryKey, ownWords) ->
+            state = state.copy(recoveryKey = recoveryKey, otherKey = OtherKeptKey.SHOWN)
+            compose.waitForIdle()
+            shows = 0
+            enters = 0
+            compose.onNodeWithText(text(R.string.sec_keeps_other)).assertExists()
+            tap(text(R.string.sec_show_other))
+            tap(text(ownWords))
+            assertEquals("$recoveryKey", listOf(1, 1), listOf(shows, enters))
+
+            state = state.copy(otherKey = OtherKeptKey.NONE)
+            compose.waitForIdle()
+            compose.onNodeWithText(text(R.string.sec_keeps_other)).assertDoesNotExist()
+            compose.onNodeWithText(text(R.string.sec_show_other)).assertDoesNotExist()
+        }
+    }
+
+    /** Until its words showed nothing takes its place, so the screen does not send the user to a way that would do nothing. */
+    @Test
+    fun anotherKeptKeyWhoseWordsDidNotShowYetIsShownFirst() {
+        var state by mutableStateOf(
+            SecurityState(loaded = true, kept = Kept.NOT_KEPT, otherKey = OtherKeptKey.NOT_SHOWN, keysAreMissing = true, appLock = AppLockState.ON),
+        )
+        compose.setContent { ShkTheme { SecurityContent(state, previewBuild = false, actions = SecurityActions()) } }
+        val startsOverLater = text(R.string.sec_unfinished_app_lock)
+
+        listOf(RecoveryKeyState.SET_UP, RecoveryKeyState.UNFINISHED).forEach { recoveryKey ->
+            state = state.copy(recoveryKey = recoveryKey, otherKey = OtherKeptKey.NOT_SHOWN)
+            compose.waitForIdle()
+            compose.onNodeWithText(text(R.string.sec_keeps_other)).assertExists()
+            compose.onNodeWithText(text(R.string.sec_show_other)).assertExists()
+            compose.onNodeWithText(text(R.string.sec_keep_here)).assertDoesNotExist()
+            compose.onNodeWithText(startsOverLater).assertDoesNotExist()
+
+            state = state.copy(otherKey = OtherKeptKey.SHOWN)
+            compose.waitForIdle()
+            compose.onNodeWithText(startsOverLater).assertExists()
+        }
     }
 
     @Test

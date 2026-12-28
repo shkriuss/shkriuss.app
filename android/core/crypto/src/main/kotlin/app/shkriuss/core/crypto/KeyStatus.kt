@@ -16,10 +16,18 @@ class KeyStatus internal constructor(
     val keyId: KeyId?,
     /**
      * True if this app keeps the recovery key on the phone and can show it
-     * again. A kept copy that a prompt of this run of the app found
-     * damaged does not count: the words repair it.
+     * again. A kept copy that prompts of this run of the app found damaged
+     * does not count, nor one that holds another recovery key than the
+     * app's ([keepsOtherKey]).
      */
     val keepsRecoveryKey: Boolean,
+    /**
+     * True if this phone keeps another recovery key than the app's in its
+     * place, as a prompt of this run of the app found out. The app can show
+     * its words. Once it did ([KeySetup.keepsNoRecoveryKey] says so), the
+     * app's own may take their place.
+     */
+    val keepsOtherKey: Boolean,
     /** The state of the app lock. */
     val appLock: AppLockState,
     /** False if nobody can tell the state of the app lock ([AppLock.isStateCertain]): [appLock] then says off, though it may be on. */

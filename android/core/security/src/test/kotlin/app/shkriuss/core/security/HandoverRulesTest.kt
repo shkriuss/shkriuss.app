@@ -144,10 +144,11 @@ class HandoverRulesTest {
     }
 
     @Test
-    fun closingTheKeepersScreenSaysNotKeeperWhenTheKeptCopyIsGoneOrDamaged() {
+    fun closingTheKeepersScreenSaysNotKeeperWhenTheKeptCopyIsGoneDamagedOrOfAnotherKey() {
         // ADR 0041, point 16: then the asking app offers the 24 words.
         assertEquals(HandoverRefusal.NOT_KEEPER, closingRefusal(HandoverNotKept))
         assertEquals(HandoverRefusal.NOT_KEEPER, closingRefusal(HandoverFailed(damaged = true)))
+        assertEquals(HandoverRefusal.NOT_KEEPER, closingRefusal(HandoverKeepsOtherKey))
         assertNull("the keys could not be read now: nothing changes", closingRefusal(HandoverFailed(damaged = false)))
         assertNull(closingRefusal(HandoverWorking))
     }
@@ -183,7 +184,9 @@ class HandoverRulesTest {
         damage(File(host.filesDir, "shk-keys/recovery"))
         assertEquals("only a prompt can see it", key.keyId.toString(), KeeperStatus.keyIdOf(KeeperStatusProvider.statusFor("app.shkriuss.reminders", suite, host)!!))
 
-        // The prompt of "Show the words" finds the copy damaged.
+        // The second prompt of "Show the words" in a row finds the copy damaged.
+        assertThrows(BlobException::class.java) { keeper.setup.beginShowRecoveryKey().finish() }
+        assertEquals("one can be chance", key.keyId.toString(), KeeperStatus.keyIdOf(KeeperStatusProvider.statusFor("app.shkriuss.reminders", suite, host)!!))
         assertThrows(BlobException::class.java) { keeper.setup.beginShowRecoveryKey().finish() }
 
         // So Reminders does not count on it (security-screens.md, the keeper's status provider, point 2).

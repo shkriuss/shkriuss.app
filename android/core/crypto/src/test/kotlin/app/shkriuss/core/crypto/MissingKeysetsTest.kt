@@ -821,6 +821,30 @@ class MissingKeysetsTest {
         }
     }
 
+    /** One read that fails says nothing about the file, and the keyset in memory can be the only one left. */
+    @Test
+    fun oneReadThatFailsWhileAnotherFileChangesCostsNoFileKeyThatIsOnlyInMemory() {
+        for (lost in listOf(KeysetName.FILE_KEY, KeysetName.FILE_KEY_OLD)) for (theirKey in listOf(true, false)) for (n in 1..4) {
+            val case = "$lost, only its hardware key $theirKey, read $n"
+            val phone = phone(Case(kept = false, locked = false, moving = true, noted = true, missing = emptySet()))
+            val crypto = phone.app.open()
+            assertTrue(case, fileOpens(phone, crypto))
+            val newer = crypto.files.wrap(otherFileId, crypto.files.newFileKey())
+            val step = crypto.setup.beginKeepRecoveryKey(recoveryKey)!!
+            if (theirKey) phone.app.hardware.lose(phone.app.keyOf(lost)!!) else delete(phone, lost)
+
+            if (theirKey) phone.app.failOnlyRead(lost, n) else phone.app.store.failOnlyLook(lost, n)
+            step.finish()
+            phone.app.readFails = null
+            phone.app.store.lookFails = null
+
+            listOf(crypto, phone.app.open()).forEach {
+                assertTrue(case, fileOpens(phone, it))
+                it.files.unwrap(otherFileId, newer)
+            }
+        }
+    }
+
     /** What the app would store first counts too, in every answer. */
     @Test
     fun aFileKeyThatIsOnlyInMemoryProvesTheKeysOfAnotherApp() {
@@ -908,6 +932,29 @@ class MissingKeysetsTest {
 
             assertTrue(case, fileOpens(phone, opened(phone)))
             assertArrayEquals(case, recoveryKey.keyId.toBytes(), phone.app.note.readBytes())
+        }
+    }
+
+    /** One look at `record` that fails turns no unfinished setup into a new app: a random `file-key` would stop the right words. */
+    @Test
+    fun oneLookThatFailsNeverMakesAnUnfinishedSetupLookLikeANewApp() {
+        for (n in 1..8) {
+            val phone = phone(Case(kept = false, locked = false, moving = false, noted = true, missing = setOf(KeysetName.RECORD, KeysetName.FILE_KEY)))
+            val crypto = phone.app.open()
+
+            phone.app.store.failOnlyLook(KeysetName.RECORD, n)
+            assertEquals("look $n", BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.files.wrap(otherFileId, crypto.files.newFileKey()) })
+            phone.app.store.failOnlyLook(KeysetName.RECORD, n)
+            val asksForTheWords = try {
+                crypto.status().setupIsUnfinished
+            } catch (_: BlobException) {
+                true
+            }
+            phone.app.store.lookFails = null
+
+            assertTrue("look $n: the status asks for the words, or to try again", asksForTheWords)
+            assertEquals("look $n", KeySetupResult.STORED, crypto.setup.storeDerivedKeys(recoveryKey))
+            assertTrue("look $n", fileOpens(phone, phone.app.open()))
         }
     }
 

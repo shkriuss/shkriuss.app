@@ -134,7 +134,8 @@ data class TurnOnFourWords(val positions: List<Int>, val answers: List<String>, 
  * All 24 words, on the screen of "Enter your recovery key", in an app
  * that does not keep the recovery key. [notThisApp] is true when they are
  * the words of another recovery key. [keptUnreadable] is true when this
- * app keeps the key but could not read it.
+ * app keeps a key that cannot check them: it could not read it, or it is
+ * another one than the app's.
  */
 data class TurnOnAllWords(
     val entry: EnterWords,

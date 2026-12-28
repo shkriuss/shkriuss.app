@@ -52,7 +52,7 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
      * key.
      */
     fun status(): KeyStatus = vault.locked {
-        // One read decides. A second read that failed would make the app look as if it had no keys.
+        // One read decides. A second read that failed would make the app look as if it had no keys, or as if it were new.
         val hasDerivedKeys = vault.blobIfReadable(KeysetName.RECORD) != null
         val lock = appLock.read()
         val keys = hardwareKeys()
@@ -61,13 +61,14 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
         KeyStatus(
             hasDerivedKeys = hasDerivedKeys,
             keyId = (vault.look(KeysetName.RECORD) as? Stored.Open)?.let { KeysetCodec.primaryId(it.keyset) },
-            // A kept copy that a prompt of this run found damaged cannot be shown or handed over: it is not kept.
-            keepsRecoveryKey = vault.look(KeysetName.RECOVERY) is Stored.NeedsPrompt && !vault.isDamagedBehindPrompt(KeysetName.RECOVERY),
+            // A kept copy that a prompt of this run found to be of no use is not kept.
+            keepsRecoveryKey = setup.keepsRecoveryKey(),
+            keepsOtherKey = setup.keepsOtherKey(),
             appLock = lock.state,
             appLockIsCertain = lock.isCertain,
             hasScreenLock = vault.hardware.hasScreenLock(),
             fileKeyMoveIsPending = vault.hasFileKeyOld(),
-            setupIsUnfinished = vault.setupIsUnfinished(),
+            setupIsUnfinished = !hasDerivedKeys && vault.hadRecoveryKey(),
             canStartOver = canStartOver,
             startingOverLosesFiles = canStartOver && setup.startingOverLosesFiles(),
             needsRepair = setup.needsRepair(),

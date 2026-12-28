@@ -12,6 +12,7 @@ import app.shkriuss.core.crypto.HardwareKeys
 import app.shkriuss.core.crypto.SecurityLevel
 import java.math.BigInteger
 import java.security.AlgorithmParameters
+import java.security.GeneralSecurityException
 import java.security.Key
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -22,6 +23,7 @@ import java.security.interfaces.ECPublicKey
 import java.security.spec.AlgorithmParameterSpec
 import java.security.spec.ECGenParameterSpec
 import javax.crypto.AEADBadTagException
+import javax.crypto.BadPaddingException
 import javax.crypto.Cipher
 import javax.crypto.CipherSpi
 import javax.crypto.SecretKey
@@ -66,6 +68,19 @@ internal class SoftwareHardwareKeys : HardwareKeys {
      * succeeded, refuses its key as permanently invalidated.
      */
     val invalidatedAtFinish = mutableSetOf<String>()
+
+    /**
+     * Aliases whose cipher starts, and then, when the prompt has
+     * succeeded, fails with a `BadPaddingException` that names no wrong
+     * tag, as when the Keystore takes the call for a wrong one.
+     */
+    val failsAtFinish = mutableSetOf<String>()
+
+    /**
+     * Aliases whose cipher starts, and then, when the prompt has
+     * succeeded, says "wrong tag" of a blob that is as good as ever.
+     */
+    val refusesAtFinish = mutableSetOf<String>()
 
     /** Android cannot make keys. */
     var cannotMake = false
@@ -159,7 +174,9 @@ internal class SoftwareHardwareKeys : HardwareKeys {
         check(key.kind.needsPrompt) { "Only a key that needs the prompt is used through startCipher" }
         val secret = usable(key)
         if (key.alias in invalidated) throw HardwareKeyGone()
-        if (key.alias in invalidatedAtFinish) return InvalidatedAtFinish.cipher()
+        if (key.alias in invalidatedAtFinish) return FailsAtFinish.cipher(FailsAtFinish.INVALIDATED)
+        if (key.alias in failsAtFinish) return FailsAtFinish.cipher(FailsAtFinish.BAD_PADDING)
+        if (key.alias in refusesAtFinish) return FailsAtFinish.cipher(FailsAtFinish.WRONG_TAG)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         if (iv == null) {
             cipher.init(Cipher.ENCRYPT_MODE, secret)
@@ -229,22 +246,39 @@ internal class SoftwareHardwareKeys : HardwareKeys {
 }
 
 /**
- * A cipher that starts, and refuses its key as permanently invalidated
- * when it finishes, as Android's Keystore can. It comes from a provider of
- * its own, which only the tests know.
+ * Ciphers that start and then fail when they finish, as Android's Keystore
+ * can. They come from a provider of their own, which only the tests know.
  */
-internal object InvalidatedAtFinish : Provider("ShkInvalidatedAtFinish", 1.0, "A cipher whose key turns out invalidated") {
-    private const val NAME = "ShkInvalidatedAtFinish"
+internal object FailsAtFinish : Provider("ShkFailsAtFinish", 1.0, "Ciphers that fail when they finish") {
+    /** The key turns out permanently invalidated. */
+    const val INVALIDATED = "ShkInvalidatedAtFinish"
+
+    /** The Keystore fails with a `BadPaddingException` that is no `AEADBadTagException`. */
+    const val BAD_PADDING = "ShkBadPaddingAtFinish"
+
+    /** The Keystore says that the tag is wrong. */
+    const val WRONG_TAG = "ShkWrongTagAtFinish"
 
     init {
-        put("Cipher.$NAME", Spi::class.java.name)
+        put("Cipher.$INVALIDATED", Invalidated::class.java.name)
+        put("Cipher.$BAD_PADDING", BadPadding::class.java.name)
+        put("Cipher.$WRONG_TAG", WrongTag::class.java.name)
     }
 
-    /** A started cipher of this kind. */
-    fun cipher(): Cipher = Cipher.getInstance(NAME, this).apply { init(Cipher.DECRYPT_MODE, SecretKeySpec(ByteArray(32), "AES")) }
+    /** A started cipher that fails as [name] says. */
+    fun cipher(name: String): Cipher = Cipher.getInstance(name, this).apply { init(Cipher.DECRYPT_MODE, SecretKeySpec(ByteArray(32), "AES")) }
 
-    /** What the cipher does: everything but its finish works. */
-    class Spi : CipherSpi() {
+    /** What the cipher [INVALIDATED] does. */
+    class Invalidated : Spi({ KeyPermanentlyInvalidatedException() })
+
+    /** What the cipher [BAD_PADDING] does. */
+    class BadPadding : Spi({ BadPaddingException() })
+
+    /** What the cipher [WRONG_TAG] does. */
+    class WrongTag : Spi({ AEADBadTagException() })
+
+    /** Everything but the finish works. It throws [failure]. */
+    abstract class Spi(private val failure: () -> GeneralSecurityException) : CipherSpi() {
         override fun engineSetMode(mode: String?) = Unit
 
         override fun engineSetPadding(padding: String?) = Unit
@@ -269,10 +303,9 @@ internal object InvalidatedAtFinish : Provider("ShkInvalidatedAtFinish", 1.0, "A
 
         override fun engineUpdateAAD(src: ByteArray?, offset: Int, len: Int) = Unit
 
-        override fun engineDoFinal(input: ByteArray?, inputOffset: Int, inputLen: Int): ByteArray =
-            throw KeyPermanentlyInvalidatedException()
+        override fun engineDoFinal(input: ByteArray?, inputOffset: Int, inputLen: Int): ByteArray = throw failure()
 
         override fun engineDoFinal(input: ByteArray?, inputOffset: Int, inputLen: Int, output: ByteArray?, outputOffset: Int): Int =
-            throw KeyPermanentlyInvalidatedException()
+            throw failure()
     }
 }
