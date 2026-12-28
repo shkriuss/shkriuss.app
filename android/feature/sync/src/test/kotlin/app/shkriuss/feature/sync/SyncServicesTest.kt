@@ -205,6 +205,63 @@ class SyncServicesTest {
         assertEquals(NameKeyState.MISSING, keys.sync.crypto.sync.nameKeyState())
     }
 
+    /** Services of a start whose state file is there and cannot be read. What the file holds stays in [preferences]. */
+    private fun startWithAnUnreadableFile(preferences: MemoryPreferences): Pair<SyncStateStore, SyncServices> {
+        preferences.unreadable = true
+        val unread = SyncStateStore(preferences) { true }
+        preferences.unreadable = false
+        return unread to servicesOf(unread)
+    }
+
+    private fun servicesOf(store: SyncStateStore): SyncServices {
+        val sync = keys.sync.crypto.sync
+        return SyncServices(store, sync, SyncServer(server, sync, clock), FakeCouriers(), scheduler, { false }, clock, "Pixel 9 Pro")
+    }
+
+    @Test
+    fun aStartThatCannotReadTheStateFileKeepsTheKeysAndTheJobsAndTheNextStartGoesOn() {
+        val preferences = MemoryPreferences()
+        val joined = joinedState(keys, server, clock)
+        SyncStateStore(preferences).update { joined }
+
+        val (unread, services) = startWithAnUnreadableFile(preferences)
+        services.startChecks()
+        assertEquals("the join steps open", Stage.NOT_JOINED, unread.now().stage)
+        assertEquals(0, scheduler.cancels)
+        assertTrue(keys.sync.crypto.sync.deviceKey(joined.deviceAlias!!) != null)
+        // Back from step 2 to step 1, with no address entered.
+        runBlocking { services.cancelJoin("", Dispatchers.Unconfined).done.await() }
+        assertEquals("there is no join to cancel", 0, scheduler.cancels)
+        assertEquals(NameKeyState.STORED, keys.sync.crypto.sync.nameKeyState())
+
+        val next = SyncStateStore(preferences) { true }
+        servicesOf(next).startChecks()
+        assertEquals(joined, next.now())
+        assertEquals("sync goes on", 1, scheduler.periodic)
+        assertEquals(0, scheduler.cancels)
+    }
+
+    @Test
+    fun aJoinStartedAtAStartThatCouldNotReadTheStateFileTakesThePlaceOfTheOldOne() {
+        val preferences = MemoryPreferences()
+        val old = joinedState(keys, server, clock)
+        SyncStateStore(preferences).update { old }
+
+        val (unread, services) = startWithAnUnreadableFile(preferences)
+        services.startChecks()
+        // Its first write replaces the file, and with it the old join.
+        preferences.values.clear()
+        assertEquals(AddressStep.Ready(hasAccount = true), services.join.enterAddress(server.address))
+        assertEquals("no name key of the old join is left", NameKeyState.MISSING, keys.sync.crypto.sync.nameKeyState())
+        assertTrue(services.join.joinRequest() is KeyStep.Request)
+        val new = unread.now().deviceAlias!!
+        assertTrue("a key of its own", new != old.deviceAlias)
+
+        servicesOf(SyncStateStore(preferences) { true }).startChecks()
+        assertNull("the next start reads the file, and deletes the old key", keys.sync.crypto.sync.deviceKey(old.deviceAlias!!))
+        assertTrue(keys.sync.crypto.sync.deviceKey(new) != null)
+    }
+
     @Test
     fun aJoinLeftForADayIsCancelled() {
         store.update { it.copy(stage = Stage.JOINING, joinedAt = clock.nowMillis, address = server.address, deleteSetupCode = listOf(server.address)) }

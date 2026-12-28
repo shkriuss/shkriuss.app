@@ -38,7 +38,7 @@ class SyncStateStoreTest {
         removed = setOf(syncId(4).hex, syncId(5).hex),
         removing = setOf(syncId(6).hex),
         filesOnMobile = true,
-        apps = mapOf("water" to AppSync(head = 12, known = 14, goodAt = 7, on = true, work = true, poked = true), "notes" to AppSync(head = 3)),
+        apps = mapOf("water" to AppSync(head = 12, known = 14, goodAt = 7, on = true, work = true, poked = true, failed = 3, retryAt = 15), "notes" to AppSync(head = 3)),
         infoAt = 8,
         statusAt = 9,
         devicesAt = 10,
@@ -117,6 +117,8 @@ class SyncStateStoreTest {
                 "known.water" to -1L,
                 "good.water" to 253_402_300_800_000L,
                 "on.Water" to true,
+                "failed.water" to 4,
+                "retry.water" to -1L,
                 "fault" to "true",
                 "certificateDates" to 1,
             ),
@@ -168,5 +170,21 @@ class SyncStateStoreTest {
     fun theLimitsOfInfoAreKeptAsTheNearestBound() {
         assertEquals(Limits(1, 65_536, 256), Limits.nearest(0, 1, 1_000))
         assertEquals(Limits(100, 524_288, 1), Limits.nearest(4_294_967_295, 4_294_967_295, 0))
+    }
+
+    @Test
+    fun aFileThatIsThereAndGivesNoValueWasNotReadUntilTheFirstWriteReplacesIt() {
+        assertTrue("a new phone has no file", SyncStateStore(preferences) { false }.wasRead)
+        val unread = SyncStateStore(preferences) { true }
+        assertFalse(unread.wasRead)
+        unread.update { it }
+        assertFalse("nothing was written", unread.wasRead)
+        preferences.failWrites = true
+        assertThrows(CouldNotSaveException::class.java) { unread.update { full } }
+        assertFalse(unread.wasRead)
+        preferences.failWrites = false
+        unread.update { full }
+        assertTrue(unread.wasRead)
+        assertTrue(SyncStateStore(preferences) { true }.wasRead)
     }
 }

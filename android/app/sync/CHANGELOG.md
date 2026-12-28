@@ -22,6 +22,17 @@ specification is [docs/apps/sync/spec.md](../../../docs/apps/sync/spec.md).
   started, Sync could delete one of them, or the keys of the phone that
   open them. After that, you had to join the server again on this phone.
   Now Sync leaves them as they are.
+- If Android cannot read Sync's own settings file at a start, Sync now
+  keeps this phone's keys, and goes on at a later start that can read it.
+  Before, Sync deleted them, and this phone had to join the server again.
+- One item that the server cannot handle no longer stops the sync of your
+  other apps. Sync leaves out only the app it belongs to, says so under
+  that app on **Apps**, and tries again later.
+- If the server does not answer when you close it, Settings now says that
+  the close waits for the server, with **Cancel**. Before, nothing showed
+  that Sync would send it again, and only leaving the server stopped it.
+- A file that the phone cannot read to its end no longer holds up the
+  other files of its app.
 
 ## 1.1.0 (2026-12-26)
 

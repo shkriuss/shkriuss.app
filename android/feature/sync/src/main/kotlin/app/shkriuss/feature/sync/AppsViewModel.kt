@@ -47,6 +47,9 @@ sealed interface AppLine {
     /** A run serves it now: what the run does, and for files how far it got. */
     data class Running(val step: RunStep, val done: Long, val total: Long) : AppLine
 
+    /** "The server could not handle one item of Water. Sync tries again later." */
+    data object ItemFailed : AppLine
+
     /** "Files wait for Wi-Fi." */
     data object FilesWaitForWifi : AppLine
 
@@ -414,6 +417,7 @@ class AppsViewModel(
                 status != null && status.sendBlock != SendBlock.NONE -> AppLine.Blocked(status.sendBlock)
                 running != null -> running
                 status == null -> null
+                known.failed > 0 -> AppLine.ItemFailed
                 status.hasStreamsToMove && !state.filesOnMobile && metered -> AppLine.FilesWaitForWifi
                 status.comparison != ComparisonState.NONE && comparisonsWait(state, now) -> AppLine.ComparisonWaits(state.dayWaitUntil ?: 0)
                 status.comparison != ComparisonState.NONE -> AppLine.Comparing

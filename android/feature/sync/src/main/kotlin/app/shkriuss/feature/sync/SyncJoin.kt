@@ -519,9 +519,12 @@ class SyncJoin(
      * key of its own: one found then is an earlier server's whose deletion
      * failed. A phone stopped for good, but for a version stop, needs no
      * name key either. A key that cannot go now goes at the next start.
+     * While the state file could not be read, nobody knows which keys it
+     * names: none is deleted.
      */
     internal fun cleanUpKeys() {
         synchronized(keyWork) {
+            if (!store.wasRead) return
             val state = store.now()
             // A removed phone keeps no key: one whose deletion failed after the `03` goes here.
             val removed = state.stage == Stage.STOPPED && state.stop == Stop.REMOVED

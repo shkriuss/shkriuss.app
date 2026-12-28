@@ -103,7 +103,7 @@ class SyncModels(owner: ViewModelStoreOwner, val services: SyncServices, val par
         /**
          * True when [state] holds a close that ended and whose dialog was not
          * read: the server answered `00` or `06` to it. A close that got no
-         * answer keeps `closing` on a joined phone, and shows nothing.
+         * answer keeps `closing` on a joined phone: Settings says that it waits.
          */
         fun closeEnded(state: SyncState): Boolean = state.closing &&
             ((state.stage == Stage.STOPPED && state.stop == Stop.CLOSED) || state.stage == Stage.NOT_JOINED || state.stage == Stage.JOINING)

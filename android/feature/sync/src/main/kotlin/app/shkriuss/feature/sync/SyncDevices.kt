@@ -137,7 +137,7 @@ class SyncDevices(
     private val problems: ProblemWriter,
     private val clock: Clock,
 ) {
-    /** Close, its resend at start and Leave, one at a time. */
+    /** Close, its resend at start, its Cancel and Leave, one at a time. */
     private val joinLock = Any()
 
     /**
@@ -319,6 +319,22 @@ class SyncDevices(
         }
     }
 
+    /**
+     * **Cancel** of a close that waits for the server: nothing sends it
+     * again. It cannot call back a request that left: one that is on its
+     * way now is waited for, and if it ends the close, the dialog of the
+     * close stays. Only for [madeIn], the join whose close Settings showed.
+     * False if it could not be stored: the close still waits.
+     */
+    fun cancelClose(madeIn: SyncState): Boolean = synchronized(joinLock) {
+        try {
+            store.update { if (it.closeWaits && it.isSameServerAndKeyAs(madeIn)) it.copy(closing = false) else it }
+            true
+        } catch (_: CouldNotSaveException) {
+            false
+        }
+    }
+
     private fun deleteAccount(session: Session) {
         when (val answer = server.deleteAccount(session)) {
             is ServerAnswer.Done, ServerAnswer.Closed -> problems.stop(Stop.CLOSED, session)
@@ -421,7 +437,9 @@ internal fun schedulePeriodicWhile(store: SyncStateStore, scheduler: Scheduler, 
  * the unread dialog of a close that ended stay. A close that got no answer
  * goes with its join, so that no start sends it to another server. Only a
  * state that [onlyIf] takes is forgotten; false when it did not take it,
- * and nothing changed.
+ * and nothing changed. While the state file could not be read there is no
+ * server to forget here, and the keys and the works may be those of the
+ * join in the file: they stay.
  */
 internal fun forgetServer(store: SyncStateStore, keys: SyncKeys, scheduler: Scheduler, onlyIf: (SyncState) -> Boolean = { true }): Boolean {
     var alias: Int? = null
@@ -437,6 +455,7 @@ internal fun forgetServer(store: SyncStateStore, keys: SyncKeys, scheduler: Sche
         }
     }
     if (!forgot) return false
+    if (!store.wasRead) return true
     scheduler.cancel()
     deleteKeys(keys, alias)
     return true

@@ -349,6 +349,21 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
         compose.captureWholeScreen("Apps", config)
     }
 
+    /** A run left Water out, because the server could not handle one item of it. The next apps synced. */
+    @Test
+    fun appsWhenTheServerCannotHandleOneItem() {
+        test.joined()
+        fiveApps()
+        test.couriers.answers[app("water")] = status(changes = true)
+        test.store.update { state ->
+            state.copy(syncedAt = tbilisi("2026-11-16T14:05")).withApp("water") { it.copy(work = true, failed = 1, goodAt = tbilisi("2026-11-15T14:05")) }
+        }
+        start()
+        compose.waitForText(R.string.sync_item_failed, "Water")
+        waitForTheFiveAnswers()
+        compose.captureWholeScreen("AppsItemFailed", config)
+    }
+
     @Test
     fun appsWithAProblemAndNoDataApp() {
         test.joined()
@@ -725,6 +740,17 @@ class SyncScreenshotTest(private val config: ScreenshotConfig) {
     fun settings() {
         toSettings()
         compose.captureWholeScreen("Settings", config)
+    }
+
+    /** A close got no answer: its line under **Close the server**, with **Cancel**. */
+    @Test
+    fun settingsWhileACloseWaitsForTheServer() {
+        test.joined()
+        test.store.update { it.copy(closing = true) }
+        start()
+        compose.tap(R.string.sync_settings)
+        compose.waitForText(R.string.sync_close_waits)
+        compose.captureWholeScreen("SettingsCloseWaits", config)
     }
 
     @Test

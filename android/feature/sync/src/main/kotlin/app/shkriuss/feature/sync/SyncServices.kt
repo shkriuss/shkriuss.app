@@ -88,6 +88,7 @@ class SyncServices(
      * phone checks its keys, sends a close that got no answer again and
      * asks for its periodic work again, a phone that is not joined has its
      * jobs cancelled, and a phone stopped for a version reads `info` again.
+     * A start that cannot read the state file deletes and cancels nothing.
      *
      * Returns the job of the checks. It ends only once every waiter of
      * [awaitStart] was told, so a test that waits for it can then run what
@@ -128,9 +129,10 @@ class SyncServices(
 
     internal fun startChecks() {
         join.cleanUpKeys()
-        // Only a joined phone keeps its jobs: a cancel that Android refused, after a Leave or a stop, is tried again.
+        // Only a joined phone keeps its jobs: a cancel that Android refused, after a Leave or a stop, is tried again. A
+        // phone whose state file could not be read may be a joined one.
         store.update {
-            if (it.stage != Stage.JOINED) scheduler.cancel()
+            if (it.stage != Stage.JOINED && store.wasRead) scheduler.cancel()
             it
         }
         val state = store.now()

@@ -81,10 +81,13 @@ internal class MemoryPreferences : SharedPreferences {
     /** True to fail as Android does: the edit is in the map already when the write of the file fails. */
     var failAfterTheMap = false
 
+    /** True for a file that is there and cannot be read: Android then gives no value, and no error. */
+    var unreadable = false
+
     /** Runs once, after the next commit, while the store still holds its lock: a test makes another write wait. */
     var afterCommit: (() -> Unit)? = null
 
-    override fun getAll(): MutableMap<String, *> = values.toMutableMap()
+    override fun getAll(): MutableMap<String, *> = if (unreadable) mutableMapOf<String, Any?>() else values.toMutableMap()
 
     override fun getString(key: String?, defValue: String?): String? = values[key] as? String ?: defValue
 
@@ -213,6 +216,12 @@ internal class FakeServer(private val clock: TestClock, val address: String = "h
     /** True for a server that gives a page of up to 100 records, whatever a fetch asks for. */
     var ignoresMost = false
 
+    /** True for a request that always runs out of CPU time, as one whose single item is too large does. */
+    var outOfCpuTime: (HttpRequest) -> Boolean = { false }
+
+    /** True for a request that is always refused with `0C`. */
+    var tooMuch: (HttpRequest) -> Boolean = { false }
+
     /** Runs before the server answers a request, with its path: a test makes the user act while the request is on its way. */
     var onRequest: (String) -> Unit = {}
 
@@ -238,6 +247,8 @@ internal class FakeServer(private val clock: TestClock, val address: String = "h
         onRequest(path)
         val queued = ahead[path]
         if (!queued.isNullOrEmpty()) queued.removeFirst()?.let { return it }
+        if (outOfCpuTime(request)) return HttpResult.Answer(SyncServer.CPU_TIME_STATUS, ByteArray(0))
+        if (tooMuch(request)) return HttpResult.Answer(200, byteArrayOf(0x0c))
         val query = pathAndQuery.substringAfter('?', "").split('&').filter { it.isNotEmpty() }.associate { it.substringBefore('=') to it.substringAfter('=') }
         val body = request.body ?: ByteArray(0)
         if (serverState == ServerState.CLOSED && path != "/v1/info") return done(Bytes().done(), refusal = 6)
@@ -460,6 +471,12 @@ internal class FakeDataApp(val name: String) {
     /** The `readStream` call, counted from 1, whose stream ends at half its bytes, as when the app's process ends; 0 for none. */
     var cutRead = 0
 
+    /** The `readStream` call, counted from 1, that gets no answer, as when the app hangs; 0 for none. */
+    var unansweredRead = 0
+
+    /** The `readStream` call, counted from 1, that finds no stream any more, as when the user deleted the file; 0 for none. */
+    var goneRead = 0
+
     /** The `readStream` call, counted from 1, whose stream has one more byte at its end, as when the stored file grows; 0 for none. */
     var grownRead = 0
     var reads = 0
@@ -583,10 +600,10 @@ internal class FakeCouriers(vararg apps: FakeDataApp) : Couriers {
     override fun streams(app: CourierApp, context: CourierContext) = answer(app, "streams") { streams }
 
     override fun readStream(app: CourierApp, context: CourierContext, fileId: ByteArray): CourierAnswer<InputStream?> =
-        answer(app, "readStream") {
+        if (of(app).let { it.reads + 1 == it.unansweredRead }) CourierAnswer.NoAnswer else answer(app, "readStream") {
             val fake = this
             fake.reads++
-            stored[hex(fileId)]?.let { if (fake.reads == fake.cutRead) it.copyOf(it.size / 2) else it }
+            stored[hex(fileId)]?.takeIf { fake.reads != fake.goneRead }?.let { if (fake.reads == fake.cutRead) it.copyOf(it.size / 2) else it }
                 ?.let { if (fake.reads == fake.changedRead) it.copyOf().also { bytes -> bytes[0] = (bytes[0] + 1).toByte() } else it }
                 ?.let { if (fake.reads == fake.grownRead) it + byteArrayOf(1) else it }
                 ?.inputStream()?.let { input ->

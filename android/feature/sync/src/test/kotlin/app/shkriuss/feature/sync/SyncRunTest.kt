@@ -1188,14 +1188,46 @@ class SyncRunTest {
     }
 
     @Test
-    fun aStreamThatEndsEarlyOnItsSecondReadLeavesTheApp() {
+    fun aStreamThatEndsEarlyOnItsSecondReadWaitsForTheNextRunAndTheOthersGo() {
         joined()
         run()
-        val good = id(0x7a)
-        water.stored[hex(good)] = ByteArray(10) { 4 }
-        water.streams = listOf(ListedStream(StreamWork.SEND, uuid(good), sha256(ByteArray(10) { 4 }), 10, 0, 0))
+        val cut = id(0x7a)
+        val good = id(0x7b)
+        listOf(cut, good).forEach { water.stored[hex(it)] = ByteArray(10) { 4 } }
+        water.streams = listOf(cut, good).map { ListedStream(StreamWork.SEND, uuid(it), sha256(ByteArray(10) { 4 }), 10, 0, 0) }
         // The first read checks the hash; the second, for the chunks, ends early.
         water.cutRead = 2
+        store.update { state -> state.withApp("water") { it.copy(poked = true) } }
+        run()
+        assertEquals("nothing said about the stream that ended early", listOf(hex(good) to true), water.sent)
+        assertTrue(store.now().app("water").work)
+        run()
+        assertTrue("the next run sends it", (hex(cut) to true) in water.sent)
+    }
+
+    @Test
+    fun aStreamThatTheAppNoLongerHasAtItsSecondReadHoldsUpNoOtherFile() {
+        joined()
+        run()
+        val gone = id(0x7c)
+        val good = id(0x7d)
+        listOf(gone, good).forEach { water.stored[hex(it)] = ByteArray(10) { 4 } }
+        water.streams = listOf(gone, good).map { ListedStream(StreamWork.SEND, uuid(it), sha256(ByteArray(10) { 4 }), 10, 0, 0) }
+        // The user deletes the file between the check and the read for its chunks.
+        water.goneRead = 2
+        store.update { state -> state.withApp("water") { it.copy(poked = true) } }
+        run()
+        assertEquals(listOf(hex(good) to true), water.sent)
+    }
+
+    @Test
+    fun anAppThatGivesNoAnswerAtTheSecondReadOfAStreamIsLeft() {
+        joined()
+        run()
+        val fileId = id(0x7e)
+        water.stored[hex(fileId)] = ByteArray(10) { 4 }
+        water.streams = listOf(ListedStream(StreamWork.SEND, uuid(fileId), sha256(ByteArray(10) { 4 }), 10, 0, 0))
+        water.unansweredRead = 2
         val goodAt = store.now().app("water").goodAt
         clock.advanceBy(60_000)
         store.update { state -> state.withApp("water") { it.copy(poked = true) } }
@@ -1483,7 +1515,7 @@ class SyncRunTest {
     }
 
     @Test
-    fun aStreamThatCouldNotBeReadLeavesTheAppBeforeTheChunksOfAnEarlierOneGo() {
+    fun anAppThatGivesNoAnswerForAStreamIsLeftBeforeTheChunksOfAnEarlierOneGo() {
         joined()
         run()
         val first = ByteArray(10) { 3 }
@@ -1495,8 +1527,8 @@ class SyncRunTest {
             ListedStream(StreamWork.SEND, uuid(id(0x4e)), sha256(second), 10, 0, 0),
         )
         store.update { state -> state.withApp("water") { it.copy(poked = true) } }
-        // The first stream is checked and read into the next request; the check of the second ends early.
-        water.cutRead = 3
+        // The first stream is checked and read into the next request; the check of the second gets no answer.
+        water.unansweredRead = 3
         server.requests.clear()
         run()
         assertFalse("/v1/files/send" in server.paths())
@@ -1906,5 +1938,168 @@ class SyncRunTest {
         run()
         assertEquals(listOf(hex(fileId) to false), water.sent)
         assertFalse("none of its chunks go", "/v1/files/send" in server.paths())
+    }
+
+    /** Notes has a large record that no request of its own size passes, then a small one. Water has a small one. */
+    private fun aRecordOfNotesTheServerCannotTake() {
+        notes.toSend += id(2) to blob(server.keyId, 2, size = 500_000)
+        notes.toSend += id(3) to blob(server.keyId, 3)
+        water.toSend += id(4) to blob(server.keyId, 4)
+    }
+
+    private fun isLargeBatch(request: HttpRequest): Boolean =
+        "/v1/changes" in request.url && request.method == RequestMethod.POST && (request.body?.size ?: 0) > 400_000
+
+    @Test
+    fun aRecordTheServerCannotTakeLeavesOnlyItsAppAndTheNextAppIsServed() {
+        joined()
+        aRecordOfNotesTheServerCannotTake()
+        server.outOfCpuTime = ::isLargeBatch
+        assertEquals(RunEnd.WORKED, run())
+        assertTrue("Water comes after Notes, and is served", water.toSend.isEmpty())
+        assertNotNull(store.now().app("water").goodAt)
+        assertEquals("Notes keeps what it has to send", 2, notes.toSend.size)
+        assertNull("and is not recorded as served", store.now().app("notes").goodAt)
+        assertTrue(store.now().app("notes").work)
+        assertEquals("no failed run", 0, store.now().failedRuns)
+        assertFalse(store.now().fault)
+    }
+
+    @Test
+    fun aRecordTheServerCannotGiveLeavesOnlyItsApp() {
+        joined()
+        storeOnServer("notes", 1)
+        storeOnServer("water", 1)
+        server.outOfCpuTime = { "/v1/changes" in it.url && it.method == RequestMethod.GET && "app=notes" in it.url }
+        assertEquals(RunEnd.WORKED, run())
+        assertEquals(1, water.taken.size)
+        assertNull(store.now().app("notes").goodAt)
+        assertEquals(0, store.now().failedRuns)
+    }
+
+    @Test
+    fun aRecordRefusedAsTooMuchAloneLeavesOnlyItsAppAndIsNoFault() {
+        joined()
+        aRecordOfNotesTheServerCannotTake()
+        server.tooMuch = ::isLargeBatch
+        assertEquals(RunEnd.WORKED, run())
+        assertTrue(water.toSend.isEmpty())
+        assertEquals(2, notes.toSend.size)
+        assertFalse(store.now().fault)
+    }
+
+    @Test
+    fun aFileTheServerCannotTakeLeavesOnlyItsApp() {
+        joined()
+        val bytes = ByteArray(10) { 5 }
+        listOf(notes, water).forEach { app ->
+            app.stored[hex(id(0x51))] = bytes
+            app.streams = listOf(ListedStream(StreamWork.SEND, uuid(id(0x51)), sha256(bytes), 10, 0, 0))
+        }
+        // One item in a request already: nothing is left to halve.
+        store.update { it.copy(limits = Limits(100, 524_288, 1)) }
+        server.outOfCpuTime = { "/v1/files/send" in it.url && "app=notes" in it.url }
+        assertEquals(RunEnd.WORKED, run())
+        assertEquals(listOf(hex(id(0x51)) to true), water.sent)
+        assertEquals(emptyList<Pair<String, Boolean>>(), notes.sent)
+        assertNull(store.now().app("notes").goodAt)
+        assertEquals(0, store.now().failedRuns)
+    }
+
+    @Test
+    fun aFileThatCannotBeReadToItsEndHoldsUpNoOtherFileOfItsApp() {
+        joined()
+        run()
+        val short = id(0x4d)
+        val good = id(0x4e)
+        water.stored[hex(short)] = ByteArray(5) { 2 }
+        water.stored[hex(good)] = ByteArray(10) { 4 }
+        water.streams = listOf(
+            ListedStream(StreamWork.SEND, uuid(short), sha256(ByteArray(10) { 2 }), 10, 0, 0),
+            ListedStream(StreamWork.SEND, uuid(good), sha256(ByteArray(10) { 4 }), 10, 0, 0),
+        )
+        water.comparisonToSend += id(1) to blob(server.keyId, 1)
+        val goodAt = store.now().app("water").goodAt
+        clock.advanceBy(60_000)
+        store.update { state -> state.withApp("water") { it.copy(poked = true) } }
+        assertEquals(RunEnd.WORKED, run())
+        assertEquals("the good file went, and nothing is said about the other", listOf(hex(good) to true), water.sent)
+        assertTrue("the comparison goes on", water.comparisonToSend.isEmpty())
+        assertTrue("the app is served", store.now().app("water").goodAt!! > goodAt!!)
+        assertTrue("its file still waits", store.now().app("water").work)
+    }
+
+    @Test
+    fun anAppLeftForOneItemInThreeRunsIsTriedEvery4HoursAndAtSyncNow() {
+        joined()
+        aRecordOfNotesTheServerCannotTake()
+        server.outOfCpuTime = ::isLargeBatch
+        fun triesOfNotes(asked: Boolean = false): Int {
+            server.requests.clear()
+            assertEquals(RunEnd.WORKED, run(asked))
+            return server.requests.count(::isLargeBatch)
+        }
+        repeat(3) {
+            assertTrue("each of the first three runs tries", triesOfNotes() > 0)
+            assertEquals(it + 1, store.now().app("notes").failed)
+            clock.advanceBy(15 * 60 * 1000L)
+        }
+        assertEquals("then it waits", 0, triesOfNotes())
+        assertEquals("the user asks", 1, triesOfNotes(asked = true))
+        clock.advanceBy(SyncRun.RETRY_WAIT_MILLIS - 1)
+        assertEquals("4 hours from the last try", 0, triesOfNotes())
+        clock.advanceBy(1)
+        assertEquals(1, triesOfNotes())
+        assertEquals("the count stays at three", 3, store.now().app("notes").failed)
+
+        // The user makes the record smaller. At Sync now it goes, with the one behind it, and nothing of the wait is left.
+        notes.toSend[0] = id(2) to blob(server.keyId, 2)
+        assertEquals(RunEnd.WORKED, run(asked = true))
+        assertTrue(notes.toSend.isEmpty())
+        assertEquals(0, store.now().app("notes").failed)
+        assertNull(store.now().app("notes").retryAt)
+        assertNotNull(store.now().app("notes").goodAt)
+    }
+
+    @Test
+    fun aPokeOfAnAppThatWaitsIsKeptAsWorkAndMakesNoJobRunAgain() {
+        joined()
+        run()
+        notes.toSend += id(3) to blob(server.keyId, 3)
+        val until = clock.nowMillis + 60_000
+        store.update { state -> state.withApp("notes") { it.copy(poked = true, failed = 3, retryAt = until) } }
+        notes.calls.clear()
+        val end = run()
+        assertFalse(runsAgain(end, store.now()))
+        assertTrue(store.now().app("notes").work)
+        assertEquals("not served while it waits", emptyList<String>(), notes.calls)
+        clock.advanceBy(60_000)
+        run()
+        assertTrue("served once the wait is over", notes.toSend.isEmpty())
+    }
+
+    @Test
+    fun aPokeWhileTheServerFailsForOneItemServesTheAppInTheNextRunOnly() {
+        joined()
+        aRecordOfNotesTheServerCannotTake()
+        store.update { it.copy(limits = Limits(1, 524_288, 256)) }
+        server.outOfCpuTime = { request ->
+            isLargeBatch(request).also { large -> if (large) store.update { state -> state.withApp("notes") { it.copy(poked = true) } } }
+        }
+        val end = run()
+        assertEquals("tried once in this run", 1, server.requests.count(::isLargeBatch))
+        assertEquals(1, store.now().app("notes").failed)
+        assertTrue("the poke makes the job run again", runsAgain(end, store.now()))
+    }
+
+    @Test
+    fun aWaitOfAnAppThatEndsTooFarAheadIsOver() {
+        joined()
+        run()
+        notes.toSend += id(3) to blob(server.keyId, 3)
+        // The phone's clock was a day ahead when the wait was written.
+        store.update { state -> state.withApp("notes") { it.copy(work = true, failed = 3, retryAt = clock.nowMillis + SyncRun.DAY_MILLIS) } }
+        run()
+        assertTrue(notes.toSend.isEmpty())
     }
 }

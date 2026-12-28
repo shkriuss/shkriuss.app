@@ -6,6 +6,8 @@ import app.shkriuss.core.crypto.DeviceNames
 import app.shkriuss.core.crypto.KeyId
 import app.shkriuss.core.crypto.SyncAddress
 import app.shkriuss.core.sync.SyncId
+import java.io.File
+import java.nio.file.Files
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,11 +23,28 @@ class CouldNotSaveException : Exception("Sync could not save its state")
  *
  * A value that cannot be read, or is outside its limits, counts as
  * missing. Only this class reads and writes the file, so the state it
- * holds in memory is the file's.
+ * holds in memory is the file's, but for a file that could not be read
+ * ([wasRead]). [mayHaveFile] says whether the file is there, or may be.
  */
-class SyncStateStore(private val preferences: SharedPreferences) {
+class SyncStateStore(private val preferences: SharedPreferences, mayHaveFile: () -> Boolean = { false }) {
     private val lock = Any()
-    private val current = MutableStateFlow(read(preferences.all))
+    private val current: MutableStateFlow<SyncState>
+
+    /**
+     * False when the file is there and this start could not read it: Android
+     * then gives no value, and no error. The state here is empty, but the
+     * file may name keys of this phone, and the next start may read it. The
+     * first write replaces the file, and this turns true.
+     */
+    @Volatile
+    var wasRead: Boolean
+        private set
+
+    init {
+        val stored = preferences.all
+        current = MutableStateFlow(read(stored))
+        wasRead = stored.isNotEmpty() || !mayHaveFile()
+    }
 
     /** The state now, for the screens. */
     val state: StateFlow<SyncState> = current.asStateFlow()
@@ -51,6 +70,7 @@ class SyncStateStore(private val preferences: SharedPreferences) {
             preferences.edit().also { write(after, before, it) }.apply()
             throw CouldNotSaveException()
         }
+        wasRead = true
         current.value = after
         after
     }
@@ -60,7 +80,18 @@ class SyncStateStore(private val preferences: SharedPreferences) {
         const val FILE: String = "app.shkriuss.sync"
 
         /** The store of Sync's own preferences file. */
-        fun open(context: Context): SyncStateStore = SyncStateStore(context.getSharedPreferences(FILE, Context.MODE_PRIVATE))
+        fun open(context: Context): SyncStateStore =
+            SyncStateStore(context.getSharedPreferences(FILE, Context.MODE_PRIVATE)) { mayHaveFile(context) }
+
+        /**
+         * False only when Android says for certain that the file is not there,
+         * nor the one before it, which Android keeps under a second name until
+         * a new file is written.
+         */
+        internal fun mayHaveFile(context: Context): Boolean {
+            val file = File(context.dataDir, "shared_prefs/$FILE.xml")
+            return listOf(file, File("$file.bak")).any { !Files.notExists(it.toPath()) }
+        }
 
         private const val STAGE = "stage"
         private const val STOP = "stop"
@@ -104,13 +135,15 @@ class SyncStateStore(private val preferences: SharedPreferences) {
         private const val ON = "on."
         private const val WORK = "work."
         private const val POKED = "poked."
+        private const val FAILED = "failed."
+        private const val RETRY = "retry."
 
         /** Between the entries of a list in one string: no address and no ID holds it. */
         private const val SEPARATOR = ' '
 
         private val HEX_KEY_ID = Regex("[0-9a-f]{8}")
         private val LIMITS_TEXT = Regex("([0-9]{1,9}),([0-9]{1,9}),([0-9]{1,9})")
-        private val APP_KEY = Regex("(head|known|good|on|work|poked)\\.([a-z]{1,32})")
+        private val APP_KEY = Regex("(head|known|good|on|work|poked|failed|retry)\\.([a-z]{1,32})")
 
         /**
          * The state that the values [stored] give. Each value is taken only
@@ -145,6 +178,8 @@ class SyncStateStore(private val preferences: SharedPreferences) {
                     on = values.boolean(ON + app),
                     work = values.boolean(WORK + app),
                     poked = values.boolean(POKED + app),
+                    failed = values.int(FAILED + app)?.takeIf { it in 0..SyncState.MOST_FAILED_RUNS } ?: 0,
+                    retryAt = values.time(RETRY + app),
                 )
             }
             return SyncState(
@@ -257,6 +292,8 @@ class SyncStateStore(private val preferences: SharedPreferences) {
                 put(ON + app, old?.on, new?.on)
                 put(WORK + app, old?.work, new?.work)
                 put(POKED + app, old?.poked, new?.poked)
+                put(FAILED + app, old?.failed, new?.failed)
+                put(RETRY + app, old?.retryAt, new?.retryAt)
             }
         }
 
