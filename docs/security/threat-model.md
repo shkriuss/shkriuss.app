@@ -705,8 +705,9 @@ What does not:
    choose which Gradle runs. A build file or a convention plugin can call
    `disableDependencyVerification()`, and `android/gradlew` can pass
    `--dependency-verification=off` or another home folder to Gradle, or
-   start another Java. Only a review of the pull request catches that.
-   Open
+   start another Java. `android/gradle.properties` can name a Java agent
+   or another `aapt2` for the build to run. Only a review of the pull
+   request catches that. Open
    ([ci.md](../development/ci.md#verification-settings)).
 
 ### Takeover of GitHub, Cloudflare or the domain

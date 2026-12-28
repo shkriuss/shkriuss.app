@@ -172,12 +172,15 @@ jobs:
           #    runs the build: org.gradle.java.installations.paths makes
           #    Gradle run the java program of any folder, and auto-download
           #    lets it fetch a Java that nothing checks. A systemProp. line
-          #    wins over a plain one.
-          #    So no gradle.properties file may name user.home or
-          #    org.gradle.java, in a key or in a value, but for the one line
-          #    that turns the download off, and android/gradle.properties
-          #    must have that line. Java's own Properties reads each file,
-          #    as Gradle does, so a key written with an escape is found too.
+          #    wins over a plain one, and it can change any setting of Java
+          #    itself: with systemProp.java.home, Gradle takes the folder it
+          #    names for an installed Java, and runs the java in it.
+          #    So no gradle.properties file may have a systemProp. line, or
+          #    name user.home or org.gradle.java, in a key or in a value,
+          #    but for the one line that turns the download off, and
+          #    android/gradle.properties must have that line. Java's own
+          #    Properties reads each file, as Gradle does, so a key written
+          #    with an escape is found too.
           if [ -z "${JAVA_HOME_21_X64:-}" ]; then
             echo "::error::This runner has no JDK 21."
             exit 1
@@ -192,8 +195,8 @@ jobs:
           import java.util.Properties;
 
           /**
-           * Exits with 1 if the gradle.properties file named first chooses another home folder or another Java,
-           * or if "main" follows the name and the file does not turn the download of a Java off.
+           * Exits with 1 if the gradle.properties file named first could choose another home folder or another
+           * Java, or if "main" follows the name and the file does not turn the download of a Java off.
            */
           public class GradleSettings {
               static final String DOWNLOAD = "org.gradle.java.installations.auto-download";
@@ -207,7 +210,8 @@ jobs:
                       String value = properties.getProperty(key);
                       String entry = (key + "=" + value).toLowerCase(Locale.ROOT);
                       boolean allowed = key.equals(DOWNLOAD) && value.equals("false");
-                      if (!allowed && (entry.contains("user.home") || entry.contains("org.gradle.java"))) {
+                      if (!allowed && (entry.startsWith("systemprop.") || entry.contains("user.home")
+                              || entry.contains("org.gradle.java"))) {
                           System.exit(1);
                       }
                   }
@@ -224,9 +228,10 @@ jobs:
           download_off='org.gradle.java.installations.auto-download=false'
           settings_sample() { printf '%s\n' "${@:2}" > "$settings_check/$1"; }
           settings_sample plain 'systemProp.gradle.user.home=tools/home'
-          settings_sample escaped 'systemProp.gradle.user\u002ehome=tools/home'
+          settings_sample escaped 'systemProp\u002ejava.home=tools/jdk'
           settings_sample indented '   systemProp.gradle.user.home : tools/home'
           settings_sample java-user-home 'systemProp.user.home=tools/home'
+          settings_sample java-home 'systemProp.java.home=tools/jdk'
           settings_sample jvm-argument 'org.gradle.jvmargs=-Xmx1g -Duser.home=tools/home'
           settings_sample download-on 'org.gradle.java.installations.auto-download=true'
           settings_sample download-on-again "$download_off" 'org.gradle.java.installations.auto-download=true'
@@ -235,15 +240,15 @@ jobs:
           settings_sample other-java-escaped 'org.gradle.\u006aava.installations.paths=tools/jdk'
           settings_sample other-java-home 'org.gradle.java.home=tools/jdk'
           settings_sample download-off "$download_off"
-          settings_sample other 'systemProp.example.setting=1'
-          for name in plain escaped indented java-user-home jvm-argument download-on download-on-again \
+          settings_sample other 'org.gradle.caching=true'
+          for name in plain escaped indented java-user-home java-home jvm-argument download-on download-on-again \
                       download-on-by-system-property other-java other-java-escaped other-java-home; do
             if settings_pass "$settings_check/$name"; then
               echo "::error::The self-test of this step fails: the sample \"$name\" passes."
               exit 1
             fi
           done
-          if grep -qF 'user.home' "$settings_check/escaped" || grep -qF 'java' "$settings_check/other-java-escaped"; then
+          if grep -qF 'systemProp.' "$settings_check/escaped" || grep -qF 'java' "$settings_check/other-java-escaped"; then
             echo "::error::The self-test of this step is wrong: a sample with an escape holds the key as plain text."
             exit 1
           fi
@@ -256,7 +261,7 @@ jobs:
           for file in "${settings_files[@]}"; do
             if ! settings_pass "$file"; then
               printf 'Found in: %q\n' "$file"
-              echo "::error::A gradle.properties file names a home folder (user.home) or a Java (org.gradle.java). The build would then run with a Gradle home or a Java that nothing checks."
+              echo "::error::A gradle.properties file has a line that starts with systemProp., or names a home folder (user.home) or a Java (org.gradle.java). The build could then run with a Gradle home or a Java that nothing checks."
               exit 1
             fi
           done

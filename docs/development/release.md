@@ -176,7 +176,10 @@ started, never from the notes of the draft or through a link in them.
      `<app>-v<version>-mapping.txt` and `SHA256SUMS`.
    - The `sha256:` value that GitHub shows beside `<app>-v<version>.apk`
      is the one in the run's summary. GitHub computes it from the file
-     itself, so it changes with the file.
+     itself, so it changes with the file. GitHub cuts off the end of the
+     value. It is enough if all that it shows is the same. To compare the
+     whole value, tap the copy button beside it and search for it on the
+     run's page.
    - It says "Pre-release" only if the version has a hyphen.
 4. Tap the pencil next to the draft.
 5. Check that the target is the commit in the run's summary. If GitHub

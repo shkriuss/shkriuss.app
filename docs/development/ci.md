@@ -132,14 +132,15 @@ It runs no project code. It checks that:
      move `GRADLE_USER_HOME`, and with it the folder of point 2, into the
      repository. The wrapper reads that line before it picks its home
      folder. With `systemProp.user.home`, Gradle would run the start-up
-     scripts of another home folder.
+     scripts of another home folder. With `systemProp.java.home`, it would
+     take the folder named there for an installed Java, and run it.
    - With `org.gradle.java.installations.paths`, Gradle runs the `java`
      program of any folder, also one in the repository. With
      `org.gradle.java.installations.auto-download=true`, it can fetch a
      Java that nothing checks. As a `systemProp.` line that wins over the
      plain line.
-   - So no key and no value may name `user.home` or `org.gradle.java`.
-     The one exception is the line
+   - So no key may start with `systemProp.`, and no key and no value may
+     name `user.home` or `org.gradle.java`. The one exception is the line
      `org.gradle.java.installations.auto-download=false`, which
      `android/gradle.properties` must have.
    - A short Java program reads each file with Java's `Properties`, as
@@ -322,7 +323,11 @@ can turn verification off with `disableDependencyVerification()`.
 `android/gradlew` could pass `--dependency-verification=off` to Gradle,
 and it also chooses which Gradle runs: it could pass another home
 folder (`-g`, `-Dgradle.user.home`) or start another program, such as
-another Java. Neither is owner-only (Open).
+another Java. `android/gradle.properties` can also make the build run a
+program from the repository: a Java agent (`-javaagent:` in
+`org.gradle.jvmargs`) or another `aapt2`
+(`android.aapt2FromMavenOverride`). None of these files is owner-only
+(Open).
 
 The job takes about half an hour. Some runs take longer. The job's limit
 is 90 minutes, so a slow run still finishes.
