@@ -58,7 +58,7 @@ class AppLock internal constructor(private val vault: KeyVault) {
      * takes them from here.
      */
     fun read(): AppLockRead = vault.locked {
-        vault.keepFileKeyInMemory()
+        vault.keepFileKeysInMemory()
         val blob = vault.storedBlob(KeysetName.FILE_KEY)
         val key = blob?.let {
             try {

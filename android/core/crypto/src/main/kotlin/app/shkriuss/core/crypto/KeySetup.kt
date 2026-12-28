@@ -102,6 +102,9 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * stored again under a key that needs no prompt: the app lock is then
      * off.
      *
+     * A `file-key` or `file-key-old` that is only in memory is stored again
+     * first ([KeyVault.keepFileKeysInMemory]).
+     *
      * Throws [BlobException] if a stored keyset cannot be judged now, or
      * is damaged and the words cannot be proven. Nothing is stored then
      * either. It throws it also if a keyset file cannot be written now, for
@@ -162,6 +165,8 @@ class KeySetup internal constructor(private val vault: KeyVault) {
 
     /** The work of [storeDerivedKeys] and [storeHandedOverKeys], once the three keysets are there. */
     private fun storeKeysets(derived: DerivedKeysets): KeySetupResult {
+        // The first write below would drop the only copy.
+        if (!vault.keepFileKeysInMemory()) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         val record = judged(KeysetName.RECORD)
         val backup = judged(KeysetName.BACKUP)
         val fileKey = judged(KeysetName.FILE_KEY)
@@ -284,9 +289,10 @@ class KeySetup internal constructor(private val vault: KeyVault) {
 
     /** As [startOver], for a `recovery` keyset. */
     internal fun startOverWith(recovery: KeysetHandle): StartOverResult {
-        // A file-key that is only in memory is stored again, and kept below.
-        vault.keepFileKeyInMemory()
+        // File keys that are only in memory are stored again, and kept below. If they cannot be, what follows would drop them.
+        val nothingIsOnlyInMemory = vault.keepFileKeysInMemory()
         if (!canStartOver()) return StartOverResult.NOT_OFFERED
+        if (!nothingIsOnlyInMemory) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         // Looked at before anything is written: a note that cannot be read now would stop the last step.
         vault.notedKeyId()
         val derived = RecoveryKeyDeriver.derive(recovery, vault.app)
@@ -296,8 +302,6 @@ class KeySetup internal constructor(private val vault: KeyVault) {
         val fileKeyOld = judged(KeysetName.FILE_KEY_OLD)
         if (fileKey is Stored.Damaged || fileKeyOld is Stored.Damaged) return StartOverResult.FILE_KEYS_DAMAGED
         check(fileKey !is Stored.NeedsPrompt) { "Starting over is not offered while the app lock is on" }
-        // It could not be stored just now. What follows would drop the only copy.
-        if (fileKey !is Stored.Open && vault.fileKeyInMemory() != null) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
 
         val old = fileKeyOld as? Stored.Open
         val current = fileKey as? Stored.Open
@@ -388,6 +392,8 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * crypto-design.md).
      */
     fun mayTakeKeysOf(keyId: String): Boolean = vault.locked {
+        // As storing them does: a file-key that is only in memory counts, and can prove them.
+        vault.keepFileKeysInMemory()
         val looks = looksOfDerived()
         fun opensWith(name: KeysetName): Boolean? =
             (looks[name] as? Stored.Open)?.let { stored -> KeysetCodec.keyIds(stored.keyset).any { it.toString() == keyId } }
@@ -396,6 +402,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
         val fileKey = opensWith(KeysetName.FILE_KEY)
         when {
             record == false || backup == false -> false
+            looks.values.any { it is Stored.NotUsableNow } -> true
             record == null && backup == null && !noteMayName(keyId) -> false
             fileKey == false && !fileKeyMayBecomeOld() -> false
             else -> damagedAmong(looks).isEmpty() || true in listOf(record, backup, fileKey)
@@ -910,7 +917,6 @@ class KeySetup internal constructor(private val vault: KeyVault) {
             else -> Unit
         }
         vault.remove(KeysetName.FILE_KEY_OLD)
-        vault.forgetAll()
     }
 
     /**
@@ -951,10 +957,14 @@ class KeySetup internal constructor(private val vault: KeyVault) {
 
     /**
      * Gives up the files whose keys no recovery words can bring back,
-     * because the keyset that seals their keys is damaged ("A damaged
-     * keyset file" in crypto-design.md). Two cases:
+     * because the keyset that seals their keys is damaged or can never be
+     * opened again ("A damaged keyset file" in crypto-design.md). Three
+     * cases:
      *
      * - a damaged `file-key-old`;
+     * - a `file-key-old` whose hardware key is gone, once `record`,
+     *   `backup` and `file-key` open: the words come first, if they can
+     *   still bring something back;
      * - a damaged `file-key` while the app has no `record`: a random key
      *   of an app with no recovery key yet, or the key of an unfinished
      *   setup.
@@ -962,23 +972,23 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * Each such file is copied to the set-aside folder, never deleted, and
      * removed from the keyset folder. The files its keys sealed can then
      * never be opened, on any device. Backup, sync of file records and the
-     * app lock work again. Throws [IllegalStateException] if neither case
+     * app lock work again. Throws [IllegalStateException] if no case
      * holds: a keyset that still opens is never given up. Throws
      * [BlobException] if a file cannot be copied or removed now.
      */
     fun giveUpDamagedFileKeys() = vault.locked {
-        val names = damagedFileKeysToGiveUp()
-        check(names.isNotEmpty()) { "No damaged file keys to give up" }
+        val names = fileKeysToGiveUp()
+        check(names.isNotEmpty()) { "No file keys to give up" }
         names.forEach { name ->
             vault.setAside(name)
             vault.remove(name)
         }
-        vault.forgetAll()
     }
 
     /** The file-key keysets that [giveUpDamagedFileKeys] would give up now. */
-    internal fun damagedFileKeysToGiveUp(): List<KeysetName> = buildList {
-        if (vault.look(KeysetName.FILE_KEY_OLD) is Stored.Damaged) add(KeysetName.FILE_KEY_OLD)
+    internal fun fileKeysToGiveUp(): List<KeysetName> = buildList {
+        val old = vault.look(KeysetName.FILE_KEY_OLD)
+        if (old is Stored.Damaged || (old is Stored.KeyGone && looksOfDerived().values.all { it is Stored.Open })) add(KeysetName.FILE_KEY_OLD)
         // Only Android's certain answer says there is no record: a derived file-key is repaired with the words, never given up.
         if (vault.isMissing(KeysetName.RECORD) && vault.look(KeysetName.FILE_KEY) is Stored.Damaged) {
             add(KeysetName.FILE_KEY)
@@ -992,7 +1002,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * cannot say whether that `backup` opens.
      */
     internal fun damagedFileKeyStopsEveryKey(): Boolean {
-        if (KeysetName.FILE_KEY !in damagedFileKeysToGiveUp()) return false
+        if (KeysetName.FILE_KEY !in fileKeysToGiveUp()) return false
         val backup = vault.look(KeysetName.BACKUP)
         return backup !is Stored.Open && backup !is Stored.NotUsableNow
     }

@@ -20,6 +20,11 @@ Its specification is
   first. What you typed stays. Photos that do not open now then stay
   closed for good. Before, a new recovery key needed clearing Meals'
   storage.
+- If the phone loses its key while photos still move to your recovery
+  key, your 24 words now open the photos that had moved, and you can add
+  photos again. For the others, the security screen offers **Give up
+  these files**: nothing can open them any more. Before, no photo opened,
+  also after you entered the words.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Meals now says that it could not open your meals.
   Before, Meals could close without a message.

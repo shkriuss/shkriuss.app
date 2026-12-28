@@ -70,7 +70,7 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
             startingOverLosesFiles = setup.startingOverLosesFiles(),
             needsRepair = setup.needsRepair(),
             keysAreMissing = setup.keysAreMissing(),
-            filesCanBeGivenUp = setup.damagedFileKeysToGiveUp().isNotEmpty(),
+            filesCanBeGivenUp = setup.fileKeysToGiveUp().isNotEmpty(),
             filesStopEveryKey = setup.damagedFileKeyStopsEveryKey(),
             hardwareKeys = keys.found,
             hardwareKeysAreCertain = keys.areCertain,

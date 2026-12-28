@@ -25,6 +25,7 @@ class MissingKeysetsTest {
     private val recoveryKey = TestKeys.vectorRecoveryKey()
     private val other = RecoveryKey.ofBytes(ByteArray(32) { (it + 100).toByte() })
     private val fileId = "0f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff"
+    private val otherFileId = "1f1e2d3c-4b5a-4978-8695-a4b3c2d1e0ff"
     private val derivedFiles = listOf(KeysetName.RECORD, KeysetName.BACKUP, KeysetName.FILE_KEY)
 
     /** An app after a finished setup with one file, and what then went missing. */
@@ -547,6 +548,7 @@ class MissingKeysetsTest {
             assertEquals("$what, the keys of ${if (key == recoveryKey) "this app" else "another one"}", stored, may)
         }
         for (key in listOf(recoveryKey, other)) {
+            for (stopBefore in 1..5) check("a first setup stopped before change $stopBefore", key) { firstSetupStoppedBefore(stopBefore) }
             cases.filter { it.canStartOver }.forEach { case -> check("$case", key) { phone(case) } }
             for ((loss, lose) in lossesBesideRecord) for (moving in listOf(false, true)) for (stopBefore in 1..9) {
                 check("$loss, moving $moving, stopped before change $stopBefore", key) {
@@ -570,6 +572,26 @@ class MissingKeysetsTest {
         listOf(unreadableNote, unreadableFiles).forEach { phone ->
             listOf(recoveryKey, other).forEach { assertTrue(phone.app.open().setup.mayTakeKeysOf(it.keyId.toString())) }
         }
+
+        // A start over that stopped with only the new `backup` to say which words finish it, and a Keystore that fails now.
+        val stopped = phone(Case(kept = false, locked = false, moving = false, noted = true, missing = emptySet()))
+        delete(stopped, KeysetName.BACKUP, KeysetName.FILE_KEY)
+        assertTrue(startOverStopsBefore(stopped.app, 5))
+        assertTrue(stopped.app.open().setup.mayTakeKeysOf(other.keyId.toString()))
+        stopped.app.hardware.keystoreFails = true
+        assertTrue(stopped.app.open().setup.mayTakeKeysOf(other.keyId.toString()))
+    }
+
+    /** An app with a file from before the recovery key, whose first setup stopped before change [number]. */
+    private fun firstSetupStoppedBefore(number: Int): Phone {
+        val app = TestApp(temporary.newFolder(), SoftwareHardwareKeys())
+        val crypto = app.open()
+        val key = crypto.files.newFileKey()
+        val wrapped = crypto.files.wrap(fileId, key)
+        app.open()
+        app.store.stopBeforeChange = number
+        runCatching { app.vault.locked { KeySetup(app.vault).storeDerivedKeys(recoveryKey) } }
+        return Phone(app, TestKeys.encryptFile(key, fileId, "a file".toByteArray()), wrapped)
     }
 
     /** Before `record` goes, everything that can be tried first has worked. */
@@ -659,6 +681,115 @@ class MissingKeysetsTest {
             assertTrue(case, fileOpens(phone, crypto))
             assertTrue(case, fileOpens(phone, phone.app.open()))
             assertEquals(case, other.keyId, phone.app.open().status().keyId)
+        }
+    }
+
+    /**
+     * The same for whoever enters words, also while files still move to the
+     * key of the words. `file-key-old` is in no words at all.
+     */
+    @Test
+    fun fileKeysThatAreOnlyInMemoryAreNeverLostToWordsOrAStartOver() {
+        val ways = mapOf<String, (ShkCrypto) -> Boolean>(
+            "the right words" to { it.setup.storeDerivedKeys(recoveryKey) == KeySetupResult.STORED },
+            "a start over" to { it.setup.startOver(other) == StartOverResult.STORED },
+        )
+        val current = setOf(KeysetName.FILE_KEY)
+        val old = setOf(KeysetName.FILE_KEY_OLD)
+        for ((how, go) in ways) for (files in listOf(current, old, current + old)) for (theirKey in listOf(true, false)) for (full in setOf(files, current intersect files)) {
+            val moving = KeysetName.FILE_KEY_OLD in files
+            val case = "$files, only their hardware key $theirKey, no room for $full, $how"
+            val phone = phone(Case(kept = false, locked = false, moving = moving, noted = true, missing = setOf(KeysetName.BACKUP)))
+            val crypto = phone.app.open()
+            assertTrue(case, fileOpens(phone, crypto))
+            val newer = crypto.files.wrap(otherFileId, crypto.files.newFileKey())
+            if (theirKey) phone.app.hardware.lose(phone.app.keyOf(files.first())!!) else delete(phone, *files.toTypedArray())
+            val before = phone.app.snapshot()
+            // Both go with their hardware key.
+            (if (theirKey && moving && full.isNotEmpty()) current + old else full).forEach(phone.app::fillPhoneFor)
+
+            if (full.isNotEmpty()) {
+                assertEquals(case, BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { go(crypto) })
+                if (full == files) assertEquals("$case: nothing changes", before, phone.app.snapshot())
+            }
+            assertTrue(case, go(crypto))
+
+            listOf(crypto, phone.app.open()).forEach {
+                assertTrue(case, fileOpens(phone, it))
+                it.files.unwrap(otherFileId, newer)
+            }
+        }
+    }
+
+    /** Keeping the recovery key writes its own file, and nothing that the others need goes with that. */
+    @Test
+    fun theChangeOfAnotherKeysetFileDropsNoFileKeyThatIsOnlyInMemory() {
+        for (lost in listOf(KeysetName.FILE_KEY, KeysetName.FILE_KEY_OLD)) for (full in listOf(true, false)) {
+            val phone = phone(Case(kept = false, locked = false, moving = true, noted = true, missing = emptySet()))
+            val crypto = phone.app.open()
+            assertTrue(fileOpens(phone, crypto))
+            val newer = crypto.files.wrap(otherFileId, crypto.files.newFileKey())
+            delete(phone, lost)
+            if (full) phone.app.fillPhoneFor(lost)
+
+            crypto.setup.beginKeepRecoveryKey(recoveryKey)!!.finish()
+            if (full) crypto.status()
+
+            crypto.status()
+            listOf(crypto, phone.app.open()).forEach {
+                assertTrue("$lost, full $full", fileOpens(phone, it))
+                it.files.unwrap(otherFileId, newer)
+            }
+        }
+    }
+
+    /** What the app would store first counts too, in every answer. */
+    @Test
+    fun aFileKeyThatIsOnlyInMemoryProvesTheKeysOfAnotherApp() {
+        val phone = phone(Case(kept = false, locked = false, moving = false, noted = true, missing = setOf(KeysetName.RECORD)))
+        val crypto = phone.app.open()
+        assertTrue(fileOpens(phone, crypto))
+        damage(phone, KeysetName.BACKUP)
+        delete(phone, KeysetName.FILE_KEY)
+
+        assertTrue(crypto.setup.mayTakeKeysOf(recoveryKey.keyId.toString()))
+        assertEquals(KeySetupResult.STORED, crypto.setup.storeDerivedKeys(recoveryKey))
+    }
+
+    /** The random key of an app with no recovery key yet is in no words either. */
+    @Test
+    fun aRandomFileKeyThatIsOnlyInMemorySurvivesTheFirstSetup() {
+        val app = TestApp(temporary.newFolder())
+        val crypto = app.open()
+        val wrapped = crypto.files.wrap(fileId, crypto.files.newFileKey())
+        app.hardware.lose(app.keyOf(KeysetName.FILE_KEY)!!)
+
+        assertEquals(KeySetupResult.STORED, crypto.setup.storeDerivedKeys(recoveryKey))
+
+        app.open().files.unwrap(fileId, wrapped)
+    }
+
+    /** Only what is gone for certain is stored again: anything else may be there, and stays as it is. */
+    @Test
+    fun aFileKeyFileThatMayBeThereIsNotWrittenOver() {
+        val hurts = mapOf<String, (TestApp, Boolean) -> Unit>(
+            "file-key cannot be read" to { app, on -> app.store.unreadable = if (on) setOf(KeysetName.FILE_KEY) else emptySet() },
+            "file-key-old cannot be read" to { app, on -> app.store.unreadable = if (on) setOf(KeysetName.FILE_KEY_OLD) else emptySet() },
+            "the Keystore fails" to { app, on -> app.hardware.keystoreFails = on },
+        )
+        for ((what, hurt) in hurts) {
+            val phone = phone(Case(kept = false, locked = false, moving = true, noted = true, missing = emptySet()))
+            val crypto = phone.app.open()
+            assertTrue(what, fileOpens(phone, crypto))
+            val before = phone.app.snapshot()
+
+            hurt(phone.app, true)
+            crypto.appLock.read()
+            fileOpens(phone, crypto)
+            hurt(phone.app, false)
+
+            assertEquals(what, before, phone.app.snapshot())
+            assertTrue(what, phone.app.store.changes.isEmpty() && fileOpens(phone, crypto))
         }
     }
 

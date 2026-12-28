@@ -417,11 +417,14 @@ destroying it.
 3. A keyset is made only when its file does not exist. "Does not exist"
    is Android's certain answer for that file. A file that Android cannot
    look at may be there: it counts as "not usable now", and nothing is
-   made or written over. Four cases are not "made" in this sense:
+   made or written over. Five cases are not "made" in this sense:
    - a keyset whose hardware key is gone is stored again from the
      recovery words (rule 2);
    - the random `file-key` is replaced by the derived one
      ([The file-key keyset without a recovery key](#the-file-key-keyset-without-a-recovery-key));
+   - a `file-key` or `file-key-old` that is only in memory is stored
+     again as it is
+     ([Turning it on, unlocking, turning it off](#turning-it-on-unlocking-turning-it-off));
    - a damaged keyset is stored again by a repair (rule 2);
    - start over stores the keysets of the new recovery key (rule 2).
 
@@ -676,9 +679,10 @@ When the app gets its recovery-key-derived keys:
    checkpoint cannot finish, `file-key-old` stays, and the app tries
    again later.
 4. To open a wrapped file key, the app tries `file-key` first, then
-   `file-key-old`. A damaged `file-key-old` counts as absent here, so the
-   files that `file-key` sealed still open. The user can give up the
-   others ([A damaged keyset file](#a-damaged-keyset-file)).
+   `file-key-old`. A `file-key-old` that is damaged, or whose hardware
+   key is gone, counts as absent here, so the files that `file-key`
+   sealed still open. The user can give up the others
+   ([A damaged keyset file](#a-damaged-keyset-file)).
 5. The app makes a backup, sends file records to sync and can turn the
    app lock on only when both are true: `record` exists, and
    `file-key-old` does not. A file key sealed by a key that exists only
@@ -841,10 +845,12 @@ keyset at once. So
    - A write or a removal that failed drops them too. The file may be
      changed or gone all the same, and what its old keyset sealed from
      then on might not open after the next start.
-   - One keyset stays after a write that failed: a `file-key` in memory
-     that is the very keyset that was written. It fits the old file and
-     the new one. If the Lock key or the file is gone, it can be the only
-     one left ([Turning it on, unlocking, turning it off](#turning-it-on-unlocking-turning-it-off)).
+   - A `file-key` or a `file-key-old` that is only in memory is the only
+     one left. The change of another file does not drop it, and it stays
+     while the app stores it again, whether that works or not
+     ([Turning it on, unlocking, turning it off](#turning-it-on-unlocking-turning-it-off)).
+   - A `file-key` in memory stays after a write that failed, if it is the
+     very keyset that was written. It fits the old file and the new one.
    - A change of `file-key-kept` drops nothing. That keyset is never held
      in memory and seals nothing. So an unlocked app stays unlocked when
      the user deletes a damaged file.
@@ -1476,9 +1482,13 @@ If the app finds the Lock key gone while the `file-key` keyset is still
 in memory, it does the same at once. Then no words are needed. If the
 file cannot be written now, the keyset stays in memory, and the next use
 tries again. This helps only if the app was unlocked when the screen lock
-was removed. It does the same, with the app lock on or off, if Android
-says for certain that the file of `file-key` went missing while the
-keyset is in memory.
+was removed.
+
+It does the same, with the app lock on or off, for a `file-key` or a
+`file-key-old` that is in memory when its file or its hardware key is
+gone for certain. Before words, keys from another app or a start over
+write anything, this must have worked. If it cannot work now, nothing is
+written, and the app says "not usable now".
 
 ### What works while an app is locked
 
@@ -1972,10 +1982,11 @@ a finished one lost. A user who cannot give them can start over:
      confirms, the screen says so plainly, and that everything else
      stays. The owner decided that this is allowed after the warning,
      because a user who has lost the words has lost those files already.
-   - After a reset of the app lock, or if its file went missing while the
-     app runs, `file-key` can still be in memory. It is stored again
-     first, and then kept. If that fails, start over stops and writes
-     nothing.
+   - `file-key` or `file-key-old` can be in memory only, after a reset of
+     the app lock for example
+     ([Turning it on, unlocking, turning it off](#turning-it-on-unlocking-turning-it-off)).
+     It is stored again first, and then kept. If that fails, start over
+     stops and writes nothing.
    - A `file-key` that opens may be another one: that of a start over
      that stopped, or a random one that a version before the note made
      after the loss. So the screen gives the warning also if neither
@@ -2063,13 +2074,18 @@ it opens is not a keyset of the right kind. There are two ways out.
      read again. If it changed since the step began, nothing happens.
 5. The security screen says when a keyset file can be repaired.
 
-**Give up the files**, for the keysets that no words can bring back: a
-damaged `file-key-old`, and a damaged `file-key` while the app has no
-`record`. That is an app with no recovery key yet, whose `file-key` is
-random, or an unfinished setup.
+**Give up the files**, for the keysets that no words can bring back:
 
-1. It is offered only when such a keyset is damaged. Never while it
-   opens, so never for a move that is only unfinished.
+- a damaged `file-key-old`;
+- a `file-key-old` whose hardware key is gone for certain. Only once
+  `record`, `backup` and `file-key` open: that hardware key wrapped other
+  keysets too, and the words or a start over bring those back first;
+- a damaged `file-key` while the app has no `record`. That is an app with
+  no recovery key yet, whose `file-key` is random, or an unfinished
+  setup.
+
+1. It is offered only for such a keyset. Never while it opens, so never
+   for a move that is only unfinished.
 2. Before the user confirms, the screen says plainly that those files
    can then not be opened, on any device.
 3. The keyset file is copied to the set-aside folder, then removed.
@@ -2079,7 +2095,7 @@ random, or an unfinished setup.
    repair it, and without it the app could never make a `file-key`
    again.
 
-Until then, a damaged `file-key-old` counts as absent when a file is
+Until then, such a `file-key-old` counts as absent when a file is
 opened, so the files that `file-key` sealed still open. How an app shows
 the files that were given up is an [open question](#open-questions).
 
@@ -2576,20 +2592,22 @@ constructor, and the tests pass a software one with the same byte layout.
     in between. `file-key-old` only grows. A key ID that would stand for
     two keys is refused. In `StartOverTest` and `MissingKeysetsTest`.
     The warning that files are
-    lost, also after such a stop and beside another `file-key`; and a
+    lost, also after such a stop and beside another `file-key`; file keys
+    that are only in memory, before words and before a start over; and a
     note with wrong bytes. In `MissingKeysetsTest`.
 11. A damaged keyset file. Repaired with proven
     words; refused without proof, with other words, and with a proof
     that holds more keys; a stop after the copy; a set-aside copy is
-    never written over; damage that a prompt found; giving up, and what
-    is never given up; giving up when the file cannot be removed. In
+    never written over; damage that a prompt found; giving up, also a
+    `file-key-old` whose hardware key is gone, and what is never given
+    up; giving up when the file cannot be removed. In
     `RepairTest` and `KeysetFilesTest`.
 12. Every keyset in memory is dropped after a write
     ([Keys in memory](#keys-in-memory), point 7),
     so that a change that failed half way leaves nothing stale behind.
     In `StartOverTest`. A change of `file-key-kept` locks nothing. In
     `FileKeyMoveTest`. A write or a removal that failed drops them too,
-    but for the keyset that was written. In `RepairTest`,
+    but for the keysets that rule names. In `RepairTest`,
     `FileKeyMoveTest`, `AppLockTest` and `SyncKeysTest`.
 13. The checks of the words before the app lock.
     Four words of the kept key, and all 24 words, give a proof that names
@@ -2796,7 +2814,7 @@ and [notifications.md](../architecture/notifications.md#while-the-app-lock-is-on
 | How a user starts over after a setup that stopped half way (open question 11) | An explicit start over. The old file keys join `file-key-old`, and the `backup` of the unfinished setup is copied aside and written over. It is an exception to rule 2, and the page says why it is safe ([Starting over without the words](#starting-over-without-the-words)). |
 | A user who lost key files and the 24 words (open question 11) | May start over with a new recovery key, after a warning that the app's files can then never be opened again. Without the words nothing brings them back, and without start over the app could never make a backup or take a file again. The apps offer it whichever of `record`, `backup` and `file-key` is gone, or only their hardware keys ([Starting over without the words](#starting-over-without-the-words), step 1). |
 | A keyset file that is damaged while its hardware key lives (open question 12) | Repair with proven words: an exact match of another stored keyset. The damaged file is copied aside and kept, never deleted, and the keyset is stored again ([A damaged keyset file](#a-damaged-keyset-file)). |
-| A damaged keyset that no words can bring back | "Give up these files", offered only when `file-key-old`, or the `file-key` of an app without `record`, is damaged. A plain warning comes first: those files can then not be opened on any device. |
+| A damaged keyset that no words can bring back | "Give up these files", offered only when `file-key-old`, or the `file-key` of an app without `record`, is damaged, or when the hardware key of `file-key-old` is gone and the app has its other keys. A plain warning comes first: those files can then not be opened on any device. |
 | The random file keys of a database that is damaged and put aside | Kept until the user deletes that database ([The keys of a damaged database](#the-keys-of-a-damaged-database), [ADR 0053](../adr/0053-the-old-file-keys-stay-with-a-damaged-database.md)). |
 | `file-key` damaged under the app lock | Repaired under a key that needs no prompt. The app lock is then off, and the app lock screens tell the user. |
 | The permission `USE_BIOMETRIC` (open question 4) | [ADR 0031](../adr/0031-use-biometric-for-the-system-prompt.md): `core/security` declares it, Catalog removes it, and the APK rules check allows it per app. |
