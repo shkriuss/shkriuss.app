@@ -55,6 +55,8 @@ Its specification is
   A damaged photo went into the backup as a good one.
 - A restore now replaces a photo that Meals found damaged with the whole
   one of the backup. Before, the photo stayed damaged.
+- If the phone cannot read one photo, sync no longer stops for all your
+  meals and photos. Only that photo waits.
 - Meals now makes sure that new photos are in the phone's storage for
   good when you save a meal. Before, they could be gone if the phone lost
   its power shortly after.

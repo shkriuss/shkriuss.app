@@ -85,7 +85,8 @@ data class Limits(val records: Int, val bytes: Int, val fileItems: Int) {
 
 /**
  * What Sync last learned of one data app: `head.<app>`, `known.<app>`,
- * `good.<app>`, `on.<app>`, `work.<app>` and `poked.<app>`.
+ * `good.<app>`, `on.<app>`, `work.<app>`, `poked.<app>`, `failed.<app>`
+ * and `retry.<app>`.
  */
 data class AppSync(
     /** The app's cursor when a run last served it, from its last `status`: a run serves the app when the server's head is not this. */
@@ -104,11 +105,16 @@ data class AppSync(
     val work: Boolean = false,
     /** It poked, and no run has started on it since. */
     val poked: Boolean = false,
+    /** Runs in a row, 0 to 3, that left it because the server could not do a request that carried one item of it. */
+    val failed: Int = 0,
+    /** The end of the 4-hour wait after the third of them. */
+    val retryAt: Long? = null,
 ) {
     init {
         require(head >= 0) { "A head is not below 0" }
         require(known >= 0) { "Known is not below 0" }
-        require(goodAt == null || isTime(goodAt)) { "Not a time" }
+        require(failed in 0..SyncState.MOST_FAILED_RUNS) { "At most three failed runs are counted" }
+        require((goodAt == null || isTime(goodAt)) && (retryAt == null || isTime(retryAt))) { "Not a time" }
     }
 }
 
@@ -277,3 +283,12 @@ internal fun SyncState.afterPassedRequest(clockRight: Boolean = true): SyncState
 
 /** This state with no failed run, and nothing that one left. */
 internal fun SyncState.withoutFailedRuns(): SyncState = copy(failedRuns = 0, retryAt = null, certificateDates = false)
+
+/**
+ * A **Close the server** got no answer that ended it, and goes again at a
+ * start of Sync until the server answers: on a joined phone at the next
+ * one, on a phone stopped for a version once that stop ends (docs/apps/
+ * sync/spec.md, "Settings"). Nothing sends it again after another stop.
+ */
+internal val SyncState.closeWaits: Boolean
+    get() = closing && (stage == Stage.JOINED || stop?.endsTheJoin == false)

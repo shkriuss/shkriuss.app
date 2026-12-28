@@ -63,6 +63,8 @@ again with search. Its specification is
   Pick it again." Before, Notes kept the incomplete file without a word.
 - If the phone could not look at a stored file for a moment, Notes no
   longer calls it missing or damaged.
+- If the phone cannot read one attached file, sync no longer stops for
+  all your notes and files. Only that file waits.
 - Notes now makes sure that files you added are in the phone's storage
   for good before their rows stop saying "Adding". Before, they could be
   gone if the phone lost its power shortly after.

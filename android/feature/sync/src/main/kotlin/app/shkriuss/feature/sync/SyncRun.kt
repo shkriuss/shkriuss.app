@@ -57,7 +57,7 @@ enum class RunEnd {
     /** A wait holds: the day's limit, or the 4 hours after three failed runs. No request was made. */
     WAITING,
 
-    /** Every request passed. */
+    /** It served every app that needed it, but for those that an answer of their own left out of this run. */
     WORKED,
 
     /** It ended early: the server could not be reached, refused, or a problem holds. The state says which. */
@@ -187,6 +187,12 @@ class SyncRun(
         /** A courier call of the app being served failed: it is left for this run, and nothing records it as served well. */
         private var appLeft = false
 
+        /** True once a part of a file of the app being served went to the server or came from it. */
+        private var filePartMoved = false
+
+        /** The apps that a request with one item failed for: this run does not serve them again. */
+        private val leftForOneItem = mutableSetOf<String>()
+
         /** The apps that got a result `05`: they get no further batch in this run. */
         private val noMoreBatchesFor = mutableSetOf<String>()
 
@@ -224,9 +230,9 @@ class SyncRun(
             if (firstOfDay && uncallable.isNotEmpty()) {
                 write { state -> uncallable.fold(state) { marked, app -> marked.withApp(app.name.value) { it.copy(work = true) } } }
             }
-            // A poke of an app that cannot be called now, or that is gone, becomes work: it is served once it can be
-            // called, and it does not make the job run again and again (runsAgain).
-            val callable = apps.map { it.name.value }.toSet()
+            // A poke of an app that cannot be called now, that is gone, or whose own 4-hour wait holds, becomes work: it
+            // is served once it can be, and it does not make the job run again and again (runsAgain).
+            val callable = apps.filterNot { waits(it.name.value) }.map { it.name.value }.toSet()
             if (store.now().apps.any { (name, app) -> app.poked && name !in callable }) {
                 write { state ->
                     state.apps.filter { (name, app) -> app.poked && name !in callable }.keys
@@ -239,7 +245,7 @@ class SyncRun(
             val keyMoved = start.keyId != heads.keyId
             if (epochMoved || keyMoved) takeEpoch(heads.epoch, heads.keyId)
             // The user may ask because an app has a change that Sync knows nothing of: its poke was lost.
-            var toServe = apps.filter { asked || firstOfDay || epochMoved || keyMoved || needs(it.name.value, heads) }
+            var toServe = apps.filter { it.name.value in callable && (asked || firstOfDay || epochMoved || keyMoved || needs(it.name.value, heads)) }
             repeat(PASSES) {
                 toServe.forEach {
                     checkStop()
@@ -247,7 +253,7 @@ class SyncRun(
                 }
                 // A poke that came while the run served its app marks it again: it is served again before the run ends.
                 // One left after the last pass makes the job run again (runsAgain).
-                toServe = apps.filter { store.now().app(it.name.value).poked }
+                toServe = apps.filter { it.name.value in callable && it.name.value !in leftForOneItem && store.now().app(it.name.value).poked }
                 if (toServe.isEmpty()) return@repeat
             }
             // An app whose status failed would else wait a day for the check that finds a lost poke.
@@ -274,6 +280,9 @@ class SyncRun(
             val head = heads.of(app)
             return known.poked || known.work || head.head != known.head || head.told < known.known
         }
+
+        /** The 4-hour wait of [app] after three runs that left it for one item holds, and the user did not ask for this run. */
+        private fun waits(app: String): Boolean = !asked && store.now().app(app).retryAt?.let { clock.nowMillis() < it } == true
 
         /** `info`, and its limits. A version other than 1 stops sync; a closed server too. */
         fun readInfo() {
@@ -342,8 +351,31 @@ class SyncRun(
                     // Every app compares everything: each courier call from now on carries the new epoch.
                     takeEpoch(moved.epoch)
                     if (++epochs >= MOST_EPOCHS) throw EndRun(Reason.Fault)
+                } catch (_: OneItemFailed) {
+                    leaveForOneItem(app.name.value)
+                    return
                 } finally {
                     progress.value = null
+                }
+            }
+        }
+
+        /**
+         * The server could not do a request that carried one item of [app]:
+         * only this app is left, and the run goes on with the next one. Its
+         * row says so. The next run tries again, and after three such runs
+         * in a row one every 4 hours, as after three failed runs. A run that
+         * moved a part of a file got further, so the count starts again: with
+         * many files, a part that fails by chance now and then would else
+         * cost 4 hours each time.
+         */
+        private fun leaveForOneItem(app: String) {
+            leftForOneItem += app
+            val now = clock.nowMillis()
+            write { state ->
+                state.withApp(app) {
+                    val failed = if (filePartMoved) 1 else minOf(it.failed + 1, SyncState.MOST_FAILED_RUNS)
+                    it.copy(work = true, failed = failed, retryAt = if (failed == SyncState.MOST_FAILED_RUNS) now + RETRY_WAIT_MILLIS else null)
                 }
             }
         }
@@ -353,6 +385,7 @@ class SyncRun(
             // The poke becomes work: if no status comes, or the job stops, the next run serves the app again.
             write { state -> state.withApp(name) { it.copy(poked = false, work = it.work || it.poked) } }
             appLeft = false
+            filePartMoved = false
             val context = courierContext()
             val status = statusOf(app, context) ?: return
             // Nothing of a status of another epoch is kept.
@@ -366,7 +399,14 @@ class SyncRun(
                 status.comparison == ComparisonState.FETCHING || status.wantsFetch
             if (needsFetch && !fetchAll(app, context, status)) return
             if (!sendBatches(app, context, comparison = false)) return
-            val streamsSent = moveStreams(app, context) ?: return
+            val streamsSent = try {
+                moveStreams(app, context) ?: return
+            } catch (failed: OneItemFailed) {
+                // The records of the app do not wait for a file that the server cannot take or give: not those of the files
+                // that went just now, and not those of a comparison, which at a first sync are all of them.
+                if (sendBatches(app, context, comparison = false)) sendBatches(app, context, comparison = true)
+                throw failed
+            }
             if (streamsSent && !sendBatches(app, context, comparison = false)) return
             if (!sendBatches(app, context, comparison = true)) return
             val after = statusOf(app, context) ?: return
@@ -394,7 +434,10 @@ class SyncRun(
             val work = status.hasOrdinaryChanges || status.hasComparisonRecords || status.hasStreamsToMove ||
                 status.comparison != ComparisonState.NONE || status.wantsFetch
             write { state ->
-                state.withApp(name) { it.copy(on = status.isOn, work = status.isOn && work, goodAt = if (goodNow) clock.nowMillis() else it.goodAt) }
+                state.withApp(name) {
+                    val known = it.copy(on = status.isOn, work = status.isOn && work)
+                    if (goodNow) known.copy(goodAt = clock.nowMillis(), failed = 0, retryAt = null) else known
+                }
             }
         }
 
@@ -442,6 +485,7 @@ class SyncRun(
                 val fetched = when (val answer = retrying { server.fetch(session, name, cursor, known, context.epoch, mostRecords().also { asked = it }) }) {
                     is ServerAnswer.Done -> answer.value
                     is ServerAnswer.OtherEpoch -> throw EpochMoved(answer.epoch)
+                    ServerAnswer.OutOfCpuTime, ServerAnswer.TooMuch -> throw OneItemFailed()
                     else -> fail(answer)
                 }
                 passed()
@@ -530,8 +574,8 @@ class SyncRun(
                         write { it.withDayWait(DayWait.COMPARISONS, clock.nowMillis()) }
                         return true
                     }
-                    ServerAnswer.OutOfCpuTime -> if (!halve() || ++tries > MOST_TRIES) fail(answer)
-                    ServerAnswer.TooMuch -> if (!lessAfterTooMuch() || ++tries > MOST_TRIES) fail(answer)
+                    ServerAnswer.OutOfCpuTime -> if (!halve() || ++tries > MOST_TRIES) throw OneItemFailed()
+                    ServerAnswer.TooMuch -> if (!lessAfterTooMuch() || ++tries > MOST_TRIES) throw OneItemFailed()
                     is ServerAnswer.OtherEpoch -> throw EpochMoved(answer.epoch)
                     else -> fail(answer)
                 }
@@ -580,7 +624,7 @@ class SyncRun(
                 checkStop()
                 if (filesStopped) return
                 val files = group.map { it.fileIdBytes to it.deletedNumber }
-                val results = fileValue(server.filesDelete(session, app.name.value, files)) ?: return
+                val results = fileValue(server.filesDelete(session, app.name.value, files), files.size) ?: return
                 passed()
                 group.zip(results).forEach { (stream, result) ->
                     // After NOT_NOW the next run asks again. With no answer from the app, it is left for this run.
@@ -612,7 +656,7 @@ class SyncRun(
                 val have = mutableListOf<Long>()
                 for (group in streams.chunked(fileItems())) {
                     checkStop()
-                    have += fileValue(server.filesHave(session, app.name.value, group.map { StreamRef(it.fileIdBytes, it.hash) })) ?: return false
+                    have += fileValue(server.filesHave(session, app.name.value, group.map { StreamRef(it.fileIdBytes, it.hash) }), group.size) ?: return false
                     // Each request that passes clears the fault and the clock, also one that a device action found while the run went.
                     passed()
                 }
@@ -634,11 +678,12 @@ class SyncRun(
                     }
                     if (stopped || filesStopped || !filesMayMove()) return@forEach
                     // Damaged bytes never go to the server under the name of the good stream. A stream that could not
-                    // be read at all is no proof of that: the app is left for this run, and nothing is said about it.
+                    // be read to its end is no proof of that, and nothing is said about it.
                     when (hashOf(stream)) {
                         HashCheck.FITS -> queue(stream, first, chunks)
                         HashCheck.DOES_NOT_FIT -> if (courier().streamSent(app, context, stream.fileIdBytes, stream.hash, fits = false) !is CourierAnswer.Done) appLeft = true
-                        HashCheck.UNREADABLE -> appLeft = true
+                        HashCheck.UNREADABLE -> failed += stream.fileId
+                        HashCheck.NO_ANSWER -> appLeft = true
                     }
                 }
                 flush()
@@ -649,15 +694,14 @@ class SyncRun(
              * Whether the stored stream, read to its end, fits the hash and
              * the length that `streams` named. It does not fit only when it
              * was read past its listed length or its hash differs, or the
-             * app says it has no stream. No answer, a refusal, a failed pipe
-             * and a stream that ends early, as when the app's process ends
-             * during the read, prove nothing about its bytes. The read stops
+             * app says it has no stream. A stream that ends early, no answer
+             * and a refusal prove nothing about its bytes. The read stops
              * one byte past the listed length, and when Android stops the job.
              */
             private fun hashOf(stream: ListedStream): HashCheck {
                 val input = when (val answer = courier().readStream(app, context, stream.fileIdBytes)) {
                     is CourierAnswer.Done -> answer.value ?: return HashCheck.DOES_NOT_FIT
-                    else -> return HashCheck.UNREADABLE
+                    else -> return HashCheck.NO_ANSWER
                 }
                 return try {
                     input.use {
@@ -673,7 +717,7 @@ class SyncRun(
                         }
                     }
                 } catch (_: IOException) {
-                    HashCheck.UNREADABLE
+                    HashCheck.NO_ANSWER
                 }
             }
 
@@ -690,9 +734,16 @@ class SyncRun(
 
             private fun queue(stream: ListedStream, first: Int, chunks: Int) {
                 val key = stream.fileId
-                val input = (courier().readStream(app, context, stream.fileIdBytes) as? CourierAnswer.Done)?.value
-                if (input == null) {
+                val answer = courier().readStream(app, context, stream.fileIdBytes)
+                if (answer !is CourierAnswer.Done) {
                     appLeft = true
+                    return
+                }
+                // The app no longer has the stream, as when its file was deleted since the check. As below, where a read
+                // ends early, only this file waits for the next run.
+                val input = answer.value
+                if (input == null) {
+                    failed += key
                     return
                 }
                 byId[key] = stream
@@ -703,7 +754,7 @@ class SyncRun(
                         // means the stored stream no longer fits, though no chunk of it goes.
                         for (number in 0 until first) {
                             val bytes = readFully(it, chunkLength(stream.length, number), ::checkStop) ?: run {
-                                appLeft = true
+                                failed += key
                                 return
                             }
                             if (!StreamHash.of(ByteArrayInputStream(bytes)).contentEquals(chunkHashes[key]?.getOrNull(number))) {
@@ -713,9 +764,8 @@ class SyncRun(
                         }
                         for (number in first until chunks) {
                             val length = chunkLength(stream.length, number)
-                            // A stream that ends early on this second read is a failed courier call too.
                             val bytes = readFully(it, length, ::checkStop) ?: run {
-                                appLeft = true
+                                failed += key
                                 return
                             }
                             if (pending.isNotEmpty() && (pending.size >= fileItems() || pending.sumOf { (_, chunk) -> chunk.bytes.size } + length > CHUNK_BYTES)) flush()
@@ -754,7 +804,7 @@ class SyncRun(
                 progress.value = RunProgress(app.name.value, RunStep.SENDING_FILES, done, total)
                 val chunks = pending.toList()
                 pending.clear()
-                val stored = fileValue(server.filesSend(session, app.name.value, chunks.map { it.second })) ?: run {
+                val stored = fileValue(server.filesSend(session, app.name.value, chunks.map { it.second }), chunks.size) ?: run {
                     // A full server: this sender stops reading chunks too.
                     if (sendingStopped) stopped = true
                     return
@@ -766,6 +816,7 @@ class SyncRun(
                         failed += key
                         return@forEach
                     }
+                    filePartMoved = true
                     done += chunk.bytes.size
                     val remaining = (left[key] ?: 0) - 1
                     left[key] = remaining
@@ -826,13 +877,14 @@ class SyncRun(
                                 number++
                             }
                             progress.value = RunProgress(app.name.value, RunStep.FETCHING_FILES, done, total)
-                            val fetched = fileValue(server.filesFetch(session, app.name.value, refs)) ?: return false
+                            val fetched = fileValue(server.filesFetch(session, app.name.value, refs), refs.size) ?: return false
                             passed()
                             for ((ref, chunk) in refs.zip(fetched)) {
                                 // A chunk the server lacks: another device must send it first. The app still wants the stream.
                                 chunk ?: return false
                                 val skip = (here - ref.number.toLong() * CHUNK_BYTES).coerceAtLeast(0).toInt()
                                 writeAll(it, chunk, skip)
+                                filePartMoved = true
                                 done += chunk.size - skip
                                 here += chunk.size - skip
                             }
@@ -875,15 +927,18 @@ class SyncRun(
         }
 
         /**
-         * The value of a file request's [answer]. After a lack of CPU time
-         * or a `0C` the request is not made again as it was: what one
-         * request carries is halved, or `info` read again, and the files
-         * wait for the next run (null). Any other answer ends the run.
+         * The value of the [answer] to a file request that carried [items].
+         * After a lack of CPU time or a `0C` the request is not made again
+         * as it was: what one request carries is halved, or `info` read
+         * again, and the files wait for the next run (null). One that
+         * carried one item cannot get smaller, whatever the limit is: it
+         * halves nothing and leaves the app for this run. Any other answer
+         * ends the run.
          */
-        private fun <T> fileValue(answer: ServerAnswer<T>): T? = when (answer) {
+        private fun <T> fileValue(answer: ServerAnswer<T>, items: Int): T? = when (answer) {
             is ServerAnswer.Done -> answer.value
-            ServerAnswer.OutOfCpuTime -> if (halve(files = true)) null.also { filesStopped = true } else fail(answer)
-            ServerAnswer.TooMuch -> if (lessAfterTooMuch(files = true)) null.also { filesStopped = true } else fail(answer)
+            ServerAnswer.OutOfCpuTime -> if (items > 1 && halve(files = true)) null.also { filesStopped = true } else throw OneItemFailed()
+            ServerAnswer.TooMuch -> if (items > 1 && lessAfterTooMuch(files = true)) null.also { filesStopped = true } else throw OneItemFailed()
             // A full server takes no more chunks, and fetching goes on (spec, Problems).
             ServerAnswer.Full -> null.also { serverFull() }
             else -> fail(answer)
@@ -946,13 +1001,23 @@ class SyncRun(
     /** Thrown inside a run when the server names another epoch: the app is served again with it. */
     private class EpochMoved(val epoch: SyncId) : Exception("Another epoch")
 
+    /** Thrown inside a run when the server could not do a request that carries one item, or no smaller one: the app is left for this run. */
+    private class OneItemFailed : Exception("One item could not be sent or fetched")
+
     /** What reading a stream to its end showed. */
     private enum class HashCheck {
         FITS,
         DOES_NOT_FIT,
 
-        /** It could not be read: no answer, no stream, or a pipe that failed. That proves nothing about its bytes. */
+        /**
+         * The stream ended early, as when the phone's storage cannot read
+         * the file. That proves nothing about its bytes: only this file
+         * waits. If the app's process ended, the next call to it shows it.
+         */
         UNREADABLE,
+
+        /** The app gave no answer, refused, or gave no more bytes for as long as a call may take: it is left for this run. */
+        NO_ANSWER,
     }
 
     /** Thrown inside a run when Android stopped its job. Nothing is written for it. */
@@ -1158,8 +1223,9 @@ internal fun SyncState.withWaitsOver(now: Long): SyncState {
     val until = state.dayWaitUntil
     // A day wait ends at 00:00 UTC, and one that ends more than 24 hours ahead is over.
     if (until != null && (now >= until || until - now > SyncRun.DAY_MILLIS)) state = state.copy(dayWait = null, dayWaitUntil = null)
-    val retry = state.retryAt
-    if (retry != null && (now >= retry || retry - now > SyncRun.RETRY_WAIT_MILLIS)) state = state.copy(retryAt = null)
+    fun isOver(retry: Long?): Boolean = retry != null && (now >= retry || retry - now > SyncRun.RETRY_WAIT_MILLIS)
+    if (isOver(state.retryAt)) state = state.copy(retryAt = null)
+    state.apps.filterValues { isOver(it.retryAt) }.keys.forEach { name -> state = state.withApp(name) { it.copy(retryAt = null) } }
     val halvedAt = state.halvedAt
     if (state.halved > 0 && (halvedAt == null || now - halvedAt >= SyncRun.HALVING_UNDONE_MILLIS || halvedAt > now)) {
         state = state.copy(halved = state.halved - 1, halvedAt = now)

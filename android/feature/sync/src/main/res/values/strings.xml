@@ -145,6 +145,7 @@
     <!-- What TalkBack reads: %1$s and %2$s are sizes in words, such as 120 megabytes. -->
     <string name="sync_sending_files_spoken">Sending files, %1$s of %2$s</string>
     <string name="sync_fetching_files_spoken">Fetching files, %1$s of %2$s</string>
+    <string name="sync_item_failed">The server could not handle one item of %1$s. Sync tries again later.</string>
     <string name="sync_files_wait">Files wait for Wi-Fi.</string>
     <!-- %1$s is 00:00 UTC in the phone's time, such as 04:00. -->
     <string name="sync_comparison_waits">Comparing everything. It goes on at %1$s.</string>
@@ -224,6 +225,10 @@
     <string name="sync_close_the_server">Close the server</string>
     <string name="sync_close_question">Close the server?</string>
     <string name="sync_close_text">Every device stops syncing with it, for good. Nothing on any phone is deleted. To sync again, you deploy a new server.</string>
+    <!-- Under Close the server, while a close got no answer. The button is Cancel. -->
+    <string name="sync_close_waits">Waits for the server. Sync sends the request again each time it starts, until the server answers. Cancel cannot help if the first request did arrive: the server is closed then.</string>
+    <!-- TalkBack's name for that Cancel. -->
+    <string name="sync_cancel_closing">Cancel closing the server</string>
     <string name="sync_closed_title">The server is closed</string>
     <string name="sync_closed_text">Now delete the Worker, its database and its bucket in the Cloudflare dashboard. That removes your data from the server.</string>
     <string name="sync_ok">OK</string>

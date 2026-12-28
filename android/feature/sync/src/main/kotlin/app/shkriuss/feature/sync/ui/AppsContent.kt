@@ -254,6 +254,7 @@ internal fun appLineText(line: AppLine, app: String, format: SyncFormat): String
         RunStep.SENDING_FILES -> stringResource(R.string.sync_sending_files, format.size(line.done), format.size(line.total))
         RunStep.FETCHING_FILES -> stringResource(R.string.sync_fetching_files, format.size(line.done), format.size(line.total))
     }
+    AppLine.ItemFailed -> stringResource(R.string.sync_item_failed, app)
     AppLine.FilesWaitForWifi -> stringResource(R.string.sync_files_wait)
     is AppLine.ComparisonWaits -> stringResource(R.string.sync_comparison_waits, format.time(line.until))
     AppLine.Comparing -> stringResource(R.string.sync_comparing)

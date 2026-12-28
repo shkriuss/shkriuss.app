@@ -502,7 +502,9 @@ destroying it.
      at its start, after this rule ran: every device key that the
      Keystore's list shows, but the one its state names
      (`SyncKeys.deleteOtherDeviceKeys`). Only keys that the list shows,
-     so a list that failed deletes nothing.
+     so a list that failed deletes nothing. A start that finds its state
+     file there but cannot read it deletes none either: it does not know
+     which key the state names.
 
 #### Why four keys
 

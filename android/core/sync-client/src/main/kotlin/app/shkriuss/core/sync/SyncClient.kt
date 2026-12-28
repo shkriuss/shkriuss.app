@@ -501,14 +501,21 @@ class SyncClient(
         streamsToMove = moves
     }
 
-    /** `readStream`: the stored stream of [fileId], or null if the app does not want it sent now. */
+    /** `readStream`: the stored stream of [fileId], or null if the app does not want it sent now, or cannot open it now. */
     suspend fun readStream(call: CourierCall, fileId: String): InputStream? = oneAtATime.withLock {
         val wanted = database.withWriteTransaction {
             val store = SyncStore(this)
             if (!store.begin(call).canSend) return@withWriteTransaction false
             store.stream(fileId)?.let { store.workFor(it) } == StreamWork.SEND
         }
-        if (wanted) content.openStream(fileId) else null
+        if (!wanted) return@withLock null
+        try {
+            content.openStream(fileId)
+        } catch (_: IOException) {
+            // Only this file waits. An error here would be no answer, and the Sync app would leave the whole app. It
+            // now says that the stream does not fit, and [streamSent] looks for itself.
+            null
+        }
     }
 
     /**
@@ -842,7 +849,10 @@ class SyncClient(
                     unsend(id)
                     continue
                 }
-                if (record.isDeleted && record.streamLength != null && storedStreamHash(record) == null) {
+                val length = record.streamLength
+                if (record.isDeleted && length != null && storedStreamHash(record) == null) {
+                    // Its stream may be here, and cannot be read now: the record waits.
+                    if (content.mayHaveStream(id, length)) continue
                     // A deleted file's record whose stream is on no phone and whose hash nobody told this one cannot be
                     // sealed. No device needs it until one sends a version of it, and then the hash comes with that
                     // version and the record goes into To send again.
@@ -1231,15 +1241,20 @@ class SyncClient(
     /**
      * The hash of a stored file's stream, for the order of ties: the one
      * sync keeps, or computed from the stored stream and then kept. Null
-     * for a record without a stream, or one whose stream is not here and
-     * was never hashed.
+     * for a record without a stream, or one that was never hashed and
+     * whose stream is not here or cannot be read now.
      */
     private suspend fun SyncStore.storedStreamHash(record: SyncRecord): ByteArray? {
         val length = record.streamLength ?: return null
         val stream = stream(record.id)
         stream?.hash?.let { return Hex.parse(it) }
         if (!content.hasStream(record.id, length)) return null
-        val hash = content.openStream(record.id).use(::sha256)
+        val hash = try {
+            content.openStream(record.id).use(::sha256)
+        } catch (_: IOException) {
+            // One file that cannot be read holds up nothing else of the app.
+            return null
+        }
         putStream((stream ?: StreamState.of(record.id, length, here = true)).copy(hash = hash))
         return Hex.parse(hash)
     }

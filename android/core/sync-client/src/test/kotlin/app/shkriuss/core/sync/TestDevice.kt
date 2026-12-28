@@ -295,7 +295,17 @@ class TestDevice(
             when (work) {
                 StreamWork.SEND.code -> {
                     if (!server.has(fileId, hash)) {
-                        val bytes = client.readStream(call(), fileId)?.use { it.readBytes() } ?: continue
+                        val stream = client.readStream(call(), fileId)
+                        if (stream == null) {
+                            client.streamSent(call(), fileId, Hex.parse(hash)!!, fits = false)
+                            continue
+                        }
+                        val bytes = try {
+                            stream.use { it.readBytes() }
+                        } catch (_: IOException) {
+                            // The pipe ends early. That says nothing of the bytes: the file waits for the next run.
+                            continue
+                        }
                         if (sha256(bytes) != hash) {
                             client.streamSent(call(), fileId, Hex.parse(hash)!!, fits = false)
                             continue

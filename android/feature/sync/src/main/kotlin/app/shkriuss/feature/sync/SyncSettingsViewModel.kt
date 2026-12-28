@@ -32,6 +32,10 @@ data class SettingsScreen(
     val canClose: Boolean = false,
     /** A close goes. */
     val closing: Boolean = false,
+    /** A close got no answer that ended it: it goes again at each start of Sync until the server answers. **Cancel** is offered. */
+    val closeWaits: Boolean = false,
+    /** **Cancel** of that close goes. */
+    val cancelling: Boolean = false,
     val message: SettingsMessage? = null,
 )
 
@@ -39,7 +43,8 @@ data class SettingsScreen(
  * The ViewModel of Sync's Settings (docs/apps/sync/spec.md, "Settings"):
  * **Files on mobile data**, the server, and **Close the server**. A close
  * that ends shows its dialog from the stored state, so it shows again at
- * the next start until it is read.
+ * the next start until it is read. One that got no answer shows that it
+ * waits, with **Cancel**.
  */
 class SyncSettingsViewModel(
     private val services: SyncServices,
@@ -48,7 +53,12 @@ class SyncSettingsViewModel(
     private val local = MutableStateFlow(Local())
 
     /** [filesOnMobile]: the value of the last tap, until its write ended. */
-    private data class Local(val closing: Boolean = false, val message: SettingsMessage? = null, val filesOnMobile: Boolean? = null)
+    private data class Local(
+        val closing: Boolean = false,
+        val cancelling: Boolean = false,
+        val message: SettingsMessage? = null,
+        val filesOnMobile: Boolean? = null,
+    )
 
     /** The taps of **Files on mobile data**, counted on the main thread. */
     private var taps = 0
@@ -60,6 +70,9 @@ class SyncSettingsViewModel(
             address = state.address?.let(ServerAddress::shown),
             canClose = state.stage == Stage.JOINED,
             closing = local.closing,
+            // While a close of this screen goes, nothing waits yet.
+            closeWaits = state.closeWaits && !local.closing,
+            cancelling = local.cancelling,
             message = local.message,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsScreen())
@@ -87,7 +100,7 @@ class SyncSettingsViewModel(
     fun close() {
         // Only while this phone is joined: a stopped phone sends no `account/delete`.
         val confirmedIn = services.store.now()
-        if (local.value.closing || confirmedIn.stage != Stage.JOINED) return
+        if (local.value.closing || local.value.cancelling || confirmedIn.stage != Stage.JOINED) return
         local.update { it.copy(closing = true) }
         // On the scope of Sync's services, not this screen's: a close the user confirmed goes also when the screen is
         // left at once. Only in the join the user confirmed it in: after a Leave and a new join meanwhile, nothing goes.
@@ -105,6 +118,23 @@ class SyncSettingsViewModel(
                     },
                 )
             }
+        }
+    }
+
+    /**
+     * **Cancel** of a close that waits: no start sends it again. A request
+     * that is on its way now is waited for: if the server answers it, the
+     * close ended, and its dialog shows.
+     */
+    fun cancelClose() {
+        val shownIn = services.store.now()
+        if (local.value.closing || local.value.cancelling) return
+        local.update { it.copy(cancelling = true) }
+        // On the scope of Sync's services, as the close: it goes also when the screen is left at once.
+        val cancelled = services.scope.async(work) { services.devices.cancelClose(shownIn) }
+        viewModelScope.launch {
+            val saved = cancelled.await()
+            local.update { it.copy(cancelling = false, message = if (saved) it.message else SettingsMessage.NOT_SAVED) }
         }
     }
 

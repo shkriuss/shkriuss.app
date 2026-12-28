@@ -73,6 +73,10 @@ class AppsViewModelTest {
         val sending = RunProgress("water", RunStep.SENDING_FILES, 120_000_000, 1_200_000_000)
         assertEquals(AppLine.Running(RunStep.SENDING_FILES, 120_000_000, 1_200_000_000), lineOf(CourierAnswer.Done(status(changes = true)), progress = sending))
         assertEquals("a run serves it: it answered the run", AppLine.Running(RunStep.SENDING_FILES, 120_000_000, 1_200_000_000), lineOf(CourierAnswer.NoAnswer, progress = sending))
+        val leftForOneItem = SyncState().withApp("water") { it.copy(failed = 1) }
+        assertEquals(AppLine.ItemFailed, lineOf(CourierAnswer.Done(status(changes = true, streams = true)), leftForOneItem, metered = true))
+        assertEquals(AppLine.Off, lineOf(CourierAnswer.Done(status(on = false)), leftForOneItem))
+        assertEquals(AppLine.Running(RunStep.SENDING_FILES, 120_000_000, 1_200_000_000), lineOf(CourierAnswer.Done(status(changes = true)), leftForOneItem, sending))
         assertEquals(AppLine.FilesWaitForWifi, lineOf(CourierAnswer.Done(status(streams = true)), metered = true))
         assertEquals(AppLine.HasFiles, lineOf(CourierAnswer.Done(status(streams = true)), SyncState(filesOnMobile = true), metered = true))
         val waits = SyncState(dayWait = DayWait.COMPARISONS, dayWaitUntil = SyncRun.DAY_MILLIS)
@@ -500,7 +504,7 @@ class AppsViewModelTest {
     @Test
     fun theDialogOfACloseShowsOnlyOnceTheCloseEnded() {
         val joined = SyncState(stage = Stage.JOINED, closing = true)
-        assertFalse("a close that got no answer shows nothing", SyncModels.closeEnded(joined))
+        assertFalse("a close that got no answer has not ended", SyncModels.closeEnded(joined))
         assertTrue(SyncModels.closeEnded(SyncState(stage = Stage.STOPPED, stop = Stop.CLOSED, closing = true)))
         assertTrue("after Join another server", SyncModels.closeEnded(SyncState(closing = true)))
         assertFalse(SyncModels.closeEnded(SyncState(stage = Stage.STOPPED, stop = Stop.CLOSED)))

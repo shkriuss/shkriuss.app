@@ -521,6 +521,26 @@ class SyncScreensTest {
     }
 
     @Test
+    fun aCloseThatWaitsHasItsLineAndACancelThatTalkBackNames() {
+        test.joined()
+        start()
+        compose.tap(R.string.sync_settings)
+        compose.waitForText(R.string.sync_close_the_server)
+        val line = hasText(words(R.string.sync_close_waits))
+        val cancel = hasContentDescription(words(R.string.sync_cancel_closing)) and hasClickAction()
+        compose.onNode(line).assertDoesNotExist()
+        // A close got no answer.
+        test.store.update { it.copy(closing = true) }
+        compose.waitFor(line and polite)
+        compose.waitFor(cancel)
+        compose.onNode(cancel).performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(line).fetchSemanticsNodes().isEmpty() }
+        assertFalse(test.store.now().closing)
+        assertEquals(Stage.JOINED, test.store.now().stage)
+        compose.waitForText(R.string.sync_close_the_server)
+    }
+
+    @Test
     fun theQuestionOfARemoveGoesWhenThePhoneStops() {
         test.joined()
         test.server.devices += ListedOnServer(SyncId(ByteArray(16) { 9 }), ByteArray(65), tbilisi("2026-10-02T12:00"), test.dayOf("2026-11-14"), ByteArray(60))

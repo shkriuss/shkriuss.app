@@ -389,4 +389,45 @@ class SyncAndroidPartsTest {
         courierHeldBy("app.shkriuss.water")
         assertEquals(Courier.STATUS, ResolverCaller(app).call("app.shkriuss.water", Courier.STATUS, Bundle())?.getString("answered"))
     }
+
+    /** The place of Sync's state file, before Android reads it. */
+    private fun stateFile(): File = File(app.dataDir, "shared_prefs/${SyncStateStore.FILE}.xml").also { it.parentFile!!.mkdirs() }
+
+    private fun openStore() = SyncStateStore.open(app)
+
+    @Test
+    fun withNoStateFileThereIsNothingToRead() {
+        assertFalse(stateFile().exists())
+        assertTrue(openStore().wasRead)
+    }
+
+    /** Android gives no value for a file that it cannot open or read, and no error. */
+    @Test
+    fun aStateFileThatCannotBeOpenedWasNotRead() {
+        assertTrue("a folder in its place cannot be opened as a file", stateFile().mkdir())
+        val store = openStore()
+        assertFalse(store.wasRead)
+        assertEquals(SyncState(), store.now())
+    }
+
+    @Test
+    fun aStateFileThatIsCutShortWasNotRead() {
+        stateFile().writeText("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <int name=\"sta")
+        assertFalse(openStore().wasRead)
+    }
+
+    @Test
+    fun aStateFileThatIsLeftOnlyUnderAndroidsSecondNameIsThere() {
+        assertFalse(SyncStateStore.mayHaveFile(app))
+        assertTrue(File("${stateFile()}.bak").createNewFile())
+        assertTrue(SyncStateStore.mayHaveFile(app))
+    }
+
+    @Test
+    fun aStateFileThatWasWrittenIsRead() {
+        stateFile().writeText("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n    <int name=\"stage\" value=\"1\" />\n</map>\n")
+        val store = openStore()
+        assertTrue(store.wasRead)
+        assertEquals(Stage.JOINING, store.now().stage)
+    }
 }

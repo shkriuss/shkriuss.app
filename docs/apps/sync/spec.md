@@ -214,6 +214,7 @@ use it." Only its **Done** takes the address out.
    | It cannot sync now | "Water cannot use its keys now. Open Water." |
    | `status` byte 58 is `01`, `02`, `03` or `04` | "Update Water.", "Enter the new recovery key in Water.", "Water waits for the server to take its new recovery key.", "The server names an older recovery key than Water's." |
    | A run serves it now | "Fetching changes", "Sending changes", "Comparing everything", or "Sending files: 120 MB of 1.2 GB" and "Fetching files: 20 MB of 75 MB" with a `ShkProgressBar` of the share |
+   | The last run left it out because the server could not handle one item of it ([Problems](#problems), point 1) | "The server could not handle one item of Water. Sync tries again later." |
    | Its streams wait for an unmetered network | "Files wait for Wi-Fi." Byte 56 of `status` also counts streams to delete, which go on any network, so the line shows when only deletions wait too. |
    | A comparison waits for the next day (`07 01`) | "Comparing everything. It goes on at 04:00." |
    | A comparison runs | "Comparing everything." |
@@ -305,6 +306,7 @@ data app's `streams` say at the next run.
 | Network | Files on mobile data | A switch, off at first. Under it: "Off: files, and the changes that add or change a file, move only on Wi-Fi and other networks that are not metered. Other changes always go on any network." | Nothing |
 | Server | Server | `sync.example.workers.dev` | Nothing |
 | Server | Close the server | | "Close the server?", "Every device stops syncing with it, for good. Nothing on any phone is deleted. To sync again, you deploy a new server.", with **Close the server** and **Cancel** |
+| Server | A close that waits, while one does | "Waits for the server. Sync sends the request again each time it starts, until the server answers. Cancel cannot help if the first request did arrive: the server is closed then.", with **Cancel** | Nothing |
 | About | Version, Licences | As in Water | As in Water |
 
 Sync sets `closing` before it sends `account/delete`. The answer `00`,
@@ -315,9 +317,14 @@ with **OK**. `closing` stays until **OK**, so the dialog shows again at the
 next start until it is read. A close that gets no answer, or that Sync
 stops before its request leaves, keeps `closing` on a joined phone:
 each start of Sync sends `account/delete` again, for the same join,
-until `00` or `06` comes. Until then sync goes on. A Leave ends such a
-close, and a new address starts a join with no close, so a close never
-goes to another server.
+until `00` or `06` comes. Until then sync goes on, and Settings shows
+that the close waits, also while a version stop holds. **Close the
+server** can be pressed again and sends the request at once. **Cancel**
+clears `closing`, and nothing sends the request again. If an earlier
+request did arrive, the server is closed all the same, and Apps then
+shows the [problem](#problems) of a closed server. A Leave ends such a
+close too, and a new address starts a join with no close, so a close
+never goes to another server.
 
 The buttons of the two code screens, and **Remove**, **Leave**,
 **Leave anyway** and **Close the server**, ignore a tap that comes
@@ -345,7 +352,13 @@ The device line on Apps shows the first that applies, as the protocol's
 
 1. Another epoch (`0B`) is no problem: every data app compares
    everything, and its row says so. After `0C`, Sync reads `info` again
-   and asks for less. A lack of CPU time halves the request.
+   and asks for less. A lack of CPU time halves the request. When a
+   request that cannot get smaller still fails, such as one with a
+   single record or one part of a file, Sync leaves out only that app
+   for this run and goes on with the next one. The app's row says so,
+   until a run serves the app to its end. If the item is a file, the
+   app's records still go: only the record of that file and those of
+   the app's files after it wait.
 2. Android refuses a certificate by the phone's own clock, before the
    server can say what time it is. So a clock by which the certificate
    is not valid never gets a `05`. Sync cannot tell such a clock from a
@@ -401,6 +414,10 @@ fixes what a run does, in which order. Here is the rest.
    After three failed runs, one every 4 hours. **Sync now**, **Try
    again** and **Compare** skip the 4-hour wait, not 00:00 UTC, and
    follow **Files on mobile data**.
+   An app that three runs in a row left out for one item has a 4-hour
+   wait of its own, by the same rules. The other apps sync meanwhile.
+   A run that moved a part of a file of that app starts the count
+   again.
 6. `info` is read when the phone joins, after `0C`, in the first run of
    a day, and at `stop` 4 or 6 at every start of Sync (also the first
    after an update) and on **Try again**. When it names version 1, the
@@ -419,7 +436,7 @@ fixes what a run does, in which order. Here is the rest.
 
 | What | Where | Limits |
 |---|---|---|
-| The device key | Sync's Android Keystore, alias `shk.device.<number>` ([crypto-design.md](../../security/crypto-design.md#the-device-key)) | At most one. From join step 6 until the phone leaves, is removed, or starts another join. |
+| The device key | Sync's Android Keystore, alias `shk.device.<number>` ([crypto-design.md](../../security/crypto-design.md#the-device-key)) | At most one, but for one that a start left because it could not read the state file ([Decided by the owner](#decided-by-the-owner), point 10). From join step 6 until the phone leaves, is removed, or starts another join. |
 | The name key | `shk-keys/record`, wrapped by Sync's Background key ([The name key](../../security/crypto-design.md#the-name-key)) | From the keeper's answer until the phone leaves, stops for good, or starts another join. A stop for a version keeps it. |
 | JobScheduler's jobs | Android's own storage of jobs | The two jobs, their conditions and whether the user asked for the run. No ID, name or address. |
 | State | One preferences file, `app.shkriuss.sync`, in Sync's private storage | The table below |
@@ -428,7 +445,7 @@ fixes what a run does, in which order. Here is the rest.
 |---|---|---|
 | `stage` | 0 not joined, 1 joining, 2 `enrol` sent, 3 joined, 4 stopped | 0 to 4 |
 | `stop` | 1 not a device, 2 removed, 3 closed, 4 update Sync, 5 the key is gone, 6 update the server | 1 to 6, exactly when `stage` is 4 |
-| `closing` | **Close the server** was sent, and the dialog of a close was not yet read | True or false |
+| `closing` | **Close the server** was sent. It was not cancelled, and the dialog of a close was not yet read. | True or false |
 | `joinedAt` | When the join began, at step 2 | A time, from `stage` 1 until the join ends |
 | `address` | The server's address | As [Limits](#limits-and-defaults), from `stage` 1 on |
 | `serverId`, `epoch` | The server ID from `info`; the epoch from `enrol` or `heads` | 32 hex digits. From `stage` 1 and 3 on. |
@@ -446,6 +463,7 @@ fixes what a run does, in which order. Here is the rest.
 | `filesOnMobile` | The setting | True or false. False at first. |
 | `head.<app>`, `known.<app>`, `good.<app>` | The app's cursor and Known when a run last served it, and when a run last ended well | `<app>` an app name. 0 to 9,223,372,036,854,775,807. A time. |
 | `on.<app>`, `work.<app>`, `poked.<app>` | Its last `status`: sync on, work to do. A poke waits. | True or false |
+| `failed.<app>`, `retry.<app>` | Runs in a row that left the app out for one item; the end of its own 4-hour wait | 0 to 3. At most 4 hours after it was written. |
 | `infoAt`, `statusAt`, `devicesAt` | When each was last read | Times |
 | `failedRuns`, `retryAt` | Failed runs in a row; the end of the 4-hour wait | 0 to 3. At most 4 hours after it was written. |
 | `certificateDates` | In the last failed run, Android refused the server's certificate for its dates. It counts only with three failed runs. | True or false |
@@ -481,7 +499,7 @@ fixes what a run does, in which order. Here is the rest.
 | The list of devices | At most 1,000. A longer answer is a fault. |
 | Removed devices remembered | Every one, up to 10,000 with the ones still being removed. A server that shows more counts as a fault, so no removed device is ever forgotten. |
 | Records and bytes in one request | `info`'s limits, halved for each lack of CPU time, down to one record. One halving is undone a day later. |
-| Retries | After three failed runs, every 4 hours |
+| Retries | After three failed runs, every 4 hours. For one app, the same after three runs in a row that left it out for one item and moved no part of a file. |
 | Files on mobile data | Off |
 
 ### Units
@@ -539,7 +557,8 @@ after a stop.
 | Remove a device | The ID into `removing`, before the request; `devices/remove`; the ID into `removed` and `revision` | The ID is kept either way. If the request did not reach the server, the next read of the list finds the device in and removes it again, with no put-back line. |
 | Leave | The list of devices, with its writes; `devices/remove` of this phone; `stage` 0 and the server's values gone; then the keys | Before `stage` 0, the next request gets `03`. After it, the next start deletes the keys that no state names. |
 | Close | `closing`; `account/delete`; `stage` 4, `stop` 3; the dialog of a close; `closing` gone at **OK** | At `stage` 3 with `closing` set, the next start sends `account/delete` again, also when that start, or **Try again**, ends a version stop. Its `00`, or a `06` to it or to the next request, ends the close, and the dialog shows until **OK**. |
-| A run, for one app | `poked` cleared; the protocol's steps; `head`, `known`, `good`, `on`, `work` of the app; at the end of a run that worked, `syncedAt` | The next run serves it again. |
+| Cancel a close | `closing` gone | The close still waits, and Settings still shows it. |
+| A run, for one app | `poked` cleared; the protocol's steps; `head`, `known`, `good`, `on`, `work`, `failed` and `retry` of the app; at the end of a run that worked, `syncedAt` | The next run serves it again. |
 | The list of devices | `putBack`, and `devicesAt` gone, when an ID of `removed` is in again; `devices/remove` for each, and for each ID of `removing` that is in or that the list does not name; `removed`, `removing`, `revision`, `devicesAt` | The next read does it again. The put-back line stays, also when the answer to a removal was lost. |
 
 ### A write fails
@@ -547,10 +566,11 @@ after a stop.
 | What fails | What follows |
 |---|---|
 | The preferences file, or the name key | The step does not go on. A join step says "Sync could not save. Try again." A run ends, and the next one tries. |
+| Reading the preferences file at a start | The join steps open, as on a new phone. Sync deletes no key and cancels no job. The next start reads the file again, and sync goes on if that works. A step that writes before that replaces the file: this phone then joins again. |
 | Making the device key | "Sync could not make a key for this phone. Try again." StrongBox first, then without ([Hardware keys](../../security/crypto-design.md#hardware-keys)). |
-| A courier call fails or gets no answer | That app is left for this run ([sync-protocol.md](../../architecture/sync-protocol.md#what-a-data-app-answers), point 5). Its row says so. |
+| A courier call fails or gets no answer | That app is left for this run ([sync-protocol.md](../../architecture/sync-protocol.md#what-a-data-app-answers), point 5). Its row says so. A file that the app cannot open, or whose bytes end early, is left alone: the app's other files go on. |
 | A data app refuses a page | Nothing is written there, its cursor stays, and the next run fetches again. |
-| A request to the server | [Problems](#problems). Rename, Remove and Close say "Could not reach the server. Try again." Rename and Close change nothing. A Remove keeps the ID in `removing`, so the next read of the list removes that device. **Show the code** as in [Devices](#devices), point 3. |
+| A request to the server | [Problems](#problems). Rename, Remove and Close say "Could not reach the server. Try again." Rename changes nothing. A Close waits, and [Settings](#settings) shows it. A Remove keeps the ID in `removing`, so the next read of the list removes that device. **Show the code** as in [Devices](#devices), point 3. |
 | Asking JobScheduler for a run | "Could not start a run. Try again." under **Sync now** |
 
 ### A press twice or late
@@ -565,6 +585,7 @@ after a stop.
 | **Try again** at step 7, 10 minutes after the keeper signed | Back to step 6. |
 | **Remove** twice, or on a device removed meanwhile | One remove: the dialog closes at the first press, and the server answers `00` for a removed device too. |
 | **Leave** or **Close the server** twice | The dialog closes at the first press. Both calls can be sent twice. |
+| **Cancel** of a close while a request of it is on its way | It waits for that request. If the server answers it, the close has ended, and its dialog shows. |
 | **Compare** twice | One `compare`. While a comparison runs, the button is not shown. |
 | A poke during a run | The run serves that app again before it ends. |
 
@@ -577,7 +598,7 @@ after a stop.
 | The clock set during a run | Each signed request carries the clock of its own moment. |
 | Another time zone | Stored times are UTC and stay. Shown times move. The waits still end at 00:00 UTC. |
 | A stored time later than now | It counts as long ago, so the daily reads run. "Synced" shows it as it is. |
-| A wait that ends further away than it can | A day wait more than 24 hours ahead, or a retry more than 4 hours ahead, is over. |
+| A wait that ends further away than it can | A day wait more than 24 hours ahead, or a retry more than 4 hours ahead, also one app's own, is over. |
 | The end of a device code | The server's clock decides. The dialog shows the end in the phone's time. |
 | Midnight while Apps shows | "today" and "yesterday" move. |
 
@@ -649,6 +670,8 @@ As in Water, and:
    once and politely.
 5. Each **Done** beside a line to delete a setup code says its address:
    "Done for sync.example.workers.dev".
+6. The line of a close that waits is read once, politely, when it shows.
+   Its button says "Cancel closing the server".
 
 ## Changes to shared modules
 
@@ -678,7 +701,7 @@ networks, long transfers and notification. The owner asked this page to
 say, for every value and action, its limits and what happens when Sync
 stops between two writes, a write fails, a press comes twice or late,
 and the clock or the time zone changes
-([When things go wrong](#when-things-go-wrong)). And thirteen answers:
+([When things go wrong](#when-things-go-wrong)). And fourteen answers:
 
 1. Records go on any network. File chunks only on an unmetered network,
    unless **Files on mobile data** is on. It is off at first. So a
@@ -709,10 +732,14 @@ and the clock or the time zone changes
     read. A state that cannot be read otherwise counts as a phone that
     has not joined, since Sync cannot tell it from a new phone. The join
     steps then open, and the old entry stays on the server until
-    another device removes it.
+    another device removes it. If the file is there but cannot be read,
+    Sync deletes no key and cancels no job at that start. The next start
+    reads the file again, and sync goes on if that works.
 11. A close that got no answer, or that Sync stopped before its request
     left, is sent again at each start of Sync, for the same join, until
-    the server answers `00` or `06`. Until then sync goes on.
+    the server answers `00` or `06`. Until then sync goes on. Settings
+    shows "Waits for the server" with **Cancel**, and says that Cancel
+    cannot help if the first request did arrive.
 12. `status` byte 54 stays `01` while every ordinary change of an app
     is held back: Sync calls that app's `export` at each run, and gets
     "nothing to send" while the records wait
@@ -720,6 +747,9 @@ and the clock or the time zone changes
 13. Sync names the phone's clock when Android refuses the server's
     certificate for its dates. The certificate is refused all the same
     ([Problems](#problems), point 2).
+14. One item that keeps failing on the server does not stop the sync of
+    the other apps. Sync leaves out only that app for this run, goes on
+    with the next one, and shows a line at the app that failed.
 
 The rest is in
 [sync-protocol.md](../../architecture/sync-protocol.md#decided-by-the-owner).

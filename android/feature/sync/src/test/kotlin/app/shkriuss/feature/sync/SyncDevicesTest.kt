@@ -558,6 +558,52 @@ class SyncDevicesTest {
         assertTrue(store.now().closing)
     }
 
+    @Test(timeout = 20_000)
+    fun aCancelWhileACloseIsOnItsWayWaitsForItAndKeepsTheDialogOfACloseThatEnded() {
+        joined()
+        var cancel: Thread? = null
+        var cancelled = false
+        var cancelledBeforeTheCloseEnded = false
+        server.onRequest = { path ->
+            if (path == "/v1/account/delete") {
+                cancel = thread { cancelled = devices.cancelClose(store.now()) }
+                Thread.sleep(300)
+                cancelledBeforeTheCloseEnded = !store.now().closing
+            }
+        }
+        assertEquals(DeviceAnswer.Done(Unit), devices.close(store.now()))
+        cancel!!.join()
+        assertTrue(cancelled)
+        assertFalse("the Cancel waited for the close", cancelledBeforeTheCloseEnded)
+        assertEquals(Stop.CLOSED, store.now().stop)
+        assertTrue("the close ended: its dialog shows until OK", store.now().closing)
+    }
+
+    /** A start read the state while the close waited, and the Cancel came before the start sent it again. */
+    @Test
+    fun aCancelBetweenTheLookOfAStartAndItsRequestLetsNoCloseGo() {
+        joined()
+        store.update { it.copy(closing = true) }
+        val seenByTheStart = store.now()
+        assertTrue(devices.cancelClose(seenByTheStart))
+        devices.closeAgain(seenByTheStart)
+        assertFalse("/v1/account/delete" in server.paths())
+        assertEquals(ServerState.IN_USE, server.serverState)
+    }
+
+    @Test
+    fun aCancelIsOnlyForTheJoinWhoseCloseShowed() {
+        joined()
+        server.unreachable = true
+        devices.close(store.now())
+        val shown = store.now()
+        // The phone left and joined again, and a close of the new join waits.
+        joined()
+        store.update { it.copy(deviceAlias = 2, closing = true) }
+        assertTrue(devices.cancelClose(shown))
+        assertTrue(store.now().closing)
+    }
+
     @Test
     fun aCloseWhoseAnswerWasLostEndsAtTheNext06() {
         joined()
