@@ -150,7 +150,12 @@ It runs no project code. It checks that:
    `toolchainVersion=21`. It says which Java runs the build, and is not
    owner-only. It could also hold addresses to download a Java from, and
    has no place for a checksum. A change of the JDK version changes this
-   check too.
+   check too. Gradle reads this file and `verification-metadata.xml`
+   beside its settings file, which it looks for in `android/` and then in
+   the folders above, `settings.gradle` before `settings.gradle.kts`. So
+   the only files named `settings.gradle*` must be
+   `android/settings.gradle.kts` and
+   `android/build-logic/settings.gradle.kts`, which are owner-only.
 5. `distributionUrl` is a `-bin.zip` release on `services.gradle.org`.
 6. That release is in Gradle's list of releases
    (`https://services.gradle.org/versions/all`), final and not broken.
