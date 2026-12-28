@@ -357,7 +357,8 @@ The device line on Apps shows the first that applies, as the protocol's
    single record or one part of a file, Sync leaves out only that app
    for this run and goes on with the next one. The app's row says so,
    until a run serves the app to its end. If the item is a file, the
-   app's records still go: only the record of that file waits for it.
+   app's records still go: only the record of that file and those of
+   the app's files after it wait.
 2. Android refuses a certificate by the phone's own clock, before the
    server can say what time it is. So a clock by which the certificate
    is not valid never gets a `05`. Sync cannot tell such a clock from a

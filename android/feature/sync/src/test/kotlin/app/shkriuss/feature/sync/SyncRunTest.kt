@@ -2075,6 +2075,26 @@ class SyncRunTest {
     }
 
     @Test
+    fun aPartThatOneAppMovedStartsNoCountOfAnotherAppAgain() {
+        for (work in listOf(StreamWork.SEND, StreamWork.FETCH)) {
+            joined()
+            server.requests.clear()
+            notes.hasAFileThatMovesAndOneThatFails(work)
+            notes.streams = notes.streams.take(1)
+            water.hasAFileThatMovesAndOneThatFails(work)
+            water.streams = water.streams.drop(1)
+            store.update { state -> state.withApp("water") { it.copy(failed = 2) } }
+            run()
+            val files = server.requests.filter { "/v1/files/" in it.url }.map { request ->
+                hex(id(0x73)) in hex(request.body ?: ByteArray(0))
+            }
+            assertEquals("$work: the part that moves goes first", listOf(true, false), files.distinct())
+            assertEquals("$work: the other app moved nothing", 3, store.now().app("water").failed)
+            assertNotNull(store.now().app("water").retryAt)
+        }
+    }
+
+    @Test
     fun aFileThatCannotBeReadToItsEndHoldsUpNoOtherFileOfItsApp() {
         joined()
         run()
