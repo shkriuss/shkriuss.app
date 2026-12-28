@@ -98,16 +98,21 @@ class ThingDialogViewModel(
         dialog.copy(name = name, problem = if (dialog.problem == null) null else problemOf(name))
     }
 
-    /** **Save**. */
+    /** **Save**. A name that did not change closes the dialog and writes nothing: the thing may have a new name from elsewhere by now. */
     fun save() {
         val dialog = open.value?.takeUnless { it.isSaving } ?: return
         val problem = problemOf(dialog.name)
-        val next = if (problem == null) dialog.copy(problem = null, isSaving = true) else dialog.copy(problem = problem)
-        if (!open.compareAndSet(dialog, next) || problem != null) return
+        val name = TextLimits.THING_NAME.toStore(dialog.name)
+        val next = when {
+            problem != null -> dialog.copy(problem = problem)
+            name == dialog.thing?.name -> null
+            else -> dialog.copy(problem = null, isSaving = true)
+        }
+        if (!open.compareAndSet(dialog, next) || next?.isSaving != true) return
         val added = whenAdded
         writes.launch(work) {
             val refused = try {
-                write(next, TextLimits.THING_NAME.toStore(next.name), added)
+                write(next, name, added)
             } catch (_: SQLException) {
                 NameProblem.REFUSED
             }

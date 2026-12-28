@@ -407,6 +407,21 @@ class RepairsScreensTest(onThreads: Boolean) {
         assertEquals("Old car" to 2L, repairs.thingRow(car).let { it.name to it.changeNumber })
     }
 
+    /** The name that the dialog opened with is the old one by then. Written back, it would be the newest one on every phone. */
+    @Test
+    fun aRenameThatChangesNothingKeepsANameFromElsewhere() {
+        val car = repairs.addThing("Car")
+        val model = screens.thingDialog()
+        for (typed in listOf("Car", " Car ")) {
+            model.openRename(Thing(car, NOON, "Car"))
+            model.onNameChange(typed)
+            runBlocking { repository.renameThing(car, "Blue car") }
+            model.save()
+            model.dialog.waitFor { it == null }
+            assertEquals("Blue car" to 2L, repairs.thingRow(car).let { it.name to it.changeNumber })
+        }
+    }
+
     @Test
     fun twoPressesOnSaveAddOneThing() {
         val model = screens.thingDialog()
