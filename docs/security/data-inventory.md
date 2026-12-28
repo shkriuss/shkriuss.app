@@ -943,12 +943,11 @@ paste, so a name or a note you copy goes to the clipboard.
 
 ## Meals (`app.shkriuss.meals`)
 
-Meals is in development. On Meals' screens you log meals, with photos
-from the camera or the photo picker. It stores them as below, behind
-the app lock, makes and restores backups, and syncs through the Sync
-app while sync is on. It shows no notification. When it starts, it
-sweeps: it wipes what is still deleted and removes the streams that no
-photo needs.
+On Meals' screens you log meals, with photos from the camera or the
+photo picker. It stores them as below, behind the app lock, makes and
+restores backups, and syncs through the Sync app while sync is on. It
+shows no notification. When it starts, it sweeps: it wipes what is still
+deleted and removes the streams that no photo needs.
 
 ### On the phone
 
