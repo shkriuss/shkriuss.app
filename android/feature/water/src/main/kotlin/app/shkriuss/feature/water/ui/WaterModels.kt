@@ -33,7 +33,7 @@ class WaterModels(owner: ViewModelStoreOwner, services: WaterServices) {
             initializer { HistoryViewModel(services.repository, date) }
             initializer { SettingsViewModel(services.repository, date) }
             initializer { RemindersViewModel(services.repository, services.reminders, date) }
-            initializer { BackupViewModel(services.backups) }
+            initializer { BackupViewModel(services.backups, services.keys) }
             initializer { SyncSectionViewModel(services.sync) }
         },
     )

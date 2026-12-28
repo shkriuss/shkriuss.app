@@ -475,7 +475,7 @@ second build must write the same mapping file, or the release stops. See
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
-- `core/backup` has 13 test classes with 96 tests. They are the items of
+- `core/backup` has 14 test classes with 126 tests. They are the items of
   "What the tests must cover" in
   [backup-format.md](../architecture/backup-format.md#what-the-tests-must-cover).
   - They use real keys: `SoftwareKeysApp` from the
@@ -515,6 +515,12 @@ second build must write the same mapping file, or the release stops. See
     app, and the two intents of the system file picker. It also checks
     that a check and a restore tell how much of the document they have
     read, out of its length.
+  - `BackupRunnerTest` checks the step that each backup, look and
+    restore ends with, for every result and every failure of `Backups`.
+    It also checks that a restore is not cut when its screen goes away,
+    that an app without files never takes a backup that holds one, and
+    that a pending move of the file keys ends only once the app has its
+    keys from a recovery key.
   - `OtherBackupsTest` tries the backups of another writer of
     `core/testing` ([Shared test helpers](#shared-test-helpers)): each is
     a real backup that holds what the test named, and the keys of other
@@ -767,7 +773,7 @@ second build must write the same mapping file, or the release stops. See
   (`PhotoViewTest`); and how far a zoomed photo can be dragged
   (`PanLimitsTest`). The tests of Meals run the same code with Meals'
   database, form and screens.
-- `feature/water` has 16 test classes with 306 tests: the units, the
+- `feature/water` has 16 test classes with 307 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
   (`WaterDatabaseTest`), the repository, the backup content and the
@@ -822,8 +828,9 @@ second build must write the same mapping file, or the release stops. See
     the three failures, also a restore that the database refuses;
     Cancel at the question; a restore on the same phone, which cannot
     undo a deletion; a restore from another phone; that the reminders
-    follow, and that the restore stands when they cannot read the
-    database after it; that a second request before the first screen
+    follow, that the restore stands when they cannot read the
+    database after it, and that the Sync app is then poked; that a
+    second request before the first screen
     opened is ignored; and that a pending move of the file keys is
     finished only with keys. A trigger that aborts every write to a
     table stands for a disk that refuses a write, and a table that is

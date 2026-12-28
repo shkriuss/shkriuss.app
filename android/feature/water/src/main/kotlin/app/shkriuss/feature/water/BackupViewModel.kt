@@ -3,6 +3,8 @@ package app.shkriuss.feature.water
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import app.shkriuss.core.backup.BackupRunner
+import app.shkriuss.core.backup.BackupStep
 import app.shkriuss.core.security.RecoveryKeyNeed
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -56,7 +58,8 @@ data class BackupScreen(
  * back from a screen of `core/security`: the keys may have changed there.
  */
 class BackupViewModel(
-    private val backups: WaterBackups,
+    private val backups: BackupRunner,
+    private val keys: WaterKeys,
     private val work: CoroutineContext = EmptyCoroutineContext,
 ) : ViewModel() {
     private val screen = MutableStateFlow(BackupScreen())
@@ -79,8 +82,8 @@ class BackupViewModel(
     }
 
     private suspend fun readKeys() {
-        val keys = backups.keys() ?: return
-        screen.update { it.copy(loaded = true, recoveryKey = keys.recoveryKey, appLock = keys.appLock) }
+        val now = keys.now() ?: return
+        screen.update { it.copy(loaded = true, recoveryKey = now.recoveryKey, appLock = now.appLock) }
     }
 
     /**

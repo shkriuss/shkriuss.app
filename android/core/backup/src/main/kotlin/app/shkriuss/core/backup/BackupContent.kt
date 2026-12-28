@@ -165,3 +165,13 @@ interface CheckedFile {
      */
     fun moveTo(target: File)
 }
+
+/**
+ * Thrown by an app's [BackupContent.restore] and its [BackupChecker] when
+ * a backup holds something this version of the app cannot read: another
+ * record type, a value outside its limits, or anything else its own
+ * checks refuse. It is the third failure of
+ * docs/architecture/backup-format.md, "The answers". The message names
+ * what was wrong, never what a record holds.
+ */
+class UnreadableBackupException(reason: String) : Exception("The app cannot read this backup: $reason")

@@ -3,6 +3,7 @@ package app.shkriuss.water
 import android.content.ComponentName
 import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.backup.BackupStep
 import app.shkriuss.core.testing.pickerDocuments
 import app.shkriuss.feature.water.Drink
 import app.shkriuss.feature.water.WaterReminders
@@ -11,7 +12,6 @@ import app.shkriuss.core.notify.R as NotifyR
 import app.shkriuss.core.notify.fixtures.NotifyTestDevice
 import app.shkriuss.core.notify.fixtures.ShownNotification
 import app.shkriuss.core.testing.TestDocuments
-import app.shkriuss.feature.water.BackupStep
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
