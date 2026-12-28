@@ -270,7 +270,20 @@ jobs:
             exit 1
           fi
 
-          # 4. This file says which Java runs the build, and can hold
+          # 4. Gradle looks for its settings file in android/ and then in
+          #    the folders above, and takes settings.gradle before
+          #    settings.gradle.kts. Beside that file it reads the file
+          #    below and verification-metadata.xml. So a settings file at
+          #    another place or of another kind would leave both unread.
+          #    Only the two that the owner reviews may exist.
+          mapfile -d '' scripts < <(git ls-files -z -- ':(glob)**/settings.gradle*')
+          if [ "${#scripts[@]}" -ne 2 ] || [ "${scripts[0]}" != android/build-logic/settings.gradle.kts ] ||
+             [ "${scripts[1]}" != android/settings.gradle.kts ]; then
+            echo "::error::The only settings files of Gradle must be android/settings.gradle.kts and android/build-logic/settings.gradle.kts. Another one could turn the checks of the downloads off."
+            for path in "${scripts[@]}"; do printf 'Found: %q\n' "$path"; done
+            exit 1
+          fi
+          #    This file says which Java runs the build, and can hold
           #    addresses to download one from, with no checksum. It must be
           #    the one line that asks for Java 21, which the runner has.
           jvm=android/gradle/gradle-daemon-jvm.properties

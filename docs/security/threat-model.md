@@ -641,7 +641,8 @@ What stops it:
    repository ([build.md](../development/build.md#repositories)).
 3. The Gradle wrapper is pinned by checksum, and CI checks the wrapper
    jar. CI also refuses a setting that gives the build another Java than
-   the runner's JDK 21, or Gradle another home folder
+   the runner's JDK 21, or Gradle another home folder, and any settings
+   file of Gradle but the two that are owner-only
    ([ci.md](../development/ci.md#job-gradle-wrapper)).
 4. Workflows use only GitHub's own actions, pinned to full commit SHAs.
    Tokens are read-only by default
