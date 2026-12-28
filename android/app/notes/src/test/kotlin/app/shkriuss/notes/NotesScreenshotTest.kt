@@ -857,6 +857,30 @@ class NotesScreenshotTest(private val config: ScreenshotConfig) {
         captureWindows("FirstNeedBackup")
     }
 
+    /** With the bar and the percent, before a backup is written. */
+    @Test
+    fun theProgressDialogWhileTheFilesAreChecked() {
+        pickerDocuments()
+        val trip = seedNotes()
+        start()
+        compose.addFiles(trip, BytesPick("plan.pdf", "application/pdf", ByteArray(PDF_BYTES)))
+        compose.tap(R.string.notes_settings)
+        compose.waitForSettings()
+        waitForFilesCounted(1)
+        // As if Notes were away: the look through the files waits before its first one.
+        val services = testApp.test.services
+        services.onScreen(false)
+        try {
+            pick(R.string.notes_make_backup, Intent.ACTION_CREATE_DOCUMENT, TestDocuments.uri(BACKUP_NAME))
+            compose.waitFor(hasContentDescription(words(R.string.notes_backup_checking_files)) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "0%"))
+            captureWindows("BackupCheckingFiles")
+        } finally {
+            services.onScreen(true)
+        }
+        // The backup ends before the test does.
+        compose.waitForText(words(R.string.notes_backup_written_title))
+    }
+
     /** Before the files are counted, the circle. */
     @Test
     fun theProgressDialogWhileABackupIsWritten() {

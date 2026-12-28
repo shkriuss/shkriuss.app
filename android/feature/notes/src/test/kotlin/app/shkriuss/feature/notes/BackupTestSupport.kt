@@ -12,6 +12,7 @@ import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.sync.SyncApp
 import app.shkriuss.core.testing.FakeSyncApp
+import app.shkriuss.core.testing.FaultyStorage
 import app.shkriuss.core.testing.OtherContent
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.feature.notes.data.AttachmentEntity
@@ -45,6 +46,8 @@ internal class NotesPhone(
     work: CoroutineContext = Dispatchers.IO,
     syncApp: SyncApp = FakeSyncApp(),
     gateOpen: Flow<Boolean> = flowOf(true),
+    /** Where the streams of the files are read from. A test makes its reads fail. */
+    val storage: FaultyStorage = FaultyStorage(),
 ) : AutoCloseable {
     /** The folder of the phone's keyset files. */
     val keysFolder = File(folder, "shk-keys")
@@ -63,6 +66,7 @@ internal class NotesPhone(
         work = work,
         zone = { ZoneOffset.UTC },
         syncApp = syncApp,
+        openStream = storage::open,
     ).also { it.onScreen(true) }
     val repository get() = services.repository
     val store get() = repository.store

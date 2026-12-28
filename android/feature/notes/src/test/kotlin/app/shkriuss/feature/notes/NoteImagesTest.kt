@@ -133,10 +133,10 @@ class NoteImagesTest {
         val open = java.util.concurrent.atomic.AtomicInteger()
         val most = java.util.concurrent.atomic.AtomicInteger()
         val counting = NoteImages(
-            FileReader(phone.repository, crypto.files, { false }, Dispatchers.IO) { stream ->
+            FileReader(phone.repository, crypto.files, { false }, Dispatchers.IO) { fileId ->
                 most.accumulateAndGet(open.incrementAndGet(), ::maxOf)
                 Thread.sleep(50)
-                object : java.io.FilterInputStream(java.io.FileInputStream(stream)) {
+                object : java.io.FilterInputStream(phone.store.open(fileId)) {
                     override fun close() {
                         open.decrementAndGet()
                         super.close()

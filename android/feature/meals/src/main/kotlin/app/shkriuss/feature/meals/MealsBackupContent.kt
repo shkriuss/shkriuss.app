@@ -18,10 +18,10 @@ import app.shkriuss.core.data.RecordIds
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.isDeleted
 import app.shkriuss.core.data.timesAreWithinLimits
+import app.shkriuss.core.photos.files.FilesLook
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.MealsDatabase
 import app.shkriuss.feature.meals.data.PhotoEntity
-import java.io.FileInputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
@@ -44,11 +44,14 @@ import kotlinx.coroutines.sync.withLock
  * which only sync can bring, is left out with its stream: a restore
  * refuses a photo without its meal. The streams of the photos of that read
  * that are not deleted and are whole on the phone follow, and the rest are
- * counted as left out. No stream is removed while it runs: it holds
- * `MealsRepository.streams`. The wipe of the deleted records comes before
- * it (`MealsBackups`). A deleted record that still holds content stops it
- * with [NotWipedException], so a backup never holds deleted content. New
- * photos of an open form have no record, so they are not in it.
+ * counted as left out: a stream that is missing or of another length, and
+ * one that was found damaged or could not be read
+ * ([FilesLook.mayGoIntoABackup]). No stream is removed while it runs: it
+ * holds `MealsRepository.streams`. The wipe of the deleted records and the
+ * look through every photo come before it (`MealsBackups`). A deleted
+ * record that still holds content stops it with [NotWipedException], so a
+ * backup never holds deleted content. New photos of an open form have no
+ * record, so they are not in it.
  *
  * Reading ([restore]) takes the records in one write transaction through
  * `RecordWriter.takeFromBackup`, and stops with [UnreadableBackupException]
@@ -56,14 +59,15 @@ import kotlinx.coroutines.sync.withLock
  * back and nothing changes. After it, the streams move in for the photos
  * that have no whole one here, also when the stored record was newer and
  * stayed: **Undo** makes a photo's record newer, and its key and its bytes
- * never change. Each is told to [streamMovedIn], so that damage a read
- * found in the stream before no longer counts, and [afterRestore] runs the
- * sweep of every start: deleted records are wiped,
- * the photos of deleted and wiped meals go with their meal's time, and
- * streams that no record needs go (spec, "Backup contents", point 3). If
- * the stream of a photo did not move in, the sweep still runs, and then
- * [restore] throws [PhotosNotMovedInException] if that photo is still not
- * deleted: a photo that the sweep deleted with its meal needs no stream.
+ * never change. A stream that a read found damaged is not whole. Each that
+ * moved in is told to [look], so that damage a read found in the stream
+ * before no longer counts. Then [afterRestore] runs the sweep of every
+ * start: deleted records are wiped, the photos of deleted and wiped meals
+ * go with their meal's time, and streams that no record needs go (spec,
+ * "Backup contents", point 3). If the stream of a photo did not move in,
+ * the sweep still runs, and then [restore] throws
+ * [PhotosNotMovedInException] if that photo is still not deleted: a photo
+ * that the sweep deleted with its meal needs no stream.
  *
  * The check of a backup runs the same checks of the records and the File
  * entries as the restore, and writes nothing ([checker]).
@@ -73,8 +77,8 @@ class MealsBackupContent(
     private val repository: MealsRepository,
     clock: Clock,
     ids: IdSource,
+    private val look: FilesLook,
     private val afterRestore: suspend () -> Unit = {},
-    private val streamMovedIn: (id: String) -> Unit = {},
 ) : BackupContent {
     // takeFromBackup keeps the record fields it is given; the clock and the ID source are never used for it.
     private val meals = RecordWriter(database, database.meals(), clock, ids)
@@ -94,12 +98,12 @@ class MealsBackupContent(
             eachRecord(database.photos()::changedSinceWithMeal, MealLimits.PHOTOS_AT_A_TIME) { into.record(MealsBackupCodec.encode(it)) }
             database.photos().shownSizes()
         }
-        val whole = shown.filter { store.isWhole(it.id, it.size) }
-        // Not on this phone, or damaged: its record is in the backup, its stream is not (spec, "Backup contents", point 1).
+        val whole = shown.filter { look.mayGoIntoABackup(it.id, it.size) }
+        // Not on this phone, damaged or not to be read: its record is in the backup, its stream is not (spec, "Backup contents", point 1).
         into.filesLeftOut((shown.size - whole.size).toLong())
         into.fileBytes(whole.sumOf { StreamLength.of(it.size) })
         whole.forEach { photo ->
-            FileInputStream(store.stream(photo.id)).use { into.file(photo.id, StreamLength.of(photo.size), it) }
+            look.open(photo.id).use { into.file(photo.id, StreamLength.of(photo.size), it) }
         }
     }
 
@@ -128,7 +132,7 @@ class MealsBackupContent(
         val checks = MealsBackupChecks(from.dataVersion)
         val notMovedIn = try {
             // The streams that will move in are named inside the transaction: whoever sees the records sees that too.
-            val moveIn = database.withWriteTransaction { takeRecords(from, checks).also { store.movingIn = it.keys } }
+            val moveIn = database.withWriteTransaction { takeRecords(from, checks).also { store.movingIn = needTheirStream(it) } }
             moveStreamsIn(from, moveIn)
         } finally {
             store.movingIn = emptySet()
@@ -180,37 +184,68 @@ class MealsBackupContent(
         }.toMap()
     }
 
+    /** The `id` of each photo of [moveIn] whose stream a restore replaces, or brings: it is not whole here, or was found damaged. */
+    private fun needTheirStream(moveIn: Map<String, Long>): Set<String> =
+        moveIn.filterNot { (id, size) -> store.isWhole(id, size) && !look.isFoundDamaged(id) }.keys
+
     /**
      * Moves in, by a rename, each stream of [moveIn] that is not whole on
      * the phone: none there, or one of another length, which the staged one
-     * replaces. A rename that fails, or a list of the staged streams that
-     * cannot be read, leaves those photos as a stop would: they show "Not
-     * on this phone", and restoring the same backup again brings them
-     * (spec, "Stopped between two writes", a restore). Returns the `id`s of
-     * the photos of [moveIn] that are not whole on the phone at the end.
-     * Each stream that moved in is told to [streamMovedIn], also when what
-     * follows its rename failed.
+     * replaces, or one that a read found damaged, if the staged one is
+     * whole (docs/apps/notes/spec.md, "After a restore", point 1). A rename
+     * that fails, or a list of the staged streams that cannot be read,
+     * leaves those photos as a stop would: they show "Not on this phone",
+     * or "This photo is damaged", and restoring the same backup again
+     * brings them (spec, "Stopped between two writes", a restore). Returns
+     * the `id`s of the photos of [moveIn] that this is true of at the end.
+     * Each stream that moved in is told to [look], also when what follows
+     * its rename failed.
      */
     private suspend fun moveStreamsIn(from: CheckedBackup, moveIn: Map<String, Long>): Set<String> {
         if (moveIn.isEmpty()) return emptySet()
+        // The photos whose stream in this backup is damaged like the one here: restoring it again would bring nothing better.
+        val noBetter = mutableSetOf<String>()
         return repository.streams.withLock {
             try {
                 from.forEachFile { file: CheckedFile ->
-                    val size = moveIn[file.id] ?: return@forEachFile
-                    if (store.isWhole(file.id, size)) return@forEachFile
-                    try {
-                        store.moveIn(file.id, file::moveTo)
-                    } catch (_: IOException) {
-                        // As a stop between the transaction and the moves: the record is there, its stream is not yet.
-                    }
-                    // It was not whole before, so a whole one now moved in, also when the flush after the rename threw.
-                    if (store.isWhole(file.id, size)) streamMovedIn(file.id)
+                    moveIn[file.id]?.let { size -> if (!moveOneIn(file, size)) noBetter += file.id }
+                    store.movingIn -= file.id
                 }
             } catch (_: IOException) {
                 // The list of the staged streams could not be read: those it did not reach stay out, as after a stop.
             }
-            moveIn.filterNot { (id, size) -> store.isWhole(id, size) }.keys
+            moveIn.filter { (id, size) -> !store.mayBeWhole(id, size) || (look.isFoundDamaged(id) && id !in noBetter) }.keys
         }
+    }
+
+    /**
+     * Moves the stream [file] of the backup in for its photo of [size]
+     * bytes, if that photo needs it. False only if the one here was found
+     * damaged and this one is damaged too: then the one here stays, because
+     * what found it damaged may have been a fault of the storage that
+     * passed, and a backup that Meals 1.0.0 made can hold damaged photos.
+     * While that cannot be told, the one here stays too.
+     */
+    private suspend fun moveOneIn(file: CheckedFile, size: Long): Boolean {
+        val isMissing = !store.mayBeWhole(file.id, size)
+        if (!isMissing) {
+            if (store.isWhole(file.id, size) && !look.isFoundDamaged(file.id)) return true
+            // Damaged, or a look at the storage failed: what is here goes only for a copy that is certainly whole.
+            val isWhole = look.isWholeCopy(file.id, size, file::open)
+            if (isWhole != true) return isWhole == null
+        }
+        var isRenamed = false
+        try {
+            store.moveIn(file.id) { target ->
+                file.moveTo(target)
+                isRenamed = true
+            }
+        } catch (_: IOException) {
+            // As a stop between the transaction and the moves: the record is there, its stream is not yet.
+        }
+        // Where none was before, a whole one now moved in, also when what followed the rename threw.
+        if (isRenamed || (isMissing && store.isWhole(file.id, size))) look.streamMovedIn(file.id)
+        return true
     }
 
     /** Meals' data version. */

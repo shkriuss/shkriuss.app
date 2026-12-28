@@ -2,13 +2,17 @@ package app.shkriuss.feature.notes
 
 import app.shkriuss.core.crypto.StreamLength
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import java.nio.channels.FileChannel
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.BasicFileAttributes
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -21,6 +25,8 @@ import java.util.concurrent.atomic.AtomicLong
 class NoteFileStore(
     /** The folder. It is made when the first file is written. */
     val folder: File,
+    /** Opens a stream for reading. Tests pass one that fails. */
+    private val openStream: (File) -> InputStream = ::FileInputStream,
     /** Flushes the folder to storage after a rename in it, so the rename survives a power loss. Tests pass one that fails. */
     private val flushFolder: (File) -> Unit = ::flushToStorage,
 ) {
@@ -31,7 +37,8 @@ class NoteFileStore(
 
     /**
      * The `id` of each file whose stream a restore moves in now: its
-     * record is there, and its stream comes next. While it does not, sync
+     * record is there, and its stream comes next, in the place of none or
+     * of a damaged one. While it does not, sync
      * must not take the file for one that is not on this phone.
      */
     @Volatile
@@ -45,6 +52,23 @@ class NoteFileStore(
 
     /** True if the stream of the file [id] is on the phone, with the length of a stream of [size] bytes. */
     fun isWhole(id: String, size: Long): Boolean = stream(id).let { it.isFile && it.length() == StreamLength.of(size) }
+
+    /**
+     * False only if it is certain that the stream of the file [id] is not
+     * here with the length of a stream of [size] bytes: a look at the
+     * storage can fail once, and says nothing against the file then.
+     */
+    fun mayBeWhole(id: String, size: Long): Boolean = try {
+        Files.readAttributes(stream(id).toPath(), BasicFileAttributes::class.java)
+            .let { it.isRegularFile && it.size() == StreamLength.of(size) }
+    } catch (_: NoSuchFileException) {
+        false
+    } catch (_: IOException) {
+        true
+    }
+
+    /** Opens the stream of the file [id] for reading. Throws an [IOException] if it is not here or cannot be opened. Close it after use. */
+    fun open(id: String): InputStream = openStream(stream(id))
 
     /** True if the stream of the file [id] is on the phone, of any length. */
     fun has(id: String): Boolean = stream(id).isFile

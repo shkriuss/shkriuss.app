@@ -1,5 +1,6 @@
 package app.shkriuss.feature.notes
 
+import android.net.Uri
 import androidx.room3.withWriteTransaction
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.backup.BackupSink
@@ -13,6 +14,8 @@ import app.shkriuss.core.sync.ExportRequest
 import app.shkriuss.core.sync.ExportResult
 import app.shkriuss.core.sync.ImportResult
 import app.shkriuss.core.sync.StreamFinish
+import app.shkriuss.core.sync.StreamListLayout
+import app.shkriuss.core.sync.StreamWork
 import app.shkriuss.core.sync.SyncId
 import app.shkriuss.core.testing.FakeSyncApp
 import app.shkriuss.core.testing.TestDocuments
@@ -344,6 +347,101 @@ class NotesSyncContentTest {
         assertEquals("the new phone keeps the file", listOf(file.record.id), restored.notes.filesOf(id).map { it.record.id })
         assertEquals(FileState.READY, restored.notes.stateOf(file))
         assertEquals("the restore has ended", emptySet<String>(), restored.notes.store.movingIn)
+    }
+
+    /** What sync knows of the damaged stream says nothing of the one that takes its place. */
+    @Test
+    fun aDamagedFileThatARestoreReplacesNowDoesNotGiveWayToAnOlderDeletionAndIsSentAgain() = runBlocking<Unit> {
+        pickerDocumentsIn(temporary.newFolder())
+        val backup = TestDocuments.uri("notes.shkbackup")
+        val phone = syncingPhone()
+        val tablet = syncingPhone()
+        val (id, file) = sentNoteWithFile(phone)
+        val deletion = removedOnThePhoneAndKeptOnTheTablet(phone, tablet, file)
+        val good = sha256(tablet.notes.store.stream(file.record.id))
+        val question = tablet.backedUpAndThenDamaged(backup, file)
+        // The Sync app finds it too.
+        tablet.client.streamSent(tablet.call, file.record.id, good, fits = false)
+
+        tablet.repository.streams.lock()
+        val restore = async(Dispatchers.Default) { tablet.notes.services.backups.restore(backup, question) {} }
+        val sync = try {
+            eventually { tablet.notes.store.movingIn.isNotEmpty() }
+            async(Dispatchers.Default) { tablet.take(deletion) }.also { eventually { it.isCompleted } }
+        } finally {
+            // Also after a wait in vain: a restore cannot be cancelled, so the test would never end.
+            tablet.repository.streams.unlock()
+        }
+        assertEquals(BackupStep.Restored, restore.await())
+        sync.await()
+
+        assertEquals("the tablet keeps the file", listOf(file.record.id), tablet.notes.filesOf(id).map { it.record.id })
+        assertEquals(FileState.READY, tablet.notes.stateOf(file))
+        assertEquals("its good stream goes to the server", listOf(file.record.id to StreamWork.SEND), tablet.streamWork())
+    }
+
+    /** The Sync app found that a damaged stream does not fit its hash, so it waits for a fetch. A restore brings one that fits. */
+    @Test
+    fun aDamagedFileThatARestoreReplacedIsSentWithoutAFetch() = runBlocking<Unit> {
+        pickerDocumentsIn(temporary.newFolder())
+        val backup = TestDocuments.uri("notes.shkbackup")
+        val phone = syncingPhone()
+        val (_, file) = sentNoteWithFile(phone)
+        val good = sha256(phone.notes.store.stream(file.record.id))
+        phone.sendStreams(file.record.id)
+        val question = phone.backedUpAndThenDamaged(backup, file)
+        phone.client.streamSent(phone.call, file.record.id, good, fits = false)
+        assertEquals(listOf(file.record.id to StreamWork.FETCH), phone.streamWork())
+
+        assertEquals(BackupStep.Restored, phone.notes.services.backups.restore(backup, question) {})
+
+        assertEquals(listOf(file.record.id to StreamWork.SEND), phone.streamWork())
+    }
+
+    /** After a comparison starts, a stream counts as on the server only once the server says so, also while a restore replaces it. */
+    @Test
+    fun aDamagedFileWhoseRecordComesWhileARestoreReplacesItIsStillSentToAServerWithoutIt() = runBlocking<Unit> {
+        pickerDocumentsIn(temporary.newFolder())
+        val backup = TestDocuments.uri("notes.shkbackup")
+        val phone = syncingPhone()
+        val tablet = syncingPhone()
+        val (_, file) = sentNoteWithFile(phone)
+        phone.sendStreams(file.record.id)
+        val page = phone.batch()
+        tablet.take(page)
+        assertEquals(StreamFinish.STORED, tablet.fetchStream(file.record.id, phone))
+        val question = tablet.backedUpAndThenDamaged(backup, file)
+        tablet.client.compare(tablet.call)
+        tablet.cursor = 0
+
+        tablet.repository.streams.lock()
+        val restore = async(Dispatchers.Default) { tablet.notes.services.backups.restore(backup, question) {} }
+        try {
+            eventually { tablet.notes.store.movingIn.isNotEmpty() }
+            tablet.take(page)
+        } finally {
+            // Also after a wait in vain: a restore cannot be cancelled, so the test would never end.
+            tablet.repository.streams.unlock()
+        }
+
+        assertEquals(BackupStep.Restored, restore.await())
+        assertEquals(listOf(file.record.id to StreamWork.SEND), tablet.streamWork())
+    }
+
+    /** What sync has to do with each stream on this phone, by its file's `id`. */
+    private suspend fun Phone.streamWork(): List<Pair<String, StreamWork>> {
+        val list = ByteArrayOutputStream().also { client.streams(call, it) }.toByteArray()
+        return StreamListLayout.read(list).orEmpty().map { it.fileId to it.work }
+    }
+
+    /** Writes [backup], then damages the stream of [file], with its length kept, so that a read finds it. Returns the question before a restore. */
+    private suspend fun Phone.backedUpAndThenDamaged(backup: Uri, file: AttachmentEntity): BackupStep.Question {
+        val backups = notes.services.backups
+        assertEquals(BackupStep.Written(notes = 1, files = 1, leftOut = 0), backups.write(backup) {})
+        val stream = notes.store.stream(file.record.id)
+        stream.writeBytes(stream.readBytes().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() })
+        assertTrue(runCatching { notes.read(file) }.isFailure)
+        return backups.look(backup) {} as BackupStep.Question
     }
 
     /** A version that Undo brought back without its stream waits for it. A restore can bring that stream, and then it goes. */
@@ -808,6 +906,18 @@ class NotesSyncContentTest {
     }
 
     @Test
+    fun aStreamThatIsHereAndIsFetchedAgainIsNotCountedTwice() = runBlocking<Unit> {
+        val phone = syncingPhone()
+        val id = phone.notes.note("Trip")
+        val (a, b) = phone.notes.add(id, picked("a.jpg", 1_000), picked("b.jpg", 1_000))
+        val room = NotesSyncContent(phone.notes.database, phone.repository, phone.notes.clock, TestIdSource(), { false }, {}, mostStreamBytes = 2_500)
+
+        // As sync asks for a stream that does not fit its hash: the new one takes the place of the one that is here.
+        assertTrue(room.wantsStream(a.record.id))
+        assertTrue(room.wantsStream(b.record.id))
+    }
+
+    @Test
     fun theChangesOfBothTablesComeLowestChangeNumberFirstAndEachRecordSaysWhatItIs() = runBlocking<Unit> {
         val phone = syncingPhone()
         val first = phone.notes.note("Trip")
@@ -859,7 +969,7 @@ class NotesSyncContentTest {
     private suspend fun listed(phone: Phone): Pair<List<String>, List<String>> {
         val records = mutableListOf<String>()
         val streams = mutableListOf<String>()
-        NotesBackupContent(phone.notes.database, phone.repository, phone.notes.clock, TestIdSource()).list(
+        NotesBackupContent(phone.notes.database, phone.repository, phone.notes.clock, TestIdSource(), phone.notes.services.filesLook).list(
             object : BackupSink {
                 override suspend fun record(record: BackupRecord) {
                     records += record.fields.id

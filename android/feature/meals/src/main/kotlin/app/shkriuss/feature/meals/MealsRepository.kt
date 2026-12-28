@@ -15,6 +15,7 @@ import app.shkriuss.core.data.readEach
 import app.shkriuss.core.data.startedAgain
 import app.shkriuss.core.photos.files.FileKeyMove
 import app.shkriuss.core.photos.files.FileRecords
+import app.shkriuss.core.photos.files.FileSize
 import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.photos.files.StoredFileKey
 import app.shkriuss.core.photos.files.StreamStore
@@ -304,6 +305,9 @@ class MealsRepository(
         photoWriter.release(photo.id)
     }
 
+    /** Every photo that is not deleted and whose meal is stored: a backup holds the streams of these. */
+    override suspend fun filesOfABackup(): List<FileSize> = photos.shownSizes().map { FileSize(it.id, it.size) }
+
     /**
      * The `id` of a new meal that [addMeal] writes next, reserved until that
      * write has ended. Its form keeps it, so that a form that comes back
@@ -326,7 +330,8 @@ class MealsRepository(
      * transaction: the meal first, then its photos with its very time, in
      * the order they were made (spec, "The meal form", rule 4). Returns the
      * new meal's `id`: [NewMeal.id] if it has one, whose reservation ends
-     * here, also when the database refuses the write.
+     * here, also when the database refuses the write. New photos are
+     * flushed to storage before it ends ([flushNewPhotos]).
      */
     suspend fun addMeal(new: NewMeal): String = withContext(NonCancellable) {
         val id = new.id ?: reserveMealId()
@@ -353,7 +358,20 @@ class MealsRepository(
         }
         new.photos.forEach(::forget)
         changed()
+        if (new.photos.isNotEmpty()) flushNewPhotos()
         id
+    }
+
+    /**
+     * Flushes the records of new photos to storage after their Save, with a
+     * checkpoint: the user may delete the originals next. A write is only
+     * in the write-ahead file until then, so a power loss could take the
+     * records, and the next start would remove their streams. A flush that
+     * cannot finish now is tried again in the background: the Save is
+     * written all the same.
+     */
+    private suspend fun flushNewPhotos() {
+        writeAhead.checkpointOrRetry()
     }
 
     /**
@@ -364,8 +382,9 @@ class MealsRepository(
      * and the new ones made, both with the meal's very `updatedAt`. A
      * photo that sync added meanwhile stays. Right after the transaction,
      * the removed photos are wiped and their streams removed; if that
-     * fails, the next start does it. Nothing is written if the meal is
-     * deleted or nothing changed.
+     * fails, the next start does it. New photos are flushed to storage
+     * before the Save ends ([flushNewPhotos]). Nothing is written if the
+     * meal is deleted or nothing changed.
      *
      * The Save and that wipe are one turn of [turns], as the sweep is: the
      * move of the file keys, which gives a photo a new change number, never
@@ -387,6 +406,8 @@ class MealsRepository(
             removeStreamsOfDeleted(photoIds)
             writeAhead.checkpointOrRetry()
         }
+        // The checkpoint after the wipe flushed them already.
+        if (wiped == null && saved == Saved.WRITTEN && changes.newPhotos.isNotEmpty()) flushNewPhotos()
         saved
     }
 

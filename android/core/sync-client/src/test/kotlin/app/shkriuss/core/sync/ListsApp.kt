@@ -204,6 +204,8 @@ class ListsContent(
 
     override fun mayHaveStream(fileId: String, length: Long): Boolean = fileId in movingIn || mayBeStored(streamFile(fileId), length)
 
+    override fun isMovingIn(fileId: String): Boolean = fileId in movingIn
+
     override fun openStream(fileId: String): InputStream = FileInputStream(streamFile(fileId))
 
     override suspend fun moveStreamIn(fileId: String, fetched: File): Boolean {

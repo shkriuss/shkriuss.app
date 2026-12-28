@@ -240,8 +240,34 @@ class NotesBackupScreensTest {
 
         compose.waitForText(
             "The backup is written and checked. It holds 1 note and 0 files. " +
-                "1 file is not on this phone or is damaged, and is not in this backup.",
+                "1 file is missing or damaged on this phone, or cannot be read, and is not in this backup. " +
+                "Keep your older backups: they may still hold it.",
         )
+    }
+
+    /** The files are read only while Notes is on the screen, and its gate open. */
+    @Test
+    fun theFilesAreCheckedBeforeTheBackupIsWritten() {
+        val trip = seed { addNote("Trip") }
+        openSettings()
+        compose.addFiles(trip, BytesPick("plan.pdf", "application/pdf", ByteArray(FILE_BYTES)))
+        val services = testApp.test.services
+        TestDocuments.onOpen = { mode -> if (mode == "wt") held.await() }
+        // As if Notes were away: the look waits before its first file.
+        services.onScreen(false)
+        try {
+            pick(R.string.notes_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+            compose.waitFor(progressBar(words(R.string.notes_backup_checking_files), "0%"))
+            assertTrue(keepsTheScreenOn())
+            assertFalse("nothing is written yet", TestDocuments.file(BACKUP_NAME).exists())
+        } finally {
+            services.onScreen(true)
+        }
+
+        compose.waitForText(words(R.string.notes_backup_writing))
+        assertNotShown(words(R.string.notes_backup_checking_files))
+        held.countDown()
+        compose.waitForText("The backup is written and checked. It holds 1 note and 1 file.")
     }
 
     @Test

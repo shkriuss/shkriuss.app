@@ -254,8 +254,33 @@ class MealsBackupScreensTest {
 
         compose.waitForText(
             "The backup is written and checked. It holds 1 meal and 1 photo. " +
-                "1 photo is not on this phone or is damaged, and is not in this backup.",
+                "1 photo is missing or damaged on this phone, or cannot be read, and is not in this backup. " +
+                "Keep your older backups: they may still hold it.",
         )
+    }
+
+    /** The photos are read only while Meals is on the screen, and its gate open. */
+    @Test
+    fun thePhotosAreCheckedBeforeTheBackupIsWritten() {
+        seed { newMeal("Khachapuri", photos = listOf(newPhoto())) }
+        openSettings(ready = "Khachapuri")
+        val services = testApp.test.services
+        TestDocuments.onOpen = { mode -> if (mode == "wt") held.await() }
+        // As if Meals were away: the look waits before its first photo.
+        services.onScreen(false)
+        try {
+            pick(R.string.meals_make_backup, Intent.ACTION_CREATE_DOCUMENT)
+            compose.waitFor(progressBar(words(R.string.meals_backup_checking_photos), "0%"))
+            assertTrue(keepsTheScreenOn())
+            assertFalse("nothing is written yet", TestDocuments.file(BACKUP_NAME).exists())
+        } finally {
+            services.onScreen(true)
+        }
+
+        compose.waitForText(words(R.string.meals_backup_writing))
+        assertNotShown(words(R.string.meals_backup_checking_photos))
+        held.countDown()
+        compose.waitForText("The backup is written and checked. It holds 1 meal and 1 photo.")
     }
 
     @Test

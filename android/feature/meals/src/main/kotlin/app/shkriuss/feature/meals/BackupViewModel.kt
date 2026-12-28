@@ -62,8 +62,9 @@ data class BackupScreen(
  * and the move of the file keys goes on.
  *
  * The work runs in the ViewModel's scope, so it goes on when Meals leaves
- * the screen, as in Notes (docs/apps/notes/spec.md, "Writing", point 5).
- * Its step shows again each time the whole percent changes.
+ * the screen, as in Notes (docs/apps/notes/spec.md, "Writing", point 6).
+ * Only the look through the photos waits then (`FilesLook`). Its step
+ * shows again each time the whole percent changes.
  */
 class BackupViewModel(
     private val backups: MealsBackups,
@@ -129,12 +130,12 @@ class BackupViewModel(
 
     /**
      * The user picked the place [to] for a new backup, or left the picker
-     * (null). The backup is written, and then the file is read again and
-     * checked.
+     * (null). The photos are checked, the backup is written, and then it is
+     * read again and checked.
      */
     fun write(to: Uri?) {
         if (to == null || screen.value.step != null) return
-        show(BackupStep.Writing())
+        show(BackupStep.CheckingPhotos())
         viewModelScope.launch(work) {
             show(backups.write(to, ::show))
         }

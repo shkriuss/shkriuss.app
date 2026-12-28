@@ -128,13 +128,13 @@ private fun SettingItem(name: String, value: String, onClick: () -> Unit) {
  * `MealsScreens` draws it once, inside the app lock's gate, so it does
  * not depend on the destination that shows.
  *
- * While a backup, its check or a restore runs, its dialog shows a
- * progress bar and the percent, or the circle while the total is not
- * known, and the screen stays on.
+ * While the look through the photos, a backup, its check or a restore
+ * runs, its dialog shows a progress bar and the percent, or the circle
+ * while the total is not known, and the screen stays on.
  *
  * The result of a picker only tells the ViewModel. It can arrive while
  * the app is locked: the work then goes on and shows nothing until the
- * system prompt.
+ * system prompt. Only the look through the photos waits for it.
  */
 @Composable
 internal fun BackupFlow(model: BackupViewModel, sync: SyncSectionViewModel, firstNeed: RecoveryKeyFirstNeedState) {
@@ -164,7 +164,7 @@ internal fun BackupFlow(model: BackupViewModel, sync: SyncSectionViewModel, firs
     BackupDialog(screen.step, model)
 }
 
-/** Keeps the screen on while it is drawn: a backup of many photos takes a while (docs/apps/notes/spec.md, "Writing", point 4). */
+/** Keeps the screen on while it is drawn: a backup of many photos takes a while (docs/apps/notes/spec.md, "Writing", point 5). */
 @Composable
 private fun KeepScreenOn() {
     val view = LocalView.current
@@ -179,6 +179,7 @@ private fun KeepScreenOn() {
 private fun BackupDialog(step: BackupStep?, model: BackupViewModel) {
     when (step) {
         null -> Unit
+        is BackupStep.CheckingPhotos -> Progress(R.string.meals_backup_checking_photos, step.percent)
         is BackupStep.Writing -> Progress(R.string.meals_backup_writing, step.percent)
         is BackupStep.Checking -> Progress(R.string.meals_backup_checking, step.percent)
         is BackupStep.Restoring -> Progress(R.string.meals_backup_restoring, step.percent)
@@ -251,8 +252,8 @@ private fun wordsOf(step: BackupStep): Pair<String, String> {
         BackupStep.NotRead -> words(R.string.meals_not_read_title, R.string.meals_not_read_text)
         BackupStep.NoRoom -> words(R.string.meals_no_room_title, R.string.meals_no_room_text)
         BackupStep.Unreadable -> words(R.string.meals_unreadable_title, R.string.meals_unreadable_text)
-        // These four have dialogs of their own.
-        is BackupStep.Writing, is BackupStep.Checking, is BackupStep.Restoring, is BackupStep.Question -> "" to ""
+        // These five have dialogs of their own.
+        is BackupStep.CheckingPhotos, is BackupStep.Writing, is BackupStep.Checking, is BackupStep.Restoring, is BackupStep.Question -> "" to ""
     }
 }
 

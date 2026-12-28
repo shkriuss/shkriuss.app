@@ -13,6 +13,7 @@ import app.shkriuss.core.photos.PhotoAdds
 import app.shkriuss.core.photos.PhotoCamera
 import app.shkriuss.core.photos.PhotoImages
 import app.shkriuss.core.photos.files.FileKeyMove
+import app.shkriuss.core.photos.files.FilesLook
 import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.core.photos.files.StreamStore
 import app.shkriuss.core.security.deleteUnneededFileKeys
@@ -55,7 +56,7 @@ import kotlinx.coroutines.sync.Mutex
  * runs the reads and writes and the calls of the Sync app off the main
  * thread, and [zone] is the phone's time zone for the screens. [syncApp]
  * is the Sync app on this phone. [openStream] opens the stream file of a
- * photo to show it. Tests pass their own.
+ * photo to show it, to check it and to back it up. Tests pass their own.
  */
 class MealsServices(
     context: Context,
@@ -156,6 +157,9 @@ class MealsServices(
     /** The state of each photo, and **Save a copy**. */
     val reader: StreamReader = StreamReader(repository, crypto, fileKeysUsable, work, openStream)
 
+    /** The look through every photo before a backup, and what a restore asks about a photo that is here. */
+    internal val filesLook: FilesLook = FilesLook(repository, reader, fileKeysUsable, work)
+
     /** The images of the photos, decoded in memory. */
     val images: PhotoImages = PhotoImages(reader, work)
 
@@ -169,15 +173,14 @@ class MealsServices(
             crypto.backups,
             APP_NAME,
             // After a restore, the sweep of every start: deleted records are wiped, and the photos of deleted and wiped
-            // meals go with their meal's time (docs/apps/meals/spec.md, "Backup contents", point 3). Then the Sync app
-            // is poked: the restored records go. A stream that moves in replaces one a read may have found damaged.
+            // meals go with their meal's time (docs/apps/meals/spec.md, "Backup contents", point 3).
             MealsBackupContent(
                 database,
                 repository,
                 clock,
                 ids,
+                filesLook,
                 afterRestore = ::afterRestore,
-                streamMovedIn = reader::streamMovedIn,
             ),
             // In the no-backup files folder, next to the keys and the streams, and not in the cache folder, which
             // Android may empty at any time. On the same file system as the streams, so a stream moves in by a rename
@@ -191,6 +194,7 @@ class MealsServices(
         snackbars,
         camera,
         keyMove,
+        filesLook,
         clock,
         zone,
         work,
@@ -255,9 +259,18 @@ class MealsServices(
         }
     }
 
-    /** After a restore: the sweep, then a poke, so the restored records go. */
+    /**
+     * After a restore: the sweep. Then sync looks again at the streams that
+     * did not fit, because the restore may have replaced a damaged one. Then
+     * a poke, so the restored records and photos go.
+     */
     private suspend fun afterRestore() {
         sweep()
+        try {
+            syncClient.lookAgainAfterRestore()
+        } catch (_: SQLException) {
+            // The restore is done. Restoring the same backup again looks at them again.
+        }
         sync.poke()
     }
 

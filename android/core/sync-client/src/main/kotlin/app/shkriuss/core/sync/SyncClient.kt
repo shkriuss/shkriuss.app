@@ -199,6 +199,28 @@ class SyncClient(
     }
 
     /**
+     * Call after a restore, which can put a whole stream in the place of a
+     * damaged one. Each stream that counts as one that does not fit its
+     * hash is hashed again: one that fits now is on this phone again. Its
+     * file would else wait for a fetch, and if the server never got the
+     * stream, the file would never be sent.
+     */
+    suspend fun lookAgainAfterRestore() = oneAtATime.withLock {
+        var afterId = ""
+        while (true) {
+            val page = database.withReadTransaction { SyncStore(this).streamPage(afterId, STREAM_PAGE) }
+            if (page.isEmpty()) break
+            afterId = page.last().fileId
+            page.filter { it.doesNotFit }.forEach { stream ->
+                database.withWriteTransaction {
+                    val file = content.find(stream.fileId)?.takeUnless { it.isDeleted }
+                    if (file != null) SyncStore(this).holdsStream(file)
+                }
+            }
+        }
+    }
+
+    /**
      * What the app itself shows of sync in its **Sync** row: what it knows
      * on this phone, without a call of the Sync app. It reads only: unlike
      * [status], it takes no server ID, epoch or key ID, and starts nothing.
@@ -1074,13 +1096,15 @@ class SyncClient(
      * the bytes do not fit, this phone hashes them again. If they do fit,
      * the row says so from now on, and the stream goes to the server again.
      * Bytes that cannot be looked at or read now are kept, and so are those
-     * that a restore moves in now: it replaces only a stream of another
-     * length, so what the row says is not about them.
+     * that a restore moves in now, in the place of those the row is about.
+     * It may still leave damaged bytes of the right length here, so their
+     * row stays as it is until [lookAgainAfterRestore].
      */
     private suspend fun SyncStore.holdsStream(file: SyncRecord): Boolean {
         val length = file.streamLength ?: return true
         if (!content.mayHaveStream(file.id, length)) return false
         val stream = stream(file.id)?.takeIf { it.doesNotFit } ?: return true
+        if (content.isMovingIn(file.id) && content.hasStream(file.id, length)) return true
         val mayFit = try {
             !content.hasStream(file.id, length) || content.openStream(file.id).use(::sha256) == stream.hash
         } catch (_: IOException) {
