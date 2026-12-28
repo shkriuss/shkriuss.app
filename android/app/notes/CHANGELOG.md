@@ -20,6 +20,11 @@ again with search. Its specification is
   first. What you typed stays. Files that do not open now then stay
   closed for good. Before, a new recovery key needed clearing Notes'
   storage.
+- If the phone loses its key while files still move to your recovery key,
+  your 24 words now open the files that had moved, and you can attach
+  files again. For the others, the security screen offers **Give up these
+  files**: nothing can open them any more. Before, no file opened, also
+  after you entered the words.
 - If the phone cannot open or make a file of the database, for example
   because it is full, Notes now says that it could not open your notes.
   Before, Notes could close without a message, also at its very first

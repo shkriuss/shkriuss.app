@@ -390,6 +390,45 @@ class RepairTest {
         assertNotNull(after.files.unwrap(fileId, wrapped))
     }
 
+    /**
+     * The phone's Unlocked key went while files still moved to the key of
+     * the words. The words come first, or a start over. Then everything
+     * works but what `file-key-old` sealed, and that can be given up.
+     */
+    @Test
+    fun aFileKeyOldWhoseHardwareKeyIsGoneCanBeGivenUpOnceTheWordsBroughtBackTheRest() {
+        val ways = mapOf<String, (ShkCrypto) -> Boolean>(
+            "the right words" to { it.setup.storeDerivedKeys(recoveryKey) == KeySetupResult.STORED },
+            "a start over" to { it.setup.startOver(other) == StartOverResult.STORED },
+        )
+        for ((how, go) in ways) {
+            val app = TestApp(temporary.newFolder())
+            val randomWrapped = app.open().files.wrap(randomFileId, app.open().files.newFileKey())
+            assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
+            val wrapped = app.open().files.wrap(fileId, app.open().files.newFileKey())
+            app.hardware.lose(app.keyOf(KeysetName.FILE_KEY_OLD)!!)
+            val gone = File(app.folder, "file-key-old").readBytes()
+            assertTrue(how, app.open().status().let { it.keysAreMissing && it.canStartOver && !it.filesCanBeGivenUp })
+
+            assertTrue(how, go(app.open()))
+
+            val crypto = app.open()
+            assertTrue(how, crypto.status().let { it.filesCanBeGivenUp && it.fileKeyMoveIsPending && !it.keysAreMissing && !it.filesStopEveryKey })
+            assertEquals(how, BlobAnswer.NEEDS_ANOTHER_RECOVERY_KEY, TestKeys.answerOf { crypto.files.unwrap(randomFileId, randomWrapped) })
+            if (how == "the right words") assertNotNull(crypto.files.unwrap(fileId, wrapped))
+            val newer = crypto.files.wrap(randomFileId, crypto.files.newFileKey())
+            assertFalse(how, crypto.backups.mayMakeBackup() || crypto.appLock.canTurnOn())
+
+            crypto.setup.giveUpDamagedFileKeys()
+
+            assertArrayEquals(how, gone, File(app.setAsideFolder, "file-key-old-1").readBytes())
+            val after = app.open()
+            assertFalse(how, after.status().filesCanBeGivenUp)
+            assertTrue(how, after.backups.mayMakeBackup() && after.appLock.canTurnOn())
+            assertNotNull(how, after.files.unwrap(randomFileId, newer))
+        }
+    }
+
     @Test
     fun aDamagedRandomFileKeyCanBeGivenUpAndTheAppCanThenBeSetUp() {
         val app = TestApp(temporary.newFolder())
@@ -568,7 +607,7 @@ class RepairTest {
         // The record file is there, but Android cannot read its details now: a read finds nothing.
         app.unreadable = setOf(KeysetName.RECORD)
         val crypto = app.open()
-        assertEquals("the words repair this file-key", emptyList<KeysetName>(), crypto.setup.damagedFileKeysToGiveUp())
+        assertEquals("the words repair this file-key", emptyList<KeysetName>(), crypto.setup.fileKeysToGiveUp())
         try {
             crypto.setup.giveUpDamagedFileKeys()
             fail("gave up the file-key of a finished setup")

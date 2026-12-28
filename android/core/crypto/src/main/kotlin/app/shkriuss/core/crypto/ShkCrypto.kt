@@ -56,6 +56,8 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
         val hasDerivedKeys = vault.blobIfReadable(KeysetName.RECORD) != null
         val lock = appLock.read()
         val keys = hardwareKeys()
+        // Asked once: a read that failed only the second time would promise that files stay, though they are lost.
+        val canStartOver = setup.canStartOver()
         KeyStatus(
             hasDerivedKeys = hasDerivedKeys,
             keyId = (vault.look(KeysetName.RECORD) as? Stored.Open)?.let { KeysetCodec.primaryId(it.keyset) },
@@ -64,13 +66,13 @@ class ShkCrypto internal constructor(private val vault: KeyVault) {
             appLock = lock.state,
             appLockIsCertain = lock.isCertain,
             hasScreenLock = vault.hardware.hasScreenLock(),
-            fileKeyMoveIsPending = !vault.isMissing(KeysetName.FILE_KEY_OLD),
+            fileKeyMoveIsPending = vault.hasFileKeyOld(),
             setupIsUnfinished = vault.setupIsUnfinished(),
-            canStartOver = setup.canStartOver(),
-            startingOverLosesFiles = setup.startingOverLosesFiles(),
+            canStartOver = canStartOver,
+            startingOverLosesFiles = canStartOver && setup.startingOverLosesFiles(),
             needsRepair = setup.needsRepair(),
             keysAreMissing = setup.keysAreMissing(),
-            filesCanBeGivenUp = setup.damagedFileKeysToGiveUp().isNotEmpty(),
+            filesCanBeGivenUp = setup.fileKeysToGiveUp().isNotEmpty(),
             filesStopEveryKey = setup.damagedFileKeyStopsEveryKey(),
             hardwareKeys = keys.found,
             hardwareKeysAreCertain = keys.areCertain,
