@@ -1,5 +1,6 @@
 # Flags pull requests that change a path only the owner may change, by
-# .github/CODEOWNERS on the default branch. It adds the label
+# .github/CODEOWNERS on the default branch. It leaves out that file's first
+# rule, which asks for the owner's review of every file. It adds the label
 # "protected-paths" and keeps one comment that lists the files. It never
 # blocks a merge.
 # What it protects against, and what it does not:
@@ -182,6 +183,13 @@ jobs:
                        | if $comment == null then . else .[:$comment] end
                        | length > 0)};
 
+          # The rules that make a path owner-only: all but a first rule "*".
+          # That one asks for the owner's review of every file, so with it
+          # every pull request would be flagged. Only the first rule may be
+          # left out: a later "*" decides over the rules before it.
+          def owner_only_rules:
+            if .[0].pattern == "*" then .[1:] else . end;
+
           # The rule that decides a path's owners: the last one that matches.
           def deciding_rule($rules):
             . as $path | [$rules[] | select(.regex as $r | $path | test($r))] | last;
@@ -220,7 +228,7 @@ jobs:
               "copied from " + (.previous_filename | shown)
             else "changed" end;
 
-          [rules] as $rules
+          ([rules] | owner_only_rules) as $rules
           | [$files[]
              | . as $file
              | [.filename, .previous_filename

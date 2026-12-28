@@ -1,8 +1,8 @@
 # Protected-paths flag
 
 A workflow that tells the owner when a pull request changes a path that only
-the owner may change. Those paths are listed in
-[CODEOWNERS](../../.github/CODEOWNERS):
+the owner may change. Those paths are the rules of
+[CODEOWNERS](../../.github/CODEOWNERS) after its first:
 
 - Everything under `.github/`, such as the workflows, the Wrangler pin of
   the site deploy and CODEOWNERS itself.
@@ -23,8 +23,13 @@ the owner may change. Those paths are listed in
 - Signing files and the signing certificate fingerprint.
 - The prompts in `docs/development/PROMPTS.md`.
 
+The first rule of CODEOWNERS, `*`, asks for the owner's review of every
+file. It makes no file owner-only, so the flag leaves it out. Otherwise
+it would mark every pull request, and the mark would say nothing.
+
 The flag is a notice. It never blocks a merge. The gate is the owner's
-review ([working-with-claude.md](../development/working-with-claude.md)).
+review, which the ruleset of `main` requires for every file
+([working-with-claude.md](../development/working-with-claude.md#rules-that-enforce-this)).
 
 Workflow: [`protected-paths.yml`](../../.github/workflows/protected-paths.yml).
 
@@ -35,8 +40,9 @@ and when its base branch changes. Then:
 
 1. It reads CODEOWNERS from `main`. Never the pull request's copy.
 2. It reads the list of changed files through the GitHub API.
-3. It checks every changed file against CODEOWNERS. For a renamed file it
-   checks the old name too, so moving a file out of `.github/` is flagged.
+3. It checks every changed file against the rules of CODEOWNERS, all but
+   a first rule `*`. For a renamed file it checks the old name too, so
+   moving a file out of `.github/` is flagged.
 4. If at least one file is owner-only:
    - It adds the red label `protected-paths`.
    - It writes one comment, **Owner-only paths**. The comment lists each
@@ -91,7 +97,7 @@ required check.
    merged. Only your review and the branch rules stop a merge.
 2. **It does not judge a change.** It says which owner-only files changed,
    not whether the change is safe. Read the change.
-3. **It only knows the paths in CODEOWNERS.** A harmful change anywhere
+3. **It only knows the owner-only paths.** A harmful change anywhere
    else is not flagged: app and library code, other build files such as a
    module's `build.gradle.kts` or `android/gradle/libs.versions.toml`,
    `tools/`, `backend/`, `site/` and the rest of `docs/`. A new
@@ -111,10 +117,10 @@ required check.
    label and a deleted comment in the pull request's timeline. Edits are in
    the comment's **edited** history. The next push writes the label and a
    new comment again.
-7. **It trusts CODEOWNERS on `main`.** A path that is missing there is not
-   flagged. The flag reads the patterns itself, by GitHub's documented
-   rules. GitHub's own reading, which requests your review, is the
-   authority. The flag's reading agrees with Git's own `.gitignore`
+7. **It trusts CODEOWNERS on `main`.** A path that only the first rule
+   there covers is not flagged. The flag reads the patterns itself, by
+   GitHub's documented rules. GitHub's own reading, which requires your
+   review, is the authority. The flag's reading agrees with Git's own `.gitignore`
    matching, except for `docs/*`: GitHub documents that nested files do
    not match it, and the flag follows GitHub. The two can still differ for
    patterns that GitHub does not support: `!`, `[ ]`, and `\#` at the
@@ -179,7 +185,9 @@ To see the flag at work, on a phone:
 
 ## Changing it
 
-- To protect another path, add it to CODEOWNERS. The flag follows
+- To make another path owner-only, add it to CODEOWNERS, below the first
+  rule. Keep `*` the first rule: anywhere else it would decide over the
+  rules before it, and the flag would mark every file. The flag follows
   CODEOWNERS on `main` as soon as that change is merged. The workflow
   needs no change.
 - The workflow file is owner-only. Claude changes it only when the owner

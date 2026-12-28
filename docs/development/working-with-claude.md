@@ -20,7 +20,8 @@ Claude works through a separate GitHub machine account with write access
 only. That account:
 
 - opens branches and pull requests,
-- cannot merge without the owner,
+- cannot merge without the owner's approval, because the ruleset of
+  `main` requires it for every file ([below](#rules-that-enforce-this)),
 - cannot create tags,
 - cannot read secrets,
 - cannot change settings.
@@ -35,7 +36,11 @@ The machine account is `shkriuss-bot`.
 These live in the repository settings. Only the owner can change them.
 
 - `main` needs a pull request with one approval, and approval of the latest
-  push. The owner may bypass this for the owner's own pull requests only.
+  push. The setting **Require review from Code Owners** is on, and
+  [.github/CODEOWNERS](../../.github/CODEOWNERS) names the owner for every
+  file. So another account's approval is not enough, whoever opened the
+  pull request. The owner may bypass this for the owner's own pull
+  requests only.
 - Only the owner may create tags.
 - Secrets live only in environments that are limited to `main`. There are no
   repository-level secrets.
@@ -45,8 +50,10 @@ In the repository itself:
 
 - [CLAUDE.md](../../CLAUDE.md) holds the rules every session follows.
 - `.claude/rules/` holds extra rules for some paths.
-- [.github/CODEOWNERS](../../.github/CODEOWNERS) lists the owner-only paths.
-  Claude changes them only when the owner asks for exactly that change.
+- [.github/CODEOWNERS](../../.github/CODEOWNERS) has two parts. Its first
+  rule, `*`, asks for the owner's review of every file. The rules after it
+  list the owner-only paths. Claude changes those only when the owner asks
+  for exactly that change.
 - The `protected-paths` workflow flags every pull request that changes an
   owner-only path from CODEOWNERS: it adds a label and one comment that
   lists the files. It never blocks a merge. See

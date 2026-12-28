@@ -858,11 +858,15 @@ What limits it, and no more than this:
 
 What stops it:
 
-1. It has write access only. It cannot merge without the owner, create
-   tags, read secrets or change settings
+1. It has write access only. It cannot create tags, read secrets or
+   change settings
    ([working-with-claude.md](../development/working-with-claude.md#claude)).
-2. `main` needs a pull request with an approval, and approval of the
-   latest push.
+2. It cannot merge without the owner's approval. The ruleset of `main`
+   requires a pull request, the review of a code owner and approval of
+   the latest push, and [CODEOWNERS](../../.github/CODEOWNERS) names the
+   owner for every file. Another account's approval is not enough,
+   whoever opened the pull request
+   ([working-with-claude.md](../development/working-with-claude.md#rules-that-enforce-this)).
 3. Every job of the release workflow checks that the owner started the
    run. A release run that this account starts fails
    ([release.md](../development/release.md#run-a-release)).
@@ -979,7 +983,8 @@ What stops it:
    emulator job for Android 15 is required too, and turns that on in the
    ruleset
    ([ci.md](../development/ci.md#required-checks)).
-4. Owner-only paths ([CODEOWNERS](../../.github/CODEOWNERS)), and the
+4. Owner-only paths, the rules of
+   [CODEOWNERS](../../.github/CODEOWNERS) after its first, and the
    [protected-paths flag](protected-paths.md), which marks a pull request
    that changes one.
 5. Owner-only build checks fail the build on what they can see. Point 3
