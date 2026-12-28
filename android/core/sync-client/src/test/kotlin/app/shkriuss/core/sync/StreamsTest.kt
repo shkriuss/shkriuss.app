@@ -1398,4 +1398,84 @@ class StreamsTest : SyncTest() {
     fun aFileThatCameBackAfterTheChunksWereDeletedSendsThemAgain() = runBlocking {
         bringBack(beforeTheDeletion = false, whileItRuns = false)
     }
+
+    /**
+     * Two phones that restored one backup, before either joined. On the
+     * second one the storage cannot read the file. Each has an item of its
+     * own.
+     */
+    private suspend fun aFileThatOnlyTheFirstPhoneCanRead(): Triple<TestDevice, TestDevice, String> {
+        val first = device("first", on = false)
+        val second = device("second", on = false)
+        val file = first.addFile("photo.jpg", bytes)
+        second.content.streamFile(file.record.id).apply { parentFile!!.mkdirs() }.writeBytes(bytes)
+        second.restoreWithoutBytes(file)
+        second.content.cannotRead = setOf(file.record.id)
+        clock.advanceBy(1_000)
+        first.addItem("written on the first")
+        second.addItem("written on the second")
+        first.client.setOn(true)
+        first.runUntilQuiet()
+        second.client.setOn(true)
+        return Triple(first, second, file.record.id)
+    }
+
+    @Test
+    fun aFileThatCannotBeReadHereHoldsUpNothingElseOfTheApp() = runBlocking {
+        val (first, second, id) = aFileThatOnlyTheFirstPhoneCanRead()
+        second.runUntilQuiet()
+        first.runUntilQuiet()
+        assertEquals(first.records(), second.records())
+        assertEquals(2, first.database.items().all().size)
+        assertEquals("the good stream stays on the server", TestDevice.sha256(bytes), server.streams.values.single().let(TestDevice::sha256))
+        assertFalse(second.isDeleted(id))
+        assertEquals("the file that cannot be read stays where it is", bytes.size.toLong(), second.content.streamFile(id).length())
+    }
+
+    @Test
+    fun aFileThatCouldNotBeReadGoesOnOnceItCan() = runBlocking {
+        val (first, second, id) = aFileThatOnlyTheFirstPhoneCanRead()
+        second.runUntilQuiet()
+        second.content.cannotRead = emptySet()
+        clock.advanceBy(10)
+        second.attachments.update(id) { it.copy(name = "beach.jpg") }
+        second.runUntilQuiet()
+        first.runUntilQuiet()
+        assertEquals(first.records(), second.records())
+        assertEquals("beach.jpg", first.database.attachments().find(id)?.name)
+        assertEquals(second.storedStreams(), first.storedStreams())
+    }
+
+    /** An app that never wipes sends the deletion of a file with the hash of its stream. */
+    @Test
+    fun aDeletedFileThatCannotBeReadNowIsHeldBackAndGoesLater() = runBlocking {
+        val phone = device("phone", wipes = false)
+        val id = phone.addFile("photo.jpg", bytes).record.id
+        phone.deleteFile(id)
+        phone.addItem("another")
+        phone.content.cannotRead = setOf(id)
+        phone.sendAll(comparison = false)
+        assertEquals("only the item went", 1, server.stored.size)
+        assertFalse(id in server.stored)
+
+        phone.content.cannotRead = emptySet()
+        phone.runUntilQuiet()
+        assertTrue("the deletion went too", id in server.stored)
+    }
+
+    @Test
+    fun aStreamThatCannotBeOpenedIsNoStreamToReadAndIsNotTakenAsDamaged() = runBlocking {
+        val phone = device("phone")
+        val id = phone.addFile("photo.jpg", bytes).record.id
+        phone.sendAll(comparison = false)
+        assertEquals(StreamWork.SEND, listed(phone).single().work)
+        phone.content.cannotOpen = setOf(id)
+        assertNull(phone.client.readStream(phone.call(), id))
+        phone.client.streamSent(phone.call(), id, Hex.parse(TestDevice.sha256(bytes))!!, fits = false)
+
+        phone.content.cannotOpen = emptySet()
+        phone.runUntilQuiet()
+        assertTrue(server.has(id, TestDevice.sha256(bytes)))
+        assertTrue(id in server.stored)
+    }
 }

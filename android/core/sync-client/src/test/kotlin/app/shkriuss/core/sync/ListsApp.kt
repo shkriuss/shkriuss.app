@@ -19,6 +19,8 @@ import app.shkriuss.core.data.SyncTaken
 import app.shkriuss.core.data.isDeleted
 import java.io.File
 import java.io.FileInputStream
+import java.io.FilterInputStream
+import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
@@ -206,7 +208,30 @@ class ListsContent(
 
     override fun isMovingIn(fileId: String): Boolean = fileId in movingIn
 
-    override fun openStream(fileId: String): InputStream = FileInputStream(streamFile(fileId))
+    /** The files whose stored stream the storage finds, and cannot open. */
+    var cannotOpen = emptySet<String>()
+
+    /** The files whose stored stream the storage finds and opens, and fails to read half way. */
+    var cannotRead = emptySet<String>()
+
+    override fun openStream(fileId: String): InputStream {
+        if (fileId in cannotOpen) throw IOException("The storage failed to open the file")
+        val stream = FileInputStream(streamFile(fileId))
+        return if (fileId in cannotRead) FailsHalfWay(stream, streamFile(fileId).length() / 2) else stream
+    }
+
+    /** [stream], whose reads fail once [left] bytes were read. */
+    private class FailsHalfWay(stream: InputStream, private var left: Long) : FilterInputStream(stream) {
+        override fun read(): Int {
+            if (left <= 0) throw IOException("The storage failed to read the file")
+            return super.read().also { left-- }
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            if (left <= 0) throw IOException("The storage failed to read the file")
+            return super.read(buffer, offset, minOf(length.toLong(), left).toInt()).also { left -= it }
+        }
+    }
 
     override suspend fun moveStreamIn(fileId: String, fetched: File): Boolean {
         beforeMove(fileId)
