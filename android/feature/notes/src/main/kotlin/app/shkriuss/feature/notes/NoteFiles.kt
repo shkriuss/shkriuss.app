@@ -294,6 +294,9 @@ class FileReader(
         NOT_JUDGED,
     }
 
+    /** How a read of a stored stream went ([end]), and which stream it read: the one after [replacedBefore] new ones ([replacedSoFar]). */
+    internal class ReadThrough(val end: StreamEnd, val replacedBefore: Int)
+
     /**
      * Reads the stored stream of the file [fileId] of [size] bytes to its
      * end and checks each segment with the file's key, for the look before
@@ -305,12 +308,12 @@ class FileReader(
      * its stream is read as it is stored, so that one that cannot be read
      * is found all the same.
      */
-    internal suspend fun readThrough(fileId: String, size: Long, read: (bytes: Long) -> Unit): StreamEnd = withContext(work) {
+    internal suspend fun readThrough(fileId: String, size: Long, read: (bytes: Long) -> Unit): ReadThrough = withContext(work) {
         val replacedBefore = replacedSoFar(fileId)
-        readToEnd(fileId, size, { openStream(fileId) }, read).also { end ->
-            if (end == StreamEnd.DAMAGED) markDamaged(fileId, replacedBefore)
-            if (end == StreamEnd.WHOLE) markWhole(fileId, replacedBefore)
-        }
+        val end = readToEnd(fileId, size, { openStream(fileId) }, read)
+        if (end == StreamEnd.DAMAGED) markDamaged(fileId, replacedBefore)
+        if (end == StreamEnd.WHOLE) markWhole(fileId, replacedBefore)
+        ReadThrough(end, replacedBefore)
     }
 
     /**

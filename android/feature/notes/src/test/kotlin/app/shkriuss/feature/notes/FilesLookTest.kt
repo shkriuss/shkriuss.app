@@ -256,6 +256,29 @@ class FilesLookTest {
         assertEquals(BackupStep.Written(notes = 1, files = 3, leftOut = 0), backUp(phone))
     }
 
+    /** The look waits for the unlock, and then reads what is there: a stream that cannot be read either would break off the backup. */
+    @Test
+    fun aStreamThatSyncMovedInWhileTheLookWaitedIsLeftOutToo() {
+        val (phone, files) = phoneWithThreeFiles()
+        val map = files[1]
+        val fetched = temporary.newFile().also { phone.store.stream(map.record.id).copyTo(it, overwrite = true) }
+        phone.storage.failing[map.record.id] = ALWAYS
+        phone.storage.onRead = { id ->
+            // Notes locks in the middle of the second read of the file, the last one of the look.
+            if (id == map.record.id && gateOpen.value && phone.storage.opened.count { it == id } == 2) {
+                gateOpen.value = false
+                Thread.sleep(300)
+            }
+        }
+        val ending = CompletableFuture.supplyAsync { backUp(phone) }
+
+        eventually { !gateOpen.value && phone.storage.open.get() == 0 }
+        runBlocking { phone.repository.moveFetchedStreamIn(map.record.id, fetched) }
+        gateOpen.value = true
+
+        assertEquals(BackupStep.Written(notes = 1, files = 2, leftOut = 1), ending.get(10, TimeUnit.SECONDS))
+    }
+
     // What is not judged.
 
     @Test

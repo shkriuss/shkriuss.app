@@ -1096,15 +1096,17 @@ class SyncClient(
      * the bytes do not fit, this phone hashes them again. If they do fit,
      * the row says so from now on, and the stream goes to the server again.
      * Bytes that cannot be looked at or read now are kept, and so are those
-     * that a restore moves in now: what the row says is about the stream
-     * that they replace.
+     * that a restore moves in now, in the place of those the row is about.
+     * It may still leave damaged bytes of the right length here, so their
+     * row stays as it is until [lookAgainAfterRestore].
      */
     private suspend fun SyncStore.holdsStream(file: SyncRecord): Boolean {
         val length = file.streamLength ?: return true
         if (!content.mayHaveStream(file.id, length)) return false
         val stream = stream(file.id)?.takeIf { it.doesNotFit } ?: return true
+        if (content.isMovingIn(file.id) && content.hasStream(file.id, length)) return true
         val mayFit = try {
-            content.isMovingIn(file.id) || !content.hasStream(file.id, length) || content.openStream(file.id).use(::sha256) == stream.hash
+            !content.hasStream(file.id, length) || content.openStream(file.id).use(::sha256) == stream.hash
         } catch (_: IOException) {
             return true
         }

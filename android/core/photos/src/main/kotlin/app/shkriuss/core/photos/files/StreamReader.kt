@@ -56,6 +56,9 @@ internal enum class StreamEnd {
     NOT_JUDGED,
 }
 
+/** How a read of a stored stream went ([end]), and which [stream] of its file it read ([StreamReader.streamOf]). */
+internal class ReadThrough(val end: StreamEnd, val stream: Int)
+
 /**
  * Reads the encrypted files of an app: the state of each, its content
  * decrypted in memory, and **Save a copy**, the one way a file leaves the
@@ -168,12 +171,12 @@ class StreamReader(
      * [FilesLook] calls it only while they may be used, and stops it when
      * that ends.
      */
-    internal suspend fun readThrough(id: String, size: Long, read: (bytes: Long) -> Unit): StreamEnd = withContext(work) {
+    internal suspend fun readThrough(id: String, size: Long, read: (bytes: Long) -> Unit): ReadThrough = withContext(work) {
         val stream = damaged.streamOf(id)
-        readToEnd(id, size, { openStored(id) }, read).also { end ->
-            if (end == StreamEnd.DAMAGED) damaged.found(id, stream)
-            if (end == StreamEnd.WHOLE) damaged.foundWhole(id, stream)
-        }
+        val end = readToEnd(id, size, { openStored(id) }, read)
+        if (end == StreamEnd.DAMAGED) damaged.found(id, stream)
+        if (end == StreamEnd.WHOLE) damaged.foundWhole(id, stream)
+        ReadThrough(end, stream)
     }
 
     /**

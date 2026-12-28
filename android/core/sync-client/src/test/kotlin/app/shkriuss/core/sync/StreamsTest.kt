@@ -942,6 +942,26 @@ class StreamsTest : SyncTest() {
     @Test
     fun aFileWhoseDamagedStreamOfTheRightLengthARestoreReplacesNowKeepsItsVersionThatWouldWin() = aRestoreReplacesNow(ByteArray(bytes.size))
 
+    /** The copy in the backup can be damaged too, or its move can fail. The server may still have the stream. */
+    @Test
+    fun aDamagedStreamThatARestoreLeavesHereIsStillFetched() = runBlocking {
+        val (phone, tablet, id) = fileOnTheServer()
+        tablet.moveStreams()
+        phone.deleteForGood(id)
+        phone.runUntilQuiet()
+        tablet.content.streamFile(id).writeBytes(ByteArray(bytes.size))
+        tablet.database.useWriterConnection { it.executeSQL("UPDATE sync_stream SET onServer = 0, here = 0, doesNotFit = 1") }
+
+        tablet.removeAndUndo(id)
+        tablet.content.movingIn = setOf(id)
+        tablet.fetchAll()
+        tablet.content.movingIn = emptySet()
+        tablet.client.lookAgainAfterRestore()
+
+        assertFalse("the tablet keeps its version", tablet.isDeleted(id))
+        assertEquals(StreamWork.FETCH, listed(tablet).single().work)
+    }
+
     /** The older deletion of a file comes while a restore moves in its stream, in the place of [damaged], which sync knows not to fit. */
     private fun aRestoreReplacesNow(damaged: ByteArray) = runBlocking {
         val (phone, tablet, id) = fileOnTheServer()
@@ -958,6 +978,7 @@ class StreamsTest : SyncTest() {
 
         tablet.content.streamFile(id).writeBytes(bytes)
         tablet.content.movingIn = emptySet()
+        tablet.client.lookAgainAfterRestore()
         tablet.runUntilQuiet()
         phone.runUntilQuiet()
         assertEquals("the file is back on every phone", tablet.records(), phone.records())

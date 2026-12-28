@@ -1,6 +1,7 @@
 package app.shkriuss.feature.notes
 
 import android.database.SQLException
+import app.shkriuss.feature.notes.FileReader.ReadThrough
 import app.shkriuss.feature.notes.FileReader.StreamEnd
 import app.shkriuss.feature.notes.data.FileSize
 import java.io.InputStream
@@ -61,16 +62,15 @@ class FilesLook(
         val whole = HashSet<String>()
         val failed = files.filter { file ->
             // A stream that is read as it is stored is a little longer than its file.
-            val end = lookAt(file) { show(done + minOf(it, file.size), total) }
+            val end = lookAt(file) { show(done + minOf(it, file.size), total) }.end
             done += file.size
             if (end == StreamEnd.WHOLE) whole += file.id
             end.isFailure
         }
         unreadable = failed.mapNotNull { file ->
-            val replacedBefore = reader.replacedSoFar(file.id)
-            val end = lookAt(file) {}
-            if (end == StreamEnd.WHOLE) whole += file.id
-            if (end == StreamEnd.UNREADABLE) file.id to replacedBefore else null
+            val second = lookAt(file) {}
+            if (second.end == StreamEnd.WHOLE) whole += file.id
+            if (second.end == StreamEnd.UNREADABLE) file.id to second.replacedBefore else null
         }.toMap()
         foundWhole = whole
     }
@@ -81,17 +81,17 @@ class FilesLook(
      * is judged only if the gate is still open after it.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private suspend fun lookAt(file: FileSize, read: (bytes: Long) -> Unit): StreamEnd = checkNotNull(
+    private suspend fun lookAt(file: FileSize, read: (bytes: Long) -> Unit): ReadThrough = checkNotNull(
         fileKeysUsable.mapLatest { usable ->
             if (usable) readUntilJudged(file, read) else null
         }.first { it != null },
     )
 
     /** Waits for the unlock here too: one that comes right after the lock may never be told to [lookAt]. */
-    private suspend fun readUntilJudged(file: FileSize, read: (bytes: Long) -> Unit): StreamEnd {
+    private suspend fun readUntilJudged(file: FileSize, show: (bytes: Long) -> Unit): ReadThrough {
         while (true) {
-            val end = reader.readThrough(file.id, file.size, read)
-            if (end != StreamEnd.NOT_JUDGED || fileKeysUsable.first()) return end
+            val read = reader.readThrough(file.id, file.size, show)
+            if (read.end != StreamEnd.NOT_JUDGED || fileKeysUsable.first()) return read
             fileKeysUsable.first { it }
         }
     }
