@@ -14,8 +14,11 @@ import java.io.FileNotFoundException
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -423,6 +426,28 @@ class BackupRunnerTest {
 
         assertTrue("the app's restore ran to its end", wentOn)
         assertEquals(1, app.records.size)
+    }
+
+    @Test
+    fun everyDocumentIsOpenedWhereTheAppSaysAndNotOnTheThreadThatAsked() {
+        giveKeys()
+        app.add(record(1))
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val worker = executor.submit(Callable { Thread.currentThread() }).get()
+            runner = BackupRunner(context, keys.crypto, WATER, CountsNotes, content, clock, { zone }, executor.asCoroutineDispatcher())
+            val opened = mutableListOf<Pair<String, Thread>>()
+            PickerDocuments.onOpen = { mode -> opened += mode to Thread.currentThread() }
+
+            write()
+            val question = look() as BackupStep.Question
+            assertEquals(BackupStep.Restored, restore(question))
+
+            val modes = listOf("wt", "r", "r", "r")
+            assertEquals("a backup, its check, the look and the restore", modes.map { it to worker }, opened)
+        } finally {
+            executor.shutdown()
+        }
     }
 
     @Test

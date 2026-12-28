@@ -475,7 +475,7 @@ second build must write the same mapping file, or the release stops. See
   - Most of these tests need no Robolectric. Those that build the object
     for the system prompt, read Android's log or build a key's settings
     run under it.
-- `core/backup` has 14 test classes with 126 tests. They are the items of
+- `core/backup` has 14 test classes with 127 tests. They are the items of
   "What the tests must cover" in
   [backup-format.md](../architecture/backup-format.md#what-the-tests-must-cover).
   - They use real keys: `SoftwareKeysApp` from the
@@ -517,10 +517,11 @@ second build must write the same mapping file, or the release stops. See
     read, out of its length.
   - `BackupRunnerTest` checks the step that each backup, look and
     restore ends with, for every result and every failure of `Backups`.
-    It also checks that a restore is not cut when its screen goes away,
-    that an app without files never takes a backup that holds one, and
-    that a pending move of the file keys ends only once the app has its
-    keys from a recovery key.
+    It also checks that every document is opened on the thread that the
+    app names, that a restore is not cut when its screen goes away, that
+    an app without files never takes a backup that holds one, and that a
+    pending move of the file keys ends only once the app has its keys
+    from a recovery key.
   - `OtherBackupsTest` tries the backups of another writer of
     `core/testing` ([Shared test helpers](#shared-test-helpers)): each is
     a real backup that holds what the test named, and the keys of other

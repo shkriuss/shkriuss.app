@@ -754,10 +754,11 @@ Water stores no files and has no table with a wrapped file key.
    there is nothing to move.
 4. **Only because Water stores no files.** Water may finish a pending
    move at once only because no row of Water holds a wrapped file key. A
-   later version of Water that stores files must take this call out
-   first. It must seal every file key again under the new `file-key`, as
+   later version of Water that stores files must first change what
+   `WaterBackup` says about files. It must seal every file key again
+   under the new `file-key`, as
    [crypto-design.md](../../security/crypto-design.md#the-file-key-keyset-without-a-recovery-key)
-   says, before it calls `finishFileKeyMove()`. Otherwise the files
+   says, before anything calls `finishFileKeyMove()`. Otherwise the files
    sealed with the old key can never be opened again: they are lost.
 5. The code carries the same warning where Water says that it stores no
    files (`WaterBackup`), and as a comment on the call to

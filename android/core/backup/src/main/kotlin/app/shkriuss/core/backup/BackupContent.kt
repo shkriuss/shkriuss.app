@@ -57,6 +57,12 @@ interface BackupContent {
      * `RecordWriter.takeFromBackup`. After it, move in the files whose
      * records were taken. A [CheckedBackup.dataVersion] below
      * [dataVersion] is an older backup, which the app must still read.
+     *
+     * What follows a restore in the app runs here too, after the
+     * transaction. A failure of it must not leave this function as an
+     * exception that also stands for a refused transaction, such as
+     * `SQLException`: [BackupRunner] would then say that nothing in the
+     * app changed, although the records are written.
      */
     suspend fun restore(from: CheckedBackup)
 }
