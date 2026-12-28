@@ -235,7 +235,10 @@ What does not:
    Budget wipes the same way the content of a deleted entry, or of a
    deleted category and its limits, once the **Undo** has ended, and
    cuts the write-ahead file to zero
-   ([its spec](../apps/budget/spec.md#deleting-and-the-wipe)). Before a
+   ([its spec](../apps/budget/spec.md#deleting-and-the-wipe)). A limit
+   that another phone set or changed after the deletion of its category
+   is newer, so it stays, with its amount
+   ([its spec](../apps/budget/spec.md#a-limit-of-a-deleted-category)). Before a
    backup, Budget too wipes every deleted record first, and makes no
    backup if it cannot. Meals wipes the same way the content of a
    deleted meal and its photos once the **Undo** has ended, and of a
@@ -546,7 +549,7 @@ What stops it:
    ([crypto-design.md](crypto-design.md#associated-data)).
 3. Conflicts are resolved on the devices, not on the server. The end
    does not depend on the order in which records arrive, but for one
-   case in Notes and Meals (below).
+   case in Notes, Meals and Budget (below).
 4. An older version that is handed out again loses on a device that
    has a newer one, but for one case in Notes and Meals (below). Deletion markers
    are never purged, so a deleted record does not come back on a device
@@ -584,7 +587,8 @@ What does not:
    server can use this race when it happens, but cannot cause it, and
    it touches only such a file. The owner kept it as a known limit
    ([ADR 0046](../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
-   The same holds for a photo of a meal in Meals.
+   The same holds for a photo of a meal in Meals, and for a limit of a
+   category in Budget, where a new name of the category is the edit.
 6. Handing out an old deletion of a file in Notes, or of a photo in
    Meals. A phone that does
    not hold the file's bytes takes the deletion over its own later

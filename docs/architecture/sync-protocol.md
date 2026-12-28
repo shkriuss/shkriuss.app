@@ -1604,7 +1604,9 @@ Rules that keep every device ending the same:
     Meals does the same for a photo of a meal
     ([Meals' spec](../apps/meals/spec.md#sync), point 3), and Trades for
     a buy or sell of a trade
-    ([Trades' spec](../apps/trades/spec.md#what-syncs), point 5).
+    ([Trades' spec](../apps/trades/spec.md#what-syncs), point 5), and
+    Budget for a limit of a category
+    ([Budget's spec](../apps/budget/spec.md#a-limit-of-a-deleted-category)).
     Calendar does it with two records of one kind: when two phones each
     changed the same date of a repeating event, the changed record that
     is older is deleted and wiped with the `updatedAt` of the one that
@@ -2421,7 +2423,7 @@ The server, or whoever took over the Cloudflare account:
 | Hands out other bytes for a file, or a part of them. | The length and the hash are inside the file's sealed record. The file ID is bound to the stream. |
 | Hands out an older version of a record. | **Does not fully fail.** On a device that has a newer one, it loses by `updatedAt`, but for an old deletion of a file on a device that does not hold the file's stream (rule 14). That device removes the file, even when its version is already on the server and on the other devices, and gets it back only with the record's next change or **Compare everything**. The server reaches no bytes, and no other device changes. |
 | Hands out a record that was deleted since. | On a device that holds the marker, the marker is newer. Markers are never purged. |
-| Changes the order, or sends a record many times. | **Does not fully fail.** The end does not depend on the order, but for one case in Notes, and the same in Meals for a photo of a meal: a file added on one device while another deletes its note, after which the first device edits the note before it sees the deletion. Handed out before that edit, the file goes on every device with its note's time; after it, the file stays (rule 10). The server can use that race when it happens, not cause it, and it touches only such a file. The same record twice writes nothing. |
+| Changes the order, or sends a record many times. | **Does not fully fail.** The end does not depend on the order, but for one case in Notes, and the same in Meals for a photo of a meal and in Budget for a limit of a category: a file added on one device while another deletes its note, after which the first device edits the note before it sees the deletion. Handed out before that edit, the file goes on every device with its note's time; after it, the file stays (rule 10). The server can use that race when it happens, not cause it, and it touches only such a file. The same record twice writes nothing. |
 | Holds records back, or shows a device an older state. | **Does not fully fail.** It cannot be told from "the other device is offline". Nothing on a device is lost. When the server shows everything again, the devices end the same, except where a record was left out before the end of a page: honest numbers have gaps, so a device cannot tell, and its cursor moves past it. That record reaches the device again only with its next change, or a comparison of everything. |
 | Shows a new device an older state, with a record that was deleted since. | **Does not fully fail.** A new device has no marker. If the user edits that record there, the edit is newer than the marker and wins everywhere. The device also stores every such old record it is shown, in every app, with no cap: only records the user's own devices sealed, so the user's own history bounds it. Files are bounded further: Notes fetches only within its 1 GB, and Meals within its 2 GB. |
 | Tells each device another story. | Each device's end depends only on the records it took. While the stories differ, records are held back, as above. |

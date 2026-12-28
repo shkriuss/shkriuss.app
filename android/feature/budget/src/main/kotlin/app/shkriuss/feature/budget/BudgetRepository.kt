@@ -17,6 +17,7 @@ import app.shkriuss.core.money.Money
 import app.shkriuss.feature.budget.data.BudgetDatabase
 import app.shkriuss.feature.budget.data.CategoryEntity
 import app.shkriuss.feature.budget.data.EntryEntity
+import app.shkriuss.feature.budget.data.LimitOfWipedCategory
 import app.shkriuss.feature.budget.data.MonthLimitEntity
 import app.shkriuss.feature.budget.data.SettingsEntity
 import java.util.Locale
@@ -73,6 +74,15 @@ enum class Written {
     /** The record is deleted or not stored: nothing was written. */
     GONE,
 }
+
+/**
+ * Deletes and wipes each of [older] with its category's time
+ * (`RecordWriter.deleteAndWipeAt`, ADR 0046), inside the caller's
+ * transaction (docs/apps/budget/spec.md, "A limit of a deleted
+ * category"). Returns how many it wrote.
+ */
+internal suspend fun RecordWriter<MonthLimitEntity>.deleteWithTheirCategory(older: List<LimitOfWipedCategory>): Int =
+    older.count { deleteAndWipeAt(it.id, it.categoryUpdatedAt, BudgetRules::wiped) != null }
 
 /**
  * The categories, entries, limits and settings of Budget. Every write goes
@@ -425,7 +435,9 @@ class BudgetRepository(
      * left them, in one transaction, once its Undo has ended (spec,
      * "Deleting and the wipe", point 3). A record that changed since, such
      * as one brought back and deleted again, is left to its own Undo, or
-     * to the sweep at the next start. Then the write-ahead file is
+     * to the sweep at the next start. With a wiped category go, with its
+     * time, the older limits of it that sync brought while the Undo was
+     * open ("A limit of a deleted category"). Then the write-ahead file is
      * checkpointed. A wipe or a checkpoint that fails is tried again at the
      * next end of an Undo or the next start.
      *
@@ -434,7 +446,7 @@ class BudgetRepository(
      */
     suspend fun wipe(undo: Undo, whenWiped: () -> Unit = {}) = withContext(NonCancellable) {
         val wiped = database.withWriteTransaction<Int> {
-            undo.steps.count { step ->
+            val ofTheUndo = undo.steps.count { step ->
                 when (step.table) {
                     UndoTable.CATEGORY ->
                         categories.find(step.id)?.changeNumber == step.changeNumber && categoryWriter.wipe(step.id, BudgetRules::wiped) != null
@@ -443,7 +455,11 @@ class BudgetRepository(
                     UndoTable.LIMIT ->
                         limits.find(step.id)?.changeNumber == step.changeNumber && limitWriter.wipe(step.id, BudgetRules::wiped) != null
                 }
-            }.also { whenWiped() }
+            }
+            val withTheirCategory = undo.steps.filter { it.table == UndoTable.CATEGORY }
+                .sumOf { limitWriter.deleteWithTheirCategory(limits.olderThanTheirWipedCategory(it.id)) }
+            whenWiped()
+            ofTheUndo + withTheirCategory
         }
         // The deletions wait on this phone until they are wiped: now they can go.
         if (wiped > 0) changed()
@@ -452,8 +468,11 @@ class BudgetRepository(
 
     /**
      * Wipes every deleted record that is not wiped yet, but those of an
-     * Undo that is still open, [openUndo], in one transaction, then
-     * checkpoints the write-ahead file (spec, "Deleting and the wipe",
+     * Undo that is still open, [openUndo], then deletes and wipes, with the
+     * category's time, each limit that is older than its deleted and wiped
+     * category ("A limit of a deleted category"; a category whose Undo is
+     * open is not wiped, so its limits stay), all in one transaction. Then
+     * it checkpoints the write-ahead file (spec, "Deleting and the wipe",
      * points 4 and 5). It runs at every start, before a backup lists its
      * records and after a restore, so a stop before a wipe or its
      * checkpoint is mended. If it wrote, the Sync app is poked. Returns
@@ -465,7 +484,8 @@ class BudgetRepository(
             database.withWriteTransaction<Int> {
                 categories.deletedNotWipedIds().filter { it !in openUndo }.count { categoryWriter.wipe(it, BudgetRules::wiped) != null } +
                     entries.deletedNotWipedIds().filter { it !in openUndo }.count { entryWriter.wipe(it, BudgetRules::wiped) != null } +
-                    limits.deletedNotWipedIds().filter { it !in openUndo }.count { limitWriter.wipe(it, BudgetRules::wiped) != null }
+                    limits.deletedNotWipedIds().filter { it !in openUndo }.count { limitWriter.wipe(it, BudgetRules::wiped) != null } +
+                    limitWriter.deleteWithTheirCategory(limits.olderThanTheirWipedCategory())
             }
         } catch (refused: SQLException) {
             // The content of an earlier wipe may still be in the write-ahead file.

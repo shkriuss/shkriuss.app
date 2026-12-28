@@ -36,7 +36,7 @@ network, and never converts one currency into another.
 | Limits | Optional: one per spending category for each month, counted from the month it is set |
 | Repeats | None. An entry's form has **Add again**. |
 | Reminders | None. Budget shows no notifications. |
-| Deleting | With **Undo**. Then the content is wiped, as in Notes. |
+| Deleting | With **Undo**. Then the content is wiped, as in Notes. A limit that another phone set goes with its category if it is older than the deletion ([A limit of a deleted category](#a-limit-of-a-deleted-category)). |
 | Backup | Data version 1. Four record types. No files. |
 | Sync | Off at first. Every record, through the Sync app. A deleted record goes only once wiped ([Sync](#sync)). |
 | Permissions | The two of `core/security`. No notifications, no network, no storage. |
@@ -479,9 +479,51 @@ files:
    file is the same
    ([Notes](../notes/spec.md#removing-a-file-and-the-wipe), point 5).
 7. **Delete category** does not delete or change its entries. Budget
-   never writes a record because another one is deleted or missing
+   writes no record because another one is deleted or missing
    ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
-   point 10).
+   point 10), with one exception: a limit whose category is deleted, as
+   the next section says.
+
+### A limit of a deleted category
+
+The owner decided it ([Decided by the owner](#decided-by-the-owner),
+point 9). Another phone can set or change a limit of a category that
+this phone deletes before it sees that limit, and a restore can bring
+such a limit from another phone's backup. No screen shows a limit whose
+category is gone, so nobody could remove it.
+
+1. Once a category is deleted and [wiped](#the-wiped-form), each of its
+   limits that is not deleted, and whose `updatedAt` is before the
+   category's, is deleted and wiped in one write. The write gives the
+   limit the category's `updatedAt` as its `updatedAt` and its
+   `deletedAt`, not the time of now (`RecordWriter.deleteAndWipeAt`,
+   [ADR 0046](../../adr/0046-a-file-of-a-deleted-note-goes-with-the-notes-time.md)).
+2. Every phone that has both records writes the very same record. So
+   the write never wins over a change of the limit that was made after
+   the deletion.
+3. A limit whose `updatedAt` is the category's or later stays as it is,
+   because a newer change always wins in sync. It shows nowhere until a
+   later version of its category comes. Until then it stays stored,
+   syncs, goes into backups, and its currency stays under **In use**
+   ([The currency dialog](#the-currency-dialog)).
+4. Budget does it at every start, before a backup lists its records and
+   after a restore, as it wipes (point 4 above), when the **Undo** of a
+   deleted category ends, and in the transaction of each page of sync
+   that takes a deleted category or a limit of one. Never while an
+   **Undo** may still bring the category back: such a category is not
+   wiped yet. Then the write-ahead file is checkpointed, as after every
+   wipe.
+5. A limit whose category is not stored stays: the category can still
+   come.
+6. **A known limit**, as for
+   [a file of a deleted note](../notes/spec.md#a-file-of-a-deleted-note),
+   point 6: the end can depend on the order in which records arrive. A
+   limit is set on phone A, then phone B deletes its category before it
+   sees the limit, then A, which has not seen the deletion, renames the
+   category, so the category comes back everywhere. If the limit reaches
+   B before the new name, it goes on every phone, as the limits that B
+   deleted with the category do. If the new name comes first, the limit
+   stays. Both phones always end the same.
 
 ## When things go wrong
 
@@ -526,6 +568,7 @@ database.
 |---|---|
 | **Save**, **Delete** or **Add again** twice in the form, or **Save** twice in a dialog | Each takes one press at a time and closes after it. One entry is saved or deleted, or one new form opens. |
 | A dialog's **Delete** twice | One delete. The dialog closes at the first. |
+| **Delete** in the form or in a dialog, and Budget's screen closes while the delete waits for another change that is being written | It is still written. Its **Undo** has ended, so it is wiped too. |
 | **Undo** twice | Once. The snackbar goes at the first. |
 | **Undo** after the records changed again | As in [Tasks](../tasks/spec.md#a-press-twice-or-late): it acts only on the records of its own snackbar whose `changeNumber` is still the one the delete gave them. |
 | **Previous month** or **Next month** pressed fast | Each press moves one month. At either end the button is off. |
@@ -621,8 +664,10 @@ settings with GEL:
      an ID that is there twice in one type;
    - a File entry.
 3. After a restore, Budget wipes and checkpoints, as
-   [Deleting and the wipe](#deleting-and-the-wipe), point 4, says. The
-   screens show the restored records at once: they read the database
+   [Deleting and the wipe](#deleting-and-the-wipe), point 4, says. A
+   restored limit that is older than the deletion of its category goes
+   then ([A limit of a deleted category](#a-limit-of-a-deleted-category)).
+   The screens show the restored records at once: they read the database
    through flows. A form or dialog whose record the restore deleted
    closes.
 4. An entry with a 10-byte note takes 39 + 5 + 44 = 88 bytes in the
@@ -659,6 +704,9 @@ Sync is off at first.
    come yet, or is deleted, shows under No category
    ([Table `entry`](#table-entry), point 2), and goes back when the
    category comes. A limit whose category has not come shows nowhere.
+   One whose category is deleted goes if it is older than the deletion,
+   and else shows nowhere
+   ([A limit of a deleted category](#a-limit-of-a-deleted-category)).
    So a category deleted on one phone while an entry is added to it on
    another leaves that entry under No category on every phone.
 5. A new currency in Budget's table raises the data version
@@ -792,7 +840,7 @@ notifications in `core/security`.
 
 The app's three rules: money as whole minor units, never floating
 point; currencies; no network price data
-([Money](#money)). And eight answers:
+([Money](#money)). And nine answers:
 
 1. Budget keeps spending and income in categories, with an optional
    monthly limit for each spending category. No accounts, balances or
@@ -820,6 +868,13 @@ point; currencies; no network price data
 8. Dates follow the phone's language through Android's patterns, as in
    the other apps. The dates on this page are examples: in UK English
    a date with its year is "Wed, 16 Dec 2026".
+9. A limit whose category is deleted: Budget deletes it when it is older
+   than the deletion. A newer one stays, because a newer change always
+   wins in sync, and [the privacy page](../../user/privacy.md#budget)
+   and [the user guide](../../user/budget.md#your-data) name that
+   exception. It is the one case in which Budget writes a record because
+   another one is deleted
+   ([A limit of a deleted category](#a-limit-of-a-deleted-category)).
 
 ## Assumptions
 

@@ -1537,7 +1537,7 @@ second build must write the same mapping file, or the release stops. See
   - `NeverOpenedDataAppTest` and `DataAppsOnAndroidTest` run on the
     emulator, inside Sync, with Water and Reminders installed beside it
     ([emulator-tests.md](emulator-tests.md#between-two-apps)).
-- `feature/budget` has 15 test classes with 250 tests: the schema,
+- `feature/budget` has 15 test classes with 262 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint
   that cuts the write-ahead file to zero, on a database in a file
   (`BudgetDatabaseTest`); the table of
@@ -1547,7 +1547,9 @@ second build must write the same mapping file, or the release stops. See
   months and the clock of the screens (`BudgetTimeTest`); the
   repository, with Undo, which keeps the limit that counts, the wipe,
   the sweep at start, which checkpoints also when the database refuses
-  it, the counts, which a deleted record leaves and Undo can pass, and
+  it, a limit that is older than the deletion of its category, which
+  goes with the category's time at a sweep and at the end of an Undo, the
+  counts, which a deleted record leaves and Undo can pass, and
   the poke of each write (`BudgetRepositoryTest`); the cards, sections, lines and days of the
   screens (`BudgetSummariesTest`); the one snackbar, the end of its
   Undo, also for a delete that waited for its turn while Budget left
@@ -1563,7 +1565,8 @@ second build must write the same mapping file, or the release stops. See
   largest amount, that **No limit** follows a limit that a write
   elsewhere brings or takes away while the limit dialog is open, that a
   leave after **Delete** or **Delete category** was pressed ends its
-  Undo, that Back closes a category
+  Undo, that such a delete is written also when the screen goes while it
+  waits for its turn, that Back closes a category
   after a failed read,
   that a save refused after its sheet was swiped away, by the database
   or at 100,000 entries, opens the form again, that **Add an entry**
@@ -1581,7 +1584,8 @@ second build must write the same mapping file, or the release stops. See
   amount, and what TalkBack reads for them, also in German
   (`BudgetFormatTest`); backup and restore and the licences
   (`BudgetBackupContentTest`, `BackupViewModelTest`, `LicencesTest`);
-  and sync (`BudgetSyncContentTest`).
+  and sync, also between two phones of which one deletes a category
+  while the other sets a limit of it (`BudgetSyncContentTest`).
   The
   tests of the repository, the snackbar, the sweep and the ViewModels
   use a database in memory. Each test waits for the

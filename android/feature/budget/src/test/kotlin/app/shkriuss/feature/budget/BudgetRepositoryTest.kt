@@ -377,6 +377,62 @@ class BudgetRepositoryTest {
     }
 
     @Test
+    fun theSweepDeletesALimitThatIsOlderThanTheDeletionOfItsCategoryWithTheCategorysTime() = runBlocking {
+        val food = checkNotNull(repository.addCategory("Food", Kind.SPENDING))
+        val rent = checkNotNull(repository.addCategory("Rent", Kind.SPENDING))
+        repository.setLimit(rent.id, DECEMBER, usd(20_000))
+        clock.advanceBy(60_000)
+        repository.wipe(checkNotNull(repository.deleteCategory(food.id)))
+        val deletion = checkNotNull(database.categories().find(food.id)).record.updatedAt
+        // Limits that another phone set before it knew of the deletion, each in a currency of its own.
+        limitCame(1, food.id, updatedAt = deletion - 1, currency = "EUR")
+        limitCame(2, food.id, updatedAt = deletion, currency = "JPY")
+        limitCame(3, food.id, updatedAt = deletion + 1, currency = "CHF")
+        limitCame(4, TestIdSource.idNumber(800), updatedAt = 1, currency = "KWD")
+        val left = database.limits().live().filter { it.currency != "EUR" }
+        val pokesBefore = pokes
+        clock.advanceBy(60_000)
+
+        repository.sweep()
+
+        val gone = checkNotNull(database.limits().find(TestIdSource.idNumber(901)))
+        assertEquals("With the category's time, not now", RecordFields(gone.record.id, 1, deletion, deletion), gone.record)
+        assertEquals("Its content is cleared", BudgetRules.wiped(gone), gone)
+        assertEquals(
+            "One as new as the deletion or newer stays, so does one whose category is not stored, and the limit of another category",
+            left.toSet(),
+            database.limits().live().toSet(),
+        )
+        assertEquals(4, left.size)
+        assertEquals("Its currency is not in use any more", setOf("GEL", "USD", "JPY", "CHF", "KWD"), repository.currenciesInUse())
+        assertEquals("The deletion can go", pokesBefore + 1, pokes)
+
+        repository.sweep()
+        assertEquals("Nothing left to delete: no poke", pokesBefore + 1, pokes)
+    }
+
+    @Test
+    fun aLimitThatCameWhileTheUndoOfItsCategoryIsOpenWaitsForItsEnd() = runBlocking {
+        for (undone in listOf(true, false)) {
+            val number = if (undone) 11L else 12L
+            val food = checkNotNull(repository.addCategory("Food", Kind.SPENDING))
+            clock.advanceBy(60_000)
+            val undo = checkNotNull(repository.deleteCategory(food.id))
+            limitCame(number, food.id, updatedAt = clock.nowMillis - 1, currency = "EUR")
+            repository.sweep(openUndo = undo.ids)
+            assertEquals("The Undo can still bring the category back", 1, database.limits().liveOf(food.id).size)
+
+            if (undone) repository.undo(undo)
+            repository.wipe(undo)
+
+            assertEquals("Undone: $undone", if (undone) Money(70_000, "EUR") else null, limitIn(food.id, DECEMBER))
+            assertEquals("Undone: $undone", if (undone) 1 else 0, database.limits().liveOf(food.id).size)
+            if (undone) repository.wipe(checkNotNull(repository.deleteCategory(food.id)))
+        }
+        assertEquals(emptyList<MonthLimitEntity>(), database.limits().live())
+    }
+
+    @Test
     fun aSweepTheDatabaseRefusesStillCheckpoints() = runBlocking {
         val bread = checkNotNull(repository.addEntry(NewEntry(Kind.SPENDING, gel(1250), NO_CATEGORY, DEC_16, "Bread")))
         repository.deleteEntry(bread.id)
@@ -456,6 +512,12 @@ class BudgetRepositoryTest {
     /** The limit of [categoryId] that counts in [month], as Month finds it. */
     private suspend fun limitIn(categoryId: String, month: Int): Money? =
         BudgetRules.limitThatCounts(database.limits().liveOf(categoryId).map { MonthLimit(it.record.id, it.categoryId, it.fromMonth, it.amountMinor?.let { minor -> Money(minor, it.currency) }, it.record.updatedAt) }, month)?.money
+
+    /** A limit that another phone set in the category [categoryId] at [updatedAt] is stored here, as a restore or sync stores it. */
+    private suspend fun limitCame(number: Long, categoryId: String, updatedAt: Long, currency: String) {
+        val came = MonthLimitEntity(RecordFields(TestIdSource.idNumber(900 + number), 1, updatedAt, null), 0, categoryId, DECEMBER, 70_000, currency)
+        RecordWriter(database, database.limits(), clock, ids).takeFromBackup(came)
+    }
 
     /** Sync brings another phone's version of the entry [id], with the note [note], edited a minute later. */
     private suspend fun syncChangesNote(id: String, note: String) {

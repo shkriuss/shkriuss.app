@@ -32,13 +32,14 @@ import kotlin.coroutines.cancellation.CancellationException
  * [SyncContent] for streams and file keys have nothing to do.
  *
  * Every write of a record that came goes through `RecordWriter.takeFromSync`
- * of its table. Budget never writes a record because another one came,
- * is deleted or is missing (spec, "Deleting and the wipe", point 7). A
- * deleted record that came takes the place of the content stored here,
- * which the write-ahead file still holds: so after that page [afterPage]
- * checkpoints, as after every wipe ([checkpoint]). Sync makes its calls
- * one at a time, so [take], [afterPage] and [afterImport] never run
- * together.
+ * of its table. Budget writes no other record because of it, but for one
+ * case: a limit that is older than the deletion of its category is deleted
+ * and wiped with the category's time, in the same transaction (spec, "A
+ * limit of a deleted category"). A deleted record that came takes the
+ * place of the content stored here, which the write-ahead file still
+ * holds: so after that page [afterPage] checkpoints, as after every wipe
+ * ([checkpoint]). Sync makes its calls one at a time, so [take],
+ * [afterPage] and [afterImport] never run together.
  */
 class BudgetSyncContent(
     private val database: BudgetDatabase,
@@ -47,13 +48,13 @@ class BudgetSyncContent(
     /** Moves the write-ahead file into `budget.db` and cuts it to zero. False if it could not finish now: the next wipe or start does. */
     private val checkpoint: suspend () -> Boolean,
 ) : SyncContent {
-    // takeFromSync keeps the record fields it is given; the clock and the ID source are never used for it.
+    // takeFromSync and deleteAndWipeAt keep the times they are given; the clock and the ID source are never used for them.
     private val categories = RecordWriter(database, database.categories(), clock, ids)
     private val entries = RecordWriter(database, database.entries(), clock, ids)
     private val limits = RecordWriter(database, database.limits(), clock, ids)
     private val settings = RecordWriter(database, database.settings(), clock, ids)
 
-    /** True once a page took a deletion here, until [afterPage] checkpointed. */
+    /** True once a page took a deletion here, or deleted a limit with its category, until [afterPage] checkpointed. */
     @Volatile
     private var tidy = false
 
@@ -96,17 +97,34 @@ class BudgetSyncContent(
         yields: (stored: SyncRecord) -> Boolean,
         tie: (stored: SyncRecord, came: SyncRecord) -> Int,
     ): SyncTaken {
-        val result = when (val came = BudgetBackupCodec.decode(record.entry)) {
+        val came = BudgetBackupCodec.decode(record.entry)
+        val result = when (came) {
             is EntryEntity -> entries.take(came, yields, tie)
             is CategoryEntity -> categories.take(came, yields, tie)
             is MonthLimitEntity -> limits.take(came, yields, tie)
             is SettingsEntity -> settings.take(came, yields, tie)
             else -> error("decode gives only the four record types")
         }
+        if (result.answer != SyncTake.TAKEN) return result
+        val withTheirCategory = when (came) {
+            is CategoryEntity -> deleteLimitsWithTheirCategory(came.record.id)
+            is MonthLimitEntity -> deleteLimitsWithTheirCategory(came.categoryId)
+            else -> 0
+        }
         // The content it replaced is gone from the database, but the write-ahead file still holds it until the checkpoint.
-        if (result.answer == SyncTake.TAKEN && record.isDeleted) tidy = true
+        if (record.isDeleted || withTheirCategory > 0) tidy = true
         return result
     }
+
+    /**
+     * In the transaction of a page that took the category [categoryId] or
+     * a limit of it: if the category is deleted and wiped, its limits that
+     * are older go with its time. One whose Undo is still open here is not
+     * wiped, so its limits stay until the Undo is over
+     * ([BudgetRepository.wipe]). Returns how many it wrote.
+     */
+    private suspend fun deleteLimitsWithTheirCategory(categoryId: String): Int =
+        limits.deleteWithTheirCategory(database.limits().olderThanTheirWipedCategory(categoryId))
 
     /** Takes [came] through `takeFromSync` of this table, with [yields] and [tie] given the records as sync sees them. */
     private suspend fun <T : Record<T>> RecordWriter<T>.take(
@@ -139,11 +157,11 @@ class BudgetSyncContent(
     override suspend fun wantsStream(fileId: String): Boolean = false
 
     /**
-     * After a page is written: if it took a deletion here, the write-ahead
-     * file is checkpointed, as after every wipe (spec, "Deleting and the
-     * wipe", point 5). It pokes nothing. It never throws, as
-     * [SyncContent.afterPage] asks: what it leaves undone, the next page,
-     * the next wipe or the next start does.
+     * After a page is written: if it took a deletion here, or deleted a
+     * limit with its category, the write-ahead file is checkpointed, as
+     * after every wipe (spec, "Deleting and the wipe", point 5). It pokes
+     * nothing. It never throws, as [SyncContent.afterPage] asks: what it
+     * leaves undone, the next page, the next wipe or the next start does.
      */
     override suspend fun afterPage() {
         if (!tidy) return
