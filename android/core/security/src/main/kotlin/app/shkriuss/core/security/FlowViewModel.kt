@@ -6,6 +6,7 @@ import app.shkriuss.core.crypto.BlobAnswer
 import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.CannotMakeHardwareKeyException
 import app.shkriuss.core.crypto.KeySetupResult
+import app.shkriuss.core.crypto.KeyStatus
 import app.shkriuss.core.crypto.PromptStep
 import app.shkriuss.core.crypto.RecoveryKey
 import app.shkriuss.core.crypto.ShkCrypto
@@ -97,6 +98,9 @@ abstract class FlowViewModel<S : Any> internal constructor(
         appLockWentOff = true
         withContext(Dispatchers.Main.immediate) { onAppLockChanged() }
     }
+
+    /** True if the screens offer to start over now. Slow when [status] allows it: it asks the other apps. */
+    protected fun offersStartOver(status: KeyStatus): Boolean = status.canStartOver && crypto.offersStartOver(status, suite.keepers())
 
     /**
      * After the keys are stored: keep [key] on this phone, if the phone

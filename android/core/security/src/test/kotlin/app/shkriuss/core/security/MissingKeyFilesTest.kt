@@ -91,6 +91,8 @@ class MissingKeyFilesTest {
             wrapped = app.crypto.files.wrap(FILE_ID, fileKey)
             if (kept) app.crypto.setup.beginKeepRecoveryKey(key)!!.finish()
             if (locked) app.crypto.appLock.beginTurnOn(app.crypto.setup.checkAllWords(key)!!).finish()
+            // A file-key in memory would be stored again.
+            app.crypto.onScreenOff()
             missing.forEach { assertTrue(File(folder, it).delete()) }
         }
 
@@ -99,9 +101,9 @@ class MissingKeyFilesTest {
             file.writeBytes(file.readBytes().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
         }
 
-        /** What the security screen shows now. */
-        fun look(): SecurityState {
-            val model = SecurityViewModel(app.crypto, inline)
+        /** What the security screen shows now, with [keepers] on the phone. */
+        fun look(keepers: List<KeeperApp> = emptyList()): SecurityState {
+            val model = SecurityViewModel(app.crypto, inline, FakeSuiteApps(keepers))
             model.refresh()
             shown.value = model.state.value
             compose.waitForIdle()
@@ -236,8 +238,6 @@ class MissingKeyFilesTest {
     fun afterAResetOfTheAppLockWhoeverLostTheWordsCanStartOverToo() {
         for (missing in listOf(emptyList(), listOf("backup"))) {
             val phone = Phone(missing, kept = true, locked = true)
-            // While the app is unlocked, its key of the files is in memory, and the app stores it again.
-            phone.app.crypto.appLock.lock()
             phone.app.screenLock = false
             val state = phone.look()
             assertEquals(AppLockState.RESET, state.appLock)
@@ -260,6 +260,40 @@ class MissingKeyFilesTest {
             assertEquals("$phone", AppLockState.OFF, phone.look().appLock)
             assertFalse("$phone", isThere(R.string.sec_start_over))
         }
+    }
+
+    private fun water(keyId: String) = KeeperApp("app.shkriuss.water", "Water", keyId)
+
+    /** Another app that keeps the same recovery key gives every key back, with no words to type. */
+    @Test
+    fun whileAnotherAppKeepsTheSameRecoveryKeyNobodyStartsOver() = phones().filter { !it.kept }.forEach { phone ->
+        val keepers = listOf(water(phone.key.keyId.toString()))
+        val state = phone.look(keepers)
+        assertFalse("$phone", state.canStartOver || isThere(R.string.sec_start_over) || isThere(R.string.sec_unfinished_app_lock))
+        assertTrue("$phone", isThere(R.string.sec_keepers_repair))
+        assertEquals("$phone", 1, compose.onAllNodes(hasText("Get the keys from Water")).fetchSemanticsNodes().size)
+
+        val suite = FakeSuiteApps(keepers)
+        val problem = FlowFailed(if ("record" in phone.missing) SecurityProblem.SETUP_UNFINISHED else SecurityProblem.ALREADY_SET_UP)
+        assertEquals("$phone", problem, CreateViewModel(phone.app.crypto, startOver = true, inline, suite = suite).state.value)
+        assertEquals("$phone", problem, EnterViewModel(phone.app.crypto, startOver = true, background = inline, suite = suite).state.value)
+
+        phone.fileOpens()
+        val model = EnterViewModel(phone.app.crypto, startOver = false, background = inline, suite = suite)
+        phone.app.crypto.setup.createRecoveryKey().words().forEach(model::onWord)
+        model.onCheck()
+        assertEquals("$phone", EnterDifferentKey(state.keyId), model.state.value)
+        assertEquals("$phone: nothing changed", state, phone.look(keepers))
+    }
+
+    /** Its keys would be refused here, so it brings nothing back. */
+    @Test
+    fun anAppThatKeepsAnotherRecoveryKeyHidesNothing() = phones().filter { !it.kept }.forEach { phone ->
+        val alone = phone.look()
+        val beside = phone.look(listOf(water(phone.app.crypto.setup.createRecoveryKey().keyId.toString())))
+        assertEquals("$phone", alone.canStartOver, beside.canStartOver)
+        assertEquals("$phone", alone.canStartOver, isThere(R.string.sec_start_over))
+        assertEquals("$phone", alone.appLock == AppLockState.ON, isThere(R.string.sec_unfinished_app_lock))
     }
 
     /** Only the words repair a damaged file. After a start over that stopped, nothing could prove them any more. */

@@ -509,21 +509,66 @@ class MissingKeysetsTest {
         }
     }
 
+    /** Starting over needs these two, and the words of a finished setup do not: no screen may stop before them. */
     @Test
-    fun theScreensAskToTryAgainBeforeAStartOverThatOneFileWouldStop() {
+    fun aFileThatOnlyStartingOverNeedsStopsNothingElse() {
         val unreadable = mapOf<String, (TestApp) -> Unit>(
             "file-key-old" to { it.unreadable = setOf(KeysetName.FILE_KEY_OLD) },
             "the note" to { it.noteIsUnreadable = true },
         )
-        unreadable.forEach { (what, hurt) ->
-            val phone = phone(Case(kept = false, locked = false, moving = true, noted = true, missing = setOf(KeysetName.BACKUP)))
+        for ((what, hurt) in unreadable) for ((loss, lose) in lossesBesideRecord) {
+            val phone = phone(Case(kept = false, locked = false, moving = true, noted = true, missing = emptySet())).also(lose)
             hurt(phone.app)
             val before = phone.app.snapshot()
 
-            assertEquals(what, BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { phone.app.open().statusForSetup() })
-            assertTrue("$what: every other screen still says where the setup stands", phone.app.open().status().hasDerivedKeys)
-            assertEquals(what, BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { phone.app.open().setup.startOver(other) })
-            assertEquals("$what: nothing changes", before, phone.app.snapshot())
+            val status = phone.app.open().statusForSetup()
+            assertTrue("$what, $loss", status.hasDerivedKeys && status.keysAreMissing)
+            assertFalse("$what, $loss", status.canStartOver || status.startingOverLosesFiles)
+            assertEquals("$what, $loss", StartOverResult.NOT_OFFERED, phone.app.open().setup.startOver(other))
+            assertEquals("$what, $loss: nothing changes", before, phone.app.snapshot())
+        }
+
+        val phone = phone(Case(kept = false, locked = false, moving = false, noted = true, missing = setOf(KeysetName.BACKUP, KeysetName.FILE_KEY)))
+        phone.app.noteIsUnreadable = true
+        assertEquals("the right words need no note", KeySetupResult.STORED, phone.app.open().setup.storeDerivedKeys(recoveryKey))
+        assertTrue(fileOpens(phone, phone.app.open()))
+    }
+
+    /** Another app that keeps a recovery key can bring the keys back exactly if its keys would be taken. */
+    @Test
+    fun theAppKnowsWhoseKeysItWouldTakeWithoutTryingThem() {
+        fun check(what: String, key: RecoveryKey, make: () -> Phone) {
+            val may = make().app.open().setup.mayTakeKeysOf(key.keyId.toString())
+            val stored = try {
+                make().app.open().setup.storeDerivedKeys(key) == KeySetupResult.STORED
+            } catch (_: BlobException) {
+                false
+            }
+            assertEquals("$what, the keys of ${if (key == recoveryKey) "this app" else "another one"}", stored, may)
+        }
+        for (key in listOf(recoveryKey, other)) {
+            cases.filter { it.canStartOver }.forEach { case -> check("$case", key) { phone(case) } }
+            for ((loss, lose) in lossesBesideRecord) for (moving in listOf(false, true)) for (stopBefore in 1..9) {
+                check("$loss, moving $moving, stopped before change $stopBefore", key) {
+                    phone(Case(kept = false, locked = false, moving = moving, noted = true, missing = emptySet())).also(lose).also { startOverStopsBefore(it.app, stopBefore) }
+                }
+            }
+            for (missing in cases.map { it.missing }.distinct()) for (damaged in derivedFiles + KeysetName.FILE_KEY_OLD - missing) for (noted in listOf(false, true)) {
+                check("$missing is missing and $damaged is damaged, noted $noted", key) {
+                    phone(Case(kept = false, locked = false, moving = true, noted = noted, missing = missing)).also { damage(it, damaged) }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun whileNobodyCanTellTheKeysOfAnotherAppMayBeTheRightOnes() {
+        val unreadableNote = phone(Case(kept = false, locked = false, moving = false, noted = true, missing = setOf(KeysetName.RECORD, KeysetName.BACKUP)))
+        unreadableNote.app.noteIsUnreadable = true
+        val unreadableFiles = phone(Case(kept = false, locked = false, moving = false, noted = false, missing = emptySet()))
+        unreadableFiles.app.unreadable = derivedFiles.toSet()
+        listOf(unreadableNote, unreadableFiles).forEach { phone ->
+            listOf(recoveryKey, other).forEach { assertTrue(phone.app.open().setup.mayTakeKeysOf(it.keyId.toString())) }
         }
     }
 
@@ -589,22 +634,48 @@ class MissingKeysetsTest {
         assertTrue("backups work again", phone.app.open().backups.hasKey(other.keyId) && phone.app.open().setup.keepsRecoveryKey())
     }
 
-    /** The app was unlocked when the screen lock went: its key of the files is in memory, and nowhere else. */
+    /**
+     * The `file-key` is in memory and nowhere else, because the screen lock
+     * of an unlocked app was removed, or its file went missing while the
+     * app runs. It is stored again, and starting over keeps it.
+     */
     @Test
     fun aFileKeyThatIsOnlyInMemoryIsNeverLostToAStartOver() {
-        val phone = phone(Case(kept = false, locked = true, moving = false, noted = true, missing = setOf(KeysetName.BACKUP)))
-        val crypto = opened(phone)
-        phone.app.hardware.removeScreenLock()
-        val before = phone.app.snapshot()
-        phone.app.fillPhoneFor(KeysetName.FILE_KEY)
+        val losses = mapOf<String, (Phone) -> Unit>("its Lock key" to { it.app.hardware.removeScreenLock() }, "its file" to { delete(it, KeysetName.FILE_KEY) })
+        for ((what, lose) in losses) for (locked in listOf(true, false)) {
+            if (what == "its Lock key" && !locked) continue
+            val phone = phone(Case(kept = false, locked = locked, moving = false, noted = true, missing = setOf(KeysetName.BACKUP)))
+            val case = "$what is gone, app lock $locked"
+            val crypto = opened(phone)
+            assertTrue(case, fileOpens(phone, crypto))
+            lose(phone)
+            val before = phone.app.snapshot()
+            phone.app.fillPhoneFor(KeysetName.FILE_KEY)
 
-        assertEquals(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.startOver(other) })
-        assertEquals("the phone is full", before, phone.app.snapshot())
+            assertEquals(case, BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.startOver(other) })
+            assertEquals("$case, and the phone is full", before, phone.app.snapshot())
 
-        assertEquals("there is room again", StartOverResult.STORED, crypto.setup.startOver(other))
-        assertTrue(fileOpens(phone, crypto))
-        assertTrue(fileOpens(phone, phone.app.open()))
-        assertEquals(other.keyId, phone.app.open().status().keyId)
+            assertEquals("$case, and there is room again", StartOverResult.STORED, crypto.setup.startOver(other))
+            assertTrue(case, fileOpens(phone, crypto))
+            assertTrue(case, fileOpens(phone, phone.app.open()))
+            assertEquals(case, other.keyId, phone.app.open().status().keyId)
+        }
+    }
+
+    @Test
+    fun aFileKeyWhoseFileWentMissingWhileTheAppRunsIsStoredAgainAtOnce() {
+        for (hasRecoveryKey in listOf(true, false)) {
+            val app = TestApp(temporary.newFolder())
+            if (hasRecoveryKey) app.open().setup.storeDerivedKeys(recoveryKey)
+            val crypto = app.open()
+            val wrapped = crypto.files.wrap(fileId, crypto.files.newFileKey())
+            assertTrue(File(app.folder, "file-key").delete())
+
+            val status = crypto.status()
+
+            assertFalse("no words are needed", status.keysAreMissing || status.setupIsUnfinished)
+            app.open().files.unwrap(fileId, wrapped)
+        }
     }
 
     // The note of the recovery key.

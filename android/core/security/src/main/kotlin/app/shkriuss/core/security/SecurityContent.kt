@@ -125,7 +125,7 @@ private fun RecoveryKeySection(state: SecurityState, actions: SecurityActions) {
             when {
                 state.kept == Kept.KEPT -> Paragraph(stringResource(R.string.sec_words_kept_here))
                 state.kept == null -> Paragraph(stringResource(R.string.sec_kept_unsure))
-                !state.canStartOver && state.appLock == AppLockState.ON -> Paragraph(stringResource(R.string.sec_unfinished_app_lock))
+                !state.keysAreInAnotherApp && state.appLock == AppLockState.ON -> Paragraph(stringResource(R.string.sec_unfinished_app_lock))
             }
             Buttons {
                 ShkFilledButton(stringResource(R.string.sec_finish), actions.onEnter)
@@ -194,9 +194,8 @@ private fun RepairSection(state: SecurityState, actions: SecurityActions) {
         Paragraph(stringResource(if (state.needsRepair) R.string.sec_repair else R.string.sec_missing))
         // An unfinished setup says these two in its own section.
         if (isSetUp && state.kept == Kept.KEPT) Paragraph(stringResource(R.string.sec_words_kept_here))
-        if (isSetUp && !state.needsRepair && state.kept != null && state.kept != Kept.KEPT && state.appLock == AppLockState.ON) {
-            Paragraph(stringResource(R.string.sec_unfinished_app_lock))
-        }
+        val startsOverOnceTheLockIsOff = isSetUp && !state.needsRepair && state.kept != null && state.kept != Kept.KEPT && !state.keysAreInAnotherApp
+        if (startsOverOnceTheLockIsOff && state.appLock == AppLockState.ON) Paragraph(stringResource(R.string.sec_unfinished_app_lock))
         Buttons {
             ShkFilledButton(stringResource(if (state.needsRepair) R.string.sec_repair_button else R.string.sec_show_enter), actions.onEnter)
             if (isSetUp) StartOverButton(state, actions)

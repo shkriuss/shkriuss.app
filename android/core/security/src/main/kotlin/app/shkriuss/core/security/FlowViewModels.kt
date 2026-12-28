@@ -39,11 +39,12 @@ class CreateViewModel internal constructor(
     init {
         work {
             val status = crypto.statusForSetup()
+            val startsOver = startOver && offersStartOver(status)
             show(
                 // The new key could not be stored, and the user would read that only after writing down 24 words.
                 when {
-                    status.hasDerivedKeys && !(startOver && status.canStartOver) -> FlowFailed(SecurityProblem.ALREADY_SET_UP)
-                    status.setupIsUnfinished && !(startOver && status.canStartOver) -> FlowFailed(SecurityProblem.SETUP_UNFINISHED)
+                    status.hasDerivedKeys && !startsOver -> FlowFailed(SecurityProblem.ALREADY_SET_UP)
+                    status.setupIsUnfinished && !startsOver -> FlowFailed(SecurityProblem.SETUP_UNFINISHED)
                     status.filesCanBeGivenUp -> FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED)
                     else -> CreateIntro
                 },
@@ -139,7 +140,7 @@ class EnterViewModel internal constructor(
             val status = crypto.statusForSetup()
             when {
                 status.filesStopEveryKey || (startOver && status.filesCanBeGivenUp) -> show(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED))
-                startOver && !status.canStartOver ->
+                startOver && !offersStartOver(status) ->
                     show(FlowFailed(if (status.hasDerivedKeys) SecurityProblem.ALREADY_SET_UP else SecurityProblem.SETUP_UNFINISHED))
             }
         }
@@ -202,7 +203,7 @@ class EnterViewModel internal constructor(
                     val status = crypto.status()
                     when {
                         // The app lacks nothing, or the phone may still keep the right words, or the app lock is on.
-                        !status.canStartOver -> show(EnterDifferentKey(status.keyId?.toString()))
+                        !offersStartOver(status) -> show(EnterDifferentKey(status.keyId?.toString()))
                         // The right words still repair or bring back a file: nobody is told to give up what they bring back.
                         status.filesCanBeGivenUp && (status.needsRepair || status.hasDerivedKeys) -> show(EnterDifferentKey(status.keyId?.toString()))
                         // Starting over would stop on the damaged file, and its offer says that the files stay.
@@ -406,7 +407,8 @@ class SecurityViewModel internal constructor(
         hasScreenLock = status.hasScreenLock,
         keys = status.hardwareKeys.map { KeyRow(it.kind, it.level) },
         keysUnsure = !status.hardwareKeysAreCertain,
-        canStartOver = status.canStartOver,
+        canStartOver = crypto.offersStartOver(status, keepers),
+        keysAreInAnotherApp = crypto.keysComeBackFrom(keepers),
         startingOverLosesFiles = status.startingOverLosesFiles,
         needsRepair = status.needsRepair,
         keysAreMissing = status.keysAreMissing,

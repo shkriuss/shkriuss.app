@@ -325,6 +325,8 @@ The button is not there:
 
 - while the app itself keeps the recovery key on this phone. Tap **Show
   the recovery key**, write the words down, and enter them;
+- while another app of ours on this phone keeps the same recovery key.
+  Tap **Get the keys from** that app;
 - while the app lock is on. Turn it off first. The screen says so;
 - while the app lacks nothing. It keeps its recovery key then.
 

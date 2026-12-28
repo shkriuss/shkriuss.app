@@ -843,8 +843,8 @@ keyset at once. So
      then on might not open after the next start.
    - One keyset stays after a write that failed: a `file-key` in memory
      that is the very keyset that was written. It fits the old file and
-     the new one. If the Lock key is gone, it can be the only one left
-     ([Turning it on, unlocking, turning it off](#turning-it-on-unlocking-turning-it-off)).
+     the new one. If the Lock key or the file is gone, it can be the only
+     one left ([Turning it on, unlocking, turning it off](#turning-it-on-unlocking-turning-it-off)).
    - A change of `file-key-kept` drops nothing. That keyset is never held
      in memory and seals nothing. So an unlocked app stays unlocked when
      the user deletes a damaged file.
@@ -1476,7 +1476,9 @@ If the app finds the Lock key gone while the `file-key` keyset is still
 in memory, it does the same at once. Then no words are needed. If the
 file cannot be written now, the keyset stays in memory, and the next use
 tries again. This helps only if the app was unlocked when the screen lock
-was removed.
+was removed. It does the same, with the app lock on or off, if Android
+says for certain that the file of `file-key` went missing while the
+keyset is in memory.
 
 ### What works while an app is locked
 
@@ -1935,12 +1937,21 @@ a finished one lost. A user who cannot give them can start over:
    It is not offered:
    - while the phone keeps a recovery key that it can use, or may keep
      one. A kept key brings everything back;
+   - while another app of the suite on the phone keeps the recovery key.
+     Its keys bring everything back too, with no words to type
+     ([Setting up a second app on the same phone](#setting-up-a-second-app-on-the-same-phone)).
+     An app that keeps another recovery key does not count, because its
+     keys would be refused (`KeySetup.mayTakeKeysOf`). While nobody can
+     tell, it counts;
    - while `file-key` is under a Lock key that lives. The user turns the
      app lock off first: the prompt then opens `file-key`, and start over
      can keep it;
-   - in a finished setup, while one of the three keysets is damaged or
-     Android cannot read one now. The words repair a damaged file. After
-     a start over that stopped, nothing could prove them any more.
+   - in a finished setup, while one of the three keysets is damaged. The
+     words repair it. After a start over that stopped, nothing could
+     prove them any more;
+   - in a finished setup, while Android cannot read one of the three,
+     `file-key-old` or the note now. The right words do not wait for the
+     note while `record` opens.
 
    The user asks for start over, and makes a new recovery key or enters
    other words. If Android cannot read a file that decides this for an
@@ -1961,9 +1972,10 @@ a finished one lost. A user who cannot give them can start over:
      confirms, the screen says so plainly, and that everything else
      stays. The owner decided that this is allowed after the warning,
      because a user who has lost the words has lost those files already.
-   - After a reset of the app lock, an app that was unlocked can still
-     hold `file-key` in memory. It is stored again first, and then kept.
-     If that fails, start over stops and writes nothing.
+   - After a reset of the app lock, or if its file went missing while the
+     app runs, `file-key` can still be in memory. It is stored again
+     first, and then kept. If that fails, start over stops and writes
+     nothing.
    - A `file-key` that opens may be another one: that of a start over
      that stopped, or a random one that a version before the note made
      after the loss. So the screen gives the warning also if neither
@@ -2557,9 +2569,10 @@ constructor, and the tests pass a software one with the same byte layout.
     Start over. Stopped before each change, then
     started over with the same words and with other words, also from a
     finished setup that lost keysets, where the old words still finish
-    it until the new `file-key` is stored; not offered while the phone
-    may keep the recovery key, the app lock is on, or one of the three
-    is damaged or cannot be read now; files added
+    it until the new `file-key` is stored; not offered while this app or
+    another one may keep the recovery key, the app lock is on, one of the
+    three is damaged, or a file that it needs cannot be read now; files
+    added
     in between. `file-key-old` only grows. A key ID that would stand for
     two keys is refused. In `StartOverTest` and `MissingKeysetsTest`.
     The warning that files are
@@ -2756,7 +2769,7 @@ and [notifications.md](../architecture/notifications.md#while-the-app-lock-is-on
 
 | Question | Decision |
 |---|---|
-| App lock on, screen lock removed, words lost | Accepted. The app-lock screen and the user guide say it plainly. The app can start over with a new recovery key ([Starting over without the words](#starting-over-without-the-words)). |
+| App lock on, screen lock removed, words lost | Accepted. The app-lock screen and the user guide say it plainly. The security screen offers to start over with a new recovery key, after the same warning as for lost key files ([Starting over without the words](#starting-over-without-the-words)). |
 | When the handover between apps is built | A piece of work of its own, with its decision record ([ADR 0041](../adr/0041-the-handover-between-apps.md)). |
 | Protecting the handover on its way | No extra encryption. The keeper also checks the caller's signing certificate itself. [ADR 0041](../adr/0041-the-handover-between-apps.md) confirms both. |
 | Entering the words in a second app | It asks "keep it here too" only when another keeper of the same recovery key is on the phone. Otherwise it keeps the key without asking. |

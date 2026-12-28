@@ -223,9 +223,12 @@ data class SecurityState(
     /**
      * True if the user can start over with a new recovery key: a setup is
      * unfinished, or key files or hardware keys of a finished one are gone,
-     * and nothing on this phone brings them back.
+     * and nothing on this phone brings them back, also no other app
+     * ([offersStartOver]).
      */
     val canStartOver: Boolean = false,
+    /** True if one of [keepers] keeps the recovery key of this app ([keysComeBackFrom]): nobody needs to start over then. */
+    val keysAreInAnotherApp: Boolean = false,
     /** True if files of the app that do not open now can never be opened again after that. */
     val startingOverLosesFiles: Boolean = false,
     val needsRepair: Boolean = false,
