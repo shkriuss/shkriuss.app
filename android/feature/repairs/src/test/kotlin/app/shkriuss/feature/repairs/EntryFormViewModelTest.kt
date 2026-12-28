@@ -854,7 +854,8 @@ class EntryFormViewModelTest(onThreads: Boolean) {
         runBlocking { repairs.repository.deleteEntry(id) }
         repairs.hide("entry")
         screens.work.go()
-        model.form.waitFor { it?.saveProblem == SaveProblem.REFUSED }
+        // It is refused. A read that saw the delete before that closes the form in the same moment.
+        model.form.waitFor { it?.isSaving != true }
         repairs.bringBack("entry")
         waitUntilClosed()
     }

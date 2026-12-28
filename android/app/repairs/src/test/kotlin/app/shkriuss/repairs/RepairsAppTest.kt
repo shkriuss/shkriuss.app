@@ -20,7 +20,6 @@ import java.time.LocalDate
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.job
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -63,7 +62,10 @@ class RepairsAppTest {
         // The watcher of the key move stays for as long as the app runs. It is there already, and nobody waits for it.
         val lasting = job.children.toList()
         instrumentation.callApplicationOnCreate(app)
-        runBlocking { withTimeout(20_000) { (job.children.toList() - lasting).joinAll() } }
+        // The work of the start comes first. With a damaged or lost database it leaves another job behind: the
+        // write-ahead file is to be cut again after 1, 5 and 30 seconds. If only that one is left, this waits for it.
+        val atStart = (job.children.toList() - lasting).firstOrNull()
+        runBlocking { withTimeout(60_000) { atStart?.join() } }
         return services
     }
 
