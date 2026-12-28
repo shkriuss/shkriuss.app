@@ -475,7 +475,9 @@ files:
    cuts it to zero, as Notes does.
 6. What a wipe cannot reach is as in Notes: a backup made before it,
    and old blocks that the flash storage may keep, under Android's
-   file-based encryption.
+   file-based encryption. The exception for an old copy in the database
+   file is the same
+   ([Notes](../notes/spec.md#removing-a-file-and-the-wipe), point 5).
 7. **Delete category** does not delete or change its entries. Budget
    never writes a record because another one is deleted or missing
    ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules),

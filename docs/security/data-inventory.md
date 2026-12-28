@@ -72,8 +72,9 @@ Trades.
 4. An old copy of a wiped row can stay in the database file, under
    Android's file-based encryption, while the file cannot be written
    anew: when it is larger than 100 MB, when the phone has less free
-   storage than twice the file, and when SQLite finds a fault in it. It
-   is tried again after the next wipe and at the next start.
+   storage than twice the file, when SQLite finds a fault in it, and
+   after three tries that ended the app. It is tried again after the next
+   wipe and, but for the last case, at the next start.
 5. An edit is not a wipe. An earlier version of a text that is not deleted
    can stay in the database file until the next wipe.
 

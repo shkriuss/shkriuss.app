@@ -767,7 +767,9 @@ As in [Budget](../budget/spec.md#deleting-and-the-wipe), and:
    are wiped right after it.
 4. The sweep at every start, before a backup and after a restore,
    `secure_delete`, the checkpoint, and what a wipe cannot reach: a backup
-   made before it, and old blocks of the flash storage.
+   made before it, and old blocks of the flash storage. The exception for
+   an old copy in the database file is as in
+   [Notes](../notes/spec.md#removing-a-file-and-the-wipe), point 5.
 5. Calendar never writes a record because another one is deleted or
    missing ([Conflict rules](../../architecture/sync-protocol.md#conflict-rules),
    point 10).

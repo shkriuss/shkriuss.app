@@ -322,7 +322,9 @@ points 6 and 7). None works by itself: the app names each in its own code.
      is SQLite's `application_id`: 0 to 3 is owed, 100 is done. No app
      may use `application_id` for anything else.
    - An app that clears words with a write that is neither a wipe nor a
-     deletion calls `oweRewrite` in the same transaction.
+     deletion calls `oweRewrite` in the same transaction. So does one that
+     deletes a record which is in its wiped form already, such as an empty
+     note.
    - When it does not begin, and what happens when it fails, is in
      [ADR 0042](../adr/0042-wiping-the-content-of-deleted-records.md#the-file-is-written-anew).
      A checkpoint that could not write the file anew still counts as

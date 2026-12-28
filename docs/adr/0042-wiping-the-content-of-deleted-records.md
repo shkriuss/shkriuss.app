@@ -82,6 +82,10 @@ and 17.
      or from sync replaces a stored record.
    - An app that clears words with another write calls `oweRewrite`.
      Calendar does, when one date of an event is deleted alone.
+   - So does an app that deletes a record which is in its wiped form
+     already: its wipe finds nothing to clear, but its earlier words can
+     still be in the file. Notes does, for a note that was emptied by
+     hand.
 2. The mark is SQLite's `application_id`, a number in the first page of
    the file that SQLite leaves to the app. It needs no table, so no app's
    schema changes. It goes into no backup and no sync. A file from an
@@ -152,8 +156,10 @@ and 17.
   says so.
 - While the database file is not written anew, an old copy of a wiped
   row can stay in it: in a file larger than 100 MB, on storage without
-  room, and in a damaged file. It is in the app's private storage, under
-  Android's file-based encryption, and goes into no backup and no sync.
+  room, in a damaged file, and after three tries that ended the app. The
+  owner accepted this exception, on 2026-12-28. The copy is in the app's
+  private storage, under Android's file-based encryption, and goes into
+  no backup and no sync.
 - An edit is not a wipe. An earlier version of a text that is not
   deleted can stay in the unused part of a page until the next wipe.
 - A wipe writes the whole file twice, first into the write-ahead file,

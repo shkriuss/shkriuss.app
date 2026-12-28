@@ -525,9 +525,11 @@ photo. Then Meals clears that file and deletes it. If Meals stops
 before that, its next start deletes it.
 
 A deleted meal is deleted for good when its **Undo** ends: its content
-is cleared and its photos removed. A backup you made before that still
-holds it. Delete such a backup where you put it. A photo of a deleted
-meal that comes with the time of the meal's deletion, or a later one,
+is cleared and its photos removed. In rare cases an old copy of a few
+words can stay in Meals' own storage
+([Privacy](privacy.md#what-each-app-stores)). A backup you made before
+that still holds it. Delete such a backup where you put it. A photo of a
+deleted meal that comes with the time of the meal's deletion, or a later one,
 is not removed. If a restore brought it, it shows nowhere, but stays
 stored and goes into later backups. If sync brought it, only its record
 is stored, not its bytes, which stay on the server: a later backup

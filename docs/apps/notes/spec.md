@@ -470,15 +470,17 @@ phone's time zone and format.
    next wipe or start.
 5. So once the checkpoint after a wipe has run, no file of Notes holds
    the text, the name or the wrapped key. Until then the write-ahead file
-   can still hold them. While `notes.db` is larger than 100 MB, or the
-   phone has less free storage than twice that file, it is not written
-   anew, and an old copy of any of the three can stay in it. What a wipe
-   cannot reach: a backup made before it, which still holds the text and
-   the files; and old blocks that the flash storage may keep, of the
-   streams, of `notes.db` and of the write-ahead file. Such blocks are
-   under Android's file-based encryption and are out of reach of apps. An
-   old block that held a wrapped key could still be opened with
-   `file-key`.
+   can still hold them. One exception: an old copy can stay while the
+   database is larger than 100 MB, while the phone has less free storage
+   than twice the file, while the file has a fault, or after three tries
+   that ended the app
+   ([ADR 0042](../../adr/0042-wiping-the-content-of-deleted-records.md#the-file-is-written-anew),
+   point 5). What a wipe cannot reach: a backup made before it, which
+   still holds the text and the files; and old blocks that the flash
+   storage may keep, of the streams, of `notes.db` and of the write-ahead
+   file. Such blocks are under Android's file-based encryption and are out
+   of reach of apps. An old block that held a wrapped key could still be
+   opened with `file-key`.
 
 ### Before the recovery key: the file key move
 

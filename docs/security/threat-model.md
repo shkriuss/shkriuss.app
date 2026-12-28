@@ -254,8 +254,8 @@ What does not:
    two texts, the days and times, the quantities, prices and fees
    ([its spec](../apps/trades/spec.md#deleting-and-the-wipe)).
    After a wipe, SQLite writes the database file anew, so that no old copy
-   of a wiped row stays in it. A file larger than 100 MB, and one on a
-   phone without room, is left as it is
+   of a wiped row stays in it. In rare cases it cannot, such as for a file
+   larger than 100 MB, and then the old copy can stay
    ([data-inventory.md](data-inventory.md#the-database-file-after-a-wipe)).
    What a wipe cannot reach: a backup made before it, a damaged database
    that **Start empty** put aside, and old blocks that the flash storage
