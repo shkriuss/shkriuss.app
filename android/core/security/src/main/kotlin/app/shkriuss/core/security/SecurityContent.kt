@@ -90,7 +90,11 @@ fun SecurityContent(state: SecurityState, previewBuild: Boolean, actions: Securi
                     Paragraph(stringResource(R.string.sec_keepers_repair))
                     GetKeysButtons(state.getKeysKeepers, actions.onGetKeys)
                 }
-                Buttons { ShkTonalButton(stringResource(R.string.sec_app_lock_button), actions.onAppLock) }
+                Buttons {
+                    ShkTonalButton(stringResource(R.string.sec_app_lock_button), actions.onAppLock)
+                    // With key files missing too, the section on them has the button.
+                    if (state.appLock == AppLockState.RESET && !state.keysAreMissing) StartOverButton(state, actions)
+                }
                 ShkSectionHeader(stringResource(R.string.sec_section_screen_lock))
                 Paragraph(stringResource(if (state.hasScreenLock) R.string.sec_screen_lock_on else R.string.sec_screen_lock_off))
                 KeysSection(state)
@@ -116,27 +120,25 @@ private fun RecoveryKeySection(state: SecurityState, actions: SecurityActions) {
             }
         }
         RecoveryKeyState.UNFINISHED -> {
-            var asking by rememberSaveable { mutableStateOf(false) }
             Paragraph(stringResource(R.string.sec_unfinished))
             // While the phone keeps the words, or may keep them, nobody needs to start over: they bring everything back.
             when {
                 state.kept == Kept.KEPT -> Paragraph(stringResource(R.string.sec_words_kept_here))
                 state.kept == null -> Paragraph(stringResource(R.string.sec_kept_unsure))
-                !state.canStartOver && state.appLock == AppLockState.ON -> Paragraph(stringResource(R.string.sec_unfinished_app_lock))
+                !state.keysAreInAnotherApp && state.appLock == AppLockState.ON -> Paragraph(stringResource(R.string.sec_unfinished_app_lock))
             }
             Buttons {
                 ShkFilledButton(stringResource(R.string.sec_finish), actions.onEnter)
                 when {
                     state.kept == Kept.KEPT -> ShkTonalButton(stringResource(R.string.sec_show), actions.onShow)
                     state.kept == null -> ShkTonalButton(stringResource(R.string.sec_try_again), actions.onRetry)
-                    state.canStartOver -> ShkTonalButton(stringResource(R.string.sec_start_over), { asking = true })
+                    state.canStartOver -> StartOverButton(state, actions)
                 }
             }
             if (state.keepers.isNotEmpty()) {
                 Paragraph(stringResource(R.string.sec_keepers_repair))
                 GetKeysButtons(state.keepers, actions.onGetKeys)
             }
-            if (asking && state.canStartOver) StartOverDialog(state.startingOverLosesFiles, actions, onDismiss = { asking = false })
         }
         RecoveryKeyState.SET_UP -> {
             val keyId = state.keyId
@@ -187,11 +189,16 @@ private fun RepairSection(state: SecurityState, actions: SecurityActions) {
     val damaged = state.needsRepair || state.filesCanBeGivenUp
     ShkSectionHeader(stringResource(if (damaged) R.string.sec_section_repair else R.string.sec_section_missing))
     if (state.needsRepair || state.keysAreMissing) {
+        val isSetUp = state.recoveryKey == RecoveryKeyState.SET_UP
         // The same words bring back a missing file beside a damaged one.
         Paragraph(stringResource(if (state.needsRepair) R.string.sec_repair else R.string.sec_missing))
-        if (state.recoveryKey == RecoveryKeyState.SET_UP && state.kept == Kept.KEPT) Paragraph(stringResource(R.string.sec_words_kept_here))
+        // An unfinished setup says these two in its own section.
+        if (isSetUp && state.kept == Kept.KEPT) Paragraph(stringResource(R.string.sec_words_kept_here))
+        val startsOverOnceTheLockIsOff = isSetUp && !state.needsRepair && state.kept != null && state.kept != Kept.KEPT && !state.keysAreInAnotherApp
+        if (startsOverOnceTheLockIsOff && state.appLock == AppLockState.ON) Paragraph(stringResource(R.string.sec_unfinished_app_lock))
         Buttons {
             ShkFilledButton(stringResource(if (state.needsRepair) R.string.sec_repair_button else R.string.sec_show_enter), actions.onEnter)
+            if (isSetUp) StartOverButton(state, actions)
         }
         if (state.getKeysKeepers.isNotEmpty()) {
             Paragraph(stringResource(R.string.sec_keepers_repair))
@@ -219,6 +226,19 @@ private fun RepairSection(state: SecurityState, actions: SecurityActions) {
             modifier = Modifier.shieldedLike(LocalView.current),
         )
     }
+}
+
+/**
+ * The way on for a user who does not have the words: a new recovery key or
+ * other words, after a warning. Nothing shows while the app does not offer
+ * it ([SecurityState.canStartOver]).
+ */
+@Composable
+private fun StartOverButton(state: SecurityState, actions: SecurityActions) {
+    if (!state.canStartOver) return
+    var asking by rememberSaveable { mutableStateOf(false) }
+    ShkTonalButton(stringResource(R.string.sec_start_over), { asking = true })
+    if (asking) StartOverDialog(state.startingOverLosesFiles, actions, onDismiss = { asking = false })
 }
 
 @Composable

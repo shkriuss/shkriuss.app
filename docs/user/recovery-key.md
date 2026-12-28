@@ -270,18 +270,8 @@ had, not for a new recovery key.
    the recovery key** and write them down.
 2. Tap **Enter the words to finish** and enter the same 24 words.
    Everything is as before.
-3. If you no longer have those words, tap **I do not have those words**.
-   Then create a new recovery key, or enter other words. The old words
-   no longer work for this app then.
-   - What you typed into the app stays, always.
-   - The files on this phone stay too, unless the screen says that the
-     key for files is gone. Then files and photos that do not open now
-     can never be opened again. Only the old words can bring that key
-     back, so look for them first. An app without files and photos loses
-     nothing by it.
-   - A backup made with the old words opens only with them, and the app
-     no longer syncs with apps that use them.
-   - With the app lock on, turn it off first. The screen says so.
+3. If you no longer have those words, tap **I do not have those words**
+   ([If you no longer have the words](#if-you-no-longer-have-the-words)).
 
 ## If a key file is damaged or missing
 
@@ -295,18 +285,50 @@ create a new recovery key.
    app makes the file again and nothing is lost. It keeps a damaged file
    too. It never deletes it. If this phone keeps the words, you can look
    at them first with **Show the recovery key**.
-2. If you no longer have the words, you cannot start over here. An app
-   offers that only if it says that setting up stopped half way
-   ([If setting up stopped](#if-setting-up-stopped)). What you typed
-   stays, and you can go on using the app. But files and photos may not
-   open, and the app may make no backup. Only clearing the app's storage
-   in Android's settings lets you set up a new recovery key. That
-   deletes everything in the app, so look for the words first.
-3. Some key files cannot be brought back by any words, for example the
+2. If you no longer have the words and a key file is missing, tap **I do
+   not have those words**
+   ([If you no longer have the words](#if-you-no-longer-have-the-words)).
+3. If you no longer have the words and a key file is damaged, there may
+   be no such button. What you typed stays, and you can go on using the
+   app. But files and photos may not open, and the app may make no
+   backup. Only clearing the app's storage in Android's settings lets you
+   set up a new recovery key then. That deletes everything in the app, so
+   look for the words first.
+4. Some key files cannot be brought back by any words, for example the
    key of files you added before you had a recovery key. Then the
    security screen offers **Give up these files**. Those files can then
    never be opened again, on any device. Backup and sync work again.
    The app asks before it does this.
+
+## If you no longer have the words
+
+Look for the paper first. An app that keeps the same recovery key can
+show you the words too ([See the words again](#see-the-words-again)), or
+give this app its keys with no words to type
+([Get the keys from another app](#get-the-keys-from-another-app)).
+
+If the words are lost, and an app needs them to finish its setup or to
+bring its keys back, its security screen offers **I do not have those
+words**. Then create a new recovery key, or enter other words. The old
+words no longer work for this app then.
+
+- What you typed into the app stays, always.
+- The files on this phone stay too, unless the screen says that the key
+  for files is gone. Then files and photos that do not open now can never
+  be opened again. Only the old words can bring that key back. An app
+  without files and photos loses nothing by it.
+- A backup made with the old words opens only with them. Make a new
+  backup with the new key.
+- The app no longer syncs with apps that use the old words.
+
+The button is not there:
+
+- while the app itself keeps the recovery key on this phone. Tap **Show
+  the recovery key**, write the words down, and enter them;
+- while another app of ours on this phone keeps the same recovery key.
+  Tap **Get the keys from** that app;
+- while the app lock is on. Turn it off first. The screen says so;
+- while the app lacks nothing. It keeps its recovery key then.
 
 ## Preview builds
 

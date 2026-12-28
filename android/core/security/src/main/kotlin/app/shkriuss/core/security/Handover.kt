@@ -7,6 +7,8 @@ import android.os.Bundle
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.DeviceJoinRequest
 import app.shkriuss.core.crypto.KeyId
+import app.shkriuss.core.crypto.KeyStatus
+import app.shkriuss.core.crypto.ShkCrypto
 
 /**
  * The handover between apps (ADR 0041): the names that the apps of the
@@ -133,6 +135,21 @@ data class SigningApps(
      */
     val silent: List<SilentApp>,
 )
+
+/**
+ * True if one of [keepers] can bring back keys that this app lacks: it
+ * keeps the recovery key of this app, or nobody can tell that it does not.
+ * An app that keeps another recovery key can bring back nothing.
+ */
+internal fun ShkCrypto.keysComeBackFrom(keepers: List<KeeperApp>): Boolean = keepers.any { setup.mayTakeKeysOf(it.keyId) }
+
+/**
+ * True if the screens offer to start over without the words: [status]
+ * allows it, and nothing on this phone brings the keys back, neither this
+ * app nor one of [keepers] ("Starting over without the words" in
+ * crypto-design.md, point 1).
+ */
+internal fun ShkCrypto.offersStartOver(status: KeyStatus, keepers: List<KeeperApp>): Boolean = status.canStartOver && !keysComeBackFrom(keepers)
 
 /**
  * The other apps of the suite on this phone, as this app may see them

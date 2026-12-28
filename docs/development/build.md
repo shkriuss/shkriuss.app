@@ -402,7 +402,8 @@ second build must write the same mapping file, or the release stops. See
   the rules for hardware keys, and the example file of the backup format
   (`BackupExampleFileTest`, see `core/backup` below).
   `MissingKeysetsTest` checks key files that went missing, in every
-  combination. `StartOverTest` and
+  combination, and starting over without the words then.
+  `StartOverTest` and
   `RepairTest` check starting over after a setup that stopped, a damaged
   keyset file, and giving file keys up. `WordsProofTest` checks the
   recovery words before the app lock is turned on. `StreamLengthTest`
@@ -688,7 +689,8 @@ second build must write the same mapping file, or the release stops. See
     setup that stopped and with a key, and checks that only the first
     says how to enter a key that another app of the suite has.
   - `MissingKeyFilesTest` deletes key files of a real app in every
-    combination, draws the security screen and enters the words.
+    combination, draws the security screen, enters the words, and starts
+    over without them.
   - `DamagedFileGateTest` draws the question about a damaged file and
     its section of Settings, and counts the new starts of the app, which
     would end the test.

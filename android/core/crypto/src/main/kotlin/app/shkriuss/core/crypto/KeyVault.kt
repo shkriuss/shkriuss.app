@@ -314,7 +314,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * They are dropped too when it fails: the new file may be there all the
      * same. Only a `file-key` in memory that is the very keyset of [blob]
      * stays then, because it fits the old file and the new one, and can be
-     * the only one left: the one that [keepFilesIfLockKeyIsGone] stores.
+     * the only one left: the one that [keepFileKeyInMemory] stores.
      */
     private fun replaceFile(name: KeysetName, keyset: KeysetHandle, blob: ByteArray) {
         try {
@@ -517,7 +517,7 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * [IOException] that is no [BlobException] ([storeFirstFileKey]).
      */
     fun fileKeysets(create: Boolean): FileKeysets = locked {
-        keepFilesIfLockKeyIsGone()
+        keepFileKeyInMemory()
         val current = fileKey ?: loadFileKey(create).also { fileKey = it }
         val old = fileKeyOld ?: loadFileKeyOld().also { fileKeyOld = it }
         FileKeysets(current, old)
@@ -585,14 +585,16 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     }
 
     /**
-     * If the Lock key is gone while the `file-key` keyset is still in
-     * memory, the keyset is stored under a key that needs no prompt at
-     * once. Then the files stay open and no recovery words are needed.
+     * If the `file-key` keyset is in memory and nowhere else, because its
+     * Lock key is gone or its file went missing while the app runs, the
+     * keyset is stored under a key that needs no prompt at once. Then the
+     * files stay open and no recovery words are needed.
      */
-    fun keepFilesIfLockKeyIsGone() {
+    fun keepFileKeyInMemory() {
         val keyset = fileKey ?: return
-        val key = namedKeyOrNull(KeysetName.FILE_KEY) ?: return
-        if (key.kind != HardwareKeyKind.LOCK || !isGone(key)) return
+        val key = namedKeyOrNull(KeysetName.FILE_KEY)
+        val isOnlyInMemory = if (key == null) isMissing(KeysetName.FILE_KEY) else key.kind == HardwareKeyKind.LOCK && isGone(key)
+        if (!isOnlyInMemory) return
         try {
             wrapAndStore(KeysetName.FILE_KEY, keyset, keyFor(HardwareKeyKind.UNLOCKED))
         } catch (_: HardwareKeyFailure) {

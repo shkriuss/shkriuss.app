@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performScrollTo
 import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.crypto.FileKey
 import app.shkriuss.core.crypto.RecoveryKey
+import app.shkriuss.core.crypto.RecoveryWords
+import app.shkriuss.core.crypto.RecoveryWordsResult
 import app.shkriuss.core.crypto.fixtures.SoftwareKeysApp
 import app.shkriuss.core.design.ShkTheme
 import java.io.File
@@ -34,7 +36,8 @@ import org.robolectric.annotation.Config
  * "Unfinished, or a new app"), with real keys on the stand-in for the
  * Keystore. Whatever is missing, the security screen has a button for the
  * 24 words, the words bring everything back, and no screen sends the user
- * to a new recovery key that would close the files for good.
+ * to a new recovery key that would close the files for good. A user who
+ * lost the words too can start over after a warning.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = TestHostApp::class)
@@ -88,12 +91,19 @@ class MissingKeyFilesTest {
             wrapped = app.crypto.files.wrap(FILE_ID, fileKey)
             if (kept) app.crypto.setup.beginKeepRecoveryKey(key)!!.finish()
             if (locked) app.crypto.appLock.beginTurnOn(app.crypto.setup.checkAllWords(key)!!).finish()
+            // A file-key in memory would be stored again.
+            app.crypto.onScreenOff()
             missing.forEach { assertTrue(File(folder, it).delete()) }
         }
 
-        /** What the security screen shows now. */
-        fun look(): SecurityState {
-            val model = SecurityViewModel(app.crypto, inline)
+        /** Damages the key file [name]. */
+        fun damage(name: String) = File(folder, name).let { file ->
+            file.writeBytes(file.readBytes().also { it[it.size - 1] = (it[it.size - 1] + 1).toByte() })
+        }
+
+        /** What the security screen shows now, with [keepers] on the phone. */
+        fun look(keepers: List<KeeperApp> = emptyList()): SecurityState {
+            val model = SecurityViewModel(app.crypto, inline, FakeSuiteApps(keepers))
             model.refresh()
             shown.value = model.state.value
             compose.waitForIdle()
@@ -157,7 +167,7 @@ class MissingKeyFilesTest {
 
     @Test
     fun whoeverLostTheWordsCanStartOverOnceTheAppLockIsOffAndIsWarnedAboutTheFiles() =
-        phones(everyLoss.filter { "record" in it }).filter { !it.kept }.forEach { phone ->
+        phones().filter { !it.kept }.forEach { phone ->
             val state = phone.look()
             // Without `file-key` nothing says that the app lock was on. It is off then, and turning it off brings nothing back.
             val lockIsOn = phone.locked && "file-key" !in phone.missing
@@ -177,6 +187,127 @@ class MissingKeyFilesTest {
             compose.waitForIdle()
             assertEquals("$phone", 1, startsOver)
         }
+
+    /** The app of [phone] is whole again, with [key] as its recovery key. */
+    private fun assertStartedOver(phone: Phone, key: RecoveryKey) {
+        val after = phone.look()
+        assertEquals("$phone", RecoveryKeyState.SET_UP, after.recoveryKey)
+        assertEquals("$phone", key.keyId.toString(), after.keyId)
+        assertFalse("$phone", after.keysAreMissing || after.needsRepair || after.canStartOver)
+        assertTrue("$phone: backups work again", phone.app.crypto.backups.hasKey(key.keyId))
+        assertEquals("$phone", "file-key" !in phone.missing, phone.fileOpens())
+    }
+
+    @Test
+    fun aNewRecoveryKeyMakesTheAppWholeAgain() = phones().filter { !it.kept && !it.locked }.forEach { phone ->
+        val model = CreateViewModel(phone.app.crypto, startOver = true, inline)
+        assertEquals("$phone", CreateIntro, model.state.value)
+        model.onShowWords()
+        val words = (model.state.value as CreateWords).words
+        model.onWordsWritten()
+        (model.state.value as CreateConfirm).positions.forEachIndexed { index, position -> model.onAnswerChange(index, words[position - 1]) }
+        model.onCheck()
+        assertTrue("$phone: ${model.state.value}", model.state.value is FlowKeeping)
+
+        assertStartedOver(phone, (RecoveryWords.parse(words.joinToString(" ")) as RecoveryWordsResult.Accepted).recoveryKey)
+    }
+
+    @Test
+    fun otherWordsAreOfferedToStartOverWithExactlyWhereTheSecurityScreenOffersIt() = phones().forEach { phone ->
+        val state = phone.look()
+        val other = phone.app.crypto.setup.createRecoveryKey()
+        // Unlocked, as when the user looks at the screen: without a note or another key file, only file-key can check the words.
+        phone.fileOpens()
+        val model = EnterViewModel(phone.app.crypto, startOver = false, background = inline)
+        other.words().forEach(model::onWord)
+        model.onCheck()
+
+        if (!state.canStartOver) {
+            assertEquals("$phone", EnterDifferentKey(state.keyId), model.state.value)
+            return@forEach
+        }
+        assertEquals("$phone", EnterStartOverOffer(losesFiles = "file-key" in phone.missing), model.state.value)
+        assertEquals("$phone: only a tap starts over", state, phone.look())
+        model.onStartOverWithThese()
+        assertTrue("$phone: ${model.state.value}", model.state.value is FlowKeeping)
+        assertStartedOver(phone, other)
+    }
+
+    /** The Lock key went with the phone's screen lock, and so did a recovery key that was kept. */
+    @Test
+    fun afterAResetOfTheAppLockWhoeverLostTheWordsCanStartOverToo() {
+        for (missing in listOf(emptyList(), listOf("backup"))) {
+            val phone = Phone(missing, kept = true, locked = true)
+            phone.app.screenLock = false
+            val state = phone.look()
+            assertEquals(AppLockState.RESET, state.appLock)
+            assertEquals("$phone: one button", 1, compose.onAllNodes(hasText(text(R.string.sec_start_over))).fetchSemanticsNodes().size)
+
+            startsOver = 0
+            tap(R.string.sec_start_over)
+            assertTrue("$phone", isThere(R.string.sec_start_over_text_files))
+            compose.onNode(hasText(text(R.string.sec_start_over_create)) and hasClickAction()).performClick()
+            compose.waitForIdle()
+            assertEquals("$phone", 1, startsOver)
+
+            val key = phone.app.crypto.setup.createRecoveryKey()
+            var told = 0
+            val model = EnterViewModel(phone.app.crypto, startOver = true, background = inline, onAppLockChanged = { told++ })
+            key.words().forEach(model::onWord)
+            model.onCheck()
+            assertEquals("$phone", FlowDone(Kept.NO_SCREEN_LOCK, appLockOff = true), model.state.value)
+            assertEquals("$phone: the app lock was reset, and is off now", 1, told)
+            assertEquals("$phone", AppLockState.OFF, phone.look().appLock)
+            assertFalse("$phone", isThere(R.string.sec_start_over))
+        }
+    }
+
+    private fun water(keyId: String) = KeeperApp("app.shkriuss.water", "Water", keyId)
+
+    /** Another app that keeps the same recovery key gives every key back, with no words to type. */
+    @Test
+    fun whileAnotherAppKeepsTheSameRecoveryKeyNobodyStartsOver() = phones().filter { !it.kept }.forEach { phone ->
+        val keepers = listOf(water(phone.key.keyId.toString()))
+        val state = phone.look(keepers)
+        assertFalse("$phone", state.canStartOver || isThere(R.string.sec_start_over) || isThere(R.string.sec_unfinished_app_lock))
+        assertTrue("$phone", isThere(R.string.sec_keepers_repair))
+        assertEquals("$phone", 1, compose.onAllNodes(hasText("Get the keys from Water")).fetchSemanticsNodes().size)
+
+        val suite = FakeSuiteApps(keepers)
+        val problem = FlowFailed(if ("record" in phone.missing) SecurityProblem.SETUP_UNFINISHED else SecurityProblem.ALREADY_SET_UP)
+        assertEquals("$phone", problem, CreateViewModel(phone.app.crypto, startOver = true, inline, suite = suite).state.value)
+        assertEquals("$phone", problem, EnterViewModel(phone.app.crypto, startOver = true, background = inline, suite = suite).state.value)
+
+        phone.fileOpens()
+        val model = EnterViewModel(phone.app.crypto, startOver = false, background = inline, suite = suite)
+        phone.app.crypto.setup.createRecoveryKey().words().forEach(model::onWord)
+        model.onCheck()
+        assertEquals("$phone", EnterDifferentKey(state.keyId), model.state.value)
+        assertEquals("$phone: nothing changed", state, phone.look(keepers))
+    }
+
+    /** Its keys would be refused here, so it brings nothing back. */
+    @Test
+    fun anAppThatKeepsAnotherRecoveryKeyHidesNothing() = phones().filter { !it.kept }.forEach { phone ->
+        val alone = phone.look()
+        val beside = phone.look(listOf(water(phone.app.crypto.setup.createRecoveryKey().keyId.toString())))
+        assertEquals("$phone", alone.canStartOver, beside.canStartOver)
+        assertEquals("$phone", alone.canStartOver, isThere(R.string.sec_start_over))
+        assertEquals("$phone", alone.appLock == AppLockState.ON, isThere(R.string.sec_unfinished_app_lock))
+    }
+
+    /** Only the words repair a damaged file. After a start over that stopped, nothing could prove them any more. */
+    @Test
+    fun besideADamagedKeyFileNobodyStartsOver() {
+        for (damaged in listOf("record", "backup")) {
+            val phone = Phone(listOf("file-key"), kept = false, locked = false)
+            phone.damage(damaged)
+            val state = phone.look()
+            assertTrue(damaged, state.needsRepair && isThere(R.string.sec_repair_button))
+            assertFalse(damaged, state.canStartOver || isThere(R.string.sec_start_over))
+            assertEquals(damaged, FlowFailed(SecurityProblem.ALREADY_SET_UP), CreateViewModel(phone.app.crypto, startOver = true, inline).state.value)
+        }
+    }
 
     @Test
     fun anAppThatNeverHadARecoveryKeyStillOffersANewOne() {

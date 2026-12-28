@@ -442,7 +442,10 @@ photos whose keys Meals was still moving to it can stay closed
 an app of ours that keeps the same recovery key can show them
 ([See the words again](recovery-key.md#see-the-words-again)). If no app
 can, stop here, and do not clear Meals' storage: no backup opens without
-the words, so you would lose everything.
+the words, so you would lose everything. From the next version on, Meals
+can go on with a new recovery key instead. Your meals stay, but photos
+that do not open now then stay closed for good
+([If you no longer have the words](recovery-key.md#if-you-no-longer-have-the-words)).
 
 1. If the phone has no screen lock, set one: without it, the button for
    the words can be missing. In **Settings**, tap **Recovery key**. If

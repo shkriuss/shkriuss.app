@@ -64,7 +64,7 @@ class SecurityActivity : ComponentActivity(), WordsScreen {
     }
 }
 
-/** Creating a recovery key. With the extra of [SecurityScreens.startOverIntent], it starts an unfinished setup over. */
+/** Creating a recovery key. With the extra of [SecurityScreens.startOverIntent], it starts over. */
 @OptIn(SecurityScreenSamples::class)
 class CreateRecoveryKeyActivity : ComponentActivity(), WordsScreen {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -110,7 +110,7 @@ class CreateRecoveryKeyActivity : ComponentActivity(), WordsScreen {
     }
 }
 
-/** Entering the words. With the extra of [SecurityScreens.startOverIntent], they start an unfinished setup over. */
+/** Entering the words. With the extra of [SecurityScreens.startOverIntent], they start over. */
 @OptIn(SecurityScreenSamples::class)
 class EnterRecoveryKeyActivity : ComponentActivity(), WordsScreen {
     override fun onCreate(savedInstanceState: Bundle?) {

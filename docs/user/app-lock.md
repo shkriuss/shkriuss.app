@@ -204,6 +204,11 @@ If the phone's screen lock is removed while the app lock is on:
    key can tap **Get the keys from** that app instead of typing them
    ([Get the keys from another app](recovery-key.md#get-the-keys-from-another-app)).
 4. Set a screen lock again, then turn the app lock on again.
+5. If you no longer have the words, open the app's **Settings**, tap
+   **Recovery key**, and tap **I do not have those words**. You can then
+   create a new recovery key, or enter other words. What you typed stays.
+   The app's files stay closed for good, so look for the words first
+   ([If you no longer have the words](recovery-key.md#if-you-no-longer-have-the-words)).
 
 If the app was unlocked when the screen lock was removed, it keeps its
 files open, and says that the app lock is off.

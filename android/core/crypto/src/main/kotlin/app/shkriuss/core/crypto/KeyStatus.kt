@@ -36,9 +36,11 @@ class KeyStatus internal constructor(
      */
     val setupIsUnfinished: Boolean,
     /**
-     * True if a user who cannot give the words of an unfinished setup can
-     * start over ([KeySetup.startOver]). False while the phone may still
-     * keep the recovery key, and while the app lock is on.
+     * True if a user who cannot give the recovery words can start over with
+     * a new recovery key ([KeySetup.startOver]): the setup is unfinished,
+     * or a finished one lost keysets ([keysAreMissing], or an [appLock]
+     * that was reset). False while the phone may still keep the recovery
+     * key, and while the app lock is on.
      */
     val canStartOver: Boolean,
     /**
