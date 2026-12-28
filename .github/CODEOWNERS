@@ -1,6 +1,15 @@
-# Owner-only paths. A change to any of these needs the owner's review.
+# Who must approve a change before it can be merged. The ruleset of main
+# requires the review of a code owner, for every file that has one here.
 # See docs/development/working-with-claude.md.
 
+# Every file needs the owner's review. This must stay the first rule: a
+# later rule that matches the same file wins. This rule alone does not make
+# a file owner-only, and the protected-paths flag leaves it out.
+*                                            @shkriuss
+
+# Owner-only paths: every rule from here on. Claude changes them only when
+# the owner asks for exactly that change, and the protected-paths flag
+# marks a pull request that changes one.
 /.github/                                    @shkriuss
 /CLAUDE.md                                   @shkriuss
 /AGENTS.md                                   @shkriuss
