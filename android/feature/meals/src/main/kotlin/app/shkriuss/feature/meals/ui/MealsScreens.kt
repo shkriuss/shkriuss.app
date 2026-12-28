@@ -1,10 +1,6 @@
 package app.shkriuss.feature.meals.ui
 
-import android.app.Activity
-import android.content.ActivityNotFoundException
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -15,7 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import app.shkriuss.core.design.ShkDestination
@@ -24,13 +19,12 @@ import app.shkriuss.core.design.ShkProgressDialog
 import app.shkriuss.core.design.ShkSnackbarHostState
 import app.shkriuss.core.design.ShkSnackbarResult
 import app.shkriuss.core.design.rememberShkSnackbarHostState
+import app.shkriuss.core.photos.PhotoView
+import app.shkriuss.core.photos.ViewedPhoto
+import app.shkriuss.core.photos.rememberPhotoActions
 import app.shkriuss.core.security.rememberRecoveryKeyFirstNeedState
-import app.shkriuss.feature.meals.ChosenDocument
-import app.shkriuss.feature.meals.FormPhoto
-import app.shkriuss.feature.meals.MealFormViewModel
+import app.shkriuss.feature.meals.MealLimits
 import app.shkriuss.feature.meals.MealsSnackbars
-import app.shkriuss.feature.meals.PhotoIntents
-import app.shkriuss.feature.meals.PickedPhoto
 import app.shkriuss.feature.meals.R
 import app.shkriuss.feature.meals.offeredUndo
 
@@ -81,7 +75,7 @@ fun MealsScreens(models: MealsModels, versionName: String) {
     val snackbar = rememberShkSnackbarHostState()
     MealsSnackbar(models.snackbars, snackbar)
     val form by models.form.state.collectAsState()
-    val actions = rememberPhotoActions(models.form)
+    val actions = rememberPhotoActions(models.form, models.capture, MealLimits.MOST_PHOTOS_PER_MEAL)
     val viewing = form.viewing?.let { index -> form.photos.getOrNull(index)?.let { index to it } }?.takeIf { form.form != null }
     val sheetShows = form.form != null && viewing == null && !form.askDiscard
     // One place at a time, so TalkBack announces each snackbar once.
@@ -91,14 +85,15 @@ fun MealsScreens(models: MealsModels, versionName: String) {
     if (viewing != null) {
         val (index, photo) = viewing
         PhotoView(
-            photo = photo,
-            index = index,
-            count = form.photos.size,
+            photo = ViewedPhoto(photo.id, photo.size, photo.state),
+            words = photoViewWords(name = rememberMealsFormat().photoOf(index, form.photos.size)),
+            images = models.images,
+            fileKeysUsable = models.fileKeysUsable,
             failed = form.failed,
-            models = models,
-            actions = actions,
             canCopy = !form.copying,
             snackbar = inFront,
+            onSaveCopy = { actions.saveCopy(photo.id) },
+            onNotShown = models.form::checkPhotosAgain,
             onBack = models.form::closePhoto,
         )
     } else {
@@ -136,84 +131,6 @@ private enum class MealsDestination(@param:StringRes val label: Int, @param:Draw
     TODAY(R.string.meals_today, R.drawable.meals_icon_today),
     HISTORY(R.string.meals_history, R.drawable.meals_icon_history),
     SETTINGS(R.string.meals_settings, R.drawable.meals_icon_settings),
-}
-
-/** What the form and the photo view can start: the camera, the photo picker, and "create document" for a copy. */
-internal class PhotoActions(
-    val takePhoto: () -> Unit,
-    val choosePhotos: () -> Unit,
-    val saveCopy: (FormPhoto) -> Unit,
-)
-
-/**
- * The three system screens of the form, each started once at a time
- * (docs/apps/meals/spec.md, "Taking a photo", "Choosing photos" and
- * "Saving a copy"):
- *
- * - **Take a photo**: the form makes the empty capture file, then
- *   Android's camera starts with the grant of its one address. When it
- *   returns, or cannot start, the grant is revoked. With no camera app,
- *   the snackbar says so.
- * - **Choose photos**: Android's photo picker, for at most the free
- *   places. What it gives goes to the form, in the picked order.
- * - **Save a copy**: "create document", with the photo's name. The answer
- *   names the photo by its `id`, so it is saved also when Android stopped
- *   Meals meanwhile.
- */
-@Composable
-private fun rememberPhotoActions(model: MealFormViewModel): PhotoActions {
-    val context = LocalContext.current
-    val resolver = context.contentResolver
-    val camera = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        PhotoIntents.revokeCapture(context, PhotoIntents.captureUri(context))
-        model.cameraReturned(tookPhoto = result.resultCode == Activity.RESULT_OK)
-    }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        model.photosPicked(PhotoIntents.pickedOf(result.resultCode, result.data, context).map { PickedPhoto(resolver, it) })
-    }
-    var copyOf by rememberSaveable { mutableStateOf<String?>(null) }
-    val copy = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val photoId = copyOf
-        copyOf = null
-        val document = PhotoIntents.chosenOf(result.resultCode, result.data, context)
-        if (photoId != null && document != null) model.saveCopyOf(photoId, ChosenDocument(resolver, document))
-    }
-    return PhotoActions(
-        takePhoto = {
-            // False while a photo is being made, the camera or the picker is open, or the meal is full: one at a time.
-            if (model.takePhoto()) {
-                val capture = PhotoIntents.captureUri(context)
-                try {
-                    camera.launch(PhotoIntents.takeIntent(capture))
-                } catch (_: ActivityNotFoundException) {
-                    PhotoIntents.revokeCapture(context, capture)
-                    model.noCameraApp()
-                }
-            }
-        },
-        choosePhotos = {
-            model.choosePhotos()?.let { places ->
-                try {
-                    picker.launch(PhotoIntents.chooseIntent(places))
-                } catch (_: ActivityNotFoundException) {
-                    // As if the picker was left: nothing is added, and the buttons are on again.
-                    model.photosPicked(emptyList())
-                }
-            }
-        },
-        saveCopy = { photo ->
-            val name = model.copyName()
-            // One "create document" at a time, and none while a copy is written.
-            if (name != null && copyOf == null && !model.state.value.copying) {
-                copyOf = photo.id
-                try {
-                    copy.launch(PhotoIntents.copyIntent(name))
-                } catch (_: ActivityNotFoundException) {
-                    copyOf = null
-                }
-            }
-        },
-    )
 }
 
 /**

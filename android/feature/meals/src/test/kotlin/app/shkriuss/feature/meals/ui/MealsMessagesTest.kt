@@ -6,10 +6,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
-import app.shkriuss.feature.meals.CopyResult
+import app.shkriuss.core.photos.PhotoProblem
+import app.shkriuss.core.photos.files.CopyResult
+import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.feature.meals.MealsMessage
-import app.shkriuss.feature.meals.PhotoProblem
-import app.shkriuss.feature.meals.PhotoState
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -47,8 +47,8 @@ class MealsMessagesTest {
     @Test
     fun eachReasonAPhotoWasNotAddedHasItsWords() {
         val expected = mapOf(
-            PhotoProblem.MealFull(1) to "A meal holds at most 4 photos. 1 photo was not added.",
-            PhotoProblem.MealFull(2) to "A meal holds at most 4 photos. 2 photos were not added.",
+            PhotoProblem.NoPlaceLeft(1) to "A meal holds at most 4 photos. 1 photo was not added.",
+            PhotoProblem.NoPlaceLeft(2) to "A meal holds at most 4 photos. 2 photos were not added.",
             PhotoProblem.AllFull to "Meals keeps 2 GB of photos. Delete some to add more.",
             PhotoProblem.TooLarge to "This photo is too large.",
             PhotoProblem.CannotDecode to "Meals cannot read this photo.",
@@ -93,14 +93,14 @@ class MealsMessagesTest {
     fun aPhotoThatCannotBeOpenedSaysWhyAndOneThatCanSaysNothing() {
         val expected = mapOf(
             null to null,
-            PhotoState.READY to null,
-            PhotoState.NOT_ON_PHONE to "Not on this phone",
-            PhotoState.KEYS_NOT_USABLE to "Meals cannot open its photos now. Open Recovery key in Settings.",
-            PhotoState.NO_LONGER_OPENS to "This photo can no longer be opened",
-            PhotoState.DAMAGED to "This photo is damaged",
+            FileState.READY to null,
+            FileState.NOT_ON_PHONE to "Not on this phone",
+            FileState.KEYS_NOT_USABLE to "Meals cannot open its photos now. Open Recovery key in Settings.",
+            FileState.NO_LONGER_OPENS to "This photo can no longer be opened",
+            FileState.DAMAGED to "This photo is damaged",
         )
 
-        assertEquals("Every state has its words", PhotoState.entries.toSet(), expected.keys.filterNotNull().toSet())
+        assertEquals("Every state has its words", FileState.entries.toSet(), expected.keys.filterNotNull().toSet())
         assertEquals(expected, drawn(expected.keys) { photoStateText(it) })
     }
 

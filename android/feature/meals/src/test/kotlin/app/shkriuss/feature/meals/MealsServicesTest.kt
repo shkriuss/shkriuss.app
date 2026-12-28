@@ -1,7 +1,12 @@
 package app.shkriuss.feature.meals
 
 import app.shkriuss.core.crypto.StreamLength
+import app.shkriuss.core.photos.PhotoAdded
+import app.shkriuss.core.photos.PhotoProblem
+import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.core.testing.TestSource
+import app.shkriuss.core.testing.jpeg
 import app.shkriuss.feature.meals.data.MealsDatabase
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -60,7 +65,7 @@ class MealsServicesTest {
         runBlocking { earlier.repository.deleteMeal(soup) }
         earlier.store.part("made").writeBytes(ByteArray(10))
         earlier.store.stream("nobody").writeBytes(ByteArray(10))
-        val capture = earlier.store.newCapture()
+        val capture = earlier.camera.newCapture()
         capture.writeBytes(jpeg())
         stays { nameOf(soup) == "Soup" }
 
@@ -74,7 +79,7 @@ class MealsServicesTest {
     /** A start does its work beside the first screen: the camera can be open before it comes to the capture file. */
     @Test
     fun aStartLeavesTheCaptureFileThatTheCameraHasNow() {
-        val capture = services.repository.store.newCapture()
+        val capture = services.camera.newCapture()
 
         services.start()
 
@@ -83,13 +88,24 @@ class MealsServicesTest {
         assertTrue(capture.exists())
     }
 
+    /** `core/photos` takes both from the app: another number or another address would show only on a phone. */
+    @Test
+    fun mealsAddsNoPhotoAt2GbAndItsCaptureFileHasTheAddressOfItsProvider() {
+        services.onScreen(true)
+
+        val added = runBlocking { services.adds.make(TestSource()) { MealLimits.MOST_ALL_PHOTO_BYTES } }
+
+        assertEquals(PhotoProblem.AllFull, (added as PhotoAdded.Refused).problem)
+        assertEquals("content://${context.packageName}.camera/capture.jpg", services.camera.captureUri.toString())
+    }
+
     @Test
     fun aStartLeavesTheRecordsOfAnOpenUndo() {
         val repository = services.repository
-        val photo = repository.reservePhotoId().let { id ->
+        val photo = repository.reserveFileId().let { id ->
             photos.mkdirs()
             repository.store.stream(id).writeBytes(ByteArray(StreamLength.of(2_400).toInt()))
-            repository.keepNewPhoto(id, 2_400, Phone.WRAPPED_KEY)
+            NewFile(id, 2_400, Phone.WRAPPED_KEY).also(repository::keepNewFile)
         }
         val soup = runBlocking {
             services.repository.addMeal(NewMeal(MealKind.LUNCH, "Soup", DayTime(DEC_16, FIVE_PAST_ONE), "", listOf(photo)))

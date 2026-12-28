@@ -5,6 +5,19 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.shkriuss.core.data.TRY_AGAIN_MILLIS
+import app.shkriuss.core.photos.CapturedPhoto
+import app.shkriuss.core.photos.PhotoAdded
+import app.shkriuss.core.photos.PhotoAdds
+import app.shkriuss.core.photos.PhotoCamera
+import app.shkriuss.core.photos.PhotoForm
+import app.shkriuss.core.photos.PhotoProblem
+import app.shkriuss.core.photos.PhotoSource
+import app.shkriuss.core.photos.files.CopyResult
+import app.shkriuss.core.photos.files.CopyTarget
+import app.shkriuss.core.photos.files.FileState
+import app.shkriuss.core.photos.files.NewFile
+import app.shkriuss.core.photos.files.StreamReader
+import app.shkriuss.core.photos.files.keptAsItWas
 import java.io.IOException
 import java.time.LocalDate
 import java.util.Locale
@@ -72,7 +85,7 @@ data class MealForm(
     /** The stored photos removed in the form. Save marks them deleted. */
     val removed: Set<String> = emptySet(),
     /** The photos made in the form, in the order they were made. Save writes their records. */
-    val newPhotos: List<NewPhoto> = emptyList(),
+    val newPhotos: List<NewFile> = emptyList(),
     /** After a Save with a name that is too long: "A name has at most 100 characters." */
     val nameProblem: TextProblem? = null,
     /** After a Save with a note that is too long: "A note has at most 500 characters." */
@@ -110,7 +123,7 @@ data class FormPhoto(
     /** True for a new photo of the form. */
     val isNew: Boolean,
     /** Whether it can be opened, or null while that is read: it shows no image then. */
-    val state: PhotoState?,
+    val state: FileState?,
 )
 
 /** What the form shows. */
@@ -169,24 +182,25 @@ data class MealFormScreen(
  * [fileKeysUsable] is true while Meals is on the screen and its gate is
  * open: the states of the photos are read only then, as in Notes.
  *
- * [camera] says when this run waits for the camera: from **Take a
- * photo** until the camera returns, cannot start, or the form closes. The
- * camera provider opens the capture file only then.
+ * [camera] holds the capture file, and says when this run waits for the
+ * camera: from **Take a photo** until the camera returns, cannot start,
+ * or the form closes. The camera provider opens the capture file only
+ * then.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MealFormViewModel(
     private val repository: MealsRepository,
     private val adds: PhotoAdds,
-    private val reader: PhotoReader,
+    private val camera: PhotoCamera,
+    private val reader: StreamReader,
     private val snackbars: MealsSnackbars,
     private val today: MealsToday,
     private val saved: SavedStateHandle,
     private val lasting: CoroutineScope,
     private val work: CoroutineContext = EmptyCoroutineContext,
     private val fileKeysUsable: Flow<Boolean> = flowOf(true),
-    private val camera: CameraWait = CameraWait(),
     private val afterClose: suspend () -> Unit = {},
-) : ViewModel() {
+) : ViewModel(), PhotoForm {
     private val form = MutableStateFlow<MealForm?>(null)
     private val opened = MutableStateFlow(0)
     private val flags = MutableStateFlow(Flags())
@@ -212,7 +226,7 @@ class MealFormViewModel(
     private data class Reads(
         val open: MealForm?,
         val photos: List<FormPhoto>?,
-        val states: Map<String, PhotoState>?,
+        val states: Map<String, FileState>?,
         val mealUnread: Boolean,
     )
 
@@ -271,7 +285,7 @@ class MealFormViewModel(
      * restore moved in. Null while the database cannot be read for it: the
      * form says so, and it is tried again every [TRY_AGAIN_MILLIS].
      */
-    private val states: Flow<Map<String, PhotoState>?> =
+    private val states: Flow<Map<String, FileState>?> =
         combine(
             shownPhotos.map { list -> list.orEmpty().map { it.id to it.size } }.distinctUntilChanged(),
             fileKeysUsable,
@@ -605,7 +619,7 @@ class MealFormViewModel(
     fun removePhoto(id: String) {
         // Only a stored photo that the form shows is marked removed: a second press on a new photo that went finds nothing.
         val shownStored = state.value.photos.any { it.id == id && !it.isNew }
-        var dropped: NewPhoto? = null
+        var dropped: NewFile? = null
         change { open ->
             val photo = open.newPhotos.firstOrNull { it.id == id }
             when {
@@ -626,7 +640,7 @@ class MealFormViewModel(
      * being made, the camera or a picker is open, Save writes, or the meal
      * is full. A second press finds the picker open.
      */
-    fun choosePhotos(): Int? {
+    override fun choosePhotos(): Int? {
         val places = state.value.freePlaces
         return if (startAdding { it.copy(choosing = true) }) places else null
     }
@@ -636,7 +650,7 @@ class MealFormViewModel(
      * are made one at a time, each counted when it starts. Photos for a
      * form that closed since the picker opened are not added.
      */
-    fun photosPicked(picked: List<PhotoSource>) {
+    override fun photosPicked(picked: List<PhotoSource>) {
         flags.update { it.copy(choosing = false) }
         val opening = addingFor
         if (picked.isEmpty() || !isOpenFor(opening)) return
@@ -650,10 +664,10 @@ class MealFormViewModel(
      * press finds the camera open. A capture file that cannot be made says
      * so.
      */
-    fun takePhoto(): Boolean {
+    override fun takePhoto(): Boolean {
         if (!startAdding { it.copy(cameraOpen = true) }) return false
         return try {
-            repository.store.newCapture()
+            camera.newCapture()
             camera.start()
             true
         } catch (_: IOException) {
@@ -683,7 +697,7 @@ class MealFormViewModel(
     }
 
     /** The camera could not start: no camera app takes the photo. The capture file goes. */
-    fun noCameraApp() {
+    override fun noCameraApp() {
         camera.end()
         dropCapture()
         snackbars.tell(MealsMessage.NotAdded(PhotoProblem.NoCameraApp))
@@ -698,12 +712,12 @@ class MealFormViewModel(
      * start the camera, or when the form that started it closed, the
      * capture file goes and nothing is added.
      */
-    fun cameraReturned(tookPhoto: Boolean) {
+    override fun cameraReturned(tookPhoto: Boolean) {
         // The provider opens the capture file no more, also for a camera app that writes after it returned.
         camera.end()
         val wasOpen = flags.value.cameraOpen
         val opening = addingFor
-        val photo = CapturedPhoto(repository.store.capture)
+        val photo = CapturedPhoto(camera.capture)
         val wasLeft = !tookPhoto && photo.isEmpty()
         if (wasLeft || !wasOpen || !isOpenFor(opening)) {
             dropCapture()
@@ -725,7 +739,7 @@ class MealFormViewModel(
         }
         lasting.launch(work) {
             try {
-                repository.store.removeCapture()
+                camera.removeCapture()
             } finally {
                 dropEnded()
             }
@@ -743,13 +757,16 @@ class MealFormViewModel(
      * `meal-2026-12-16-1305-2.jpg`, the form's date and time and the
      * photo's number. Null when no photo shows.
      */
-    fun copyName(): String? {
+    override fun copyName(): String? {
         val screen = state.value
         val open = screen.form ?: return null
         val index = screen.viewing ?: return null
         val time = "%02d%02d".format(Locale.ROOT, open.minuteOfDay / 60, open.minuteOfDay % 60)
         return "meal-${open.day}-$time-${index + 1}.jpg"
     }
+
+    override val isCopying: Boolean
+        get() = state.value.copying
 
     /** **Save a copy** of the photo the view shows into [target], then the snackbar says how it went. One copy at a time. */
     fun saveCopy(target: CopyTarget) {
@@ -769,7 +786,7 @@ class MealFormViewModel(
      * written. After a copy that met damage the form reads the states of
      * its photos again: **Save a copy** goes.
      */
-    fun saveCopyOf(photoId: String, target: CopyTarget) {
+    override fun saveCopyOf(photoId: String, target: CopyTarget) {
         var started = false
         flags.update { flag ->
             started = !flag.copying
@@ -852,7 +869,7 @@ class MealFormViewModel(
         }
         lasting.launch(work) {
             try {
-                if (cameraOpen || makingFromCamera || waiting.any { it.source.fromCamera }) repository.store.removeCapture()
+                if (cameraOpen || makingFromCamera || waiting.any { it.source.fromCamera }) camera.removeCapture()
                 repository.dropNewPhotos(open.newPhotos)
             } finally {
                 dropEnded()
@@ -920,7 +937,7 @@ class MealFormViewModel(
                 // A database that refuses, or anything else: the photo is not added, and those after it still wait.
                 if (isFor(next)) snackbars.tell(MealsMessage.NotAdded(PhotoProblem.CouldNotAdd))
             } finally {
-                if (next.source.fromCamera) repository.store.removeCapture()
+                if (next.source.fromCamera) camera.removeCapture()
             }
         }
     }
@@ -937,7 +954,7 @@ class MealFormViewModel(
         val open = checkNotNull(form.value)
         val stored = open.mealId?.let { repository.shownPhotosOf(it) }.orEmpty()
         if (stored.count { it.id !in open.removed } + open.newPhotos.size >= MealLimits.MOST_PHOTOS_PER_MEAL) {
-            snackbars.tell(MealsMessage.NotAdded(PhotoProblem.MealFull(1 + dropBatch(waiting.batch))))
+            snackbars.tell(MealsMessage.NotAdded(PhotoProblem.NoPlaceLeft(1 + dropBatch(waiting.batch))))
             return
         }
         when (val added = adds.make(waiting.source) { usedBytes() }) {
@@ -950,7 +967,7 @@ class MealFormViewModel(
     }
 
     /** Gives [photo] to the form that [waiting] came for, or drops it if that form closed meanwhile. */
-    private suspend fun keepOrDrop(photo: NewPhoto, waiting: Waiting) {
+    private suspend fun keepOrDrop(photo: NewFile, waiting: Waiting) {
         var kept = false
         form.update { open ->
             kept = open != null && !open.saving && open.opening == waiting.opening
@@ -977,8 +994,8 @@ class MealFormViewModel(
     }
 
     /** The state of each of [photos], waiting before each until the keys may be used, as in Notes. */
-    private suspend fun readStates(photos: List<Pair<String, Long>>): Map<String, PhotoState> {
-        val read = HashMap<String, PhotoState>(photos.size)
+    private suspend fun readStates(photos: List<Pair<String, Long>>): Map<String, FileState> {
+        val read = HashMap<String, FileState>(photos.size)
         for ((id, size) in photos) {
             fileKeysUsable.first { it }
             read[id] = reader.stateOf(id, size)

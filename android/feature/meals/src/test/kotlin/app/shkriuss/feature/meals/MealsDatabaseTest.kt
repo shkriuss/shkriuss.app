@@ -4,6 +4,7 @@ import androidx.room3.useWriterConnection
 import androidx.test.platform.app.InstrumentationRegistry
 import app.shkriuss.core.data.checkpoint
 import app.shkriuss.core.sync.SyncTables
+import app.shkriuss.core.photos.files.StreamStore
 import app.shkriuss.core.testing.MigrationTestRule
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.feature.meals.data.MealsDatabase
@@ -44,7 +45,7 @@ class MealsDatabaseTest {
     }
 
     private fun repositoryOn(database: MealsDatabase) =
-        MealsRepository(database, clockAt(), TestIdSource(), PhotoStore(temporary.newFolder("photos"), temporary.newFolder("camera")))
+        MealsRepository(database, clockAt(), TestIdSource(), StreamStore(temporary.newFolder("photos")))
 
     @Test
     fun theNewestSchemaFollowsTheRecordConventions() {

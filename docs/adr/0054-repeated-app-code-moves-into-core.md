@@ -343,7 +343,10 @@ adds files. And each app with files must do this, with no default:
 1. Name the folder of its files for `DatabaseFile`. Else **Start empty**
    leaves the files beside an empty database, and the next start deletes
    them ([data.md](../architecture/data.md#a-damaged-file)). The file part
-   refuses a folder that is not named there.
+   refuses a folder that is not named there. That check is not built yet:
+   it needs a small change of `DatabaseFile`, and comes before Shelf. Until
+   then, an app names both from one constant, as Meals does, and has a
+   test for it.
 2. Say whether there is a new file with no record yet. The move of the
    file keys ends only when there is none. Else that file could never be
    opened.

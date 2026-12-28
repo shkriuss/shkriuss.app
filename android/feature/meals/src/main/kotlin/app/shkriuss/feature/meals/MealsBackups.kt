@@ -16,6 +16,8 @@ import app.shkriuss.core.crypto.BlobException
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.data.Clock
 import app.shkriuss.core.data.UndoTurns
+import app.shkriuss.core.photos.PhotoCamera
+import app.shkriuss.core.photos.files.FileKeyMove
 import app.shkriuss.feature.meals.data.MealEntity
 import java.io.IOException
 import java.time.Instant
@@ -179,7 +181,7 @@ val BackupStep.isWorking: Boolean
  *   made (spec, "Backup contents", point 1).
  * - The move of the file keys runs whenever the keys are read ([keys]),
  *   and before a backup. Meals never finishes a pending move at once: only
- *   [PhotoKeyMove] ends it, once every photo key is sealed again (spec,
+ *   [FileKeyMove] ends it, once every photo key is sealed again (spec,
  *   "Before the recovery key: the file key move").
  * - A backup is checked right after it is written: the file is read again
  *   to its last byte, as in Water.
@@ -195,7 +197,8 @@ class MealsBackups(
     private val crypto: ShkCrypto,
     private val repository: MealsRepository,
     private val turns: UndoTurns,
-    private val keyMove: PhotoKeyMove,
+    private val camera: PhotoCamera,
+    private val keyMove: FileKeyMove,
     private val clock: Clock,
     private val zone: () -> ZoneId,
     private val work: CoroutineContext,
@@ -298,7 +301,7 @@ class MealsBackups(
     private suspend fun wipedFirst(): Boolean = withContext(work) {
         try {
             val swept = repository.sweep(turns)
-            repository.store.removeLeftCapture() && swept
+            camera.removeLeftCapture() && swept
         } catch (_: SQLException) {
             false
         }

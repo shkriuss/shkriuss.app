@@ -630,9 +630,11 @@ As in Water and Meals, and:
 
 ## Changes to shared modules
 
+`core/photos` exists already, with the code for photos that Meals uses.
+Shelf uses it as it is.
+
 | Module | Change |
 |---|---|
-| `core/photos`, new | The code for photos that `feature/meals` holds moves into a shared module, before the first part of Shelf. Meals and Shelf both use it, and an app that comes later can. |
 | The APK rules check | Shelf's allow list of the two permissions, with the owner's sentence, in the part that builds the app |
 
 What `core/photos` holds, and what stays in each app:
@@ -645,17 +647,11 @@ What `core/photos` holds, and what stays in each app:
 2. Each app keeps its own `photo` table and every write to it, its form,
    its counts, its words, its backup and sync contents, and the
    authority of its camera provider.
-3. Nothing that Meals stores or shows changes: the same folders, file
-   names, streams, records, authority, words and backup. Meals' tests
-   and screenshots prove it: none of them changes, but for where the
-   code is.
-4. It adds no permission and no dependency from outside. It is a `core`
+3. It adds no permission and no dependency from outside. It is a `core`
    module, so it knows no app
    ([modules.md](../../architecture/modules.md)).
-5. If the build of another app needs this code first, that build moves
-   it, and Shelf uses it as it is.
 
-The rest exists, as Meals uses it: the writes of `core/data`, the
+The rest exists too, as Meals uses it: the writes of `core/data`, the
 streams of `core/sync-client`, the progress of `core/backup`,
 `FileCrypto`, and
 `ShkListItem`, `ShkBottomSheet` with its snackbar, `ShkProgressCircle`,

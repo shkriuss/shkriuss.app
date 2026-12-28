@@ -8,7 +8,20 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
+import app.shkriuss.core.photos.Made
+import app.shkriuss.core.photos.PhotoAdds
+import app.shkriuss.core.photos.PhotoMaker
+import app.shkriuss.core.photos.PhotoProblem
+import app.shkriuss.core.photos.PhotoSource
+import app.shkriuss.core.photos.files.CopyResult
+import app.shkriuss.core.photos.files.CopyTarget
+import app.shkriuss.core.photos.files.FileState
+import app.shkriuss.core.photos.files.NewFile
+import app.shkriuss.core.photos.files.StreamReader
 import app.shkriuss.core.testing.TestIdSource
+import app.shkriuss.core.testing.TestSource
+import app.shkriuss.core.testing.TestTarget
+import app.shkriuss.core.testing.jpeg
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.PhotoTotals
 import java.io.File
@@ -39,8 +52,8 @@ import kotlinx.coroutines.sync.Mutex
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -78,8 +91,8 @@ class ViewModelsTest {
     private val canStart = MutableStateFlow(true)
     private val closes = AtomicInteger()
     private val snackbars by lazy { MealsSnackbars(repository, {}, scope, work) }
-    private val adds by lazy { PhotoAdds(repository, crypto.files, canStart, Mutex(), Dispatchers.IO) }
-    private val reader by lazy { PhotoReader(repository, crypto.files, { false }, canStart, Dispatchers.IO) }
+    private val adds by lazy { PhotoAdds(repository, crypto.files, canStart, Mutex(), Dispatchers.IO, MealLimits.MOST_ALL_PHOTO_BYTES) }
+    private val reader by lazy { StreamReader(repository, crypto, canStart, Dispatchers.IO) }
 
     @After
     fun close() {
@@ -87,11 +100,11 @@ class ViewModelsTest {
         phone.close()
     }
 
-    /** Whether the forms of the test wait for the camera: the camera provider opens the capture file only then. */
-    private val camera = CameraWait()
+    /** The capture file, and whether the forms of the test wait for the camera: the camera provider opens the file only then. */
+    private val camera get() = phone.camera
 
     private fun form(saved: SavedStateHandle = SavedStateHandle(), work: CoroutineContext = this.work) =
-        MealFormViewModel(repository, adds, reader, snackbars, today, saved, scope, work, canStart, camera) { closes.incrementAndGet() }
+        MealFormViewModel(repository, adds, camera, reader, snackbars, today, saved, scope, work, canStart) { closes.incrementAndGet() }
 
     /**
      * Work that runs one task at a time on another thread, as on the main
@@ -153,6 +166,7 @@ class ViewModelsTest {
         MealFormViewModel(
             repository,
             adds,
+            camera,
             reader,
             snackbars,
             today,
@@ -160,7 +174,6 @@ class ViewModelsTest {
             CoroutineScope(SupervisorJob(scope.coroutineContext.job) + lasting),
             EmptyCoroutineContext,
             canStart,
-            camera,
         )
 
     /** What Android keeps of [saved] if Meals leaves the screen in this moment, for the form that comes back after a stop. */
@@ -665,13 +678,13 @@ class ViewModelsTest {
         assertTrue(model.takePhoto())
         model.state.await { it.adding && !it.canAddPhotos }
         assertFalse("A second press finds the camera open", model.takePhoto())
-        repository.store.capture.writeBytes(jpeg(800, 600))
+        camera.capture.writeBytes(jpeg(800, 600))
         model.cameraReturned(tookPhoto = true)
 
-        val screen = model.state.await { !it.making && it.photos.singleOrNull()?.state == PhotoState.READY }
+        val screen = model.state.await { !it.making && it.photos.singleOrNull()?.state == FileState.READY }
         assertTrue(screen.photos.single().isNew)
         assertEquals(3, screen.freePlaces)
-        eventually { !repository.store.capture.exists() }
+        eventually { !camera.capture.exists() }
         model.save()
         model.state.await { it.form == null }
         val meal = shownMeals().single()
@@ -686,7 +699,7 @@ class ViewModelsTest {
         model.cameraReturned(tookPhoto = false)
 
         assertEquals(emptyList<FormPhoto>(), model.state.await { !it.adding }.photos)
-        eventually { !repository.store.capture.exists() }
+        eventually { !camera.capture.exists() }
         stays { !model.state.value.making && model.state.value.photos.isEmpty() }
         assertNull("The user went back: nothing is said", snackbars.current.value)
     }
@@ -696,14 +709,14 @@ class ViewModelsTest {
     fun aPhotoThatTheCameraWroteIsAddedAlsoWhenTheAnswerIsCancelled() {
         val model = openNew()
         assertTrue(model.takePhoto())
-        repository.store.capture.writeBytes(jpeg(800, 600))
+        camera.capture.writeBytes(jpeg(800, 600))
 
         model.cameraReturned(tookPhoto = false)
 
-        val photo = model.state.await { !it.making && it.photos.singleOrNull()?.state == PhotoState.READY }.photos.single()
+        val photo = model.state.await { !it.making && it.photos.singleOrNull()?.state == FileState.READY }.photos.single()
         assertTrue(photo.isNew)
         assertNull(snackbars.current.value)
-        eventually { !repository.store.capture.exists() }
+        eventually { !camera.capture.exists() }
         model.save()
         model.state.await { it.form == null }
         assertEquals(listOf(photo.id), runBlocking { repository.shownPhotosOf(shownMeals().single().id) }.map { it.id })
@@ -713,12 +726,12 @@ class ViewModelsTest {
     fun aPhotoThatACrashedCameraLeftUnfinishedIsNotAddedAndSaysSo() {
         val model = openNew()
         assertTrue(model.takePhoto())
-        repository.store.capture.writeBytes(jpeg(800, 600).let { it.copyOf(it.size / 2) })
+        camera.capture.writeBytes(jpeg(800, 600).let { it.copyOf(it.size / 2) })
 
         model.cameraReturned(tookPhoto = false)
 
         eventually { snackbars.current.value == MealsMessage.NotAdded(PhotoProblem.CannotDecode) }
-        eventually { !repository.store.capture.exists() }
+        eventually { !camera.capture.exists() }
         assertEquals(emptyList<FormPhoto>(), model.state.await { it.canAddPhotos }.photos)
     }
 
@@ -730,7 +743,7 @@ class ViewModelsTest {
         model.cameraReturned(tookPhoto = true)
 
         eventually { snackbars.current.value == MealsMessage.NotAdded(PhotoProblem.CameraGaveNoPhoto) }
-        eventually { !repository.store.capture.exists() }
+        eventually { !camera.capture.exists() }
         assertEquals(emptyList<FormPhoto>(), model.state.await { it.canAddPhotos }.photos)
         // It can be taken again at once.
         eventually { model.takePhoto() }
@@ -745,7 +758,7 @@ class ViewModelsTest {
             model.openNew(null)
             model.state.awaitOnMain { it.canAddPhotos }
             assertTrue(model.takePhoto())
-            repository.store.capture.writeBytes(jpeg())
+            camera.capture.writeBytes(jpeg())
             lasting.close()
             model.cancel()
             model.openNew(null)
@@ -755,7 +768,7 @@ class ViewModelsTest {
 
             lasting.open()
             model.state.awaitOnMain { it.canAddPhotos }
-            assertFalse(repository.store.capture.exists())
+            assertFalse(camera.capture.exists())
             staysOnMain { model.state.value.photos.isEmpty() }
             assertNull(snackbars.current.value)
         }
@@ -790,7 +803,7 @@ class ViewModelsTest {
         model.noCameraApp()
 
         assertEquals(MealsMessage.NotAdded(PhotoProblem.NoCameraApp), snackbars.current.value)
-        eventually { !repository.store.capture.exists() }
+        eventually { !camera.capture.exists() }
         model.state.await { it.canAddPhotos }
     }
 
@@ -809,13 +822,13 @@ class ViewModelsTest {
             end()
 
             assertFalse("The removal has not run yet", model.takePhoto())
-            assertTrue(repository.store.capture.exists())
+            assertTrue(camera.capture.exists())
             lasting.open()
             model.state.awaitOnMain { it.canAddPhotos }
-            assertFalse(repository.store.capture.exists())
+            assertFalse(camera.capture.exists())
         }
         assertTrue(model.takePhoto())
-        staysOnMain { repository.store.capture.exists() }
+        staysOnMain { camera.capture.exists() }
     }
 
     @Test
@@ -830,7 +843,7 @@ class ViewModelsTest {
         model.photosPicked(List(3) { TestSource() })
 
         val full = model.state.await { !it.making && it.photos.size == 4 }
-        assertEquals(MealsMessage.NotAdded(PhotoProblem.MealFull(2)), snackbars.current.value)
+        assertEquals(MealsMessage.NotAdded(PhotoProblem.NoPlaceLeft(2)), snackbars.current.value)
         assertFalse(full.canAddPhotos)
         assertNull(model.choosePhotos())
     }
@@ -934,7 +947,7 @@ class ViewModelsTest {
 
         model.cancel()
 
-        eventually { !repository.hasNewPhotos() }
+        eventually { !repository.hasNewFiles() }
         ids.forEach { assertFalse(repository.store.has(it)) }
         assertEquals(emptyList<Meal>(), shownMeals())
         eventually { closes.get() == 1 }
@@ -952,7 +965,7 @@ class ViewModelsTest {
         canStart.value = true
 
         eventually { closes.get() == 2 }
-        assertFalse(repository.hasNewPhotos())
+        assertFalse(repository.hasNewFiles())
         assertEquals(emptyList<File>(), repository.store.list())
     }
 
@@ -977,13 +990,13 @@ class ViewModelsTest {
         val model = openNew()
         canStart.value = false
         assertTrue(model.takePhoto())
-        repository.store.capture.writeBytes(jpeg())
+        camera.capture.writeBytes(jpeg())
         model.cameraReturned(tookPhoto = true)
         model.state.await { it.making }
 
         model.cancel()
 
-        eventually { !repository.store.capture.exists() }
+        eventually { !camera.capture.exists() }
         model.openNew(null)
         val next = model.state.await { it.form != null && it.opening == 2 }
         assertFalse("The camera's file is one", next.canAddPhotos)
@@ -991,7 +1004,7 @@ class ViewModelsTest {
         assertNull(model.choosePhotos())
         canStart.value = true
         assertEquals(emptyList<FormPhoto>(), model.state.await { it.canAddPhotos }.photos)
-        eventually { !repository.hasNewPhotos() }
+        eventually { !repository.hasNewFiles() }
         assertTrue(model.takePhoto())
     }
 
@@ -1005,16 +1018,16 @@ class ViewModelsTest {
         val new = model.state.value.photos.single().id
         canStart.value = false
         assertTrue(model.takePhoto())
-        repository.store.capture.writeBytes(jpeg())
+        camera.capture.writeBytes(jpeg())
         model.cameraReturned(tookPhoto = true)
         model.state.await { it.making }
 
         store.clear()
 
         eventually { !repository.store.has(new) }
-        eventually { !repository.store.capture.exists() }
+        eventually { !camera.capture.exists() }
         canStart.value = true
-        eventually { !repository.hasNewPhotos() }
+        eventually { !repository.hasNewFiles() }
         eventually { repository.store.list().orEmpty().isEmpty() }
     }
 
@@ -1074,7 +1087,7 @@ class ViewModelsTest {
         val back = model.state.await { it.form?.saveFailed == true && it.photos.size == 1 }
         assertEquals("Soup", back.form!!.name)
         assertTrue(back.photos.single().isNew)
-        assertTrue(repository.hasNewPhotos())
+        assertTrue(repository.hasNewFiles())
     }
 
     @Test
@@ -1094,7 +1107,7 @@ class ViewModelsTest {
         pick(model, TestSource())
 
         assertTrue(model.state.value.photos.single().isNew)
-        assertTrue(repository.hasNewPhotos())
+        assertTrue(repository.hasNewFiles())
     }
 
     /** The swipe began while Save wrote, and the sheet is gone just after the database refused it: what was typed is not dropped in silence. */
@@ -1149,7 +1162,7 @@ class ViewModelsTest {
         gate.open()
 
         eventually { !repository.store.has(new) }
-        eventually { !repository.hasNewPhotos() }
+        eventually { !repository.hasNewFiles() }
         eventually { closes.get() == 1 }
     }
 
@@ -1177,7 +1190,7 @@ class ViewModelsTest {
             }
             ZoneOffset.UTC
         }) { waitEnds.receive() }
-        val model = MealFormViewModel(repository, adds, reader, snackbars, clock, SavedStateHandle(), lasting, EmptyCoroutineContext, canStart, camera)
+        val model = MealFormViewModel(repository, adds, camera, reader, snackbars, clock, SavedStateHandle(), lasting, EmptyCoroutineContext, canStart)
         model.openNew(null)
         model.state.awaitOnMain { it.form != null && it.opening == 1 }
         model.onNameChange("Soup")
@@ -1205,7 +1218,7 @@ class ViewModelsTest {
         // The photo is still the form's: it goes when the form closes, so a move of the file keys can end.
         model.cancel()
         model.state.awaitOnMain { it.form == null }
-        eventually { !repository.hasNewPhotos() }
+        eventually { !repository.hasNewFiles() }
     }
 
     /** Two new meals of one minute with nothing typed hold the same values: the refused Save of the first is not that of the second. */
@@ -1383,7 +1396,7 @@ class ViewModelsTest {
         val reads = CountedReads("FROM photo WHERE deletedAt IS NULL AND mealId = ")
         Phone(temporary.newFolder(), memoryDatabase(reads)).use { counted ->
             val id = counted.meal("Soup", photos = listOf(counted.newPhoto()))
-            val model = MealFormViewModel(counted.repository, adds, reader, snackbars, today, SavedStateHandle(), scope, work, canStart, camera) {}
+            val model = MealFormViewModel(counted.repository, adds, camera, reader, snackbars, today, SavedStateHandle(), scope, work, canStart) {}
             model.openEdit(checkNotNull(runBlocking { counted.repository.findMeal(id) }))
             model.state.await { it.photos.size == 1 }
             // One read before Room starts to watch the photos, and one after.
@@ -1412,11 +1425,11 @@ class ViewModelsTest {
         assertNull(model.state.await { it.failed }.photos.single().state)
         phone.database.acceptReadsOf("photo")
         val read = model.state.await { !it.failed && it.photos.single().state != null }.photos.single().state
-        assertTrue("A stand-in key opens nothing", read != PhotoState.READY)
+        assertTrue("A stand-in key opens nothing", read != FileState.READY)
 
         assertTrue(repository.store.stream(photo.id).delete())
         model.checkPhotosAgain()
-        model.state.await { it.photos.single().state == PhotoState.NOT_ON_PHONE }
+        model.state.await { it.photos.single().state == FileState.NOT_ON_PHONE }
     }
 
     @Test
@@ -1427,14 +1440,14 @@ class ViewModelsTest {
         val bytes = stream.readBytes()
         assertTrue(stream.delete())
         val model = openEdit(id)
-        assertEquals(PhotoState.NOT_ON_PHONE, model.state.await { it.photos.singleOrNull()?.state != null }.photos.single().state)
+        assertEquals(FileState.NOT_ON_PHONE, model.state.await { it.photos.singleOrNull()?.state != null }.photos.single().state)
 
         // Sync, or a restore, moves the photo's stream in while the form is open.
         stream.writeBytes(bytes)
         reader.streamMovedIn(photo.id)
 
-        val read = model.state.await { it.photos.single().state != PhotoState.NOT_ON_PHONE }.photos.single().state
-        assertTrue("A stand-in key opens nothing", read != PhotoState.READY)
+        val read = model.state.await { it.photos.single().state != FileState.NOT_ON_PHONE }.photos.single().state
+        assertTrue("A stand-in key opens nothing", read != FileState.READY)
     }
 
     @Test
@@ -1448,7 +1461,7 @@ class ViewModelsTest {
 
         canStart.value = true
         val read = model.state.await { it.photos.single().state != null }.photos.single().state
-        assertTrue("A stand-in key opens nothing", read != PhotoState.READY)
+        assertTrue("A stand-in key opens nothing", read != FileState.READY)
     }
 
     @Test
@@ -1468,7 +1481,7 @@ class ViewModelsTest {
         assertEquals("Khachapuri", back.name)
         assertEquals(12 * 60, back.minuteOfDay)
         assertEquals(DayTime(DEC_16, FIVE_PAST_ONE), back.start.dayTime)
-        assertEquals(emptyList<NewPhoto>(), back.newPhotos)
+        assertEquals(emptyList<NewFile>(), back.newPhotos)
         assertTrue(back.photosLost)
         assertNull(form(SavedStateHandle()).state.value.form)
     }
@@ -1531,7 +1544,7 @@ class ViewModelsTest {
         // The next run of Meals: it knows nothing of the Save that never ran. Its first read of the database fails.
         val later = MealsRepository(phone.database, phone.clock, phone.ids, phone.store, checkpoint = { true })
         phone.database.refuseReadsOf("meal")
-        val back = MealFormViewModel(later, adds, reader, snackbars, today, kept, scope, work, canStart, camera)
+        val back = MealFormViewModel(later, adds, camera, reader, snackbars, today, kept, scope, work, canStart)
         stays(millis = 200) { back.state.value.form == null }
         assertEquals("Another stop now would lose nothing", "Soup", kept.get<String>("meal_form_name"))
         phone.database.acceptReadsOf("meal")
@@ -1838,14 +1851,14 @@ class ViewModelsTest {
     fun aCopyThatMeetsDamageMarksThePhotoInItsForm() {
         val (meal, photo) = savedWithAPhoto()
         val model = openEdit(meal.id)
-        model.state.await { it.photos.singleOrNull()?.state == PhotoState.READY }
+        model.state.await { it.photos.singleOrNull()?.state == FileState.READY }
         val stream = repository.store.stream(photo)
         stream.writeBytes(stream.readBytes().also { it[it.size - 20] = (it[it.size - 20] + 1).toByte() })
 
         model.saveCopyOf(photo, TestTarget())
 
         snackbars.current.await { it == MealsMessage.Copy(CopyResult.DAMAGED_PART_LEFT) }
-        model.state.await { it.photos.single().state == PhotoState.DAMAGED }
+        model.state.await { it.photos.single().state == FileState.DAMAGED }
     }
 
     @Test

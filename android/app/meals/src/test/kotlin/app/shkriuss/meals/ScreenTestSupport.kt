@@ -24,6 +24,9 @@ import app.shkriuss.core.backup.BackupContent
 import app.shkriuss.core.crypto.AppName
 import app.shkriuss.core.crypto.ShkCrypto
 import app.shkriuss.core.design.R as DesignR
+import app.shkriuss.core.photos.PhotoAdded
+import app.shkriuss.core.photos.PhotoSource
+import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.security.SecurityHost
 import app.shkriuss.core.testing.IS_EDITABLE
 import app.shkriuss.core.testing.TestDocuments
@@ -42,9 +45,6 @@ import app.shkriuss.feature.meals.MealKind
 import app.shkriuss.feature.meals.MealsRepository
 import app.shkriuss.feature.meals.MealsServices
 import app.shkriuss.feature.meals.NewMeal
-import app.shkriuss.feature.meals.NewPhoto
-import app.shkriuss.feature.meals.PhotoAdded
-import app.shkriuss.feature.meals.PhotoSource
 import app.shkriuss.feature.meals.R
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -74,7 +74,7 @@ suspend fun MealsRepository.newMeal(
     day: LocalDate = TODAY,
     minute: Int = FIVE_PAST_ONE,
     note: String = "",
-    photos: List<NewPhoto> = emptyList(),
+    photos: List<NewFile> = emptyList(),
 ): String = addMeal(NewMeal(kind, name, DayTime(day, minute), note, photos))
 
 /**
@@ -83,7 +83,7 @@ suspend fun MealsRepository.newMeal(
  * while Meals is on the screen, so the test says it is, for the moment of
  * the make.
  */
-fun newPhoto(colour: Int = Color.rgb(200, 120, 40)): NewPhoto = runBlocking {
+fun newPhoto(colour: Int = Color.rgb(200, 120, 40)): NewFile = runBlocking {
     val services = testApp.test.services
     services.onScreen(true)
     try {
@@ -199,7 +199,7 @@ fun ComposeTestRule.waitForTheWork() {
  * time picker itself refuses such a time. [start] starts Meals, and waits
  * for the text it is given.
  */
-fun ComposeTestRule.openAMealWithATimeThatHasNotComeYet(photos: List<NewPhoto> = emptyList(), start: (String) -> Unit) {
+fun ComposeTestRule.openAMealWithATimeThatHasNotComeYet(photos: List<NewFile> = emptyList(), start: (String) -> Unit) {
     seed { newMeal("Soup", day = TODAY.minusDays(1), minute = 20 * 60, photos = photos) }
     start(words(R.string.meals_no_meals_today))
     tap(destination(words(R.string.meals_history)))

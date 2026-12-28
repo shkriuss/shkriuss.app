@@ -5,7 +5,6 @@ import android.content.ContentValues
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import app.shkriuss.feature.meals.MealsServices
-import app.shkriuss.feature.meals.PhotoIntents
 import java.io.FileNotFoundException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -35,12 +34,12 @@ class CameraProviderTest {
     @Before
     fun theApp() {
         services = (app as MealsTestApp).test.services
-        capture = PhotoIntents.captureUri(app)
+        capture = services.camera.captureUri
     }
 
     /** The form made the empty capture file and starts the camera, as Take a photo does. */
     private fun theCameraStarts() {
-        services.repository.store.newCapture()
+        services.camera.newCapture()
         services.camera.start()
     }
 
@@ -50,7 +49,7 @@ class CameraProviderTest {
 
         resolver.openOutputStream(capture, "w")!!.use { it.write(byteArrayOf(1, 2, 3)) }
 
-        assertArrayEquals(byteArrayOf(1, 2, 3), services.repository.store.capture.readBytes())
+        assertArrayEquals(byteArrayOf(1, 2, 3), services.camera.capture.readBytes())
     }
 
     @Test
@@ -60,7 +59,7 @@ class CameraProviderTest {
         resolver.openFileDescriptor(capture, "rw")!!.use { }
         resolver.openOutputStream(capture, "wt")!!.use { it.write(byteArrayOf(4)) }
 
-        assertArrayEquals(byteArrayOf(4), services.repository.store.capture.readBytes())
+        assertArrayEquals(byteArrayOf(4), services.camera.capture.readBytes())
     }
 
     @Test
@@ -73,7 +72,7 @@ class CameraProviderTest {
 
     @Test
     fun nothingIsOpenedWhileMealsDoesNotWaitForTheCamera() {
-        services.repository.store.newCapture()
+        services.camera.newCapture()
 
         refused { resolver.openOutputStream(capture, "w") }
         services.camera.start()
@@ -84,7 +83,7 @@ class CameraProviderTest {
     @Test
     fun noOtherAddressOfTheProviderOpensAFile() {
         theCameraStarts()
-        val authority = PhotoIntents.cameraAuthority(app)
+        val authority = services.camera.captureUri.authority
 
         refused { resolver.openOutputStream(Uri.parse("content://$authority/other.jpg"), "w") }
         refused { resolver.openOutputStream(Uri.parse("content://$authority/camera/capture.jpg"), "w") }
@@ -94,10 +93,10 @@ class CameraProviderTest {
     @Test
     fun aCaptureFileThatIsGoneIsNotMadeAgain() {
         theCameraStarts()
-        services.repository.store.removeCapture()
+        services.camera.removeCapture()
 
         refused { resolver.openOutputStream(capture, "w") }
-        assertFalse(services.repository.store.capture.exists())
+        assertFalse(services.camera.capture.exists())
     }
 
     @Test
@@ -109,7 +108,7 @@ class CameraProviderTest {
         assertNull(resolver.insert(capture, ContentValues()))
         assertEquals(0, resolver.update(capture, ContentValues(), null, null))
         assertEquals(0, resolver.delete(capture, null, null))
-        assertEquals(true, services.repository.store.capture.isFile)
+        assertEquals(true, services.camera.capture.isFile)
     }
 
     private fun refused(open: () -> Any?) {

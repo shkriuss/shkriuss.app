@@ -34,6 +34,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import app.shkriuss.core.design.R as DesignR
 import app.shkriuss.core.security.SecurityActivity
 import app.shkriuss.core.sync.R as SyncR
 import app.shkriuss.core.sync.SyncAppAnswer
@@ -54,7 +55,6 @@ import app.shkriuss.core.testing.waitForText
 import app.shkriuss.core.testing.words
 import app.shkriuss.feature.meals.MealChanges
 import app.shkriuss.feature.meals.MealKind
-import app.shkriuss.feature.meals.PhotoIntents
 import app.shkriuss.feature.meals.R
 import app.shkriuss.feature.meals.ui.MealsFormat
 import java.io.FileNotFoundException
@@ -78,7 +78,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import app.shkriuss.core.design.R as DesignR
 
 /**
  * What Meals' screens do and what TalkBack hears
@@ -377,7 +376,7 @@ class MealsScreensTest {
         compose.tap(R.string.meals_take_photo)
 
         val camera = compose.waitForOpened(scenario) { it.action == MediaStore.ACTION_IMAGE_CAPTURE }
-        val capture = PhotoIntents.captureUri(ApplicationProvider.getApplicationContext())
+        val capture = testApp.test.services.camera.captureUri
         @Suppress("DEPRECATION")
         assertEquals(capture, camera.getParcelableExtra<Uri>(MediaStore.EXTRA_OUTPUT))
         assertTrue(camera.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION != 0)
@@ -398,7 +397,7 @@ class MealsScreensTest {
         compose.tap(R.string.meals_add_meal)
         compose.tap(R.string.meals_take_photo)
         compose.waitForOpened(scenario) { it.action == MediaStore.ACTION_IMAGE_CAPTURE }
-        val capture = PhotoIntents.captureUri(ApplicationProvider.getApplicationContext())
+        val capture = testApp.test.services.camera.captureUri
         resolver().openOutputStream(capture, "w")!!.use { it.write(plate(Color.RED)) }
         compose.theOpenedScreenCloses(scenario, answer = null, ok = false)
 

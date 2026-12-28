@@ -53,6 +53,11 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
 - `android/core/money/`: money in every app that has it: the table of
   currencies, the typing and showing of amounts, and the currency
   dialog. See [ADR 0048](../adr/0048-money-as-whole-minor-units.md).
+- `android/core/photos/`: encrypted files and photos in every app that
+  has them. The package `files` holds the encrypted streams and their
+  keys, and knows no photo. The rest is the stored photo, the camera with
+  its provider, the photo picker and the photo view. See
+  [architecture/modules.md](../architecture/modules.md#modules-today).
 - `android/core/testing/`: test helpers that other modules use in their
   tests only ([Shared test helpers](#shared-test-helpers)).
 - `android/feature/water/`: the data and logic of Water: its database,
@@ -78,11 +83,10 @@ Nothing outside section 3 of the [plan](../plan/PLAN.md) is used.
   `ui`. See
   [apps/budget/spec.md](../apps/budget/spec.md).
 - `android/feature/meals/`: the data and logic of Meals: its database,
-  with the committed schemas in `schemas/`, the folder of the encrypted
-  streams of its photos, the making and the reading of photos, the
-  camera provider, its rules, its ViewModels, its backup content and
-  its records and streams for sync, and its screens, in the package
-  `ui`. See [apps/meals/spec.md](../apps/meals/spec.md).
+  with the committed schemas in `schemas/`, the records of its photos,
+  its rules, its ViewModels, its backup content and its records and
+  streams for sync, and its screens, in the package `ui`. Its photos are
+  on `core/photos`. See [apps/meals/spec.md](../apps/meals/spec.md).
 - `android/feature/calendar/`: the data and logic of Calendar: its
   database, with the committed schemas in `schemas/`, its rules, with
   the repeats, the time zones and the Georgian holidays, its reminders,
@@ -721,6 +725,41 @@ second build must write the same mapping file, or the release stops. See
   phone's language changed (`CurrencyDialogViewModelTest`). Each app
   that backs up money checks the table against the one of its own data
   version.
+- `core/photos` has 15 test classes with 100 tests. The file part: the
+  folder of streams, its parts, what a sweep takes and what it could not
+  remove, a stream that moves in, and a folder that cannot be read
+  (`StreamStoreTest`); a new file whose key cannot be made, whose stream
+  cannot be stored, whose content fails, or whose app locks, of which
+  nothing stays, and one whose caller goes, which is finished
+  (`NewFileWriterTest`); the states of a file, also while a keyset file
+  is damaged, and a copy that is saved, that damage stops, or that fails
+  (`StreamReaderTest`); the document of a copy, with a storage app that
+  answers in its own way (`ChosenDocumentTest`); the move of the file
+  keys, with an app that locks at each step, a locked phone, an open
+  Undo, a file being made, a new file with no record, a damaged key, a
+  read or a flush that fails and a database put aside
+  (`FileKeyMoveTest`); and that the file part names no photo
+  (`FilesBoundaryTest`). They keep the records of an app in memory
+  (`TestRecords`), with real keys from `SoftwareKeysApp`. The photo part:
+  the making of the stored photo: a JPEG in sRGB of at most 2048 pixels
+  on its longer side, white for what is transparent, a photo stored
+  sideways turned upright by its EXIF data, nothing of the original but
+  its pixels, an image of more than 200 million pixels refused from its
+  header alone, and a picked photo whose grant has ended
+  (`PhotoMakerTest`); the most bytes of an app (`PhotoAddsTest`); the
+  image of a photo, and none of one that is no image or of another length
+  than its record says (`PhotoImagesTest`); the capture file
+  (`PhotoCameraTest`); the camera provider in an app that has no camera,
+  and with another authority (`CameraProviderTest`); what an app starts
+  of Android's camera, photo picker and "create document" screen, and
+  which answers it takes (`PhotoIntentsTest`); how a form starts them,
+  one at a time, also with no app for them, and the end of the camera's
+  grant (`PhotoActionsTest`); what TalkBack reads of the photo view, that
+  it reads no photo while the app may not use its keys, **Try again**,
+  damage that only the read finds, and one copy at a time
+  (`PhotoViewTest`); and how far a zoomed photo can be dragged
+  (`PanLimitsTest`). The tests of Meals run the same code with Meals'
+  database, form and screens.
 - `feature/water` has 16 test classes with 306 tests: the units, the
   goal of a day, the settings in use and the next reminder as plain code
   (`UnitsTest`, `RulesTest`, `NextReminderTest`), the schema
@@ -1642,24 +1681,19 @@ second build must write the same mapping file, or the release stops. See
     month ended and of a refused currency. Settings is captured to its
     end. The date picker shows June 2100, because Material's picker
     marks the real today in the month it shows.
-- `feature/meals` has 17 test classes with 341 tests: the schema,
+- `feature/meals` has 14 test classes with 310 tests: the schema,
   `secure_delete` on the connection that writes and the checkpoint that
   cuts the write-ahead file to zero, on a database in a file
   (`MealsDatabaseTest`); the kinds, the days Meals keeps, the limits of
   every column, what a name and a note keep, the wiped form and the
   length of a stream (`MealLimitsTest`); the clock of the screens, which
   moves at midnight and at a change of the time zone (`MealsTodayTest`);
-  the folder of streams, its parts and the capture file, and the making
-  of the stored photo: a JPEG of at most 2048 pixels on its longer side,
-  white for what is transparent, a photo stored sideways turned upright
-  by its EXIF data, nothing of the original but its pixels, and an image
-  of more than 200 million pixels refused from its header alone
-  (`PhotosTest`); the photos with real keys: a photo made, read,
-  refused, at 2 GB, waiting for the gate of the app lock, damaged, also
-  in its first bytes, and saved as a copy, a read or a look that failed
-  for a moment, which is not taken for damage or for a photo that is not
-  on the phone, a read that opens no key while Meals is away, and the
-  move of the file keys to the recovery key
+  the photos with real keys: a photo made, read, refused, at 2 GB,
+  waiting for the gate of the app lock, damaged, also in its first
+  bytes, and saved as a copy, a read or a look that failed for a moment,
+  which is not taken for damage or for a photo that is not on the phone,
+  a read that opens no key while Meals is away, and the move of the file
+  keys to the recovery key
   (`PhotoFilesTest`); the repository, with Undo, the wipe, the sweep,
   the checkpoint after a wipe also when the read before it fails, the
   photos of a deleted meal with its time, the pokes and the keys to
@@ -1683,11 +1717,8 @@ second build must write the same mapping file, or the release stops. See
   the screen to show it, a refused Save that asks before its new meal goes and
   leaves the next form alone, a photo for a form that came back, and a
   refused Save whose form comes back while **Add a meal** opens one,
-  with the form's work on the main thread and the save
-  on another (`ViewModelsTest`); how far a zoomed photo can be dragged
-  (`PanLimitsTest`); what Meals starts of Android's camera, photo picker
-  and "create document" screen, and which answers it takes
-  (`PhotoIntentsTest`); the words of sizes, counts, dates and times, and
+  with the form's work on the main thread and the save on another
+  (`ViewModelsTest`); the words of sizes, counts, dates and times, and
   what TalkBack reads of a row (`MealsFormatTest`); the words of each
   snackbar and of a photo that cannot be opened (`MealsMessagesTest`);
   backup and restore and the licences (`MealsBackupContentTest`,
@@ -1773,10 +1804,10 @@ second build must write the same mapping file, or the release stops. See
     provider, with the queries for the Sync app's courier. The camera
     provider is not exported, grants addresses, and has no intent filter
     and no permission.
-  - `CameraProviderTest`: the camera provider opens the capture file
-    only while Meals waits for the camera, only to write or to read and
-    write, never another address and never a file that is gone, and
-    answers no query.
+  - `CameraProviderTest`: the camera provider of `core/photos`, as Meals'
+    manifest declares it, opens the capture file only while Meals waits
+    for the camera, only to write or to read and write, never another
+    address and never a file that is gone, and answers no query.
   - `MealsScreensTest`: what the screens do and what TalkBack hears: a
     new meal at the current minute with the kind of that time, a row
     read as one item with the action "Edit", Delete with **Undo**, an
@@ -1913,7 +1944,7 @@ Tests that need a real Android run on an emulator, in the job "Emulator"
 of CI. Today those are the tests of the hardware keys in `core/crypto`,
 the tests of the alarms in `core/notify`, the tests of the courier
 interface in `core/sync-client`, the test of Notes at its limits in
-`feature/notes`, the tests of the stored photo in `feature/meals`, and
+`feature/notes`, the tests of the stored photo in `core/photos`, and
 the tests of the courier interface between two apps in `app/sync` and
 `app/water`. They cannot run in a cloud session, which has no emulator.
 What they are, how they run and what they found is in
@@ -1926,12 +1957,13 @@ Test helpers that the tests of other modules may use
 
 1. A module that applies `shkriuss.android.test-fixtures` has a folder
    `src/testFixtures/`. Today `core/crypto` and `core/notify` do.
-   `core/backup`, `core/security`, `feature/water`, `app/water`,
-   `feature/reminders`, `app/reminders`, `feature/tasks`, `app/tasks`,
-   `feature/notes`, `app/notes`, `feature/budget`, `app/budget`,
-   `feature/meals`, `app/meals`, `app/calendar` and `app/trades` use
-   those of `core/crypto` in their tests, and `core/testing` compiles
-   against them ([Shared test helpers](#shared-test-helpers)).
+   `core/backup`, `core/security`, `core/photos`, `feature/water`,
+   `app/water`, `feature/reminders`, `app/reminders`, `feature/tasks`,
+   `app/tasks`, `feature/notes`, `app/notes`, `feature/budget`,
+   `app/budget`, `feature/meals`, `app/meals`, `app/calendar` and
+   `app/trades` use those of `core/crypto` in their tests, and
+   `core/testing` compiles against them
+   ([Shared test helpers](#shared-test-helpers)).
    `feature/water`, `app/water`, `feature/reminders`, `app/reminders`,
    `feature/tasks`, `app/tasks`, `feature/calendar` and `app/calendar`
    use those of `core/notify` in their tests.
@@ -2006,7 +2038,10 @@ documents of the system file picker, reads which screen an app opened
 for a result, and gives the answer. `FakeSyncApp` is a Sync app that a
 test controls. It counts its pokes. `OtherBackups.kt` writes a backup as
 another phone, another app, other recovery words or a newer version
-would.
+would. `TestPhotos.kt` makes images, and a photo as the camera or the
+picker gives it, also one that cannot be read. `TestTarget` is a place
+for a copy, also one that is full. Both are for `core/photos` and the
+apps with photos.
 
 `FailedReads.kt` makes a database that cannot be read for a moment, for
 the `FailedReadsTest` of an app. `rename` gives a table or a column

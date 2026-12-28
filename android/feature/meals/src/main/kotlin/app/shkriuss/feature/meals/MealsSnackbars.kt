@@ -2,6 +2,8 @@ package app.shkriuss.feature.meals
 
 import android.database.SQLException
 import app.shkriuss.core.data.UndoTurns
+import app.shkriuss.core.photos.PhotoProblem
+import app.shkriuss.core.photos.files.CopyResult
 import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow

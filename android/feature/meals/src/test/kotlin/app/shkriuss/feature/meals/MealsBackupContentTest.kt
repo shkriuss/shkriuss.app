@@ -12,7 +12,10 @@ import app.shkriuss.core.data.IdSource
 import app.shkriuss.core.data.RecordFields
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.isDeleted
+import app.shkriuss.core.photos.files.FileState
+import app.shkriuss.core.photos.files.NewFile
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.jpeg
 import app.shkriuss.core.testing.pickerDocumentsIn
 import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.meals.data.MealEntity
@@ -240,7 +243,7 @@ class MealsBackupContentTest {
         assertEquals(mealsOf(first), mealsOf(second))
         assertEquals(photosOf(first), photosOf(second))
         first.photosOf(lunch).zip(second.photosOf(lunch)).forEach { (here, there) ->
-            assertEquals(PhotoState.READY, second.stateOf(there))
+            assertEquals(FileState.READY, second.stateOf(there))
             assertArrayEquals(first.read(here), second.read(there))
         }
         val feast = second.photosOf(large).single()
@@ -265,8 +268,8 @@ class MealsBackupContentTest {
         runBlocking {
             repeat(MealLimits.PHOTOS_AT_A_TIME / MealLimits.MOST_PHOTOS_PER_MEAL + 5) {
                 val blank = List(MealLimits.MOST_PHOTOS_PER_MEAL) {
-                    val id = first.repository.reservePhotoId()
-                    first.repository.keepNewPhoto(id, 1_000, Phone.WRAPPED_KEY)
+                    val id = first.repository.reserveFileId()
+                    NewFile(id, 1_000, Phone.WRAPPED_KEY).also(first.repository::keepNewFile)
                 }
                 first.repository.addMeal(NewMeal(MealKind.LUNCH, "With photos", DayTime(DEC_16, FIVE_PAST_ONE), "", blank))
             }
@@ -295,8 +298,8 @@ class MealsBackupContentTest {
 
         val restored = second.photosOf(lunch).associateBy { it.record.id }
         assertEquals(setOf(gone.record.id, cut.record.id, whole.record.id), restored.keys)
-        assertEquals(PhotoState.NOT_ON_PHONE, second.stateOf(restored.getValue(gone.record.id)))
-        assertEquals(PhotoState.NOT_ON_PHONE, second.stateOf(restored.getValue(cut.record.id)))
+        assertEquals(FileState.NOT_ON_PHONE, second.stateOf(restored.getValue(gone.record.id)))
+        assertEquals(FileState.NOT_ON_PHONE, second.stateOf(restored.getValue(cut.record.id)))
         assertArrayEquals(first.read(whole), second.read(restored.getValue(whole.record.id)))
     }
 
@@ -563,7 +566,7 @@ class MealsBackupContentTest {
         runBlocking { assertTrue(phone.repository.undo(checkNotNull(phone.repository.deleteMeal(lunch)))) }
         val before = phone.meals() to phone.photos()
         assertTrue("Undo made every record newer", phone.photos().all { it.record.updatedAt > kept.record.updatedAt })
-        assertEquals(PhotoState.NOT_ON_PHONE, phone.stateOf(gone))
+        assertEquals(FileState.NOT_ON_PHONE, phone.stateOf(gone))
 
         assertEquals(BackupStep.Restored, restore(phone))
 
@@ -626,12 +629,12 @@ class MealsBackupContentTest {
         backUp(phone)
         RandomAccessFile(phone.store.stream(photo.record.id), "rw").use { it.setLength(it.length() - 1) }
         // A row's image meets the damage, and the reader remembers it while Meals runs.
-        assertNull(runBlocking { phone.services.reader.decode(photo.record.id, photo.size, 100) })
-        assertEquals(PhotoState.DAMAGED, phone.stateOf(photo))
+        assertNull(runBlocking { phone.services.images.decode(photo.record.id, photo.size, 100) })
+        assertEquals(FileState.DAMAGED, phone.stateOf(photo))
 
         assertEquals(BackupStep.Restored, restore(phone))
 
-        assertEquals("the stream that moved in is whole", PhotoState.READY, phone.stateOf(photo))
+        assertEquals("the stream that moved in is whole", FileState.READY, phone.stateOf(photo))
         assertArrayEquals(bytes, phone.read(photo))
     }
 
@@ -644,7 +647,7 @@ class MealsBackupContentTest {
         val bytes = phone.read(photo)
         val whole = temporary.newFile().also { phone.store.stream(photo.record.id).copyTo(it, overwrite = true) }
         RandomAccessFile(phone.store.stream(photo.record.id), "rw").use { it.setLength(it.length() - 1) }
-        assertNull(runBlocking { phone.services.reader.decode(photo.record.id, photo.size, 100) })
+        assertNull(runBlocking { phone.services.images.decode(photo.record.id, photo.size, 100) })
         val records = listOf(MealsBackupCodec.encode(phone.meals().single()), MealsBackupCodec.encode(phone.photos().single()))
         // The rename lands, and then what follows it throws, as a flush of the folder that fails.
         val file = object : CheckedFile {
@@ -678,7 +681,7 @@ class MealsBackupContentTest {
 
         runBlocking { content.restore(backup) }
 
-        assertEquals("the stream is whole, so it moved in", PhotoState.READY, phone.stateOf(photo))
+        assertEquals("the stream is whole, so it moved in", FileState.READY, phone.stateOf(photo))
         assertArrayEquals(bytes, phone.read(photo))
     }
 
@@ -696,7 +699,7 @@ class MealsBackupContentTest {
 
         assertEquals(listOf("Lunch"), second.meals().map { it.name })
         val photos = second.photos().associateBy { it.record.id }
-        assertEquals(PhotoState.NOT_ON_PHONE, second.stateOf(photos.getValue(blocked.record.id)))
+        assertEquals(FileState.NOT_ON_PHONE, second.stateOf(photos.getValue(blocked.record.id)))
         assertArrayEquals("the other photo moved in", first.read(other), second.read(photos.getValue(other.record.id)))
 
         inTheWay.deleteRecursively()
@@ -724,7 +727,7 @@ class MealsBackupContentTest {
 
         assertEquals(BackupStep.RestoredPhotosLeft, ending.get(10, TimeUnit.SECONDS))
         assertEquals(listOf("Lunch"), second.meals().map { it.name })
-        assertEquals(PhotoState.NOT_ON_PHONE, second.stateOf(second.photos().single()))
+        assertEquals(FileState.NOT_ON_PHONE, second.stateOf(second.photos().single()))
         assertFalse("the sweep ran", stray.exists())
     }
 
@@ -815,7 +818,7 @@ class MealsBackupContentTest {
         assertFalse("the move ended before the backup", first.keys.crypto.setup.fileKeyMoveIsPending())
         assertEquals(BackupStep.Restored, restore(second))
         val restored = second.photosOf(lunch).single()
-        assertEquals("the other phone opens it with the same recovery key", PhotoState.READY, second.stateOf(restored))
+        assertEquals("the other phone opens it with the same recovery key", FileState.READY, second.stateOf(restored))
         assertArrayEquals(first.read(first.photosOf(lunch).single()), second.read(restored))
     }
 

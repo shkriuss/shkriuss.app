@@ -3,11 +3,12 @@ package app.shkriuss.feature.meals.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import app.shkriuss.feature.meals.CopyResult
+import app.shkriuss.core.photos.PhotoProblem
+import app.shkriuss.core.photos.PhotoViewWords
+import app.shkriuss.core.photos.files.CopyResult
+import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.feature.meals.MealLimits
 import app.shkriuss.feature.meals.MealsMessage
-import app.shkriuss.feature.meals.PhotoProblem
-import app.shkriuss.feature.meals.PhotoState
 import app.shkriuss.feature.meals.R
 
 /** The words of the snackbar [message] (docs/apps/meals/spec.md, "Screens", "Photos" and "A write fails"). */
@@ -26,7 +27,7 @@ internal fun mealsMessageText(message: MealsMessage, format: MealsFormat): Strin
 /** Why a photo was not added, or the camera did not start. */
 @Composable
 private fun photoProblemText(problem: PhotoProblem, format: MealsFormat): String = when (problem) {
-    is PhotoProblem.MealFull -> {
+    is PhotoProblem.NoPlaceLeft -> {
         val most = MealLimits.MOST_PHOTOS_PER_MEAL
         stringResource(
             R.string.meals_two_sentences,
@@ -55,16 +56,30 @@ private fun copyText(result: CopyResult): String = when (result) {
     CopyResult.FAILED_PART_LEFT -> stringResource(R.string.meals_copy_failed_part)
 }
 
+/** The words of the photo view for the photo called [name], "Photo 2 of 3" (docs/apps/meals/spec.md, "The photo view"). */
+@Composable
+internal fun photoViewWords(name: String): PhotoViewWords = PhotoViewWords(
+    name = name,
+    saveCopy = stringResource(R.string.meals_save_copy),
+    opening = stringResource(R.string.meals_opening_photo),
+    notOpened = stringResource(R.string.meals_photo_not_opened),
+    tryAgain = stringResource(R.string.meals_try_again),
+    databaseFailed = stringResource(R.string.meals_could_not_open),
+    zoomIn = stringResource(R.string.meals_zoom_in),
+    zoomOut = stringResource(R.string.meals_zoom_out),
+    cannotOpen = buildMap { FileState.entries.forEach { state -> photoStateText(state)?.let { put(state, it) } } },
+)
+
 /**
  * The words of a photo that cannot be opened (docs/apps/meals/spec.md,
  * "Photos that cannot be opened"), or null for one that can, or whose
  * state is not read yet.
  */
 @Composable
-internal fun photoStateText(state: PhotoState?): String? = when (state) {
-    null, PhotoState.READY -> null
-    PhotoState.NOT_ON_PHONE -> stringResource(R.string.meals_not_on_phone)
-    PhotoState.KEYS_NOT_USABLE -> stringResource(R.string.meals_keys_not_usable)
-    PhotoState.NO_LONGER_OPENS -> stringResource(R.string.meals_no_longer_opens)
-    PhotoState.DAMAGED -> stringResource(R.string.meals_damaged)
+internal fun photoStateText(state: FileState?): String? = when (state) {
+    null, FileState.READY -> null
+    FileState.NOT_ON_PHONE -> stringResource(R.string.meals_not_on_phone)
+    FileState.KEYS_NOT_USABLE -> stringResource(R.string.meals_keys_not_usable)
+    FileState.NO_LONGER_OPENS -> stringResource(R.string.meals_no_longer_opens)
+    FileState.DAMAGED -> stringResource(R.string.meals_damaged)
 }

@@ -2,6 +2,7 @@ package app.shkriuss.feature.meals
 
 import app.shkriuss.core.crypto.StreamLength
 import app.shkriuss.core.data.RecordFields
+import app.shkriuss.core.photos.StoredPhoto
 import app.shkriuss.feature.meals.data.MealEntity
 import app.shkriuss.feature.meals.data.PhotoEntity
 import java.time.LocalDate
@@ -48,6 +49,12 @@ class MealLimitsTest {
         assertEquals(MealKind.DINNER, MealKind.at(22 * 60 + 59))
         assertEquals(MealKind.SNACK, MealKind.at(23 * 60))
         assertEquals(MealKind.SNACK, MealKind.at(0))
+    }
+
+    /** `core/photos` makes the photo. One larger than a record holds could not be saved, and the meal with it. */
+    @Test
+    fun aRecordHoldsTheLargestPhotoThatIsMade() {
+        assertTrue(StoredPhoto.MOST_BYTES <= MealLimits.MOST_PHOTO_BYTES)
     }
 
     @Test

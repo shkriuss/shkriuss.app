@@ -69,7 +69,8 @@
 
         <!--
             The camera provider (docs/apps/meals/spec.md, "Taking a photo",
-            point 2), authority app.shkriuss.meals.camera. Not exported: only
+            point 2), authority app.shkriuss.meals.camera. Its class is in
+            core/photos, whose manifest declares nothing. Not exported: only
             the camera app that the meal form starts reaches it, through the
             grant of the capture file's one address for that one start, which
             Meals revokes when the camera returns. It opens nothing but the
@@ -78,7 +79,7 @@
             query. MealsManifestTest checks it.
         -->
         <provider
-            android:name="app.shkriuss.feature.meals.CameraProvider"
+            android:name="app.shkriuss.core.photos.CameraProvider"
             android:authorities="${applicationId}.camera"
             android:exported="false"
             android:grantUriPermissions="true" />

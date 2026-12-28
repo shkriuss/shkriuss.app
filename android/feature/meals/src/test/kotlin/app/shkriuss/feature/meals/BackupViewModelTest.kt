@@ -6,8 +6,10 @@ import androidx.room3.useWriterConnection
 import app.shkriuss.core.backup.BackupRecord
 import app.shkriuss.core.crypto.AppLockState
 import app.shkriuss.core.crypto.RecoveryKey
+import app.shkriuss.core.photos.files.FileState
 import app.shkriuss.core.security.RecoveryKeyNeed
 import app.shkriuss.core.testing.TestDocuments
+import app.shkriuss.core.testing.jpeg
 import app.shkriuss.core.testing.pickerDocumentsIn
 import app.shkriuss.core.testing.writeBackup
 import app.shkriuss.feature.meals.data.MealEntity
@@ -242,7 +244,7 @@ class BackupViewModelTest {
         val moved = phone.photos().single()
         assertTrue(crypto.files.isSealedByCurrentKey(moved.wrappedKey))
         assertEquals("the record keeps its time", photo.record, moved.record)
-        assertEquals(PhotoState.READY, phone.stateOf(moved))
+        assertEquals(FileState.READY, phone.stateOf(moved))
     }
 
     // Making a backup.
@@ -305,8 +307,8 @@ class BackupViewModelTest {
         giveKeys()
         phone.meal("Lunch")
         // A folder that holds something stands in for a capture file that cannot be deleted.
-        val inTheWay = File(phone.store.capture, "kept")
-        assertTrue(phone.store.capture.mkdirs() && inTheWay.createNewFile())
+        val inTheWay = File(phone.services.camera.capture, "kept")
+        assertTrue(phone.services.camera.capture.mkdirs() && inTheWay.createNewFile())
         TestDocuments.onOpen = { error("no document is opened") }
 
         write(document)
@@ -317,7 +319,7 @@ class BackupViewModelTest {
         TestDocuments.onOpen = {}
         write(document)
         assertEquals(BackupStep.Written(meals = 1, photos = 0, leftOut = 0), state.step)
-        assertFalse(phone.store.capture.exists())
+        assertFalse(phone.services.camera.capture.exists())
     }
 
     @Test
@@ -361,7 +363,7 @@ class BackupViewModelTest {
         write(document)
 
         assertEquals("the dialog names photos that can no longer be opened", BackupStep.PhotosStillMoving, state.step)
-        assertEquals("and the photo says so", PhotoState.NO_LONGER_OPENS, phone.stateOf(photo))
+        assertEquals("and the photo says so", FileState.NO_LONGER_OPENS, phone.stateOf(photo))
         model.close()
         runBlocking { phone.repository.saveMeal(lunch, MealChanges(removedPhotoIds = setOf(photo.record.id)), phone.services.snackbars) }
         write(document)
@@ -451,7 +453,7 @@ class BackupViewModelTest {
 
         assertEquals(BackupStep.Restored, state.step)
         assertEquals("With an egg", phone.meals().single().note)
-        assertEquals(PhotoState.READY, phone.stateOf(phone.photosOf(lunch).single()))
+        assertEquals(FileState.READY, phone.stateOf(phone.photosOf(lunch).single()))
         assertArrayEquals(other.read(other.photosOf(lunch).single()), phone.read(phone.photosOf(lunch).single()))
     }
 
@@ -472,7 +474,7 @@ class BackupViewModelTest {
 
         assertEquals(BackupStep.Restored, state.step)
         assertEquals(names, phone.meals().map { it.name }.sortedBy { names.indexOf(it) })
-        phone.meals().forEach { meal -> assertEquals(meal.name, PhotoState.READY, phone.stateOf(phone.photosOf(meal.record.id).single())) }
+        phone.meals().forEach { meal -> assertEquals(meal.name, FileState.READY, phone.stateOf(phone.photosOf(meal.record.id).single())) }
     }
 
     @Test
