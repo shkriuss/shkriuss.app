@@ -510,6 +510,44 @@ class FileKeyMoveTest {
         }
     }
 
+    /** Its file, or its hardware key, went away while the app runs. */
+    @Test
+    fun anOldKeysetThatIsOnlyInMemoryIsKeptForADamagedFileToo() {
+        val losses = mapOf<String, (TestApp) -> Unit>(
+            "its file" to { assertTrue(File(it.folder, "file-key-old").delete()) },
+            "its hardware key" to { it.hardware.lose(it.keyOf(KeysetName.FILE_KEY_OLD)!!) },
+        )
+        for ((what, lose) in losses) {
+            val (app, files) = appWithADamagedFileAside()
+            val crypto = app.open()
+            assertEveryFileOpens(crypto, files)
+            lose(app)
+            app.fillPhoneFor(KeysetName.FILE_KEY_OLD)
+
+            assertEquals(what, BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW, TestKeys.answerOf { crypto.setup.finishFileKeyMove(keepOld = true) })
+            assertTrue("$what, on a full phone", crypto.setup.fileKeyMoveIsPending())
+
+            crypto.setup.finishFileKeyMove(keepOld = true)
+            assertTheKeptKeysetOpens(app, files)
+            assertFalse(what, app.open().setup.fileKeyMoveIsPending())
+        }
+    }
+
+    /** What the end of the move removed was in memory too. If it came back, the move would never end. */
+    @Test
+    fun anOldKeysetThatTheEndOfTheMoveRemovedStaysAway() {
+        for (keepOld in listOf(false, true)) {
+            val (app, files) = appWithADamagedFileAside()
+            val crypto = app.open()
+            assertEveryFileOpens(crypto, files)
+
+            crypto.setup.finishFileKeyMove(keepOld)
+            assertFalse(crypto.status().fileKeyMoveIsPending)
+
+            assertFalse(app.open().setup.fileKeyMoveIsPending())
+        }
+    }
+
     @Test
     fun theKeptKeysetOnlyGainsKeys() {
         val (app, files) = appWithADamagedFileAside()

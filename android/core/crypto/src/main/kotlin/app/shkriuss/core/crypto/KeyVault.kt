@@ -617,18 +617,31 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     /** True if nothing stored can open the keyset [name] any more, for certain. */
     private fun isOnlyInMemory(name: KeysetName): Boolean = namedKeyOrNull(name)?.let { isGone(it) } ?: isMissing(name)
 
+    /** If this fails, the keyset stays in memory, and the next use tries again. */
     private fun storeFromMemory(name: KeysetName, keyset: KeysetHandle) {
-        try {
-            wrapAndStore(name, keyset, keyFor(HardwareKeyKind.UNLOCKED))
+        val key = try {
+            keyFor(HardwareKeyKind.UNLOCKED)
         } catch (_: HardwareKeyFailure) {
-            // The keyset stays in memory. The next use tries again.
+            return
         } catch (_: CannotMakeHardwareKeyException) {
-            // The same.
+            return
         } catch (_: BlobException) {
-            // The same: the file could not be written now, as on a full phone, or a keyset file that cannot be read now may
-            // name the number a new key would get.
+            // A keyset file that cannot be read now may name the number a new key would get.
+            return
         }
+        try {
+            wrapAndStore(name, keyset, key)
+        } catch (_: HardwareKeyFailure) {
+            // The Keystore refuses its use now.
+        } catch (_: BlobException) {
+            // The file cannot be written now, as on a full phone.
+        }
+        // If no file names it now, each further try would leave one more behind.
+        deleteIfUnnamed(key)
     }
+
+    /** True if file keys are, or may be, still sealed by a `file-key-old`: its file may be there, or it is in memory. */
+    fun hasFileKeyOld(): Boolean = fileKeyOld != null || !isMissing(KeysetName.FILE_KEY_OLD)
 
     /**
      * True if file keys may leave the phone: the app has its
@@ -636,9 +649,9 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * that exists only on this phone. A `file-key-old` that Android cannot
      * look at now still counts: only Android's certain answer makes it
      * missing (rule 3 of "Rules for making, replacing and losing a
-     * hardware key").
+     * hardware key"). So does one that is only in memory.
      */
-    fun mayShareFileKeys(): Boolean = isStored(KeysetName.RECORD) && isMissing(KeysetName.FILE_KEY_OLD)
+    fun mayShareFileKeys(): Boolean = isStored(KeysetName.RECORD) && !hasFileKeyOld()
 
     private companion object {
         /** A key ID ([KeyId.toBytes]). */

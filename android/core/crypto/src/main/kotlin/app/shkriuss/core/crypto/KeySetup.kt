@@ -437,9 +437,11 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * ID, nothing shows a loss. While Android cannot open or read a file
      * that decides this, the answer is true: a screen may promise that
      * files stay only if the app can tell.
+     *
+     * It means something only while [canStartOver], which it does not ask
+     * itself: two answers from two reads could contradict each other.
      */
     internal fun startingOverLosesFiles(): Boolean {
-        if (!canStartOver()) return false
         val fileKey = vault.look(KeysetName.FILE_KEY) as? Stored.Open ?: return true
         val ofSetup = try {
             keyIdOfSetup() ?: return false
@@ -454,13 +456,13 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * The key ID of the recovery key that the app got its keys from: that
      * of a `record` that opens. Without one the note of the recovery key
      * names it, or else a `backup` that opens. Null if none does. Throws
-     * [BlobException] if a note may be there but Android cannot read it
-     * now.
+     * [BlobException] if one of the three that is asked may name it, but
+     * cannot be read or opened now.
      */
     private fun keyIdOfSetup(): KeyId? = primaryIdOf(KeysetName.RECORD) ?: vault.notedKeyId() ?: primaryIdOf(KeysetName.BACKUP)
 
-    /** The primary key ID of the keyset [name], if it opens without a prompt. */
-    private fun primaryIdOf(name: KeysetName): KeyId? = (vault.look(name) as? Stored.Open)?.let { KeysetCodec.primaryId(it.keyset) }
+    /** The primary key ID of the keyset [name], if it opens without a prompt. Throws [BlobException] while that cannot be judged. */
+    private fun primaryIdOf(name: KeysetName): KeyId? = (judged(name) as? Stored.Open)?.let { KeysetCodec.primaryId(it.keyset) }
 
     /**
      * Throws [BlobException] if no setup can go on now, because Android
@@ -888,7 +890,7 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * makes no backup, sends no file records to sync and cannot turn the
      * app lock on.
      */
-    fun fileKeyMoveIsPending(): Boolean = vault.locked { !vault.isMissing(KeysetName.FILE_KEY_OLD) }
+    fun fileKeyMoveIsPending(): Boolean = vault.locked { vault.hasFileKeyOld() }
 
     /**
      * Deletes the old random file-key keyset. Call it only when no row is
@@ -906,9 +908,12 @@ class KeySetup internal constructor(private val vault: KeyVault) {
      * database file is put aside: that file may hold rows that only the
      * old keys open, and nothing can seal them again. If the keys cannot
      * be kept now, the old keyset stays, and the move is still pending.
+     * Keys that are only in memory are stored first, so that they are kept
+     * too.
      */
     fun finishFileKeyMove(keepOld: Boolean) = vault.locked {
         check(vault.blobIfReadable(KeysetName.RECORD) != null) { "The app has no keys from a recovery key yet" }
+        if (keepOld && !vault.keepFileKeysInMemory()) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
         // One look decides. A second read that failed would make a damaged file look like one to remove without a copy.
         when (val old = vault.look(KeysetName.FILE_KEY_OLD)) {
             is Stored.NotUsableNow -> throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)

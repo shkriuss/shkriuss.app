@@ -685,12 +685,12 @@ When the app gets its recovery-key-derived keys:
    ([A damaged keyset file](#a-damaged-keyset-file)).
 5. The app makes a backup, sends file records to sync and can turn the
    app lock on only when both are true: `record` exists, and
-   `file-key-old` does not. A file key sealed by a key that exists only
-   on this phone must never leave it. `core/crypto` itself refuses to
-   encrypt a backup and to turn the app lock on before that. It cannot
-   tell which sealed record is a file's record, so the code that hands
-   records to sync asks `core/crypto` for this state and holds file
-   records back.
+   `file-key-old` does not, not even in memory only. A file key sealed
+   by a key that exists only on this phone must never leave it.
+   `core/crypto` itself refuses to encrypt a backup and to turn the app
+   lock on before that. It cannot tell which sealed record is a file's
+   record, so the code that hands records to sync asks `core/crypto` for
+   this state and holds file records back.
 6. Sealing a file key again is not an edit by the user. It needs its own
    `RecordWriter` function, as restoring a backup and importing from sync
    get theirs ([ADR 0027](../adr/0027-record-fields-and-stamping.md),
@@ -723,6 +723,7 @@ keyset at once. So
    database.
 2. Then the keys of `file-key-old` go into `file-key-kept`, and only
    after that is `file-key-old` deleted. `file-key-kept` only gains keys.
+   A `file-key-old` that is only in memory is stored again first.
    - A key that `file-key` holds is left out. After setups that stopped,
      `file-key-old` can hold it too
      ([Starting over without the words](#starting-over-without-the-words)).
@@ -1488,7 +1489,10 @@ It does the same, with the app lock on or off, for a `file-key` or a
 `file-key-old` that is in memory when its file or its hardware key is
 gone for certain. Before words, keys from another app or a start over
 write anything, this must have worked. If it cannot work now, nothing is
-written, and the app says "not usable now".
+written, and the app says "not usable now". A hardware key that a failed
+try made is deleted again (rule 7). If the screen turns off before a try
+works, the keyset is dropped like any other, and only the words can bring
+back `file-key`. Nothing brings back `file-key-old`.
 
 ### What works while an app is locked
 
@@ -2563,8 +2567,8 @@ constructor, and the tests pass a software one with the same byte layout.
    seals.
 7. The move from a random `file-key` key to a derived one, stopped in the
    middle and continued. The keys that are kept for a damaged database:
-   a stop between the two writes, the app lock, damage, and their
-   deletion. In `FileKeyMoveTest`.
+   a stop between the two writes, keys that are only in memory, the app
+   lock, damage, and their deletion. In `FileKeyMoveTest`.
 8. The provider check, and a check that no module but `core/crypto`
    imports Tink, `javax.crypto`, `java.security.KeyStore` or
    `android.security.keystore`.
@@ -2591,10 +2595,10 @@ constructor, and the tests pass a software one with the same byte layout.
     added
     in between. `file-key-old` only grows. A key ID that would stand for
     two keys is refused. In `StartOverTest` and `MissingKeysetsTest`.
-    The warning that files are
-    lost, also after such a stop and beside another `file-key`; file keys
-    that are only in memory, before words and before a start over; and a
-    note with wrong bytes. In `MissingKeysetsTest`.
+    The warning that files are lost, also after such a stop, beside
+    another `file-key`, and when any one read fails; file keys that are
+    only in memory, before words and before a start over; and a note with
+    wrong bytes. In `MissingKeysetsTest`.
 11. A damaged keyset file. Repaired with proven
     words; refused without proof, with other words, and with a proof
     that holds more keys; a stop after the copy; a set-aside copy is

@@ -53,7 +53,7 @@
     <string name="sec_repair">A key file of this app is damaged. Enter your 24 words to repair it. If the words are right, nothing is lost.</string>
     <string name="sec_repair_button">Enter the words to repair</string>
     <string name="sec_section_missing">Missing key files</string>
-    <string name="sec_missing">A key file of this app is missing. Enter your 24 words to make it again. If the words are right, nothing is lost.</string>
+    <string name="sec_missing">A key file of this app is missing. Enter your 24 words to make it again. The right words delete nothing and bring back everything that they can open.</string>
     <string name="sec_give_up_text">Some files of this app cannot be opened, because the key that opens them is damaged or gone. No recovery words can bring it back.</string>
     <string name="sec_give_up_button">Give up these files</string>
     <string name="sec_give_up_title">Give up these files?</string>

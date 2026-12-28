@@ -357,6 +357,34 @@ class MissingKeysetsTest {
         assertFalse(crypto.status().startingOverLosesFiles)
     }
 
+    /** Storage that fails for a moment, at any one read while the app looks what it has. */
+    @Test
+    fun aReadThatFailsOnceNeverMakesTheScreenPromiseThatFilesStay() {
+        fun lacking(noted: Boolean, vararg missing: KeysetName) = phone(Case(kept = false, locked = false, moving = false, noted = noted, missing = missing.toSet()))
+        val phones = mapOf(
+            "no hardware key" to lacking(noted = true).also { it.app.hardware.lose(it.app.keyOf(KeysetName.FILE_KEY)!!) },
+            "no file-key" to lacking(noted = true, KeysetName.FILE_KEY),
+            "no backup and file-key" to lacking(noted = true, KeysetName.BACKUP, KeysetName.FILE_KEY),
+            // The file-key that opens is that of the new words. Only the backup, or the note, names the old ones.
+            "a start over that stopped, no note" to lacking(noted = false, KeysetName.RECORD, KeysetName.FILE_KEY).also { stopStartOverAfter(it.app, 1) },
+            "a start over that stopped" to lacking(noted = true, KeysetName.RECORD, KeysetName.FILE_KEY).also { stopStartOverAfter(it.app, 1) },
+        )
+        for ((what, phone) in phones) {
+            assertTrue(what, phone.app.open().statusForSetup().let { it.canStartOver && it.startingOverLosesFiles })
+            for (name in KeysetName.entries) for (n in 1..16) {
+                val crypto = phone.app.open()
+                phone.app.failOnlyRead(name, n)
+                val status = try {
+                    crypto.statusForSetup()
+                } catch (_: BlobException) {
+                    null
+                }
+                phone.app.readFails = null
+                if (status != null && status.canStartOver) assertTrue("$what, read $n of $name fails", status.startingOverLosesFiles)
+            }
+        }
+    }
+
     private fun stopStartOverAfter(app: TestApp, changes: Int) {
         app.open()
         app.store.stopBeforeChange = changes + 1
@@ -719,6 +747,56 @@ class MissingKeysetsTest {
                 it.files.unwrap(otherFileId, newer)
             }
         }
+    }
+
+    /** If the app stops between the two, the words still bring `file-key` back. */
+    @Test
+    fun theOldFileKeyThatIsOnlyInMemoryIsStoredFirst() {
+        val phone = phone(Case(kept = false, locked = false, moving = true, noted = true, missing = emptySet()))
+        val crypto = phone.app.open()
+        assertTrue(fileOpens(phone, crypto))
+        phone.app.hardware.lose(phone.app.keyOf(KeysetName.FILE_KEY_OLD)!!)
+
+        crypto.status()
+
+        assertEquals(listOf("file-key-old", "file-key"), phone.app.store.changes)
+    }
+
+    /** Each try makes a hardware key first. One that no file names is of no use to anybody. */
+    @Test
+    fun aFileKeyThatCannotBeStoredAgainLeavesNoHardwareKeyBehind() {
+        val phone = phone(Case(kept = false, locked = false, moving = true, noted = true, missing = emptySet()))
+        val crypto = phone.app.open()
+        assertTrue(fileOpens(phone, crypto))
+        phone.app.hardware.lose(phone.app.keyOf(KeysetName.FILE_KEY)!!)
+        val before = phone.app.hardware.existing()
+
+        repeat(3) {
+            listOf(KeysetName.FILE_KEY, KeysetName.FILE_KEY_OLD).forEach(phone.app::fillPhoneFor)
+            assertTrue(fileOpens(phone, crypto))
+            assertEquals(before, phone.app.hardware.existing())
+        }
+        assertTrue("there is room again", fileOpens(phone, crypto))
+        assertTrue(fileOpens(phone, phone.app.open()))
+    }
+
+    /** The words would not open those files, and the app lock would drop the only copy of their key. */
+    @Test
+    fun whileTheOldFileKeyIsOnlyInMemoryFilesStillMove() {
+        val phone = phone(Case(kept = false, locked = false, moving = true, noted = true, missing = emptySet()))
+        val crypto = phone.app.open()
+        assertTrue(fileOpens(phone, crypto))
+        delete(phone, KeysetName.FILE_KEY_OLD)
+
+        assertFalse("just gone", crypto.backups.mayMakeBackup())
+        phone.app.fillPhoneFor(KeysetName.FILE_KEY_OLD)
+        assertTrue("on a full phone", crypto.status().fileKeyMoveIsPending)
+        assertTrue(crypto.setup.fileKeyMoveIsPending())
+        assertFalse(crypto.backups.mayMakeBackup())
+        assertFalse(crypto.appLock.canTurnOn())
+
+        assertTrue(fileOpens(phone, crypto))
+        assertTrue(fileOpens(phone, phone.app.open()))
     }
 
     /** Keeping the recovery key writes its own file, and nothing that the others need goes with that. */
