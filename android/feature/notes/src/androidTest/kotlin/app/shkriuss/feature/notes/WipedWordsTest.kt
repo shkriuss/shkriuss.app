@@ -1,6 +1,9 @@
 package app.shkriuss.feature.notes
 
+import android.system.ErrnoException
+import android.system.Os
 import androidx.room3.PooledConnection
+import androidx.room3.executeSQL
 import androidx.room3.useWriterConnection
 import app.shkriuss.core.data.RecordWriter
 import app.shkriuss.core.data.UndoTurns
@@ -71,11 +74,30 @@ class WipedWordsTest {
         assertEquals(listOf("ok"), asked("PRAGMA integrity_check"))
     }
 
-    /** `VACUUM` first makes the new file in SQLite's temporary storage. In a file there, words could stay behind. */
+    /**
+     * `VACUUM` first makes the new file in SQLite's temporary storage. In a
+     * file there, words could stay behind. SQLite keeps a temporary table in
+     * the same place, and this one is larger than its cache, so a file
+     * would be open now. SQLite deletes the name of such a file at once:
+     * only the list of open files shows it. Android's SQLite does not tell
+     * the options it was built with, so the test has to look.
+     */
     @Test
     fun sqliteKeepsWhatIsTemporaryInMemory() = runBlocking {
-        assertTrue("TEMP_STORE=3" in asked("PRAGMA compile_options"))
+        val before = openFiles()
+        val after = database.useWriterConnection { connection ->
+            connection.executeSQL("CREATE TEMP TABLE large (content BLOB)")
+            connection.executeSQL("INSERT INTO large WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 8000) SELECT randomblob(1000) FROM n")
+            openFiles()
+        }
+        assertTrue("The list shows the database", after.any { it.endsWith(NotesDatabase.FILE_NAME) })
+        assertEquals("No temporary file is open", emptyList<String>(), (after - before.toSet()).filter { it.endsWith("(deleted)") || "etilqs" in it })
     }
+
+    /** The paths of the files that this process has open. Memory that Android lists like a file is left out. */
+    private fun openFiles(): List<String> = checkNotNull(File("/proc/self/fd").list())
+        .mapNotNull { number -> try { Os.readlink("/proc/self/fd/$number") } catch (_: ErrnoException) { null } }
+        .filter { it.startsWith("/") && !it.startsWith("/memfd:") && !it.startsWith("/dev/") }
 
     private fun textOf(number: Int, length: Int): String = "word$number ".repeat(length).take(length)
 

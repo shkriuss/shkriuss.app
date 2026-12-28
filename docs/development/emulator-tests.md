@@ -420,8 +420,11 @@ run on Robolectric's.
    After it, no file of the database holds the word, and every other note
    is as it was. The run's output says whether this Android's SQLite left
    the old copy: if a later one does not, the test still passes.
-2. **SQLite keeps what is temporary in memory** (`TEMP_STORE=3`). So the
-   file that is written anew leaves no words in another file on the way.
+2. **SQLite keeps what is temporary in memory.** So the file that is
+   written anew leaves no words in another file on the way. Android builds
+   SQLite with `TEMP_STORE=3`, but also so that it does not tell its
+   options. So the test fills a large temporary table and looks at the
+   files that the app has open: a temporary file would be among them.
 
 It covers every app that wipes, because the code is in `core/data`.
 
