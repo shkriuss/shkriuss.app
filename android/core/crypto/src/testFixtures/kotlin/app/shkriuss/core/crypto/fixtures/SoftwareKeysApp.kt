@@ -133,6 +133,7 @@ class SoftwareKeysApp(folder: File, appName: AppName) {
         vault.locked {
             vault.wrapAndStore(KeysetName.FILE_KEY, derived.fileKey, vault.keyFor(HardwareKeyKind.UNLOCKED))
             vault.wrapAndStore(KeysetName.BACKUP, derived.backup, vault.keyFor(HardwareKeyKind.UNLOCKED))
+            vault.noteKeyId(new.keyId)
             vault.wrapAndStore(KeysetName.RECORD, derived.record, vault.keyFor(HardwareKeyKind.BACKGROUND))
         }
     }

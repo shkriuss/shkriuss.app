@@ -262,6 +262,33 @@ class SecurityContentTest {
     }
 
     @Test
+    fun inAnUnfinishedSetupNobodyStartsOverWhileTheKeptKeyCannotBeRead() {
+        var retries = 0
+        var enters = 0
+        val state = SecurityState(loaded = true, recoveryKey = RecoveryKeyState.UNFINISHED, kept = null)
+        securityScreen(state, SecurityActions(onRetry = { retries++ }, onEnter = { enters++ }))
+
+        compose.onNodeWithText(text(R.string.sec_kept_unsure)).assertExists()
+        compose.onNodeWithText(text(R.string.sec_start_over)).assertDoesNotExist()
+        tap(text(R.string.sec_try_again))
+        tap(text(R.string.sec_finish))
+        assertEquals(1, retries)
+        assertEquals("the words help all the same", 1, enters)
+    }
+
+    @Test
+    fun aMissingKeyFileBesideADamagedOneAsksForTheWordsOnce() {
+        var enters = 0
+        val state = SecurityState(loaded = true, recoveryKey = RecoveryKeyState.SET_UP, needsRepair = true, keysAreMissing = true)
+        securityScreen(state, SecurityActions(onEnter = { enters++ }))
+
+        compose.onNodeWithText(text(R.string.sec_section_missing)).assertDoesNotExist()
+        compose.onNodeWithText(text(R.string.sec_show_enter)).assertDoesNotExist()
+        tap(text(R.string.sec_repair_button))
+        assertEquals(1, enters)
+    }
+
+    @Test
     fun withARecoveryKeyTheSentenceIsNotShown() {
         securityScreen(RecoveryKeyState.SET_UP)
         compose.onNodeWithText(text(R.string.sec_no_key_other_app)).assertDoesNotExist()

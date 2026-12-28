@@ -20,6 +20,7 @@ internal class StoppingStore(private val files: KeysetStore) : KeysetStore {
     /**
      * The changes that were made, in order: the keyset name, with `-` in
      * front for a removal and `~` for a copy to the set-aside folder.
+     * [NOTE] is the note of the recovery key.
      */
     val changes = mutableListOf<String>()
 
@@ -28,6 +29,9 @@ internal class StoppingStore(private val files: KeysetStore) : KeysetStore {
 
     /** True to make the list of the files fail, as when Android cannot list the folder. */
     var listFails = false
+
+    /** As [unreadable], for the note of the recovery key. */
+    var noteIsUnreadable = false
 
     override fun read(name: KeysetName): ByteArray? = if (name in unreadable) null else files.read(name)
 
@@ -53,8 +57,23 @@ internal class StoppingStore(private val files: KeysetStore) : KeysetStore {
 
     override fun tidy(): Set<KeysetName>? = if (listFails) null else files.tidy()
 
+    override fun readNote(): ByteArray? = if (noteIsUnreadable) null else files.readNote()
+
+    override fun isNoteMissing(): Boolean = !noteIsUnreadable && files.isNoteMissing()
+
+    override fun replaceNote(bytes: ByteArray) {
+        stopIfDue()
+        files.replaceNote(bytes)
+        changes += NOTE
+    }
+
     private fun stopIfDue() {
         if (stopBeforeChange == changes.size + 1) throw Stopped()
+    }
+
+    companion object {
+        /** What [changes] says for the note of the recovery key. */
+        const val NOTE = "note"
     }
 }
 
@@ -81,6 +100,9 @@ internal class TestApp(
 
     /** True to make the list of the files fail in the next runs ([StoppingStore.listFails]). */
     var listFails = false
+
+    /** True if the next runs cannot read the note of the recovery key, though it may be there ([StoppingStore.noteIsUnreadable]). */
+    var noteIsUnreadable = false
 
     /**
      * Says for each read of a keyset file in [folder] whether it fails, as
@@ -140,6 +162,7 @@ internal class TestApp(
         store = StoppingStore(files).also {
             it.unreadable = unreadable
             it.listFails = listFails
+            it.noteIsUnreadable = noteIsUnreadable
         }
         vault = KeyVault(appName, store, hardware)
         return ShkCrypto(vault).also { if (start) it.start() }
@@ -147,6 +170,9 @@ internal class TestApp(
 
     /** Where damaged keyset files are copied, next to [folder]. */
     val setAsideFolder: File get() = File(folder.path + KeysetFiles.SET_ASIDE_SUFFIX)
+
+    /** The note of the recovery key, next to [folder]. */
+    val note: File get() = File(folder.path + KeysetFiles.NOTE_SUFFIX)
 
     /** The hardware key the stored keyset names, or null. */
     fun keyOf(name: KeysetName): HardwareKeyRef? = KeysetFiles(folder).read(name)?.let { WrappedKeyset.keyOf(it, name) }

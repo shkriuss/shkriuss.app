@@ -64,7 +64,7 @@ class SecurityActivity : ComponentActivity(), WordsScreen {
     }
 }
 
-/** Creating a recovery key. With the extra of [SecurityScreens.startOverIntent], it starts a stopped setup over. */
+/** Creating a recovery key. With the extra of [SecurityScreens.startOverIntent], it starts an unfinished setup over. */
 @OptIn(SecurityScreenSamples::class)
 class CreateRecoveryKeyActivity : ComponentActivity(), WordsScreen {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,8 +73,11 @@ class CreateRecoveryKeyActivity : ComponentActivity(), WordsScreen {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val startOver = intent.getBooleanExtra(SecurityScreens.EXTRA_START_OVER, false)
+        val watcher = securityHost.appLock
         val suite = AndroidSuiteApps(this)
-        val model = flowViewModel { CreateViewModel(it, startOver, suite = suite) }
+        val model = flowViewModel {
+            CreateViewModel(it, startOver, suite = suite, onAppLockChanged = { watcher.refresh(announce = false) })
+        }
         val actions = CreateActions(
             onBack = ::finish,
             onShowWords = model::onShowWords,
@@ -85,6 +88,10 @@ class CreateRecoveryKeyActivity : ComponentActivity(), WordsScreen {
                 onKeep = model::onKeepAgain,
                 onSkipKeeping = model::onSkipKeeping,
                 onDone = ::finish,
+                onAppLock = {
+                    startActivity(SecurityScreens.appLockIntent(this))
+                    finish()
+                },
                 onKeepHereToo = model::onKeepHereToo,
             ),
         )
@@ -103,7 +110,7 @@ class CreateRecoveryKeyActivity : ComponentActivity(), WordsScreen {
     }
 }
 
-/** Entering the words. With the extra of [SecurityScreens.startOverIntent], they start a stopped setup over. */
+/** Entering the words. With the extra of [SecurityScreens.startOverIntent], they start an unfinished setup over. */
 @OptIn(SecurityScreenSamples::class)
 class EnterRecoveryKeyActivity : ComponentActivity(), WordsScreen {
     override fun onCreate(savedInstanceState: Bundle?) {

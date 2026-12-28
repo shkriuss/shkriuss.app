@@ -7,6 +7,17 @@ again with search. Its specification is
 
 ## Unreleased
 
+- If key files of Notes go missing, for example after a fault of the
+  phone's storage, the security screen now always has a button for your
+  24 words, and they bring everything back. Before, the button was not
+  there if the phone kept the recovery key, and Notes could offer to
+  create a new recovery key as in a new app. A new key closed the files
+  you had attached for good.
+- If the phone cannot open or make a file of the database, for example
+  because it is full, Notes now says that it could not open your notes.
+  Before, Notes could close without a message, also at its very first
+  start.
+
 ## 1.1.1 (2026-12-28)
 
 Released as `notes-v1.1.1`.

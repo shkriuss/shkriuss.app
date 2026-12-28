@@ -49,7 +49,7 @@ class KeySetupTest {
 
         assertEquals(KeySetupResult.STORED, crypto.setup.storeDerivedKeys(key))
 
-        assertEquals(listOf("file-key", "backup", "record"), app.store.changes)
+        assertEquals(listOf("file-key", "backup", "note", "record"), app.store.changes)
         val status = app.open().status()
         assertTrue(status.hasDerivedKeys)
         assertEquals(key.keyId, status.keyId)

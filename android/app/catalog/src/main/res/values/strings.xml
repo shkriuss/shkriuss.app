@@ -588,6 +588,7 @@
     <string name="sample_create_done">Create: done</string>
     <string name="sample_enter_words">Enter: the words, with suggestions</string>
     <string name="sample_enter_start_over">Enter: words that could start over</string>
+    <string name="sample_enter_start_over_files">Enter: words that could start over, but lose the files</string>
     <string name="sample_show_words">Show: the words again</string>
     <string name="sample_show_not_now">Show: the keys cannot be read now</string>
     <string name="sample_security_keepers">Security screen, no recovery key, two other apps keep one</string>
@@ -602,6 +603,9 @@
     <string name="sample_get_keys_other_key">Get the keys: another recovery key</string>
     <string name="sample_security_unfinished_keeper">Security screen, setup stopped, another app keeps the key</string>
     <string name="sample_security_repair_keeper">Security screen, damaged key file, another app keeps a key</string>
+    <string name="sample_security_missing_kept">Security screen, a key file is missing, the key is kept</string>
+    <string name="sample_security_unfinished_kept">Security screen, key files went missing, the key is kept</string>
+    <string name="sample_security_unfinished_app_lock">Security screen, key files went missing, app lock on</string>
     <string name="sample_security_app_lock_reset_keeper">Security screen, app lock reset, another app keeps the key</string>
     <string name="sample_get_keys_done_app_lock_off">Get the keys: done, and the app lock turned off</string>
     <string name="sample_handover_damaged">Handover: the kept key is damaged</string>

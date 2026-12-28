@@ -74,7 +74,7 @@ fun SecurityContent(state: SecurityState, previewBuild: Boolean, actions: Securi
             )
             else -> {
                 RecoveryKeySection(state, actions)
-                if (state.needsRepair || state.filesCanBeGivenUp) RepairSection(state, actions)
+                if (state.keysAreMissing || state.needsRepair || state.filesCanBeGivenUp) RepairSection(state, actions)
                 ShkSectionHeader(stringResource(R.string.sec_section_app_lock))
                 Paragraph(
                     stringResource(
@@ -118,15 +118,25 @@ private fun RecoveryKeySection(state: SecurityState, actions: SecurityActions) {
         RecoveryKeyState.UNFINISHED -> {
             var asking by rememberSaveable { mutableStateOf(false) }
             Paragraph(stringResource(R.string.sec_unfinished))
+            // While the phone keeps the words, or may keep them, nobody needs to start over: they bring everything back.
+            when {
+                state.kept == Kept.KEPT -> Paragraph(stringResource(R.string.sec_words_kept_here))
+                state.kept == null -> Paragraph(stringResource(R.string.sec_kept_unsure))
+                !state.canStartOver && state.appLock == AppLockState.ON -> Paragraph(stringResource(R.string.sec_unfinished_app_lock))
+            }
             Buttons {
                 ShkFilledButton(stringResource(R.string.sec_finish), actions.onEnter)
-                ShkTonalButton(stringResource(R.string.sec_start_over), { asking = true })
+                when {
+                    state.kept == Kept.KEPT -> ShkTonalButton(stringResource(R.string.sec_show), actions.onShow)
+                    state.kept == null -> ShkTonalButton(stringResource(R.string.sec_try_again), actions.onRetry)
+                    state.canStartOver -> ShkTonalButton(stringResource(R.string.sec_start_over), { asking = true })
+                }
             }
             if (state.keepers.isNotEmpty()) {
                 Paragraph(stringResource(R.string.sec_keepers_repair))
                 GetKeysButtons(state.keepers, actions.onGetKeys)
             }
-            if (asking) StartOverDialog(actions, onDismiss = { asking = false })
+            if (asking && state.canStartOver) StartOverDialog(state.startingOverLosesFiles, actions, onDismiss = { asking = false })
         }
         RecoveryKeyState.SET_UP -> {
             val keyId = state.keyId
@@ -174,10 +184,15 @@ private fun OpenKeeperButtons(keepers: List<KeeperApp>, onOpen: (KeeperApp) -> U
 @Composable
 private fun RepairSection(state: SecurityState, actions: SecurityActions) {
     var asking by rememberSaveable { mutableStateOf(false) }
-    ShkSectionHeader(stringResource(R.string.sec_section_repair))
-    if (state.needsRepair) {
-        Paragraph(stringResource(R.string.sec_repair))
-        Buttons { ShkFilledButton(stringResource(R.string.sec_repair_button), actions.onEnter) }
+    val damaged = state.needsRepair || state.filesCanBeGivenUp
+    ShkSectionHeader(stringResource(if (damaged) R.string.sec_section_repair else R.string.sec_section_missing))
+    if (state.needsRepair || state.keysAreMissing) {
+        // The same words bring back a missing file beside a damaged one.
+        Paragraph(stringResource(if (state.needsRepair) R.string.sec_repair else R.string.sec_missing))
+        if (state.recoveryKey == RecoveryKeyState.SET_UP && state.kept == Kept.KEPT) Paragraph(stringResource(R.string.sec_words_kept_here))
+        Buttons {
+            ShkFilledButton(stringResource(if (state.needsRepair) R.string.sec_repair_button else R.string.sec_show_enter), actions.onEnter)
+        }
         if (state.getKeysKeepers.isNotEmpty()) {
             Paragraph(stringResource(R.string.sec_keepers_repair))
             GetKeysButtons(state.getKeysKeepers, actions.onGetKeys)
@@ -207,16 +222,17 @@ private fun RepairSection(state: SecurityState, actions: SecurityActions) {
 }
 
 @Composable
-private fun StartOverDialog(actions: SecurityActions, onDismiss: () -> Unit) {
+private fun StartOverDialog(losesFiles: Boolean, actions: SecurityActions, onDismiss: () -> Unit) {
     ShkDialog(
         title = stringResource(R.string.sec_start_over_title),
-        text = stringResource(R.string.sec_start_over_text),
+        text = stringResource(if (losesFiles) R.string.sec_start_over_text_files else R.string.sec_start_over_text),
         confirmAction = ShkDialogAction(
             text = stringResource(R.string.sec_start_over_create),
             onClick = {
                 onDismiss()
                 actions.onStartOverCreate()
             },
+            destructive = losesFiles,
         ),
         dismissAction = ShkDialogAction(stringResource(R.string.sec_cancel), onDismiss),
         onDismissRequest = onDismiss,

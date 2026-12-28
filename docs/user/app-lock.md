@@ -228,7 +228,7 @@ screen shows no setting, and the row **App lock** in **Settings** says
 3. If the app has no recovery key, no words can repair the file. Open
    the app's **Settings**, tap **Recovery key**, and tap **Give up these
    files**. The app asks first. Those files can then never be opened
-   again ([If a key file is damaged](recovery-key.md#if-a-key-file-is-damaged)).
+   again ([If a key file is damaged or missing](recovery-key.md#if-a-key-file-is-damaged-or-missing)).
 
 On a phone without a screen lock, the app lock cannot be on, so the
 app opens as usual.

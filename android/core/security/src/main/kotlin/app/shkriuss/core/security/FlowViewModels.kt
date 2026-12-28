@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 /**
  * Creating a recovery key: the words, four of them to confirm, then the
  * keys are stored and the key is kept ("Creating it" in crypto-design.md).
- * With [startOver], the keys of a setup that stopped are replaced by those
+ * With [startOver], the keys of an unfinished setup are replaced by those
  * of the new key ([app.shkriuss.core.crypto.KeySetup.startOver]).
  */
 class CreateViewModel internal constructor(
@@ -30,7 +30,8 @@ class CreateViewModel internal constructor(
     background: CoroutineDispatcher = Dispatchers.IO,
     private val random: Random = Random.Default,
     suite: SuiteApps = SuiteApps.None,
-) : FlowViewModel<CreateScreen>(crypto, background, FlowWorking, suite) {
+    onAppLockChanged: () -> Unit = {},
+) : FlowViewModel<CreateScreen>(crypto, background, FlowWorking, suite, onAppLockChanged) {
     /** The new recovery key, from its making until it is stored. Set on the background thread. */
     @Volatile
     private var key: RecoveryKey? = null
@@ -39,9 +40,10 @@ class CreateViewModel internal constructor(
         work {
             val status = crypto.statusForSetup()
             show(
+                // The new key could not be stored, and the user would read that only after writing down 24 words.
                 when {
-                    status.hasDerivedKeys && !startOver -> FlowFailed(SecurityProblem.ALREADY_SET_UP)
-                    // The new key could not be stored, and the user would read that only after writing down 24 words.
+                    status.hasDerivedKeys -> FlowFailed(SecurityProblem.ALREADY_SET_UP)
+                    status.setupIsUnfinished && !(startOver && status.canStartOver) -> FlowFailed(SecurityProblem.SETUP_UNFINISHED)
                     status.filesCanBeGivenUp -> FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED)
                     else -> CreateIntro
                 },
@@ -78,6 +80,7 @@ class CreateViewModel internal constructor(
         }
         show(FlowWorking)
         work {
+            val lockMayBeOn = crypto.appLockMayBeOn()
             val problem = try {
                 problemOfStoring(made)
             } catch (failed: BlobException) {
@@ -86,6 +89,7 @@ class CreateViewModel internal constructor(
             if (problem != null) {
                 show(FlowFailed(problem))
             } else {
+                noticeAppLock(lockMayBeOn)
                 key = null
                 keep(made)
             }
@@ -114,23 +118,16 @@ class CreateViewModel internal constructor(
 /**
  * Entering the 24 words of a recovery key ("Entering it" in
  * crypto-design.md): one word at a time, then the check, then the keys
- * are stored, a damaged keyset is repaired, and the key is kept. With
- * [startOver], the words start a setup that stopped over.
- *
- * Storing can turn the app lock off: a repaired `file-key` that was
- * under the Lock key or whose first bytes could not be read, or the words
- * after the app lock was reset. The end
- * of the flow then says so, and [onAppLockChanged] runs, on the main
- * thread, so that the app's `AppLockWatcher` knows without a notice of
- * its own.
+ * are stored, a damaged or missing keyset is stored again, and the key is
+ * kept. With [startOver], the words start an unfinished setup over.
  */
 class EnterViewModel internal constructor(
     crypto: ShkCrypto,
     private val startOver: Boolean,
     background: CoroutineDispatcher = Dispatchers.IO,
-    private val onAppLockChanged: () -> Unit = {},
+    onAppLockChanged: () -> Unit = {},
     suite: SuiteApps = SuiteApps.None,
-) : FlowViewModel<EnterScreen>(crypto, background, WordEntry.empty(), suite) {
+) : FlowViewModel<EnterScreen>(crypto, background, WordEntry.empty(), suite, onAppLockChanged) {
     /** The entered recovery key, while the screen offers to start over with it. */
     @Volatile
     private var entered: RecoveryKey? = null
@@ -139,7 +136,11 @@ class EnterViewModel internal constructor(
         // The words could not be stored, and the user would read that only after typing 24 of them.
         work {
             val status = crypto.statusForSetup()
-            if (status.filesStopEveryKey || (startOver && status.filesCanBeGivenUp)) show(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED))
+            when {
+                status.filesStopEveryKey || (startOver && status.filesCanBeGivenUp) -> show(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED))
+                startOver && status.hasDerivedKeys -> show(FlowFailed(SecurityProblem.ALREADY_SET_UP))
+                startOver && !status.canStartOver -> show(FlowFailed(SecurityProblem.SETUP_UNFINISHED))
+            }
         }
     }
 
@@ -191,10 +192,7 @@ class EnterViewModel internal constructor(
             }
             when (result) {
                 KeySetupResult.STORED -> {
-                    if (lockMayBeOn && crypto.appLockIsSurelyOff()) {
-                        appLockWentOff = true
-                        withContext(Dispatchers.Main.immediate) { onAppLockChanged() }
-                    }
+                    noticeAppLock(lockMayBeOn)
                     keep(key)
                 }
                 KeySetupResult.OLDER_RECOVERY_KEY -> show(EnterOlderKey)
@@ -203,13 +201,15 @@ class EnterViewModel internal constructor(
                     val status = crypto.status()
                     when {
                         !status.setupIsUnfinished -> show(EnterDifferentKey(status.keyId?.toString()))
+                        // The phone may still keep the right words, or the app lock is on.
+                        !status.canStartOver -> show(EnterDifferentKey(null))
                         // The words of that setup still repair a damaged file: nobody is told to give up what they bring back.
                         status.needsRepair && status.filesCanBeGivenUp -> show(EnterDifferentKey(null))
                         // Starting over would stop on the damaged file, and its offer says that the files stay.
                         status.filesCanBeGivenUp -> show(FlowFailed(SecurityProblem.FILE_KEYS_DAMAGED))
                         else -> {
                             entered = key
-                            show(EnterStartOverOffer)
+                            show(EnterStartOverOffer(losesFiles = status.startingOverLosesFiles))
                         }
                     }
                 }
@@ -218,15 +218,21 @@ class EnterViewModel internal constructor(
     }
 
     private suspend fun startOverWith(key: RecoveryKey) {
+        val lockMayBeOn = crypto.appLockMayBeOn()
         val problem = try {
             problemOf(crypto.setup.startOver(key))
         } catch (failed: BlobException) {
             problemAfter(failed, key)
         }
-        if (problem != null) show(FlowFailed(problem)) else keep(key)
+        if (problem != null) {
+            show(FlowFailed(problem))
+        } else {
+            noticeAppLock(lockMayBeOn)
+            keep(key)
+        }
     }
 
-    /** The words do not finish the setup that stopped: start it over with them. */
+    /** The words do not finish the unfinished setup: start it over with them. */
     fun onStartOverWithThese() {
         val key = entered ?: return
         entered = null
@@ -400,7 +406,10 @@ class SecurityViewModel internal constructor(
         hasScreenLock = status.hasScreenLock,
         keys = status.hardwareKeys.map { KeyRow(it.kind, it.level) },
         keysUnsure = !status.hardwareKeysAreCertain,
+        canStartOver = status.canStartOver,
+        startingOverLosesFiles = status.startingOverLosesFiles,
         needsRepair = status.needsRepair,
+        keysAreMissing = status.keysAreMissing,
         filesCanBeGivenUp = status.filesCanBeGivenUp,
         appLock = status.appLock,
         // Without a screen lock the app lock cannot be on, whatever its file holds.

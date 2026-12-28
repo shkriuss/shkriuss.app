@@ -20,7 +20,9 @@
     <string name="sec_enter">I have a recovery key</string>
     <!-- The owner's sentence (docs/apps/reminders/spec.md, "The recovery key"), here with the name of this screen's button. -->
     <string name="sec_no_key_other_app">If another shkriuss app already has your recovery key, tap I have a recovery key and enter the same words.</string>
-    <string name="sec_unfinished">Setting up the recovery key stopped half way. Enter the same 24 words to finish.</string>
+    <string name="sec_unfinished">Setting up the recovery key stopped half way, or key files of this app went missing. Enter the same 24 words as before to finish.</string>
+    <string name="sec_unfinished_app_lock">If you do not have those words, turn the app lock off first. Then you can start over here with a new recovery key.</string>
+    <string name="sec_words_kept_here">This phone still keeps the words. Show them, write them down, then enter them.</string>
     <string name="sec_finish">Enter the words to finish</string>
     <string name="sec_start_over">I do not have those words</string>
     <string name="sec_set_up">This app has its keys from your recovery key. Its short name is %1$s. The short name is not secret and opens nothing.</string>
@@ -50,6 +52,8 @@
     <string name="sec_section_repair">Damaged key files</string>
     <string name="sec_repair">A key file of this app is damaged. Enter your 24 words to repair it. If the words are right, nothing is lost.</string>
     <string name="sec_repair_button">Enter the words to repair</string>
+    <string name="sec_section_missing">Missing key files</string>
+    <string name="sec_missing">A key file of this app is missing. Enter your 24 words to make it again. If the words are right, nothing is lost.</string>
     <string name="sec_give_up_text">Some files of this app cannot be opened, because the key file that opens them is damaged. No recovery words can bring it back.</string>
     <string name="sec_give_up_button">Give up these files</string>
     <string name="sec_give_up_title">Give up these files?</string>
@@ -57,7 +61,8 @@
     <string name="sec_give_up_confirm">Give up the files</string>
     <string name="sec_cancel">Cancel</string>
     <string name="sec_start_over_title">Start over?</string>
-    <string name="sec_start_over_text">You use a new recovery key, or other words. The words of the setup that stopped will no longer work for this app. Files on this phone stay.</string>
+    <string name="sec_start_over_text">You use a new recovery key, or other words. The old words will no longer work for this app. A backup made with them opens only with them, and this app no longer syncs with apps that use them. Files on this phone stay.</string>
+    <string name="sec_start_over_text_files">You use a new recovery key, or other words. The old words will no longer work for this app. A backup made with them opens only with them, and this app no longer syncs with apps that use them. The key for files is gone, and only the old words can bring it back. If you start over, files and photos that do not open now can never be opened again. Everything else in this app stays, such as what you typed.</string>
     <string name="sec_start_over_create">Create a new recovery key</string>
     <string name="sec_start_over_enter">Enter other words</string>
 
@@ -94,7 +99,7 @@
     <string name="sec_problem_cannot_make_key">Android could not make a key for this app. Try again later.</string>
     <string name="sec_problem_key_id_in_use">These words cannot be used in this app, because their short name is already taken by another key. This is very rare. Check the words and try again.</string>
     <string name="sec_problem_file_keys_damaged">A key file for files is damaged. Give those files up on the security screen first. Then try again.</string>
-    <string name="sec_problem_setup_unfinished">Setting up a recovery key stopped half way in this app. Open the security screen to finish it or to start over.</string>
+    <string name="sec_problem_setup_unfinished">Setting up a recovery key stopped half way in this app, or key files went missing. Open the security screen to finish it.</string>
     <string name="sec_problem_already_set_up">This app already has a recovery key.</string>
     <string name="sec_unsure_title">The app cannot tell now</string>
     <string name="sec_problem_cannot_tell">Your recovery key may be set up, or not. Keep the paper with your 24 words. The security screen can say in a moment whether this app has its keys.</string>
@@ -111,7 +116,8 @@
     <string name="sec_enter_older">These are the words of an older recovery key of this app. Enter the words of the current one.</string>
     <string name="sec_enter_different">This app has its keys from another recovery key, whose short name is %1$s. These words belong to a different one.</string>
     <string name="sec_enter_different_no_name">This app has its keys from another recovery key. These words belong to a different one.</string>
-    <string name="sec_enter_start_over_offer">These words do not finish the setup that stopped. You can start over with them instead. Files on this phone stay.</string>
+    <string name="sec_enter_start_over_offer">These are not the words that this app had before. You can start over with them instead. The old words will then no longer work for this app. A backup made with them opens only with them, and this app no longer syncs with apps that use them. Files on this phone stay.</string>
+    <string name="sec_enter_start_over_offer_files">These are not the words that this app had before. You can start over with them instead. The old words will then no longer work for this app. A backup made with them opens only with them, and this app no longer syncs with apps that use them. Files and photos that do not open now can never be opened again: only the old words can bring back their key. Everything else in this app stays, such as what you typed.</string>
     <string name="sec_enter_start_over">Start over with these words</string>
     <string name="sec_enter_other">Enter other words</string>
 
@@ -154,7 +160,8 @@
     <string name="sec_app_lock_protects">What the app lock protects: your files and attachments need the system prompt for their keys. Your records are only hidden behind the lock screen. They are not encrypted by the app lock. Android\'s own encryption protects them while the phone is locked.</string>
     <string name="sec_cannot_no_screen_lock">The app lock needs a screen lock. Set a PIN, pattern or password in Android\'s settings first.</string>
     <string name="sec_cannot_no_key">The app lock needs a recovery key first. Your 24 words bring the app\'s files back if the key of the app lock is ever lost.</string>
-    <string name="sec_cannot_unfinished">Setting up the recovery key stopped half way. Finish it on the security screen first.</string>
+    <string name="sec_cannot_unfinished">Setting up the recovery key stopped half way, or key files went missing. Finish it on the security screen first.</string>
+    <string name="sec_cannot_missing">A key file of this app is missing. Enter your 24 words on the security screen first.</string>
     <string name="sec_cannot_moving">The app is still moving the keys of its files under your recovery key. Try again in a moment.</string>
     <string name="sec_cannot_not_now">The app lock cannot be turned on right now. Try again in a moment.</string>
     <string name="sec_turn_on">Turn on the app lock</string>
@@ -259,7 +266,7 @@
     <string name="sec_sign_other_key">%1$s has no keys of the recovery key %2$s, which your sync server uses. Allow it in an app that has them.</string>
     <string name="sec_sign_no_keys">%1$s has no recovery key yet, so it cannot add this phone to your sync server. Set up the recovery key in %1$s first.</string>
     <string name="sec_sign_not_kept">%1$s does not keep the recovery key on this phone now. Maybe the screen lock was removed. Go back to Sync and enter the words in %1$s instead.</string>
-    <string name="sec_sign_damaged">A key file of %1$s is damaged. Open %1$s and enter your 24 words there to repair it, then try again.</string>
+    <string name="sec_sign_damaged">A key file of %1$s is damaged or missing. Open %1$s and enter your 24 words there, then try again.</string>
     <string name="sec_sign_failed">%1$s could not sign now. Try again in a moment.</string>
 
     <!-- The asking app's "Get the keys" screen (ADR 0041). -->

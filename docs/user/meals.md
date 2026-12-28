@@ -134,7 +134,7 @@ row then shows no image.
 | The photo says | What it means | What you can do |
 |---|---|---|
 | Not on this phone | The photo is not here, for example after a restore of a backup that did not hold it, or while sync has not brought it yet | Wait for sync, or restore a backup that holds the photo. If a restore said some photos could not be moved in, restore it again. **Remove** removes it, on every phone that syncs |
-| Meals cannot open its photos now. Open Recovery key in Settings. | The app lock was reset, or a key file is damaged | Open **Recovery key** in Settings |
+| Meals cannot open its photos now. Open Recovery key in Settings. | The app lock was reset, or a key file is damaged or missing | Open **Recovery key** in Settings |
 | This photo can no longer be opened | Its key was given up, or it needs another recovery key | **Remove** it |
 | This photo is damaged | Its stored copy, or its key, is cut or changed | First try to get it back, with the steps below. Then **Remove** it, and add it again |
 
@@ -448,15 +448,17 @@ the words, so you would lose everything.
    the words can be missing. In **Settings**, tap **Recovery key**. If
    the screen has one of these buttons, tap it and type your words:
    **Enter the words to keep it here**, **Enter the words to repair**,
-   **Enter the words to finish** or **I have a recovery key**. If it has
-   **Get the keys from** another app, that works too, with no words to
-   type. Do not tap **Create a recovery key**: a new key does not open
-   your old photos. After the words, your photos open again, and you are
-   done. If the app lock is off, turn it on again.
+   **Enter the words to finish**, **I have a recovery key** or, from the
+   next version on, **Enter the words**. If it has **Get the keys from**
+   another app, that works too, with no words to type. Do not tap
+   **Create a recovery key**: a new key does not open your old photos.
+   After the words, your photos open again, and you are done. If the app
+   lock is off, turn it on again.
 2. If the screen has only **Show the recovery key**, version 1.0.0 does
-   not take the words there. Tap that button, and check that the 24
-   words on your paper are the same. If the paper is lost, write them
-   down again. The next steps need them.
+   not take the words there. The next version does: if there is one,
+   update Meals and do step 1. If not, tap that button, and check that
+   the 24 words on your paper are the same. If the paper is lost, write
+   them down again. The next steps need them.
 3. Make a backup. Go on with step 4 only if all of this is so: Meals
    says "The backup is written and checked.", it names no photo that is
    not in the backup, and Settings has no section **Damaged file**. If
@@ -655,7 +657,8 @@ Other:
     character after them.
 25. If the keys of Meals are gone from this phone, but the phone still
     keeps your recovery key, the screen behind **Recovery key** has no
-    button to enter your 24 words. There is another way
+    button to enter your 24 words. The next version has one. Until then
+    there is another way
     ([If Meals cannot use its keys](#if-meals-cannot-use-its-keys)).
 26. Another app can open a second screen of Meals over the first. If you
     then tap **Take a photo** in a form on each, both cameras write into
@@ -663,7 +666,8 @@ Other:
     says "The camera gave no photo. Take it again." Use one camera at a
     time. Photos that a form or a meal already shows are safe.
 27. If the phone's storage fails just as Meals opens its file, Meals can
-    close without a message. Open it again.
+    close without a message. Open it again. The next version says that
+    it could not open your meals.
 
 Not in version 1.0.0:
 

@@ -13,6 +13,10 @@ import app.shkriuss.core.testing.MigrationTestRule
 import app.shkriuss.core.testing.TestClock
 import app.shkriuss.core.testing.TestIdSource
 import app.shkriuss.core.testing.changeNumberProblems
+import java.util.concurrent.CyclicBarrier
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -70,6 +74,35 @@ class SampleMigrationTest {
         val expected = SampleNote(RecordFields(ID_LIVE, 100, 200, null), changeNumber = 4, title = "Milk", pinned = false)
         assertEquals(listOf(expected), notes)
         assertEquals("The counter goes on from version 1's last number", 8L, next.changeNumber)
+    }
+
+    /** Room's lock between instances is one of the process, not a file ([systemSqliteDatabaseBuilder]). A second run of the migration would fail. */
+    @Test
+    fun severalInstancesInOneProcessMigrateTheDatabaseOnce() {
+        migrations.createDatabase(1).use(::insertVersion1Rows)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val databases = List(INSTANCES) {
+            systemSqliteDatabaseBuilder<SampleDatabase>(DatabaseFile(context, migrations.databaseName, folders = emptyList()))
+                .addMigrations(*SampleMigrations.All.toTypedArray())
+                .build()
+        }
+
+        val together = CyclicBarrier(INSTANCES)
+        val live = try {
+            runBlocking(Dispatchers.IO) {
+                databases.map { database ->
+                    async {
+                        together.await()
+                        database.notes().live()
+                    }
+                }.awaitAll()
+            }
+        } finally {
+            databases.forEach { it.close() }
+        }
+
+        val expected = SampleNote(RecordFields(ID_LIVE, 100, 200, null), changeNumber = 4, title = "Milk", pinned = false)
+        assertEquals(List(INSTANCES) { listOf(expected) }, live)
     }
 
     @Test
@@ -145,6 +178,7 @@ class SampleMigrationTest {
         }
 
     private companion object {
+        const val INSTANCES = 6
         // Not the IDs a TestIdSource hands out, so new records do not clash.
         const val ID_LIVE = "11111111-1111-4111-8111-000000000001"
         const val ID_DELETED = "11111111-1111-4111-8111-000000000002"

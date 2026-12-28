@@ -106,11 +106,17 @@ fun EnterContent(screen: EnterScreen, previewBuild: Boolean, actions: EnterActio
                     ?: stringResource(R.string.sec_enter_different_no_name),
                 action = ShkStateAction(stringResource(R.string.sec_enter_other), actions.onEnterOther),
             )
-            EnterStartOverOffer -> {
-                Paragraph(stringResource(R.string.sec_enter_start_over_offer))
+            is EnterStartOverOffer -> {
+                Paragraph(stringResource(if (screen.losesFiles) R.string.sec_enter_start_over_offer_files else R.string.sec_enter_start_over_offer))
                 Buttons {
-                    ShkFilledButton(stringResource(R.string.sec_enter_start_over), actions.onStartOverWithThese)
-                    ShkTonalButton(stringResource(R.string.sec_enter_other), actions.onEnterOther)
+                    if (screen.losesFiles) {
+                        // The words in question were perhaps a mix-up, and this way loses the app's files: it is not the first one offered.
+                        ShkFilledButton(stringResource(R.string.sec_enter_other), actions.onEnterOther)
+                        ShkTonalButton(stringResource(R.string.sec_enter_start_over), actions.onStartOverWithThese)
+                    } else {
+                        ShkFilledButton(stringResource(R.string.sec_enter_start_over), actions.onStartOverWithThese)
+                        ShkTonalButton(stringResource(R.string.sec_enter_other), actions.onEnterOther)
+                    }
                 }
             }
             is FlowStep -> FlowStepContent(screen, actions.step)

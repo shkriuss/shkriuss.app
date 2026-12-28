@@ -53,9 +53,9 @@ exported, with no permission: it checks the calling app first
 
 | Screen | What it shows |
 |---|---|
-| `SecurityActivity` | Where the recovery key stands: none, a setup that stopped, or set up with its key ID. With none, it says how to use a key that another app of the suite has: "If another shkriuss app already has your recovery key, tap I have a recovery key and enter the same words." With a keeper on the phone, also **Get the keys from Water**. Whether this phone keeps it, or which app does: "The recovery key is kept in Water", with **Open Water**. While the kept copy cannot be read, it says that it cannot tell, with **Try again**, and still names another app that keeps the key. The app lock: on, off, reset, or that it cannot tell. The screen lock. Each hardware key and where it lives: StrongBox, TEE, secure hardware of an unnamed kind, or software only, and whether one may be missing from the list because it cannot be read. A repair notice, and "Give up these files" when a keyset no words can bring back is damaged. |
-| `CreateRecoveryKeyActivity` | Before the words; the 24 words; four of them to confirm at positions picked at random; storing; keeping the key with the system prompt; done. If storing fails and the keys are in place all the same, the flow goes on. If the app cannot read what is stored, it says that it cannot tell now, and to keep the paper. If only keeping fails, it says that the recovery key is set up, and offers another try. If the kept copy is in place after a failure all the same, the end says that this phone keeps the key, and if it cannot be read, that the app cannot tell now. With the start-over extra, the new key starts a stopped setup over. When a damaged key file would stop the new key, it says so before it shows any words. |
-| `EnterRecoveryKeyActivity` | The 24 words, typed one at a time; the check; storing, which also repairs a damaged keyset, and which can fail as in the create flow; keeping, as in the create flow; done. An app that may keep the key already gets no other try when keeping cannot begin: the end says that this phone keeps it, or that the app cannot tell now. Other words in a stopped setup offer to start over. When a damaged key file would stop all words, it says so before the first word. When it would stop only starting over, it says so in place of the offer, and with the start-over extra before the first word. While the words of the stopped setup would still repair a damaged file, other words get neither: the screen says only that they belong to another recovery key. |
+| `SecurityActivity` | Where the recovery key stands: none, unfinished, or set up with its key ID. Unfinished means that a setup stopped, or that key files with `record` among them went missing ([Unfinished, or a new app](../security/crypto-design.md#unfinished-or-a-new-app)). Then the screen asks for the same words, and has a button that shows them if this phone still keeps them. "I do not have those words" is there only when the user can start over, and its dialog says plainly if the files of the app are then lost. With the app lock on, the screen says to turn it off first. With none, it says how to use a key that another app of the suite has: "If another shkriuss app already has your recovery key, tap I have a recovery key and enter the same words." With a keeper on the phone, also **Get the keys from Water**. Whether this phone keeps it, or which app does: "The recovery key is kept in Water", with **Open Water**. While the kept copy cannot be read, it says that it cannot tell, with **Try again**, and still names another app that keeps the key. The app lock: on, off, reset, or that it cannot tell. The screen lock. Each hardware key and where it lives: StrongBox, TEE, secure hardware of an unnamed kind, or software only, and whether one may be missing from the list because it cannot be read. A repair notice, or "Missing key files" when a key file is missing beside a `record`: both ask for the words, also while this phone keeps them. "Give up these files" when a keyset no words can bring back is damaged. |
+| `CreateRecoveryKeyActivity` | Before the words; the 24 words; four of them to confirm at positions picked at random; storing; keeping the key with the system prompt; done. If storing fails and the keys are in place all the same, the flow goes on. If the app cannot read what is stored, it says that it cannot tell now, and to keep the paper. If only keeping fails, it says that the recovery key is set up, and offers another try. If the kept copy is in place after a failure all the same, the end says that this phone keeps the key, and if it cannot be read, that the app cannot tell now. With the start-over extra, the new key starts an unfinished setup over. Without it, or while starting over is not offered, an unfinished setup sends the user to the security screen before any words show. When a damaged key file would stop the new key, it says so before it shows any words. |
+| `EnterRecoveryKeyActivity` | The 24 words, typed one at a time; the check; storing, which also makes a missing keyset again and repairs a damaged one, and which can fail as in the create flow; keeping, as in the create flow; done. An app that may keep the key already gets no other try when keeping cannot begin: the end says that this phone keeps it, or that the app cannot tell now. Other words in an unfinished setup offer to start over, where the security screen offers it too. When a damaged key file would stop all words, it says so before the first word. When it would stop only starting over, it says so in place of the offer, and with the start-over extra before the first word. While the words of the unfinished setup would still repair a damaged file, other words get neither: the screen says only that they belong to another recovery key. |
 | `ShowRecoveryKeyActivity` | Before the prompt; the words, once per prompt. It says that this phone does not keep the key only when that is certain. While the keys cannot be read, it offers **Try again**. |
 | `AppLockActivity` | The app lock screen ([The app lock](#the-app-lock)). |
 | `TurnOnAppLockActivity` | Turning the app lock on: the warning, the words, the prompt. In an app that does not keep the key, with a keeper of its key on the phone, also **Check the words in Water**. |
@@ -104,7 +104,7 @@ What it does:
    |---|---|---|
    | A backup, the app lock, or sync | "Set up your recovery key first", with one sentence on why, which differs for the three, and under it: "If another shkriuss app already has your recovery key, tap I already have one and enter the same words." | **Create a recovery key**, **I already have one**, **Not now**. For sync, **I already have one** comes first (the owner's decision): every phone that syncs needs the same words. With a keeper on the phone, also **Get the keys from Water**, one for each keeper. |
    | A restore | "Enter your recovery key first" | **Enter the words**, **Cancel**. There is no "create": a new key cannot open an old backup. With a keeper on the phone, also **Get the keys from Water**. |
-   | A setup that stopped, whatever was started | "Finish your recovery key" | **Open the security screen**, **Not now** |
+   | An unfinished setup, whatever was started | "Finish your recovery key" | **Open the security screen**, **Not now** |
 
 4. A button opens `CreateRecoveryKeyActivity`, `EnterRecoveryKeyActivity`,
    `GetKeysActivity` or `SecurityActivity`. The keepers are asked when
@@ -284,8 +284,9 @@ Sync's join step 6:
 Keepers on the other screens:
 
 1. The security screen lists the keepers each time it comes to the
-   front. With no recovery key, or a setup that stopped, it offers **Get
-   the keys from Water** for every keeper. With a keyset file to repair,
+   front. With no recovery key, or an unfinished setup, it offers **Get
+   the keys from Water** for every keeper. With a keyset file to repair
+   or a missing one,
    or an app lock that was reset, it offers it for the keepers of its own
    key ID, or for every keeper when it cannot tell its key ID, as with a
    damaged `record` (`SecurityState.getKeysKeepers`). Set up and not kept: "The recovery key is kept in Water",
@@ -768,7 +769,8 @@ guide says so.
 4. It shows:
    - the state: on, off, or reset;
    - why the app lock cannot be turned on: no screen lock, no recovery
-     key, a setup that stopped, or file keys still moving;
+     key, an unfinished setup, a missing key file, or file keys still
+     moving;
    - turn on, and turn off (after a dialog);
    - while on: "Lock the app" (a dialog of the five choices) and, in an
      app that shows notifications, the switch "Show the text in
@@ -873,6 +875,12 @@ file says that.
   asked for before the show screen stopped shows no words, also when the
   stop runs before its answer arrives. A flow on its failure screen
   holds no recovery key.
+- `MissingKeyFilesTest`: every one of `record`, `backup` and `file-key`
+  missing, alone and together, with the recovery key kept or not and the
+  app lock on or off. The security screen always has a button for the
+  words, they bring every key and file back, and nobody is sent to a new
+  recovery key as in a new app. What starting over warns of, and that a
+  new app still gets its first recovery key.
 - `SecurityActivitiesTest`: every screen blocks screenshots and keeps
   autofill and content capture away. Every screen ignores a covered tap,
   every view of it is marked for accessibility tools only, and it hides
@@ -1003,7 +1011,7 @@ file says that.
   check refuses an app that does not start locked. `MergedManifestTest`
   of `core/testing`: how the check reads a merged manifest.
 - `FirstNeedFormTest`: which form shows for each need, with keys, with
-  none and after a setup that stopped. `FirstNeedTest`: with keys the
+  none and with an unfinished setup. `FirstNeedTest`: with keys the
   app goes on at once and no dialog shows; each form with its words and
   buttons; the screen each button opens; the app goes on when that
   screen closes and the keys are there; nothing happens when it closes

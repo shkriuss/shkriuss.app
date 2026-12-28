@@ -70,7 +70,7 @@ class FileKeyMoveTest {
     fun theWholeMoveWithoutAStop() {
         val (app, files) = appWithFiles()
         assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
-        assertEquals(listOf("file-key-old", "file-key", "backup", "record"), app.store.changes)
+        assertEquals(listOf("file-key-old", "file-key", "backup", "note", "record"), app.store.changes)
 
         // The old keyset opens what it sealed. New file keys are sealed by the derived key.
         val crypto = app.open()
@@ -107,7 +107,7 @@ class FileKeyMoveTest {
 
     @Test
     fun stoppedBeforeEachChangeAndContinuedWithTheSameWords() {
-        (1..4).forEach { stopBefore ->
+        (1..5).forEach { stopBefore ->
             val (app, files) = appWithFiles()
             val crypto = app.open()
             app.store.stopBeforeChange = stopBefore
@@ -259,7 +259,7 @@ class FileKeyMoveTest {
     @Test
     fun aSetupThatStoredADerivedKeysetIsNotFinishedByADifferentRecoveryKey() {
         val other = RecoveryKey.ofBytes(ByteArray(32) { 0x42 })
-        (3..4).forEach { stopBefore ->
+        (3..5).forEach { stopBefore ->
             val (app, files) = appWithFiles()
             val crypto = app.open()
             app.store.stopBeforeChange = stopBefore
@@ -306,7 +306,7 @@ class FileKeyMoveTest {
         val oldBefore = app.snapshot().getValue("file-key-old")
 
         assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(other))
-        assertEquals(listOf("file-key", "backup", "record"), app.store.changes)
+        assertEquals(listOf("file-key", "backup", "note", "record"), app.store.changes)
         assertEquals("file-key-old is never written again", oldBefore, app.snapshot().getValue("file-key-old"))
         val after = app.open()
         assertEquals(other.keyId, after.status().keyId)
@@ -415,7 +415,7 @@ class FileKeyMoveTest {
         assertEquals(listOf("file-key"), app.store.changes)
 
         assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(recoveryKey))
-        assertEquals(listOf("backup", "record"), app.store.changes)
+        assertEquals(listOf("backup", "note", "record"), app.store.changes)
         assertNull(app.keyOf(KeysetName.FILE_KEY_OLD))
         assertFalse(app.open().setup.fileKeyMoveIsPending())
     }
@@ -440,7 +440,7 @@ class FileKeyMoveTest {
         assertEquals(recoveryKey.keyId, SealedBlobs.keyIdOf(BlobKind.WRAPPED_FILE_KEY, wrapped))
 
         assertEquals(KeySetupResult.STORED, app.open().setup.storeDerivedKeys(other))
-        assertEquals(listOf("file-key-old", "file-key", "backup", "record"), app.store.changes)
+        assertEquals(listOf("file-key-old", "file-key", "backup", "note", "record"), app.store.changes)
         val after = app.open()
         assertTrue(after.setup.fileKeyMoveIsPending())
         assertEquals(other.keyId, after.status().keyId)

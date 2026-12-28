@@ -112,6 +112,54 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
     /** The stored bytes of [name], or null. */
     fun storedBlob(name: KeysetName): ByteArray? = store.read(name)
 
+    /**
+     * The key ID of the recovery key that this app got its keys from last,
+     * as the app wrote it down in a small file of its own, the note of the
+     * recovery key ("The note of the recovery key" in crypto-design.md).
+     * It is not secret and opens nothing. It says two things when `record`
+     * is gone: that the app had a recovery key, and which one.
+     *
+     * Null if there is no note, or if it is damaged. Throws [BlobException]
+     * if it may be there but Android cannot read it now.
+     */
+    fun notedKeyId(): KeyId? {
+        val bytes = store.readNote() ?: if (store.isNoteMissing()) return null else throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+        return if (bytes.size == NOTE_BYTES) KeyId.fromBytes(bytes) else null
+    }
+
+    /**
+     * Writes [keyId] down as the recovery key of this app, if the note does
+     * not say so already. Call it just before `record` is stored from that
+     * key: a stop between the two leaves a setup that the same words
+     * finish. Throws [BlobException] if the note cannot be written now.
+     */
+    fun noteKeyId(keyId: KeyId) {
+        if (notedKeyId() != keyId) store.replaceNote(keyId.toBytes())
+    }
+
+    /**
+     * True if the app has no `record`, but something shows that it has, or
+     * had, a recovery key: a setup stopped half way, or key files went
+     * missing. Then only the same words finish the setup, or
+     * [KeySetup.startOver] begins again, and a new key made as in a new app
+     * could close files for good.
+     *
+     * What shows it: the note of the recovery key, a kept recovery key, a
+     * `file-key-kept`, a `file-key` under the Lock key, a `backup` or a
+     * `file-key-old`. No app that never had a recovery key has one of
+     * them. A `file-key` alone shows nothing: it can be the random one.
+     *
+     * "No `record`" is Android's certain answer. For the others a file that
+     * may be there is enough: the app then asks for the words. Throws
+     * [BlobException] if only a `backup` or a `file-key-old` could show it
+     * and Android cannot read that now: then nobody can tell.
+     */
+    fun setupIsUnfinished(): Boolean = isMissing(KeysetName.RECORD) && (
+        !store.isNoteMissing() || !isMissing(KeysetName.RECOVERY) || !isMissing(KeysetName.FILE_KEY_KEPT) ||
+            namedKeyOrNull(KeysetName.FILE_KEY)?.kind == HardwareKeyKind.LOCK ||
+            blobIfReadable(KeysetName.BACKUP) != null || blobIfReadable(KeysetName.FILE_KEY_OLD) != null
+        )
+
     /** True if a prompt in this run found the file of [name] damaged. */
     fun isDamagedBehindPrompt(name: KeysetName): Boolean = name in damagedBehindPrompt
 
@@ -401,6 +449,10 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      *    of each one or knows for certain that it is not there. It deletes
      *    only keys the Keystore's list shows, so a list that failed
      *    deletes nothing.
+     * 3. Writes the note of the recovery key, if there is none and
+     *    `record` opens: an app that got its keys before it wrote notes.
+     *    Never in the Sync app: its `record` is a name key, which the words
+     *    do not bring back, and leaving the server deletes it.
      */
     fun start() = locked {
         var everyFileRead = store.tidy() != null
@@ -419,6 +471,18 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
             }
         }
         if (everyFileRead) deleteKeysNotIn(named)
+        noteKeyOfRecord()
+    }
+
+    private fun noteKeyOfRecord() {
+        if (app == RecoveryKeyDeriver.SYNC) return
+        try {
+            if (notedKeyId() != null) return
+            val record = look(KeysetName.RECORD) as? Stored.Open ?: return
+            noteKeyId(KeysetCodec.primaryId(record.keyset))
+        } catch (_: BlobException) {
+            // Tried again at the next start.
+        }
     }
 
     private fun deleteKeysNotIn(named: Set<HardwareKeyRef>) {
@@ -447,8 +511,8 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * The keysets that seal and open file keys, locked. With the app lock
      * on they are there only between unlock and lock.
      *
-     * With [create], an app that has no `file-key` yet and no recovery key
-     * gets one random key, which exists only on this phone: adding files
+     * With [create], an app that has no `file-key` yet and never had a
+     * recovery key gets one random key, which exists only on this phone: adding files
      * needs no recovery key. If its file cannot be written, this throws an
      * [IOException] that is no [BlobException] ([storeFirstFileKey]).
      */
@@ -463,8 +527,9 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
         is Stored.Open -> stored.keyset
         is Stored.Damaged -> throw BlobException(BlobAnswer.DAMAGED_OR_CHANGED)
         is Stored.Missing -> {
-            // A random file-key only in an app that Android says for certain has no record yet.
-            if (!create || !isMissing(KeysetName.RECORD)) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
+            // A random file-key only in an app that Android says for certain has no record yet, and that never had one:
+            // the words bring back the file-key that went missing.
+            if (!create || !isMissing(KeysetName.RECORD) || setupIsUnfinished()) throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
             KeysetCodec.newRandom(KeysetType.SEALING).also(::storeFirstFileKey)
         }
         else -> throw BlobException(BlobAnswer.NEEDS_KEYS_NOT_HERE_NOW)
@@ -549,4 +614,9 @@ internal class KeyVault(val app: AppName, private val store: KeysetStore, val ha
      * hardware key").
      */
     fun mayShareFileKeys(): Boolean = isStored(KeysetName.RECORD) && isMissing(KeysetName.FILE_KEY_OLD)
+
+    private companion object {
+        /** A key ID ([KeyId.toBytes]). */
+        const val NOTE_BYTES = 4
+    }
 }

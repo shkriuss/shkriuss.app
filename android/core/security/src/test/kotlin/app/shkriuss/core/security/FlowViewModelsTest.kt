@@ -196,7 +196,7 @@ class FlowViewModelsTest {
         val model = enter(app)
 
         enterAll(model, fresh.words())
-        assertEquals(EnterStartOverOffer, model.state.value)
+        assertEquals(EnterStartOverOffer(), model.state.value)
         model.onStartOverWithThese()
         answer(model, PromptOutcome.SUCCEEDED)
 
@@ -223,11 +223,83 @@ class FlowViewModelsTest {
     fun createWithoutStartOverInAStoppedSetupSendsTheUserToTheSecurityScreen() {
         val (app, folder) = newApp()
         stoppedSetup(app, folder, app.crypto.setup.createRecoveryKey())
-        val model = create(app)
+        assertEquals("before any words show", FlowFailed(SecurityProblem.SETUP_UNFINISHED), create(app).state.value)
+    }
 
-        createUpToKeeping(model)
+    @Test
+    fun startingOverShowsAndTakesNoWordsWhileNobodyNeedsTo() {
+        val (kept, keptFolder) = newApp()
+        val key = kept.crypto.setup.createRecoveryKey()
+        kept.crypto.setup.storeDerivedKeys(key)
+        assertEquals(FlowFailed(SecurityProblem.ALREADY_SET_UP), create(kept, startOver = true).state.value)
+        assertEquals(FlowFailed(SecurityProblem.ALREADY_SET_UP), enter(kept, startOver = true).state.value)
 
-        assertEquals(FlowFailed(SecurityProblem.SETUP_UNFINISHED), model.state.value)
+        kept.crypto.setup.beginKeepRecoveryKey(key)!!.finish()
+        assertTrue(File(keptFolder, "record").delete())
+        val (locked, lockedFolder) = newApp()
+        withTheAppLockOn(locked)
+        assertTrue(File(lockedFolder, "record").delete())
+        listOf("the phone keeps the words" to kept, "the app lock is on" to locked).forEach { (why, app) ->
+            assertEquals(why, FlowFailed(SecurityProblem.SETUP_UNFINISHED), create(app, startOver = true).state.value)
+            assertEquals(why, FlowFailed(SecurityProblem.SETUP_UNFINISHED), enter(app, startOver = true).state.value)
+        }
+    }
+
+    @Test
+    fun otherWordsGetNoOfferToStartOverWhileThePhoneKeepsTheRightOnes() {
+        val (app, folder) = newApp()
+        val key = app.crypto.setup.createRecoveryKey()
+        app.crypto.setup.storeDerivedKeys(key)
+        app.crypto.setup.beginKeepRecoveryKey(key)!!.finish()
+        listOf("record", "backup", "file-key").forEach { assertTrue(File(folder, it).delete()) }
+        val model = enter(app)
+
+        enterAll(model, app.crypto.setup.createRecoveryKey().words())
+
+        assertEquals(EnterDifferentKey(null), model.state.value)
+    }
+
+    @Test
+    fun startingOverWithoutTheKeyOfTheFilesSaysThatTheyAreLost() {
+        val (app, folder) = newApp()
+        app.crypto.setup.storeDerivedKeys(app.crypto.setup.createRecoveryKey())
+        listOf("record", "file-key").forEach { assertTrue(File(folder, it).delete()) }
+        val model = enter(app)
+
+        enterAll(model, app.crypto.setup.createRecoveryKey().words())
+
+        assertEquals(EnterStartOverOffer(losesFiles = true), model.state.value)
+    }
+
+    @Test
+    fun startingOverAfterAResetOfTheAppLockSaysThatItIsOff() {
+        listOf("a new key", "other words").forEach { way ->
+            val (app, folder) = newApp()
+            withTheAppLockOn(app)
+            app.crypto.appLock.lock()
+            app.screenLock = false
+            app.screenLock = true
+            assertEquals(AppLockState.RESET, app.crypto.appLock.state())
+            assertTrue(File(folder, "record").delete())
+            var told = 0
+            val end = if (way == "a new key") {
+                val model = CreateViewModel(app.crypto, startOver = true, inline, Random(7), onAppLockChanged = { told++ })
+                createUpToKeeping(model)
+                answer(model, PromptOutcome.SUCCEEDED)
+                model.state.value
+            } else {
+                val model = EnterViewModel(app.crypto, startOver = false, inline, onAppLockChanged = { told++ })
+                enterAll(model, app.crypto.setup.createRecoveryKey().words())
+                assertEquals(EnterStartOverOffer(losesFiles = true), model.state.value)
+                model.onStartOverWithThese()
+                answer(model, PromptOutcome.SUCCEEDED)
+                model.state.value
+            }
+
+            assertEquals(way, FlowDone(Kept.KEPT, appLockOff = true), end)
+            assertEquals(way, AppLockState.OFF, app.crypto.appLock.state())
+            assertEquals("$way: the watcher is told, so it shows no notice of its own", 1, told)
+        }
     }
 
     @Test
@@ -517,6 +589,8 @@ class FlowViewModelsTest {
      */
     private fun failAtTheEndOfStoring(app: SoftwareKeysApp, folder: File, words: List<String>, unreadable: Boolean) {
         folder.listFiles()?.forEach { it.delete() }
+        // The note of the recovery key lies beside the folder. It would refuse other words.
+        File(folder.parentFile, "${folder.name}-recovery-key-id").delete()
         stoppedSetup(app, folder, (RecoveryWords.parse(words.joinToString(" ")) as RecoveryWordsResult.Accepted).recoveryKey)
         app.keysetChangeFails = true
         if (unreadable) app.keysetReadFails = { name -> name == "record" }

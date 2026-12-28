@@ -7,6 +7,16 @@ Its specification is
 
 ## Unreleased
 
+- If key files of Meals go missing, for example after a fault of the
+  phone's storage, the security screen now always has a button for your
+  24 words, and they bring everything back. Before, the button was not
+  there if the phone kept the recovery key, and Meals could offer to
+  create a new recovery key as in a new app. A new key closed your
+  photos for good.
+- If the phone cannot open or make a file of the database, for example
+  because it is full, Meals now says that it could not open your meals.
+  Before, Meals could close without a message.
+
 ## 1.0.0 (2026-12-28)
 
 Released as `meals-v1.0.0`.

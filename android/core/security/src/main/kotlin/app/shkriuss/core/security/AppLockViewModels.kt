@@ -301,6 +301,8 @@ class AppLockViewModel internal constructor(
             !status.hasScreenLock -> CannotTurnOn.NO_SCREEN_LOCK
             status.setupIsUnfinished -> CannotTurnOn.SETUP_UNFINISHED
             !status.hasDerivedKeys -> CannotTurnOn.NO_RECOVERY_KEY
+            // Before the move, which a missing key file stops until the words bring it back.
+            status.keysAreMissing -> CannotTurnOn.KEYS_MISSING
             status.fileKeyMoveIsPending -> CannotTurnOn.FILE_KEYS_MOVING
             else -> CannotTurnOn.NOT_NOW
         },
