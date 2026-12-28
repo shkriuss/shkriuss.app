@@ -643,7 +643,10 @@ Android Keystore holds.
 - Nothing Notes decrypts is written anywhere but into a copy the user
   saves: an image is decoded in memory only, at the size it shows at,
   and goes when its row or the image view goes, when the note closes
-  and when Notes locks. A search is not stored.
+  and when Notes locks. Before a backup, every file is decrypted once to
+  check it, in memory only and a small piece at a time. Which files that
+  found damaged stays in memory, by their random IDs, until Notes stops.
+  A search is not stored.
 
 Android also keeps some things for Notes, outside Notes' folders:
 
@@ -685,8 +688,8 @@ app. Notes asks it not to learn them
      the phone, byte for byte as stored, still encrypted with its own
      key.
    - Not in it: the keysets, the recovery key, the preferences file,
-     change numbers, and the streams of files that are not on the phone
-     or are damaged.
+     change numbers, and the streams of files that are not on the phone,
+     are damaged or cannot be read.
    - Its size shows roughly how many notes and files it holds, and how
      large they are: 1 GB of files makes a backup of about 1 GB. The
      date is in the suggested name.

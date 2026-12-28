@@ -43,16 +43,15 @@ import kotlinx.coroutines.sync.withLock
  * order of their change numbers, because every text or every file record
  * at once is more than the app's memory holds. A file whose note is not on
  * this phone, which only sync can bring, is left out with its stream: a
- * restore refuses a file without its note. The
- * streams of the files of that read that are not deleted and are whole on
- * the phone follow, and the rest are counted as left out: a stream that is
- * missing or of another length, and one that was found damaged or could
- * not be read ([FilesLook.mayGoIntoABackup]). No stream is
- * removed while it runs: it holds `NotesRepository.streams`. The wipe of
- * the deleted records and the look through every file come before it
- * (`NotesBackups`). A deleted record
- * that still holds content stops it with [NotWipedException], so a backup
- * never holds deleted content.
+ * restore refuses a file without its note. The streams of the files of
+ * that read that are not deleted and are whole on the phone follow, and
+ * the rest are counted as left out: a stream that is missing or of another
+ * length, and one that was found damaged or could not be read
+ * ([FilesLook.mayGoIntoABackup]). No stream is removed while it runs: it
+ * holds `NotesRepository.streams`. The wipe of the deleted records and the
+ * look through every file come before it (`NotesBackups`). A deleted
+ * record that still holds content stops it with [NotWipedException], so a
+ * backup never holds deleted content.
  *
  * Reading ([restore]) takes the records in one write transaction through
  * `RecordWriter.takeFromBackup`, and stops with [UnreadableBackupException]
@@ -61,14 +60,14 @@ import kotlinx.coroutines.sync.withLock
  * that have no whole one here, also when the stored record was newer and
  * stayed: **Undo** makes a file's record newer, and its key and its bytes
  * never change. A stream that a read found damaged is not whole. Each that
- * moved in is told to [look], so that damage a read
- * found in the stream before no longer counts, and [afterRestore] runs the
- * sweep of every start: deleted records are wiped,
- * the files of deleted and wiped notes go with their note's time, and
- * streams that no record needs go (spec, "After a restore"). If the
- * stream of a file did not move in, the sweep still runs, and then
- * [restore] throws [FilesNotMovedInException] if that file is still not
- * deleted: a file that the sweep deleted with its note needs no stream.
+ * moved in is told to [look], so that damage a read found in the stream
+ * before no longer counts. Then [afterRestore] runs the sweep of every
+ * start: deleted records are wiped, the files of deleted and wiped notes
+ * go with their note's time, and streams that no record needs go (spec,
+ * "After a restore"). If the stream of a file did not move in, the sweep
+ * still runs, and then [restore] throws [FilesNotMovedInException] if that
+ * file is still not deleted: a file that the sweep deleted with its note
+ * needs no stream.
  *
  * The check of a backup runs the same checks of the records and the File
  * entries as the restore, and writes nothing ([checker]).
@@ -194,14 +193,13 @@ class NotesBackupContent(
      * Moves in, by a rename, each stream of [moveIn] that is not whole on
      * the phone: none there, or one of another length, which the staged one
      * replaces, or one that a read found damaged, if the staged one is
-     * whole (spec, "After a restore", point 1). A rename that fails, or
-     * a list of the staged streams that cannot be read, leaves those files
-     * as a stop would: they show "Not on this phone", or "This file is
-     * damaged", and restoring the
-     * same backup again brings them. Returns the `id`s of the files of
-     * [moveIn] that this is true of at the end. Each stream that
-     * moved in is told to [look], also when what follows its
-     * rename failed.
+     * whole (spec, "After a restore", point 1). A rename that fails, or a
+     * list of the staged streams that cannot be read, leaves those files as
+     * a stop would: they show "Not on this phone", or "This file is
+     * damaged", and restoring the same backup again brings them. Returns
+     * the `id`s of the files of [moveIn] that this is true of at the end.
+     * Each stream that moved in is told to [look], also when what follows
+     * its rename failed.
      */
     private suspend fun moveStreamsIn(from: CheckedBackup, moveIn: Map<String, Long>): Set<String> {
         if (moveIn.isEmpty()) return emptySet()

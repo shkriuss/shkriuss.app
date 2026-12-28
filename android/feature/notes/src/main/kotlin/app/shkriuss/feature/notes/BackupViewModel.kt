@@ -58,8 +58,9 @@ data class BackupScreen(
  * and the move of the file keys goes on.
  *
  * The work runs in the ViewModel's scope, so it goes on when Notes leaves
- * the screen (docs/apps/notes/spec.md, "Writing", point 5). Its step shows
- * again each time the whole percent changes.
+ * the screen (docs/apps/notes/spec.md, "Writing", point 6). Only the look
+ * through the files waits then ([FilesLook]). Its step shows again each
+ * time the whole percent changes.
  */
 class BackupViewModel(
     private val backups: NotesBackups,

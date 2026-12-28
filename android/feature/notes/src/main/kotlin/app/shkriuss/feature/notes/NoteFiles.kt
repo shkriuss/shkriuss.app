@@ -234,10 +234,9 @@ class FileReader(
      * throws its `SQLException`: the screen shows that it cannot open the
      * notes. A look at the storage that fails says nothing against the
      * file: only a stream that is certainly not here is missing. A stream
-     * of the right length is
-     * checked segment by segment only as it is read: once a read, an
-     * image, a copy or the look before a backup, met damage, the file is
-     * damaged from then on.
+     * of the right length is checked segment by segment only as it is read:
+     * once a read, an image, a copy or the look before a backup, met
+     * damage, the file is damaged from then on.
      */
     suspend fun stateOf(file: NoteFile): FileState = withContext(work) {
         val store = repository.store

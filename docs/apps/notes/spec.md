@@ -355,10 +355,14 @@ phone's time zone and format.
    `application/octet-stream`.
 4. It reserves the file's `id`, makes and wraps a new file key for that
    `id`, and encrypts the picked bytes into `<id>.part`, counting them.
-   The count is the truth, not the size the picker reports. At 25,000,001
-   bytes it stops and deletes the part: "ticket.jpg is larger than 25
-   MB." When the count takes all files past 1 GB, it stops the same way,
-   with the words of point 2.
+   The count is the size, not the one the picker reports. If the picker
+   gave a size and fewer bytes came, the file came incomplete. The part
+   is deleted and the file is not added, because the user may delete the
+   original next: "Could not read ticket.jpg. Pick it again." More bytes
+   than the picker said are taken. At 25,000,001 bytes it stops and
+   deletes the part: "ticket.jpg is larger than 25 MB." When the count
+   takes all files past 1 GB, it stops the same way, with the words of
+   point 2.
 5. It closes the stream, flushes the file, renames it to `<id>` and
    flushes the folder. Then one transaction writes the record and the
    note: it raises the note's `fileChanges`, or makes the note if it was
@@ -373,6 +377,12 @@ phone's time zone and format.
    not started yet start only while Notes is on the screen and the gate
    is open, because no new file key is made otherwise. They wait in the
    view model until then.
+   After the last file of a batch, and before the rest of a batch waits,
+   Notes checkpoints the write-ahead file: only then are the records of
+   the added files flushed to storage. The row of the last file goes
+   after that, because the user may delete the originals next. A
+   checkpoint that cannot finish is tried again in the background, and
+   the row does not wait for it.
 6. With the app lock on and set to lock when Notes leaves the screen,
    the picker locks Notes. The picked files wait in the view model until
    the gate is open again
@@ -406,9 +416,12 @@ phone's time zone and format.
 | The wrapped key or the stream is damaged, cut, or of the wrong length | "This file is damaged" | **Remove** |
 
 1. Notes finds the state when it shows the row, from the stream on the
-   phone and from what `FileCrypto` answers. A stream is checked segment
-   by segment as it is read, and is whole only when it has ended without
-   an error. A copy that meets damage stops, and the document stays, as
+   phone and from what `FileCrypto` answers. Only a stream that is
+   certainly missing, or certainly of another length, counts as that: a
+   look at the storage that fails says nothing against the file. A
+   stream is checked segment by segment as it is read, and is whole only
+   when it has ended without an error. A copy that meets damage stops, and
+   the document stays, as
    in [A write fails](#a-write-fails): "This file is damaged. Part of it
    may be in the place you chose. Delete it there." A document that
    Notes had not started to write, and that the storage app does not say
@@ -547,27 +560,27 @@ record needs, and the next start removes it.
 | Action | Writes, in order | If Notes stops in between |
 |---|---|---|
 | Typing | One transaction per save | What was typed since the last save is lost: at most the last 10 seconds, because Notes saves at least that often while typing goes on, and when it leaves the screen. |
-| Add a file | The part; the rename; the record | Before the record, the next start removes the part or the stream. The file is not added. |
+| Add a file | The part; the rename; the record; after the last file of a batch, the checkpoint | Before the record, the next start removes the part or the stream. The file is not added. After the record, only a power loss before the checkpoint can take it. |
 | Delete a note, remove a file | One transaction | Done. The next start wipes them: **Undo** is gone with the snackbar. |
 | The wipe | One transaction; then the streams; then the checkpoint | The next start removes the streams and checkpoints the write-ahead file. |
 | **Undo**, **Pin** | One transaction | Nothing half done. |
 | The file key move | One transaction per file | The next start goes on. |
 | Save a copy | The document only | A copy cut short stays where you chose. Notes cannot tell; save it again. |
-| A restore | One transaction; the streams move in; the wipe | A file whose stream has not moved yet shows "Not on this phone". Restoring the same backup again brings it ([backup-format.md](../../architecture/backup-format.md#the-restore-rule), point 5). |
+| A restore | One transaction; the streams move in; the wipe | A file whose stream has not moved yet shows "Not on this phone", or keeps its damaged stream. Restoring the same backup again brings it ([backup-format.md](../../architecture/backup-format.md#the-restore-rule), point 5). |
 
 ### A write fails
 
 | What fails | What follows |
 |---|---|
 | Saving a note | Nothing changes in the database. The text stays on the screen, with a line above the title: "Could not save the note. Notes tries again." It tries again at the next change. Closing the note then asks "This note is not saved", with **Try again** and **Discard changes**. Back, or a tap beside the question, keeps the note open with what is typed, and a note that was to open next does not open. |
-| Adding a file | The part, or the stream if it was already renamed, is deleted at once, and the file is not added: "Could not add ticket.jpg. The phone may be full." |
+| Adding a file | The part, or the stream if it was already renamed, is deleted at once, and the file is not added: "Could not add ticket.jpg. The phone may be full." If the picked file cannot be read, or came incomplete ([Adding a file](#adding-a-file), point 4): "Could not read ticket.jpg. Pick it again." |
 | Delete, remove, **Undo**, **Pin** | Nothing changes. A snackbar: "Could not change your notes. Try again." After an **Undo** that failed, that snackbar keeps **Undo**, for the same records: the press can be tried again, and nothing is wiped until the snackbar goes. |
 | The wipe, removing a stream, or the checkpoint | Tried again at the next start. Nothing shows, except before a backup: then the backup stops ([Writing](#writing), point 1). |
-| Reading a stream | The row's [state](#files-that-cannot-be-opened). |
+| Reading a stream | The row's [state](#files-that-cannot-be-opened). A read or a look at the storage that fails is not damage: it changes no state. Before a backup, a file that cannot be read twice is left out ([Writing](#writing), points 2 and 4). |
 | Writing a copy | Notes never deletes the document: when a delete fails, Android writes the error, which names the file, to the phone's log. Once Notes has started to write the document, or if the storage app says that it is empty: "Could not save the copy. Part of it may be in the place you chose. Delete it there." A document that Notes had not started to write, and that the storage app does not say is empty, such as a file you chose to replace, stays as it was: "Could not save the copy." |
 | Reading the database for a screen | `ShkErrorState`: "Could not open your notes." |
 | A backup or a restore | As in [Water](../water/spec.md#backup-and-restore-screens). A restore rolls back. |
-| Moving a restored file in | The rename fails, or the list of the staged streams cannot be read. The restored records stay, and Notes still sweeps ([After a restore](#after-a-restore)). The file shows "Not on this phone". The restore ends with "Backup restored" and "For every record, the newest edit stays. Some files could not be moved in. Restore the same backup again to bring them." A file that the sweep then deletes with its note ([A file of a deleted note](#a-file-of-a-deleted-note)) needs no stream, and the restore ends as usual. |
+| Moving a restored file in | The rename fails, or the list of the staged streams cannot be read. The restored records stay, and Notes still sweeps ([After a restore](#after-a-restore)). The file shows "Not on this phone", or keeps its damaged stream. The restore ends with "Backup restored" and "For every record, the newest edit stays. Some files could not be moved in. Restore the same backup again to bring them." A file that the sweep then deletes with its note ([A file of a deleted note](#a-file-of-a-deleted-note)) needs no stream, and the restore ends as usual. |
 
 ### A press twice or late
 
@@ -655,7 +668,20 @@ The same two records, wiped: `00 00000000 0000 00000000`, and
    backup never holds deleted content: "The backup could not be
    written", "Notes could not finish deleting some notes first. Try
    again."
-2. One read of the database gives every record of both tables, deleted
+2. Then Notes reads every file that is not deleted and is on the phone
+   to its end, and checks its content with its key: "Checking your files
+   · 40%". This happens before the document is opened, so an older backup
+   in it is still whole. Nothing of the files is written anywhere. A file
+   whose key cannot be used now is not judged.
+   - A file that is damaged or could not be read is read once more, after
+     all the others. Only what fails twice is left out, because a fault
+     of the storage can pass.
+   - It reads only while Notes is on the screen and the gate is open. If
+     Notes locks or leaves the screen, the read stops at once, and its
+     stream and its key are closed. Nothing is read, decrypted or kept
+     open until the user is back and has unlocked Notes. Then Notes reads
+     that file from its start and goes on.
+3. One read of the database gives every record of both tables, deleted
    ones too, and the list of files. A change made while the backup runs
    is not in it. After the records come the streams of the files in that
    read that are not deleted and are on the phone. A file never changes,
@@ -663,21 +689,25 @@ The same two records, wiped: `00 00000000 0000 00000000`, and
    snapshot that
    [backup-format.md](../../architecture/backup-format.md#open-questions)
    asks for (question 4).
-3. A file that is not deleted is left out and counted when it has no
-   stream on the phone, or when its stream is not 45 + `size` + 16 for
-   each segment long. Its record still goes in. So one damaged file
-   never makes the whole backup one that the restore refuses. The result
-   says: "2 files are not on this phone or are damaged, and are not in
-   this backup."
-4. The dialogs show a progress bar and the percent: "Writing the backup
-   · 40%", then "Checking the backup · 40%". Without a known total, the
-   circle. The screen stays on while a backup, its check or a restore
-   runs.
-5. The work goes on when Notes leaves the screen. If Android stops Notes,
+4. A file that is not deleted is left out and counted when it has no
+   stream on the phone, when its stream has the wrong length (not 45 +
+   `size` + 16 for each segment), when it is damaged, or when it could
+   not be read to its end. Its record still goes in. So one damaged file
+   never makes the whole backup one that the restore refuses, and one
+   that cannot be read never stops the backup of the others. The result
+   says: "2 files are missing or damaged on this phone, or cannot be
+   read, and are not in this backup. Keep your older backups: they may
+   still hold them."
+5. The dialogs show a progress bar and the percent: "Checking your files
+   · 40%", then "Writing the backup · 40%", then "Checking the backup ·
+   40%". Without a known total, the circle. The screen stays on while a
+   backup, its check or a restore runs.
+6. From the writing on, the work goes on when Notes leaves the screen;
+   the look through the files waits (point 2). If Android stops Notes,
    no backup was made: the unfinished file has no End and is never taken
    for a backup. This is Notes' answer to question 3 of the format: no
    service, and no permission for one.
-6. A file whose note is not on this phone, which only sync can bring, is
+7. A file whose note is not on this phone, which only sync can bring, is
    left out, its record and its stream ([Backups](#backups)).
 
 ### Reading data version 1
@@ -705,15 +735,24 @@ for each segment.
 1. Each staged stream moves in, by a rename, when its file is not deleted
    after the transaction and has no stream on the phone
    ([backup-format.md](../../architecture/backup-format.md#the-restore-rule),
-   point 5). A stream on the phone that is not 45 + `size` + 16 for each
-   segment long counts as no stream: the staged one replaces it. It also
-   moves in when the stored record is newer than the backup's, as after
-   **Remove** and **Undo**: the file's key and bytes never change. A
-   staged stream that is not as long as the stored record says stays
-   out.
+   point 5). A stream on the phone that has the wrong length, or that
+   Notes found damaged since it started, counts as no stream: the one
+   from the backup replaces it. It also moves in when the stored record
+   is newer than the backup's, as after **Remove** and **Undo**: the
+   file's key and bytes never change. A staged stream that is not as long
+   as the stored record says stays out.
+   - A stream of the right length goes only for a staged one that Notes
+     read to its end and found whole. An older backup can hold the
+     damaged file itself. While that cannot be told, because the file
+     keys cannot be used or a read fails, the one on the phone stays, and
+     restoring the same backup again brings the other.
+   - A failed read is not damage, and replaces nothing.
+   - What Notes found damaged is kept in memory only, until Notes stops
+     or a new stream of the file moves in.
 2. Then Notes sweeps, as at every start
    ([Removing a file, and the wipe](#removing-a-file-and-the-wipe),
-   point 3). A stop before that is mended at the next start.
+   point 3). A stop before that is mended at the next start. The
+   checkpoint of the sweep also flushes the restored records to storage.
 3. The open screens show the restored notes at once.
 4. A wipe does not change which edit wins. A note that this phone
    deleted and wiped comes back when the backup holds a later edit of
@@ -953,7 +992,10 @@ As [Water's](../water/spec.md#the-courier-provider), with the authority
    again.
 2. A restore while sync is on: as in Water. Then
    [the sweep](#removing-a-file-and-the-wipe) deletes, with the note's
-   time, the files of notes that are deleted and wiped.
+   time, the files of notes that are deleted and wiped. After it, sync
+   hashes again each stream that did not fit what this phone knew of it:
+   the restore may have put a whole one in the place of a damaged one
+   (`SyncClient.lookAgainAfterRestore`).
 
 ### If something goes wrong
 
@@ -1240,12 +1282,10 @@ Choices this page made without a decision by the owner on that point.
    takes more than 10 seconds or a search more than 40. How long they
    take on a phone with 5,000 notes of 100,000 characters each is not
    measured; an index or a lower limit would be a change to this page.
-7. **A damaged stream of the right length, or a damaged wrapped key,**
-   stays damaged after a restore that holds a good copy, when the stored
-   file has the same `updatedAt`: the restore writes nothing for it.
-   Only a wrong length is seen without reading the whole stream, and
-   repairing a key would need a `RecordWriter` write that `core/data`
-   does not have.
+7. **A damaged wrapped key** stays damaged after a restore that holds a
+   good copy, when the stored file has the same `updatedAt`: the restore
+   writes nothing for it. Repairing a key would need a `RecordWriter`
+   write that `core/data` does not have.
 8. **A note and a file with one ID.** Kept as a known limit by the
    owner, as in Tasks: a backup or record made with the user's own keys
    could bring one in, and one of the two would not sync

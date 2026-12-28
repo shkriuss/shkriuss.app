@@ -1734,6 +1734,11 @@ cursor still moves past it.
    if the file is deleted or cannot be read now, nothing changes: the
    Sync app gets no bytes of a file that the user removes meanwhile, and
    **Undo** can bring that file back.
+   A restore can put a whole stream in the place of a damaged one
+   ([backup-format.md](backup-format.md#the-restore-rule), point 5). So
+   after a restore, an app that does this hashes again each stream that
+   did not fit. One that fits now is on this phone again: it is not
+   fetched, and it goes to the server if the server may not have it.
 4. When every chunk of a stream is on the server, the Sync app calls
    `streamSent`. Only then does the file's record go into a batch.
    So an honest server never has a record whose file is missing.
@@ -2306,7 +2311,8 @@ The server:
    file that a restore brings back on the device that deleted it: before
    the deletion goes out, before and after its chunks go, and when the
    user removes it again and takes that back before its bytes came. A
-   stream that is missing here, which a comparison fetches.
+   stream that is missing here, which a comparison fetches. A damaged
+   stream that a restore replaced, which is sent and not fetched.
 9. A new recovery key: the three key IDs in every combination. S
    never moves to an older key.
 

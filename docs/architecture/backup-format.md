@@ -333,7 +333,10 @@ own pages. The first is Water
 2. The app lists its records and its files once, and nothing is kept of
    it. If a record cannot be read, or a stored file cannot be opened,
    the backup fails here. The document is not opened yet, so an older
-   backup in it stays whole.
+   backup in it stays whole. An app may leave out files that it found
+   damaged or could not read ([Files that are left
+   out](#files-that-are-left-out)). Notes reads every file to its end
+   before this step.
 3. Take the key ID of the current recovery key. If the `backup` keyset
    cannot be used now, the answer is "needs keys this app does not have
    now", and nothing is written. If the keys stop being usable in the
@@ -373,7 +376,8 @@ A document that could not even be opened stays as it was.
 From step 4 on, an older backup in the document is gone. A failure after
 that leaves neither the old backup nor a new one: a full storage, a stop
 of the app, or a file whose bytes cannot be read, because step 2 does
-not read them.
+not read them. An app that read every file just before, as Notes does,
+gets there only if a file fails in between.
 
 Mistakes of the calling code stop the backup at once: a record after a
 file, an ID that is not a UUID, a type name or a content outside the
@@ -384,17 +388,21 @@ a number of files left out that is below 0, and a data version below 1.
 
 An app can know of a file whose stream is not on this device, for
 example a file that sync has listed and not yet fetched. Such a file
-cannot be in a backup made here.
+cannot be in a backup made here. An app may also leave out a file that
+it found damaged, so that a new backup does not pass damaged bytes on as
+good ones, and a file that it could not read, so that one bad file does
+not stop the backup of the others.
 
 1. The file's record goes into the backup. The file's stream does not.
 2. The app tells the backup how many files it left out. It may say so
    once, or several times while it lists. The numbers are added up.
 3. The result of writing the backup carries that number. So a screen can
-   say "N files are not on this device and are not in this backup".
+   say that N files are missing, damaged or cannot be read, and are not
+   in this backup.
 4. The number is not written into the file. This is not a format
    change. A check or a restore of the file later cannot give it.
-5. After a restore, the app has the record of such a file and no stream
-   for it, as the device that made the backup had.
+5. After a restore on a device that does not have the file, the app has
+   its record and no stream for it.
 
 ## Checking a backup
 
@@ -651,8 +659,9 @@ three answers:
      content for good. Only its record is written again, as when **Undo**
      brings the file back or a file in Drive is renamed, so the backup's
      stream also fits a stored record that is newer.
-   - Drive and Photos also count a stream that they found damaged as not
-     whole ([large-files.md](large-files.md#backup), point 5).
+   - Notes, Drive and Photos also count a stream that they found damaged
+     as not whole ([Notes' spec](../apps/notes/spec.md#after-a-restore),
+     point 1; [large-files.md](large-files.md#backup), point 5).
 
 What this rule cannot do, said plainly:
 
@@ -1036,7 +1045,7 @@ What is left, with the work that decides it.
 4. **One snapshot of records and files.** How an app with files makes
    sure that a file in a backup is the content its record describes,
    when a file can change while a backup runs. Answered for Notes in its
-   [specification](../apps/notes/spec.md#writing), point 2: one read of
+   [specification](../apps/notes/spec.md#writing), point 3: one read of
    the database gives every record and the list of files, a file never
    changes, and no stream is removed while a backup is written.
 5. **What Water puts in**, and its type names and contents. Answered in

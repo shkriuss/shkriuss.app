@@ -173,7 +173,7 @@ internal fun BackupFlow(model: BackupViewModel, sync: SyncSectionViewModel, firs
     BackupDialog(screen.step, model)
 }
 
-/** Keeps the screen on while it is drawn: a backup of many files takes a while (docs/apps/notes/spec.md, "Writing", point 4). */
+/** Keeps the screen on while it is drawn: a backup of many files takes a while (docs/apps/notes/spec.md, "Writing", point 5). */
 @Composable
 private fun KeepScreenOn() {
     val view = LocalView.current
